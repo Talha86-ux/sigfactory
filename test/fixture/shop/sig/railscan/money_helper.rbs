@@ -2,6 +2,7 @@
 module ::MoneyHelper : ::ActionView::Base, ::MoneyHelper::_View
   include ::_RoutePathHelpers
   include ::_RouteUrlHelpers
+  include ::_RouteMountedHelpers
 
   def amount: (untyped cents) ?{ (?) -> untyped } -> untyped
 end

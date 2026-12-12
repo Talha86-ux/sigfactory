@@ -3,6 +3,7 @@ class ::ReceiptLink
   include ::ActionDispatch::Routing::UrlFor
   include ::_RoutePathHelpers
   include ::_RouteUrlHelpers
+  include ::_RouteMountedHelpers
 
   def initialize: (untyped order) ?{ (?) -> untyped } -> void
   def path: () ?{ (?) -> untyped } -> untyped

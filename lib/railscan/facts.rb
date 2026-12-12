@@ -28,7 +28,7 @@ module Railscan
 
   class Facts
     # The facts format. A change that an older railscan cannot read raises it.
-    FORMAT = 15 #: Integer
+    FORMAT = 16 #: Integer
 
     # The JSON is not facts this railscan can read.
     class Invalid < StandardError; end
@@ -75,7 +75,9 @@ module Railscan
     # module's self_type is the nearest class that every class including it
     # descends from, nil when that is Object or when something extends it.
     # url_helpers is "paths" when it includes the app's _path and _url
-    # helpers, "urls" when it includes only the _url ones, as a mailer does.
+    # helpers, "urls" when it includes only the _url ones, as a mailer does,
+    # and "mounted" when it includes only the mounted helpers, such as
+    # main_app, as an engine's controller does.
     # generated_methods are what Rails gives a class that is not a model and
     # no library signature can know, and mailer_actions are a mailer's
     # actions, which the class answers too.
@@ -445,7 +447,7 @@ module Railscan
           constants: each("constants") { _1.as(String) },
           defined_methods: each("defined_methods") { _1.defined_method },
           record: self["record"].value.nil? ? nil : self["record"].record,
-          url_helpers: self["url_helpers"].value.nil? ? nil : one_of("url_helpers", %w[paths urls]),
+          url_helpers: self["url_helpers"].value.nil? ? nil : one_of("url_helpers", %w[paths urls mounted]),
           generated_methods: each("generated_methods") { _1.defined_method },
           mailer_actions: each("mailer_actions") { _1.defined_method }
         )

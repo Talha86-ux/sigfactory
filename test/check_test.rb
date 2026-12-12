@@ -162,6 +162,21 @@ class CheckTest < Minitest::Test
     assert_equal ["app/probe.rb:5:11: [error] Type `singleton(::Coupon)` does not have method `isuing`"], found
   end
 
+  # Rails gives main_app wherever it mixes in the route helpers, and it
+  # answers the app's route helpers.
+  def test_main_app_answers_the_route_helpers
+    rbs = "class Probe\n  include ::_RouteMountedHelpers\n  def run: () -> untyped\nend\n"
+    found = Probe.check(<<~PROBE, rbs: rbs).map(&:to_s)
+      class Probe
+        def run
+          main_app.order_path(1) + main_app.order_url(1)
+          main_app.ordr_path(1)
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:4:13: [error] Type `(::_RoutePathHelpers & ::_RouteUrlHelpers)` does not have method `ordr_path`"], found
+  end
+
   # A scope's block extends the relation the scope returns, so that
   # relation answers the block's methods, through a proxy too.
   def test_a_scope_answers_its_extension_methods

@@ -89,6 +89,7 @@ module Railscan
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of
     # its own; an interface is not a constant, so no Ruby can reach for it.
+    # Rails mixes in the mounted helpers, such as main_app, beside them.
     ROUTE_HELPERS: Hash[String, Array[String]]
 
     ROUTE_HELPERS_PATH: String
@@ -404,6 +405,12 @@ module Railscan
       # declares is the app's.
       # : () -> String
       def route_helpers: () -> String
+
+      # Rails defines main_app on every app's routes. It answers the app's
+      # route helpers wherever they are mixed in, even where an engine's
+      # routes are the ones in reach.
+      # : () -> String
+      def mounted_helpers: () -> String
     end
 
     # One class or module of the app's, exact in what Ruby shows of its shape

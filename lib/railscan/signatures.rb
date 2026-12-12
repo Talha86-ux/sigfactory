@@ -134,7 +134,10 @@ module Railscan
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of
     # its own; an interface is not a constant, so no Ruby can reach for it.
-    ROUTE_HELPERS = { "paths" => %w[_RoutePathHelpers _RouteUrlHelpers], "urls" => %w[_RouteUrlHelpers] }.freeze #: Hash[String, Array[String]]
+    # Rails mixes in the mounted helpers, such as main_app, beside them.
+    ROUTE_HELPERS = { "paths" => %w[_RoutePathHelpers _RouteUrlHelpers _RouteMountedHelpers],
+                      "urls" => %w[_RouteUrlHelpers _RouteMountedHelpers],
+                      "mounted" => %w[_RouteMountedHelpers] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -751,7 +754,8 @@ module Railscan
 
       #: () -> String
       def url_helpers_module
-        "module ::#{URL_HELPERS_MODULE}\n#{ROUTE_HELPERS.fetch("paths").map { "  extend ::#{_1}\n" }.join}end\n"
+        # The url_helpers module holds the named routes alone, not main_app.
+        "module ::#{URL_HELPERS_MODULE}\n#{%w[_RoutePathHelpers _RouteUrlHelpers].map { "  extend ::#{_1}\n" }.join}end\n"
       end
 
       # Each route helper returns a String. Its arguments fill the route's
@@ -767,7 +771,16 @@ module Railscan
             "def #{Signatures.method_name(name)}: (*untyped, **untyped) -> ::String"
           end
           "interface ::#{interface}\n#{methods.map { "  #{_1}\n" }.join}end\n"
-        end.join("\n")
+        end.push(mounted_helpers).join("\n")
+      end
+
+      # Rails defines main_app on every app's routes. It answers the app's
+      # route helpers wherever they are mixed in, even where an engine's
+      # routes are the ones in reach.
+      #: () -> String
+      def mounted_helpers
+        main_app = "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n" unless @declared.app_method?("main_app")
+        "interface ::_RouteMountedHelpers\n#{main_app}end\n"
       end
     end
 

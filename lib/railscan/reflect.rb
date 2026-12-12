@@ -184,7 +184,7 @@ module Railscan
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        railscan: 15,
+        railscan: 16,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
@@ -774,8 +774,9 @@ module Railscan
         @classes = ObjectSpace.each_object(Class).to_a #: Array[untyped]
         routes = Rails.application.routes
         # The modules Rails includes for the named routes: a controller's
-        # answers _path and _url helpers, a mailer's only _url ones.
-        @url_helpers = { "paths" => routes.url_helpers(true), "urls" => routes.url_helpers(false) } #: Hash[String, untyped]
+        # answers _path and _url helpers, a mailer's only _url ones. An
+        # engine's controller has the engine's, but main_app all the same.
+        @url_helpers = { "paths" => routes.url_helpers(true), "urls" => routes.url_helpers(false), "mounted" => routes.mounted_helpers } #: Hash[String, untyped]
       end
 
       #: () -> Array[Hash[Symbol, untyped]]

@@ -5,6 +5,45 @@ require "test_helper"
 # Facts are parsed once, at the boundary, and a fact railscan cannot use is
 # refused with the place it sits.
 class FactsTest < Minitest::Test
+  def test_reader_checks_the_requested_class_and_allows_an_absent_or_null_optional_key
+    reader = Railscan::Facts::Reader.new({ "name" => "Shop", "id" => 1, "tags" => [], "options" => {}, "empty" => nil }, "facts")
+    assert_equal "Shop", reader.fetch("name", String)
+    assert_equal 1, reader.fetch("id", Integer)
+    assert_equal [], reader.optional("tags", Array)
+    assert_equal({}, reader.fetch("options", Hash))
+    assert_nil reader.optional("absent", String)
+    assert_nil reader.optional("empty", String)
+    error = assert_raises(Railscan::Facts::Invalid) { reader.optional("id", String) }
+    assert_equal "facts.id: expected string, got 1", error.message
+  end
+
+  # A free return type variable let the caller choose a different type
+  # from the class the reader checks. Check the signatures a caller sees.
+  def test_reader_result_types_follow_the_class_argument
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r(File.expand_path("../sig", __dir__), dir)
+      Probe.write(dir, "Steepfile", <<~RUBY)
+        target :reader do
+          library "rbs", "logger", "prism", "pathname"
+          signature "sig"
+          check "lib"
+        end
+      RUBY
+      Probe.write(dir, "lib/user.rb", <<~RUBY)
+        reader = Railscan::Facts::Reader.new({"name" => "a", "id" => 1}, "facts")
+        reader.fetch("name", String).upcase
+        reader.fetch("id", Integer).succ
+        reader.optional("name", String)&.upcase
+        reader.fetch("name", String).even?
+        reader.optional("name", String).upcase
+        reader.fetch("id", Integer).upcase
+      RUBY
+      errors = Railscan::Project.open(dir).diagnostics.map(&:first)
+      assert_equal [5, 6, 7], errors.map(&:line).sort, errors.join("\n")
+      assert_equal ["Ruby::NoMethod"], errors.map(&:id).uniq
+    end
+  end
+
   def committed = JSON.parse(File.read(File.join(Shop::DIR, Railscan::Workspace::FACTS)))
 
   def refusal(&change)

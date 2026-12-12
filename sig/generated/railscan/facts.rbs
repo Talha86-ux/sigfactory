@@ -596,16 +596,28 @@ module Railscan
       # : (String) -> Reader
       def []: (String) -> Reader
 
-      # @rbs [T] key: String
-      # @rbs klass: Class
-      # : [T] (String, Class) -> T
-      def fetch: [T] (String, Class) -> T
+      # : (String, singleton(String)) -> String
+      # : (String, singleton(Integer)) -> Integer
+      # : (String, singleton(Hash)) -> Hash[untyped, untyped]
+      # : (String, singleton(Array)) -> Array[untyped]
+      # : (String, Class) -> untyped
+      def fetch: (String, singleton(String)) -> String
+               | (String, singleton(Integer)) -> Integer
+               | (String, singleton(Hash)) -> Hash[untyped, untyped]
+               | (String, singleton(Array)) -> Array[untyped]
+               | (String, Class) -> untyped
 
       # A key that may be absent or null.
-      # @rbs [T] key: String
-      # @rbs klass: Class
-      # : [T] (String, Class) -> T?
-      def optional: [T] (String, Class) -> T?
+      # : (String, singleton(String)) -> String?
+      # : (String, singleton(Integer)) -> Integer?
+      # : (String, singleton(Hash)) -> Hash[untyped, untyped]?
+      # : (String, singleton(Array)) -> Array[untyped]?
+      # : (String, Class) -> untyped
+      def optional: (String, singleton(String)) -> String?
+                  | (String, singleton(Integer)) -> Integer?
+                  | (String, singleton(Hash)) -> Hash[untyped, untyped]?
+                  | (String, singleton(Array)) -> Array[untyped]?
+                  | (String, Class) -> untyped
 
       # @rbs key: String
       # : (String) -> bool

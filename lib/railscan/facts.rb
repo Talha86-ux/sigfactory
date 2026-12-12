@@ -499,7 +499,7 @@ module Railscan
       # @rbs values: Array[String]
       #: (String, Array[String]) -> String
       def one_of(key, values)
-        value = fetch(key, String) #: String
+        value = fetch(key, String)
         raise Invalid, "#{@at}.#{key}: expected one of #{values.join(", ")}, got #{value.inspect}" unless values.include?(value)
 
         value
@@ -582,15 +582,19 @@ module Railscan
         Reader.new(hash[key], "#{@at}.#{key}")
       end
 
-      # @rbs [T] key: String
-      # @rbs klass: Class
-      #: [T] (String, Class) -> T
+      #: (String, singleton(String)) -> String
+      #: (String, singleton(Integer)) -> Integer
+      #: (String, singleton(Hash)) -> Hash[untyped, untyped]
+      #: (String, singleton(Array)) -> Array[untyped]
+      #: (String, Class) -> untyped
       def fetch(key, klass) = self[key].as(klass)
 
       # A key that may be absent or null.
-      # @rbs [T] key: String
-      # @rbs klass: Class
-      #: [T] (String, Class) -> T?
+      #: (String, singleton(String)) -> String?
+      #: (String, singleton(Integer)) -> Integer?
+      #: (String, singleton(Hash)) -> Hash[untyped, untyped]?
+      #: (String, singleton(Array)) -> Array[untyped]?
+      #: (String, Class) -> untyped
       def optional(key, klass)
         hash = as(Hash) #: Hash[String, untyped]
         hash[key].nil? ? nil : Reader.new(hash[key], "#{@at}.#{key}").as(klass)
@@ -610,7 +614,7 @@ module Railscan
       # @rbs key: String
       #: (String) -> String?
       def rbs(key)
-        type = optional(key, String) #: String?
+        type = optional(key, String)
         return nil if type.nil?
 
         RBS::Parser.parse_type(type, require_eof: true)

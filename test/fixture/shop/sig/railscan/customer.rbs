@@ -84,6 +84,8 @@ class ::Customer < ::ApplicationRecord
                | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
                | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
                | () { (::Customer) -> boolish } -> ::Customer?
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Customer::ActiveRecord_Relation) -> void } -> nil
+                     | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
 end
 
 interface ::Customer::_Record
@@ -375,6 +377,8 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
           | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
           | () { (::Customer) -> boolish } -> ::Customer?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Customer::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def label_prefix: () ?{ (?) -> untyped } -> untyped
 end
 
@@ -459,6 +463,8 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
           | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
           | () { (::Customer) -> boolish } -> ::Customer?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Customer::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def label_prefix: () ?{ (?) -> untyped } -> untyped
   def reload: () -> self
   def replace: (::Array[::Customer] | ::Customer::ActiveRecord_Associations_CollectionProxy) -> self

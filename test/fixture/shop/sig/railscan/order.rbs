@@ -100,6 +100,8 @@ class ::Order < ::ApplicationRecord
                | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
                | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
                | () { (::Order) -> boolish } -> ::Order?
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Order::ActiveRecord_Relation) -> void } -> nil
+                     | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
 end
 
 interface ::Order::_Record
@@ -456,6 +458,8 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
           | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
           | () { (::Order) -> boolish } -> ::Order?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Order::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def printable_count: () ?{ (?) -> untyped } -> untyped
   def statuses: () ?{ (?) -> untyped } -> untyped
 end
@@ -560,6 +564,8 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
           | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
           | () { (::Order) -> boolish } -> ::Order?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Order::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def printable_count: () ?{ (?) -> untyped } -> untyped
   def statuses: () ?{ (?) -> untyped } -> untyped
   def reload: () -> self

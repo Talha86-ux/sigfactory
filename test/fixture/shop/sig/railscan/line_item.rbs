@@ -80,6 +80,8 @@ class ::LineItem < ::ApplicationRecord
                | (::Array[::Integer] ids) -> ::Array[::LineItem]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::LineItem]
                | () { (::LineItem) -> boolish } -> ::LineItem?
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::LineItem::ActiveRecord_Relation) -> void } -> nil
+                     | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   private def respond_to_missing?: (untyped name, ?untyped include_private) ?{ (?) -> untyped } -> untyped
 end
 
@@ -540,6 +542,8 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::LineItem]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::LineItem]
           | () { (::LineItem) -> boolish } -> ::LineItem?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::LineItem::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
 end
 
 class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
@@ -625,6 +629,8 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
           | (::Array[::Integer] ids) -> ::Array[::LineItem]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::LineItem]
           | () { (::LineItem) -> boolish } -> ::LineItem?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::LineItem::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def reload: () -> self
   def replace: (::Array[::LineItem] | ::LineItem::ActiveRecord_Associations_CollectionProxy) -> self
   def delete: (*(::LineItem | ::Integer)) -> ::Array[::LineItem]

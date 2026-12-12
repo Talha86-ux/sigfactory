@@ -470,6 +470,11 @@ module Railscan
       # : (String, Symbol, String) -> bool
       def declares?: (String, Symbol, String) -> bool
 
+      # Whether a signature the app reads declares the class or module.
+      # @rbs name: String
+      # : (String) -> bool
+      def library?: (String) -> bool
+
       # @rbs subject: String
       # @rbs reason: String
       # @rbs fix: String?
@@ -740,6 +745,8 @@ module Railscan
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      BATCH_ENUMERATOR: String
+
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -865,6 +872,16 @@ module Railscan
       # @rbs receiver: Symbol
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
+
+      # in_batches without a block returns a BatchEnumerator, which runs
+      # delete_all and the rest on each batch. The collection declares
+      # only the form with a block, so a call without one is refused.
+      # Each batch is a relation of the model, on a proxy too.
+      # @rbs receiver: Symbol
+      # @rbs singleton: bool
+      # @rbs owner: String
+      # : (Symbol, bool, String) -> String?
+      def batches: (Symbol, bool, String) -> String?
 
       # The model's own class methods, which a relation or a proxy answers
       # by calling them, as untyped as the skeleton writes them.

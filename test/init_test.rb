@@ -187,7 +187,7 @@ class InitTest < Minitest::Test
         installed the RBS collection
         config/railscan.rb is already there
         wrote .railscan/facts.json (6 models)
-        wrote 31 files in sig/railscan
+        wrote 37 files in sig/railscan
         wrote .railscan/baseline.json
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/railscan.rb, .railscan/, and sig/railscan/.

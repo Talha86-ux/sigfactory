@@ -888,6 +888,11 @@ module Railscan
       #: (String, Symbol, String) -> bool
       def declares?(owner, kind, name) = @writer.declared.member?(owner, kind, name)
 
+      # Whether a signature the app reads declares the class or module.
+      # @rbs name: String
+      #: (String) -> bool
+      def library?(name) = @writer.declared.declared?(name)
+
       # @rbs subject: String
       # @rbs reason: String
       # @rbs fix: String?
@@ -1397,6 +1402,8 @@ module Railscan
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      BATCH_ENUMERATOR = "ActiveRecord::Batches::BatchEnumerator" #: String
+
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -1785,7 +1792,23 @@ module Railscan
         end
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
         methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
-        methods + delegated(receiver, scope_names + entries.map(&:name))
+        methods << batches(receiver, singleton, owner) if Registry::QUERY.include?(receiver)
+        methods + delegated(receiver, scope_names + entries.map(&:name) + ["in_batches"])
+      end
+
+      # in_batches without a block returns a BatchEnumerator, which runs
+      # delete_all and the rest on each batch. The collection declares
+      # only the form with a block, so a call without one is refused.
+      # Each batch is a relation of the model, on a proxy too.
+      # @rbs receiver: Symbol
+      # @rbs singleton: bool
+      # @rbs owner: String
+      #: (Symbol, bool, String) -> String?
+      def batches(receiver, singleton, owner)
+        return nil unless @skeleton.library?(BATCH_ENUMERATOR)
+
+        options = "?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?"
+        define("in_batches", ["(#{options}) { (#{@relation}) -> void } -> nil", "(#{options}) -> ::#{BATCH_ENUMERATOR}"], singleton: singleton, owner: owner)
       end
 
       # The model's own class methods, which a relation or a proxy answers

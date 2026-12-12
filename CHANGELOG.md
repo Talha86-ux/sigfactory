@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `in_batches` without a block, as in `stale.in_batches.delete_all`, returns Active Record's `BatchEnumerator` on a model, its relations, and its association proxies, where the RBS collection declares only the form with a block. With a block, each batch is a relation of the model. On an open source app this took 12 diagnostics away.
 - What a helper's views answer comes from the app's own controllers and mailers. Rails mixes the app's helpers into a gem's controllers too, such as Action Mailbox's conductor, which do not call `helper_method` methods the app defines, so a helper could not call one.
 - A model the app defines outside `app/models`, such as one in `lib/` that extends a library's namespace, is read as the app's: its columns and associations are typed. A model stands on its nearest superclass that a signature declares, such as `ActionText::Record`, instead of `ActiveRecord::Base`.
 - `polymorphic_url` and `polymorphic_path`, with their `edit_` and `new_` forms, are answered wherever the route helpers are, as the module of the named routes includes them.

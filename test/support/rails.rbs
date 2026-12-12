@@ -179,6 +179,15 @@ module ActiveRecord
     end
   end
 
+  module Batches
+    class BatchEnumerator
+      include Enumerable[untyped]
+      def each: () { (untyped) -> void } -> void
+      def delete_all: () -> untyped
+      def update_all: (untyped updates) -> untyped
+    end
+  end
+
   module Associations
     class CollectionProxy < Relation
     end

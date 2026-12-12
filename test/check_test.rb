@@ -191,6 +191,21 @@ class CheckTest < Minitest::Test
     assert_equal ["app/probe.rb:4:18: [error] Type `singleton(::ReceiptMailer)` does not have method `track_deliveries`"], found
   end
 
+  # in_batches without a block returns the batches, which take delete_all
+  # and the rest, and with a block yields a relation of the model.
+  def test_in_batches_without_a_block_returns_the_batches
+    found = Probe.check(<<~PROBE, rbs: PROBE_RBS).map(&:to_s)
+      class Probe
+        def run(customer, order)
+          Order.paid.in_batches(of: 10).delete_all
+          customer.orders.in_batches.update_all(note: nil)
+          Order.in_batches { |batch| batch.where(nte: nil) }
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:5:43: [error] Order has no column nte. Did you mean note? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"], found
+  end
+
   # The module of the named routes includes Rails' polymorphic routes.
   def test_the_route_helpers_answer_the_polymorphic_routes
     rbs = "class Probe\n  include ::_RoutePolymorphicHelpers\n  def run: (untyped) -> untyped\nend\n"

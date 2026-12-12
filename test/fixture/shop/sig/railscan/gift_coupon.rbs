@@ -79,6 +79,8 @@ class ::GiftCoupon < ::Coupon
                | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
                | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::GiftCoupon::ActiveRecord_Relation) -> void } -> nil
+                     | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
 end
 
 interface ::GiftCoupon::_Record
@@ -284,6 +286,8 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
           | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::GiftCoupon::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def issuing_default_value: () ?{ (?) -> untyped } -> untyped
@@ -370,6 +374,8 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
           | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
           | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::GiftCoupon::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def issuing_default_value: () ?{ (?) -> untyped } -> untyped

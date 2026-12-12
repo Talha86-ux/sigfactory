@@ -72,6 +72,8 @@ class ::Comment < ::ApplicationRecord
                | (::Array[::Integer] ids) -> ::Array[::Comment]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
                | () { (::Comment) -> boolish } -> ::Comment?
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Comment::ActiveRecord_Relation) -> void } -> nil
+                     | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   private def respond_to_missing?: (untyped name, ?untyped include_private) ?{ (?) -> untyped } -> untyped
 end
 
@@ -279,6 +281,8 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::Comment]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
           | () { (::Comment) -> boolish } -> ::Comment?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Comment::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
 end
 
 class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
@@ -356,6 +360,8 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
           | (::Array[::Integer] ids) -> ::Array[::Comment]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
           | () { (::Comment) -> boolish } -> ::Comment?
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Comment::ActiveRecord_Relation) -> void } -> nil
+                | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def reload: () -> self
   def replace: (::Array[::Comment] | ::Comment::ActiveRecord_Associations_CollectionProxy) -> self
   def delete: (*(::Comment | ::Integer)) -> ::Array[::Comment]

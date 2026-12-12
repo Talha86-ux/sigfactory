@@ -725,9 +725,18 @@ module Railscan
       def patched(patch)
         return nil unless @declared.declared?(patch.name)
 
-        mixable = ->(name) { known?(name) && @declared.type_params(name).empty? }
-        lines = patch.includes.select(&mixable).map { "include ::#{_1}" } + patch.extends.select(&mixable).map { "extend ::#{_1}" } +
-                patch.prepends.select(&mixable).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
+        # A declared module is written only where the signatures leave the
+        # mixin out, and only without a self type, which the library class
+        # may not meet.
+        mixable = lambda do |how|
+          lambda do |name|
+            next false unless known?(name) && @declared.type_params(name).empty?
+
+            !@declared.declared?(name) || !(@declared.self_type?(name) || @declared.mixes?(patch.superclasses, how, name))
+          end
+        end
+        lines = patch.includes.select(&mixable.(:include)).map { "include ::#{_1}" } + patch.extends.select(&mixable.(:extend)).map { "extend ::#{_1}" } +
+                patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
         lines.empty? ? nil : "class ::#{patch.name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"

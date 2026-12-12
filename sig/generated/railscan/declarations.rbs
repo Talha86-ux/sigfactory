@@ -191,6 +191,16 @@ module Railscan
     # : (String, Symbol, String, ?Set[String]) -> bool
     def answers?: (String, Symbol, String, ?Set[String]) -> bool
 
+    # Whether one of the classes or modules mixes the module in the way
+    # given (:include, :extend, or :prepend), as a signature writes it, or
+    # through a module it mixes in that way, which includes it.
+    # @rbs names: Array[String]
+    # @rbs how: Symbol
+    # @rbs mixin: String
+    # @rbs seen: Set[String]
+    # : (Array[String], Symbol, String, ?Set[String]) -> bool
+    def mixes?: (Array[String], Symbol, String, ?Set[String]) -> bool
+
     private
 
     # @rbs owner: String

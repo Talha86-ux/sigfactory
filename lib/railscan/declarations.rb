@@ -30,7 +30,7 @@ module Railscan
     # How the cache spells a member's kind.
     # A member is a method of each kind, a constant, or a module or an
     # interface the declaration includes or extends, by the name written.
-    KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "include" => :include, "extend" => :extend }.freeze #: Hash[String, Symbol]
+    KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "include" => :include, "extend" => :extend, "prepend" => :prepend }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -319,6 +319,28 @@ module Railscan
       end
     end
 
+    # Whether one of the classes or modules mixes the module in the way
+    # given (:include, :extend, or :prepend), as a signature writes it, or
+    # through a module it mixes in that way, which includes it.
+    # @rbs names: Array[String]
+    # @rbs how: Symbol
+    # @rbs mixin: String
+    # @rbs seen: Set[String]
+    #: (Array[String], Symbol, String, ?Set[String]) -> bool
+    def mixes?(names, how, mixin, seen = Set.new)
+      names.any? do |name|
+        next false unless seen.add?("#{how} #{name}")
+
+        members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
+        members.any? do |kind, written|
+          next false unless kind == how
+
+          found = mixin_name(name, written) or next false
+          found == mixin || mixes?([found], :include, mixin, seen)
+        end
+      end
+    end
+
     private
 
     # @rbs owner: String
@@ -544,6 +566,8 @@ module Railscan
         members << [:include, member.name.to_s]
       when RBS::AST::Members::Extend
         members << [:extend, member.name.to_s]
+      when RBS::AST::Members::Prepend
+        members << [:prepend, member.name.to_s]
       when RBS::AST::Declarations::Constant
         members << [:constant, member.name.name.to_s] if member.name.namespace.empty?
         walk(member, namespace) unless member.name.namespace.empty?

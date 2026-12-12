@@ -862,19 +862,22 @@ module Railscan
           next unless klass.is_a?(Class) && declared.include?(name)
 
           parent = klass.superclass
-          # A module of the class's own library that its signatures leave
-          # out is the library's inside, not a patch: writing it would only
-          # add an untyped skeleton under a namespace the signatures may not
-          # declare. Reflect's own recorders are mixed in only while it reads
-          # the app.
+          # A module of the class's own library that no signature declares
+          # is the library's inside, not a patch: writing it would only add
+          # an untyped skeleton under a namespace the signatures may not
+          # declare. A declared one is kept, since a signature can leave out
+          # the mixin, as railties' does for Rails::Railtie's
+          # `extend Rails::Initializable::ClassMethods`; Signatures drops the
+          # ones the signatures already mix in. Reflect's own recorders are
+          # mixed in only while it reads the app.
           # Another gem's module under the same root, such as the
           # ActiveJob::ConcurrencyControls that Solid Queue mixes into
           # ActiveJob::Base, is a patch all the same.
           root = "#{name.split("::").first}::"
           own = library(klass)
           skip = lambda do |mixin|
-            declared.include?(mixin) || mixin.start_with?("Railscan::") ||
-              (mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == own))
+            mixin.start_with?("Railscan::") ||
+              (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == own))
           end
           includes = direct(klass.ancestors.drop(1) - (parent&.ancestors || [])).reject(&skip)
           # A module prepended to the singleton comes before it.

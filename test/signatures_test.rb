@@ -243,6 +243,18 @@ class SignaturesTest < Minitest::Test
     assert_equal "#{Railscan::Signatures::HEADER}class ::CartTest < ::ActiveSupport::TestCase\nend\n", files.fetch("cart_test.rbs")
   end
 
+  # A declared module that a library mixes into its own class is written
+  # where the signatures leave the mixin out, but not where they write it,
+  # even through a module they mix in, and not where its self type might
+  # not hold.
+  def test_a_declared_module_the_signatures_do_not_mix_in_is_mixed_in
+    base = ->(files) { written_with(files).fetch("active_record/base.rbs") }
+    mixin = "  include ::GlobalID::Identification\n"
+    assert_includes base.({ "sig/gid.rbs" => "module GlobalID\n  module Identification\n  end\nend\n" }), mixin
+    refute_includes base.({ "sig/gid.rbs" => "module GlobalID\n  module Identification\n  end\nend\nmodule Ids\n  include GlobalID::Identification\nend\nclass ActiveRecord::Base\n  include Ids\nend\n" }), mixin
+    refute_includes base.({ "sig/gid.rbs" => "module GlobalID\n  module Identification : BasicObject\n  end\nend\n" }), mixin
+  end
+
   # Reflect read a class the autoloaders load from Ruby itself, so its shape
   # stays, and a test that reopens it adds what the class did not have.
   def test_a_class_the_facts_hold_keeps_its_shape_and_gains_what_only_the_source_defines

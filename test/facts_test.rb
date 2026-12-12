@@ -43,7 +43,7 @@ class FactsTest < Minitest::Test
                     UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/blank_errors_override.rb", "app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
-    assert_equal({ "name" => "ActiveModel::Errors", "includes" => ["ErrorSummary"], "extends" => ["BlankErrors"], "prepends" => ["DistinctMessages"], "defined_methods" => [Railscan::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])] }, Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s))
+    assert_equal({ "name" => "ActiveModel::Errors", "includes" => ["Enumerable", "ErrorSummary"], "extends" => ["BlankErrors"], "prepends" => ["DistinctMessages"], "defined_methods" => [Railscan::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])] }, Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s))
     helper = Shop.facts.namespace("ReceiptsHelper") or flunk
     assert_equal ["ActionView::Base", "paths"], [helper.self_type, helper.url_helpers]
     payments = Shop.facts.namespace("Payments") or flunk

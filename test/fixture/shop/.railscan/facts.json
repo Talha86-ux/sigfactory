@@ -5009,7 +5009,9 @@
       "name": "AbstractController::Base",
       "library": "actionpack",
       "includes": [],
-      "extends": [],
+      "extends": [
+        "ActiveSupport::DescendantsTracker"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -5266,8 +5268,24 @@
     {
       "name": "ActionCable::Channel::Base",
       "library": "actioncable",
-      "includes": [],
-      "extends": [],
+      "includes": [
+        "ActiveSupport::Callbacks",
+        "ActionCable::Channel::Callbacks",
+        "ActionCable::Channel::PeriodicTimers",
+        "ActionCable::Channel::Streams",
+        "ActionCable::Channel::Naming",
+        "ActionCable::Channel::Broadcasting",
+        "ActiveSupport::Rescuable"
+      ],
+      "extends": [
+        "ActiveSupport::Callbacks::ClassMethods",
+        "ActiveSupport::DescendantsTracker",
+        "ActionCable::Channel::Callbacks::ClassMethods",
+        "ActionCable::Channel::PeriodicTimers::ClassMethods",
+        "ActionCable::Channel::Naming::ClassMethods",
+        "ActionCable::Channel::Broadcasting::ClassMethods",
+        "ActiveSupport::Rescuable::ClassMethods"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -5466,8 +5484,21 @@
     {
       "name": "ActionCable::Connection::Base",
       "library": "actioncable",
-      "includes": [],
-      "extends": [],
+      "includes": [
+        "ActionCable::Connection::Identification",
+        "ActionCable::Connection::InternalChannel",
+        "ActionCable::Connection::Authorization",
+        "ActiveSupport::Callbacks",
+        "ActionCable::Connection::Callbacks",
+        "ActiveSupport::Rescuable"
+      ],
+      "extends": [
+        "ActionCable::Connection::Identification::ClassMethods",
+        "ActiveSupport::Callbacks::ClassMethods",
+        "ActiveSupport::DescendantsTracker",
+        "ActionCable::Connection::Callbacks::ClassMethods",
+        "ActiveSupport::Rescuable::ClassMethods"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -5838,10 +5869,52 @@
       "name": "ActionMailer::Base",
       "library": "actionmailer",
       "includes": [
-        "ActionMailer::TrackedDelivery"
+        "ActionMailer::Callbacks",
+        "ActiveSupport::Callbacks",
+        "ActionMailer::DeliveryMethods",
+        "ActionMailer::QueuedDelivery",
+        "ActiveSupport::Rescuable",
+        "ActionMailer::Rescuable",
+        "ActionMailer::Parameterized",
+        "ActionMailer::Previews",
+        "ActionMailer::FormBuilder",
+        "ActionView::ViewPaths",
+        "AbstractController::Rendering",
+        "AbstractController::Logger",
+        "ActiveSupport::Benchmarkable",
+        "AbstractController::Helpers",
+        "AbstractController::Translation",
+        "AbstractController::AssetPaths",
+        "AbstractController::Callbacks",
+        "AbstractController::Caching::Fragments",
+        "AbstractController::Caching",
+        "ActionView::Rendering",
+        "ActionView::Layouts",
+        "ActionMailer::TrackedDelivery",
+        "ActionDispatch::Routing::UrlFor",
+        "AbstractController::UrlFor",
+        "ActionDispatch::Routing::RouteSet::MountedHelpers",
+        "Rails::Engine::LazyRouteSet::MountedHelpers"
       ],
       "extends": [
-        "ActionMailer::TrackedDelivery::ClassMethods"
+        "ActionMailer::Callbacks::ClassMethods",
+        "ActiveSupport::Callbacks::ClassMethods",
+        "ActionMailer::DeliveryMethods::ClassMethods",
+        "ActiveSupport::Rescuable::ClassMethods",
+        "ActionMailer::Rescuable::ClassMethods",
+        "ActionMailer::Parameterized::ClassMethods",
+        "ActionMailer::Previews::ClassMethods",
+        "ActionMailer::FormBuilder::ClassMethods",
+        "ActionView::ViewPaths::ClassMethods",
+        "AbstractController::Helpers::ClassMethods",
+        "AbstractController::Callbacks::ClassMethods",
+        "AbstractController::Caching::Fragments::ClassMethods",
+        "AbstractController::Caching::ClassMethods",
+        "AbstractController::Caching::ConfigMethods",
+        "ActionView::Rendering::ClassMethods",
+        "ActionView::Layouts::ClassMethods",
+        "ActionMailer::TrackedDelivery::ClassMethods",
+        "AbstractController::UrlFor::ClassMethods"
       ],
       "prepends": [],
       "methods": [],
@@ -7531,8 +7604,20 @@
     {
       "name": "ActionView::Base",
       "library": "actionview",
-      "includes": [],
-      "extends": [],
+      "includes": [
+        "ActionView::Context",
+        "ERB::Util",
+        "ActionView::Helpers::UrlHelper",
+        "ActionView::Helpers::FormTagHelper",
+        "ActionView::Helpers::FormHelper",
+        "ActionView::Helpers::TranslationHelper",
+        "ActionView::Helpers",
+        "ActionCable::Helpers::ActionCableHelper"
+      ],
+      "extends": [
+        "ActionView::Helpers::UrlHelper::ClassMethods",
+        "ActionView::Helpers::SanitizeHelper::ClassMethods"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -8206,6 +8291,7 @@
       "name": "ActiveModel::Errors",
       "library": "activemodel",
       "includes": [
+        "Enumerable",
         "ErrorSummary"
       ],
       "extends": [
@@ -8651,7 +8737,9 @@
     {
       "name": "ActiveModel::Type::ImmutableString",
       "library": "activemodel",
-      "includes": [],
+      "includes": [
+        "ActiveModel::Type::Helpers::Immutable"
+      ],
       "extends": [],
       "prepends": [],
       "methods": [],
@@ -8792,8 +8880,13 @@
     {
       "name": "ActiveModel::Type::Value",
       "library": "activemodel",
-      "includes": [],
-      "extends": [],
+      "includes": [
+        "ActiveModel::Type::SerializeCastValue",
+        "ActiveModel::Type::SerializeCastValue::DefaultImplementation"
+      ],
+      "extends": [
+        "ActiveModel::Type::SerializeCastValue::ClassMethods"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -9053,8 +9146,122 @@
     {
       "name": "ActiveRecord::Base",
       "library": "activerecord",
-      "includes": [],
+      "includes": [
+        "ActiveModel::Validations",
+        "ActiveSupport::Callbacks",
+        "ActiveModel::Validations::HelperMethods",
+        "ActiveModel::Conversion",
+        "ActiveModel::API",
+        "ActiveRecord::Core",
+        "ActiveRecord::Persistence",
+        "ActiveRecord::ReadonlyAttributes",
+        "ActiveRecord::ModelSchema",
+        "ActiveRecord::Inheritance",
+        "ActiveRecord::Scoping",
+        "ActiveRecord::Scoping::Default",
+        "ActiveRecord::Scoping::Named",
+        "ActiveRecord::Sanitization",
+        "ActiveRecord::AttributeAssignment",
+        "ActiveRecord::Integration",
+        "ActiveRecord::Validations",
+        "ActiveRecord::CounterCache",
+        "ActiveModel::AttributeRegistration",
+        "ActiveModel::Attributes::Normalization",
+        "ActiveModel::AttributeMethods",
+        "ActiveModel::Dirty",
+        "ActiveModel::Validations::Callbacks",
+        "ActiveRecord::Attributes",
+        "ActiveRecord::Locking::Optimistic",
+        "ActiveRecord::Locking::Pessimistic",
+        "ActiveRecord::Encryption::EncryptableRecord",
+        "ActiveRecord::AttributeMethods",
+        "ActiveRecord::AttributeMethods::Read",
+        "ActiveRecord::AttributeMethods::Write",
+        "ActiveRecord::AttributeMethods::BeforeTypeCast",
+        "ActiveRecord::AttributeMethods::Query",
+        "ActiveRecord::AttributeMethods::PrimaryKey",
+        "ActiveRecord::AttributeMethods::TimeZoneConversion",
+        "ActiveRecord::AttributeMethods::Dirty",
+        "ActiveRecord::AttributeMethods::Serialization",
+        "ActiveRecord::Callbacks",
+        "ActiveRecord::Timestamp",
+        "ActiveRecord::Associations",
+        "ActiveModel::SecurePassword",
+        "ActiveRecord::SecurePassword",
+        "ActiveRecord::AutosaveAssociation",
+        "ActiveRecord::NestedAttributes",
+        "ActiveRecord::Transactions",
+        "ActiveRecord::TouchLater",
+        "ActiveRecord::NoTouching",
+        "ActiveRecord::Reflection",
+        "ActiveModel::Serializers::JSON",
+        "ActiveRecord::Serialization",
+        "ActiveRecord::Store",
+        "ActiveRecord::SecureToken",
+        "ActiveRecord::TokenFor",
+        "ActiveRecord::SignedId",
+        "ActiveRecord::Suppressor",
+        "ActiveRecord::Marshalling::Methods",
+        "GlobalID::Identification"
+      ],
       "extends": [
+        "ActiveModel::Validations::ClassMethods",
+        "ActiveSupport::Callbacks::ClassMethods",
+        "ActiveSupport::DescendantsTracker",
+        "ActiveModel::Translation",
+        "ActiveModel::Validations::HelperMethods",
+        "ActiveModel::Conversion::ClassMethods",
+        "ActiveSupport::Benchmarkable",
+        "ActiveRecord::ConnectionHandling",
+        "ActiveRecord::QueryCache::ClassMethods",
+        "ActiveRecord::Querying",
+        "ActiveRecord::Translation",
+        "ActiveRecord::DynamicMatchers",
+        "ActiveRecord::DelegatedType",
+        "ActiveRecord::Explain",
+        "ActiveRecord::Enum",
+        "ActiveRecord::Delegation::DelegateCache",
+        "ActiveRecord::Aggregations::ClassMethods",
+        "ActiveRecord::Core::ClassMethods",
+        "ActiveRecord::Persistence::ClassMethods",
+        "ActiveRecord::ReadonlyAttributes::ClassMethods",
+        "ActiveRecord::ModelSchema::ClassMethods",
+        "ActiveRecord::Inheritance::ClassMethods",
+        "ActiveRecord::Scoping::ClassMethods",
+        "ActiveRecord::Scoping::Default::ClassMethods",
+        "ActiveRecord::Scoping::Named::ClassMethods",
+        "ActiveRecord::Sanitization::ClassMethods",
+        "ActiveRecord::Integration::ClassMethods",
+        "ActiveRecord::Validations::ClassMethods",
+        "ActiveRecord::CounterCache::ClassMethods",
+        "ActiveModel::AttributeRegistration::ClassMethods",
+        "ActiveModel::Attributes::Normalization::ClassMethods",
+        "ActiveModel::AttributeMethods::ClassMethods",
+        "ActiveModel::Validations::Callbacks::ClassMethods",
+        "ActiveRecord::Attributes::ClassMethods",
+        "ActiveRecord::Locking::Optimistic::ClassMethods",
+        "ActiveRecord::Encryption::EncryptableRecord::ClassMethods",
+        "ActiveRecord::AttributeMethods::ClassMethods",
+        "ActiveRecord::AttributeMethods::Read::ClassMethods",
+        "ActiveRecord::AttributeMethods::Write::ClassMethods",
+        "ActiveRecord::AttributeMethods::PrimaryKey::ClassMethods",
+        "ActiveRecord::AttributeMethods::TimeZoneConversion::ClassMethods",
+        "ActiveRecord::AttributeMethods::Serialization::ClassMethods",
+        "ActiveRecord::Callbacks::ClassMethods",
+        "ActiveRecord::Timestamp::ClassMethods",
+        "ActiveRecord::Associations::ClassMethods",
+        "ActiveModel::SecurePassword::ClassMethods",
+        "ActiveRecord::SecurePassword::ClassMethods",
+        "ActiveRecord::AutosaveAssociation::ClassMethods",
+        "ActiveRecord::NestedAttributes::ClassMethods",
+        "ActiveRecord::Transactions::ClassMethods",
+        "ActiveRecord::NoTouching::ClassMethods",
+        "ActiveRecord::Reflection::ClassMethods",
+        "ActiveRecord::Store::ClassMethods",
+        "ActiveRecord::SecureToken::ClassMethods",
+        "ActiveRecord::TokenFor::ClassMethods",
+        "ActiveRecord::SignedId::ClassMethods",
+        "ActiveRecord::Suppressor::ClassMethods",
         "Tracking::Lookup"
       ],
       "prepends": [],
@@ -11432,8 +11639,13 @@
     {
       "name": "ActiveSupport::CurrentAttributes",
       "library": "activesupport",
-      "includes": [],
-      "extends": [],
+      "includes": [
+        "ActiveSupport::Callbacks"
+      ],
+      "extends": [
+        "ActiveSupport::Callbacks::ClassMethods",
+        "ActiveSupport::DescendantsTracker"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -11676,6 +11888,7 @@
       "name": "Array",
       "library": null,
       "includes": [
+        "Enumerable",
         "ListSentence"
       ],
       "extends": [],
@@ -12076,9 +12289,55 @@
       ]
     },
     {
-      "name": "Struct",
+      "name": "KeyError",
       "library": null,
       "includes": [],
+      "extends": [],
+      "prepends": [
+        "DidYouMean::Correctable"
+      ],
+      "methods": [],
+      "library_methods": [],
+      "ancestors": [
+        "DidYouMean::Correctable",
+        "KeyError",
+        "IndexError",
+        "StandardError",
+        "Exception",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "KeyError",
+        "IndexError",
+        "StandardError",
+        "Exception",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Railscan::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Struct",
+      "library": null,
+      "includes": [
+        "Enumerable"
+      ],
       "extends": [],
       "prepends": [],
       "methods": [],

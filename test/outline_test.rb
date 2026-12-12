@@ -19,6 +19,14 @@ class OutlineTest < Minitest::Test
     end
   end
 
+  def test_written_requires_a_name_after_the_separator
+    node = ->(text) { Prism.parse(text).value.statements.body.first }
+    assert_nil Railscan::Outline.written(node.call("Shop::"))
+    assert_nil Railscan::Outline.written(node.call("::"))
+    assert_equal "::Shop::Order", Railscan::Outline.written(node.call("::Shop::Order"))
+    assert_equal "Shop::Order", Railscan::Outline.written(node.call("Shop::Order"))
+  end
+
   def test_a_name_comes_from_the_nesting_it_is_written_in
     found = outline(<<~RUBY)
       module Shop

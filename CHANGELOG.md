@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The constant path helpers return nil when Prism recovers a path with no name after `::`.
+
 - The signatures for `Facts::Reader#fetch` and `#optional` now follow the requested String, Integer, Hash or Array class. A missing or null optional value can still return nil.
 
 - When a signal stops `rbs collection install`, `railscan init` reports the signal number instead of an empty exit code.

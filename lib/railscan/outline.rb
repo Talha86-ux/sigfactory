@@ -157,10 +157,12 @@ module Railscan
       case node
       when Prism::ConstantReadNode then node.name.to_s
       when Prism::ConstantPathNode
+        # Prism can recover an unfinished path with a missing name.
+        name = node.name or return nil
         parent = node.parent
-        return "::#{node.name}" if parent.nil?
+        return "::#{name}" if parent.nil?
 
-        written(parent)&.then { "#{_1}::#{node.name}" }
+        written(parent)&.then { "#{_1}::#{name}" }
       end
     end
 

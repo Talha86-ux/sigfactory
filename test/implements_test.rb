@@ -12,6 +12,14 @@ class ImplementsTest < Minitest::Test
 
   def annotate(text, known: ALL, self_of: ->(_) { "singleton(::Order)" }, instance_of: ->(_) {}) = Railscan::Implements.annotate(text, known, self_of, instance_of)
 
+  def test_path_requires_a_name_after_the_separator
+    node = ->(text) { Prism.parse(text).value.statements.body.first }
+    assert_nil Railscan::Implements.path(node.call("Shop::"))
+    assert_nil Railscan::Implements.path(node.call("::"))
+    assert_equal "Shop::Order", Railscan::Implements.path(node.call("::Shop::Order"))
+    assert_equal "Shop::Order", Railscan::Implements.path(node.call("Shop::Order"))
+  end
+
   def test_a_concerns_class_methods_are_the_modules_and_run_on_its_class
     assert_equal <<~RUBY, annotate(<<~RUBY)
       module Shop

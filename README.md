@@ -1,6 +1,8 @@
 # railscan (Rails Code Analyzer)
 
-railscan reads the models of a booted Rails app and writes RBS that names every column and every association.
+Generate RBS signatures and JSON facts from Rails models. Steep checks your app against the signatures. The [rbs-lean experiments](https://github.com/meganemura/rbs-lean) in Lean 4 use both outputs to check enum types.
+
+railscan reads the models of a booted Rails app and generates signatures for their columns and associations.
 With those signatures, plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table.
 `railscan check` runs Steep and says each of those refusals in the model's own words.
 railscan also writes a skeleton of every other class and module the app defines, exact in its shape and untyped in everything else, so the first check of an app with no signatures of its own reports calls that cannot work, not classes that are not declared.

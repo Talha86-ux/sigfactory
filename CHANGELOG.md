@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Align the gem and README introductions with the GitHub description.
+
 - Signature generation leaves an empty constant path alone instead of looking it up as a nested name.
 
 - The constant path helpers return nil when Prism recovers a path with no name after `::`.

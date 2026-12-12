@@ -1,6 +1,10 @@
 # railscan (Rails Code Analyzer)
 
-railscan は、起動済みの Rails アプリからモデルを読み取り、すべてのカラム名と関連名を含む RBS を生成します。
+railscan は Rails のモデルから RBS のシグネチャと JSON 形式の属性情報を生成します。
+Steep は生成したシグネチャを使ってアプリを型検査します。
+Lean 4 を使った [rbs-lean の実験](https://github.com/meganemura/rbs-lean)では、この 2 つの出力を使って enum の型を検証します。
+
+railscan は、起動済みの Rails アプリからモデルを読み取り、カラムや関連のシグネチャを生成します。
 この RBS を使うと、標準の Steep でカラム名や関連名の打ち間違い、型が合わない値、別のテーブルの ID の使用を検出できます。
 `railscan check` は Steep を実行し、各エラーをモデルで使われている用語で説明します。
 

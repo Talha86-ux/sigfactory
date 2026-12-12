@@ -6,7 +6,8 @@ Gem::Specification.new do |spec|
   spec.name = "railscan"
   spec.version = Railscan::VERSION
   spec.authors = ["meganemura"]
-  spec.summary = "Read a booted Rails app's models, write RBS that names every column and association, and report Steep's diagnostics in the model's words."
+  spec.summary = "Generate RBS signatures and JSON facts from Rails models."
+  spec.description = "Generate RBS signatures and JSON facts from Rails models. Steep checks your app against the signatures. Lean 4 experiments use both outputs to check enum types."
   spec.homepage = "https://github.com/meganemura/railscan"
   spec.license = "MIT"
   spec.metadata = {

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- When a signal stops `rbs collection install`, `railscan init` reports the signal number instead of an empty exit code.
+
 - Railscan checks the state used to reflect models and write signatures with both Steep and Scarp at hint level. The signatures for the app are unchanged.
 
 - A module a library mixes into its own class is written into that class's signature when the RBS collection declares the module but leaves the mixin out, so `initializer` is answered on a `Rails::Railtie` and `to_sgid` on a model. A module the signatures already mix in, also through another module, and one with a self type, are left out. On an open source app this took 6 diagnostics away.

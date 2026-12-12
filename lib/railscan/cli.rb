@@ -372,7 +372,8 @@ module Railscan
       end
 
       @err.puts output unless output.empty?
-      @err.puts "railscan: rbs collection install failed (exit #{status.exitstatus}); run bundle exec rbs collection install, then railscan baseline"
+      reason = status.signaled? ? "signal #{status.termsig}" : "exit #{status.exitstatus}"
+      @err.puts "railscan: rbs collection install failed (#{reason}); run bundle exec rbs collection install, then railscan baseline"
       false
     end
 

@@ -145,7 +145,7 @@ class InitTest < Minitest::Test
   end
 
   # The install reaches the network, so a stand-in takes its place: first
-  # one that fails as an offline install would, then one that puts the
+  # an offline failure, then a signal, then a command that puts the
   # fixture's lock and collection where `rbs collection install` puts them,
   # and notes the Gemfile it was handed, so the lock is the app's whichever
   # bundle railscan runs in.
@@ -172,6 +172,16 @@ class InitTest < Minitest::Test
         railscan: rbs collection install failed (exit 3); run bundle exec rbs collection install, then railscan baseline
       TEXT
       assert_equal Railscan::Init::COLLECTION_TEXT, File.read(File.join(dir, "rbs_collection.yaml"))
+      refute File.exist?(File.join(dir, Railscan::Workspace::BASELINE))
+
+      interrupted = [RbConfig.ruby, "-e", "warn 'installing'; Process.kill('TERM', Process.pid)"]
+      status, out, err = init(dir, interrupted)
+      assert_equal 1, status
+      assert_includes out, "skipped .railscan/baseline.json"
+      assert_equal <<~TEXT, err
+        installing
+        railscan: rbs collection install failed (signal #{Signal.list.fetch("TERM")}); run bundle exec rbs collection install, then railscan baseline
+      TEXT
       refute File.exist?(File.join(dir, Railscan::Workspace::BASELINE))
 
       installing = [

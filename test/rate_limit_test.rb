@@ -49,6 +49,7 @@ class RateLimitTest < Minitest::Test
       class OrdersController < ApplicationController
         allow_browser versions: :modern, if: -> { too_many }
         allow_browser versions: :modern, unless: -> { too_mny }
+        allow_browser versions: :modern, block: -> { too_many }
         etag { too_many }
         etag { |options| too_mny }
 
@@ -58,7 +59,7 @@ class RateLimitTest < Minitest::Test
       end
     RUBY
     assert_equal ["app/probe.rb:6:48: [error] Type `::OrdersController` does not have method `too_mny`",
-                  "app/probe.rb:8:19: [error] Type `::OrdersController` does not have method `too_mny`"],
+                  "app/probe.rb:9:19: [error] Type `::OrdersController` does not have method `too_mny`"],
                  Probe.check(ruby, facts: facts).map(&:to_s)
   end
 

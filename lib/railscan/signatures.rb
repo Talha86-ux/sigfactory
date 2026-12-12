@@ -118,7 +118,8 @@ module Railscan
       ["ActionController::RequestForgeryProtection::ClassMethods", "protect_from_forgery", %w[if unless], "", "**untyped options", ""],
       ["ActionController::ContentSecurityPolicy::ClassMethods", "content_security_policy", %w[if unless], "?bool enabled",
        "**untyped options", " ?{ (untyped policy) [self: SELF] -> untyped }"],
-      ["ActionController::AllowBrowser::ClassMethods", "allow_browser", %w[if unless], "versions: untyped", "?block: untyped, **untyped options", ""],
+      ["ActionController::AllowBrowser::ClassMethods", "allow_browser", %w[if unless], "versions: untyped",
+       "?block: ^() [self: SELF] -> untyped, **untyped options", ""],
       ["ActionController::ConditionalGet::ClassMethods", "etag", NO_LAMBDAS, "", "", " { (?untyped options) [self: SELF] -> untyped }"]
     ].freeze #: Array[[String, String, Array[String], String, String, String]]
 
@@ -990,7 +991,7 @@ module Railscan
           kinds = options.empty? ? [[nil, nil]] : [callback, "Symbol"].product([callback, "Symbol"])
           shapes = kinds.map do |first, second|
             lambdas = [first && "?#{options[0]}: #{first}", second && "?#{options[1]}: #{second}"].compact
-            parameters = [before, *lambdas, after].reject(&:empty?).join(", ")
+            parameters = [before, *lambdas, after].reject(&:empty?).join(", ").gsub("SELF", "::#{@name}")
             "(#{parameters})#{block.sub("SELF", "::#{@name}")} -> untyped"
           end
           "def self.#{name}: #{shapes.join("\n#{" " * (name.size + 9)}| ")}"

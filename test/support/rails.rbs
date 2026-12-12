@@ -70,7 +70,7 @@ module ActionController
 
   module AllowBrowser
     module ClassMethods
-      def allow_browser: (versions: untyped, ?block: untyped, **untyped options) -> void
+      def allow_browser: (versions: untyped, ?block: ^() -> void, **untyped options) -> void
     end
   end
 

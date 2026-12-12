@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A class, a module, or a constant in the block of `Rails.application.config.to_prepare`, `Rails.application.reloader.to_prepare`, or `after_initialize` is read from the source as if written around the block, as one in `ActiveSupport.on_load` already was. A module that only the source defines and that the app mixes into several library classes, such as one an initializer includes into Active Storage's controllers, gets the nearest class they share as its self type. A concern that another concern includes still runs its `included` block on the class, as Active Support defers it there. On an open source app this took 11 diagnostics away.
 - `in_batches` without a block, as in `stale.in_batches.delete_all`, returns Active Record's `BatchEnumerator` on a model, its relations, and its association proxies, where the RBS collection declares only the form with a block. With a block, each batch is a relation of the model. On an open source app this took 12 diagnostics away.
 - What a helper's views answer comes from the app's own controllers and mailers. Rails mixes the app's helpers into a gem's controllers too, such as Action Mailbox's conductor, which do not call `helper_method` methods the app defines, so a helper could not call one.
 - A model the app defines outside `app/models`, such as one in `lib/` that extends a library's namespace, is read as the app's: its columns and associations are typed. A model stands on its nearest superclass that a signature declares, such as `ActionText::Record`, instead of `ActiveRecord::Base`.

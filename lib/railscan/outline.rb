@@ -299,8 +299,19 @@ module Railscan
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> bool
       def hook?(node)
-        receiver = constant_path(node.receiver)&.delete_prefix("::")
+        receiver = chain(node.receiver)
         !receiver.nil? && node.block.is_a?(Prism::BlockNode) && @hooks.include?("#{receiver}.#{node.name}")
+      end
+
+      # A receiver as written: a constant, or calls without arguments on
+      # one, such as Rails.application.config. nil for anything else.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> String?
+      def chain(node)
+        return constant_path(node)&.delete_prefix("::") unless node.is_a?(Prism::CallNode)
+        return nil unless node.arguments.nil? && node.block.nil?
+
+        (receiver = chain(node.receiver)) && "#{receiver}.#{node.name}"
       end
 
       # The classes, modules, and constants of a hook's block. Its methods

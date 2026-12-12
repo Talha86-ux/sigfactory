@@ -234,6 +234,7 @@ Concern からこれらのメソッドを呼び出せます。
 複数のモデルだけが include するモジュールでは、すべてのモデルで定義が一致するレコードのメソッド（共通の関連など）を `<Module>::_Shared` にまとめ、self 型に加えます。
 そのモジュールの `self.class` は、モジュール自身のクラスメソッドにも答えます。
 `ActiveSupport.on_load(:active_record) { include M }` や `ActiveStorage::Attachment.include M`、`prepend` のように、アプリがライブラリ内の 1 つのクラスにモジュールを組み込む場合、そのモジュールのメソッドと `included` のブロックは組み込み先のクラスを self として実行されます。
+イニシャライザが Active Storage のコントローラ群に include するモジュールのように、ソースだけが定義し、アプリが複数のライブラリのクラスに組み込むモジュールは、それらのクラスに共通するいちばん近いクラスを self 型にします。
 `ActiveSupport.on_load(:active_storage_blob) do def accessible_to?(user)` のように、アプリのファイルがライブラリのクラスにメソッドを定義した場合、シグネチャがなければそのクラスのメソッドとして untyped で宣言します。
 Active Support が `ActiveSupport::CurrentAttributes` に定義する `set` のように、ライブラリが自分のクラスに定義する public メソッドも、シグネチャがそのクラスにも、シグネチャが include や extend するモジュールやインターフェースにも、クラスの祖先にも宣言していなければ、untyped で宣言します。
 C で書いたメソッド、標準ライブラリのメソッド、`new` は RBS に任せます。
@@ -284,8 +285,8 @@ end
 スーパークラスと、include と extend するモジュールの名前は、それを書いたクラスやモジュールの内側から順に、Ruby が定数を探すのと同じように解決します。
 ほかに、定数と、`def`、`attr_reader`、`attr_writer`、`attr_accessor`、`alias`、`alias_method`、Active Support の `delegate` で定義するメソッドを、可視性と、Ruby が示すはずの引数のまま読みます。
 `delegate` のメソッドは、Active Support が定義するとおり、まわりの可視性にかかわらず `private: true` がなければ public です。
-`ActiveSupport.on_load` のブロックの中のクラス、モジュール、定数は、ブロックの外に書いたものとして読みます。
-Rails はフレームワークを読み込んだときにそのブロックを動かし、ブロックは定数を書いた場所に定義するからです。
+`ActiveSupport.on_load`、`Rails.application.config.to_prepare`、`Rails.application.reloader.to_prepare`、`after_initialize` のブロックの中のクラス、モジュール、定数は、ブロックの外に書いたものとして読みます。
+Rails はフレームワークを読み込んだときやアプリの準備のときにそのブロックを動かし、ブロックは定数を書いた場所に定義するからです。
 そのブロックの中のメソッドやマクロはフレームワークのクラスの上で動くので、読みません。
 リテラルのメンバーを持つ `Struct.new` と `Data.define` は、`app/` と同じくレコードになります。
 オートローダーも読むクラスは、Ruby が示した形をそのまま保ち、ソースだけが定義するメソッドと定数を足します。

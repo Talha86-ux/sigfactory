@@ -271,9 +271,28 @@ module Railscan
       outlines.group_by(&:name).each do |name, parts|
         read = combine(parts.map { resolved(_1, known) })
         own = namespaces[name]
-        namespaces[name] = own ? gain(own, read) : read
+        namespaces[name] = own ? gain(own, read) : read.with(self_type: patched_base(facts, declared, read))
       end
       facts.with(namespaces: namespaces.values.sort_by(&:name))
+    end
+
+    # The self type of a module read from source that the app mixes into
+    # library classes only, such as one an initializer includes into
+    # several Active Storage controllers: the nearest superclass they share
+    # that a signature declares. Reflect gives the self type of a module the
+    # app loads, but never sees one the source alone defines.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs read: Facts::Namespace
+    #: (Facts, Declarations, Facts::Namespace) -> String?
+    def self.patched_base(facts, declared, read)
+      return nil unless read.kind == "module" && facts.namespaces.none? { _1.includes.include?(read.name) }
+
+      classes = facts.patches.select { (_1.includes + _1.prepends).include?(read.name) }
+      first, *rest = classes.map(&:superclasses)
+      return nil if first.nil? || rest.empty?
+
+      first.find { |name| rest.all? { _1.include?(name) } && declared.declared?(name) && !%w[Object BasicObject].include?(name) }
     end
 
     # The class or module a written name means, tried through the names
@@ -437,10 +456,14 @@ module Railscan
       end
 
       # Whether one of the app's modules includes the module named, so that
-      # the module's included hook can run with that module as self.
+      # the module's included hook can run with that module as self. A
+      # module that is a concern itself holds the hook back for the class
+      # that includes it, as Active Support does.
       # @rbs name: String
       #: (String) -> bool
-      def included_by_module?(name) = @facts.namespaces.any? { _1.kind == "module" && _1.includes.include?(name) }
+      def included_by_module?(name)
+        @facts.namespaces.any? { _1.kind == "module" && _1.includes.include?(name) && !_1.extends.include?("ActiveSupport::Concern") }
+      end
 
       # Whether railscan gives the module named a self type.
       # @rbs name: String

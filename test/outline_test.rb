@@ -349,9 +349,15 @@ class OutlineTest < Minitest::Test
           class Skipped; end
         end
       end
+      Rails.application.config.to_prepare do
+        module Shop::Prepared; end
+      end
+      Rails.application.config(1).to_prepare do
+        class Shop::NotHooked; end
+      end
     RUBY
-    found = Railscan::Outline.of(hooked, hooks: %w[ActiveSupport.on_load]).to_h { [_1.name, _1] }
-    assert_equal %w[Shop Shop::Embed], found.keys.sort
+    found = Railscan::Outline.of(hooked, hooks: %w[ActiveSupport.on_load Rails.application.config.to_prepare]).to_h { [_1.name, _1] }
+    assert_equal %w[Shop Shop::Embed Shop::Prepared], found.keys.sort
     assert_equal [%w[LIMIT], []], [found.fetch("Shop").constants, found.fetch("Shop").defined_methods]
     assert_equal [%w[KIND], %w[kind]], [found.fetch("Shop::Embed").constants, found.fetch("Shop::Embed").defined_methods.map(&:name)]
     assert_equal %w[Shop], outline(hooked).keys

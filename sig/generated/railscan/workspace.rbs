@@ -114,7 +114,8 @@ module Railscan
     # : (Array[String], Declarations, Facts?) -> Array[Facts::Reference]
     def unknown_references: (Array[String], Declarations, Facts?) -> Array[Facts::Reference]
 
-    # The calls whose block Rails runs once the framework it names loads.
+    # The calls whose block Rails runs once the framework it names loads,
+    # or before each request in development and once at boot otherwise.
     # An app defines a class there, such as one that extends Action Text,
     # so the class is there whenever the code that uses it runs.
     HOOKS: Array[String]

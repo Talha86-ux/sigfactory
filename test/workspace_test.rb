@@ -53,11 +53,15 @@ class WorkspaceTest < Minitest::Test
       checked = Railscan::Project.open(dir).checked_files
       assert_equal %w[app/models/order.rb test/models/order_test.rb], checked & %w[app/models/order.rb test/models/order_test.rb]
       outlines = workspace.outlines(Shop.facts, checked)
-      assert_equal %w[ActiveSupport ActiveSupport::TestCase DistinctMessages ErrorSummary ListSentence OrderTest ParcelLabel ReceiptFooter ReceiptPrinter ReceiptStamp], outlines.map(&:name).sort
+      assert_equal %w[ActiveSupport ActiveSupport::TestCase DistinctMessages ErrorSummary ListSentence OrderTest ParcelLabel ReceiptFooter ReceiptPrinter ReceiptStamp SupportNote], outlines.map(&:name).sort
       label = outlines.find { _1.name == "ParcelLabel" }
       assert_equal [[], %w[PREFIX], []], [label.constants, label.private_constants, label.defined_methods]
       declared = Railscan::Declarations.read(dir, Railscan::Project.open(dir).libraries("sig/railscan/x.rbs"))
       assert_nil workspace.stale_signature(Shop.facts, declared, outlines)
+      # The overrides mix SupportNote into two of Active Record's errors,
+      # so its self is the error class they share.
+      assert_equal "module ::SupportNote : ::ActiveRecord::ActiveRecordError",
+                   File.read(File.join(dir, "sig/railscan/support_note.rbs")).lines[1].chomp
 
       printer = File.join(dir, "test/support/receipt_printer.rb")
       File.write(printer, File.read(printer).sub("class ReceiptPrinter\n", "class ReceiptPrinter\n  def footer = \"thanks\"\n"))

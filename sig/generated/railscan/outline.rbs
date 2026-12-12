@@ -219,6 +219,12 @@ module Railscan
       # : (Prism::CallNode) -> bool
       def hook?: (Prism::CallNode) -> bool
 
+      # A receiver as written: a constant, or calls without arguments on
+      # one, such as Rails.application.config. nil for anything else.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def chain: (Prism::Node?) -> String?
+
       # The classes, modules, and constants of a hook's block. Its methods
       # and macros run on whatever self the hook gives, which the text does
       # not settle, so they are passed over.

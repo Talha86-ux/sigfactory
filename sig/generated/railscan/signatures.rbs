@@ -170,6 +170,17 @@ module Railscan
     # : (Facts, Declarations, Array[Outline::Namespace]) -> Facts
     def self.merge: (Facts, Declarations, Array[Outline::Namespace]) -> Facts
 
+    # The self type of a module read from source that the app mixes into
+    # library classes only, such as one an initializer includes into
+    # several Active Storage controllers: the nearest superclass they share
+    # that a signature declares. Reflect gives the self type of a module the
+    # app loads, but never sees one the source alone defines.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs read: Facts::Namespace
+    # : (Facts, Declarations, Facts::Namespace) -> String?
+    def self.patched_base: (Facts, Declarations, Facts::Namespace) -> String?
+
     # The class or module a written name means, tried through the names
     # around it, innermost first, then at the top: the first that a
     # signature, the facts, or the source define wins, as Ruby looks up a
@@ -239,7 +250,9 @@ module Railscan
       def instance: (String) -> String
 
       # Whether one of the app's modules includes the module named, so that
-      # the module's included hook can run with that module as self.
+      # the module's included hook can run with that module as self. A
+      # module that is a concern itself holds the hook back for the class
+      # that includes it, as Active Support does.
       # @rbs name: String
       # : (String) -> bool
       def included_by_module?: (String) -> bool

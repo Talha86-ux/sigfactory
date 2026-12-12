@@ -203,10 +203,15 @@ module Railscan
       end.uniq.sort_by { [_1.path, _1.nesting] }
     end
 
-    # The calls whose block Rails runs once the framework it names loads.
+    # The calls whose block Rails runs once the framework it names loads,
+    # or before each request in development and once at boot otherwise.
     # An app defines a class there, such as one that extends Action Text,
     # so the class is there whenever the code that uses it runs.
-    HOOKS = %w[ActiveSupport.on_load].freeze #: Array[String]
+    HOOKS = %w[
+      ActiveSupport.on_load
+      Rails.application.config.to_prepare Rails.application.reloader.to_prepare Rails.configuration.to_prepare
+      Rails.application.config.after_initialize Rails.configuration.after_initialize
+    ].freeze #: Array[String]
 
     # The classes and modules of the checked files, paths from the root,
     # that the app's autoloaders do not load, such as its tests: Reflect

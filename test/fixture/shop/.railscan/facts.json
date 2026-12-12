@@ -2,7 +2,7 @@
   "railscan": 16,
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "933c98c19d8a89cc92b97f4abb2e088ffbafb7f292bca9916a81075ece49acd8",
+    "digest": "82f042ae8f7098ce9d73742fb152434d6a48ea04c941da72fdfdf645153dbdd8",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -55,6 +55,7 @@
       "app/services/overrides/error_summary_override.rb": "96a874ecfbba04378adbdab796e3fe56b4d86cfb772a2eec4a9b680e62cd9b02",
       "app/services/overrides/list_sentence_override.rb": "e975b9aec1faab45587fd7ffec9c43bde74e746a8b3a5736378f17fbabbfadc6",
       "app/services/overrides/receipt_footer_override.rb": "3f583f68ac89a25ee391ec5e1f4273b73c3f26e39a82ac38094f0553c9f400bf",
+      "app/services/overrides/support_note_override.rb": "49dd50a42191fe75b95dacf43b4c0a60df059d2b36fc185726eea374d1430313",
       "app/services/parcel_label.rb": "272abb8f1d3a2aad764dba21a2adabf3a7a9f444b66f443f3534ea767f134d96",
       "app/services/payments/card_charge.rb": "5502852ab1cbf3173a2c84eb5727af8576488982de61551c0927f4db46d8de64",
       "app/services/payments/declined.rb": "bcc525ff9fdb4b40c13dfd84b1aca927c20e15efb35e9050b7c155add8cb12ea",
@@ -4603,7 +4604,8 @@
   "unloaded": [
     "app/services/overrides/error_summary_override.rb",
     "app/services/overrides/list_sentence_override.rb",
-    "app/services/overrides/receipt_footer_override.rb"
+    "app/services/overrides/receipt_footer_override.rb",
+    "app/services/overrides/support_note_override.rb"
   ],
   "outside": [
     {
@@ -11169,6 +11171,120 @@
         "ActiveModel::Callbacks",
         "ActiveModel::Naming",
         "ActiveModel::Validations::ClassMethods",
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Railscan::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "ActiveRecord::RecordInvalid",
+      "library": "activerecord",
+      "includes": [
+        "SupportNote"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "record",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ancestors": [
+        "ActiveRecord::RecordInvalid",
+        "SupportNote",
+        "ActiveRecord::ActiveRecordError",
+        "StandardError",
+        "Exception",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "ActiveRecord::RecordInvalid",
+        "ActiveRecord::ActiveRecordError",
+        "StandardError",
+        "Exception",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Railscan::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "ActiveRecord::RecordNotFound",
+      "library": "activerecord",
+      "includes": [
+        "SupportNote"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "id",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "model",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "primary_key",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ancestors": [
+        "ActiveRecord::RecordNotFound",
+        "SupportNote",
+        "ActiveRecord::ActiveRecordError",
+        "StandardError",
+        "Exception",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "ActiveRecord::RecordNotFound",
+        "ActiveRecord::ActiveRecordError",
+        "StandardError",
+        "Exception",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
         "Railscan::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",

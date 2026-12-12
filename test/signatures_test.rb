@@ -318,10 +318,41 @@ class SignaturesTest < Minitest::Test
     RBS
   end
 
+  def test_an_empty_reference_has_no_constant_to_look_up
+    reference = Railscan::Outline::Reference.new(path: "", nesting: ["Store"])
+    assert_equal "", Railscan::Signatures.resolve(reference, ->(name) { flunk "looked up #{name.inspect}" })
+  end
+
+  def test_only_a_standard_library_warrants_a_steepfile_entry
+    namespace = Shop.facts.outside.find { _1.library.nil? }.namespace
+    facts = Shop.facts.with(outside: [
+      Railscan::Facts::Outside.new(library: nil, namespace: namespace.with(name: "RemoteService")),
+      Railscan::Facts::Outside.new(library: "net-http", namespace: namespace.with(name: "Net::HTTP"))
+    ])
+    assert_equal ["net-http"], Railscan::Signatures.standard_libraries(facts, Shop.declarations)
+    reports = Railscan::Signatures.untyped(facts, Shop.declarations).to_h
+    assert_equal "methods", reports.fetch("RemoteService").subject
+    standard = reports.fetch("Net::HTTP")
+    assert_equal "library net-http", standard.subject
+    assert_equal %(add library "net-http" to the Steepfile's target; RBS ships its signatures), standard.fix
+  end
+
+  def test_a_mounted_helper_declared_by_the_app_is_left_to_the_app
+    routes = written.fetch("_route_helpers.rbs")
+    assert_includes routes, "interface ::_RouteMountedHelpers\n  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\nend"
+    app = { "sig/receipt_link.rbs" => "class ReceiptLink\n  def main_app: () -> ReceiptLink\nend\n" }
+    routes = written_with(app).fetch("_route_helpers.rbs")
+    assert_includes routes, "interface ::_RouteMountedHelpers\nend"
+    refute_includes routes, "def main_app:"
+    RBS::Parser.parse_signature(routes)
+  end
+
   # Ruby's order of parameters that RBS has no spelling for takes anything
   # in that place, never a narrower list.
   def test_parameters_ruby_orders_and_rbs_cannot_spell_take_anything
     parameter = ->(kind, name = nil) { Railscan::Facts::Parameter.new(kind: kind, name: name) }
+    assert_equal "(*untyped, **untyped)", Railscan::Signatures.parameters([parameter.("rest"), parameter.("keyrest")])
+    assert_equal "(*untyped items, **untyped opts)", Railscan::Signatures.parameters([parameter.("rest", "items"), parameter.("keyrest", "opts")])
     assert_equal "(*untyped)", Railscan::Signatures.parameters([parameter.("opt", "a"), parameter.("req", "b")])
     assert_equal "(*untyped, **untyped)", Railscan::Signatures.parameters([parameter.("rest", "*"), parameter.("keyrest", "**"), parameter.("block", "&")])
     assert_equal "(untyped a, **untyped)", Railscan::Signatures.parameters([parameter.("req", "a"), parameter.("keyreq", "not a name")])

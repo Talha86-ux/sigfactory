@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Signature generation leaves an empty constant path alone instead of looking it up as a nested name.
+
 - The constant path helpers return nil when Prism recovers a path with no name after `::`.
 
 - The signatures for `Facts::Reader#fetch` and `#optional` now follow the requested String, Integer, Hash or Array class. A missing or null optional value can still return nil.

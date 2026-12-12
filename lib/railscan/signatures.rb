@@ -313,7 +313,9 @@ module Railscan
       return path.delete_prefix("::") if path.start_with?("::")
 
       head, *rest = path.split("::")
-      found = [*reference.nesting.map { "#{_1}::#{head}" }, head.to_s].find { known.call(_1) }
+      return path unless head
+
+      found = [*reference.nesting.map { "#{_1}::#{head}" }, head].find { known.call(_1) }
       found ? [found, *rest].join("::") : path
     end
 
@@ -385,13 +387,14 @@ module Railscan
       spellable = true
       rest = nil #: String?
       parameters.each do |parameter|
-        name = parameter.name&.match?(PARAMETER) ? " #{parameter.name}" : ""
+        raw = parameter.name
+        name = raw && raw.match?(PARAMETER) ? " #{raw}" : ""
         case parameter.kind
         when "req" then stage.zero? ? positional << "untyped#{name}" : spellable = false
         when "opt" then stage <= 1 ? positional << "?untyped#{name}" : spellable = false
         when "rest" then stage <= 1 ? positional << "*untyped#{name}" : spellable = false
         when "keyreq", "key"
-          keyword = parameter.name.to_s
+          keyword = raw.to_s
           if keyword.match?(KEYWORD) && !keywords.key?(keyword)
             keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: untyped"
           else
@@ -431,7 +434,7 @@ module Railscan
         outside, @standard = (merged.outside || []).reject { declared.declared?(_1.namespace.name) || merged.namespace(_1.namespace.name) }
                                                    .partition { !STANDARD_LIBRARIES.include?(_1.library) }
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
-        @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name)) #: Facts
+        @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name))
         @declared = declared
         @untyped = []
         @models = {} #: Hash[String, Model]
@@ -443,6 +446,8 @@ module Railscan
                 UNDECLARED_FIX)
         end
         @standard.group_by(&:library).each do |library, found|
+          next unless library
+
           names = found.map { _1.namespace.name }
           tops = names.reject { |name| names.any? { name.start_with?("#{_1}::") } }.sort
           leave(tops.first.to_s, "library #{library}",
@@ -846,7 +851,7 @@ module Railscan
       # routes are the ones in reach.
       #: () -> String
       def mounted_helpers
-        main_app = "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n" unless @declared.app_method?("main_app")
+        main_app = @declared.app_method?("main_app") ? "" : "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n"
         "interface ::_RouteMountedHelpers\n#{main_app}end\n"
       end
     end
@@ -870,7 +875,7 @@ module Railscan
       def initialize(namespace, writer) #: void
         @namespace = namespace
         @writer = writer
-        @name = namespace.name #: String
+        @name = namespace.name
       end
 
       # The skeleton's text, or nil when it would add nothing to what the
@@ -1498,14 +1503,14 @@ module Railscan
         @model = model
         @facts = facts
         @skeleton = skeleton
-        @name = "::#{model.name}" #: String
-        @relation = "#{@name}::ActiveRecord_Relation" #: String
-        @proxy = "#{@name}::ActiveRecord_Associations_CollectionProxy" #: String
+        @name = "::#{model.name}"
+        @relation = "#{@name}::ActiveRecord_Relation"
+        @proxy = "#{@name}::ActiveRecord_Associations_CollectionProxy"
         key = model.key_attribute
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         @written = Set.new #: Set[[String, bool, String]]
-        @scope_interfaces = scope_interfaces #: Hash[String, String]
+        @scope_interfaces = scope_interfaces
         # Each receiver answers most entries, with the same overloads.
         @overloads = {} #: Hash[Registry::Entry, Array[String]]
         @overloads.compare_by_identity

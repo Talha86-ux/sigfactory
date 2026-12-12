@@ -4,7 +4,7 @@
 
 ## The app's own classes
 
-Every class and module that the app's autoloaders load from inside the app's root gets a skeleton: its superclass, the modules it includes and extends, its constants, and each method its own files define, with the visibility and the parameters Ruby reports. Every parameter and every return is `untyped`, `initialize` returns `void`, and every method takes an optional block. A call with the wrong number of arguments, a keyword the method does not take, or a method the class does not have is an error. Nothing else is. An Action Cable channel also answers each identifier of the app's connection, such as `current_user` from `identified_by :current_user`, untyped, because Action Cable defines those methods on the channel only when a client subscribes.
+Every class and module that the app's autoloaders load from inside the app's root gets a skeleton: its superclass, the modules it mixes in with `include`, `prepend` or `extend`, its constants, and each method its own files define, with the visibility and the parameters Ruby reports. Every parameter and every return is `untyped`, `initialize` returns `void`, and every method takes an optional block. A call with the wrong number of arguments, a keyword the method does not take, or a method the class does not have is an error. Nothing else is. An Action Cable channel also answers each identifier of the app's connection, such as `current_user` from `identified_by :current_user`, untyped, because Action Cable defines those methods on the channel only when a client subscribes.
 
 ```rbs
 # sig/railscan/shipping_quote.rbs

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A model the app defines outside `app/models`, such as one in `lib/` that extends a library's namespace, is read as the app's: its columns and associations are typed. A model stands on its nearest superclass that a signature declares, such as `ActionText::Record`, instead of `ActiveRecord::Base`.
 - `polymorphic_url` and `polymorphic_path`, with their `edit_` and `new_` forms, are answered wherever the route helpers are, as the module of the named routes includes them.
 - A module that another library mixes into a Rails class from under Rails' own namespace, such as the `ActiveJob::ConcurrencyControls` that Solid Queue gives `ActiveJob::Base`, is written as a patch, so `limits_concurrency` is answered. Before, every module under the class's own root namespace was taken as the class's library's inside.
 - The `if:`, `unless:`, and `block:` lambdas of `allow_browser` and the block of `etag` are checked on the controller, as Rails runs them there.

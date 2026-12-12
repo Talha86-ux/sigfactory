@@ -163,7 +163,9 @@ module Railscan
     # : (String) -> String?
     def self.real: (String) -> String?
 
-    # A class the app defines under app/models. A gem's models are the gem's.
+    # A class the app defines in its own files: under app/models, or
+    # elsewhere under the root, such as a model in lib/ that extends a
+    # library's namespace. vendor/ holds gems, whose models are the gems'.
     # @rbs klass: untyped
     # @rbs root: String
     # : (untyped, String) -> bool
@@ -182,8 +184,8 @@ module Railscan
     # : (untyped, String, Set[String]) -> bool
     def self.library_model?: (untyped, String, Set[String]) -> bool
 
-    # The nearest ancestor the signatures can name: ActiveRecord::Base or a
-    # class of the app's own.
+    # The nearest ancestor the signatures can name: ActiveRecord::Base, a
+    # class of the app's own, or one a signature declares.
     # @rbs klass: untyped
     # @rbs own: Array[untyped]
     # : (untyped, Array[untyped]) -> String

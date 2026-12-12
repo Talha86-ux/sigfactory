@@ -171,7 +171,11 @@ module Railscan
       models += library
       reader = Namespaces.new(root, roots)
       namespaces = reader.read
-      read = models.map { [_1, model(_1, root, own, models, roots.map { |dir| File.join(root, dir) })] }
+      # A model stands on its nearest superclass that railscan reads or a
+      # signature declares, such as ActionText::Record under a model the
+      # app adds to Action Text.
+      named = declared ? own + ActiveRecord::Base.descendants.select { _1.name && declared.include?(_1.name) } : own
+      read = models.map { [_1, model(_1, root, named, models, roots.map { |dir| File.join(root, dir) })] }
       # Last, because naming what a model hands on defines the attribute
       # methods of both sides, which gives each an id_value alias that a
       # model in a fresh process does not have yet.
@@ -298,7 +302,9 @@ module Railscan
       nil
     end
 
-    # A class the app defines under app/models. A gem's models are the gem's.
+    # A class the app defines in its own files: under app/models, or
+    # elsewhere under the root, such as a model in lib/ that extends a
+    # library's namespace. vendor/ holds gems, whose models are the gems'.
     # @rbs klass: untyped
     # @rbs root: String
     #: (untyped, String) -> bool
@@ -306,7 +312,10 @@ module Railscan
       return false unless klass.name
 
       file, = Object.const_source_location(klass.name)
-      !file.nil? && File.realpath(file).start_with?(File.join(root, "app/models/"))
+      return false if file.nil?
+
+      real = File.realpath(file)
+      real.start_with?("#{root}/") && !real.start_with?(File.join(root, "vendor/"))
     rescue NameError, Errno::ENOENT
       false
     end
@@ -340,8 +349,8 @@ module Railscan
       false
     end
 
-    # The nearest ancestor the signatures can name: ActiveRecord::Base or a
-    # class of the app's own.
+    # The nearest ancestor the signatures can name: ActiveRecord::Base, a
+    # class of the app's own, or one a signature declares.
     # @rbs klass: untyped
     # @rbs own: Array[untyped]
     #: (untyped, Array[untyped]) -> String
@@ -707,7 +716,7 @@ module Railscan
       target = reflection.klass
       return target.name if models.include?(target)
 
-      untyped << { subject: subject, reason: "#{target.name} is not a model railscan reads (it is abstract, has no table, or is defined outside app/models)", fix: nil }
+      untyped << { subject: subject, reason: "#{target.name} is not a model railscan reads (it is abstract, has no table, or is a gem's that no signature declares)", fix: nil }
       nil
     rescue NameError => e
       untyped << { subject: subject, reason: "its class cannot be loaded: #{e.message}", fix: nil }

@@ -298,7 +298,7 @@ The app still needs RBS for those classes themselves (here `TypedId` and `Money`
 - the target of `delegate_missing_to` that is not an association to one model: the model declares none of the methods it hands to it, so a call to one is an error until a signature file declares it;
 - a scope whose name cannot end an RBS interface name: the relation it returns answers none of the methods of its block;
 - the keys of a store and an Active Storage attachment, whose methods are written to take and return `untyped`;
-- a polymorphic association, and an association whose model railscan does not read: an abstract class, a model with no table, or a model outside `app/models` that no signature the app reads declares;
+- a polymorphic association, and an association whose model railscan does not read: an abstract class, a model with no table, or a gem's model that no signature the app reads declares;
 - a composite primary key, or none;
 - an enum whose model was loaded before railscan could read the enum's options, such as from an initializer;
 - a column whose name RBS cannot spell as a keyword, such as `first name`: conditions and assignments leave it out;
@@ -312,7 +312,7 @@ A method whose parameters come in an order RBS cannot write, such as a required 
 
 The signatures also leave these untyped by design: the attributes of `build_x` and `create_x`, the arguments of a scope, a nested condition on an association or a table, raw SQL, the result of `group`, `sum`, and `average`, `pluck` of more than one column, and the values of an enum's mapping.
 
-railscan reads models under `app/models`. It skips abstract classes, and a model whose table does not exist gets the query methods untyped. It also reads a library's model that a signature the app reads declares as a plain class, such as `ActiveStorage::Attachment`, and writes it the same signature, less what that signature declares, so its query methods and the columns the app adds to its table are found. A library signature that already gives the model its `ActiveRecord_Relation` types it, and railscan leaves that model to it.
+railscan reads the models the app's own files define: under `app/models`, and elsewhere under the root but `vendor/`, such as a model in `lib/` that extends a library's namespace. Such a model stands on its nearest superclass that railscan reads or a signature declares, such as `ActionText::Record`. It skips abstract classes, and a model whose table does not exist gets the query methods untyped. It also reads a library's model that a signature the app reads declares as a plain class, such as `ActiveStorage::Attachment`, and writes it the same signature, less what that signature declares, so its query methods and the columns the app adds to its table are found. A library signature that already gives the model its `ActiveRecord_Relation` types it, and railscan leaves that model to it.
 
 ## Checking with scarp
 

@@ -877,7 +877,8 @@ module Railscan
               (mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == own))
           end
           includes = direct(klass.ancestors.drop(1) - (parent&.ancestors || [])).reject(&skip)
-          extends = direct(klass.singleton_class.ancestors.drop(1) - (parent ? parent.singleton_class.ancestors : [])).reject(&skip)
+          # A module prepended to the singleton comes before it.
+          extends = direct(klass.singleton_class.ancestors - [klass.singleton_class] - (parent ? parent.singleton_class.ancestors : [])).reject(&skip)
           prepends = direct(prepended(klass)).reject(&skip)
           methods = app_methods(klass)
           library = library_methods(klass)
@@ -1181,7 +1182,7 @@ module Railscan
           kind: klass ? "class" : "module",
           superclass: stop.nil? || stop.equal?(Object) ? nil : stop.name,
           includes: direct(mod.ancestors.drop_while { !_1.equal?(mod) }.drop(1) - (stop&.ancestors || [])),
-          extends: direct(mod.singleton_class.ancestors.drop(1) - (klass ? stop.singleton_class : Module).ancestors),
+          extends: direct(mod.singleton_class.ancestors - [mod.singleton_class] - (klass ? stop.singleton_class : Module).ancestors),
           self_type: self_type,
           constants: loadable(mod).reject { |name, value| named(value, "#{mod.name}::#{name}") }.map { _1.first.to_s },
           # A gem's module that the app opens too keeps the gem's methods,

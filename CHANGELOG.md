@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A module prepended to a class's singleton, as in `ActiveRecord::Base.singleton_class.prepend M`, is read as a module the class extends; before, Reflect missed it. A module of the app's own that extends one library class runs its methods on that class, so `all` there is answered. On an open source app this took 3 diagnostics away.
 - A module that a class of the app prepends is written as `prepend` in the class's skeleton, so the class answers its methods. The facts format is 17. A concern that a class prepends runs its `prepended` block on that class, as its `included` block already did, so a callback such as `around_perform` there is answered. On an open source app this took 2 diagnostics away.
 - When the app opens a gem's namespace for classes of its own, as with a `lib/<gem>/` directory, the gem's classes and modules in it are no longer read as the app's with none of their methods. They are read from outside with their methods, and the namespace keeps the gem's methods, so a macro the gem adds, such as `has_search`, is answered. A constant path that ends in a value, such as `Options::DEFAULT`, now names the module that holds the value, so that module gets a skeleton. On two open source apps this took 6 and 2 diagnostics away.
 - On Rails 8.1 and later, `update_column` and `update_columns` accept `touch:`. A call such as `order.update_columns(note: "sent", touch: true)` used to report a missing column named `touch`. The option's value is untyped, as for `increment!`.

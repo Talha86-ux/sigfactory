@@ -2,7 +2,7 @@
   "railscan": 17,
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "0b11c3d718902ef07b4a68ec6db194c5f6a103dbd8010905d9799c646c329842",
+    "digest": "b8fbb0780e3ad0996614afd84c9288a801d58d20b9c935df37bb8f4465d1dfd5",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -52,6 +52,7 @@
       "app/models/typed_id.rb": "0ea523f0874b33bcc75dcfb70d0fe7996e23454c46df7ed146285706a34b99e9",
       "app/models/upcase_string.rb": "95b68ad040f65713edd77dcaa30114ba8bec5f3ec7ce0a7297ab91811faff284",
       "app/services/checkout.rb": "648fd639054a7f2716fc5484d618a8424720e42ba3a62badb46d78304f7cff2e",
+      "app/services/overrides/blank_errors_override.rb": "cffc1d282fc5735fdbc12819ee1b4698a1a6ed3061a2e42b1df9eb8a9c5492b1",
       "app/services/overrides/error_summary_override.rb": "96a874ecfbba04378adbdab796e3fe56b4d86cfb772a2eec4a9b680e62cd9b02",
       "app/services/overrides/list_sentence_override.rb": "e975b9aec1faab45587fd7ffec9c43bde74e746a8b3a5736378f17fbabbfadc6",
       "app/services/overrides/receipt_footer_override.rb": "3f583f68ac89a25ee391ec5e1f4273b73c3f26e39a82ac38094f0553c9f400bf",
@@ -4725,6 +4726,7 @@
     }
   ],
   "unloaded": [
+    "app/services/overrides/blank_errors_override.rb",
     "app/services/overrides/error_summary_override.rb",
     "app/services/overrides/list_sentence_override.rb",
     "app/services/overrides/receipt_footer_override.rb",
@@ -8206,7 +8208,9 @@
       "includes": [
         "ErrorSummary"
       ],
-      "extends": [],
+      "extends": [
+        "BlankErrors"
+      ],
       "prepends": [
         "DistinctMessages"
       ],
@@ -8632,6 +8636,7 @@
         "BasicObject"
       ],
       "extended": [
+        "BlankErrors",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
         "Railscan::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",

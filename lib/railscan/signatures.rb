@@ -229,6 +229,11 @@ module Railscan
         model = writer.sole_class(name) || writer.patched_into(name)
         next writer.instance(model) if model && known.call(model)
 
+        # A module the app extends one library class with, as with
+        # `ActiveRecord::Base.singleton_class.prepend M`, runs on the class.
+        extended = writer.patched_into(name, :extends)
+        next "singleton(::#{extended})" if extended && known.call(extended)
+
         targets = facts.models.flat_map(&:associations).select { _1.extensions.include?(name) }.map(&:model).uniq
         target = targets.first
         next unless targets.size == 1 && target && facts.model(target) && known.call(name)

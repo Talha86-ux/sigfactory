@@ -69,7 +69,9 @@ module Railscan
     # controller that takes the request: the module the Rails signatures
     # declare each in, its name, the options that take a lambda, the
     # parameters before and after those, and the block, which runs there
-    # too. SELF stands for the controller.
+    # too. SELF stands for the controller. etag takes no lambda, only a block.
+    NO_LAMBDAS: Array[String]
+
     CONTROLLER_MACROS: Array[[ String, String, Array[String], String, String, String ]]
 
     # What a mailer's action returns when the class is called. The delivery

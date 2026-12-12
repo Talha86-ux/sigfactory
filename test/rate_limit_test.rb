@@ -38,6 +38,30 @@ class RateLimitTest < Minitest::Test
                  Probe.check(ruby, facts: facts).map(&:to_s)
   end
 
+  # Rails runs allow_browser's if: and unless: as a before_action's, and
+  # each etag block with instance_exec, on the controller.
+  def test_allow_browser_and_etag_run_on_the_controller
+    facts = Shop.facts.with(namespaces: (Shop.facts.namespaces + CONTROLLERS).sort_by(&:name))
+    ruby = <<~RUBY
+      class ApplicationController < ActionController::Base
+      end
+
+      class OrdersController < ApplicationController
+        allow_browser versions: :modern, if: -> { too_many }
+        allow_browser versions: :modern, unless: -> { too_mny }
+        etag { too_many }
+        etag { |options| too_mny }
+
+        private
+
+        def too_many = nil
+      end
+    RUBY
+    assert_equal ["app/probe.rb:6:48: [error] Type `::OrdersController` does not have method `too_mny`",
+                  "app/probe.rb:8:19: [error] Type `::OrdersController` does not have method `too_mny`"],
+                 Probe.check(ruby, facts: facts).map(&:to_s)
+  end
+
   # A concern of one controller runs its included block on it, so the
   # lambdas there reach the controller's private methods too.
   def test_the_lambdas_of_protect_from_forgery_and_content_security_policy_run_on_the_controller

@@ -46,6 +46,8 @@ module ActionController
     extend RateLimiting::ClassMethods
     extend RequestForgeryProtection::ClassMethods
     extend ContentSecurityPolicy::ClassMethods
+    extend AllowBrowser::ClassMethods
+    extend ConditionalGet::ClassMethods
   end
 
   module RateLimiting
@@ -63,6 +65,18 @@ module ActionController
   module ContentSecurityPolicy
     module ClassMethods
       def content_security_policy: (?bool enabled, **untyped options) ?{ (untyped) -> untyped } -> untyped
+    end
+  end
+
+  module AllowBrowser
+    module ClassMethods
+      def allow_browser: (versions: untyped, ?block: untyped, **untyped options) -> void
+    end
+  end
+
+  module ConditionalGet
+    module ClassMethods
+      def etag: () { (?) -> untyped } -> untyped
     end
   end
 end

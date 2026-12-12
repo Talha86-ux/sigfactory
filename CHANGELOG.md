@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The `if:` and `unless:` lambdas of `allow_browser` and the block of `etag` are checked on the controller, as Rails runs them there.
 - `main_app` is answered wherever Rails mixes it in, with the app's route helpers: in a controller, a view, a mailer, an integration test, a system test, and a module whose including classes all have it, an engine's controller among them. The facts format is 16. On an open source app this took 5 diagnostics away.
 - A hash under the name of a belongs_to in a query condition, such as `joins(:creator).where(creator: { role: :system })`, is taken as a nested condition on the associated table, as Rails takes it, instead of being refused.
 - The gem's RBS manifest loads the signatures it references from `rbs`, `logger`, `prism`, `pathname`.

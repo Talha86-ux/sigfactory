@@ -110,13 +110,16 @@ module Railscan
     # controller that takes the request: the module the Rails signatures
     # declare each in, its name, the options that take a lambda, the
     # parameters before and after those, and the block, which runs there
-    # too. SELF stands for the controller.
+    # too. SELF stands for the controller. etag takes no lambda, only a block.
+    NO_LAMBDAS = [] #: Array[String]
     CONTROLLER_MACROS = [
       ["ActionController::RateLimiting::ClassMethods", "rate_limit", %w[by with], "to: untyped, within: untyped",
        "?store: untyped, ?name: untyped, ?scope: untyped, **untyped options", ""],
       ["ActionController::RequestForgeryProtection::ClassMethods", "protect_from_forgery", %w[if unless], "", "**untyped options", ""],
       ["ActionController::ContentSecurityPolicy::ClassMethods", "content_security_policy", %w[if unless], "?bool enabled",
-       "**untyped options", " ?{ (untyped policy) [self: SELF] -> untyped }"]
+       "**untyped options", " ?{ (untyped policy) [self: SELF] -> untyped }"],
+      ["ActionController::AllowBrowser::ClassMethods", "allow_browser", %w[if unless], "versions: untyped", "?block: untyped, **untyped options", ""],
+      ["ActionController::ConditionalGet::ClassMethods", "etag", NO_LAMBDAS, "", "", " { (?untyped options) [self: SELF] -> untyped }"]
     ].freeze #: Array[[String, String, Array[String], String, String, String]]
 
     # What a mailer's action returns when the class is called. The delivery
@@ -983,8 +986,11 @@ module Railscan
           next unless @writer.declared.member?(owner, :instance, name)
           next if defines?(true, name) || declared?(:singleton, name)
 
-          shapes = [callback, "Symbol"].product([callback, "Symbol"]).map do |first, second|
-            parameters = [before, "?#{options[0]}: #{first}", "?#{options[1]}: #{second}", after].reject(&:empty?).join(", ")
+          # A macro with no lambda option, such as etag, takes only its block.
+          kinds = options.empty? ? [[nil, nil]] : [callback, "Symbol"].product([callback, "Symbol"])
+          shapes = kinds.map do |first, second|
+            lambdas = [first && "?#{options[0]}: #{first}", second && "?#{options[1]}: #{second}"].compact
+            parameters = [before, *lambdas, after].reject(&:empty?).join(", ")
             "(#{parameters})#{block.sub("SELF", "::#{@name}")} -> untyped"
           end
           "def self.#{name}: #{shapes.join("\n#{" " * (name.size + 9)}| ")}"

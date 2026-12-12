@@ -380,9 +380,9 @@ Steep には railscan が渡すテキストを読ませます。
 scarp はファイルを読むので、アプリのファイルへのリンクと書き換えたファイルを置いた一時フォルダで動かします。
 
 **コントローラのマクロのラムダ。**
-Rails は `rate_limit` の `by:` と `with:`、`protect_from_forgery` と `content_security_policy` の `if:` と `unless:` のラムダを、リクエストを受けたコントローラの上で動かします。
+Rails は `rate_limit` の `by:` と `with:`、`protect_from_forgery`、`content_security_policy`、`allow_browser` の `if:` と `unless:` のラムダ、`etag` のブロックを、リクエストを受けたコントローラの上で動かします。
 しかし Rails のシグネチャはどれも untyped で受けるので、ラムダの self はクラスのままです。
-railscan はコントローラごとに `rate_limit`、`protect_from_forgery`、`content_security_policy` を書き、そのラムダの self をそのコントローラにします。
+railscan はコントローラごとに `rate_limit`、`protect_from_forgery`、`content_security_policy`、`allow_browser`、`etag` を書き、そのラムダとブロックの self をそのコントローラにします。
 これで `with: -> { redirect_to root_path }` はコントローラの上で検査されます。
 代わりに Symbol を渡す形は別のオーバーロードにします。
 `ApplicationController` の Concern のように、一つのコントローラだけが include する Concern は、`included` のブロックとメソッドをそのコントローラの上で動かします。

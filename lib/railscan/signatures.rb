@@ -139,10 +139,11 @@ module Railscan
     # generates the helpers in a module with no name, so RBS needs a name of
     # its own; an interface is not a constant, so no Ruby can reach for it.
     # Rails mixes in the mounted helpers, such as main_app, beside them.
-    ROUTE_HELPERS = { "paths" => %w[_RoutePathHelpers _RouteUrlHelpers _RouteMountedHelpers],
-                      "urls" => %w[_RouteUrlHelpers _RouteMountedHelpers],
+    ROUTE_HELPERS = { "paths" => %w[_RoutePathHelpers _RouteUrlHelpers _RoutePolymorphicHelpers _RouteMountedHelpers],
+                      "urls" => %w[_RouteUrlHelpers _RoutePolymorphicHelpers _RouteMountedHelpers],
                       "mounted" => %w[_RouteMountedHelpers] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
+    POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
     # signatures name it. Rails defines every route helper on it as a
@@ -775,7 +776,18 @@ module Railscan
             "def #{Signatures.method_name(name)}: (*untyped, **untyped) -> ::String"
           end
           "interface ::#{interface}\n#{methods.map { "  #{_1}\n" }.join}end\n"
-        end.push(mounted_helpers).join("\n")
+        end.push(polymorphic_routes, mounted_helpers).join("\n")
+      end
+
+      # The module of the named routes includes Rails' polymorphic routes,
+      # a mailer's too. They stand apart from the named routes because the
+      # Rails signatures already give them to url_helpers' own module.
+      #: () -> String
+      def polymorphic_routes
+        methods = POLYMORPHIC_ROUTES.reject { @declared.app_method?(_1) }.map do |name|
+          "  def #{name}: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
+        end
+        "interface ::_RoutePolymorphicHelpers\n#{methods.join}end\n"
       end
 
       # Rails defines main_app on every app's routes. It answers the app's

@@ -17,6 +17,15 @@ interface ::_RoutePathHelpers
   def rails_mailers_path: (*untyped, **untyped) -> ::String
 end
 
+interface ::_RoutePolymorphicHelpers
+  def polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def polymorphic_path: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def edit_polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def edit_polymorphic_path: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def new_polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def new_polymorphic_path: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+end
+
 interface ::_RouteMountedHelpers
   def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)
 end

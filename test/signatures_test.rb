@@ -219,7 +219,7 @@ class SignaturesTest < Minitest::Test
         end
       RUBY
     )
-    helpers = "  include ::_RoutePathHelpers\n  include ::_RouteUrlHelpers\n  include ::_RouteMountedHelpers\n"
+    helpers = "  include ::_RoutePathHelpers\n  include ::_RouteUrlHelpers\n  include ::_RoutePolymorphicHelpers\n  include ::_RouteMountedHelpers\n"
     assert_equal "#{Railscan::Signatures::HEADER}class ::CheckoutTest < ::ActionDispatch::IntegrationTest\n#{helpers}end\n", files.fetch("checkout_test.rbs")
     assert_equal "#{Railscan::Signatures::HEADER}class ::BrowserTest < ::ActionDispatch::SystemTestCase\n#{helpers}end\n", files.fetch("browser_test.rbs")
     assert_equal "#{Railscan::Signatures::HEADER}class ::CartBrowserTest < ::BrowserTest\nend\n", files.fetch("cart_browser_test.rbs")

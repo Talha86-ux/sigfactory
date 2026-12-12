@@ -2,6 +2,7 @@
 class ::ReceiptMailer < ::ActionMailer::Base
   include ::OrderMention
   include ::_RouteUrlHelpers
+  include ::_RoutePolymorphicHelpers
   include ::_RouteMountedHelpers
 
   def receipt: (untyped order, ?copy: untyped) ?{ (?) -> untyped } -> untyped

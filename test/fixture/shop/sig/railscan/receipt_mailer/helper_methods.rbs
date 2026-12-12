@@ -5,6 +5,7 @@ module ::ReceiptMailer::HelperMethods : ::ActionView::Base, ::ReceiptMailer::Hel
   include ::MoneyHelper
   include ::_RoutePathHelpers
   include ::_RouteUrlHelpers
+  include ::_RoutePolymorphicHelpers
   include ::_RouteMountedHelpers
 
   def store_name: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped

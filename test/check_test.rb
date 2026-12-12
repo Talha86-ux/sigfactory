@@ -191,6 +191,20 @@ class CheckTest < Minitest::Test
     assert_equal ["app/probe.rb:4:18: [error] Type `singleton(::ReceiptMailer)` does not have method `track_deliveries`"], found
   end
 
+  # The module of the named routes includes Rails' polymorphic routes.
+  def test_the_route_helpers_answer_the_polymorphic_routes
+    rbs = "class Probe\n  include ::_RoutePolymorphicHelpers\n  def run: (untyped) -> untyped\nend\n"
+    found = Probe.check(<<~PROBE, rbs: rbs).map(&:to_s)
+      class Probe
+        def run(order)
+          polymorphic_url(order) + edit_polymorphic_path(order, anchor: "x")
+          polymorphic_uri(order)
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:4:4: [error] Type `::Probe` does not have method `polymorphic_uri`"], found
+  end
+
   # A scope's block extends the relation the scope returns, so that
   # relation answers the block's methods, through a proxy too.
   def test_a_scope_answers_its_extension_methods

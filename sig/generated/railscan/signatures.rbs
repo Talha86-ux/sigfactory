@@ -96,6 +96,8 @@ module Railscan
 
     ROUTE_HELPERS_PATH: String
 
+    POLYMORPHIC_ROUTES: Array[String]
+
     # The module Rails.application.routes.url_helpers returns, as the Rails
     # signatures name it. Rails defines every route helper on it as a
     # method of the module itself, so app code calls them there.
@@ -407,6 +409,12 @@ module Railscan
       # declares is the app's.
       # : () -> String
       def route_helpers: () -> String
+
+      # The module of the named routes includes Rails' polymorphic routes,
+      # a mailer's too. They stand apart from the named routes because the
+      # Rails signatures already give them to url_helpers' own module.
+      # : () -> String
+      def polymorphic_routes: () -> String
 
       # Rails defines main_app on every app's routes. It answers the app's
       # route helpers wherever they are mixed in, even where an engine's

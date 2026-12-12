@@ -1012,7 +1012,8 @@ module Railscan
         nil
       end
 
-      # What the views of each controller and mailer answer, each set once:
+      # What the views of each of the app's controllers and mailers answer,
+      # each set once:
       # the helper modules its helper module mixes in that are the app's, by
       # the names given, or that no signature declares, such as a gem's
       # `turbo_frame_tag`, and the methods helper_method defines on the
@@ -1027,7 +1028,11 @@ module Railscan
         holders = @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }
         generated = holders.map(&:_helpers).to_set
         gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Railscan::") }
-        holders.map do |klass|
+        # Rails mixes the app's helpers into a gem's controller too, as
+        # into any class that inherits from ActionController::Base, but the
+        # gem's templates call none of them, so only the app's own classes
+        # say what a helper's views answer.
+        holders.select { (name = MODULE_NAME.bind_call(_1)) && app_module?(name) }.map do |klass|
           ancestors = klass._helpers.ancestors
           # The helper modules Rails makes for helper_method are told by
           # their methods below, not as a gem's.

@@ -12018,51 +12018,6 @@
           ]
         }
       ]
-    },
-    {
-      "helpers": [
-        "Tracking::LinkHelper"
-      ],
-      "helper_methods": [
-        {
-          "name": "combined_fragment_cache_key",
-          "singleton": false,
-          "visibility": "public",
-          "parameters": [
-            [
-              "rest",
-              "*"
-            ],
-            [
-              "keyrest",
-              "**"
-            ],
-            [
-              "block",
-              "&"
-            ]
-          ]
-        },
-        {
-          "name": "view_cache_dependencies",
-          "singleton": false,
-          "visibility": "public",
-          "parameters": [
-            [
-              "rest",
-              "*"
-            ],
-            [
-              "keyrest",
-              "**"
-            ],
-            [
-              "block",
-              "&"
-            ]
-          ]
-        }
-      ]
     }
   ],
   "answers": [

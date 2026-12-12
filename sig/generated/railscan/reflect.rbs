@@ -444,7 +444,8 @@ module Railscan
       # : (String, Array[String]) -> String?
       def resolve: (String, Array[String]) -> String?
 
-      # What the views of each controller and mailer answer, each set once:
+      # What the views of each of the app's controllers and mailers answer,
+      # each set once:
       # the helper modules its helper module mixes in that are the app's, by
       # the names given, or that no signature declares, such as a gem's
       # `turbo_frame_tag`, and the methods helper_method defines on the

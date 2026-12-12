@@ -104,7 +104,10 @@ class FactsTest < Minitest::Test
   # The mailer's views mix in both helpers it names, the helper a library
   # adds to every mailer through a module with no name, and answer its
   # helper_method, so each helper may call the others' methods.
+  # ActionMailer::Base's own views, which the library's templates use, are
+  # not among them.
   def test_the_mailers_views_name_its_helpers_and_its_helper_methods
+    assert_equal 1, Shop.facts.views.size
     view = Shop.facts.views.find { _1.helpers.include?("ReceiptsHelper") } || flunk
     assert_equal [%w[MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper], true],
                  [view.helpers, view.helper_methods.map(&:name).include?("store_name")]

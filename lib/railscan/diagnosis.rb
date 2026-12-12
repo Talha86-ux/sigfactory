@@ -101,7 +101,7 @@ module Railscan
       when :columns
         missing_column(model, call.arguments.select { _1.symbol || _1.keyword }, Signatures.queried(model).map(&:name))
       when :column_values
-        names = Signatures.column_values(model).keys
+        names = Signatures.column_values(model, facts).keys
         missing_column(model, call.arguments.select(&:keyword), names) || wrong_type(model, call.arguments, names, query: false)
       when :column, :attribute
         missing_column(model, call.arguments.first(1).select(&:symbol), Signatures.names(model, entry.kind))

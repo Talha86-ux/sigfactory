@@ -134,7 +134,7 @@ class SignaturesPropertyTest < Minitest::Test
     others = tc.draw(arrays(sampled_from(NAMESPACES), max_size: 3, unique: true))
     namespaces = models.map { namespace(tc, _1.name, names, superclass: _1.superclass) } + others.map { namespace(tc, _1, names) }
     Railscan::Facts.new(
-      rails: "8.1.4.1",
+      rails: tc.draw(sampled_from(%w[7.2.2 8.0.4 8.1.0 8.1.4.1 9.0.0])),
       inputs: Railscan::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
       route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
       namespaces: namespaces.sort_by(&:name), models: models,

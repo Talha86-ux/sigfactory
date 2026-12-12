@@ -124,3 +124,7 @@ Each row is one family of Rails features: what railscan writes for it, and what 
 | `record[:name]` and `read_attribute` | nothing beyond the Rails signatures | untyped: a record loaded with a custom `select` answers names the schema does not have |
 | Code the Steepfile checks and the autoloaders do not load, such as tests | a skeleton read from the source, and the blocks of `test`, `setup`, and `teardown` with the test as self | the shape is exact where the source settles it, every type untyped |
 | Initializers, and files the app requires by hand that the Steepfile does not check | nothing | not read |
+
+---
+
+[Japanese](README.ja.md)

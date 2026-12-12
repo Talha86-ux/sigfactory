@@ -51,3 +51,7 @@ railscan says nothing where the app cannot say for sure:
 - what `sig/railscan/` declares.
 
 The facts keep the answers under `answers`, by the names asked. A signature file that names something the facts were not asked about makes railscan read the app again, and `check --frozen` exits 2 and says where instead.
+
+---
+
+[Japanese](README.ja.md)

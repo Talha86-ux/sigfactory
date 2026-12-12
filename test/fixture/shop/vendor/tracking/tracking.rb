@@ -10,6 +10,11 @@ module Tracking
   class Page
     def self.url_for(number) = "https://track.example/#{number}"
   end
+
+  # The carriers the library knows.
+  module Carrier
+    NAMES = %w[post courier].freeze
+  end
 end
 
 # What the library adds to every model, as a gem's railtie would: the app

@@ -152,7 +152,7 @@ class CLITest < Minitest::Test
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so railscan writes each untyped
         Report table reports: it does not exist in the database railscan read, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; railscan reads the app again when db/schema.rb changes
-        Tracking methods: the signatures the app reads do not declare Tracking, so railscan writes its methods untyped, as the booted app reports them
+        Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so railscan writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         Tracking::LinkHelper methods: the signatures the app reads do not declare Tracking::LinkHelper, so railscan writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/

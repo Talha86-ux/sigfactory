@@ -39,7 +39,8 @@ class FactsTest < Minitest::Test
     assert_equal %w[Address ApplicationCable ApplicationCable::Channel ApplicationCable::Connection ApplicationRecord Checkout Comment Coupon Coupon::OrdersAssociationExtension Current
                     Customer Customer::Id Dimensions GiftCoupon Labelled Labelled::ClassMethods LineItem Money Money::Type MoneyHelper Order Order::Id Order::Printable
                     Order::Printable::ClassMethods OrderChannel OrderListing OrderMention Parcel ParcelLabel
-                    Payments Payments::CardCharge Payments::Declined ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptsHelper Report Restock ShippingQuote TypedId TypedId::Type UpcaseString],
+                    Payments Payments::CardCharge Payments::Declined ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptsHelper Report Restock ShippingQuote Tracking Tracking::Route TypedId TypedId::Type
+                    UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
     assert_equal({ "name" => "ActiveModel::Errors", "includes" => ["ErrorSummary"], "extends" => [], "prepends" => ["DistinctMessages"], "defined_methods" => [Railscan::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])] }, Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s))
@@ -48,6 +49,12 @@ class FactsTest < Minitest::Test
     payments = Shop.facts.namespace("Payments") or flunk
     assert_equal ["module", [], []], [payments.kind, payments.defined_methods, payments.constants]
     assert_equal "KeyError", Shop.facts.namespace("Payments::Declined")&.superclass
+    # The shop opens the library's Tracking for a class of its own: the
+    # module keeps the library's methods, and the library's classes and
+    # modules in it, such as the Carrier the shop names only through a
+    # constant, are read from outside.
+    assert_equal %w[tracking_number], Shop.facts.namespace("Tracking")&.defined_methods&.map(&:name)
+    assert_equal %w[Tracking::Carrier Tracking::Page], (Shop.facts.outside || []).map { _1.namespace.name }.grep(/\ATracking::(Carrier|Page)\z/).sort
   end
 
   def test_a_method_keeps_its_visibility_and_parameters_as_ruby_gives_them

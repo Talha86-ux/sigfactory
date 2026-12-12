@@ -2,7 +2,7 @@
   "railscan": 16,
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "82f042ae8f7098ce9d73742fb152434d6a48ea04c941da72fdfdf645153dbdd8",
+    "digest": "bff1a88a2817ee6c8e7df5c86b2ecf724977a467cb0174482ae995e803f5b194",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -62,6 +62,7 @@
       "app/services/receipt_link.rb": "7cefe030765411d325c1f4a030c3209a9ac8651b60194285d10383a724a0456a",
       "app/services/restock.rb": "2b34d0603b5c12255925f6bc8559f85574a270d6dda25d4c616082a92fa90253",
       "app/services/shipping_quote.rb": "4ebe866d3da02b3666a1c1bc8a170148fcd6f66273907c6cb4e4f83b348980e3",
+      "app/services/tracking/route.rb": "311122d148775bf1b050f0c89f6acab51d1c4582ca98269b1bae4d79b7d28ae2",
       "config/application.rb": "ab28ca0f898c941586c61e7d093d5387814a53748a4bba5e3e255c0e32c23a8d",
       "config/railscan.rb": "0903d45c2499a41f25ce287f2b080ba25429b883a7e5d3e7ec222b3f1e9f99a3",
       "config/routes.rb": "e683c705530196e7522de90c1e9a04ec8802be050562172a9e14a41aa2887d1e",
@@ -1361,6 +1362,64 @@
             [
               "opt",
               "carriers"
+            ]
+          ]
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": []
+    },
+    {
+      "name": "Tracking",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "tracking_number",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "prefix"
+            ]
+          ]
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": []
+    },
+    {
+      "name": "Tracking::Route",
+      "kind": "class",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "carriers",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "page",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "number"
             ]
           ]
         }
@@ -4718,26 +4777,16 @@
     {
       "library": null,
       "namespace": {
-        "name": "Tracking",
+        "name": "Tracking::Carrier",
         "kind": "module",
         "superclass": null,
         "includes": [],
         "extends": [],
         "self_type": null,
-        "constants": [],
-        "defined_methods": [
-          {
-            "name": "tracking_number",
-            "singleton": false,
-            "visibility": "public",
-            "parameters": [
-              [
-                "opt",
-                "prefix"
-              ]
-            ]
-          }
+        "constants": [
+          "NAMES"
         ],
+        "defined_methods": [],
         "record": null,
         "url_helpers": null,
         "generated_methods": [],
@@ -4850,15 +4899,23 @@
       ]
     },
     {
+      "path": "Page",
+      "nesting": [
+        "Tracking::Route",
+        "Tracking"
+      ]
+    },
+    {
       "path": "RATES",
       "nesting": [
         "ShippingQuote"
       ]
     },
     {
-      "path": "Tracking",
+      "path": "Tracking::Carrier::NAMES",
       "nesting": [
-        "ParcelLabel"
+        "Tracking::Route",
+        "Tracking"
       ]
     },
     {

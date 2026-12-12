@@ -983,8 +983,10 @@ module Railscan
       # written, as Ruby looks it up: in the classes and modules around it,
       # innermost first, then in the ancestors of the innermost one and at
       # the top; each later part of a path is looked up in the one before.
-      # nil when it means none, or something that is not a named class or
-      # module, or when a name around it is not one.
+      # A path that ends in a value, such as Options::DEFAULT, means the
+      # module that holds the value, whose signature declares it. nil when
+      # it means none, or something that is not a named class or module, or
+      # when a name around it is not one.
       # @rbs path: String
       # @rbs nesting: Array[String]
       #: (String, Array[String]) -> String?
@@ -1002,11 +1004,14 @@ module Railscan
             around = scopes.find { _1.const_defined?(head, false) }
             around ? around.const_get(head, false) : (scopes.first || Object).const_get(head)
           end
+        holder = nil
         rest.each do |segment|
           return nil unless Module === value && value.const_defined?(segment, false)
 
+          holder = value
           value = value.const_get(segment, false)
         end
+        value = holder unless Module === value
         Module === value && (name = MODULE_NAME.bind_call(value)) ? name : nil
       rescue StandardError, ScriptError
         nil
@@ -1060,13 +1065,50 @@ module Railscan
 
           loader.all_expected_cpaths.filter_map { |path, cpath| cpath if cpath != "Object" && inside?(path) }
         end
+        @expected = cpaths.to_set #: Set[String]?
         cpaths.uniq.sort.filter_map { named(Object.const_get(_1), _1) }
       end
 
+      # The classes and modules in one the app reads. In a gem's namespace
+      # that the app opens too, as with a lib/<gem>/ directory of its own,
+      # a module the gem defines is the gem's, unless the app's files define
+      # a method in it: it is read from outside, with its methods, and not
+      # as the app's, whose methods it has none of. In the app's own class,
+      # a module that Rails makes, such as an association's extension, is
+      # the app's.
       # @rbs mod: untyped
       #: (untyped) -> Array[untyped]
       def nested(mod)
-        loadable(mod).filter_map { |name, value| named(value, "#{mod.name}::#{name}") }
+        expected = @expected || Set.new
+        shared = library_module?(mod.name)
+        loadable(mod).filter_map do |name, value|
+          path = "#{mod.name}::#{name}"
+          found = named(value, path)
+          found if found && (!shared || expected.include?(path) || !library_module?(path) || reopened?(found))
+        end
+      end
+
+      # Whether the app's files define a method in the class or module.
+      # @rbs mod: untyped
+      #: (untyped) -> bool
+      def reopened?(mod)
+        [mod, mod.singleton_class].any? do |owner|
+          (owner.instance_methods(false) + owner.private_instance_methods(false)).any? do |name|
+            file, = owner.instance_method(name).source_location
+            file && app_file?(file)
+          end
+        end
+      end
+
+      # Whether the class or module named is first defined in a file outside
+      # the app, as a gem's is.
+      # @rbs name: String
+      #: (String) -> bool
+      def library_module?(name)
+        file, = Object.const_source_location(name)
+        !file.nil? && !file.empty? && !app_file?(file)
+      rescue StandardError, ScriptError
+        false
       end
 
       # The constants of the module with their values, sorted by name,
@@ -1142,7 +1184,9 @@ module Railscan
           extends: direct(mod.singleton_class.ancestors.drop(1) - (klass ? stop.singleton_class : Module).ancestors),
           self_type: self_type,
           constants: loadable(mod).reject { |name, value| named(value, "#{mod.name}::#{name}") }.map { _1.first.to_s },
-          defined_methods: defined_methods(chain, anywhere: outside),
+          # A gem's module that the app opens too keeps the gem's methods,
+          # as one read from outside does.
+          defined_methods: defined_methods(chain, anywhere: outside || library_module?(mod.name)),
           record: record(mod),
           url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),

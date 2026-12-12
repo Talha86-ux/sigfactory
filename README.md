@@ -1,4 +1,4 @@
-# railscan
+# railscan (Rails Code Analyzer)
 
 railscan reads the models of a booted Rails app and writes RBS that names every column and every association.
 With those signatures, plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table.

@@ -1,4 +1,4 @@
-# railscan
+# railscan (Rails Code Analyzer)
 
 railscan は、起動済みの Rails アプリからモデルを読み取り、すべてのカラム名と関連名を含む RBS を生成します。
 この RBS を使うと、標準の Steep でカラム名や関連名の打ち間違い、型が合わない値、別のテーブルの ID の使用を検出できます。

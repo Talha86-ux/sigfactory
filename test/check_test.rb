@@ -177,6 +177,20 @@ class CheckTest < Minitest::Test
     assert_equal ["app/probe.rb:4:13: [error] Type `(::_RoutePathHelpers & ::_RouteUrlHelpers)` does not have method `ordr_path`"], found
   end
 
+  # A library's module under Rails' own namespace, such as one a gem mixes
+  # into ActionMailer::Base, is a patch like any other library's.
+  def test_a_mailer_answers_what_another_library_mixes_in_under_rails_namespace
+    found = Probe.check(<<~PROBE, rbs: PROBE_RBS).map(&:to_s)
+      class Probe
+        def run(customer, order)
+          ReceiptMailer.tracks_deliveries(prefix: "X")
+          ReceiptMailer.track_deliveries
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:4:18: [error] Type `singleton(::ReceiptMailer)` does not have method `track_deliveries`"], found
+  end
+
   # A scope's block extends the relation the scope returns, so that
   # relation answers the block's methods, through a proxy too.
   def test_a_scope_answers_its_extension_methods

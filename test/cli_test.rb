@@ -127,6 +127,10 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActionMailer::Base::HelperMethods methods: the signatures the app reads do not declare ActionMailer::Base::HelperMethods, so railscan writes its methods untyped, as the booted app reports them (it comes from actionpack)
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so railscan writes its methods untyped, as the booted app reports them
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        ActionMailer::TrackedDelivery::ClassMethods methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery::ClassMethods, so railscan writes its methods untyped, as the booted app reports them
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActiveModel::Errors method count_text: the app defines it on a library class, and railscan writes what the app defines untyped
@@ -165,8 +169,8 @@ class CLITest < Minitest::Test
       _, out, = Shop.railscan(dir, "untyped", "--json")
       assert_equal({ "owner" => "Comment", "subject" => "association commentable",
                      "reason" => "a polymorphic association can hold a record of any model", "fix" => nil },
-                   JSON.parse(out.lines.fetch(9)))
-      assert_equal 22, out.lines.size
+                   JSON.parse(out.lines.fetch(11)))
+      assert_equal 24, out.lines.size
     end
   end
 

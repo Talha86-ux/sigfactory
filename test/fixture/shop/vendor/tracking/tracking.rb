@@ -31,3 +31,18 @@ module Tracking
 end
 
 ActiveSupport.on_load(:action_mailer) { helper(Module.new { include Tracking::LinkHelper }) }
+
+# What the library mixes into every mailer from under Rails' own
+# namespace, as a gem that extends a Rails library would: the module is
+# the library's, not Action Mailer's, so no Rails signature has it.
+module ActionMailer
+  module TrackedDelivery
+    extend ActiveSupport::Concern
+
+    class_methods do
+      def tracks_deliveries(prefix: "SHP") = prefix
+    end
+  end
+end
+
+ActiveSupport.on_load(:action_mailer) { include ActionMailer::TrackedDelivery }

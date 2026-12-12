@@ -858,8 +858,15 @@ module Railscan
           # add an untyped skeleton under a namespace the signatures may not
           # declare. Reflect's own recorders are mixed in only while it reads
           # the app.
+          # Another gem's module under the same root, such as the
+          # ActiveJob::ConcurrencyControls that Solid Queue mixes into
+          # ActiveJob::Base, is a patch all the same.
           root = "#{name.split("::").first}::"
-          skip = ->(mixin) { declared.include?(mixin) || (mixin.start_with?(root, "Railscan::") && !app_module?(mixin)) }
+          own = library(klass)
+          skip = lambda do |mixin|
+            declared.include?(mixin) || mixin.start_with?("Railscan::") ||
+              (mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == own))
+          end
           includes = direct(klass.ancestors.drop(1) - (parent&.ancestors || [])).reject(&skip)
           extends = direct(klass.singleton_class.ancestors.drop(1) - (parent ? parent.singleton_class.ancestors : [])).reject(&skip)
           prepends = direct(prepended(klass)).reject(&skip)
@@ -1152,6 +1159,11 @@ module Railscan
       #: (untyped) -> String?
       def library(mod)
         file = Object.const_source_location(mod.name)&.first
+        # Active Support's class_methods sets ClassMethods in its own file,
+        # so the methods say where such a module comes from.
+        if file&.end_with?("/active_support/concern.rb")
+          file = mod.instance_methods(false).filter_map { mod.instance_method(_1).source_location&.first }.first || file
+        end
         real = file && real(file) or return nil
         @gems ||= Gem.loaded_specs.values.filter_map { |spec| Reflect.real(spec.full_gem_path)&.then { [spec.name, "#{_1}/"] } }
         gem, = @gems.find { |_, dir| real.start_with?(dir) }

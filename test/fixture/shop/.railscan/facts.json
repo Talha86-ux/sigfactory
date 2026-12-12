@@ -4668,6 +4668,54 @@
     {
       "library": null,
       "namespace": {
+        "name": "ActionMailer::TrackedDelivery",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [
+          "ActiveSupport::Concern"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": []
+      }
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "ActionMailer::TrackedDelivery::ClassMethods",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "tracks_deliveries",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "key",
+                "prefix"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": []
+      }
+    },
+    {
+      "library": null,
+      "namespace": {
         "name": "Tracking",
         "kind": "module",
         "superclass": null,
@@ -5657,8 +5705,12 @@
     {
       "name": "ActionMailer::Base",
       "library": "actionmailer",
-      "includes": [],
-      "extends": [],
+      "includes": [
+        "ActionMailer::TrackedDelivery"
+      ],
+      "extends": [
+        "ActionMailer::TrackedDelivery::ClassMethods"
+      ],
       "prepends": [],
       "methods": [],
       "library_methods": [
@@ -7274,6 +7326,7 @@
         "AbstractController::UrlFor",
         "ActionDispatch::Routing::UrlFor",
         "ActionDispatch::Routing::PolymorphicRoutes",
+        "ActionMailer::TrackedDelivery",
         "ActionView::Layouts",
         "ActionView::Rendering",
         "AbstractController::Caching",
@@ -7313,6 +7366,7 @@
       ],
       "extended": [
         "AbstractController::UrlFor::ClassMethods",
+        "ActionMailer::TrackedDelivery::ClassMethods",
         "ActionView::Layouts::ClassMethods",
         "ActionView::Rendering::ClassMethods",
         "AbstractController::Caching::ConfigMethods",

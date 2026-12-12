@@ -39,7 +39,7 @@ class FactsTest < Minitest::Test
     assert_equal %w[Address ApplicationCable ApplicationCable::Channel ApplicationCable::Connection ApplicationRecord Checkout Comment Coupon Coupon::OrdersAssociationExtension Current
                     Customer Customer::Id Dimensions GiftCoupon Labelled Labelled::ClassMethods LineItem Money Money::Type MoneyHelper Order Order::Id Order::Printable
                     Order::Printable::ClassMethods OrderChannel OrderListing OrderMention Parcel ParcelLabel
-                    Payments Payments::CardCharge Payments::Declined ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptsHelper Report Restock ShippingQuote Tracking Tracking::Route TypedId TypedId::Type
+                    Payments Payments::CardCharge Payments::Declined ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptsHelper Report Restock RoundedPrice ShippingQuote Tracking Tracking::Route TypedId TypedId::Type
                     UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
@@ -54,6 +54,7 @@ class FactsTest < Minitest::Test
     # modules in it, such as the Carrier the shop names only through a
     # constant, are read from outside.
     assert_equal %w[tracking_number], Shop.facts.namespace("Tracking")&.defined_methods&.map(&:name)
+    assert_equal %w[RoundedPrice], Shop.facts.namespace("ShippingQuote")&.prepends
     assert_equal %w[Tracking::Carrier Tracking::Page], (Shop.facts.outside || []).map { _1.namespace.name }.grep(/\ATracking::(Carrier|Page)\z/).sort
   end
 
@@ -150,7 +151,7 @@ class FactsTest < Minitest::Test
   end
 
   def test_a_fact_railscan_cannot_use_is_refused_with_its_place
-    assert_equal "facts.railscan: format 1, but this railscan reads format 16", refusal { _1["railscan"] = 1 }
+    assert_equal "facts.railscan: format 1, but this railscan reads format 17", refusal { _1["railscan"] = 1 }
     assert_equal %(facts.namespaces[35].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][35]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

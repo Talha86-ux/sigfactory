@@ -9,12 +9,12 @@ class RateLimitTest < Minitest::Test
   CONTROLLERS = [
     Railscan::Facts::Namespace.new(
       name: "ApplicationController", kind: "class", superclass: "ActionController::Base", includes: [], extends: [], self_type: nil,
-      constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: []
+      constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
     ),
     Railscan::Facts::Namespace.new(
       name: "OrdersController", kind: "class", superclass: "ApplicationController", includes: [], extends: [], self_type: nil, constants: [],
       defined_methods: [Railscan::Facts::Method.new(name: "too_many", singleton: false, visibility: "private", parameters: [])],
-      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: []
+      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
     )
   ].freeze
 
@@ -69,7 +69,7 @@ class RateLimitTest < Minitest::Test
     concern = Railscan::Facts::Namespace.new(
       name: "Guarded", kind: "module", superclass: nil, includes: [], extends: ["ActiveSupport::Concern"], self_type: "ActionController::Base",
       constants: [], defined_methods: [Railscan::Facts::Method.new(name: "api?", singleton: false, visibility: "private", parameters: [])],
-      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: []
+      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
     )
     controllers = CONTROLLERS.map { _1.name == "OrdersController" ? _1.with(includes: ["Guarded"]) : _1 }
     facts = Shop.facts.with(namespaces: (Shop.facts.namespaces + controllers + [concern]).sort_by(&:name))

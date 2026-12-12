@@ -2,6 +2,8 @@
 
 # Prices the delivery of a parcel: a plain class with each kind of parameter.
 class ShippingQuote
+  prepend RoundedPrice
+
   RATES = { "post" => 300, "courier" => 900 }.freeze
 
   attr_reader :carrier

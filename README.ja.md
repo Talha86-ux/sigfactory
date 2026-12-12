@@ -226,6 +226,8 @@ end
 `KeyError` のように RBS ではジェネリックなスーパークラスは、型引数をすべて `untyped` にします。
 クラスが include するモジュールは、それらのクラスがみな継承するいちばん近いクラスを self 型に持ちます。
 `ActiveSupport::Concern` を extend するモジュールは、`included` のブロックをそのクラスを self として動かします。
+クラスが prepend する場合は、`prepended` のブロックも同じように動かします。
+クラスが `prepend` するモジュールは、そのクラスに `prepend` として書きます。
 1 つのモデルだけが include するモジュールの self 型には、`<Model>::_Record` も加わります。
 このインターフェースには、カラムや関連などのレコードのメソッドに加え、モデルや他のモジュールが定義し、railscan が untyped として出力する public メソッドも含まれます。
 Concern からこれらのメソッドを呼び出せます。

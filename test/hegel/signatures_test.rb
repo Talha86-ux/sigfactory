@@ -124,7 +124,8 @@ class SignaturesPropertyTest < Minitest::Test
       generated_methods: [false, true].flat_map do |singleton|
         tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 3, unique: true)).map { defined_method(tc, _1, singleton) }
       end,
-      mailer_actions: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 3, unique: true)).map { defined_method(tc, _1, true).with(visibility: "public") }
+      mailer_actions: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 3, unique: true)).map { defined_method(tc, _1, true).with(visibility: "public") },
+      prepends: []
     )
   end
 

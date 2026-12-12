@@ -28,7 +28,7 @@ module Railscan
 
   class Facts
     # The facts format. A change that an older railscan cannot read raises it.
-    FORMAT = 16 #: Integer
+    FORMAT = 17 #: Integer
 
     # The JSON is not facts this railscan can read.
     class Invalid < StandardError; end
@@ -93,8 +93,16 @@ module Railscan
       :record, #: Record?
       :url_helpers, #: String?
       :generated_methods, #: Array[Method]
-      :mailer_actions #: Array[Method]
+      :mailer_actions, #: Array[Method]
+      :prepends #: Array[String]
     )
+
+    class Namespace
+      # Whether the class or module includes or prepends the module named.
+      # @rbs name: String
+      #: (String) -> bool
+      def mixes_in?(name) = includes.include?(name) || prepends.include?(name)
+    end
 
     # One column. reads is what a read returns and writes what an assignment
     # or a query condition accepts, both as RBS; nil when untyped says why.
@@ -449,7 +457,8 @@ module Railscan
           record: self["record"].value.nil? ? nil : self["record"].record,
           url_helpers: self["url_helpers"].value.nil? ? nil : one_of("url_helpers", %w[paths urls mounted]),
           generated_methods: each("generated_methods") { _1.defined_method },
-          mailer_actions: each("mailer_actions") { _1.defined_method }
+          mailer_actions: each("mailer_actions") { _1.defined_method },
+          prepends: each("prepends") { _1.as(String) }
         )
       end
 

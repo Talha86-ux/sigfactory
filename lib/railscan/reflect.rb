@@ -188,7 +188,7 @@ module Railscan
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        railscan: 16,
+        railscan: 17,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
@@ -1190,7 +1190,8 @@ module Railscan
           record: record(mod),
           url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),
-          mailer_actions: outside ? [] : mailer_actions(mod)
+          mailer_actions: outside ? [] : mailer_actions(mod),
+          prepends: direct(prepended(mod))
         }
       end
 

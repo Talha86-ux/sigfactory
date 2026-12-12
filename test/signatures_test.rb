@@ -46,6 +46,8 @@ class SignaturesTest < Minitest::Test
     assert_equal <<~RBS, written.fetch("shipping_quote.rbs")
       #{Railscan::Signatures::HEADER.chomp}
       class ::ShippingQuote
+        prepend ::RoundedPrice
+
         RATES: untyped
         def carrier: () ?{ (?) -> untyped } -> untyped
         def initialize: (untyped parcel, ?untyped carrier, ?express: untyped) ?{ (?) -> untyped } -> void
@@ -68,6 +70,21 @@ class SignaturesTest < Minitest::Test
         def self.members: () -> ::Array[::Symbol]
         def heavy?: () ?{ (?) -> untyped } -> untyped
         def initialize: (weight: untyped, ?zone: untyped) ?{ (?) -> untyped } -> void
+      end
+    RBS
+  end
+
+  # A class that prepends a module says so, and a concern that a class
+  # prepends runs its prepended block on that class.
+  def test_a_concern_runs_its_prepended_block_on_the_class_that_prepends_it
+    assert_equal "class ::ShippingQuote\n  prepend ::RoundedPrice\n", written.fetch("shipping_quote.rbs").lines[1, 2].join
+    assert_equal <<~RBS, written.fetch("rounded_price.rbs")
+      #{Railscan::Signatures::HEADER.chomp}
+      module ::RoundedPrice
+        extend ::ActiveSupport::Concern
+
+        def self.included: (?untyped base) ?{ () [self: singleton(::ShippingQuote)] -> untyped } -> untyped
+        def self.prepended: (?untyped base) ?{ () [self: singleton(::ShippingQuote)] -> untyped } -> untyped
       end
     RBS
   end

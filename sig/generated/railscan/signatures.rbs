@@ -249,6 +249,12 @@ module Railscan
       # : (String) -> String
       def instance: (String) -> String
 
+      # Whether a class or module prepends the module named, so that a
+      # concern's prepended block runs.
+      # @rbs name: String
+      # : (String) -> bool
+      def prepended?: (String) -> bool
+
       # Whether one of the app's modules includes the module named, so that
       # the module's included hook can run with that module as self. A
       # module that is a concern itself holds the hook back for the class
@@ -441,6 +447,9 @@ module Railscan
     # their visibility and parameters, the modules it mixes in, its
     # constants, and the members of a Data or Struct class.
     class Skeleton
+      # The hooks of a concern whose block Rails runs on the class.
+      HOOK_NAMES: Array[String]
+
       attr_reader namespace: Facts::Namespace
 
       # @rbs namespace: Facts::Namespace

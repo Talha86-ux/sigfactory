@@ -14,7 +14,7 @@ class PatchedModuleTest < Minitest::Test
     # does not declare.
     class_methods = Railscan::Facts::Namespace.new(
       name: "Archivable::ClassMethods", kind: "module", superclass: nil, includes: [], extends: [], self_type: nil,
-      constants: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [],
+      constants: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [],
       defined_methods: [
         Railscan::Facts::Method.new(name: "archived_by", singleton: false, visibility: "public", parameters: [Railscan::Facts::Parameter.new(kind: "req", name: "name")])
       ]
@@ -69,7 +69,7 @@ class ConcernClassMethodsTest < Minitest::Test
   def namespace(name, **fields)
     Railscan::Facts::Namespace.new(
       name: name, kind: "module", superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [],
-      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], **fields
+      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], **fields
     )
   end
 

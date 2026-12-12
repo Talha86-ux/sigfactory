@@ -286,7 +286,7 @@ module Railscan
     # @rbs read: Facts::Namespace
     #: (Facts, Declarations, Facts::Namespace) -> String?
     def self.patched_base(facts, declared, read)
-      return nil unless read.kind == "module" && facts.namespaces.none? { _1.includes.include?(read.name) }
+      return nil unless read.kind == "module" && facts.namespaces.none? { _1.mixes_in?(read.name) }
 
       classes = facts.patches.select { (_1.includes + _1.prepends).include?(read.name) }
       first, *rest = classes.map(&:superclasses)
@@ -328,7 +328,7 @@ module Railscan
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: outline.includes.map { resolve(_1, known) }.uniq, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: ROUTED_TESTS.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: []
+        url_helpers: ROUTED_TESTS.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: []
       )
     end
 
@@ -349,7 +349,7 @@ module Railscan
       parts.first.with(
         superclass: parts.filter_map(&:superclass).first, record: parts.filter_map(&:record).first,
         url_helpers: parts.filter_map(&:url_helpers).first,
-        includes: parts.flat_map(&:includes).uniq, extends: parts.flat_map(&:extends).uniq,
+        includes: parts.flat_map(&:includes).uniq, extends: parts.flat_map(&:extends).uniq, prepends: parts.flat_map(&:prepends).uniq,
         constants: parts.flat_map(&:constants).uniq.sort, defined_methods: methods.sort_by { [_1.singleton ? 1 : 0, _1.name] }
       )
     end
@@ -455,6 +455,12 @@ module Railscan
         count.zero? ? "::#{name}" : "::#{name}[#{Array.new(count, "untyped").join(", ")}]"
       end
 
+      # Whether a class or module prepends the module named, so that a
+      # concern's prepended block runs.
+      # @rbs name: String
+      #: (String) -> bool
+      def prepended?(name) = @facts.namespaces.any? { _1.prepends.include?(name) } || @facts.patches.any? { _1.prepends.include?(name) }
+
       # Whether one of the app's modules includes the module named, so that
       # the module's included hook can run with that module as self. A
       # module that is a concern itself holds the hook back for the class
@@ -462,7 +468,7 @@ module Railscan
       # @rbs name: String
       #: (String) -> bool
       def included_by_module?(name)
-        @facts.namespaces.any? { _1.kind == "module" && _1.includes.include?(name) && !_1.extends.include?("ActiveSupport::Concern") }
+        @facts.namespaces.any? { _1.kind == "module" && _1.mixes_in?(name) && !_1.extends.include?("ActiveSupport::Concern") }
       end
 
       # Whether railscan gives the module named a self type.
@@ -531,7 +537,7 @@ module Railscan
       def namespace_of(name)
         @facts.namespace(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: []
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
         )
       end
 
@@ -553,7 +559,7 @@ module Railscan
       # @rbs name: String
       #: (String) -> bool
       def models_only?(name)
-        includers = @facts.namespaces.select { _1.includes.include?(name) }
+        includers = @facts.namespaces.select { _1.mixes_in?(name) }
         !@outside.include?(name) && includers.size >= 2 && includers.all? { model?(_1.name) }
       end
 
@@ -561,7 +567,7 @@ module Railscan
       #: (String) -> Array[String]
       def shared_methods(name)
         @shared[name] ||= begin
-          includers = @facts.namespaces.select { _1.includes.include?(name) }
+          includers = @facts.namespaces.select { _1.mixes_in?(name) }
           if !models_only?(name)
             [] #: Array[String]
           else
@@ -584,7 +590,7 @@ module Railscan
       def sole_model(name)
         return nil if @outside.include?(name)
 
-        includers = @facts.namespaces.select { _1.includes.include?(name) }
+        includers = @facts.namespaces.select { _1.mixes_in?(name) }
         return nil unless includers.size == 1 && (includer = includers.first) && model?(includer.name)
 
         includer.name
@@ -599,7 +605,7 @@ module Railscan
       def sole_class(name)
         return nil if @outside.include?(name)
 
-        includers = @facts.namespaces.select { _1.includes.include?(name) }
+        includers = @facts.namespaces.select { _1.mixes_in?(name) }
         return nil unless includers.size == 1 && (includer = includers.first) && includer.kind == "class"
 
         includer.name
@@ -612,7 +618,7 @@ module Railscan
       # @rbs mixin: :includes | :extends
       #: (String, ?(:includes | :extends)) -> String?
       def patched_into(name, mixin = :includes)
-        return nil if @facts.namespaces.any? { _1.includes.include?(name) }
+        return nil if @facts.namespaces.any? { _1.mixes_in?(name) }
 
         classes = @facts.patches.select { (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }
         classes.size == 1 ? classes.first&.name : nil
@@ -828,6 +834,9 @@ module Railscan
     # their visibility and parameters, the modules it mixes in, its
     # constants, and the members of a Data or Struct class.
     class Skeleton
+      # The hooks of a concern whose block Rails runs on the class.
+      HOOK_NAMES = %w[included prepended].freeze #: Array[String]
+
       attr_reader :namespace #: Facts::Namespace
 
       # @rbs namespace: Facts::Namespace
@@ -876,7 +885,8 @@ module Railscan
 
           known(name, "include")&.then { "include #{_1}" }
         end
-        includes + route_helpers + @namespace.extends.filter_map { |name| known(name, "extend")&.then { "extend #{_1}" } } + queries
+        prepends = @namespace.prepends.filter_map { |name| known(name, "prepend")&.then { "prepend #{_1}" } }
+        includes + prepends + route_helpers + @namespace.extends.filter_map { |name| known(name, "extend")&.then { "extend #{_1}" } } + queries
       end
 
       # A model whose table does not exist still answers the query methods,
@@ -1001,13 +1011,17 @@ module Railscan
       def included_hook
         # The block runs on the class that includes the module, so a concern
         # of one model calls that model's scopes and query methods there, and
-        # one the app mixes into a library class calls that class's.
+        # one the app mixes into a library class calls that class's. A
+        # concern's prepended block runs on the class that prepends it.
         base = @writer.sole_class(@name) || @writer.patched_into(@name) || @namespace.self_type
         return [] unless @namespace.kind == "module" && base && @writer.known?(base)
         return [] unless @namespace.extends.include?("ActiveSupport::Concern") && !@writer.included_by_module?(@name)
-        return [] if defines?(true, "included") || declared?(:singleton, "included")
 
-        ["def self.included: (?untyped base) ?{ () [self: singleton(::#{base})] -> untyped } -> untyped"]
+        HOOK_NAMES.filter_map do |name|
+          next if defines?(true, name) || declared?(:singleton, name) || (name == "prepended" && !@writer.prepended?(@name))
+
+          "def self.#{name}: (?untyped base) ?{ () [self: singleton(::#{base})] -> untyped } -> untyped"
+        end
       end
 
       # Rails runs the lambdas of rate_limit's `by:` and `with:`, and of the
@@ -1166,7 +1180,7 @@ module Railscan
       #: (bool, String) -> bool
       def written?(singleton, name)
         return true if defines?(singleton, name) || declared?(singleton ? :singleton : :instance, name)
-        return true if singleton && name == "included" && !included_hook.empty?
+        return true if singleton && included_hook.any? { _1.start_with?("def self.#{name}:") }
 
         record = @namespace.record or return false
         return %w[new [] members].include?(name) if singleton

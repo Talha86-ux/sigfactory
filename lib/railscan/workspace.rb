@@ -227,13 +227,16 @@ module Railscan
       found = checked.sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text))
-        next Outline.of(text, hooks: HOOKS) unless facts.inputs.autoloaded?(path) && !facts.unloaded.include?(path)
-        next [] unless text.include?("private_constant")
+        if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
+          Outline.of(text, hooks: HOOKS)
+        elsif text.include?("private_constant")
+          Outline.of(text, hooks: HOOKS).filter_map do |found|
+            next if found.private_constants.empty? || facts.namespace(found.name).nil?
 
-        Outline.of(text, hooks: HOOKS).filter_map do |found|
-          next if found.private_constants.empty? || facts.namespace(found.name).nil?
-
-          found.with(superclass: nil, includes: [], extends: [], constants: [], defined_methods: [], record: nil)
+            found.with(superclass: nil, includes: [], extends: [], constants: [], defined_methods: [], record: nil)
+          end
+        else
+          []
         end
       end
       tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]

@@ -6,6 +6,27 @@ require "railscan/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  class Product; end
+  class Item < Class.new(Class.new(Product)); end
+  class CustomType; end
+
+  def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root
+    asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
+    answers = Railscan::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read
+    assert_equal({ Item.name => Product.name, "BasicObject" => nil }, answers.to_h { [_1[:name], _1[:superclass]] })
+  end
+
+  def test_an_unknown_type_has_neither_a_declared_nor_a_builtin_mapping
+    model = Struct.new(:attribute_types).new({ "quantity" => CustomType.new })
+    column = Struct.new(:name, :null).new("quantity", false)
+    left = []
+    field = Railscan::Reflect.attribute(model, column, [], left)
+    assert_nil field[:reads]
+    assert_nil field[:writes]
+    assert_equal "ReflectTest::CustomType is a type railscan does not know", field[:untyped]
+    assert_equal [field[:untyped]], left.map { _1[:reason] }
+  end
+
   # A model in lib/ that extends a library's namespace is the app's; one
   # under vendor/ is a gem's.
   def test_a_model_anywhere_under_the_root_but_vendor_is_the_apps

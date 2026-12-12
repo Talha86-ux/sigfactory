@@ -618,16 +618,16 @@ module Railscan
         labels = klass.defined_enums.fetch(name).keys
         row[:reads] = labels.map(&:inspect).join(" | ")
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
-      elsif (declared = DECLARED[type_name])
+      elsif (declared = DECLARED.fetch(type_name, nil))
         spelled = declared.call(type)
         row[:reads] = spell(spelled.fetch(:reads))
         row[:writes] = spell(spelled.fetch(:writes))
       elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
         row[:reads], row[:writes] = IN_ZONE
-      elsif (built_in = BUILT_IN[type_name])
+      elsif (built_in = BUILT_IN.fetch(type_name, nil))
         row[:reads], row[:writes] = built_in
       else
-        reason = SHAPELESS[type_name]
+        reason = SHAPELESS.fetch(type_name, nil)
         fix = if reason
           # A serialized column's coder, such as a store's, is what reads it;
           # a type class of its own would replace the coder.
@@ -766,6 +766,16 @@ module Railscan
     # A method is the app's when its source location is one of the files
     # under those directories.
     class Namespaces
+      # @rbs @files: Set[String]
+      # @rbs @dirs: Array[String]
+      # @rbs @root: String
+      # @rbs @real: Hash[String, String?]
+      # @rbs @classes: Array[untyped]
+      # @rbs @url_helpers: Hash[String, untyped]
+      # @rbs @expected: Set[String]?
+      # @rbs @gems: Array[[String, String]]?
+      # @rbs @helpers: Set[untyped]?
+
       VISIBILITIES = %i[public protected private].freeze #: Array[Symbol]
 
       MODULE_NAME = Module.instance_method(:name) #: UnboundMethod
@@ -843,7 +853,7 @@ module Railscan
           klass = namespace[:superclass] && lookup(namespace[:superclass])
           while klass.is_a?(Class) && klass.name && !klass.equal?(Object) && !klass.equal?(BasicObject)
             bases << klass.name unless own.include?(klass.name)
-            klass = klass.superclass
+            klass = klass.superclass || break
           end
         end
         # A module of the app's own that the app mixes into a library class
@@ -874,10 +884,10 @@ module Railscan
           # ActiveJob::ConcurrencyControls that Solid Queue mixes into
           # ActiveJob::Base, is a patch all the same.
           root = "#{name.split("::").first}::"
-          own = library(klass)
+          owner_library = library(klass)
           skip = lambda do |mixin|
             mixin.start_with?("Railscan::") ||
-              (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == own))
+              (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == owner_library))
           end
           includes = direct(klass.ancestors.drop(1) - (parent&.ancestors || [])).reject(&skip)
           # A module prepended to the singleton comes before it.
@@ -1008,7 +1018,7 @@ module Railscan
             around = scopes.find { _1.const_defined?(head, false) }
             around ? around.const_get(head, false) : (scopes.first || Object).const_get(head)
           end
-        holder = nil
+        holder = nil #: Module?
         rest.each do |segment|
           return nil unless Module === value && value.const_defined?(segment, false)
 
@@ -1228,8 +1238,11 @@ module Railscan
           file = mod.instance_methods(false).filter_map { mod.instance_method(_1).source_location&.first }.first || file
         end
         real = file && real(file) or return nil
-        @gems ||= Gem.loaded_specs.values.filter_map { |spec| Reflect.real(spec.full_gem_path)&.then { [spec.name, "#{_1}/"] } }
-        gem, = @gems.find { |_, dir| real.start_with?(dir) }
+        gems = @gems ||= Gem.loaded_specs.values.filter_map do |spec|
+          path = Reflect.real(spec.full_gem_path)
+          [spec.name, "#{path}/"] if path #: [String, String]?
+        end
+        gem, = gems.find { |_, dir| real.start_with?(dir) }
         # Zeitwerk sets the module of a directory with no file of its own,
         # which says nothing of the gem that the directory belongs to.
         return nil if gem == "zeitwerk" && !mod.name.start_with?("Zeitwerk")
@@ -1341,8 +1354,8 @@ module Railscan
       # @rbs mod: untyped
       #: (untyped) -> bool
       def helper?(mod)
-        @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
-        @helpers.include?(mod)
+        helpers = @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
+        helpers.include?(mod)
       end
 
       # The methods the chain defines in the app's own files, or anywhere.
@@ -1392,6 +1405,9 @@ module Railscan
     # name the app does not define is not found through an ancestor, as
     # Object.const_get("A::String") finds ::String.
     class Answers
+      # @rbs @request: Hash[String, Hash[String, untyped]]
+      # @rbs @modules: Array[untyped]?
+
       # What a lookup gives when loading the constant raised.
       UNLOADABLE = Object.new.freeze #: Object
 
@@ -1491,8 +1507,13 @@ module Railscan
         return nil unless mod.is_a?(Class)
 
         parent = mod.superclass
-        parent = parent.superclass while parent && name_of(parent).nil?
-        parent && name_of(parent)
+        while parent
+          name = name_of(parent)
+          return name if name
+
+          parent = parent.superclass || break
+        end
+        nil
       end
 
       # Whether one of the ancestors below Object defines method_missing:

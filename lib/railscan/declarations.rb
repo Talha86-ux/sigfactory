@@ -19,6 +19,11 @@ module Railscan
   # itself too, so that it knows each one it read. It also reads what the
   # app's own files claim, which FalseSignatures holds against the app.
   class Declarations
+    # @rbs @namespaces: Array[FalseSignatures::Claims::Namespace]
+    # @rbs @constants: Array[FalseSignatures::Claims::Constant]
+    # @rbs @methods: Array[FalseSignatures::Claims::Method]
+    # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
+
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
     class Invalid < StandardError; end

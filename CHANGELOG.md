@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Railscan checks the state used to reflect models and write signatures with both Steep and Scarp at hint level. The signatures for the app are unchanged.
+
 - A module a library mixes into its own class is written into that class's signature when the RBS collection declares the module but leaves the mixin out, so `initializer` is answered on a `Rails::Railtie` and `to_sgid` on a model. A module the signatures already mix in, also through another module, and one with a self type, are left out. On an open source app this took 6 diagnostics away.
 - A module prepended to a class's singleton, as in `ActiveRecord::Base.singleton_class.prepend M`, is read as a module the class extends; before, Reflect missed it. A module of the app's own that extends one library class runs its methods on that class, so `all` there is answered. On an open source app this took 3 diagnostics away.
 - A module that a class of the app prepends is written as `prepend` in the class's skeleton, so the class answers its methods. The facts format is 17. A concern that a class prepends runs its `prepended` block on that class, as its `included` block already did, so a callback such as `around_perform` there is answered. On an open source app this took 2 diagnostics away.

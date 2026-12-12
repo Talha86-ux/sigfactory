@@ -80,3 +80,9 @@ module Steep
     end
   end
 end
+
+# Railscan only uses these Steep types in its development bundle.
+class Railscan::Project
+  @steep: Steep::Project
+  @service: Steep::Services::TypeCheckService?
+end

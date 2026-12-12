@@ -86,6 +86,8 @@ module Railscan
 
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
+      @nesting: Array[String]
+
       attr_reader found: Array[Reference]
 
       def initialize: () -> void
@@ -191,6 +193,10 @@ module Railscan
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      @hooks: Array[String]
+
+      @found: Hash[String, Builder]
+
       # @rbs hooks: Array[String]
       def initialize: (Array[String] hooks) -> void
 

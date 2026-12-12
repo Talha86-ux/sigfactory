@@ -275,7 +275,7 @@ module Railscan
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outlines.group_by(&:name).each do |name, parts|
         read = combine(parts.map { resolved(_1, known) })
-        own = namespaces[name]
+        own = namespaces.fetch(name, nil)
         namespaces[name] = own ? gain(own, read) : read.with(self_type: patched_base(facts, declared, read))
       end
       facts.with(namespaces: namespaces.values.sort_by(&:name))
@@ -345,11 +345,13 @@ module Railscan
     def self.combine(parts)
       methods = parts.flat_map(&:defined_methods).group_by { [_1.singleton, _1.name] }.map do |_, found|
         same = found.uniq
-        next same.first if same.size == 1
-
-        visibility = same.map(&:visibility).uniq.size == 1 ? same.first.visibility : "public"
-        parameters = same.map(&:parameters).uniq.size == 1 ? same.first.parameters : ANY_PARAMETERS
-        same.first.with(visibility: visibility, parameters: parameters)
+        if same.size == 1
+          same.first
+        else
+          visibility = same.map(&:visibility).uniq.size == 1 ? same.first.visibility : "public"
+          parameters = same.map(&:parameters).uniq.size == 1 ? same.first.parameters : ANY_PARAMETERS
+          same.first.with(visibility: visibility, parameters: parameters)
+        end
       end
       parts.first.with(
         superclass: parts.filter_map(&:superclass).first, record: parts.filter_map(&:record).first,
@@ -408,6 +410,12 @@ module Railscan
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # @rbs @standard: Array[Facts::Outside]
+      # @rbs @outside: Set[String]
+      # @rbs @facts: Facts
+      # @rbs @models: Hash[String, Model]
+      # @rbs @shared: Hash[String, Array[String]]
+
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
       attr_reader :declared #: Declarations
@@ -491,7 +499,7 @@ module Railscan
         while current && seen.add?(current)
           return true if CONTROLLERS.include?(current)
 
-          current = @facts.namespace(current)&.superclass
+          current = @facts.namespace(current)&.superclass || break
         end
         false
       end
@@ -848,6 +856,10 @@ module Railscan
     # their visibility and parameters, the modules it mixes in, its
     # constants, and the members of a Data or Struct class.
     class Skeleton
+      # @rbs @writer: Writer
+      # @rbs @name: String
+      # @rbs @view_lines: Array[String]?
+
       # The hooks of a concern whose block Rails runs on the class.
       HOOK_NAMES = %w[included prepended].freeze #: Array[String]
 
@@ -1392,12 +1404,14 @@ module Railscan
       # range of `x`'s type or nil. A relation is a subquery, which the
       # relation's type does not tie to the column it selects.
       keywords = queried(model).to_h do |attribute|
-        next [attribute.name, "untyped"] unless (writes = attribute.writes)
-
-        value = Signatures.optional(writes)
-        # An array may hold ranges beside values, which Rails joins with OR.
-        # Rails takes a Set as it takes an array.
-        [attribute.name, "#{value} | ::Array[#{value} | ::Range[#{value}]] | ::Set[#{value} | ::Range[#{value}]] | ::Range[#{value}] | ::ActiveRecord::Relation"]
+        if (writes = attribute.writes)
+          value = Signatures.optional(writes)
+          # An array may hold ranges beside values, which Rails joins with OR.
+          # Rails takes a Set as it takes an array.
+          [attribute.name, "#{value} | ::Array[#{value} | ::Range[#{value}]] | ::Set[#{value} | ::Range[#{value}]] | ::Range[#{value}] | ::ActiveRecord::Relation"]
+        else
+          [attribute.name, "untyped"]
+        end
       end
       model.associations.each do |association|
         next if keywords.key?(association.name)
@@ -1462,6 +1476,19 @@ module Railscan
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      # @rbs @model: Facts::Model
+      # @rbs @facts: Facts
+      # @rbs @skeleton: Skeleton
+      # @rbs @name: String
+      # @rbs @relation: String
+      # @rbs @proxy: String
+      # @rbs @key_reads: String
+      # @rbs @key_writes: String
+      # @rbs @written: Set[[String, bool, String]]
+      # @rbs @scope_interfaces: Hash[String, String]
+      # @rbs @overloads: Hash[Registry::Entry, Array[String]]
+      # @rbs @parts: [Array[String], Array[String], Array[String]]?
+
       BATCH_ENUMERATOR = "ActiveRecord::Batches::BatchEnumerator" #: String
 
       # @rbs model: Facts::Model
@@ -1743,9 +1770,11 @@ module Railscan
 
         proxy = "#{target}::ActiveRecord_Associations_CollectionProxy"
         extensions = association.extensions.filter_map do |name|
-          next "::#{name}" if @skeleton.known?(name)
-
-          @skeleton.leave("extension #{name} of association #{association.name}", "the signatures the app reads do not declare #{name}, so the proxy answers none of its methods", UNDECLARED_FIX)
+          if @skeleton.known?(name)
+            "::#{name}"
+          else
+            @skeleton.leave("extension #{name} of association #{association.name}", "the signatures the app reads do not declare #{name}, so the proxy answers none of its methods", UNDECLARED_FIX)
+          end
         end
         reader = extensions.empty? ? proxy : "(#{[proxy, *extensions].join(" & ")})"
         methods = COLLECTION_METHODS.map do |pattern, type|
@@ -1846,7 +1875,7 @@ module Railscan
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
           methods += scope_names.map do |scope|
-            interface = @scope_interfaces[scope]
+            interface = @scope_interfaces.fetch(scope, nil)
             define(scope, ["(*untyped, **untyped) -> #{interface ? "(#{@relation} & #{interface})" : @relation}"], singleton: singleton, owner: owner)
           end
         end

@@ -45,3 +45,28 @@ module ActionCable
     end
   end
 end
+
+# These modules are prepended to the hosts that provide the recorded
+# methods. Each super forwards the call to the original Rails method.
+module Railscan::Reflect
+  interface _MissingHost
+    def delegate_missing_to: (untyped, **untyped) -> untyped
+  end
+
+  interface _ScopeHost
+    def scope: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
+  end
+
+  interface _EnumHost
+    def enum: (untyped, ?untyped, **untyped) -> untyped
+  end
+
+  module MissingRecorder : _MissingHost
+  end
+
+  module ScopeRecorder : _ScopeHost
+  end
+
+  module EnumRecorder : _EnumHost
+  end
+end

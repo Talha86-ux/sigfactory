@@ -175,6 +175,11 @@ module Railscan
 
     # One comparison of the claims with the answers.
     class Comparison
+      # @rbs @claims: Claims
+      # @rbs @answers: Hash[String, Facts::Answer]
+      # @rbs @outlined: Array[String]
+      # @rbs @gone: Array[String]
+
       # @rbs claims: Claims
       # @rbs answers: Array[Facts::Answer]
       # @rbs outlined: Array[String]

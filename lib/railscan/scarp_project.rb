@@ -16,6 +16,12 @@ module Railscan
   # every type comes from the document `scarp check --format=json --calls`
   # prints. This file is the one place that knows that document.
   class ScarpProject < Project
+    # @rbs!
+    #   self.@available: bool
+
+    # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
+    # @rbs @files: Hash[String, Hash[String, untyped]]?
+
     # Tells railscan which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER = "RAILSCAN_CHECKER" #: String
@@ -138,7 +144,7 @@ module Railscan
       Dir.children(File.join(@root, relative)).each do |entry|
         path = relative.empty? ? entry : "#{relative}/#{entry}"
         target = File.join(dir, path)
-        if (text = changed[path])
+        if (text = changed.fetch(path, nil))
           File.write(target, text)
         elsif folders.include?(path)
           Dir.mkdir(target)

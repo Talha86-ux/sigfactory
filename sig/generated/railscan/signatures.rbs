@@ -225,6 +225,16 @@ module Railscan
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @shared: Hash[String, Array[String]]
+
+      @models: Hash[String, Model]
+
+      @facts: Facts
+
+      @outside: Set[String]
+
+      @standard: Array[Facts::Outside]
+
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -447,6 +457,12 @@ module Railscan
     # their visibility and parameters, the modules it mixes in, its
     # constants, and the members of a Data or Struct class.
     class Skeleton
+      @view_lines: Array[String]?
+
+      @name: String
+
+      @writer: Writer
+
       # The hooks of a concern whose block Rails runs on the class.
       HOOK_NAMES: Array[String]
 
@@ -771,6 +787,30 @@ module Railscan
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
+      @parts: [ Array[String], Array[String], Array[String] ]?
+
+      @overloads: Hash[Registry::Entry, Array[String]]
+
+      @scope_interfaces: Hash[String, String]
+
+      @written: Set[[ String, bool, String ]]
+
+      @key_writes: String
+
+      @key_reads: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
+
       BATCH_ENUMERATOR: String
 
       # @rbs model: Facts::Model

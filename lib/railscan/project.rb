@@ -14,6 +14,10 @@ module Railscan
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    # @rbs @known: ^(String) -> bool
+    # @rbs @self_of: ^(String) -> String?
+    # @rbs @instance_of: ^(String) -> String?
+
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
     ARGUMENT_DIAGNOSTICS = [

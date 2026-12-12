@@ -352,6 +352,24 @@ module Railscan
     # A method is the app's when its source location is one of the files
     # under those directories.
     class Namespaces
+      @helpers: Set[untyped]?
+
+      @gems: Array[[ String, String ]]?
+
+      @expected: Set[String]?
+
+      @url_helpers: Hash[String, untyped]
+
+      @classes: Array[untyped]
+
+      @real: Hash[String, String?]
+
+      @root: String
+
+      @dirs: Array[String]
+
+      @files: Set[String]
+
       VISIBILITIES: Array[Symbol]
 
       MODULE_NAME: UnboundMethod
@@ -606,6 +624,10 @@ module Railscan
     # name the app does not define is not found through an ancestor, as
     # Object.const_get("A::String") finds ::String.
     class Answers
+      @modules: Array[untyped]?
+
+      @request: Hash[String, Hash[String, untyped]]
+
       # What a lookup gives when loading the constant raised.
       UNLOADABLE: Object
 

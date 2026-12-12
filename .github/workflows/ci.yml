@@ -71,7 +71,7 @@ jobs:
       - name: Validate the signatures without development stubs
         run: bundle exec rbs -r railscan validate
       - name: Check the types
-        run: bundle exec steep check
+        run: bundle exec steep check --severity-level=hint
       # A file Steep cannot type check at all gets no diagnostic, so `steep
       # check` passes (soutaro/steep#2356). `steep stats` marks that file
       # as error.
@@ -92,4 +92,4 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       - run: bundle exec rbs-inline --output=sig/generated lib
-      - run: bundle exec scarp check
+      - run: bundle exec scarp check --severity-level=hint

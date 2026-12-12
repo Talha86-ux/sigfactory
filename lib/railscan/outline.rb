@@ -91,6 +91,8 @@ module Railscan
 
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
+      # @rbs @nesting: Array[String]
+
       attr_reader :found #: Array[Reference]
 
       def initialize #: void
@@ -140,9 +142,11 @@ module Railscan
 
         outer = @nesting.first
         @nesting.unshift(name.start_with?("::") || outer.nil? ? name.delete_prefix("::") : "#{outer}::#{name}")
-        yield
-      ensure
-        @nesting.shift if name
+        begin
+          yield
+        ensure
+          @nesting.shift
+        end
       end
     end
 
@@ -247,6 +251,9 @@ module Railscan
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # @rbs @found: Hash[String, Builder]
+      # @rbs @hooks: Array[String]
+
       # @rbs hooks: Array[String]
       def initialize(hooks) #: void
         @found = {} #: Hash[String, Builder]
@@ -427,7 +434,7 @@ module Railscan
       def record_of(node)
         return nil unless node.is_a?(Prism::CallNode)
 
-        kind = { ["Struct", :new] => "struct", ["Data", :define] => "data" }[[constant_path(node.receiver)&.delete_prefix("::"), node.name]]
+        kind = { ["Struct", :new] => "struct", ["Data", :define] => "data" }.fetch([constant_path(node.receiver)&.delete_prefix("::"), node.name], nil)
         return nil unless kind
 
         arguments = node.arguments&.arguments || []

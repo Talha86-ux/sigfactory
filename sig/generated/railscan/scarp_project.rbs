@@ -8,6 +8,12 @@ module Railscan
   # every type comes from the document `scarp check --format=json --calls`
   # prints. This file is the one place that knows that document.
   class ScarpProject < Project
+    self.@available: bool
+
+    @files: Hash[String, Hash[String, untyped]]?
+
+    @trees: Hash[String, [ untyped, Hash[untyped, untyped] ]]
+
     # Tells railscan which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER: String

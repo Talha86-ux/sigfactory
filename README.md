@@ -1,6 +1,6 @@
 # railscan (Rails Code Analyzer)
 
-Generate RBS signatures and JSON facts from Rails models. Steep checks your app against the signatures. The [rbs-lean experiments](https://github.com/meganemura/rbs-lean) in Lean 4 use both outputs to check enum types.
+Generate RBS signatures and JSON facts from Rails models. Steep checks your app against the signatures. Lean 4 experiments use both outputs to check enum types.
 
 railscan reads the models of a booted Rails app and generates signatures for their columns and associations.
 With those signatures, plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table.

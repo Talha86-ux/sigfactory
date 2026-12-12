@@ -259,6 +259,25 @@ class CheckTest < Minitest::Test
     ], found
   end
 
+  def test_column_writes_take_touch_from_rails_8_1_onward
+    code = <<~RUBY
+      class Probe
+        def run(customer, order)
+          order.update_column(:note, "x", touch: true)
+          order.update_columns(note: "x", touch: :placed_at)
+          order.update_columns(touch: true, nte: "x")
+          order.update_columns(touch: false, note: 1)
+          order.update_column(:nte, "x", touch: true)
+        end
+      end
+    RUBY
+    found = Probe.check(code, rbs: PROBE_RBS)
+    assert_equal [[5, "nte"], [6, "note"], [7, "nte"]], found.map { |error| [error.line, error.name] }
+    older = Probe.check(code, rbs: PROBE_RBS, facts: Shop.facts.with(rails: "8.0.4"))
+    assert_includes older.map(&:line), 3
+    assert_includes older.map(&:line), 4
+  end
+
   # A method that writes a record's columns past its writers names each
   # column as a literal or a keyword, and an attribute with no column is
   # not one. A change in memory, such as toggle, takes any attribute.

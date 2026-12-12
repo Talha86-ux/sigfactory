@@ -1333,15 +1333,24 @@ module Railscan
       (kind == :column ? queried(model) : attributes + aliased(model, attributes)).map(&:name)
     end
 
-    # Each keyword a write of columns past the writers takes: a column or
-    # an alias of one, with what an assignment of it accepts.
-    # @rbs model: Facts::Model
-    #: (Facts::Model) -> Hash[String, String]
-    def self.column_values(model)
-      queried(model).to_h do |attribute|
+    # Rails 8.1 added touch to both update_column and update_columns.
+    # The latter removes it from the attributes before writing them.
+    #: (Facts facts) -> bool
+    def self.column_touch?(facts)
+      major, minor = facts.rails.split(".", 3)
+      major.to_i > 8 || (major.to_i == 8 && minor.to_i >= 1)
+    end
+
+    # Each keyword a write of columns past the writers takes. The touch
+    # option accepts flags, timestamp names and options, like increment!.
+    #: (Facts::Model model, Facts facts) -> Hash[String, String]
+    def self.column_values(model, facts)
+      values = queried(model).to_h do |attribute|
         writes = attribute.writes || "untyped"
         [attribute.name, attribute.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
+      values["touch"] = "untyped" if column_touch?(facts)
+      values
     end
 
     # Each keyword a query condition takes, with its type: a column or an
@@ -1862,7 +1871,7 @@ module Railscan
         when :columns then column_overloads(entry, returns)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{EXPRESSION} | nil column) -> #{returns}"]
         when :column_values
-          ["(#{Signatures.keywords(Signatures.column_values(@model))}) -> #{returns}", "(::Hash[::String, untyped] attributes) -> #{returns}"]
+          ["(#{Signatures.keywords(Signatures.column_values(@model, @facts))}) -> #{returns}", "(::Hash[::String, untyped] attributes) -> #{returns}"]
         # The entry's own overloads say what else the method takes.
         when :column, :attribute
           [] #: Array[String]
@@ -1877,7 +1886,8 @@ module Railscan
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")
         fill = lambda do |template|
-          format(template, model: @name, relation: @relation, key: Signatures.group(@key_writes), returns: returns, names: names.empty? ? "bot" : names)
+          format(template, model: @name, relation: @relation, key: Signatures.group(@key_writes), returns: returns, names: names.empty? ? "bot" : names,
+                 column_touch: Signatures.column_touch?(@facts) ? ", ?touch: untyped" : "")
         end
         entry.lead.map(&fill) + written + entry.also.map(&fill)
       end

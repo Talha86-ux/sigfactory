@@ -716,11 +716,15 @@ module Railscan
     # : (Facts::Model, Symbol) -> Array[String]
     def self.names: (Facts::Model, Symbol) -> Array[String]
 
-    # Each keyword a write of columns past the writers takes: a column or
-    # an alias of one, with what an assignment of it accepts.
-    # @rbs model: Facts::Model
-    # : (Facts::Model) -> Hash[String, String]
-    def self.column_values: (Facts::Model) -> Hash[String, String]
+    # Rails 8.1 added touch to both update_column and update_columns.
+    # The latter removes it from the attributes before writing them.
+    # : (Facts facts) -> bool
+    def self.column_touch?: (Facts facts) -> bool
+
+    # Each keyword a write of columns past the writers takes. The touch
+    # option accepts flags, timestamp names and options, like increment!.
+    # : (Facts::Model model, Facts facts) -> Hash[String, String]
+    def self.column_values: (Facts::Model model, Facts facts) -> Hash[String, String]
 
     # Each keyword a query condition takes, with its type: a column or an
     # alias of one, a belongs_to by its record, and an association or a

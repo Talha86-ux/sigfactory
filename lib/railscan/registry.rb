@@ -11,7 +11,8 @@ module Railscan
     # takes column: :asc | :desc keywords. block: the method takes a block
     # that receives a record. also: overloads written as they are, with
     # %{model}, %{relation}, %{key}, %{returns}, and %{names}, the literal
-    # symbols of the names a column or attribute kind takes, filled in; lead overloads
+    # symbols of the names a column or attribute kind takes. %{column_touch}
+    # adds the touch keyword when Rails accepts it. Lead overloads
     # come first, because Steep takes the first overload that fits. common:
     # other Ruby objects answer the name too, such as an Array's sum or a
     # form object's assign_attributes, so a call on a receiver of unknown
@@ -85,7 +86,7 @@ module Railscan
       # attribute's value can be counted up depends on what its class
       # answers, so a counter takes any of them.
       entry("update_columns", :column_values, :bool, receivers: %i[record]),
-      entry("update_column", :column, :bool, receivers: %i[record], also: ["(%{names} | ::String name, untyped value) -> bool"]),
+      entry("update_column", :column, :bool, receivers: %i[record], also: ["(%{names} | ::String name, untyped value%{column_touch}) -> bool"]),
       entry("increment!", :column, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by, ?touch: untyped) -> %{model}"]),
       entry("decrement!", :column, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by, ?touch: untyped) -> %{model}"]),
       entry("increment", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by) -> %{model}"], common: true),

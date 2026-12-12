@@ -277,9 +277,9 @@ interface ::Customer::_Record
              | (::Hash[::String, untyped] attributes) -> true
   def assign_attributes: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?last_order: ::Order?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?comments: ::Comment::ActiveRecord_Associations_CollectionProxy | ::Array[::Comment], ?theme: untyped) -> void
                        | (::Hash[::String, untyped] attributes) -> void
-  def update_columns: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)) -> bool
+  def update_columns: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
-  def update_column: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String name, untyped value) -> bool
+  def update_column: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String name, untyped value, ?touch: untyped) -> bool
   def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
   def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer

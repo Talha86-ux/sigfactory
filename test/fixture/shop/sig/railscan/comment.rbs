@@ -194,9 +194,9 @@ interface ::Comment::_Record
              | (::Hash[::String, untyped] attributes) -> true
   def assign_attributes: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped) -> void
                        | (::Hash[::String, untyped] attributes) -> void
-  def update_columns: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)) -> bool
+  def update_columns: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
-  def update_column: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String name, untyped value) -> bool
+  def update_column: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String name, untyped value, ?touch: untyped) -> bool
   def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
   def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment

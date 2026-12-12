@@ -429,7 +429,8 @@ app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
 | `alias_attribute` | 別名でのカラムのメソッドと、すべての条件、代入、カラムのリテラルでの別名 | 正確 |
 | クエリの条件(`where`、`find_by`、`exists?`、`rewhere`、`destroy_by`、`where.not`) | カラムと別名ごとの、受け取る型付きのキーワード | 正確。生の SQL、入れ子の条件、文字列のキーは untyped |
 | カラム名(`order`、`pluck`、`pick`、`select`、`group`、`calculate`、`maximum`) | カラムと別名ごとのシンボル | 正確。文字列は検査しません |
-| 書き込みのメソッドを通らない書き込み(`update_columns`、`update_column`、`increment!`、`toggle!`) | カラムごとのキーワードかシンボル。`increment` と `toggle` はどの属性も取ります | 正確 |
+| セッターを経由しない更新(`update_columns`、`update_column`、`increment!`、`toggle!`) | カラムごとのキーワードかシンボル。`increment` と `toggle` はどの属性も取ります | カラムは正確に検査します。未リリース版では、Rails 8.1 以降で `update_column` と `update_columns` に `touch:` を指定できます。値の型は `untyped` です |
+| `in_batches`（未リリース版） | モデル、リレーション、関連のプロキシで呼び出せます | ブロックなしでは `BatchEnumerator` を返します。ブロックを渡すと、バッチごとにそのモデルのリレーションをブロックに渡します |
 | 関連 | 読み出し、書き込み、`build_x`、`create_x`、`x_ids` と、`includes`、`joins`、`where.missing`、`where.associated` のシンボル | 正確。ポリモーフィックな関連は untyped |
 | 関連の拡張(`extend:` かブロック) | 読み出しが、プロキシとそのモジュールをあわせた型を返します | 読み出しでは正確。`where` などでつないだリレーションはそのメソッドに答えないので、Steep はその呼び出しを拒みます |
 | enum | 述語、`!` の付いたメソッド、スコープと、カラムの値としてのラベル | 正確 |

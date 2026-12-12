@@ -129,4 +129,6 @@ scarp has a binary for macOS on Apple silicon and for Linux with glibc. On any o
 
 MIT. See [LICENSE](LICENSE).
 
+---
+
 [Japanese](README.ja.md)

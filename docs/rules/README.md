@@ -43,3 +43,7 @@ A method whose parameters come in an order RBS cannot write, such as a required 
 The signatures also leave these untyped by design: the attributes of `build_x` and `create_x`, the arguments of a scope, a nested condition on an association or a table, raw SQL, the result of `group`, `sum`, and `average`, `pluck` of more than one column, and the values of an enum's mapping.
 
 railscan reads the models the app's own files define: under `app/models`, and elsewhere under the root but `vendor/`, such as a model in `lib/` that extends a library's namespace. Such a model stands on its nearest superclass that railscan reads or a signature declares, such as `ActionText::Record`. It skips abstract classes, and a model whose table does not exist gets the query methods untyped. It also reads a library's model that a signature the app reads declares as a plain class, such as `ActiveStorage::Attachment`, and writes it the same signature, less what that signature declares, so its query methods and the columns the app adds to its table are found. A library signature that already gives the model its `ActiveRecord_Relation` types it, and railscan leaves that model to it.
+
+---
+
+[Japanese](README.ja.md)

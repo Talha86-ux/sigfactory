@@ -41,6 +41,18 @@ if test_help
   require "active_record/testing/query_assertions"
   ActiveSupport::TestCase.include(ActiveRecord::TestDatabases, ActiveRecord::TestFixtures, ActiveRecord::Assertions::QueryAssertions)
 end
+# A test file that requires a gem's Minitest integration, such as
+# webmock/minitest, has that gem include its assertions into
+# Minitest::Test, which the test cases inherit. Such a file only mixes in
+# and needs no app, so the replay requires the same ones.
+integrations = root ? Dir.glob("test/**/*.rb", base: root).flat_map do |path|
+  File.read(File.join(root, path)).scan(/^\s*require\s+["']([a-z][\w-]*\/minitest)["']/).flatten
+end.uniq.sort : []
+integrations.each do |feature|
+  require feature
+rescue LoadError
+  next
+end
 names = ->(list) { list.map(&:to_s).uniq.sort }
 CLASSES = {
   "ActiveRecord::Base" => ActiveRecord::Base, "ActionController::Base" => ActionController::Base,

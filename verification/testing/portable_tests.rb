@@ -111,7 +111,21 @@ end
     end.join("\n")
   end
 
-  def self.generate(files, lock, cache)
+# The top-level modules the app's own files open and never as a class:
+# a test class such as GithubFetcher::RepoTest can be declared in one.
+def self.namespaces(app_files)
+  kinds = Hash.new { _1[_2] = [] }
+  app_files.each_value do |text|
+    result = Prism.parse(text)
+    next unless result.success?
+    result.value.statements.body.each do |node|
+      kinds[node.constant_path.slice] << node.class if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+    end
+  end
+  kinds.select { |_, seen| seen.uniq == [Prism::ModuleNode] }.keys
+end
+
+def self.generate(files, lock, cache, app_files = {})
     sources = sources(lock, cache)
     mt = assertions(sources.fetch("lib/minitest/assertions.rb"))
     rails = assertions(sources.fetch("lib/active_support/testing/assertions.rb"), mt)
@@ -130,7 +144,17 @@ end
     raise unless sources.fetch("lib/active_support/testing/declarative.rb").include?("define_method(test_name, &block)")
     raise unless sources.fetch("lib/active_support/testing/setup_and_teardown.rb").include?("set_callback(:setup, :before, *args, &block)")
     parents = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest] + BASES.keys
-    classes = PortableSchema.model_nodes(files).filter_map do |name, defs|
+modules = namespaces(app_files)
+nodes = PortableSchema.model_nodes(files)
+# A top-level class written in one of the app's modules, such as
+# class GithubFetcher::RepoTest.
+files.each do |path, text|
+  PortableSchema.parse(text).grep(Prism::ClassNode).each do |node|
+    name = node.constant_path.slice
+    nodes[name] << [path, node] if name.match?(/\A[A-Z]\w*::[A-Z]\w*\z/) && modules.include?(name.split("::").first)
+  end
+end
+classes = nodes.filter_map do |name, defs|
       next unless defs.one?
       path, node = defs.first
       parent = node.superclass&.slice
@@ -162,7 +186,8 @@ end
       end
     RBS
     bases.each_key { text << "module ::#{_1.split('::').first}\nend\nclass ::#{_1} < ::ActiveSupport::TestCase\nend\n" }
-    classes.each { text << "class ::#{_1[:name]} < ::#{_1[:parent]}\nend\n" }
+classes.filter_map { _1[:name].split("::").first if _1[:name].include?("::") }.uniq.each { text << "module ::#{_1}\nend\n" }
+classes.each { text << "class ::#{_1[:name]} < ::#{_1[:parent]}\nend\n" }
     evidence = { files: sources.transform_values { Digest::SHA256.hexdigest(_1) }, minitest: mt, rails:, classes:, bases:,
                  assumptions: ["Standard Rails testing mixins and callbacks", "Spec guard permits test registration",
                                "No assertion overrides or nonlocal exits", "Only normal return values"] }

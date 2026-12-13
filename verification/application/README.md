@@ -109,6 +109,9 @@ Direct subclasses of `ActionController::TestCase`, `ActiveJob::TestCase`,
 locked archive shows that base descending from `ActiveSupport::TestCase`.
 They get its assertions and test blocks, and none of the helpers each base
 adds.
+A top-level class written in one of the app's own modules, such as
+`class GithubFetcher::RepoTest`, counts too, and that module is declared
+with it.
 
 [Skeletons](portable_skeletons.rb) declare the app's own plain Ruby
 classes under `app/` and `lib/` that no other contract declares, with the

@@ -108,7 +108,8 @@ module Portable
     File.write("#{output}/portable.rbs", text)
     report[:core] = measure(files, "")
     report[:generated] = measure(files, text)
-    test_rbs, report[:assertions] = PortableTests.generate(files.select { |path, _| path.start_with?("test/") }, File.read("#{root}/Gemfile.lock"), cache)
+    test_rbs, report[:assertions] = PortableTests.generate(files.select { |path, _| path.start_with?("test/") }, File.read("#{root}/Gemfile.lock"), cache,
+      files.select { |path, _| path.start_with?("app/", "lib/") })
     test_rbs, report[:assertion_calls] = PortableAssertionCalls.render(test_rbs, "#{output}/assertion_call_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:assertion_calls].delete(:certificate))

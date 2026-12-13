@@ -56,6 +56,12 @@ path segment constraint, or that `direct` defines, stays untyped. A
 keyword overload lists its required keys in the route's key order, which
 the model keeps.
 
+A model passed to a path helper is a path parameter when it keeps Active
+Record's `to_param`, which returns nil without an id and a String
+otherwise. It keeps it when the locked Active Record source matches and
+no file of the app defines `to_param` or `id`; the run then assumes that no
+gem replaces it.
+
 Run `bundle exec ruby ../../../verification/web/route_query_cases.rb` from
 `test/fixture/shop` to replay the query, required path key and reserved
 option cases.

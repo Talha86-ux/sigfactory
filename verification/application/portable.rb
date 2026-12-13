@@ -170,11 +170,11 @@ module Portable
     RBS::Parser.parse_signature(parameters)
     File.write("#{output}/parameters.rbs", parameters)
     report[:parameterized] = parameters == formatted ? report[:formatted] : measure(summarized, parameters)
-    routed, report[:routes] = PortableRoutes.render(root, files, report, output, parameters)
+    routed, report[:routes] = PortableRoutes.render(root, files, report, output, parameters, cache)
     RBS::Parser.parse_signature(routed)
     File.write("#{output}/routed.rbs", routed)
     report[:routed] = routed == parameters ? report[:parameterized] : measure(summarized, routed)
-    integrated, report[:integration] = PortableIntegration.render(File.binread("#{root}/Gemfile.lock"), cache, routed,
+    integrated, report[:integration] = PortableIntegration.render(File.binread("#{root}/Gemfile.lock"), cache, routed, output,
       report.fetch(:assertions), report.fetch(:routes))
     RBS::Parser.parse_signature(integrated)
     File.write("#{output}/integrated.rbs", integrated)

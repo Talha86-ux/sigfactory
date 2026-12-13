@@ -5,12 +5,18 @@ module PortableValidations
   MARKERS = {
     "activemodel" => {
       "lib/active_model/validations/validates.rb" => ["def validates(*attributes)",
-        "validates_with(validator, defaults.merge(_parse_validates_options(options)))"],
+        # Rails 8.2 merges conditions instead of replacing them; the contract
+        # takes no condition option.
+        ["validates_with(validator, defaults.merge(_parse_validates_options(options)))",
+          "validates_with(validator, _merge_validates_options(defaults, _parse_validates_options(options)))"]],
       "lib/active_model/validations/length.rb" => ["def validate_each(record, attribute, value)"],
       "lib/active_model/validations/format.rb" => ["regexp = resolve_value(record, options[:with])"],
       "lib/active_model/validations/presence.rb" => ["record.errors.add(attr_name, :blank, **options) if value.blank?"]
     },
-    "activerecord" => { "lib/active_record/validations/uniqueness.rb" => ["if relation.exists?"] }
+    # Rails 8.2 picks the existing id where there is a primary key; a record
+    # is still invalid exactly when one exists.
+    "activerecord" => { "lib/active_record/validations/uniqueness.rb" => [["if relation.exists?",
+      "existing = primary_key.present? ? relation.pick(primary_key) : relation.exists?"]] }
   }.freeze
   OBSERVATIONS = %w[valid presence length format uniqueness].freeze
 

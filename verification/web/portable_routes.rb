@@ -99,7 +99,28 @@ module PortableRoutes
     { accepted:, rejected: expected.size }
   end
 
-  def self.render(root, files, report, output, text)
+  # Active Record's own to_param: nil without an id, else a String. Rails 8.2
+  # stringifies a single key directly; both versions join a composite key.
+  DEFAULT_PARAMETER = { "activerecord" => { "lib/active_record/integration.rb" => [
+    "def to_param", "return unless id",
+    ["Array(id).join(self.class.param_delimiter)", "when Integer then id.to_s"],
+    ["Array(id).join(self.class.param_delimiter)", "when String then id.dup"],
+    ["Array(id).join(self.class.param_delimiter)", "else Array(id).join(self.class.param_delimiter)"]
+  ] } }.freeze
+
+  REPLACES_PARAMETER = [/\bdef\s+(?:self\.)?(?:to_param|id)\b/, /define_method\(?\s*:(?:to_param|id)\b/,
+    /^\s*to_param\b/, /alias_attribute\s*\(?\s*:id\b/].freeze
+
+  # Models that keep Active Record's to_param: no file of the app defines
+  # to_param or id, so no model or concern of the app replaces either.
+  def self.default_parameters(files, models, lock, cache)
+    return [] unless cache && PortableParameters.sources(lock, cache, files: DEFAULT_PARAMETER)
+    replaced = files.values.any? { REPLACES_PARAMETER.any?(&_1.method(:match?)) }
+    return [] if replaced
+    models.map { { owner: _1[:owner] } }
+  end
+
+  def self.render(root, files, report, output, text, cache = nil)
     runtime_path = File.join(output, "route_observations.json")
     return [text, { unresolved: "no route replay" }] unless File.file?(runtime_path)
     observation = JSON.parse(File.read(runtime_path))
@@ -115,6 +136,7 @@ module PortableRoutes
     helpers = helper_signatures(files, controllers, observation.fetch("paths"))
     return [text, { unresolved: "no inferred helpers", observation: }] if helpers.empty?
     models = model_parameter(files, report.fetch(:models))
+    defaults = default_parameters(files, report.fetch(:models), File.binread(File.join(root, "Gemfile.lock")), cache)
     rbs = +<<~RBS
       module ::ActionDispatch::Routing
         interface _PathParameter
@@ -122,7 +144,7 @@ module PortableRoutes
         end
       end
     RBS
-    models.each do |model|
+    (models + defaults).each do |model|
       rbs << "class ::#{model[:owner]}\n  def to_param: () -> ::String?\nend\n"
     end
     controller_roots = controllers.select { _1[:parent] == "ActionController::Base" }
@@ -135,9 +157,10 @@ module PortableRoutes
       end
       rbs << "end\n"
     end
-    result = { roots: controller_roots.map { _1[:owner] }, helpers:, models:, observation:,
+    result = { roots: controller_roots.map { _1[:owner] }, helpers:, models:, default_parameters: defaults, observation:,
       assumptions: ["standard Rails inflector and draw context", "controller receives the app's routes",
-        "standard path helper options on normal return", "no custom helper replacement"] }
+        "standard path helper options on normal return", "no custom helper replacement",
+        *("no gem replaces Active Record's to_param" if defaults.any?)] }
     [text + rbs, result]
   end
 end

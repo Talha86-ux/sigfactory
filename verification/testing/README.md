@@ -79,7 +79,12 @@ The integrated stage uses the locked Action Pack, Rack, Rack Test and
 Rails DOM Testing sources to recover request and assertion methods for
 standard `ActionDispatch::IntegrationTest` subclasses. The signatures
 cover GET and POST with ordinary request parameters, numeric and symbolic
-response assertions, and CSS selectors with common comparison arguments.
+response assertions, and CSS selectors with common comparison arguments,
+positional or as keywords (`text:`, `count:`). `env:` is accepted, and
+`query:` and `body:` where the locked Action Pack has them (Rails 8.2).
+A replay lists the public methods of the locked Nokogiri and its node set;
+the declarations type the ones the contract needs and leave the rest
+untyped.
 When the app's routes are available, the same named path signatures are
 included on the integration test class.
 

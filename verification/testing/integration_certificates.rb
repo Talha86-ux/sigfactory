@@ -22,11 +22,13 @@ module IntegrationCertificates
     methods = definitions.grep(RBS::AST::Declarations::Class).
       select { _1.name.to_s == "::ActionDispatch::IntegrationTest" }.
       flat_map(&:members).grep(RBS::AST::Members::MethodDefinition).group_by(&:name)
-    METHODS.map do |name, operation|
+    METHODS.flat_map do |name, operation|
       candidates = methods.fetch(name)
-      raise "Unexpected integration overloads" unless candidates.one? && candidates.first.overloads.one?
-      method = candidates.first.overloads.first.method_type
-      "theorem integrated_#{name} : covers #{operation} #{kinds(method.type.return_type)} = true := by decide"
+      raise "Unexpected integration overloads" unless candidates.one?
+      # Each overload, positional or keyword, must return what the model admits.
+      candidates.first.overloads.each_with_index.map do |overload, index|
+        "theorem integrated_#{name}_#{index} : covers #{operation} #{kinds(overload.method_type.type.return_type)} = true := by decide"
+      end
     end
   end
 end

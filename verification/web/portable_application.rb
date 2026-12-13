@@ -150,7 +150,7 @@ module PortableApplication
   # nothing the booted object answers. Operators and other names RBS cannot
   # spell without quoting are left out; a call to one stays refused.
   def self.untyped(names, declared, prefix = "")
-    (names.uniq - declared).grep(/\A[a-z_]\w*[?!=]?\z/).sort.map { "  def #{prefix}#{_1}: #{UNTYPED}\n" }.join
+    (names.uniq - declared).grep(/\A[A-Za-z_]\w*[?!=]?\z/).sort.map { "  def #{prefix}#{_1}: #{UNTYPED}\n" }.join
   end
 
   def self.render(root, files, report, output, text, cache)

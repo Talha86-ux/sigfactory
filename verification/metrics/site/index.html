@@ -77,12 +77,13 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <div class="legend" id="legend-modeled"></div><div id="chart-modeled"></div>
 
 <h2>Rails features checked on the app</h2>
-<p class="note">Of the Rails features an app uses, the share whose Lean model was certified against that app's own calls. The rest are certified on the shop fixture only, or have no Lean model yet (open: a good place to help).</p>
+<p class="note">Of the Rails features an app uses, the share whose Lean model was certified against that app's own calls. The rest are either checked on the test app only (a Lean model exists, but it was certified only on <code>test/fixture/shop</code>, the small invented Rails app in this repository, and not yet on this app), or open (no Lean model yet: a good place to help).</p>
 <ul class="shares" id="shares-features"></ul>
 <div class="legend" id="legend-features"></div><div id="chart-features"></div>
 
 <h2>Lean theorems</h2>
-<p class="note">Theorems and lemmas in <code>verification/lean/</code>.</p>
+<p class="note">The Lean models in <code>verification/lean/</code>, for every app at once. A model is certified when a real run writes a certificate that Lean checks. <code>sorry</code> and axioms count proofs left open; both should stay 0.</p>
+<ul class="shares" id="shares-lean"></ul>
 <div id="chart-theorems"></div>
 
 <details>
@@ -180,15 +181,22 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
   });
   metric('features', apps, row => {
     const f = row.features; if (!f) return null;
-    return { n: f.stages.target, d: f.used, unit: 'features used', more: `${f.stages.shop} shop only, ${f.stages.open} open` };
+    return { n: f.stages.target, d: f.used, unit: 'features used', more: `${f.stages.shop} on the test app only, ${f.stages.open} open` };
   });
 
   // A run writes one line per target with the same Lean counts, so the
   // chart takes one line per run.
   const runs = rows.filter((row, i) => i === 0 || row.at !== rows[i - 1].at);
+  const lean = [...runs].reverse().find(row => row.lean)?.lean;
+  if (lean) {
+    const certified = lean.stages.certified ?? 0;
+    document.getElementById('shares-lean').innerHTML =
+      `<li><span class="app">Theorems</span><span class="value">${lean.theorems.toLocaleString()}</span><span class="count">sorry ${lean.sorry}, axioms ${lean.axioms}, build ${lean.build}</span></li>` +
+      `<li><span class="app">Certified models</span><span class="value">${pct(certified, lean.models)}%</span><span class="count">${of(certified, lean.models, 'models')}</span></li>`;
+  }
   chart('chart-theorems', runs, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
 
-  const head = ['Run', 'sigfactory', 'App', 'Theorems', 'sorry', 'Typed', 'Untyped', 'Checked on the app', 'Shop only', 'Open'];
+  const head = ['Run', 'sigfactory', 'App', 'Theorems', 'sorry', 'Typed', 'Untyped', 'Checked on the app', 'Test app only', 'Open'];
   const cell = v => v == null ? '' : v.toLocaleString();
   document.getElementById('table').innerHTML =
     `<tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>` +

@@ -134,7 +134,7 @@ methods or a test class's helpers, where no declaration of that class or
 of anything nested in its name already names the method. A generic class
 is left as it is.
 
-The contracts declare some Rails classes (`ActiveRecord::Base`,
+The contracts declare some Rails classes (`ActiveRecord::Base`, `ActionController::Parameters`,
 `ActionController::Base`, the test cases) and each model's relation and
 association proxy (`_Query`, `_Rows`) with only the methods they type, so
 every other method would be refused. [The surface replay](library_surface_replay.rb)

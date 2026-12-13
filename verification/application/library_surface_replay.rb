@@ -34,7 +34,9 @@ names = ->(list) { list.map(&:to_s).uniq.sort }
 CLASSES = {
   "ActiveRecord::Base" => ActiveRecord::Base, "ActionController::Base" => ActionController::Base,
   "ActionController::TestCase" => ActionController::TestCase, "ActionDispatch::IntegrationTest" => ActionDispatch::IntegrationTest,
-  "ActiveSupport::TestCase" => ActiveSupport::TestCase, "ActionMailer::Base" => ActionMailer::Base, "ActiveJob::Base" => ActiveJob::Base
+  "ActiveSupport::TestCase" => ActiveSupport::TestCase, "ActionMailer::Base" => ActionMailer::Base, "ActiveJob::Base" => ActiveJob::Base,
+  "ActionController::Parameters" => ActionController::Parameters, "ActionDispatch::Request" => ActionDispatch::Request,
+  "ActionController::MimeResponds::Collector" => ActionController::MimeResponds::Collector
 }.freeze
 surface = lambda do |value|
   klass = value.is_a?(Class)

@@ -537,3 +537,5 @@ Each column also has its dirty predicates, `name_changed?`, `name_previously_cha
 A column no type is read for, such as a float, and a belongs_to the contract did not resolve are keys of the conditions too, with an untyped value: Active Record reads them as conditions, so the key is checked and the value is not.
 
 `where` also takes a Hash with String keys, each a column or a table's column after a dot, with untyped values. The replay checks both forms against the Symbol key.
+
+`distinct` takes any value and reads it as true or false, as `distinct(value = true)` does. `pluck` also takes a column no type is read for, such as a float, and gives untyped values for it.

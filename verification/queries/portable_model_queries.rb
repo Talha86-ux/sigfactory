@@ -762,7 +762,10 @@ module PortableModelQueries
       left_arms = observation["joins"] ? left_pluck_arms(model, models) : []
       join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
       join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
-      arms = pluck_arms(pluck_types)
+      # A column no type is read for plucks untyped values.
+      pluck_untyped = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
+        .select { _1.match?(PortableSchema::IDENT) && !pluck_types.key?(_1) }.uniq
+      arms = pluck_arms(pluck_types.merge(pluck_untyped.to_h { [_1, "untyped"] }))
       pluck = arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
       money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
       aggregate_signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
@@ -893,7 +896,7 @@ module PortableModelQueries
         "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
         "  def first!: () -> #{target}\n#{pluck}#{aggregate_methods}#{each}"
-      rbs << "  def distinct: (?bool) -> self\n" if observation["joins"]
+      rbs << "  def distinct: (?boolish) -> self\n" if observation["joins"]
       rbs << join_text
       # includes preloads any association the model declares, several at
       # once and nested in a Hash, and keeps the model's rows.
@@ -917,10 +920,10 @@ module PortableModelQueries
       if left_arms.any?
         own = pluck_arms(pluck_types)
         rbs << "interface #{target}::_Left\n#{query}" \
-          "  def distinct: (?bool) -> self\n" \
+          "  def distinct: (?boolish) -> self\n" \
           "  def pluck: #{(left_arms.map(&:last) + own).join("\n    | ")}\nend\n"
       end
-      emitted << { name:, fields:, query_types:, where_associations: associations, loose_query_keys: loose_keys, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
+      emitted << { name:, fields:, query_types:, where_associations: associations, loose_query_keys: loose_keys, pluck_untyped:, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
         class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,

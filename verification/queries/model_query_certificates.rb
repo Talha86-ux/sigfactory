@@ -307,7 +307,10 @@ module ModelQueryCertificates
       verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
       verify_writers(model, row)
       verify_where(relation, name, :instance)
-      pluck = row.fetch("pluck_types")
+      # A column no type is read for plucks untyped values.
+      untyped_columns = row.fetch("pluck_untyped", [])
+      raise "Changed untyped pluck columns" if untyped_columns.any? { row.fetch("pluck_types").key?(_1) || !_1.match?(/\A[a-z_]\w*\z/) }
+      pluck = row.fetch("pluck_types").merge(untyped_columns.to_h { [_1, "untyped"] })
       verify_pluck(relation, pluck, :instance)
       verify_pluck(model, pluck, :singleton) if row.fetch("class_pluck")
       first = definition(relation, :first!, :instance).map(&:to_s)

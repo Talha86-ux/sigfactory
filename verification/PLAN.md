@@ -78,6 +78,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | fixture sets whose model is not settled, untyped (Writebook 2195 to 1609) | 101 | 1350 |
 | the class that includes such a concern answers its methods (Writebook 1609 to 1254) | 101 | 1350 |
 | an integration test answers its session's public methods (Writebook 1254 to 1032) | 101 | 1350 |
+| a booted copy's table names and the methods its models answer (Writebook 1032 to 849) | 101 | 1349 |
 
 A scalar column's `where` value also takes a set of that type and a range whose ends are bound as the column, including a nil end. A `belongs_to` name takes the record, nil, or a list or set of records. The result stays the model's query. The replay, on the shop's Rails and on Writebook's Rails, checks a finite range, an endless range, a set, an empty set, `where(shelf: shelf)`, and that a string range on an integer column is cast. On this tree the distinct errors stay 154 and the untyped receivers stay 1367. The step adds no diagnostic.
 

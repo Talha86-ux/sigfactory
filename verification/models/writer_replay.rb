@@ -23,8 +23,16 @@ rows = models.sort_by(&:name).filter_map do |model|
   generated = [model.send(:generated_attribute_methods), model.send(:generated_association_methods)]
   above = model.ancestors.take_while { _1 != base } - generated
   writers = above.flat_map { |mod| mod.instance_methods(false) + mod.private_instance_methods(false) }
-  [model.name, { path: path.delete_prefix("#{root}/"), digest: Digest::SHA256.file(path).hexdigest,
+  # table_name is computed from the class and its inflections; it reads
+  # no table either.
+  [model.name, { path: path.delete_prefix("#{root}/"), digest: Digest::SHA256.file(path).hexdigest, table: model.table_name,
     writers: writers.map(&:to_s).grep(/=\z/).uniq.sort,
+    # Every method the model answers that Active Record::Base does not:
+    # what its macros, concerns, and class body define, such as an enum's
+    # predicates or a delegated type's readers.
+    instance: (model.public_instance_methods - base.public_instance_methods).map(&:to_s).sort,
+    private_instance: (model.private_instance_methods - base.private_instance_methods).map(&:to_s).sort,
+    singleton: (model.singleton_class.public_instance_methods - base.singleton_class.public_instance_methods).map(&:to_s).sort,
     # method_missing above Active Record could answer any writer.
     missing: above.any? { _1.instance_methods(false).include?(:method_missing) || _1.private_instance_methods(false).include?(:method_missing) } }]
 end

@@ -114,4 +114,26 @@ class PortableLibrarySurfaceTest < Minitest::Test
     assert_includes text, "  def []=: "
     assert_equal({ "ActionDispatch::Request" => 2 }, report[:added])
   end
+  def test_a_booted_model_answers_what_its_copy_lists
+    signature = <<~RBS
+      class ::ApplicationRecord
+      end
+      class ::Shelf < ::ApplicationRecord
+        def label: () -> ::String
+      end
+      interface ::Shelf::_Rows
+        def label: () -> ::String
+      end
+    RBS
+    files = { "app/models/shelf.rb" => "class Shelf < ApplicationRecord\nend\n" }
+    booted = { "Shelf" => { "instance" => %w[label tidy], "private_instance" => %w[hidden], "singleton" => %w[sorted] } }
+    text, report = PortableLibrarySurface.models(signature, files, [{ owner: "Shelf", columns: [] }], booted)
+    assert_includes text, "class ::Shelf\n  def tidy: "
+    assert_includes text, "  private def hidden: "
+    assert_includes text, "  def self.sorted: "
+    assert_includes text, "interface ::Shelf::_Rows\n  def sorted: "
+    refute_includes text, "def label: (*untyped"
+    assert_equal({ "Shelf" => 3, "Shelf::_Rows" => 1 }, report[:added])
+  end
 end
+

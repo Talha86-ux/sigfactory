@@ -148,6 +148,24 @@ module Portable
     end
   end
 
+  # The table each model of a booted copy uses, where the copy's model
+  # file is the checked one, byte for byte.
+  def self.booted_tables(output, files)
+    booted_models(output, files).transform_values { _1["table"] }.compact
+  end
+
+  # Each model of a booted copy, where its model file is the checked one.
+  def self.booted_models(output, files)
+    path = "#{output}/writer_observations.json"
+    return {} unless File.file?(path)
+    replay = JSON.parse(File.binread(path))
+    return {} if replay["unresolved"]
+    replay.fetch("models").filter_map do |name, row|
+      source = files[row.fetch("path")]
+      [name, row] if source && Digest::SHA256.hexdigest(source) == row.fetch("digest")
+    end.to_h
+  end
+
   def self.measure(files, signatures)
     Dir.mktmpdir do |dir|
       libraries = required_libraries(files).map { "  library #{_1.dump}\n" }.join
@@ -189,7 +207,7 @@ module Portable
       # The class that includes each one answers its methods.
       sole.slice(*concerns).each do |mod, owner|
         next if (signatures + forms).include?("class ::#{owner}[")
-        concern_text << "class ::#{owner}\n  include ::#{mod}\nend\n"
+        concern_text << "class ::#{owner}\n  include ::#{mod}\n  extend ::#{mod}::ClassMethods\nend\n"
       end
       checked = included_blocks(files, sole.slice(*concerns))
       checked.merge("sig/models.rbs" => signatures + forms + concern_text).each do |path, text|
@@ -222,7 +240,7 @@ module Portable
       [name, File.binread(path)]
     end
     schema = File.binread("#{root}/db/schema.rb")
-    report = PortableSchema.scan(files.select { |name, _| name.start_with?("app/") }, schema)
+    report = PortableSchema.scan(files.select { |name, _| name.start_with?("app/") }, schema, booted_tables(output, files))
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)
     report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, report.fetch(:models), "#{output}/typed_id_observations.json")
@@ -385,7 +403,7 @@ module Portable
     application, report[:library_references] = PortableLibrarySurface.declare(application, output)
     application, report[:skeletons] = PortableSkeletons.render(files, application)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
-    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models))
+    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files))
     application, report[:capybara] = PortableCapybara.render(application, files, output, File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:capybara].delete(:certificate))
       File.write("#{output}/CapybaraChecks.lean", certificate)

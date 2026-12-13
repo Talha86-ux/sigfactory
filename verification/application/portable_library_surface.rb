@@ -194,7 +194,10 @@ def self.referenced(decls, observed, counts)
   # body defines that the model and its ancestors do not declare, and the
   # reader and writer of each column whose storage the schema step does not
   # type, such as a Postgres array or a time of day.
-  def self.models(signature, files, rows)
+  # booted gives, by model, what a booted copy of the app answers, where
+  # its model file is the checked one; each method there no contract types
+  # is declared untyped too.
+  def self.models(signature, files, rows, booted = {})
     names = rows.map { _1[:owner] }
     untyped_columns = rows.to_h do |row|
       columns = row[:columns].select { _1[:reason] == "unsupported storage" && _1[:name].to_s.match?(PortableSchema::IDENT) }
@@ -207,10 +210,31 @@ def self.referenced(decls, observed, counts)
     names.each do |name|
       next unless decls.any? { _1.is_a?(RBS::AST::Declarations::Class) && _1.name.to_s == "::#{name}" }
       generated = groups.fetch(name, []).flat_map { |_, klass| PortableModelWriters.generated(klass) } + untyped_columns.fetch(name, [])
-      body = PortableApplication.untyped(generated, answered(decls, "::#{name}").fetch(:instance, []))
+      have = answered(decls, "::#{name}")
+      seen = booted.fetch(name, {})
+      body = PortableApplication.untyped(generated + seen.fetch("instance", []), have.fetch(:instance, []))
+      body << PortableApplication.untyped(seen.fetch("private_instance", []) - seen.fetch("instance", []),
+        have.fetch(:instance, []) + generated).gsub("  def ", "  private def ")
+      body << PortableApplication.untyped(seen.fetch("singleton", []), have.fetch(:singleton, []), "self.")
       next if body.empty?
       counts[name] = body.lines.size
       added << "class ::#{name}\n#{body}end\n"
+    end
+    # A relation of a model hands the model's class methods to the class
+    # (Active Record's relation delegation), so the model's query and rows
+    # interfaces answer each class method the booted copy lists, untyped.
+    booted.each do |name, seen|
+      singleton = seen.fetch("singleton", [])
+      next if singleton.empty?
+      %w[_Query _Rows].each do |kind|
+        head = "interface ::#{name}::#{kind}\n"
+        next unless signature.include?(head)
+        have = answered(decls, "::#{name}::#{kind}").fetch(:instance, [])
+        body = PortableApplication.untyped(singleton, have)
+        next if body.empty?
+        signature = signature.sub(head) { head + body }
+        counts["#{name}::#{kind}"] = body.lines.size
+      end
     end
     [signature + added, { added: counts }]
   end

@@ -108,10 +108,13 @@ module PortableSchema
     value.is_a?(Prism::LocalVariableReadNode) && value.name == params.requireds.first.name
   end
 
-  def self.model(name, path, node, tables, base = "ApplicationRecord")
+  # booted gives the table name a booted copy of the app reported for the
+  # model, where the conventional `s` does not spell it (leaves, or a
+  # namespaced model's oauth_clients).
+  def self.model(name, path, node, tables, base = "ApplicationRecord", booted = nil)
     return unless node.superclass&.slice&.delete_prefix("::") == base
     stem = name.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
-    table = "#{stem}s"
+    table = booted || "#{stem}s"
     return unless tables.key?(table)
     statements = node.body&.body || []
     calls = statements.grep(Prism::CallNode)
@@ -204,12 +207,12 @@ module PortableSchema
     text[/^class #{Regexp.escape(name)} < ::[A-Z][\w:]*$/] or raise "Missing generated declaration #{name}"
   end
 
-  def self.scan(files, schema)
+  def self.scan(files, schema, booted = {})
     tables = tables(schema)
     groups = model_nodes(files)
     base = base_class(groups)
     raise "No conventional base" unless base
-    models = groups.filter_map { |name, defs| model(name, *defs.first, tables, base) if defs.one? }
+    models = groups.filter_map { |name, defs| model(name, *defs.first, tables, base, booted[name]) if defs.one? }
     models.each do |row|
       calls = row.delete(:calls)
       row[:associations] = calls.map { edge(row, _1, models, tables) }

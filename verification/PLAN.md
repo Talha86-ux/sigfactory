@@ -178,6 +178,7 @@ Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobs
 | a class may inherit a gem class the gem constant contract declares (parslet, svg-graph, with private and protected methods), and Parslet rules define untyped methods whose block runs on the parser | 355 | 4109 |
 | includes takes several, nested, and unresolved associations; exists? takes an id or conditions; count takes a column; pluck takes several columns | 339 | 4091 |
 | each column has its dirty predicates (_changed?, _previously_changed?, saved_change_to_?, will_save_change_to_?) with from: and to:, answering a bool | 325 | 4091 |
+| a model no other contract declares (a table the schema contract leaves out) is a skeleton under ApplicationRecord, with its validations and callbacks | 320 | 4070 |
 
 ## Campfire
 

@@ -169,4 +169,14 @@ class PortableSkeletonsTest < Minitest::Test
     refute_includes rbs, "module ::Random\n"
     refute_includes rbs, "module ::Concerns"
   end
+  def test_a_model_no_contract_declares_keeps_its_validations
+    files = {
+      "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\n  primary_abstract_class\nend\n",
+      "app/models/counter.rb" => "class Counter < ApplicationRecord\n  self.primary_key = \"key\"\n  validates :key, presence: true\n  def self.get(key) = key\nend\n",
+      "app/models/label.rb" => "class Label < Shelf\n  validates :name, presence: true\nend\n"
+    }
+    rbs, report = render(files, "class ::ApplicationRecord < ::ActiveRecord::Base\nend\nclass ::Shelf\nend\n")
+    assert_includes rbs, "class ::Counter < ::ApplicationRecord\n  def self.get: (untyped key)"
+    assert_equal "superclass Shelf", report[:left]["Label"]
+  end
 end

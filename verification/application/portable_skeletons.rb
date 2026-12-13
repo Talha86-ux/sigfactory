@@ -37,7 +37,14 @@ module PortableSkeletons
     "ActionCable::Channel::Base" => %i[rescue_from before_subscribe after_subscribe before_unsubscribe after_unsubscribe
       on_subscribe on_unsubscribe periodically],
     "ActionMailbox::Base" => %i[routing rescue_from before_processing after_processing around_processing],
-    "Parslet::Parser" => %i[rule root]
+    "Parslet::Parser" => %i[rule root],
+    # A model no other contract declares, such as one whose table the schema
+    # contract leaves out, keeps its validations and callbacks.
+    "ActiveRecord::Base" => %i[validates validate validates_presence_of validates_uniqueness_of validates_length_of
+      validates_format_of validates_inclusion_of validates_numericality_of before_validation after_validation
+      before_save after_save around_save before_create after_create around_create before_update after_update
+      around_update before_destroy after_destroy around_destroy after_commit after_create_commit after_update_commit
+      after_destroy_commit after_save_commit after_rollback after_initialize after_find after_touch]
   }.freeze
 
   # Whether a class or module body holds only what Outline settles. A
@@ -349,6 +356,7 @@ module PortableSkeletons
     outlines = own.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     settled, nested, needs, attributes = bodies(own)
     declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
+    declared_classes = text.scan(/^\s*class ::([\w:]+)/).flatten.to_set
     names = outlines.keys.to_set
     # Library modules an earlier contract declares, such as a Rails helper
     # the Rails surface lists with every method untyped.
@@ -362,7 +370,7 @@ module PortableSkeletons
     outlines.each do |name, parts|
       kinds = parts.map(&:kind).uniq
       supers = parts.filter_map { resolve(_1.superclass, names) }.uniq
-      next shapes[name] = { reason: "declared by another contract" } if declared.include?(name)
+      next shapes[name] = { reason: "declared by another contract", superclass: (supers.first if supers.one?) } if declared.include?(name)
       next shapes[name] = { reason: "both class and module" } unless kinds.one?
       next shapes[name] = { reason: "a body Outline does not settle" } unless settled[name]
       next shapes[name] = { reason: "more than one superclass" } if supers.size > 1
@@ -396,8 +404,12 @@ module PortableSkeletons
         reasons = []
         reasons << "its namespace is not declared" unless parent.empty? || declared.include?(parent) || kept.(parent) || core?(parent)
         superclass = shape[:superclass]
+        # A model's superclass another contract declares, such as
+        # ApplicationRecord, is declared before the skeletons. Other
+        # contracts, such as typed ids, come later and may declare the class.
         reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass) &&
-          !LIBRARY_BASES.key?(superclass) && !gem_classes.include?(superclass)
+          !LIBRARY_BASES.key?(superclass) && !gem_classes.include?(superclass) &&
+          !(declared_classes.include?(superclass) && descends?(name, "ActiveRecord::Base", shapes))
         needs.fetch(name, []).each do |bases|
           reasons << "macro of #{bases.join(' or ')}" unless bases.any? { descends?(name, _1, shapes) }
         end

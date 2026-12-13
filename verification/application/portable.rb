@@ -23,6 +23,7 @@ require_relative "../values/portable_format"
 require_relative "../web/portable_parameters"
 require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
+require_relative "../testing/portable_controller_tests"
 require_relative "../web/portable_cookies"
 require_relative "../web/portable_redirects"
 require_relative "../web/portable_controller_responses"
@@ -176,6 +177,8 @@ module Portable
     report[:routed] = routed == parameters ? report[:parameterized] : measure(summarized, routed)
     integrated, report[:integration] = PortableIntegration.render(File.binread("#{root}/Gemfile.lock"), cache, routed, output,
       report.fetch(:assertions), report.fetch(:routes))
+    integrated, report[:controller_tests] = PortableControllerTests.render(File.binread("#{root}/Gemfile.lock"), cache, integrated,
+      report.fetch(:assertions))
     RBS::Parser.parse_signature(integrated)
     File.write("#{output}/integrated.rbs", integrated)
     report[:integrated] = integrated == routed ? report[:routed] : measure(summarized, integrated)
@@ -245,6 +248,7 @@ module Portable
       parameters: PortableParameters.probe(parameters, report[:parameters]),
       routes: PortableRoutes.probe(routed, report[:routes]),
       integration: PortableIntegration.probe(integrated, report[:integration]),
+      controller_tests: PortableControllerTests.probe(integrated, report[:controller_tests]),
       cookies: PortableCookies.probe(cookies, report[:cookies]),
       formatter: PortableCookieWriters.probe(formatter, report[:cookie_writers]),
       redirects: PortableRedirects.probe(redirects, report[:redirects]),

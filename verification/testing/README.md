@@ -109,3 +109,16 @@ response assertions, the selector result and block argument, and
 rejected calls. The modeled request values exclude arbitrary Rack
 environments and multipart uploads. Selector substitutions and the
 full Nokogiri node-set API remain unresolved.
+
+## Controller test requests
+
+[Controller tests](portable_controller_tests.rb) declare `get`, `post`,
+`patch`, `put`, `delete` and `head` on `ActionController::TestCase` where
+an app has direct subclasses of it. The locked source shows each helper
+calling `process` with its own HTTP method and the rest of its keywords,
+so a helper takes the keywords of `process` but `method`.
+[ControllerTest](../lean/ControllerTest.lean) proves that rule, and
+[the certificates](controller_test_certificates.rb) check each declared
+helper against it. The keyword values are hypotheses from the arguments
+tests write, as in the integration contract. The result stays untyped,
+because the test response class is not declared yet.

@@ -257,6 +257,9 @@ A record answers `[]` with an attribute's name as its reader does, and
 any other name untyped. A column whose reader the model replaces keeps
 Active Record's writer and `[]` of the stored value. The replay checks
 both, with an enum and an alias.
+Each column also answers `name?` with `bool`: the replay checks that nil,
+zero, and a blank string give false, a value gives true, and a replaced
+reader is read through. A model that defines `name?` itself keeps its body.
 Query values may include arrays of the corresponding field type.
 A scalar column also takes a set of that type, which uses the array
 handler, and a range, whose ends are bound as the column, including a

@@ -677,6 +677,11 @@ module ModelQueryReplay
     board = Board.new.tap { _1.marks_count = 3 }
     keyed[:index] = nested[:label] == nested.label && nested[:remarks] == nested.description && nested[:phase] == nested.phase &&
       nested[:label].is_a?(String) && board[:marks_count] == 3 && board.marks_count == -1
+    # A column's ? answers true or false only: nil, zero, and a blank string
+    # are false. It reads through the reader, so a replaced reader counts.
+    keyed[:predicate] = [Tally.new(marks_count: nil).marks_count?, Tally.new(marks_count: 0).marks_count?,
+      Tally.new(marks_count: 2).marks_count?, Parcel.new(label: " ").label?, nested.label?, Tally.new.updated_at?,
+      board.marks_count?] == [false, false, true, false, true, false, true]
     raise "Unexpected keyed query results" unless keyed.values.all?
     # A finite range binds its ends, an endless range leaves one end nil,
     # and a set is the array handler. where(shelf: shelf) is the parent's

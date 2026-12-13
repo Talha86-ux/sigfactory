@@ -580,6 +580,16 @@ module PortableModelQueries
         arms = pluck_types.merge(stored).map { |field, type| "(:#{field}) -> (#{type})" }
         class_members << "  def []: #{(arms + ['(::Symbol | ::String) -> untyped']).join("\n    | ")}\n"
       end
+      # Active Record answers name? for each column with true or false,
+      # which the replay checks. A def of the model's own keeps its body.
+      if keyed["predicate"]
+        model.fetch(:columns).each do |column|
+          predicate = "#{column.fetch(:name)}?"
+          next unless column[:name].to_s.match?(PortableSchema::IDENT) && !instance_defs.include?(predicate)
+          next if class_members.include?("  def #{predicate}:")
+          class_members << "  def #{predicate}: () -> bool\n"
+        end
+      end
       columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
       order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
       last = ordered_finders ? PortableOrderedFinders.last(target) : ""

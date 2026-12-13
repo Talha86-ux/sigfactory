@@ -340,7 +340,15 @@ module Railscan
     def untyped_calls(file, root, parents)
       sends = [root, *parents.keys].compact.select { %i[send csend].include?(_1.type) }.group_by { [range_of(_1), _1.children[1].to_s] }
       found = (file["calls"] || []).select { _1["kind"] == "untyped" }.map do |entry|
-        node = entry["built"] ? nil : sends[[range_in(entry), entry["method_name"]]]&.first #: untyped
+        # Steep builds the writer of `x.y op= v` or `x[k] op= v` around the
+        # read it rewrites, and places it at that read's selector.
+        name = entry["built"] ? entry["method_name"].to_s.delete_suffix("=") : entry["method_name"]
+        node = if !entry["built"] then sends[[range_in(entry), name]]&.first
+               elsif name != entry["method_name"]
+                 # `x.y ||= v` spans the whole assignment; `x.y += v` only the read.
+                 range = range_in(entry)
+                 sends.find { |(at, called), _| called == name && at[0, 2] == range[0, 2] }&.last&.first
+               end #: untyped
         at = node && (node.location.respond_to?(:selector) && node.location.selector || node.location.expression)
         line, column = at ? [at.line, at.column] : [entry.dig("start", "line"), entry.dig("start", "column")]
         Diagnostic.new(path: file.fetch("path"), line: line, column: column, severity: "warning", id: UNTYPED_CALL,

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With scarp, an untyped call in an operator assignment (`h[k] += 1`, `x.y ||= v`) now reports the writer at the selector of the read, as Steep does.
+
 - Align the gem and README introductions with the GitHub description.
 
 - Signature generation leaves an empty constant path alone instead of looking it up as a nested name.

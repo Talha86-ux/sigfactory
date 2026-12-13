@@ -480,6 +480,27 @@ class CheckTest < Minitest::Test
     ], Probe.check(ruby, rbs: rbs, untyped: true).map(&:to_s)
   end
 
+  # Steep builds the writer of an operator assignment around the read it
+  # rewrites, and reports both at the read's selector.
+  def test_the_writer_of_an_operator_assignment_sits_at_its_read
+    ruby = <<~PROBE
+      class Probe
+        def run(h, k)
+          h[k] += 1
+          h.size ||= 2
+        end
+      end
+    PROBE
+    rbs = "class Probe\n  def run: (untyped, untyped) -> untyped\nend\n"
+    assert_equal [
+      "app/probe.rb:3:12: [warning] Steep cannot check the call to `+`: its receiver is untyped",
+      "app/probe.rb:3:5: [warning] Steep cannot check the call to `[]=`: its receiver is untyped",
+      "app/probe.rb:3:5: [warning] Steep cannot check the call to `[]`: its receiver is untyped",
+      "app/probe.rb:4:6: [warning] Steep cannot check the call to `size=`: its receiver is untyped",
+      "app/probe.rb:4:6: [warning] Steep cannot check the call to `size`: its receiver is untyped"
+    ], Probe.check(ruby, rbs: rbs, untyped: true).map(&:to_s).sort
+  end
+
   # Steep reports code it did not check at a severity its defaults hide,
   # or not at all, so a run looks clean where nothing was checked.
   def test_code_steep_did_not_check_is_an_error_that_never_goes_on_the_shelf

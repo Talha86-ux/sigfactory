@@ -61,3 +61,8 @@ On 2026-12-13, at CodeTriage `b1041cb` with Ruby 3.4.10 and scarp 0.1.0: 2,114 c
 CodeTriage uses 28 of the 36 features. None is checked on CodeTriage yet, 18 are checked on the shop only, and 10 have no Lean model.
 `types.sh` copies `config/database.ci.yml` to `config/database.yml`, and the workflow gives it Postgres 16 with the user and password that file names.
 It loads the schema rather than running `db:prepare`, because CodeTriage's seeds enqueue jobs into Redis.
+
+## Premises
+
+`premises.rb` lists what each contract assumes about the locked code, read from the contract's source with Prism: a derived premise (named in `DERIVED_PREMISES`, read from the locked code at run time), a reviewed digest (a SHA-256 of a locked file), or a marker line (a line under a locked file's path, or in a `*MARKERS` or `*SOURCES` constant, or in a local `markers` list). `ruby verification/metrics/premises.rb` prints the counts per file, `--json` every premise, and `--check` compares the marker count with `premises.ratchet.json`, which `check.sh` runs. `measure.rb` puts the three counts in each history line, and the page shows their shares.
+On 2026-12-14, at main with this change: 2 derived, 18 digests, 594 markers.

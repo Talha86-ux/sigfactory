@@ -8,6 +8,8 @@ if [[ -n $flat ]]; then
   printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
   exit 1
 fi
+# A marker line is the weakest premise; their count may only go down.
+ruby metrics/premises.rb --check
 build=$(mktemp -d)
 trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
 lean lean/Association.lean

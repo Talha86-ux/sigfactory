@@ -240,7 +240,10 @@ can leave the write in the enclosing transaction for it to commit.
 
 The signatures preserve the block result type and admit `nil`.
 The public `closed?` can return `nil` while open, `true` for the null
-transaction, or a state symbol. The replay checks the open, committed,
+transaction, or a state symbol. Those values are read from the locked
+bodies: `closed?` reads the internal transaction's state, and the states
+are the values `TransactionState` writes to `@state`. A body of another
+shape leaves the contract unresolved. The replay checks the open, committed,
 rolled back, and nonjoinable handles. Lean and Steep reject the claim
 that `closed?` is always boolean. Isolation options and other database
 adapters are outside the replay.

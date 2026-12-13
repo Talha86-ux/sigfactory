@@ -39,6 +39,7 @@ Write each result so these can be counted from it: one record per unit, one item
 - Validate the generated RBS, exercise valid and invalid callers in Steep, and check the same application files before and after a change. When the property spans checkers, keep a runnable Ruby and RBS example that shows the observed difference.
 
 A Lean proof establishes a property of its model under its premises. A runtime replay establishes behavior for the observed cases and environment. Report both and name the assumptions that connect them.
+Key a contract on its premises about the code, not on a library version. Prove each model once for every code that meets its premises, and when a locked library changes, check the premises again by machine instead of reviewing the new version. Prefer premises derived from the locked code to reviewed digests, and reviewed digests to lines that only need to appear somewhere in a file.
 Keep uncertain dispatch, missing sources, unsupported native code, and unverified input or result types visible with their reasons. Preserve the application's validation scope and its evidence for possible failures.
 
 ## Evidence for refactoring

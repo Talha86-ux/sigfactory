@@ -4,19 +4,26 @@ require_relative "../web/portable_parameters"
 require_relative "../web/portable_routes"
 require_relative "../web/portable_application"
 require "json"
+require "prism"
 
 module PortableIntegration
-  # Rails 8.2 adds query: and body: to process. Where the locked source has
-  # them, the request helpers accept them too.
-  EXPLICIT_PROCESS = "def process(method, path, params: nil, headers: nil, env: nil, xhr: false, as: nil, query: nil, body: nil)"
-  EXPLICIT = { "actionpack" => { "lib/action_dispatch/testing/integration.rb" => [EXPLICIT_PROCESS] } }.freeze
+  INTEGRATION = "lib/action_dispatch/testing/integration.rb"
+  # get and post forward their keywords to Session#process, so the helpers
+  # take the keywords the locked process takes, whatever the version.
+  DERIVED_PREMISES = ["the keywords of ActionDispatch::Integration::Session#process, read from the locked method"].freeze
+  # The value each keyword of process takes. A keyword the locked method
+  # has and this list lacks stays untyped.
+  KEYWORD_TYPES = {
+    "params" => "request_params", "headers" => "::Hash[::String, ::String]?", "env" => "::Hash[untyped, untyped]?",
+    "xhr" => "bool", "as" => "::Symbol?", "query" => "request_params", "body" => "request_params"
+  }.freeze
 
   MARKERS = {
     "actionpack" => {
       "lib/action_dispatch/testing/integration.rb" => [
         "def get(path, **args)", "process(:get, path, **args)",
         "def post(path, **args)", "process(:post, path, **args)",
-        ["def process(method, path, params: nil, headers: nil, env: nil, xhr: false, as: nil)", EXPLICIT_PROCESS],
+
         "response = _mock_session.last_response", "response.status", "if env.present?",
         "include ActionDispatch::Assertions", "include Integration::Runner", "include Behavior",
         ['result = integration_session.#{method}(...)', "result = integration_session.get(...)"],
@@ -52,6 +59,26 @@ module PortableIntegration
 
   def self.evidence(lock, cache)
     PortableParameters.sources(lock, cache, files: MARKERS)
+  end
+
+  # The keywords of Session#process in the locked actionpack, each optional,
+  # after the two positional parameters method and path. Nil when the method
+  # has another shape.
+  def self.process_keywords(lock, cache)
+    gem = Inventory.packages(lock, cache).find { _1[:name] == "actionpack" }
+    return unless gem && gem[:sha256]
+    keywords = nil
+    Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
+      next unless path == INTEGRATION
+      session = Prism.parse(entry.read).value.breadth_first_search { _1.is_a?(Prism::ClassNode) && _1.name == :Session }
+      process = session&.body&.body&.find { _1.is_a?(Prism::DefNode) && _1.name == :process && !_1.receiver }
+      parameters = process&.parameters
+      next unless parameters && parameters.requireds.map(&:name) == %i[method path] && parameters.optionals.empty? &&
+        parameters.rest.nil? && parameters.posts.empty? && parameters.keyword_rest.nil? && parameters.block.nil? &&
+        parameters.keywords.all?(Prism::OptionalKeywordParameterNode)
+      keywords = parameters.keywords.map { _1.name.to_s }
+    end
+    keywords
   end
 
   def self.probe(signature, report)
@@ -97,7 +124,9 @@ module PortableIntegration
     return [text, { unresolved: "no Nokogiri replay" }] unless File.file?(observation_path)
     nokogiri = JSON.parse(File.read(observation_path))
     return [text, { unresolved: nokogiri["unresolved"] }] if nokogiri["unresolved"]
-    explicit = PortableParameters.sources(lock, cache, files: EXPLICIT) ? ", ?query: request_params, ?body: request_params" : ""
+    keywords = process_keywords(lock, cache)
+    return [text, { unresolved: "Session#process of another shape" }] unless keywords
+    request = keywords.map { "?#{_1}: #{KEYWORD_TYPES.fetch(_1, 'untyped')}" }.join(", ")
     # Nokogiri and its node set are declared with every public method the
     # locked Nokogiri answers, untyped, so the declaration refuses none.
     rbs = +"module ::Nokogiri\n#{PortableApplication.untyped(nokogiri.fetch('nokogiri'), [], 'self.')}  module XML\n    class NodeSet\n" \
@@ -109,8 +138,8 @@ module PortableIntegration
         type request_value = ::String | ::Integer | ::Float | bool | nil | ::Array[request_value] | ::Hash[::String | ::Symbol, request_value]
         type request_params = ::String | ::Hash[::String | ::Symbol, request_value] | nil
         type selector_match = ::Integer | ::String | ::Regexp | ::Range[::Integer] | bool | nil
-        def get: (::String, ?params: request_params, ?headers: ::Hash[::String, ::String]?, ?env: ::Hash[untyped, untyped]?, ?xhr: bool, ?as: ::Symbol?#{explicit}) -> ::Integer
-        def post: (::String, ?params: request_params, ?headers: ::Hash[::String, ::String]?, ?env: ::Hash[untyped, untyped]?, ?xhr: bool, ?as: ::Symbol?#{explicit}) -> ::Integer
+        def get: (::String, #{request}) -> ::Integer
+        def post: (::String, #{request}) -> ::Integer
         def assert_response: (::Integer | ::Symbol, ?::String?) -> true
         def assert_select: (::String, ?selector_match, ?::String?) ?{ (::Nokogiri::XML::NodeSet) -> void } -> ::Nokogiri::XML::NodeSet?
                   | (::String, ?text: ::String | ::Regexp, ?html: ::String | ::Regexp, ?count: ::Integer, ?minimum: ::Integer, ?maximum: ::Integer, ?strict: bool, **untyped) ?{ (::Nokogiri::XML::NodeSet) -> void } -> ::Nokogiri::XML::NodeSet?
@@ -121,7 +150,7 @@ module PortableIntegration
     end
     rbs << PortableApplication.untyped(routes.fetch(:untyped_helpers, []), [])
     rbs << "end\n"
-    [text + rbs, { classes:, sources:, inherited_paths: helpers.size,
+    [text + rbs, { classes:, sources:, process_keywords: keywords, inherited_paths: helpers.size,
       assumptions: ["standard Rails integration session and response assertions", "the Rack application exposes the app's RouteSet",
         "normal returns for standard request values and ordinary CSS selectors"] }]
   end

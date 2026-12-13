@@ -85,6 +85,9 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <p class="note">The Lean models in <code>verification/lean/</code>, for every app at once. A model is certified when a real run writes a certificate that Lean checks. <code>sorry</code> and axioms count proofs left open; both should stay 0.</p>
 <ul class="shares" id="shares-lean"></ul>
 <div id="chart-theorems"></div>
+<h2>Premises</h2>
+<p class="note">What each contract's Lean model assumes about the locked code, by kind. A derived premise is read from the code itself and holds on any version; a reviewed digest stops the contract when the file differs; a marker line only asks that a line be somewhere in the file, so it is the weakest, and its count may only go down.</p>
+<ul class="shares" id="shares-premises"></ul>
 
 <details>
 <summary>Table of every run</summary>
@@ -193,6 +196,14 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
     document.getElementById('shares-lean').innerHTML =
       `<li><span class="app">Theorems</span><span class="value">${lean.theorems.toLocaleString()}</span><span class="count">sorry ${lean.sorry}, axioms ${lean.axioms}, build ${lean.build}</span></li>` +
       `<li><span class="app">Certified models</span><span class="value">${pct(certified, lean.models)}%</span><span class="count">${of(certified, lean.models, 'models')}</span></li>`;
+  }
+  const premises = [...runs].reverse().find(row => row.premises)?.premises;
+  if (premises) {
+    const all = premises.derived + premises.digest + premises.marker;
+    document.getElementById('shares-premises').innerHTML =
+      `<li><span class="app">Derived from the locked code</span><span class="value">${pct(premises.derived, all)}%</span><span class="count">${of(premises.derived, all, 'premises')}</span></li>` +
+      `<li><span class="app">Reviewed digests</span><span class="value">${pct(premises.digest, all)}%</span><span class="count">${of(premises.digest, all, 'premises')}</span></li>` +
+      `<li><span class="app">Marker lines</span><span class="value">${pct(premises.marker, all)}%</span><span class="count">${of(premises.marker, all, 'premises')}</span></li>`;
   }
   chart('chart-theorems', runs, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
 

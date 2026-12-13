@@ -2,21 +2,17 @@
 
 # Validate class and instance transaction contracts against locked Rails.
 require_relative "../web/portable_parameters"
+require "prism"
 
 module PortableTransaction
   FORWARD = "lib/active_record/transactions.rb"
   ADAPTER = "lib/active_record/connection_adapters/abstract/database_statements.rb"
   MANAGER = "lib/active_record/connection_adapters/abstract/transaction.rb"
   HANDLE = "lib/active_record/transaction.rb"
-  # The reviewed files, whole: the states closed? can return live in them.
-  # Rails 8.2 changes savepoints, instrumentation, and deprecations there,
-  # and keeps the same states.
-  STATE_SOURCES = {
-    MANAGER => ["c52289e60b202ac00aa58ca84849191b0cd0c608ae12891d45ab53a1543313fe",
-      "6db35a521f503b95fc94e739142e4148badd9fa6e7b853e3f6ed64a97fdd3be7"],
-    HANDLE => ["40d00b2caca82813708789d6d793b6d070f758b679d767edba57bb72efdaaf27",
-      "45d380b956ed3651586973dafb00ade46bb68c0f44f0f91214d0ca6e6ffaaae7"]
-  }.freeze
+  # The values closed? can return are read from the locked bodies
+  # (closed_states), not from a reviewed digest of each file, so a version
+  # that moves other code in these files keeps the contract.
+  DERIVED_PREMISES = ["the values ActiveRecord::Transaction#closed? returns, read from the locked TransactionState"].freeze
   SOURCES = { "activerecord" => {
     FORWARD => ["def transaction(**options, &block)", "connection.transaction(**options, &block)",
       "self.class.transaction(**options, &block)"],
@@ -41,10 +37,59 @@ module PortableTransaction
 
   def self.plan(lock, cache)
     sources = PortableParameters.sources(lock, cache, files: SOURCES)
-    unless sources && STATE_SOURCES.all? { |file, digests| digests.include?(sources.fetch(file).fetch(:sha256)) }
-      return { unresolved: "missing matching transaction and state sources" }
+    return { unresolved: "missing matching transaction sources" } unless sources
+    states = closed_states(lock, cache)
+    return { unresolved: "closed? returns a value the transaction model does not name" } unless states
+    { lock: Digest::SHA256.hexdigest(lock), sources:, closed_states: states }
+  end
+
+  # What ActiveRecord::Transaction#closed? can return, from the locked
+  # bodies: true when there is no internal transaction, else the internal
+  # transaction's closed?, which is its TransactionState's finalized?, which
+  # is the state itself. The state is each value TransactionState writes to
+  # @state: a Symbol, nil, or the argument of initialize, whose default is
+  # nil while every TransactionState.new in the file passes none. Nil when a
+  # body has another shape, or a value is one the Lean model does not name.
+  def self.closed_states(lock, cache)
+    gem = Inventory.packages(lock, cache).find { _1[:name] == "activerecord" }
+    return unless gem && gem[:sha256]
+    trees = {}
+    Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
+      trees[path] = Prism.parse(entry.read).value if [MANAGER, HANDLE].include?(path)
     end
-    { lock: Digest::SHA256.hexdigest(lock), sources: }
+    return unless trees.size == 2
+    find = ->(tree, klass, name) do
+      owner = tree.breadth_first_search { _1.is_a?(Prism::ClassNode) && _1.constant_path.slice == klass }
+      owner&.body&.body&.find { _1.is_a?(Prism::DefNode) && _1.name == name && !_1.receiver }
+    end
+    statement = ->(method) { method&.body&.body&.one? && method.body.body.first }
+    handle = statement.(find.(trees.fetch(HANDLE), "Transaction", :closed?))
+    return unless handle&.slice == "@internal_transaction.nil? || @internal_transaction.closed?"
+    internal = statement.(find.(trees.fetch(MANAGER), "Transaction", :closed?))
+    return unless internal&.slice == "@state.finalized?"
+    finalized = statement.(find.(trees.fetch(MANAGER), "TransactionState", :finalized?))
+    return unless finalized.is_a?(Prism::InstanceVariableReadNode) && finalized.name == :@state
+    state = trees.fetch(MANAGER).breadth_first_search { _1.is_a?(Prism::ClassNode) && _1.constant_path.slice == "TransactionState" }
+    initialize = find.(trees.fetch(MANAGER), "TransactionState", :initialize)
+    default = initialize&.parameters&.optionals&.find { _1.name == :state }
+    constructions = []
+    trees.fetch(MANAGER).breadth_first_search do |node|
+      constructions << node if node.is_a?(Prism::CallNode) && node.name == :new && node.receiver&.slice == "TransactionState"
+      false
+    end
+    writes = []
+    state.breadth_first_search { writes << _1 if _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == :@state; false }
+    values = writes.map do |write|
+      case write.value
+      when Prism::SymbolNode then ":#{write.value.unescaped}"
+      when Prism::NilNode then "nil"
+      when Prism::LocalVariableReadNode
+        next "nil" if write.value.name == :state && default&.value.is_a?(Prism::NilNode) && constructions.all? { _1.arguments.nil? }
+      end
+    end
+    return if values.include?(nil)
+    states = (["true"] + values).uniq
+    states if (states - CLOSED_RESULTS.keys).empty?
   end
 
   def self.render(signature, path, lock, cache)
@@ -52,13 +97,13 @@ module PortableTransaction
     replay = JSON.parse(File.binread(path))
     return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different transaction sources" unless replay.slice("lock", "sources") == expected
+    raise "Different transaction sources" unless replay.slice("lock", "sources", "closed_states") == expected
     raise "Different transaction replay" unless replay.fetch("cases") == CASES &&
       replay.fetch("handles") == HANDLES
     rbs = <<~RBS
       class ::ActiveRecord::Transaction
         def open?: () -> bool
-        def closed?: () -> (#{CLOSED_RESULTS.keys.join(' | ')})
+        def closed?: () -> (#{(CLOSED_RESULTS.keys & replay.fetch("closed_states")).join(" | ")})
       end
       class ::ActiveRecord::Base
         def self.transaction: [A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?

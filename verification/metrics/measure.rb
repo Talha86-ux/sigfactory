@@ -9,6 +9,7 @@ require "yaml"
 require "csv"
 require "prism"
 require "time"
+require_relative "premises"
 
 module Metrics
   VERIFICATION = File.expand_path("..", __dir__)
@@ -111,6 +112,9 @@ module Metrics
       versions:,
       # Whether check.sh built the models and ran their replays on this run.
       lean: lean.except(:by_model).merge(build: lean_build),
+      # How the contracts tie their Lean models to the locked code, by kind
+      # (premises.rb): marker lines are the weakest and should fall.
+      premises: Premises.counts(root),
       features: target_dir && features(target_name, target_dir, lean.fetch(:by_model)).except(:by_feature),
       types: stats && types(stats)
     }

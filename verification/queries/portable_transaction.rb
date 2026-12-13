@@ -8,9 +8,14 @@ module PortableTransaction
   ADAPTER = "lib/active_record/connection_adapters/abstract/database_statements.rb"
   MANAGER = "lib/active_record/connection_adapters/abstract/transaction.rb"
   HANDLE = "lib/active_record/transaction.rb"
+  # The reviewed files, whole: the states closed? can return live in them.
+  # Rails 8.2 changes savepoints, instrumentation, and deprecations there,
+  # and keeps the same states.
   STATE_SOURCES = {
-    MANAGER => "c52289e60b202ac00aa58ca84849191b0cd0c608ae12891d45ab53a1543313fe",
-    HANDLE => "40d00b2caca82813708789d6d793b6d070f758b679d767edba57bb72efdaaf27"
+    MANAGER => ["c52289e60b202ac00aa58ca84849191b0cd0c608ae12891d45ab53a1543313fe",
+      "6db35a521f503b95fc94e739142e4148badd9fa6e7b853e3f6ed64a97fdd3be7"],
+    HANDLE => ["40d00b2caca82813708789d6d793b6d070f758b679d767edba57bb72efdaaf27",
+      "45d380b956ed3651586973dafb00ade46bb68c0f44f0f91214d0ca6e6ffaaae7"]
   }.freeze
   SOURCES = { "activerecord" => {
     FORWARD => ["def transaction(**options, &block)", "connection.transaction(**options, &block)",
@@ -36,7 +41,7 @@ module PortableTransaction
 
   def self.plan(lock, cache)
     sources = PortableParameters.sources(lock, cache, files: SOURCES)
-    unless sources && STATE_SOURCES.all? { |file, digest| sources.fetch(file).fetch(:sha256) == digest }
+    unless sources && STATE_SOURCES.all? { |file, digests| digests.include?(sources.fetch(file).fetch(:sha256)) }
       return { unresolved: "missing matching transaction and state sources" }
     end
     { lock: Digest::SHA256.hexdigest(lock), sources: }

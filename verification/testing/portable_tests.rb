@@ -4,6 +4,7 @@
 # normal Rails test setup. Never execute an application's test helper.
 require_relative "../dependencies/inventory"
 require_relative "../models/portable_schema"
+require_relative "../../lib/sigfactory/outline"
 
 module PortableTests
   FILES = {
@@ -158,13 +159,30 @@ def self.generate(files, lock, cache, app_files = {})
     raise unless sources.fetch("lib/active_support/testing/setup_and_teardown.rb").include?("set_callback(:setup, :before, *args, &block)")
     parents = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest] + BASES.keys
 modules = namespaces(app_files)
+# The app's Active Record models, which the model contracts declare.
+models = PortableSchema.model_nodes(app_files, true).select { |_, defs| defs.any? { _2.superclass&.slice == "ApplicationRecord" } }
+# The modules the autoloader makes for nested directories, such as
+# Accounts::OutsideApps for app/controllers/accounts/outside_apps/, where no
+# file defines the name.
+defined = app_files.values.flat_map { |text| Sigfactory::Outline.of(text).map(&:name) }
+directories = app_files.keys.flat_map do |path|
+  parts = path.split("/")
+  next [] unless parts.first == "app" && parts.size > 4 && !%w[assets javascript views].include?(parts[1])
+  dirs = parts[2...-1].reject { _1 == "concerns" }.map { |dir| dir.split("_").map(&:capitalize).join }
+  (2..dirs.size).map { dirs.first(_1).join("::") }
+end.uniq - defined - models.keys
 nodes = PortableSchema.model_nodes(files)
 # A top-level class written in one of the app's modules, such as
 # class GithubFetcher::RepoTest.
 files.each do |path, text|
   PortableSchema.parse(text).grep(Prism::ClassNode).each do |node|
     name = node.constant_path.slice
-    nodes[name] << [path, node] if name.match?(/\A[A-Z]\w*::[A-Z]\w*\z/) && modules.include?(name.split("::").first)
+    parts = name.split("::")
+    next unless name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)+\z/) && modules.include?(parts.first)
+    # A deeper one, such as Oauth::Client::MetadataDocumentTest, needs each
+    # middle name to be a model or a directory the autoloader makes a module.
+    middle = (2...parts.size).map { parts.first(_1).join("::") }
+    nodes[name] << [path, node] if middle.all? { models.key?(_1) || directories.include?(_1) }
   end
   # The same class written inside the module, such as
   # module ApplicationCable; class ConnectionTest.
@@ -222,6 +240,13 @@ candidates = nodes.filter_map do |name, defs|
       text << "class ::#{base} < ::ActiveSupport::TestCase\nend\n"
     end
 classes.filter_map { _1[:name].split("::").first if _1[:name].include?("::") }.uniq.each { text << "module ::#{_1}\nend\n" }
+classes.flat_map { |row| parts = row[:name].split("::"); (2...parts.size).map { parts.first(_1).join("::") } }.uniq
+  .each do |outer|
+    # A model is reopened without its superclass, which the model contracts
+    # give, so this file stands alone in a probe.
+    text << "module ::#{outer}\nend\n" if directories.include?(outer)
+    text << "class ::#{outer}\nend\n" if models.key?(outer)
+  end
 classes.each { text << "class ::#{_1[:name]} < ::#{_1[:parent]}\nend\n" }
     evidence = { files: sources.transform_values { Digest::SHA256.hexdigest(_1) }, minitest: mt, rails:, classes:, bases:,
                  assumptions: ["Standard Rails testing mixins and callbacks", "Spec guard permits test registration",

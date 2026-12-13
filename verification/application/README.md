@@ -140,6 +140,10 @@ and private instance methods and the public class methods of each, and
 that the class, its superclasses and the modules they mix in do not
 already declare. An interface takes them in its one declaration. A
 method a gem or the app adds at boot is not listed and stays refused.
+A model's declaration also takes, untyped, each method a macro in its own
+body defines (association readers, writers and builders, `attr_*`,
+`has_secure_password`) that no contract types, such as the reader of a
+`belongs_to` with options the association contract does not read.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

@@ -236,6 +236,7 @@ module Portable
     end
     application, report[:skeletons] = PortableSkeletons.render(files, application)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
+    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models).map { _1[:owner] })
     RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)

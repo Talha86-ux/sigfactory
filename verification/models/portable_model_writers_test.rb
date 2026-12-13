@@ -51,4 +51,9 @@ class PortableModelWritersTest < Minitest::Test
     refute PortableModelWriters.quiet_base?({ "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\n  include Stamped\nend" })
     assert PortableModelWriters.quiet_base?({})
   end
+  def test_generated_lists_the_methods_the_macros_define
+    klass = Prism.parse("class Entry < ApplicationRecord\n  belongs_to :repo, touch: true\n  has_many :boxes\n  attr_reader :seen\nend").value.statements.body.first
+    assert_equal %w[repo repo= build_repo create_repo create_repo! reload_repo reset_repo repo_changed? repo_previously_changed?
+      boxes boxes= box_ids box_ids= seen], PortableModelWriters.generated(klass)
+  end
 end

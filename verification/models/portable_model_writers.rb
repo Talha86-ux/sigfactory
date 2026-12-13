@@ -92,3 +92,32 @@ module PortableModelWriters
     [fields.reject { |key, _| typed.key?(key) }, complete]
   end
 end
+
+module PortableModelWriters
+  # The instance methods Active Record's macros define on a model, by the
+  # name the macro is given. A contract that declares the model and does not
+  # type one of them would refuse it.
+  def self.generated(klass)
+    (klass.body&.body || []).grep(Prism::CallNode).reject(&:receiver).flat_map do |call|
+      first = symbols(call).first
+      case call.name
+      when :belongs_to, :has_one
+        next [] unless first
+        [first, "#{first}=", "build_#{first}", "create_#{first}", "create_#{first}!", "reload_#{first}", "reset_#{first}"] +
+          (call.name == :belongs_to ? ["#{first}_changed?", "#{first}_previously_changed?"] : [])
+      when :has_many, :has_and_belongs_to_many
+        next [] unless first
+        one = singular(first)
+        [first, "#{first}=", *(["#{one}_ids", "#{one}_ids="] if one)]
+      when :attr_accessor then symbols(call).flat_map { [_1, "#{_1}="] }
+      when :attr_reader then symbols(call)
+      when :attr_writer then symbols(call).map { "#{_1}=" }
+      when :has_secure_password
+        attribute = first || "password"
+        ["#{attribute}=", "#{attribute}_confirmation=", "#{attribute}_challenge=", "authenticate_#{attribute}",
+          *(["authenticate"] if attribute == "password")]
+      else []
+      end
+    end.uniq
+  end
+end

@@ -3,6 +3,8 @@
 require "json"
 require "rbs"
 require_relative "../web/portable_application"
+require_relative "../models/portable_schema"
+require_relative "../models/portable_model_writers"
 
 # The contracts declare Rails classes, and model relations as interfaces,
 # with only the methods they type. Those declarations are closed, so every
@@ -81,5 +83,24 @@ module PortableLibrarySurface
     end
     [text + added, { versions: observation.fetch("versions"), added: counts,
       assumptions: ["a method a gem or the app adds at boot is not listed and stays refused"] }]
+  end
+  # A model's declaration is closed too: a reader its contract leaves out,
+  # such as an association with options the contract does not read, would be
+  # refused. This declares, untyped, each method a macro in the model's own
+  # body defines that the model and its ancestors do not declare.
+  def self.models(signature, files, names)
+    decls = RBS::Parser.parse_signature(signature).last
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    added = +""
+    counts = {}
+    names.each do |name|
+      next unless decls.any? { _1.is_a?(RBS::AST::Declarations::Class) && _1.name.to_s == "::#{name}" }
+      generated = groups.fetch(name, []).flat_map { |_, klass| PortableModelWriters.generated(klass) }
+      body = PortableApplication.untyped(generated, answered(decls, "::#{name}").fetch(:instance, []))
+      next if body.empty?
+      counts[name] = body.lines.size
+      added << "class ::#{name}\n#{body}end\n"
+    end
+    [signature + added, { added: counts }]
   end
 end

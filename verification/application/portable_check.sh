@@ -107,6 +107,11 @@ bundle exec ruby -e \
   replay_bundle
   bundle exec ruby "$root"/verification/models/reader_expression_replay.rb "$output/reader_expression_plan.json"
 ) > "$output/reader_expression_observations.json"
+bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
+(
+  target_bundle
+  bundle exec ruby "$root"/verification/queries/temporal_postgres_replay.rb "$output/temporal_postgres_plan.json"
+) > "$output/temporal_postgres_observations.json"
 if [[ -n $dependency_bundle ]]; then
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache" "$dependency_bundle"
   bundle exec rbs --no-collection -I "$output/combined.rbs" validate

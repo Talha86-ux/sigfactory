@@ -277,6 +277,17 @@ both Rails timezone settings, NULL on reload, a required field before it
 has been assigned, and epoch seconds in both modes. This contract relies
 on standard codecs and supported writes to the datetime fields.
 
+For Postgres timestamp columns, readers add `Float` to that union:
+Postgres stores `infinity` and `-infinity`, and the Postgres type casts
+them to `Float::INFINITY` and `-Float::INFINITY` before Rails sees a time.
+`temporal_postgres_replay.rb` runs in the target's bundle against the
+database `RAILSCAN_POSTGRES_URL` names, in a table of its own that it
+drops. It checks the loaded Postgres and time zone sources against the
+archive, and observes both time zone settings, NULL, an unset required
+field, epoch seconds, and both infinities. `ModelQuery.lean` proves that a
+finite stored time reads as the SQLite contract does and that each
+infinity reads as a Float. Without the URL the columns stay untyped.
+
 Literal `validates` declarations on known string columns can carry
 contracts for built-in presence, maximum length, regular-expression
 format and uniqueness options. Replay checks a valid row and each

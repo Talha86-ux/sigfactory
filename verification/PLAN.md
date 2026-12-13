@@ -22,8 +22,11 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | model queries | 1444 | 1996 |
 | application surface | 1434 | 1992 |
 | integration tests, with Nokogiri from CodeTriage's bundle | 1421 | 1992 |
+| Postgres datetime readers, replayed on Postgres 16 | 1417 | 1993 |
 
-Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), 30 columns of an unsupported storage type (Postgres), typed ids and money (no local codec), and the temporal contract (no database configuration).
+Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
+
+28 datetime columns now read as `(::Time | ::ActiveSupport::TimeWithZone | ::Float | nil)`. The 9 diagnostics they add are honest gaps: `blank?` from Active Support's core extensions is not declared, `<` is called after a `blank?` guard that Steep cannot narrow, and `Time#-` does not accept a `TimeWithZone`. The extra untyped receiver is the result of that `-`. The next contract is Active Support's `Object#blank?`.
 
 ## Writebook
 

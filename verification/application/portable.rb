@@ -81,7 +81,7 @@ module Portable
     report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)
     report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, report.fetch(:models), "#{output}/typed_id_observations.json")
     report[:money] = PortableMoney.enrich(root, cache, files, report.fetch(:models), "#{output}/money_observations.json")
-    report[:temporal] = PortableTemporal.enrich(root, report.fetch(:models), observation)
+    report[:temporal] = PortableTemporal.enrich(root, report.fetch(:models), observation, cache, "#{output}/temporal_postgres_observations.json")
     report[:association_blocks] = PortableAssociationBlocks.enrich(files, report.fetch(:models), schema, observation)
     report[:singular_associations] = PortableSingularAssociations.enrich(files, report.fetch(:models), schema, observation)
     report[:through_associations] = PortableThroughAssociations.enrich(files, report.fetch(:models), observation)

@@ -61,7 +61,7 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 
 Each target is a submodule under `verification/targets/`, at its pinned commit. Leave the submodule unchanged, and make changes for a run, such as the Ruby version, in a copy outside this repository. Take the targets in the order of the research goals: CodeTriage first.
 
-CodeTriage's lock has checksums, so a plain copy of `verification/targets/codetriage` is the static copy. Fill its archive cache with `ruby verification/dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock`, then run `bash verification/application/portable_check.sh <copy> <cache> <new output directory>` (about 2 minutes with scarp).
+CodeTriage's lock has checksums, so a plain copy of `verification/targets/codetriage` is the static copy. Fill its archive cache with `ruby verification/dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock`, then run `bash verification/application/portable_check.sh <copy> <cache> <new output directory>` (about 2 minutes with scarp). For the replays that need CodeTriage's own gems, install its bundle in a second copy (set its Ruby version, copy `config/database.ci.yml` to `config/database.yml`) and pass `RAILSCAN_TARGET_GEMFILE=<that copy>/Gemfile`. For its Postgres datetime columns, start a Postgres server, create an empty database, and pass `RAILSCAN_POSTGRES_URL=postgres://<user>:<password>@localhost/<database>`; the replay makes and drops a table of its own there.
 
 For Writebook:
 

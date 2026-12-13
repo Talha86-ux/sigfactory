@@ -177,10 +177,16 @@ module ModelQueryCertificates
       raise "Changed epoch type" unless zoned == ["() -> ::Integer"]
       temporals.each do |field|
         reader = definition(members(declarations, "::#{field.fetch('owner')}"), field.fetch("name").to_sym, :instance)
-        expected = RBS::Parser.parse_method_type("() -> #{PortableTemporal::TYPE}").to_s
+        expected = RBS::Parser.parse_method_type("() -> #{report.dig('temporal', 'type') || PortableTemporal::TYPE}").to_s
         raise "Changed datetime reader type" unless reader.map(&:to_s) == [expected]
       end
       observations << 'theorem observed_datetime_epoch (stored : Option Int) (zoned : Bool) : (decodeDateTime stored zoned).map epochSeconds = stored := datetime_retains_epoch stored zoned'
+      if report.dig("temporal", "adapter") == "postgresql"
+        raise "Changed Postgres datetime type" unless report.dig("temporal", "type") == PortableTemporal::POSTGRES_TYPE
+        observations << 'theorem observed_postgres_datetime (stored : Option Int) (zoned : Bool) : decodePostgresDateTime (stored.map .finite) zoned = (decodeDateTime stored zoned).map .time := postgres_finite_datetime_is_rails_datetime stored zoned'
+        observations << 'theorem observed_postgres_infinity (zoned : Bool) : decodePostgresDateTime (some .infinity) zoned = some (.float true) := postgres_infinity_is_float zoned'
+        observations << 'theorem observed_postgres_negative_infinity (zoned : Bool) : decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := postgres_negative_infinity_is_float zoned'
+      end
     end
     if report.fetch("models").any? { _1.fetch("validations", []).any? }
       expected = PortableValidations::OBSERVATIONS.to_h { [_1, true] }

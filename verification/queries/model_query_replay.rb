@@ -660,6 +660,14 @@ module ModelQueryReplay
       scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true, chained: true, class_method: true
     }
     scoped = shelf.parcels.where(keeper:, label: "nested")
+    # A Symbol is the string of its name for a string column, and a hash
+    # under the model's own table name holds that table's columns.
+    keyed = {
+      symbol: Parcel.where(label: :nested).ids == Parcel.where(label: "nested").ids && Parcel.where(label: :nested).exists?,
+      table: Parcel.where(replay_parcels: { label: "nested" }).ids == Parcel.where(label: "nested").ids,
+      negated_table: Parcel.where.not(replay_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort
+    }
+    raise "Unexpected keyed query results" unless keyed.values.all?
     negated = shelf.parcels.where.not(label: "missing")
     followup = negated.order(label: :desc).limit(1).includes(:keeper)
     extension = {
@@ -723,7 +731,7 @@ module ModelQueryReplay
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
       inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
-      reserved_relation_methods:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      reserved_relation_methods:, keyed_queries: keyed, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,

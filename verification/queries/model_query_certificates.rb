@@ -250,6 +250,12 @@ module ModelQueryCertificates
       raise "Changed create fields" unless record.fields.empty? && actual == row.fetch("fields")
       query_aliases = model.grep(RBS::AST::Declarations::TypeAlias).select { _1.name.to_s == "query_attributes" }
       expected_query = row.fetch("query_types").map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
+      raise "Changed symbol query types" unless
+        (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
+      if (table = row["table_key"])
+        raise "Changed table key query" unless source.dig("keyed_queries", "table") && source.dig("keyed_queries", "negated_table") && !row.fetch("query_types").key?(table)
+        expected_query += ", ?#{table}: { #{expected_query} }"
+      end
       expected_type = RBS::Parser.parse_type("{ #{expected_query} }")
       raise "Changed query fields" unless query_aliases.one? && query_aliases.first.type == expected_type
       verify_macros(model, row.fetch("macros"))

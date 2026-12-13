@@ -246,6 +246,10 @@ symbol: they write the parent when the record changes, and the replay
 checks that the reader still returns the parent. A declaration that no
 contract types keeps an untyped overload beside the typed ones of its
 kind, so the typed overloads do not refuse it.
+A query also takes a Symbol for a string column, which it serializes as
+its name, and a hash under the model's own table name
+(`where(parcels: { label: "x" })`, and in `where.not`) that holds the same
+columns. The replay checks both against the plain query.
 Query values may include arrays of the corresponding field type.
 A zero-argument `where` yields a `where.not` receiver. Filtering,
 negating, ordering and limiting retain the model.

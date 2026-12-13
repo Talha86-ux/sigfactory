@@ -401,6 +401,14 @@ module PortableModelQueries
       fields = attributes.fetch(name).merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:write)] })
       next if fields.empty?
       query_types = fields.merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:query)] })
+      keyed = observation.fetch("keyed_queries", {})
+      # A query serializes a Symbol as its name for a string column.
+      if keyed["symbol"]
+        model.fetch(:columns).each do |column|
+          name_type = query_types[column.fetch(:name)]
+          query_types[column.fetch(:name)] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && name_type == "::String?"
+        end
+      end
       pluck_types = model.fetch(:columns).filter_map { |col| [col[:name], col[:type]] if col[:type] }.to_h
       pluck_types.merge!(enumerations.to_h { [_1.fetch(:name), _1.fetch(:read)] })
       aliases = PortableAttributeAliases.scan(model, klass, observation)
@@ -419,6 +427,10 @@ module PortableModelQueries
       target = "::#{name}"
       fields_type = fields.map { |key, type| "?#{key}: #{type}" }.join(", ")
       query_fields = query_types.map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
+      # A hash under the model's own table name holds that table's columns.
+      table_key = model[:table] if keyed["table"] && keyed["negated_table"] && model[:table].to_s.match?(PortableSchema::IDENT) &&
+        !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
+      query_fields += ", ?#{table_key}: { #{query_fields} }" if table_key && !query_fields.empty?
       # A String is a SQL fragment, with its binds after it; the rows it
       # selects are not typed, only that the result is the model's query.
       query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
@@ -546,7 +558,7 @@ module PortableModelQueries
         rbs << delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join
       end
       rbs << "end\n"
-      emitted << { name:, fields:, query_types:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
+      emitted << { name:, fields:, query_types:, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
         class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,

@@ -149,3 +149,5 @@ The probe accepts the calls the replay ran and rejects `visitt`, a
 `fill_in` without `with:`, and a `visit` with two arguments.
 
 `ActionDispatch::SystemTestCase` is one of the checked bases, and a test that inherits an app test case, such as `ApplicationSystemTestCase`, is declared when that case reaches a checked base. A system test answers the app's route helpers, as its `method_missing` forwards a name its `url_helpers` answer; the archive markers say so.
+
+`ActionCable::Connection::TestCase` is a checked base too, and a test class may be written inside an app module, such as `module ApplicationCable` around `class ConnectionTest`. Where the app locks Action Cable, the Rails surface replay loads it and lists the Action Cable classes the app names; a skeleton class may inherit `ActionCable::Connection::Base` or `ActionCable::Channel::Base` and call their macros, such as `identified_by`.

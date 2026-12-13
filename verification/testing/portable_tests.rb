@@ -21,7 +21,8 @@ module PortableTests
     "ActiveJob::TestCase" => ["activejob", "lib/active_job/test_case.rb"],
     "ActionMailer::TestCase" => ["actionmailer", "lib/action_mailer/test_case.rb"],
     "ActionView::TestCase" => ["actionview", "lib/action_view/test_case.rb"],
-    "ActionDispatch::SystemTestCase" => ["actionpack", "lib/action_dispatch/system_test_case.rb"]
+    "ActionDispatch::SystemTestCase" => ["actionpack", "lib/action_dispatch/system_test_case.rb"],
+    "ActionCable::Connection::TestCase" => ["actioncable", "lib/action_cable/connection/test_case.rb"]
   }.freeze
 
   # The base test cases the app's test classes use, each checked in its
@@ -165,6 +166,15 @@ files.each do |path, text|
     name = node.constant_path.slice
     nodes[name] << [path, node] if name.match?(/\A[A-Z]\w*::[A-Z]\w*\z/) && modules.include?(name.split("::").first)
   end
+  # The same class written inside the module, such as
+  # module ApplicationCable; class ConnectionTest.
+  PortableSchema.parse(text).grep(Prism::ModuleNode).each do |outer|
+    next unless outer.constant_path.is_a?(Prism::ConstantReadNode) && modules.include?(outer.constant_path.slice)
+    (outer.body&.body || []).grep(Prism::ClassNode).each do |node|
+      next unless node.constant_path.is_a?(Prism::ConstantReadNode)
+      nodes["#{outer.constant_path.slice}::#{node.constant_path.slice}"] << [path, node]
+    end
+  end
 end
 candidates = nodes.filter_map do |name, defs|
       # A class written in several files is one class when every file
@@ -206,7 +216,11 @@ candidates = nodes.filter_map do |name, defs|
       class ::ActionDispatch::IntegrationTest < ::ActiveSupport::TestCase
       end
     RBS
-    bases.each_key { text << "module ::#{_1.split('::').first}\nend\nclass ::#{_1} < ::ActiveSupport::TestCase\nend\n" }
+    bases.each_key do |base|
+      parts = base.split("::")
+      (1...parts.size).each { text << "module ::#{parts.first(_1).join('::')}\nend\n" }
+      text << "class ::#{base} < ::ActiveSupport::TestCase\nend\n"
+    end
 classes.filter_map { _1[:name].split("::").first if _1[:name].include?("::") }.uniq.each { text << "module ::#{_1}\nend\n" }
 classes.each { text << "class ::#{_1[:name]} < ::#{_1[:parent]}\nend\n" }
     evidence = { files: sources.transform_values { Digest::SHA256.hexdigest(_1) }, minitest: mt, rails:, classes:, bases:,

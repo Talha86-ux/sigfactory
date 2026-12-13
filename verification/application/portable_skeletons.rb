@@ -32,7 +32,10 @@ module PortableSkeletons
     "ActiveJob::Base" => %i[queue_as queue_with_priority retry_on discard_on rescue_from before_perform after_perform
       around_perform before_enqueue after_enqueue around_enqueue],
     "ActionMailer::Base" => %i[default layout rescue_from before_action after_action around_action before_deliver
-      after_deliver around_deliver]
+      after_deliver around_deliver],
+    "ActionCable::Connection::Base" => %i[identified_by rescue_from before_command after_command around_command],
+    "ActionCable::Channel::Base" => %i[rescue_from before_subscribe after_subscribe before_unsubscribe after_unsubscribe
+      on_subscribe on_unsubscribe periodically]
   }.freeze
 
   # Whether a class or module body holds only what Outline settles. A
@@ -395,8 +398,8 @@ module PortableSkeletons
     # The library bases the kept classes inherit, declared empty where no
     # contract declares them; the Rails surface adds their methods.
     kept.values.filter_map { _1[:superclass] }.uniq.select { LIBRARY_BASES.key?(_1) && !declared.include?(_1) }.sort.each do |base|
-      namespace = base.rpartition("::").first
-      rbs << "module ::#{namespace}\nend\n" unless declared.include?(namespace)
+      parts = base.split("::")
+      (1...parts.size).map { parts.first(_1).join("::") }.each { rbs << "module ::#{_1}\nend\n" unless declared.include?(_1) }
       rbs << "class ::#{base}\nend\n"
     end
     # Active Support defines the class attribute macros on Module

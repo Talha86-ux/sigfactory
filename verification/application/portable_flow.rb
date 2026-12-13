@@ -202,7 +202,7 @@ module PortableFlow
     end
     bindings = {}
     report.fetch(:assertions).fetch(:classes).each do |row|
-      klass = PortableSchema.parse(files.fetch(row[:path])).find { _1.location.start_line == row[:line] }
+      klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
       vars = setup(klass, fixtures, models)
       next if vars.empty?
       bindings[row[:name]] = vars

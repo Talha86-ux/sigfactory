@@ -10,6 +10,12 @@ module PortableSchema
   IDENT = /\A[a-z_][a-z_0-9]*\z/
   ASSOC = %i[belongs_to has_many has_one].freeze
 
+  # The class that opens at a line, at the top level or inside a module.
+  def self.class_at(text, line)
+    parse(text).flat_map { _1.is_a?(Prism::ModuleNode) ? [_1, *(_1.body&.body || []).grep(Prism::ClassNode)] : [_1] }
+      .find { _1.is_a?(Prism::ClassNode) && _1.location.start_line == line }
+  end
+
   def self.parse(text)
     result = Prism.parse(text)
     raise "Unparseable Ruby input" unless result.success?

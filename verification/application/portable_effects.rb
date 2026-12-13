@@ -94,7 +94,7 @@ module PortableEffects
     sites = Hash.new { |h, k| h[k] = [] }
     report[:assertions][:classes].each do |row|
       bindings = report[:flow][:bindings][row[:name]] or next
-      klass = PortableSchema.parse(files.fetch(row[:path])).find { _1.location.start_line == row[:line] }
+      klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
       reads = local_reads(klass, report[:flow][:fixtures])
       klass.breadth_first_search do |n|
         if n.is_a?(Prism::CallNode) && n.receiver.is_a?(Prism::InstanceVariableReadNode) && !n.block

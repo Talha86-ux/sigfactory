@@ -89,6 +89,14 @@ class PortableSkeletonsTest < Minitest::Test
     assert_equal({ "Stray" => "macro of ActiveJob::Base" }, report[:left])
   end
 
+  def test_a_cable_connection_declares_its_base_inside_its_modules
+    rbs, report = render({ "app/channels/application_cable/connection.rb" =>
+      "module ApplicationCable\n  class Connection < ActionCable::Connection::Base\n    identified_by :current_user\n\n    def connect = nil\n  end\nend\n" })
+    assert_empty report[:left]
+    assert_includes rbs, "module ::ActionCable\nend\nmodule ::ActionCable::Connection\nend\nclass ::ActionCable::Connection::Base\nend\n"
+    assert_includes rbs, "class ::ApplicationCable::Connection < ::ActionCable::Connection::Base\n"
+  end
+
   def test_what_the_source_does_not_settle_stays_out
     _, report = render({
       "app/models/a.rb" => "class Dynamic\n  define_method(:x) { 1 }\nend\n",

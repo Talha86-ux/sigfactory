@@ -169,6 +169,10 @@ A class a contract writes inside a module, such as `class Request` in
 methods it leaves out too.
 The index operators `[]` and `[]=` a class answers, such as
 `ActionController::Parameters#[]=`, are added the same way.
+Where a test file requires `rails/test_help`, the replay first includes
+the Active Record test modules that file adds to `ActiveSupport::TestCase`
+(`TestFixtures`, `TestDatabases`, and the query assertions), so
+`fixtures` and the rest are listed.
 A helper module under `app/helpers/` is declared with its methods even
 though they are instance methods: Rails mixes it only into views and into
 the `ActionView::TestCase` its name gives, so it hides no typed method.

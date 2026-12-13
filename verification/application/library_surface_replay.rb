@@ -30,6 +30,17 @@ unless loaded == locked
   exit
 end
 
+# A test helper that requires rails/test_help has Active Support's test
+# case include Active Record's test modules, as that file's on_load block
+# does. That file also starts autorun and the schema check, which need the
+# app, so the replay includes the same modules itself.
+test_help = root && Dir.glob("test/**/*.rb", base: root).any? do |path|
+  File.read(File.join(root, path)).match?(/^\s*require\s+["']rails\/test_help["']/)
+end
+if test_help
+  require "active_record/testing/query_assertions"
+  ActiveSupport::TestCase.include(ActiveRecord::TestDatabases, ActiveRecord::TestFixtures, ActiveRecord::Assertions::QueryAssertions)
+end
 names = ->(list) { list.map(&:to_s).uniq.sort }
 CLASSES = {
   "ActiveRecord::Base" => ActiveRecord::Base, "ActionController::Base" => ActionController::Base,

@@ -543,6 +543,10 @@ module ModelQueryReplay
     end
     actual = { empty:, direct: shelf.tags.first! == direct, filtered: result.first! == direct && result.model == Tag,
       owner_filter: shelf.tags.pluck(:id) == [direct.id], write_blocked: }
+    # A query of the association is a relation of the target, so delete_all
+    # deletes the rows it selects with one statement and gives their count.
+    gone = selected.tags.create!(description: "gone")
+    actual[:deleted] = shelf.tags.where(description: "gone").delete_all == 1 && !Tag.exists?(gone.id) && Tag.exists?(direct.id)
     raise "Unexpected has_many through results" unless actual.values.all?
     actual
   end

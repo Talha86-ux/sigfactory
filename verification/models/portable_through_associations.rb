@@ -41,6 +41,7 @@ module PortableThroughAssociations
         { owner: owner_name, name:, path:, line: edge.fetch(:line), sha256: Digest::SHA256.hexdigest(files.fetch(path)),
           bridge: bridge.fetch(:owner), target: target.fetch(:owner), through:, interface:,
           bridge_foreign_key: bridge_edge.fetch(:foreign_key), source_foreign_key: source.fetch(:foreign_key),
+          delete_all: observation.dig("through", "deleted") == true,
           assumptions: ["Conventional inflection and foreign keys", "Direct, unambiguous source and intermediate associations",
             "Ordinary Active Record query and association dispatch"] }
       end
@@ -69,6 +70,7 @@ module PortableThroughAssociations
       chain_methods = PortableAssociationExtensions.members(declarations.fetch("#{target}::_WhereChain"), replacements, [:not])
       signature.sub!(initial(row), "interface #{collection}\n#{collection_methods}  def first!: () -> #{target}\nend\n") or
         raise "Missing through association interface"
+      query_methods += "  def delete_all: () -> ::Integer\n" if row[:delete_all]
       signature << "interface #{query}\n#{query_methods}end\ninterface #{chain}\n#{chain_methods}end\n"
       row[:refined] = true
     end
@@ -86,6 +88,7 @@ module PortableThroughAssociations
         def created(bridge) = bridge.#{name}.create!
         def unsupported(owner) = owner.#{name}.create!
         def destructive(owner) = owner.#{name}.where(id: 1).destroy_all
+        def cleared(owner) = owner.#{name}.where(id: 1).delete_all
       end
     RUBY
     rbs = <<~RBS
@@ -95,11 +98,13 @@ module PortableThroughAssociations
         def created: (::#{bridge}) -> ::#{target}
         def unsupported: (::#{owner}) -> ::#{target}
         def destructive: (::#{owner}) -> ::Array[::#{target}]
+        def cleared: (::#{owner}) -> ::Integer
       end
     RBS
     observed = Portable.measure({ "app/through_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     expected = [[5, "Ruby::NoMethod"], [6, "Ruby::NoMethod"]]
+    expected << [7, "Ruby::NoMethod"] unless row[:delete_all]
     raise "Unexpected through association diagnostics #{observed}" unless observed.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 3, rejected: expected.size }
+    { accepted: 6 - expected.size, rejected: expected.size }
   end
 end

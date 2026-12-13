@@ -428,7 +428,7 @@ module ModelQueryCertificates
   def self.verify_through(report, signature)
     rows = report.fetch("through_associations")
     return [] if rows.empty?
-    expected = %w[empty direct filtered owner_filter write_blocked].to_h { [_1, true] }
+    expected = %w[empty direct filtered owner_filter write_blocked deleted].to_h { [_1, true] }
     actual = report.dig("model_queries", "observation", "through")
     raise "Changed through association replay" unless actual == expected
     declarations = RBS::Parser.parse_signature(signature).last
@@ -452,6 +452,10 @@ module ModelQueryCertificates
         chain = "#{collection}WhereChain"
         query_members = members(declarations, query).grep(RBS::AST::Members::MethodDefinition)
         raise "Exposed through write methods" unless ((read_methods + query_members).map(&:name) & %i[create! destroy_all]).empty?
+        # A query of the association deletes the rows it selects, as the
+        # replay checks.
+        raise "Changed through delete_all" unless
+          definition(query_members, :delete_all, :instance).map(&:to_s) == (row["delete_all"] ? ["() -> ::Integer"] : [])
         [read_methods, query_members].each do |methods|
           where = definition(methods, :where, :instance).map(&:to_s)
           first = definition(methods, :first!, :instance).map(&:to_s)

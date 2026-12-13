@@ -477,6 +477,11 @@ Literal `through:` and `as:` declarations can be checked as macro calls
 while their readers remain unresolved. Alternate current scopes,
 overriding extension methods and dynamic module expressions remain
 outside this rule.
+A query of a `has_many :through` association, such as
+`user.issue_assignments.where(delivered: false)`, is a relation of the
+target and takes `delete_all`, which gives the count; the replay checks
+that it deletes only the selected rows. The association itself still
+refuses `create!` and `destroy_all`.
 
 ### Named scopes and anonymous extensions
 

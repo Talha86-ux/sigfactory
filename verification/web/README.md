@@ -164,3 +164,35 @@ The proof rests on these premises, which the run checks only as far as stated:
 - The method's lines match the pinned digest. A rack upgrade needs a new review of the model.
 
 The instance method that `module_function` also defines is not declared. Rails callers such as `head :not_found` reach the method through Action Dispatch, which this run does not replay.
+
+## Status codes through Rails
+
+Writebook and Campfire pass a status Symbol to `head` and to `status:`.
+Rails at `439aad5` sends both through `ActionDispatch::Response.rack_status_code`, which renames `:unprocessable_entity` to `:unprocessable_content` when rack is 3.1 or later, and then calls `Rack::Utils.status_code`.
+`head` also reads `nil` as `:ok` and raises for a Hash.
+So Rails admits one name more than Rack, and that name does not warn through Rails.
+The collection declares both methods with `untyped`.
+
+The contract is `(::_ToI | :unprocessable_entity | <the 60 table names>) -> ::Integer` for `rack_status_code`, and the same argument with `?untyped options) -> true` for `head`.
+
+```sh
+bash verification/web/rails_status_check.sh /tmp/oss/writebook-run "$cache" "$run/rails_status"
+```
+
+The copy must be prepared as the skill says, with `bundle config set --local path` for its gems, and the cache is the one `anchor_lock.rb` filled for that target.
+
+- `rails_status_observation.rb` runs in the booted copy. It compares both methods' files with the anchored actionpack archive, pins both bodies by digest, and records each status through `rack_status_code` and through a real `head` response.
+- `rails_status_contract.rb` writes both signatures, and `certify` parses them again into `RailsStatusCertificate.lean`.
+- `lean/StatusCode.lean` adds `railsRun` and `headRun` to the Rack model. `rails_sound` and `head_sound` prove that every admitted argument gives an Integer without a warning when the literals are the table keys and `:unprocessable_entity`.
+- The certificate proves by `decide` that both lists of literals parsed from the RBS are `:unprocessable_entity` and the table keys, that the model predicts all 69 observed calls through each method, and that `head(:nope)` raises.
+- `rails_status_callers.rb` copies the prepared application twice and checks `app` and `lib` with scarp, once with the collection as it is and once with the two declarations replaced in place. It adds `rails_status_probe.rb` to both.
+
+On Writebook at `45422f2`, 2026-12-13:
+
+- The 93 diagnostics of Writebook's own files do not change. The contract's long union changes the numbering of type variables and the order of union members in a few unrelated messages, so the comparison normalizes those two. A new signature file instead of the in-place replacement changed them in 6 messages.
+- The contract accepts Writebook's 27 `head` calls, 3 of them with `:unprocessable_entity`, and the correct probe calls.
+- It refuses the 4 wrong probe calls: a misspelled name, an obsolete name, a Symbol from `to_sym`, and a Hash.
+- Typed calls go from 2369 to 2365 and untyped calls stay at 888. The 4 calls that move are the refused probe calls. `head` was already a typed call, so the contract adds checks but does not reduce untyped calls.
+
+A widened RBS (`:nope` added, digest updated) fails `status_literals`.
+The `status:` option of `render` stays unchecked: the collection takes the options of `render` as `untyped`.

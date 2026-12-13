@@ -68,8 +68,9 @@ rm /tmp/oss/writebook-run/.git
 cd /tmp/oss/writebook-run
 echo 3.4.10 > .ruby-version
 gem install bundler -v 2.5.18
-BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle _2.5.18_ install
-BUNDLE_PATH=/tmp/oss/bundle RAILS_ENV=test bin/rails db:prepare
+bundle _2.5.18_ config set --local path /tmp/oss/bundle
+BUNDLE_FROZEN=true bundle _2.5.18_ install
+RAILS_ENV=test bin/rails db:prepare
 ~~~
 
 To measure railscan on the copy, add `gem "railscan", path: "<this checkout>"` and `gem "scarp", "0.1.0"` to its development group, write an `rbs_collection.yaml` that ignores `ractor-dispatch`, and run `bin/rails db:prepare` and `bundle exec railscan init` there. `bundle exec scarp stats --format=csv` then counts the typed and untyped calls of each checked file.

@@ -12,6 +12,8 @@ namespace Railscan.StatusCode
 inductive Arg where
   | sym (name : String)
   | toI (n : Int)
+  -- nil answers to_i with 0, but `head` reads it as :ok first.
+  | nil
   deriving DecidableEq, Repr
 
 inductive Outcome where
@@ -35,11 +37,13 @@ def run (table obsolete : Table) : Arg → Outcome
       | some code => .deprecated code
       | none => .argumentError
   | .toI n => .value n
+  | .nil => .value 0
 
 -- The argument type of the signature: _ToI, or one of the Symbol literals.
 def Declared (literals : List String) : Arg → Prop
   | .sym name => name ∈ literals
   | .toI _ => True
+  | .nil => True
 
 theorem lookup_of_mem {table : Table} {name : String}
     (h : name ∈ table.map Prod.fst) : ∃ code, lookup table name = some code := by
@@ -63,6 +67,7 @@ theorem sound {table obsolete : Table} {literals : List String}
     obtain ⟨code, found⟩ := lookup_of_mem (covered name h)
     exact ⟨code, by simp [run, found]⟩
   | .toI n, _ => ⟨n, rfl⟩
+  | .nil, _ => ⟨0, rfl⟩
 
 -- The signature admits every name of the status table.
 theorem complete {table : Table} {literals : List String}
@@ -82,5 +87,50 @@ theorem obsolete_warns {table obsolete : Table} {name : String} {code : Int}
     (absent : lookup table name = none) (found : lookup obsolete name = some code) :
     run table obsolete (.sym name) = .deprecated code := by
   simp [run, absent, found]
+
+-- ActionDispatch::Response.rack_status_code, for rack 3.1 and later: it
+-- renames :unprocessable_entity to :unprocessable_content, then calls Rack.
+def rename : Arg → Arg
+  | .sym "unprocessable_entity" => .sym "unprocessable_content"
+  | arg => arg
+
+def railsRun (table obsolete : Table) (arg : Arg) : Outcome := run table obsolete (rename arg)
+
+-- ActionController::Head#head, for an argument that is not a Hash: nil is :ok.
+def headRun (table obsolete : Table) : Arg → Outcome
+  | .nil => railsRun table obsolete (.sym "ok")
+  | arg => railsRun table obsolete arg
+
+theorem rename_declared {literals : List String} {arg : Arg}
+    (target : "unprocessable_content" ∈ literals)
+    (h : Declared ("unprocessable_entity" :: literals) arg) : Declared literals (rename arg) := by
+  match arg, h with
+  | .sym name, h =>
+    by_cases same : name = "unprocessable_entity"
+    · subst same; simpa [rename, Declared] using target
+    · have : name ∈ literals := by simpa [Declared, same] using h
+      simp [rename, Declared, same, this]
+  | .toI _, _ => trivial
+  | .nil, _ => trivial
+
+-- Rails admits one more name than Rack, and every admitted call returns an
+-- Integer without a warning.
+theorem rails_sound {table obsolete : Table} {literals : List String}
+    (covered : ∀ name ∈ literals, name ∈ table.map Prod.fst)
+    (target : "unprocessable_content" ∈ literals) :
+    ∀ arg, Declared ("unprocessable_entity" :: literals) arg →
+      ∃ n, railsRun table obsolete arg = .value n := fun arg h =>
+  sound covered (rename arg) (rename_declared target h)
+
+theorem head_sound {table obsolete : Table} {literals : List String}
+    (covered : ∀ name ∈ literals, name ∈ table.map Prod.fst)
+    (target : "unprocessable_content" ∈ literals) (ok : "ok" ∈ literals) :
+    ∀ arg, Declared ("unprocessable_entity" :: literals) arg →
+      ∃ n, headRun table obsolete arg = .value n := by
+  intro arg h
+  cases arg with
+  | nil => exact rails_sound covered target (.sym "ok") (List.mem_cons_of_mem _ ok)
+  | sym name => exact rails_sound covered target (.sym name) h
+  | toI n => exact rails_sound covered target (.toI n) h
 
 end Railscan.StatusCode

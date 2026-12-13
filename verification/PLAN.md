@@ -60,7 +60,7 @@ The first milestone, on Writebook:
 
 1. Let the inventory pass: it reads all 132 anchored packages and stops only on two ERB templates in jbuilder ([notes](dependencies/README.md#anchoring-a-lock-without-checksums)).
 2. Run the static portable check on Writebook with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver, against the baseline above.
-3. Write the Rails layer contract of a status Symbol: `ActionDispatch::Response.rack_status_code`, which `head` and `status=` call. Check Writebook's 41 call sites with the contract, then Campfire's 34.
+3. Done on Writebook: [the Rails layer contract of a status Symbol](web/README.md#status-codes-through-rails) for `rack_status_code` and `head`. Writebook's 27 `head` calls pass and its own diagnostics do not change. Run the same check on Campfire. The `status:` option of `render` stays unchecked, because the collection types `render`'s options as `untyped`.
 4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
 
 Keep absent, rejected, or unsupported entries visible, and update this plan when a new rule has an exit test. Put detailed results in [the experiment notes](README.md).

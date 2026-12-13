@@ -259,6 +259,8 @@ module ModelQueryCertificates
         arms = row.fetch("where_associations").include?(key) ? PortableModelQueries.where_association(type, values) : PortableModelQueries.where_column(type, values)
         "?#{key}: #{arms}"
       }.join(", ")
+      raise "Changed symbol create fields" unless
+        row.fetch("fields").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol_write")
       raise "Changed symbol query types" unless
         (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
       if (table = row["table_key"])

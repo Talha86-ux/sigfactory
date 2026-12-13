@@ -686,6 +686,9 @@ module ModelQueryReplay
       negated_table: Parcel.where.not(replay_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort
     }
     board = Board.new.tap { _1.marks_count = 3 }
+    # A string column casts a Symbol it is given to the Symbol's name.
+    keyed[:symbol_write] = Parcel.new(label: :written).label == "written" &&
+      Parcel.new.tap { _1.label = :assigned }.label == "assigned"
     keyed[:index] = nested[:label] == nested.label && nested[:remarks] == nested.description && nested[:phase] == nested.phase &&
       nested[:label].is_a?(String) && board[:marks_count] == 3 && board.marks_count == -1
     # A column's ? answers true or false only: nil, zero, and a blank string

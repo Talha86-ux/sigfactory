@@ -454,6 +454,13 @@ module PortableModelQueries
           query_types[column.fetch(:name)] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && name_type == "::String?"
         end
       end
+      # Writing one casts a Symbol to its name too.
+      if keyed["symbol_write"]
+        model.fetch(:columns).each do |column|
+          field = column.fetch(:name)
+          fields[field] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && fields[field] == "::String?"
+        end
+      end
       pluck_types = model.fetch(:columns).filter_map { |col| [col[:name], col[:type]] if col[:type] }.to_h
       pluck_types.merge!(enumerations.to_h { [_1.fetch(:name), _1.fetch(:read)] })
       aliases = PortableAttributeAliases.scan(model, klass, observation)

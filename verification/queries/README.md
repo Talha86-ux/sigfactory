@@ -250,6 +250,8 @@ A query also takes a Symbol for a string column, which it serializes as
 its name, and a hash under the model's own table name
 (`where(parcels: { label: "x" })`, and in `where.not`) that holds the same
 columns. The replay checks both against the plain query.
+`new`, `create!`, and a column writer take a Symbol for a string column
+too, which the column casts to its name; the replay checks both.
 A `has_many` collection answers `any?` without a block as a bool, and
 `select` with columns, not a block, as a query of those columns only,
 which stays untyped because its records lack the other columns.

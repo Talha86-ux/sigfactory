@@ -342,6 +342,19 @@ module PortableModelQueries
     { kind: :has_many, name:, line: call.location.start_line, options: "#{option.key.slice} :#{value}", declaration_only: true }
   end
 
+  # Adds the conditions arm to the single-key finders of one class body.
+  def self.extend_finders(text, header, target)
+    start = text.index("#{header}\n") or return
+    stop = text.index(/^end$/, start) or return
+    body = text[start...stop]
+    %w[find_by find_by!].each do |finder|
+      body = body.sub(/^(  def self\.#{Regexp.escape(finder)}: .*\n(?:    \| .*\n)*)/) do
+        "#{$1}    | (#{target}::query_attributes) -> #{target}#{'?' if finder == 'find_by'}\n"
+      end
+    end
+    text[start...stop] = body
+  end
+
   def self.add_methods(text, name, methods)
     boundary = "#{name}\n"
     text.sub!(boundary, boundary + methods) or raise "Missing generated declaration #{name}"
@@ -789,6 +802,9 @@ module PortableModelQueries
         string_builders.each { |builder| class_members << "  def self.#{builder.fetch(:name)}: () -> ::String\n" }
       end
       add_methods(rbs, PortableSchema.header(rbs, target), class_members)
+      # find_by(conditions) is where(conditions).take (finder_methods.rb), so
+      # several keys, or an association's, take the conditions where takes.
+      extend_finders(rbs, PortableSchema.header(rbs, target), target)
       if safe_collections.key?(name)
         add_methods(rbs, "interface #{target}::_Rows", query + create + pluck + aggregate_methods + each +
           (ordered_finders ? order + last : ""))

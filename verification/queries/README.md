@@ -531,3 +531,5 @@ Active Record runs the scope lambda of an association, such as `has_many :votes,
 `includes` also takes several associations, nested ones in a Hash, and those the contract did not resolve, and keeps the model's query. `exists?` takes an id or conditions, untyped, and answers a bool. `count` takes a column or a SQL fragment and answers an Integer. `pluck` of several columns answers an array of rows whose elements stay untyped; one column keeps its typed overload.
 
 Each column also has its dirty predicates, `name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, and `will_save_change_to_name?`, each with optional `from:` and `to:` and a bool result. The replay checks them on the locked Rails before and after a save. A def of the model's own keeps its body.
+
+`find_by` and `find_by!` also take the conditions `where` takes, after the single-column arms: Active Record runs them as `where(...).take`, which the flow contract anchors in the locked source. So several keys, and an association's key, are checked as `where` checks them.

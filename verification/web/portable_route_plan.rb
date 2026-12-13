@@ -91,13 +91,33 @@ module PortableRoutePlan
     end
   end
 
+  APPLICATION_ROUTES = /\A(?:Rails\.application|(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*::Application)\.routes\z/
+
+  # A file a routes file loads before it draws, such as a mounted engine's,
+  # named by a plain string. The replay loads the same files.
+  def self.required(node)
+    return unless node.is_a?(Prism::CallNode) && node.name == :require && !node.receiver && !node.block
+    args = node.arguments&.arguments || []
+    args.first.unescaped if args.one? && args.first.is_a?(Prism::StringNode) && args.first.unescaped.match?(%r{\A[a-z_][\w/-]*\z})
+  end
+
   def self.draw(source)
-    statements = PortableSchema.parse(source)
-    return unless statements.one?
-    draw = statements.first
+    *loads, draw = PortableSchema.parse(source)
+    return unless draw && loads.all? { required(_1) }
     draw if draw.is_a?(Prism::CallNode) && draw.name == :draw && !draw.safe_navigation? &&
-            draw.receiver&.slice == "Rails.application.routes" && !draw.arguments && draw.block.is_a?(Prism::BlockNode) &&
+            APPLICATION_ROUTES.match?(draw.receiver&.slice.to_s) && !draw.arguments && draw.block.is_a?(Prism::BlockNode) &&
             !draw.block.parameters && draw.block.body.is_a?(Prism::StatementsNode)
+  end
+
+  # The application class a draw names, when it does not go through
+  # Rails.application. The replay checks that the booted app is that class.
+  def self.application(source)
+    receiver = draw(source)&.receiver&.slice.to_s
+    receiver.delete_prefix("::").delete_suffix(".routes") unless receiver.start_with?("Rails.application")
+  end
+
+  def self.requires(source)
+    PortableSchema.parse(source)[0...-1].map { required(_1) }
   end
 
   def self.scan(source)
@@ -110,7 +130,8 @@ module PortableRoutePlan
   # where the rules above do not derive them.
   def self.body(source)
     statements = draw(source)&.block&.body or return
-    { text: statements.slice, line: statements.location.start_line }
+    { text: statements.slice, line: statements.location.start_line, requires: requires(source),
+      **(application(source) ? { application: application(source) } : {}) }
   end
 
   def self.build(root, cache)

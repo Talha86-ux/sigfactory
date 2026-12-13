@@ -45,12 +45,16 @@ module PortableRoutes
     end
   end
 
-  def self.helper_signatures(files, controllers, paths)
+  def self.controller_defs(files, controllers)
     classes = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") })
-    declared = controllers.flat_map do |row|
+    controllers.flat_map do |row|
       klass = classes.fetch(row[:owner]).first.last
       (klass.body&.body || []).grep(Prism::DefNode).map { _1.name.to_s }
     end
+  end
+
+  def self.helper_signatures(files, controllers, paths)
+    declared = controller_defs(files, controllers)
     paths.reject { declared.include?(_1.fetch("name")) }
   end
 
@@ -115,9 +119,59 @@ module PortableRoutes
   # to_param or id, so no model or concern of the app replaces either.
   def self.default_parameters(files, models, lock, cache)
     return [] unless cache && PortableParameters.sources(lock, cache, files: DEFAULT_PARAMETER)
-    replaced = files.values.any? { REPLACES_PARAMETER.any?(&_1.method(:match?)) }
-    return [] if replaced
-    models.map { { owner: _1[:owner] } }
+    replacing = files.select { |_, text| REPLACES_PARAMETER.any? { _1.match?(text) } }
+    owners = replacing.map { |path, text| sole_model(path, text, models) }
+    return [] if owners.include?(nil)
+    # A model that inherits from one that replaces to_param replaces it too.
+    parents = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+      .transform_values { |entries| entries.map { |_, node| node.superclass&.slice&.delete_prefix("::") } }
+    replaced = owners.uniq
+    loop do
+      more = parents.select { |owner, supers| !replaced.include?(owner) && supers.intersect?(replaced) }.keys
+      break if more.empty?
+      replaced += more
+    end
+    models.reject { replaced.include?(_1[:owner]) }.map { { owner: _1[:owner] } }
+  end
+
+  # The model a file replaces to_param or id on, when the file is that one
+  # model's own: one class under app/models and nothing else. A concern, a
+  # module, or a file outside app/models may reach any model, so it leaves
+  # no model with Active Record's to_param.
+  def self.sole_model(path, text, models)
+    return unless path.start_with?("app/models/") && !path.start_with?("app/models/concerns/")
+    *loads, klass = PortableSchema.parse(text)
+    # A required file is read on its own, as any other file of the app is.
+    return unless klass.is_a?(Prism::ClassNode) && loads.all? { PortableRoutePlan.required(_1) }
+    owner = klass.constant_path.slice
+    owner if models.any? { _1[:owner] == owner }
+  end
+
+  # A controller test reaches a named route through the controller it tests:
+  # RoutingAssertions#method_missing forwards a name the test's routes define,
+  # and rails/test_help sets those routes to the app's own.
+  TEST_CASE_ROUTES = {
+    "actionpack" => { "lib/action_dispatch/testing/assertions/routing.rb" => [
+      "def method_missing(selector, ...)", "if @controller && @routes&.named_routes&.route_defined?(selector)",
+      "@controller.public_send(selector, ...)"
+    ] },
+    "railties" => { "lib/rails/test_help.rb" => [
+      "ActiveSupport.on_load(:action_controller_test_case) do", "@routes = Rails.application.routes"
+    ] }
+  }.freeze
+
+  def self.test_case_routes?(files, lock, cache)
+    helper = files["test/test_helper.rb"]
+    cache && helper&.match?(/^require ["']rails\/test_help["']$/) &&
+      PortableParameters.sources(lock, cache, files: TEST_CASE_ROUTES)
+  end
+
+  # The app's own helpers the contract does not type: each URL form, and the
+  # routes the replay observed and could not type, untyped.
+  def self.untyped_helpers(observation, typed)
+    names = typed.map { _1.fetch("name") }
+    own = observation.fetch("paths").map { _1.fetch("name") } + (observation["unresolved_helpers"] || {}).keys
+    own.flat_map { [_1, _1.sub(/_path\z/, "_url")] }.uniq - names
   end
 
   def self.render(root, files, report, output, text, cache = nil)
@@ -148,19 +202,25 @@ module PortableRoutes
       rbs << "class ::#{model[:owner]}\n  def to_param: () -> ::String?\nend\n"
     end
     controller_roots = controllers.select { _1[:parent] == "ActionController::Base" }
-    controller_roots.each do |row|
-      rbs << "class ::#{row[:owner]}\n"
+    untyped = untyped_helpers(observation, helpers) - controller_defs(files, controllers)
+    test_case = test_case_routes?(files, File.binread(File.join(root, "Gemfile.lock")), cache)
+    owners = controller_roots.map { _1[:owner] } + (test_case ? ["ActionController::TestCase"] : [])
+    owners.each do |owner|
+      rbs << "class ::#{owner}\n"
       helpers.each do |helper|
         method = helper.fetch("name")
         raise "Unexpected helper name" unless method.match?(/\A[a-z_]\w*_path\z/)
         rbs << "  def #{method}: #{overloads(helper).join("\n           | ")}\n"
       end
+      rbs << PortableApplication.untyped(untyped, [])
       rbs << "end\n"
     end
-    result = { roots: controller_roots.map { _1[:owner] }, helpers:, models:, default_parameters: defaults, observation:,
+    result = { roots: controller_roots.map { _1[:owner] }, helpers:, untyped_helpers: untyped, test_case: !!test_case,
+      models:, default_parameters: defaults, observation:,
       assumptions: ["standard Rails inflector and draw context", "controller receives the app's routes",
         "standard path helper options on normal return", "no custom helper replacement",
-        *("no gem replaces Active Record's to_param" if defaults.any?)] }
+        *("no gem replaces Active Record's to_param" if defaults.any?),
+        *("a controller test names the controller it tests" if test_case)] }
     [text + rbs, result]
   end
 end

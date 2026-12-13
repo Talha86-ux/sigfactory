@@ -41,7 +41,15 @@ root=$(pwd)
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
 bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$output/route_plan.json"
 (
-  replay_bundle
+  # With only the target's bundle, the shop cannot boot, so the route replay
+  # boots the target's own copy, which holds that Gemfile, in its test
+  # environment: its draw block needs the app's gems and models.
+  if [[ -z $replay_gemfile && -n $target_gemfile ]]; then
+    target_bundle
+    export RAILSCAN_ROUTE_APP=${target_gemfile%/*}
+  else
+    replay_bundle
+  fi
   bundle exec ruby "$root"/verification/web/route_plan_replay.rb "$output/route_plan.json"
 ) > "$output/route_observations.json"
 bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"

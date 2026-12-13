@@ -3,7 +3,16 @@
 require "digest"
 require "json"
 require "uri"
-require_relative "../../test/fixture/shop/config/environment"
+# The replay boots the shop by default. RAILSCAN_ROUTE_APP names a copy of the
+# target, in the test environment, for a draw block that needs the app's own
+# gems and models, such as Devise's devise_for, where the shop cannot boot on
+# the target's gems.
+if ENV["RAILSCAN_ROUTE_APP"]
+  ENV["RAILS_ENV"] = "test"
+  require File.join(ENV.fetch("RAILSCAN_ROUTE_APP"), "config/environment")
+else
+  require_relative "../../test/fixture/shop/config/environment"
+end
 require "action_controller"
 
 module RoutePlanReplay
@@ -134,6 +143,14 @@ module RoutePlanReplay
         rows.each { RoutePlanReplay.apply(mapper, _1) }
       end
     else
+      if (app = ENV["RAILSCAN_ROUTE_APP"])
+        bytes = File.binread(File.join(app, "config/routes.rb"))
+        return { unresolved: "booted routes differ from the plan" } unless Digest::SHA256.hexdigest(bytes) == plan.fetch("digest")
+      end
+      if (name = body["application"]) && Rails.application.class.name != name
+        return { unresolved: "routes drawn on another application" }
+      end
+      body.fetch("requires", []).each { require _1 }
       # The app's own draw block, run in a fresh route set: the helpers come
       # from Rails itself, not from rules that derive them.
       routes.draw { instance_eval(body.fetch("text"), "config/routes.rb", body.fetch("line")) }

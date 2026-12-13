@@ -38,4 +38,28 @@ class PortableRoutePlanTest < Minitest::Test
       assert_nil PortableRoutePlan.scan("Rails.application.routes.draw do; #{body}; end"), body
     end
   end
+  def test_keeps_the_body_of_a_draw_on_a_named_application
+    source = <<~RUBY
+      require "sidekiq/web"
+
+      Shop::Application.routes.draw do
+        devise_for :users
+        root to: "pages#index"
+      end
+    RUBY
+    assert_nil PortableRoutePlan.scan(source)
+    body = PortableRoutePlan.body(source)
+    assert_equal ["sidekiq/web"], body.fetch(:requires)
+    assert_equal "Shop::Application", body.fetch(:application)
+    assert_equal 4, body.fetch(:line)
+    assert_nil PortableRoutePlan.body("Rails.application.routes.draw do\n  root to: \"a#b\"\nend\n")[:application]
+  end
+
+  def test_refuses_other_statements_before_the_draw
+    [
+      "require ENV.fetch(\"ENGINE\")\nRails.application.routes.draw do\n  root \"a#b\"\nend\n",
+      "load \"engine.rb\"\nRails.application.routes.draw do\n  root \"a#b\"\nend\n",
+      "Other.routes.draw do\n  root \"a#b\"\nend\n"
+    ].each { assert_nil PortableRoutePlan.body(_1), _1 }
+  end
 end

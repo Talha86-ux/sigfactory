@@ -22,4 +22,16 @@ class PortableRouteQueriesTest < Minitest::Test
     assert_equal [{ helper: "search_path", key: "id", path:, line: 3, sha256: Digest::SHA256.hexdigest(files.fetch(path)) }],
       PortableRouteQueries.call_sites(files)
   end
+  def test_collects_literal_keywords_in_controller_test_bodies
+    path = "test/functional/parcels_controller_test.rb"
+    files = { path => <<~RUBY }
+      class ParcelsControllerTest < ActionController::TestCase
+        test "redirect" do
+          assert_redirected_to sign_in_path(origin: "/parcels")
+        end
+      end
+    RUBY
+    assert_equal [{ helper: "sign_in_path", key: "origin", path:, line: 3, sha256: Digest::SHA256.hexdigest(files.fetch(path)) }],
+      PortableRouteQueries.call_sites(files)
+  end
 end

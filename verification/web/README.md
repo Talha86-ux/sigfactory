@@ -56,11 +56,34 @@ path segment constraint, or that `direct` defines, stays untyped. A
 keyword overload lists its required keys in the route's key order, which
 the model keeps.
 
+A block that needs the app's own models cannot be drawn inside the shop:
+CodeTriage's `devise_for :users` reads the `User` model's Devise modules,
+and the shop cannot boot on CodeTriage's gems. With only
+`RAILSCAN_TARGET_GEMFILE`, the replay boots the prepared copy of the
+target in its test environment instead, checks that its
+`config/routes.rb` has the planned digest and that the booted application
+is the class the draw names (`CodeTriage::Application.routes.draw`), loads
+the files the routes file requires first (`sidekiq/web`), and draws the
+block in a fresh route set. Each URL form and each helper the replay
+could not type is declared untyped on the controllers and on the
+integration and controller tests, so a misspelled helper is still
+refused.
+
+A controller test reaches a named route through its controller:
+`RoutingAssertions#method_missing` forwards a name the test's routes
+define to `@controller`, and `rails/test_help` sets those routes to the
+app's own. When the locked sources hold both and the app's test helper
+requires `rails/test_help`, `ActionController::TestCase` gets the same
+helper signatures as the controllers, on the assumption that the test
+names the controller it tests. Its literal query keys are candidates too.
+
 A model passed to a path helper is a path parameter when it keeps Active
 Record's `to_param`, which returns nil without an id and a String
 otherwise. It keeps it when the locked Active Record source matches and
-no file of the app defines `to_param` or `id`; the run then assumes that no
-gem replaces it.
+no file of the app reaches it with a definition of `to_param` or `id`.
+A file under `app/models` that holds one model class, after plain
+`require`s, reaches only that model and its subclasses; any other such
+file reaches every model. The run then assumes that no gem replaces it.
 
 Run `bundle exec ruby ../../../verification/web/route_query_cases.rb` from
 `test/fixture/shop` to replay the query, required path key and reserved

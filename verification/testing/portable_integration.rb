@@ -119,6 +119,7 @@ module PortableIntegration
     helpers.each do |helper|
       rbs << "  def #{helper.fetch('name')}: #{PortableRoutes.overloads(helper).join("\n           | ")}\n"
     end
+    rbs << PortableApplication.untyped(routes.fetch(:untyped_helpers, []), [])
     rbs << "end\n"
     [text + rbs, { classes:, sources:, inherited_paths: helpers.size,
       assumptions: ["standard Rails integration session and response assertions", "the Rack application exposes the app's RouteSet",

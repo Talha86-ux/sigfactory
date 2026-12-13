@@ -6,6 +6,9 @@ require_relative "portable_parameters"
 module PortableRouteQueries
   KEY = /\A[a-z_][a-z_0-9]*\z/
   HELPER = /\A[a-z_][a-z_0-9]*_path\z/
+  # Test classes whose route helpers are the app's: an integration test, and a
+  # controller test, which forwards a route name to its controller.
+  TEST_CASES = %w[ActionDispatch::IntegrationTest ActionController::TestCase].freeze
 
   def self.files(root)
     Dir.glob("{app/controllers,test}/**/*.rb", base: root).sort.to_h do |name|
@@ -61,7 +64,7 @@ module PortableRouteQueries
       next [] unless definitions.one?
       path, klass = definitions.first
       next [] unless controllers.include?(owner) ||
-        (path.start_with?("test/") && klass.superclass&.slice == "ActionDispatch::IntegrationTest")
+        (path.start_with?("test/") && TEST_CASES.include?(klass.superclass&.slice))
       calls = (klass.body&.body || []).filter_map { instance_body(_1) }.flat_map { find_calls(_1, path) }
       digest = Digest::SHA256.hexdigest(files.fetch(path))
       calls.map { _1.merge(sha256: digest) }

@@ -76,6 +76,20 @@ module PortableFlow
     end.to_h
   end
 
+  # The other fixture sets `fixtures :all` loads, each file under
+  # test/fixtures by its accessor: the path with `/` as `_`. Their model
+  # is not settled, so their records stay untyped.
+  def self.loose_fixtures(root, files, known)
+    return {} unless all_fixtures?(files.fetch("test/test_helper.rb", ""))
+    base = File.join(root, "test/fixtures")
+    Dir.glob("**/*.yml", base:).sort.filter_map do |relative|
+      name = relative.delete_suffix(".yml").tr("/", "_")
+      file = File.join(base, relative)
+      next if known.key?(name) || !name.match?(/\A[a-z_][a-z0-9_]*\z/) || !File.realpath(file).start_with?(root + "/")
+      [name, labels(File.binread(file))]
+    end.to_h
+  end
+
   def self.result(call, fixtures, bindings, models)
     return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
     args = call.arguments&.arguments
@@ -166,8 +180,14 @@ module PortableFlow
         text = text.sub(head, head + filters + finders(model, false))
       end
     end
-    unless fixtures.empty?
+    loose = loose_fixtures(root, files, fixtures)
+    unless fixtures.empty? && loose.empty?
       text << "class ::ActiveSupport::TestCase\n"
+      loose.each do |name, labels|
+        label = labels.empty? ? "(::Symbol | ::String)" : "(#{labels.map { ":#{_1}" }.join(' | ')} | ::String)"
+        text << "  def #{name}: (#{label}) -> untyped\n    | () -> ::Array[untyped]\n" \
+                "    | (#{label}, #{label}, *#{label}) -> ::Array[untyped]\n"
+      end
       fixtures.each do |name, set|
         label = "(#{set[:labels].map { ":#{_1}" }.join(' | ')} | ::String)"
         # A label is one of the set's or any String: Rails reads a String
@@ -190,7 +210,7 @@ module PortableFlow
       vars.each { |var, type| text << "  #{var}: ::#{type[:owner]}#{'?' if type[:optional]}\n" }
       text << "end\n"
     end
-    [text, { fixtures:, bindings:, returns:, assumptions: ["Standard Rails finders and fixture naming",
+    [text, { fixtures:, loose_fixtures: loose.keys, bindings:, returns:, assumptions: ["Standard Rails finders and fixture naming",
       "Inline ERB values preserve YAML structure", "Test body follows successful setup with no intervening writes"] }]
   end
 end

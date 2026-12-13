@@ -3,6 +3,8 @@
 # Reject paths where an assignment may be skipped or where the lookup
 # result cannot be attributed to the selected fixture.
 require "minitest/autorun"
+require "tmpdir"
+require "fileutils"
 require_relative "portable_flow"
 
 class PortableFlowTest < Minitest::Test
@@ -28,6 +30,20 @@ class PortableFlowTest < Minitest::Test
     assert PortableFlow.all_fixtures?("class ActiveSupport::TestCase\n  fixtures :all\nend\n")
     refute PortableFlow.all_fixtures?("class ActiveSupport::TestCase\n  fixtures :boxes\nend\n")
     refute PortableFlow.all_fixtures?("class TestCase\n  fixtures :all\nend\n")
+  end
+
+  def test_loose_fixtures_name_every_set_by_its_path
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      FileUtils.mkdir_p("#{root}/test/fixtures/shop")
+      File.write("#{root}/test/fixtures/boxes.yml", "small:\n  size: 1\n")
+      File.write("#{root}/test/fixtures/shop/crates.yml", "big:\n  size: 2\n")
+      File.write("#{root}/test/fixtures/notes.yml", "<% 3.times do |i| %>\nnote_<%= i %>:\n  body: x\n<% end %>\n")
+      files = { "test/test_helper.rb" => "class ActiveSupport::TestCase\n  fixtures :all\nend\n" }
+      loose = PortableFlow.loose_fixtures(root, files, { "boxes" => {} })
+      assert_equal({ "notes" => [], "shop_crates" => ["big"] }, loose)
+      assert_empty PortableFlow.loose_fixtures(root, {}, {})
+    end
   end
 
   def test_lookup_result

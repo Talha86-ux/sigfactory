@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `railscan init` no longer stops on a through association whose `through:` names no association of the model. Rails raises when such an association is read, so railscan writes it untyped and `railscan untyped` names the missing association.
+
 - With scarp, an untyped call in an operator assignment (`h[k] += 1`, `x.y ||= v`) now reports the writer at the selector of the read, as Steep does.
 
 - Align the gem and README introductions with the GitHub description.

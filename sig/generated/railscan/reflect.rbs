@@ -318,6 +318,15 @@ module Railscan
     # : (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
     def self.association: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
 
+    # Why a through association cannot load, or nil. Rails defines its reader
+    # even when through: names no association of the model, and the reader
+    # raises HasManyThroughAssociationNotFoundError when it is called, so the
+    # association is kept with an untyped target.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # : (untyped, untyped) -> String?
+    def self.broken_through: (untyped, untyped) -> String?
+
     # The modules an association's proxy extends: the extend option's and
     # the one Rails names for the association's block. One with no name
     # RBS can write is left out, with the reason.

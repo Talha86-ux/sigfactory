@@ -27,6 +27,29 @@ class ReflectTest < Minitest::Test
     assert_equal [field[:untyped]], left.map { _1[:reason] }
   end
 
+  # Rails defines the reader of a through association whose through: names
+  # no association, and reading it raises, so its target stays untyped. The
+  # foreign key is never asked for: it raises on such an association too.
+  def test_a_through_association_that_names_no_association_is_untyped
+    reflection = Object.new
+    def reflection.name = :tag
+    def reflection.macro = :has_one
+    def reflection.options = { through: :tagings }
+    def reflection.through_reflection? = true
+    def reflection.through_reflection = nil
+    def reflection.collection? = false
+    def reflection.scope = nil
+    def reflection.extensions = []
+    def reflection.foreign_key = raise(NoMethodError, "undefined method 'klass' for nil")
+    def reflection.klass = raise(NoMethodError, "undefined method 'klass' for nil")
+    left = []
+    field = Railscan::Reflect.association(Product, reflection, [Product], left)
+    assert_nil field[:model]
+    assert_equal [], field[:foreign_key]
+    assert_equal ["it goes through tagings, which ReflectTest::Product does not define, so Rails raises when it is read"],
+      left.map { _1[:reason] }
+  end
+
   # A model in lib/ that extends a library's namespace is the app's; one
   # under vendor/ is a gem's.
   def test_a_model_anywhere_under_the_root_but_vendor_is_the_apps

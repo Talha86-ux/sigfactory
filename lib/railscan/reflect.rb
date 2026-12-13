@@ -670,13 +670,17 @@ module Railscan
     #: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
     def self.association(klass, reflection, models, untyped)
       name = reflection.name.to_s
-      target = target_of(reflection, models, untyped)
+      broken = broken_through(klass, reflection)
+      untyped << { subject: "association #{name}", reason: broken, fix: "name an association of #{klass.name} in through:" } if broken
+      target = broken ? nil : target_of(reflection, models, untyped)
       collection = reflection.collection?
+      # A broken through association has no source, so no foreign key.
+      foreign_key = broken ? [] : reflection.foreign_key #: untyped
       {
         name: name,
         macro: reflection.macro.to_s,
         model: target,
-        foreign_key: reflection.foreign_key.is_a?(Array) ? reflection.foreign_key.map(&:to_s) : reflection.foreign_key.to_s,
+        foreign_key: foreign_key.is_a?(Array) ? foreign_key.map(&:to_s) : foreign_key.to_s,
         optional: optional?(klass, reflection),
         scoped: !reflection.scope.nil?,
         defaulted: reflection.options[:default].is_a?(Proc),
@@ -684,6 +688,20 @@ module Railscan
         ids: collection ? "#{name.singularize}_ids" : nil,
         extensions: extensions(reflection, untyped)
       }
+    end
+
+    # Why a through association cannot load, or nil. Rails defines its reader
+    # even when through: names no association of the model, and the reader
+    # raises HasManyThroughAssociationNotFoundError when it is called, so the
+    # association is kept with an untyped target.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    #: (untyped, untyped) -> String?
+    def self.broken_through(klass, reflection)
+      return nil unless reflection.through_reflection?
+      return nil if reflection.through_reflection
+
+      "it goes through #{reflection.options[:through]}, which #{klass.name} does not define, so Rails raises when it is read"
     end
 
     # The modules an association's proxy extends: the extend option's and

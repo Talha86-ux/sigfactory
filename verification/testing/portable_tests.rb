@@ -155,9 +155,12 @@ files.each do |path, text|
   end
 end
 classes = nodes.filter_map do |name, defs|
-      next unless defs.one?
+      # A class written in several files is one class when every file
+      # names the same superclass; Ruby refuses a reopening with another.
+      written = defs.map { _2.superclass&.slice }.uniq
+      next unless written.one?
       path, node = defs.first
-      parent = node.superclass&.slice
+      parent = written.first
       next unless parents.include?(parent)
       { name:, parent:, path:, line: node.location.start_line }
     end

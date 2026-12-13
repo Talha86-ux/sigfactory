@@ -111,7 +111,8 @@ They get its assertions and test blocks, and none of the helpers each base
 adds.
 A top-level class written in one of the app's own modules, such as
 `class GithubFetcher::RepoTest`, counts too, and that module is declared
-with it.
+with it. A class written in several test files counts once, when every
+file names the same superclass.
 
 [Skeletons](portable_skeletons.rb) declare the app's own plain Ruby
 classes under `app/` and `lib/` that no other contract declares, with the

@@ -78,6 +78,10 @@ bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$outpu
   target_bundle
   bundle exec ruby "$root"/verification/testing/nokogiri_replay.rb "$app/Gemfile.lock"
 ) > "$output/nokogiri_observations.json"
+(
+  target_bundle
+  bundle exec ruby "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock"
+) > "$output/library_surface_observations.json"
 bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$cache" > "$output/application_plan.json"
 (
   replay_bundle

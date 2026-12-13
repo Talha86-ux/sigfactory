@@ -130,6 +130,17 @@ methods or a test class's helpers, where no declaration of that class or
 of anything nested in its name already names the method. A generic class
 is left as it is.
 
+The contracts declare some Rails classes (`ActiveRecord::Base`,
+`ActionController::Base`, the test cases) and each model's relation and
+association proxy (`_Query`, `_Rows`) with only the methods they type, so
+every other method would be refused. [The surface replay](library_surface_replay.rb)
+loads the locked Rails frameworks, without the app, and lists the public
+and private instance methods and the public class methods of each, and
+[the surface](portable_library_surface.rb) declares, untyped, each one
+that the class, its superclasses and the modules they mix in do not
+already declare. An interface takes them in its one declaration. A
+method a gem or the app adds at boot is not listed and stays refused.
+
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that

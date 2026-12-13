@@ -27,6 +27,7 @@ require_relative "../testing/portable_controller_tests"
 require_relative "portable_skeletons"
 require_relative "../web/portable_cookies"
 require_relative "../web/portable_redirects"
+require_relative "portable_library_surface"
 require_relative "../web/portable_controller_responses"
 require_relative "../queries/portable_model_queries"
 require_relative "../models/portable_typed_ids"
@@ -234,6 +235,8 @@ module Portable
       File.write("#{output}/ReaderExpressionChecks.lean", certificate)
     end
     application, report[:skeletons] = PortableSkeletons.render(files, application)
+    application, report[:library_surface] = PortableLibrarySurface.render(application, output)
+    RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
     if dependency_bundle

@@ -150,7 +150,7 @@ module PortableFlow
       returns[model[:owner]] = rows
       members = rows.map { "  def #{_1[:name]}: () -> #{_1[:type]}\n" }.join
       members << "  def reload: () -> self\n" unless model[:blocked].include?("reload")
-      head = "class ::#{model[:owner]} < ::ApplicationRecord\n"
+      head = PortableSchema.header(text, "::#{model[:owner]}") + "\n"
       text = text.sub(head, head + members + finders(model, true))
       head = "interface ::#{model[:owner]}::_Rows\n"
       if targets.include?(model[:owner])

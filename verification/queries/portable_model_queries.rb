@@ -427,7 +427,7 @@ module PortableModelQueries
         string_builders = PortableStringBuilders.scan(klass)
         string_builders.each { |builder| class_members << "  def self.#{builder.fetch(:name)}: () -> ::String\n" }
       end
-      add_methods(rbs, "class #{target} < ::ApplicationRecord", class_members)
+      add_methods(rbs, PortableSchema.header(rbs, target), class_members)
       if safe_collections.key?(name)
         add_methods(rbs, "interface #{target}::_Rows", query + create + pluck + aggregate_methods + each +
           (ordered_finders ? order + last : ""))

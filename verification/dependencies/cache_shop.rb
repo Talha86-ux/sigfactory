@@ -8,10 +8,15 @@ require "tempfile"
 
 cache = ARGV.fetch(0)
 FileUtils.mkdir_p(cache)
-lock = File.read(File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__))
+# A second argument names another lock with checksums, such as a target's.
+lock = File.read(ARGV[1] || File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__))
 parsed = Bundler::LockfileParser.new(lock)
 ids = parsed.specs.group_by(&:name).map do |name, variants|
   matches = variants.select { Gem::Platform.match_spec?(_1) }
+  # A lock for many platforms lists the generic gem beside the native one;
+  # Bundler installs the native one where it matches.
+  native = matches.reject { _1.platform.to_s == "ruby" }
+  matches = native if native.any?
   abort "Expected one local variant of #{name}" unless matches.one?
 
   [name, matches.first.full_name]

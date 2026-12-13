@@ -146,7 +146,7 @@ module PortableNamedScopes
         extension = methods.map { "  def #{_1.fetch(:name)}: () -> #{query}\n" }.join
         rbs << "interface #{query}\n#{ordinary}#{extension}end\ninterface #{chain}\n#{negation}end\n"
       end
-      PortableModelQueries.add_methods(rbs, "class #{target} < ::ApplicationRecord",
+      PortableModelQueries.add_methods(rbs, PortableSchema.header(rbs, target),
         "  def self.scope: #{commands.join("\n    | ")}\n#{readers.join}")
     end
     [rbs, annotated, rows]

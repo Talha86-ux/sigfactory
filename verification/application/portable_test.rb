@@ -35,6 +35,15 @@ class PortableTest < Minitest::Test
     RUBY
   end
 
+  def test_models_on_active_record_itself_where_the_app_has_no_application_record
+    report = PortableSchema.scan({ "app/model.rb" => "class Book < ActiveRecord::Base\nend\n" }, SCHEMA)
+    assert_equal ["Book"], report[:models].map { _1[:owner] }
+    text = PortableSchema.render(report)
+    assert_includes text, "class ::Book < ::ActiveRecord::Base\n"
+    refute_includes text, "ApplicationRecord"
+    assert_equal "class ::Book < ::ActiveRecord::Base", PortableSchema.header(text, "::Book")
+  end
+
   def test_irregular_names_are_unresolved
     report = scan("belongs_to :shelf")
     assert_equal ["shelves"], report[:unmatched_tables]

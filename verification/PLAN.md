@@ -4,9 +4,25 @@ Read [the research goals](../docs/goals.md) for the destination and [the reposit
 
 ## Current decision
 
-Move the targets to Writebook at `45422f2` and Campfire at `8a58768` (see [the research goals](../docs/goals.md#target-applications)). The first milestone is on Writebook. Keep the shop smoke run as the regression fixture, and keep every shop replay passing.
+Take the targets in the order of [the research goals](../docs/goals.md#target-applications): CodeTriage at `b1041cb`, then Writebook at `45422f2`, Lobsters, Fizzy, and Campfire at `8a58768`. The current milestone is on CodeTriage; Writebook is paused where [its section](#writebook) ends. Keep the shop smoke run as the regression fixture, and keep every shop replay passing.
 
-Grow the contracts one method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): pin the archived method by digest, observe its outcomes, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract. Choose each method from what Writebook calls, then check it on Campfire.
+Grow the contracts one method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): pin the archived method by digest, observe its outcomes, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract. Choose each method from what the current target calls, then check it on the next ones.
+
+## CodeTriage
+
+The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp, in 2 minutes, on a copy of the submodule (its lock has checksums) and an archive cache that `dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock` fills. CodeTriage locks Rails 8.1.4.1, the shop's version, so the replays observe its Rails without its own bundle. Two changes were needed: its models inherit `ActiveRecord::Base` directly, with no `ApplicationRecord`, and the inventory reads Devise's generator templates (`lib/generators/templates/`) as templates.
+
+| Step | Errors | Calls with an `untyped` receiver |
+| --- | --- | --- |
+| core | 1785 | 2398 |
+| generated | 1949 | 2138 |
+| testing | 1536 | 2142 |
+| parameters | 1492 | 2075 |
+| cookies, formatters, redirects, controller responses | 1486 | 2065 |
+| model queries | 1444 | 1996 |
+| application surface | 1434 | 1992 |
+
+Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), integration tests (the Nokogiri replay needs CodeTriage's bundle), 30 columns of an unsupported storage type (Postgres), typed ids and money (no local codec), and the temporal contract (no database configuration).
 
 ## Writebook
 
@@ -86,7 +102,7 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 
 ## Next exit test
 
-The first milestone, on Writebook:
+The first milestone was on Writebook, before CodeTriage moved to the front:
 
 1. Done: the inventory reads all 132 anchored packages. The two ERB templates in jbuilder's generators are listed as `generator_templates`, not as parse errors.
 2. Done: the static portable check passes on Writebook ([numbers](#writebook)), and the call contracts for parameters, cookies, redirects, controller responses and model queries now apply to Writebook's calls on its own Rails. The route helpers, the uniqueness validation, and the integration tests followed. Next, transactions and cable assertions.

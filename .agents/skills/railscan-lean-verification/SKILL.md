@@ -59,7 +59,11 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 
 ## Set up a target application
 
-Each target is a submodule under `verification/targets/`, at its pinned commit. Leave the submodule unchanged, and make changes for a run, such as the Ruby version, in a copy outside this repository. For Writebook:
+Each target is a submodule under `verification/targets/`, at its pinned commit. Leave the submodule unchanged, and make changes for a run, such as the Ruby version, in a copy outside this repository. Take the targets in the order of the research goals: CodeTriage first.
+
+CodeTriage's lock has checksums, so a plain copy of `verification/targets/codetriage` is the static copy. Fill its archive cache with `ruby verification/dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock`, then run `bash verification/application/portable_check.sh <copy> <cache> <new output directory>` (about 2 minutes with scarp).
+
+For Writebook:
 
 ~~~sh
 git submodule update --init verification/targets/writebook
@@ -110,4 +114,4 @@ Keep declarations grounded in evidence. Record unknowns and excluded cases with 
 - Include the source revision, locked gem and platform, method owner and instance or singleton kind, source span or digest, relevant Ruby and emitted RBS, and the replay command.
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
-- Report coverage before and after, along with checks that still need evidence. Share Writebook and Campfire results with the pinned commit. Keep reports on other applications local.
+- Report coverage before and after, along with checks that still need evidence. Share the targets' results with the pinned commit. Keep reports on other applications local.

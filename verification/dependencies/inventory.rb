@@ -83,7 +83,7 @@ module Inventory
         # first; Ruby never loads them from the gem. One that is not Ruby
         # until ERB runs (jbuilder's controller templates) is kept apart
         # from a real parse failure.
-        (path.match?(%r{\Alib/generators/.*/templates/}) ? templates : errors) << path
+        (path.match?(%r{\Alib/generators/(?:.*/)?templates/}) ? templates : errors) << path
         next
       end
       guarded.concat(Guarded.find(result.value, path, source))

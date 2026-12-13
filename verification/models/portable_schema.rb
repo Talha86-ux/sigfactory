@@ -108,8 +108,8 @@ module PortableSchema
     value.is_a?(Prism::LocalVariableReadNode) && value.name == params.requireds.first.name
   end
 
-  def self.model(name, path, node, tables)
-    return unless node.superclass&.slice == "ApplicationRecord"
+  def self.model(name, path, node, tables, base = "ApplicationRecord")
+    return unless node.superclass&.slice&.delete_prefix("::") == base
     stem = name.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
     table = "#{stem}s"
     return unless tables.key?(table)
@@ -184,12 +184,26 @@ module PortableSchema
                  type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?")
   end
 
+  # The class the models inherit: ApplicationRecord where the app defines it
+  # once on Active Record, or Active Record itself where the app has no
+  # ApplicationRecord, as older apps do.
+  def self.base_class(groups)
+    base = groups.fetch("ApplicationRecord", [])
+    return "ActiveRecord::Base" if base.empty?
+    "ApplicationRecord" if base.one? && base.first.last.superclass&.slice&.delete_prefix("::") == "ActiveRecord::Base"
+  end
+
+  # The line that declares a generated model, whichever class it inherits.
+  def self.header(text, name)
+    text[/^class #{Regexp.escape(name)} < ::[A-Z][\w:]*$/] or raise "Missing generated declaration #{name}"
+  end
+
   def self.scan(files, schema)
     tables = tables(schema)
     groups = model_nodes(files)
-    base = groups.fetch("ApplicationRecord", [])
-    raise "No conventional base" unless base.one? && base.first.last.superclass&.slice == "ActiveRecord::Base"
-    models = groups.filter_map { |name, defs| model(name, *defs.first, tables) if defs.one? }
+    base = base_class(groups)
+    raise "No conventional base" unless base
+    models = groups.filter_map { |name, defs| model(name, *defs.first, tables, base) if defs.one? }
     models.each do |row|
       calls = row.delete(:calls)
       row[:associations] = calls.map { edge(row, _1, models, tables) }
@@ -197,7 +211,7 @@ module PortableSchema
       duplicates.flatten.each { _1.merge!(reason: "name collision", type: nil) }
     end
     rows = models.flat_map { _1[:columns] + _1[:associations] }
-    { models:, unmatched_tables: tables.keys - models.map { _1[:table] },
+    { base:, models:, unmatched_tables: tables.keys - models.map { _1[:table] },
       summary: { models: models.size, columns: models.sum { _1[:columns].count { |c| c[:type] } },
                  associations: models.sum { _1[:associations].count { |c| c[:type] } },
                  unresolved: rows.filter_map { _1[:reason] }.tally },
@@ -206,10 +220,12 @@ module PortableSchema
   end
 
   def self.render(report)
-    text = +"module ::ActiveRecord\nend\nclass ::ActiveRecord::Base\nend\nclass ::ApplicationRecord < ::ActiveRecord::Base\nend\n"
+    base = report.fetch(:base, "ApplicationRecord")
+    text = +"module ::ActiveRecord\nend\nclass ::ActiveRecord::Base\nend\n"
+    text << "class ::ApplicationRecord < ::ActiveRecord::Base\nend\n" if base == "ApplicationRecord"
     targets = []
     report[:models].each do |row|
-      text << "class ::#{row[:owner]} < ::ApplicationRecord\n"
+      text << "class ::#{row[:owner]} < ::#{base}\n"
       (row[:columns] + row[:associations]).each do |reader|
         next unless reader[:type]
         text << "  def #{reader[:name]}: () -> #{reader[:type]}\n"

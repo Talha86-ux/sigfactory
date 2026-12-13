@@ -160,6 +160,9 @@ module PortableFlow
       head = "interface ::#{model[:owner]}::_Rows\n"
       if targets.include?(model[:owner])
         filters = %w[select reject].map { "  def #{_1}: () { (::#{model[:owner]}) -> boolish } -> ::Array[::#{model[:owner]}]\n" }.join
+        # select with columns, not a block, is a query of those columns only, whose
+        # records lack the rest; that stays untyped.
+        filters = filters.sub(/(def select: .*)\n/) { "#{$1}\n    | (*untyped) -> untyped\n" }
         text = text.sub(head, head + filters + finders(model, false))
       end
     end

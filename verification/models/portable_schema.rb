@@ -253,6 +253,7 @@ module PortableSchema
     <<~RBS.lines.map { "  #{_1}" }.join
       def find: () { (::#{target}) -> boolish } -> ::#{target}?
       def any?: () { (::#{target}) -> boolish } -> bool
+              | () -> bool
       def map: [A] () { (::#{target}) -> A } -> ::Array[A]
       def count: () -> ::Integer
     RBS

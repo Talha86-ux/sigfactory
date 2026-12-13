@@ -668,6 +668,10 @@ module ModelQueryReplay
       negated_table: Parcel.where.not(replay_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort
     }
     raise "Unexpected keyed query results" unless keyed.values.all?
+    # A collection answers any? without a block from the rows, and select
+    # with columns as a query, not an Array.
+    raise "Unexpected collection any? or select" unless shelf.parcels.any? == true && Shelf.create!.parcels.any? == false &&
+      shelf.parcels.select(:id).is_a?(ActiveRecord::Relation)
     negated = shelf.parcels.where.not(label: "missing")
     followup = negated.order(label: :desc).limit(1).includes(:keeper)
     extension = {

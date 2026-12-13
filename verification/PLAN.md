@@ -185,7 +185,7 @@ Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobs
 | find_by and find_by! take several keys, or an association's, as where does (find_by is where(...).take) | 317 | 4064 |
 | where takes a column no type is read for (a float) and a belongs_to the contract did not resolve, with an untyped value | 311 | 4052 |
 | where takes a Hash with String keys (a column, or table.column), with untyped values | 308 | 4051 |
-| distinct takes any truthy value; pluck takes a column no type is read for, with untyped values | 306 | 4051 |
+| distinct takes any truthy value; pluck takes a column no type is read for, with untyped values (pairs add 3 nil findings) | 309 | 4048 |
 
 ## Campfire
 

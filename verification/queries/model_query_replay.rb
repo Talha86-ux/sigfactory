@@ -815,13 +815,13 @@ module ModelQueryReplay
     raise "Unsaved collection value did not appear in pluck" unless missing_label
     # Two columns come back in the order asked for. A repeated column is
     # present twice. A column with no value is nil inside the pair.
-    ordered = Parcel.where(id: nested.id).pluck(:label, :description)
+    ordered_pair = Parcel.where(id: nested.id).pluck(:label, :description)
     flipped = Parcel.where(id: nested.id).pluck(:description, :label)
     duplicate = Parcel.where(id: nested.id).pluck(:label, :label)
     blank_row = Parcel.create!(shelf:, keeper:, label: "blank")
     blank = Parcel.where(id: blank_row.id).pluck(:seen_at, :label)
     pluck_rows = {
-      ordered: ordered == [[nested.label, nil]],
+      ordered: ordered_pair == [[nested.label, nil]],
       flipped: flipped == [[nil, nested.label]],
       duplicate: duplicate == [[nested.label, nested.label]],
       nil_kept: blank == [[nil, "blank"]]

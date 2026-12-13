@@ -51,7 +51,7 @@ module ModelQueryCertificates
   def self.verify_where(members, name, kind)
     methods = definition(members, :where, kind).map(&:to_s)
     expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain",
-      "(::String, *untyped) -> ::#{name}::_Query", "(::Hash[::Symbol, ::Hash[::Symbol, untyped]]) -> ::#{name}::_Query"]
+      "(::String, *untyped) -> ::#{name}::_Query", "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> ::#{name}::_Query"]
     raise "Changed where contract" unless methods.sort == expected.sort
   end
 
@@ -476,7 +476,7 @@ module ModelQueryCertificates
           first = definition(methods, :first!, :instance).map(&:to_s)
           raise "Changed through query contract" unless first == ["() -> ::#{target}"] &&
             where == ["(::#{target}::query_attributes) -> #{query}", "() -> #{chain}", "(::String, *untyped) -> #{query}",
-              "(::Hash[::Symbol, ::Hash[::Symbol, untyped]]) -> #{query}"]
+              "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{query}"]
         end
         negation = definition(members(declarations, chain), :not, :instance).map(&:to_s)
         raise "Changed through negation" unless negation == ["(::#{target}::query_attributes) -> #{query}", "(::String, *untyped) -> #{query}"]

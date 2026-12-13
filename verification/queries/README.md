@@ -535,3 +535,5 @@ Each column also has its dirty predicates, `name_changed?`, `name_previously_cha
 `find_by` and `find_by!` also take the conditions `where` takes, after the single-column arms: Active Record runs them as `where(...).take`, which the flow contract anchors in the locked source. So several keys, and an association's key, are checked as `where` checks them.
 
 A column no type is read for, such as a float, and a belongs_to the contract did not resolve are keys of the conditions too, with an untyped value: Active Record reads them as conditions, so the key is checked and the value is not.
+
+`where` also takes a Hash with String keys, each a column or a table's column after a dot, with untyped values. The replay checks both forms against the Symbol key.

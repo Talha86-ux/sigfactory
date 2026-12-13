@@ -636,10 +636,12 @@ module PortableModelQueries
       # A Hash under a key is a joined table's conditions (Rails reads any
       # Hash value as a table), so a key that names another table passes
       # with its conditions untyped. The own table's key goes there too.
+      # A String key names a column, or a table's column after a dot, and
+      # its value stays untyped.
       query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
         "           | () -> #{target}::_WhereChain\n" \
         "           | (::String, *untyped) -> #{target}::_Query\n" \
-        "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]]) -> #{target}::_Query\n"
+        "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{target}::_Query\n"
       create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
         "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
       grouped = contracts.fetch(name).group_by { _1[:kind] }

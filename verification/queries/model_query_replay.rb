@@ -687,7 +687,10 @@ module ModelQueryReplay
     keyed = {
       symbol: Parcel.where(label: :nested).ids == Parcel.where(label: "nested").ids && Parcel.where(label: :nested).exists?,
       table: Parcel.where(replay_parcels: { label: "nested" }).ids == Parcel.where(label: "nested").ids,
-      negated_table: Parcel.where.not(replay_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort
+      negated_table: Parcel.where.not(replay_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort,
+      # A String key names a column, or a table's column after a dot.
+      string_key: Parcel.where("label" => "nested").ids == Parcel.where(label: "nested").ids &&
+        Parcel.where("replay_parcels.label" => "nested").ids == Parcel.where(label: "nested").ids
     }
     board = Board.new.tap { _1.marks_count = 3 }
     # A datetime column takes a DateTime, which Active Support converts to

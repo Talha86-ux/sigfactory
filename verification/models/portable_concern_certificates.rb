@@ -31,7 +31,7 @@ module PortableConcernCertificates
       where = ModelQueryCertificates.definition(ModelQueryCertificates.members(declarations, "#{target}::_Query"), :where, :instance)
       common = "::#{root}::query_attributes"
       expected_where = ["(#{common}) -> #{target}::_Query", "() -> #{target}::_WhereChain", "(::String, *untyped) -> #{target}::_Query",
-        "(::Hash[::Symbol, ::Hash[::Symbol, untyped]]) -> #{target}::_Query"]
+        "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{target}::_Query"]
       raise "Changed inherited where" unless where.map(&:to_s) == expected_where
       negation = ModelQueryCertificates.definition(ModelQueryCertificates.members(declarations, "#{target}::_WhereChain"), :not, :instance)
       raise "Changed inherited negation" unless negation.map(&:to_s) == ["(#{common}) -> #{target}::_Query", "(::String, *untyped) -> #{target}::_Query"]

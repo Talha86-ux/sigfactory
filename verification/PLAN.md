@@ -176,6 +176,7 @@ Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobs
 | a scope lambda on an association no row types reads the query of the model it names | 458 | 4165 |
 | delegate settles a plain class; joins takes the associations the contract did not resolve, several at once, or nested; where takes a joined table's Hash | 456 | 4113 |
 | a class may inherit a gem class the gem constant contract declares (parslet, svg-graph, with private and protected methods), and Parslet rules define untyped methods whose block runs on the parser | 355 | 4109 |
+| includes takes several, nested, and unresolved associations; exists? takes an id or conditions; count takes a column; pluck takes several columns | 339 | 4091 |
 
 ## Campfire
 

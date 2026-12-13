@@ -109,7 +109,9 @@ module ModelQueryCertificates
     actual = definition(members, :pluck, kind).map(&:to_s).sort
     expected = types.map do |field, type|
       RBS::Parser.parse_method_type("(:#{field}) -> ::Array[#{type}]").to_s
-    end.sort
+    end
+    columns = types.keys.map { ":#{_1}" }.join(" | ")
+    expected = (expected << RBS::Parser.parse_method_type("((#{columns}), (#{columns}), *(#{columns})) -> ::Array[::Array[untyped]]").to_s).sort
     raise "Changed pluck result" unless actual == expected
   end
 
@@ -318,7 +320,11 @@ module ModelQueryCertificates
       if includes.any?
         typed = definition(relation, :includes, :instance).map(&:to_s)
         expected = RBS::Parser.parse_method_type("((#{includes.join(' | ')})) -> ::#{name}::_Query").to_s
-        raise "Changed include contract" unless typed == [expected]
+        # The second overload takes several associations, nested ones, and
+        # those the contract did not resolve; it gives the same query.
+        several = typed[1].to_s
+        raise "Changed include contract" unless typed.size == 2 && typed.first == expected &&
+          several.end_with?(" -> ::#{name}::_Query") && includes.all? { several.include?(_1) }
       end
       chain = members(declarations, "::#{name}::_WhereChain")
       negation = definition(chain, :not, :instance).map(&:to_s)

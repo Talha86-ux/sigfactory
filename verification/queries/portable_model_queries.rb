@@ -675,7 +675,9 @@ module PortableModelQueries
       join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
       join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
       pluck_arms = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }.join("\n    | ")
-      pluck = pluck_arms.empty? ? "" : "  def pluck: #{pluck_arms}\n"
+      # Several columns give a row array per record; its elements stay untyped.
+      columns = pluck_types.keys.map { ":#{_1}" }.join(" | ")
+      pluck = pluck_arms.empty? ? "" : "  def pluck: #{pluck_arms}\n    | ((#{columns}), (#{columns}), *(#{columns})) -> ::Array[::Array[untyped]]\n"
       money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
       aggregate_signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
         next if money_fields.empty?
@@ -785,13 +787,19 @@ module PortableModelQueries
         "         | (::String, *untyped) -> #{target}::_Query\n" \
         "  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\nend\n"
       rbs << "interface #{target}::_Query\n#{query}" \
-        "  def exists?: () -> bool\n  def count: () -> ::Integer\n  def limit: (::Integer?) -> #{target}::_Query\n" \
+        "  def exists?: () -> bool\n             | (untyped) -> bool\n" \
+        "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
+        "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
         "  def first!: () -> #{target}\n#{pluck}#{aggregate_methods}#{each}"
       rbs << "  def distinct: (?bool) -> self\n" if observation["joins"]
       rbs << join_text
+      # includes preloads any association the model declares, several at
+      # once and nested in a Hash, and keeps the model's rows.
       unless association_names.empty?
-        rbs << "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n"
+        preloads = (association_names + join_others.map { ":#{_1}" }).uniq.join(" | ")
+        rbs << "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n" \
+          "              | ((#{preloads} | ::Hash[(#{preloads}), untyped]), *(#{preloads} | ::Hash[(#{preloads}), untyped])) -> #{target}::_Query\n"
       end
       rbs << order << last
       # A relation answers the model's public class methods, run scoped to

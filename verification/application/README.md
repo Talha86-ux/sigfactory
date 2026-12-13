@@ -421,3 +421,5 @@ ties in both directions, a literal alias, and rounding failures. It
 also reproduces a finite Float overflowing during scaling. The Lean
 model describes these cases without modeling the full floating-point
 implementation or uniqueness of the inferred input domain.
+
+The Steepfile reads the standard libraries the app requires by a literal `require` and that the rbs gem ships, and `date` when the app names `Date` or `DateTime`. `Open3.capture2e` also takes an environment hash and spawn options, as Ruby's own `Open3` does.

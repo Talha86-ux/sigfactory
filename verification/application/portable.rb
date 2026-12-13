@@ -54,16 +54,38 @@ require_relative "../models/portable_reader_expressions"
 require_relative "../../lib/sigfactory/scarp_project"
 
 module Portable
+  # The standard libraries the checked files require by name, such as
+  # tmpdir for Dir.mktmpdir, whose signatures the rbs gem ships.
+  def self.required_libraries(files)
+    shipped = Dir[File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "stdlib", "*")].map { File.basename(_1) }
+    required = files.values.flat_map { _1.scan(/^\s*require\s+["']([a-z0-9_]+)["']\s*$/).flatten }.uniq
+    # Active Support loads date, so a Rails app that names Date or DateTime
+    # has them; json reopens DateTime, which alone would declare it bare.
+    required << "date" if files.values.any? { _1.match?(/\bDate(?:Time)?\b/) }
+    required.uniq.sort & shipped
+  end
+
+  # Where the rbs gem's signature of a library leaves out a form Ruby takes,
+  # the form is added as one more overload.
+  LIBRARY_FORMS = {
+    # Open3.capture2e takes an environment hash first and spawn options
+    # last, such as chdir:, as Process.spawn does.
+    "open3" => "module ::Open3\n  def self?.capture2e: (::Hash[::String, ::String?], *::String, **untyped) -> [::String, ::Process::Status]\n" \
+               "                     | (*::String, **untyped) -> [::String, ::Process::Status]\n                     | ...\nend\n"
+  }.freeze
+
   def self.measure(files, signatures)
     Dir.mktmpdir do |dir|
+      libraries = required_libraries(files).map { "  library #{_1.dump}\n" }.join
       File.write("#{dir}/Steepfile", <<~STEEP)
         target :application do
           disable_collection
-          signature "sig"
+        #{libraries}  signature "sig"
           check "app", "test", "lib"
         end
       STEEP
-      files.merge("sig/models.rbs" => signatures).each do |path, text|
+      forms = required_libraries(files).filter_map { LIBRARY_FORMS[_1] }.join
+      files.merge("sig/models.rbs" => signatures + forms).each do |path, text|
         file = File.join(dir, path)
         FileUtils.mkdir_p(File.dirname(file))
         File.binwrite(file, text)
@@ -133,7 +155,7 @@ module Portable
     RBS::Parser.parse_signature(flow)
     File.write("#{output}/flow.rbs", flow)
     report[:propagated] = measure(files, flow)
-    updates, report[:updates] = PortableUpdates.render(files, report, flow)
+    updates, report[:updates] = PortableUpdates.render(files, report, flow, datetime: observation.dig("keyed_queries", "datetime_write") == true)
     report[:updates][:sources] = PortableUpdates.sources(File.read("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(updates)
     File.write("#{output}/updates.rbs", updates)

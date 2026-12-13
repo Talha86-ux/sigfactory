@@ -167,6 +167,7 @@ module PortableModelQueries
     "lib/active_record/autosave_association.rb" => ["def save_collection_association(reflection)"]
   } }.freeze
   TIME_FIELDS = %i[datetime timestamp].freeze
+  TIME_INPUT = "::Time | ::ActiveSupport::TimeWithZone | ::String | nil"
 
   def self.plan(lock, cache)
     sources = PortableParameters.sources(lock, cache, files: MARKERS)
@@ -218,7 +219,7 @@ module PortableModelQueries
     columns = model.fetch(:columns).filter_map do |column|
       type = column.fetch(:input_type, column[:type])
       if TIME_FIELDS.include?(column[:kind]) && (column[:reason] == "unsupported storage" || column[:codec] == :datetime)
-        type = "::Time | ::ActiveSupport::TimeWithZone | ::String | nil"
+        type = TIME_INPUT
       end
       [column.fetch(:name), type] if type
     end
@@ -457,6 +458,10 @@ module PortableModelQueries
           query_types[column.fetch(:name)] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && name_type == "::String?"
         end
       end
+      # A datetime column also takes a DateTime, as the replay checks.
+      if keyed["datetime_write"]
+        fields.transform_values! { _1 == TIME_INPUT ? "::Time | ::ActiveSupport::TimeWithZone | ::DateTime | ::String | nil" : _1 }
+      end
       # Writing one casts a Symbol to its name too.
       if keyed["symbol_write"]
         model.fetch(:columns).each do |column|
@@ -656,6 +661,11 @@ module PortableModelQueries
     if ordered_finders && emitted.any?
       raise "Arel is already declared" if text.match?(/^(?:module|class) ::Arel\b/)
       rbs << PortableOrderedFinders::ARELS
+    end
+    # The DateTime a datetime column takes; the date library, where it is
+    # loaded, declares the same superclass.
+    if emitted.any? && rbs.include?("::DateTime | ::String | nil") && !text.match?(/^class ::DateTime\b/)
+      rbs << "class ::Date\nend\nclass ::DateTime < ::Date\nend\n"
     end
     [rbs, { observation:, models: emitted, construction:, primary_abstract_class:, iteration:, ordered_finders:, temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",

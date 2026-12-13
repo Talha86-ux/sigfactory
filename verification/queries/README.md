@@ -512,3 +512,5 @@ The replay also compares filtered results with an independent
 relation. The RBS certificate checks the generated scope reader,
 query results and ordering-method return. Dynamically computed scope
 bodies and extensions with arbitrary method bodies remain unresolved.
+
+A datetime column also takes a `DateTime` in `create`, `new`, and `update`, where the replay writes one and reads the same instant back.

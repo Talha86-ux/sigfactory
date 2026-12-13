@@ -50,21 +50,23 @@ module PortableUpdates
     rows
   end
 
-  def self.arguments(model, keys)
+  def self.arguments(model, keys, datetime = false)
     fields = model[:columns].to_h { [_1[:name], _1] }
     keys.map do |key|
       col = fields[key]
       return unless col && !model[:blocked].include?("#{key}=")
       type = col.fetch(:input_type, col[:type])&.delete_suffix("?")
       if col[:kind] == :datetime && (col[:reason] == "unsupported storage" || col[:codec] == :datetime)
-        type = "(::Time | ::ActiveSupport::TimeWithZone)"
+        type = datetime ? "(::Time | ::ActiveSupport::TimeWithZone | ::DateTime)" : "(::Time | ::ActiveSupport::TimeWithZone)"
       end
       return unless type
       "#{key}: #{type}#{'?' unless col[:required]}"
     end
   end
 
-  def self.render(files, report, flow)
+  # A datetime column also takes a DateTime where the model query replay
+  # wrote one and read the same instant back.
+  def self.render(files, report, flow, datetime: false)
     rows = calls(files)
     evidence = []
     flow += <<~RBS
@@ -74,6 +76,7 @@ module PortableUpdates
         def self.current: () -> (::Time | ::ActiveSupport::TimeWithZone)
       end
     RBS
+    flow += "class ::Date\nend\nclass ::DateTime < ::Date\nend\n" if datetime
     report[:models].each do |model|
       owner = model[:owner]
       methods = []
@@ -81,7 +84,7 @@ module PortableUpdates
         next if model[:blocked].include?(name)
         status = name == "update!" ? "true?" : "bool?"
         arms = sites.map { _1[:keys] }.uniq.filter_map do |keys|
-          args = arguments(model, keys) or next
+          args = arguments(model, keys, datetime) or next
           evidence << { owner:, name:, keys:, args:, status:, sites: sites.select { _1[:keys] == keys } }
           "(#{args.join(', ')}) -> #{status}"
         end

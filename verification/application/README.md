@@ -435,3 +435,5 @@ With `fixtures :all`, every other file under `test/fixtures` gives the test case
 The class that includes such a module includes the declared module too, so it answers the module's methods, such as the sign-in helpers a test helper module adds to the test case.
 
 `ActionDispatch::IntegrationTest` also lists the public methods of `ActionDispatch::Integration::Session`, such as `response`, which its `method_missing` hands to the session.
+
+A plain class body may hold `class << self` with defs and visibility calls, which Outline reads as the class's own methods. A module that extends itself, such as `module Oauth::McpServer; extend self`, is declared with its instance methods, since they run on the module.

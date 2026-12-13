@@ -26,6 +26,26 @@ class PortableSkeletonsTest < Minitest::Test
     assert_includes rbs, "def self.open: (*untyped names) ?{ (?) -> untyped } -> untyped"
   end
 
+  def test_singleton_class_bodies_and_modules_that_extend_themselves
+    rbs, report = render({ "app/models/stamp.rb" => <<~RUBY, "app/models/ink.rb" => <<~INK })
+      class Stamp
+        class << self
+          def build(text) = new
+          private
+            def reset = nil
+        end
+      end
+    RUBY
+      module Ink
+        extend self
+        def color = "blue"
+      end
+    INK
+    assert_equal 2, report[:declared]
+    assert_includes rbs, "def self.build: "
+    assert_includes rbs, "module ::Ink\n  extend ::Ink\n  def color: "
+  end
+
   def test_mailers_answer_their_actions_on_the_class_and_take_library_helpers
     rbs, report = render({ "app/mailers/note_mailer.rb" => <<~RUBY, "app/mailers/base_mailer.rb" => "class BaseMailer < ActionMailer::Base\n  default from: \"shop@example.com\"\nend\n" },
       class NoteMailer < BaseMailer

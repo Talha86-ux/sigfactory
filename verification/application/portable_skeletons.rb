@@ -39,6 +39,10 @@ module PortableSkeletons
     (node.body&.body || []).all? do |statement|
       case statement
       when Prism::DefNode then !DYNAMIC.include?(statement.name)
+      # Outline reads the defs of `class << self` as the class's own.
+      when Prism::SingletonClassNode
+        statement.expression.is_a?(Prism::SelfNode) &&
+          (statement.body&.body || []).none? { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) } && settled?(statement)
       when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode, Prism::ConstantOperatorWriteNode,
            Prism::ConstantOrWriteNode, Prism::StringNode, Prism::SymbolNode then true
       when Prism::CallNode
@@ -311,7 +315,9 @@ module PortableSkeletons
       next shapes[name] = { reason: "more than one superclass" } if supers.size > 1
       # A module method runs on whatever includes the module, which its
       # source does not name.
-      if kinds.first == "module" && !helpers.include?(name) && parts.flat_map(&:defined_methods).any? { !_1.singleton }
+      # One that extends itself runs them on the module, which it names.
+      itself = parts.any? { |part| part.extends.any? { resolve(_1, names) == name } }
+      if kinds.first == "module" && !helpers.include?(name) && !itself && parts.flat_map(&:defined_methods).any? { !_1.singleton }
         next shapes[name] = { reason: "instance methods of a module" }
       end
       mixins = parts.flat_map { |part| part.includes.map { [:include, resolve(_1, names)] } + part.extends.map { [:extend, resolve(_1, names)] } }.uniq

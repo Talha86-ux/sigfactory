@@ -6,6 +6,7 @@ require_relative "../models/portable_schema"
 require_relative "../testing/portable_tests"
 require_relative "portable_probes"
 require_relative "portable_certificates"
+require_relative "portable"
 
 class PortableTest < Minitest::Test
   SCHEMA = <<~RUBY
@@ -33,6 +34,41 @@ class PortableTest < Minitest::Test
         has_many :books
       end
     RUBY
+  end
+
+  def test_a_concern_one_class_includes_reads_as_that_class
+    files = {
+      "app/models/shelf.rb" => "class Shelf < ApplicationRecord\n  include Labeled\nend\n",
+      "app/models/concerns/labeled.rb" => <<~RUBY,
+        module Labeled
+          extend ActiveSupport::Concern
+          include Naming
+
+          included do
+            before_save :tidy
+          end
+
+          class_methods do
+            def labeled = all
+          end
+
+          def label = name
+          private def tidy = nil
+        end
+      RUBY
+      "app/models/concerns/naming.rb" => "module Naming\n  def name = 'x'\nend\n",
+      "app/models/crate.rb" => "class Crate\n  include Naming\nend\n"
+    }
+    sole = Portable.sole_includers(files, Set["Shelf", "Crate"])
+    assert_equal({ "Labeled" => "Shelf" }, sole)
+    text = Portable.concern_signature(files, "Labeled", true, Set["Naming"])
+    assert_includes text, "module ::Labeled\n  extend ::ActiveSupport::Concern\n  include ::Naming\n"
+    assert_includes text, "  def label: () ?{ (?) -> untyped } -> untyped\n"
+    assert_includes text, "  private def tidy: () ?{ (?) -> untyped } -> untyped\n"
+    assert_includes text, "module ::Labeled::ClassMethods\n  def labeled: () ?{ (?) -> untyped } -> untyped\nend\n"
+    checked = Portable.included_blocks(files, sole)
+    assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Shelf)\n"
+    assert_equal files.fetch("app/models/shelf.rb"), checked.fetch("app/models/shelf.rb")
   end
 
   def test_models_on_active_record_itself_where_the_app_has_no_application_record

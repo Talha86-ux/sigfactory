@@ -427,3 +427,5 @@ The Steepfile reads the standard libraries the app requires by a literal `requir
 The check hands the checker the classes and modules the signatures declare, so a callback block such as `before_action do` reads as an instance of its class, as Ruby runs it.
 
 Where a test file requires a gem's Minitest integration, such as `webmock/minitest`, the surface replay requires it too, so the test cases list the methods it mixes into `Minitest::Test`.
+
+A module that one declared class alone includes, directly or through another such module, runs on that class. The check declares it, when no contract does, with the methods its body and its `class_methods do` define, untyped, and the app modules it includes. Its defs read with that class and the module as self, its `class_methods do` with the class's singleton, and its `included do` block with the class's singleton.

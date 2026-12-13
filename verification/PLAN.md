@@ -74,6 +74,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | `from_now`, `beginning_of_day`, `change`, `pluralize`, `delegate`, and comparing a `TimeWithZone` | 112 | 1350 |
 | callback blocks such as `before_action do` read as an instance of their class | 107 | 1350 |
 | a gem's Minitest integration a test requires, such as `webmock/minitest` | 101 | 1350 |
+| a concern one class alone includes reads as that class (Writebook 2323 to 2195) | 101 | 1350 |
 
 A scalar column's `where` value also takes a set of that type and a range whose ends are bound as the column, including a nil end. A `belongs_to` name takes the record, nil, or a list or set of records. The result stays the model's query. The replay, on the shop's Rails and on Writebook's Rails, checks a finite range, an endless range, a set, an empty set, `where(shelf: shelf)`, and that a string range on an integer column is cast. On this tree the distinct errors stay 154 and the untyped receivers stay 1367. The step adds no diagnostic.
 

@@ -74,6 +74,80 @@ module Portable
                "                     | (*::String, **untyped) -> [::String, ::Process::Status]\n                     | ...\nend\n"
   }.freeze
 
+  # Each app module that exactly one class includes, by that class, when
+  # the signatures declare it.
+  def self.sole_includers(files, classes)
+    outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
+    names = outlines.map(&:name).to_set
+    includers = {}
+    outlines.each do |outline|
+      outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
+    end
+    sole = includers.filter_map { |mod, owners| [mod, owners.first] if names.include?(mod) && owners.one? && classes.include?(owners.first) }.to_h
+    # A module that one such module alone includes runs on the same class.
+    loop do
+      more = includers.filter_map do |mod, owners|
+        [mod, sole[owners.first]] if !sole.key?(mod) && names.include?(mod) && owners.one? && sole.key?(owners.first)
+      end.to_h
+      break if more.empty?
+      sole.merge!(more)
+    end
+    sole
+  end
+
+  # The app modules each module's source includes, by name.
+  def self.module_includes(files, name)
+    outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
+    names = outlines.map(&:name).to_set
+    modules = outlines.select { _1.kind == "module" }.to_set(&:name)
+    outlines.select { _1.name == name }.flat_map(&:includes).map { PortableSkeletons.resolve(_1, names) }.uniq.select { modules.include?(_1) }
+  end
+
+  # A module and its ClassMethods with the methods its source defines,
+  # untyped: the defs in its body, and those in its `class_methods do`.
+  def self.concern_signature(files, name, extendable, included)
+    instance = []
+    singleton = []
+    files.each do |path, text|
+      next unless path.end_with?(".rb")
+      outlines = Sigfactory::Outline.of(text).select { _1.name == name }
+      next if outlines.empty?
+      instance.concat(outlines.flat_map(&:defined_methods).reject(&:singleton))
+      Prism.parse(text).value.breadth_first_search do |node|
+        next false unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :class_methods && node.block.is_a?(Prism::BlockNode)
+        body = node.block.body&.slice.to_s
+        singleton.concat(Sigfactory::Outline.of("module M\n#{body}\nend\n").flat_map(&:defined_methods).reject(&:singleton))
+        false
+      end
+    end
+    render = lambda do |methods|
+      methods.uniq(&:name).map do |method|
+        visibility = method.visibility == "private" ? "private " : ""
+        "  #{visibility}def #{Sigfactory::Signatures.method_name(method.name)}: " \
+          "#{Sigfactory::Signatures.parameters(method.parameters)} #{Sigfactory::Signatures::BLOCK} -> untyped\n"
+      end.join
+    end
+    concern = extendable && files.any? { |path, text| path.end_with?(".rb") && text.include?("extend ActiveSupport::Concern") &&
+      Sigfactory::Outline.of(text).any? { _1.name == name } }
+    mixins = module_includes(files, name).select { included.include?(_1) }.map { "  include ::#{_1}\n" }.join
+    "module ::#{name}\n#{"  extend ::ActiveSupport::Concern\n" if concern}#{mixins}#{render.(instance)}end\n" \
+      "module ::#{name}::ClassMethods\n#{render.(singleton)}end\n"
+  end
+
+  # The files with the `included do` block of each such concern noted as
+  # the class that includes it, which is where Active Support runs it. A
+  # file that defines one of them and holds one such block takes the note
+  # at the end of the line the block opens on.
+  def self.included_blocks(files, owners)
+    files.to_h do |path, text|
+      next [path, text] unless path.end_with?(".rb")
+      names = Sigfactory::Outline.of(text).map(&:name) & owners.keys
+      opening = /^([ \t]*included do[ \t]*)$/
+      next [path, text] unless names.one? && text.scan(opening).one?
+      [path, text.sub(opening) { "#{Regexp.last_match(1)} # @type self: singleton(::#{owners.fetch(names.first)})" }]
+    end
+  end
+
   def self.measure(files, signatures)
     Dir.mktmpdir do |dir|
       libraries = required_libraries(files).map { "  library #{_1.dump}\n" }.join
@@ -85,18 +159,50 @@ module Portable
         end
       STEEP
       forms = required_libraries(files).filter_map { LIBRARY_FORMS[_1] }.join
-      files.merge("sig/models.rbs" => signatures + forms).each do |path, text|
-        file = File.join(dir, path)
-        FileUtils.mkdir_p(File.dirname(file))
-        File.binwrite(file, text)
-      end
-      project = Sigfactory::Project.open(dir)
       # A block Ruby runs on an instance, such as `before_action do`, reads
       # as that instance when the signatures declare its class.
       declared = (signatures + forms).scan(/^\s*(class|module) ::([A-Z]\w*(?:::[A-Z]\w*)*)/)
       names = declared.to_set(&:last)
       classes = declared.filter_map { |kind, name| name if kind == "class" }.to_set
-      project.implementing(->(name) { names.include?(name) }, ->(_) {}, ->(name) { "::#{name}" if classes.include?(name) })
+      # A module that one declared class alone includes runs its defs, its
+      # ClassMethods, and its `included do` callbacks on that class. Such a
+      # module no contract declares is declared empty, with an empty
+      # ClassMethods, so the checker reads its bodies with that self; it
+      # claims no method.
+      sole = sole_includers(files, classes)
+      # The app modules these include are declared the same way, with no
+      # self where more than one class or module includes them.
+      concerns = []
+      queue = sole.keys.sort_by { _1.count(":") }
+      until queue.empty?
+        name = queue.shift
+        next if names.include?(name) || (name.include?("::") && !names.include?(name.rpartition("::").first))
+        concerns << name
+        names << name << "#{name}::ClassMethods"
+        queue.concat(module_includes(files, name))
+      end
+      concern_text = concerns.map { concern_signature(files, _1, names.include?("ActiveSupport"), names) }.join
+      unless concern_text.empty? || names.include?("ActiveSupport::Concern") || !names.include?("ActiveSupport")
+        concern_text = "module ::ActiveSupport::Concern\n  def class_methods: () { () -> void } -> untyped\n" \
+                       "  def included: (?untyped) ?{ () -> void } -> untyped\nend\n" + concern_text
+      end
+      checked = included_blocks(files, sole.slice(*concerns))
+      checked.merge("sig/models.rbs" => signatures + forms + concern_text).each do |path, text|
+        file = File.join(dir, path)
+        FileUtils.mkdir_p(File.dirname(file))
+        File.binwrite(file, text)
+      end
+      project = Sigfactory::Project.open(dir)
+      self_of = lambda do |name|
+        if name.end_with?("::ClassMethods")
+          owner = sole[name.delete_suffix("::ClassMethods")]
+          "singleton(::#{owner}) & ::#{name}" if owner
+        else
+          sole[name]&.then { "::#{_1} & ::#{name}" }
+        end
+      end
+      instance_of = ->(name) { classes.include?(name) ? "::#{name}" : sole[name]&.then { "::#{_1} & ::#{name}" } }
+      project.implementing(->(name) { names.include?(name) }, self_of, instance_of)
       raise "Incomplete file set" unless project.checked_files.sort == files.keys.sort
       ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }
       { distinct: ds.uniq.map { _1[:severity] }.tally, distinct_untyped: ds.uniq.count { _1[:id] == "Sigfactory::UntypedCall" },

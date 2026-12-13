@@ -465,6 +465,11 @@ the scope reader returns that query, on the class and on the query
 itself; each argument is untyped. The replay checks that a scope called
 on a relation narrows that relation.
 
+A relation also answers the model's public class methods (`def self.x`),
+run scoped to it, as the replay checks. The model's own signature for
+them is an untyped skeleton, so the query declares each one untyped too,
+unless a relation method of that name answers first.
+
 [NamedScope.lean](../lean/NamedScope.lean) models the selected relation, the
 fallback for a nil scope body and the addition of scope methods.
 The replay also compares filtered results with an independent

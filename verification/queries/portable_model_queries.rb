@@ -535,6 +535,16 @@ module PortableModelQueries
         rbs << "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n"
       end
       rbs << order << last
+      # A relation answers the model's public class methods, run scoped to
+      # it. Their own signatures are untyped skeletons, so the relation's
+      # call is untyped too. A relation method of the same name wins.
+      if observation.dig("scope", "class_method")
+        hidden = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :private_class_method }
+          .flat_map { _1.arguments&.arguments || [] }.filter_map { PortableSchema.literal(_1) }
+        delegated = defs.select { _1.receiver.is_a?(Prism::SelfNode) }.map { _1.name.to_s }.uniq.select { _1.match?(/\A[a-z_]\w*[?!]?\z/) } -
+          observation.fetch("reserved_relation_methods") - hidden - %w[new]
+        rbs << delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join
+      end
       rbs << "end\n"
       emitted << { name:, fields:, query_types:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,

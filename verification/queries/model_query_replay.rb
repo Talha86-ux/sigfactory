@@ -427,6 +427,7 @@ module ModelQueryReplay
       def newest_first = order(seen_at: :desc)
     end
     scope :fallback, -> { nil }
+    def self.labelled = where.not(label: nil)
     before_create { raise ActiveRecord::Rollback if label == "rollback" }
     before_destroy { throw :abort if label == "blocked" }
   end
@@ -651,10 +652,12 @@ module ModelQueryReplay
       independent: Parcel.where(keeper:).respond_to?(:newest_first),
       fallback: Parcel.fallback.count == Parcel.count,
       # A scope is also called on a relation, and narrows that relation.
-      chained: Parcel.where(keeper:).observed.model == Parcel && Parcel.where(label: "missing").observed.count.zero?
+      chained: Parcel.where(keeper:).observed.model == Parcel && Parcel.where(label: "missing").observed.count.zero?,
+      # A public class method is also called on a relation, scoped to it.
+      class_method: Parcel.where(label: "missing").labelled.count.zero? && Parcel.where(keeper:).labelled.model == Parcel
     }
     raise "Unexpected named scope results" unless scope == {
-      scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true, chained: true
+      scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true, chained: true, class_method: true
     }
     scoped = shelf.parcels.where(keeper:, label: "nested")
     negated = shelf.parcels.where.not(label: "missing")

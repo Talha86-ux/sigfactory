@@ -108,12 +108,18 @@ module PortableSkeletons
   # declare, such as a model's own defs or a test class's helpers, that no
   # declaration of that class, or of anything nested in its name, already
   # names. Each such def exists as written; its values stay untyped.
+  DELEGATED = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped"
+
   def self.additions(files, text)
     readable = files.select { |path, _| path.start_with?("app/", "lib/", "test/") }
     outlines = readable.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     decls = RBS::Parser.parse_signature(text).last
     kinds = {}
     taken = Hash.new { _1[_2] = Set.new }
+    # A singleton method counts only where the owner itself declares it:
+    # a nested interface, such as the relation a model answers, holds
+    # instance methods of another type.
+    singletons = Hash.new { _1[_2] = Set.new }
     walk = lambda do |decl, outer|
       next unless decl.respond_to?(:members)
       written = decl.name.to_s
@@ -133,6 +139,12 @@ module PortableSkeletons
         # A name declared on the owner or anything nested in it, such as
         # its record interface, counts for the owner: its type is closer
         # than an untyped skeleton.
+        singletons[owner].merge(names) if member.is_a?(RBS::AST::Members::MethodDefinition) && member.kind != :instance
+        next if member.is_a?(RBS::AST::Members::MethodDefinition) && member.kind == :singleton
+        # A relation answers a class method untyped; that says nothing of the
+        # instance method of the same name.
+        next if decl.is_a?(RBS::AST::Declarations::Interface) && member.is_a?(RBS::AST::Members::MethodDefinition) &&
+          member.overloads.map { _1.method_type.to_s } == [DELEGATED]
         parts = owner.split("::")
         parts.each_index { taken[parts[0.._1].join("::")].merge(names) }
       end
@@ -143,7 +155,7 @@ module PortableSkeletons
     outlines.sort.each do |name, parts|
       next unless kinds[name] == parts.first.kind && parts.map(&:kind).uniq.one?
       methods = parts.flat_map(&:defined_methods).reverse.uniq { [_1.singleton, _1.name] }.reverse
-      methods = methods.reject { taken[name].include?(_1.name) }
+      methods = methods.reject { (_1.singleton ? singletons[name] : taken[name]).include?(_1.name) }
       next if methods.empty?
       rbs << "#{kinds[name]} ::#{name}\n"
       methods.each do |method|

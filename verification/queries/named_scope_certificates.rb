@@ -15,7 +15,7 @@ module NamedScopeCertificates
     return [] if scopes.empty?
     replay = report.fetch("model_queries").fetch("observation").fetch("scope")
     raise "Changed scope observation" unless replay == {
-      "scoped" => true, "filtered" => true, "method_owner_anonymous" => true, "independent" => false, "fallback" => true, "chained" => true
+      "scoped" => true, "filtered" => true, "method_owner_anonymous" => true, "independent" => false, "fallback" => true, "chained" => true, "class_method" => true
     }
     declarations = RBS::Parser.parse_signature(signature).last
     scopes.each_with_index.flat_map do |row, index|

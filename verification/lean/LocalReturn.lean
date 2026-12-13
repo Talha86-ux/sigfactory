@@ -1,9 +1,9 @@
 import DependencyTuple
 
-namespace Railscan.LocalReturn
+namespace Sigfactory.LocalReturn
 
-open Railscan.DependencyTuple
-open Railscan.LiteralMethod
+open Sigfactory.DependencyTuple
+open Sigfactory.LiteralMethod
 
 inductive Expression where
   | local (name : String)
@@ -39,4 +39,4 @@ theorem reassignment_changes_output :
     check ["input", "other"] [("result", .local "input"), ("result", .local "other")] (.local "result") (.slot 0) = false :=
   rfl
 
-end Railscan.LocalReturn
+end Sigfactory.LocalReturn

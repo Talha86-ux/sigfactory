@@ -1,4 +1,4 @@
-namespace Railscan.Blank
+namespace Sigfactory.Blank
 
 inductive Value where
   | nil
@@ -54,4 +54,4 @@ def htmlSafe : Markup → Markup := fun _ => .safe
 
 theorem html_safe_is_safe (value : Markup) : htmlSafe value = .safe := rfl
 
-end Railscan.Blank
+end Sigfactory.Blank

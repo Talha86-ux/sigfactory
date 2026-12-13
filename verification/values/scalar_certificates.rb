@@ -18,7 +18,7 @@ actual = prefix ? prefix.overloads.map do |arm|
   length.literal
 end : []
 raise unless actual == expected
-lean = ["import Scalar", "open Railscan.Scalar"]
+lean = ["import Scalar", "open Sigfactory.Scalar"]
 actual.each_with_index do |length, i|
   lean << "theorem prefix_#{i} (size : Nat) : slice size 0 #{length} = some (min size #{length}) := zero_offset size #{length}"
 end

@@ -108,7 +108,7 @@ module PortableCableAssertions
     end
     <<~LEAN
       import AssertionPath
-      open Railscan.AssertionPath
+      open Sigfactory.AssertionPath
       example : assertCount 3 3 = .passed := by decide
       example : assertCount 2 (capturedCount 1 3) = .passed := by decide
       example : assertCount 2 3 = .raised := by decide

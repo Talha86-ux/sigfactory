@@ -57,7 +57,7 @@ module PortableIntegration
   def self.probe(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:sources]
     ruby = <<~RUBY
-      class RailscanIntegrationProbe < ActionDispatch::IntegrationTest
+      class SigfactoryIntegrationProbe < ActionDispatch::IntegrationTest
         def status = get("/items", params: { names: ["new"] })
         def action = post("/items", params: { flag: true }, as: :json)
         def checked = assert_response(:success)
@@ -70,7 +70,7 @@ module PortableIntegration
       end
     RUBY
     rbs = <<~RBS
-      class RailscanIntegrationProbe < ::ActionDispatch::IntegrationTest
+      class SigfactoryIntegrationProbe < ::ActionDispatch::IntegrationTest
         def status: () -> ::Integer
         def action: () -> ::Integer
         def checked: () -> true

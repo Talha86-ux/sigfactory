@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.ModelQuery
+namespace Sigfactory.ModelQuery
 
 structure Relation where
   model : String
@@ -355,4 +355,4 @@ theorem last_on_empty {α : Type} : selectLast ([] : List α) none = .single non
 theorem last_count_retains_row_type {α : Type} (rows : List α) (count : Nat) :
     selectLast rows (some count) = .many (rows.drop (rows.length - count)) := rfl
 
-end Railscan.ModelQuery
+end Sigfactory.ModelQuery

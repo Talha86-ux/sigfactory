@@ -2,7 +2,7 @@
 -- Rows have already passed through their attribute decoders.
 import Std
 
-namespace Railscan.Pluck
+namespace Sigfactory.Pluck
 
 variable {α : Type}
 
@@ -27,4 +27,4 @@ theorem appendMissing (column : α → Option String) (rows : List α)
 example : project id (.sql [some "sample"]) = [some "sample"] ∧
     project id (.loaded [some "sample", none]) = [some "sample", none] := by decide
 
-end Railscan.Pluck
+end Sigfactory.Pluck

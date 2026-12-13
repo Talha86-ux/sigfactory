@@ -87,10 +87,10 @@ module AssociationExtensionCertificates
         function.return_type == RBS::Parser.parse_type(result)
     end
     raise "Changed association sum result" unless valid && method.fetch("type") == result
-    ["theorem block_sql_sum_#{index} (cents : Int) : Railscan.MoneyAggregate.sum (.sql (some cents)) = .amount ⟨cents⟩ :=",
-      "  Railscan.MoneyAggregate.normal_sql_sum_decodes cents",
-      "theorem block_empty_sum_#{index} : Railscan.MoneyAggregate.sum (.sql none) ≠ Railscan.MoneyAggregate.sum .noneRelation :=",
-      "  Railscan.MoneyAggregate.empty_sql_and_none_have_distinct_sum_types"]
+    ["theorem block_sql_sum_#{index} (cents : Int) : Sigfactory.MoneyAggregate.sum (.sql (some cents)) = .amount ⟨cents⟩ :=",
+      "  Sigfactory.MoneyAggregate.normal_sql_sum_decodes cents",
+      "theorem block_empty_sum_#{index} : Sigfactory.MoneyAggregate.sum (.sql none) ≠ Sigfactory.MoneyAggregate.sum .noneRelation :=",
+      "  Sigfactory.MoneyAggregate.empty_sql_and_none_have_distinct_sum_types"]
   end
 end
 
@@ -99,5 +99,5 @@ if $PROGRAM_NAME == __FILE__
   report = JSON.parse(File.read(File.join(output, "portable.json")))
   result = AssociationExtensionCertificates.render(report, File.read(File.join(output, "model_queries.rbs")))
   File.write(File.join(output, "AssociationExtensionChecks.lean"),
-    (["import AssociationExtension", "import MoneyAggregate", "open Railscan.AssociationExtension"] + result).join("\n") + "\n")
+    (["import AssociationExtension", "import MoneyAggregate", "open Sigfactory.AssociationExtension"] + result).join("\n") + "\n")
 end

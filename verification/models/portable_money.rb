@@ -80,7 +80,7 @@ module PortableMoney
     return { accepted: 0, rejected: 0 } unless row
     owner, column = row.values_at(:owner, :field)
     ruby = <<~RUBY
-      class RailscanMoneyProbe
+      class SigfactoryMoneyProbe
         def convert = ::#{owner}.create!(#{column}: 42)
         def total = ::#{owner}.where(#{column}: nil).sum(:#{column})
         def plucked = ::#{owner}.where(#{column}: nil).pluck(:#{column})
@@ -89,7 +89,7 @@ module PortableMoney
       end
     RUBY
     rbs = <<~RBS
-      class RailscanMoneyProbe
+      class SigfactoryMoneyProbe
         def convert: () -> ::#{owner}
         def total: () -> (::Money | 0)
         def plucked: () -> ::Array[::Money?]

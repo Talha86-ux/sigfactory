@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Cookie
+namespace Sigfactory.Cookie
 
 inductive Value where
   | missing | text | number | boolean | object
@@ -39,4 +39,4 @@ theorem replayed_values (wire absent raw roundTrip signed encrypted invalid : Va
   cases replay
   decide
 
-end Railscan.Cookie
+end Sigfactory.Cookie

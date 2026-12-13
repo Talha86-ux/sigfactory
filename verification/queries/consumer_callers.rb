@@ -5,7 +5,7 @@
 require "fileutils"
 require "tmpdir"
 require "json"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 root = ARGV.fetch(0)
 trace = JSON.parse(File.read("#{root}/consumer_trace.json"))
@@ -39,19 +39,19 @@ Dir.mktmpdir do |dir|
     ReceiptPrinter.new.heading(Order.new)
     ReceiptPrinter.new.latest(Customer.new)
   RUBY
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   raise unless project.checked_files.sort == (files + ["calls.rb"]).sort
   ds = project.diagnostics(untyped: true).map(&:first)
   errors = ds.map { |d| [d.path, d.line, d.id] }.sort
   path = trace.fetch("sources").fetch("ReceiptPrinter").fetch("path")
   line = trace.fetch("failure").fetch("line")
   expected = (6..11).map { ["calls.rb", _1, "Ruby::ArgumentTypeMismatch"] }
-  raise errors.inspect unless errors == expected + [[path, line, "Ruby::NoMethod"]] + [[path, line + 1, "Railscan::UntypedCall"]] * 2
+  raise errors.inspect unless errors == expected + [[path, line, "Ruby::NoMethod"]] + [[path, line + 1, "Sigfactory::UntypedCall"]] * 2
   finding = ds.find { _1.path == path && _1.line == line }
   raise unless finding.message.include?("nil") && finding.message.include?(trace.fetch("failure").fetch("method"))
   source = File.read("#{dir}/#{path}")
   File.write("#{dir}/#{path}", source.sub("order.customer.last_order", "order.customer&.last_order"))
-  changed = Railscan::Project.open(dir)
+  changed = Sigfactory::Project.open(dir)
   raise unless changed.checked_files.sort == project.checked_files.sort
   raise unless changed.diagnostics(untyped: true).map { |d, _| [d.path, d.line, d.id] }.sort == expected
   puts "Matched a live nil receiver, checked a guarded copy and rejected six incompatible consumer calls."

@@ -2,7 +2,7 @@
 -- raises. Neither this model nor the checker guarantees that a row exists.
 import Std
 
-namespace Railscan.Finder
+namespace Sigfactory.Finder
 
 inductive Outcome (α : Type) where
   | missing
@@ -55,4 +55,4 @@ theorem accessNone (all : List α) : access all [] = .many all := rfl
 theorem accessMany (all : List α) (a b : α) (rest : List α) :
     access all (a :: b :: rest) = .many (a :: b :: rest) := rfl
 
-end Railscan.Finder
+end Sigfactory.Finder

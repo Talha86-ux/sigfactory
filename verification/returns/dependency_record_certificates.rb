@@ -33,7 +33,7 @@ module DependencyRecordCertificates
       end
     end.to_h
     witnesses = observations.to_h { [_1.fetch("key"), _1] }
-    lean = ["import DependencyRecord", "open Railscan.DependencyRecord"]
+    lean = ["import DependencyRecord", "open Sigfactory.DependencyRecord"]
     emitted.each do |row|
       next unless row.fetch("evidence")["record"]
       key = row.fetch("key")

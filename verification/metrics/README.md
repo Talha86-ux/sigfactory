@@ -2,7 +2,7 @@
 
 Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
 
-Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of each target application railscan can type, in the order of [the research goals](../../docs/goals.md#target-applications): CodeTriage, then Writebook. Lobsters and Campfire join when their turn comes. Fizzy is tried on a local copy only, and its numbers are not published.
+Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of each target application sigfactory can type, in the order of [the research goals](../../docs/goals.md#target-applications): CodeTriage, then Writebook. Lobsters and Campfire join when their turn comes. Fizzy is tried on a local copy only, and its numbers are not published.
 It appends one JSON line per target to `history.jsonl` on the `metrics` branch and publishes a chart and three badges to GitHub Pages.
 No number is committed to `main`, so a change to `main` never has to update one.
 
@@ -10,14 +10,14 @@ No number is committed to `main`, so a change to `main` never has to update one.
 
 | Field | Meaning |
 | --- | --- |
-| `at`, `railscan` | When the run measured, and the railscan commit it measured |
+| `at`, `sigfactory` | When the run measured, and the sigfactory commit it measured |
 | `target` | The target application and its pinned commit |
-| `versions` | Ruby, Lean, scarp, and the gem_rbs_collection revision the run used. A number that moves with only these changed comes from a tool, not from railscan |
+| `versions` | Ruby, Lean, scarp, and the gem_rbs_collection revision the run used. A number that moves with only these changed comes from a tool, not from sigfactory |
 | `lean.models`, `lean.theorems`, `lean.sorry`, `lean.axioms` | Files in `lean/`, the theorems and lemmas in them, and the `sorry` and `axiom` declarations among them |
 | `lean.stages` | Each model by the furthest step it reached: `modeled` (only proved), `replayed` (a Ruby script compares its output with CRuby), `certified` (a Ruby script writes a Lean file from an observed run that imports the model). The step is read from the scripts, not written down |
 | `lean.build` | Whether `check.sh` built the models and ran their replays on this run |
 | `features` | The Rails features in [`features/`](features) that the target calls under `app/` and `lib/`, by stage: `open` (no Lean model), `shop` (a model, checked on the shop fixture only), `target` (checked on this target). `calls` sums the call sites of each stage |
-| `types` | The target's calls under `app/` and `lib/` after `railscan init`, from `scarp stats`: `typed`, `untyped`, `all`, and `unread`, the files the checker could not read. `null` when the run could not set up the target |
+| `types` | The target's calls under `app/` and `lib/` after `sigfactory init`, from `scarp stats`: `typed`, `untyped`, `all`, and `unread`, the files the checker could not read. `null` when the run could not set up the target |
 
 ## Add a feature or move it forward
 
@@ -49,7 +49,7 @@ ruby verification/metrics/site.rb history.jsonl site
 
 ## First measurement
 
-On 2026-12-13, at railscan `ce581a6` with Ruby 3.4.10 and scarp 0.1.0, on Writebook `45422f2`:
+On 2026-12-13, at sigfactory `ce581a6` with Ruby 3.4.10 and scarp 0.1.0, on Writebook `45422f2`:
 
 - Lean: 58 models, 226 theorems, 0 `sorry`, 0 `axiom`. 46 models are certified, 5 replayed, 7 modeled.
 - Features: Writebook calls 34 of the 36 features. 1 is checked on Writebook (status codes through `head`, 27 calls), 21 on the shop only, and 12 have no Lean model yet.

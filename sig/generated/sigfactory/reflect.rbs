@@ -1,0 +1,739 @@
+# Generated from lib/sigfactory/reflect.rb with RBS::Inline
+
+# Reads the facts of a booted Rails app: its models, each attribute's Ruby
+# types, its associations, enums, and scopes, the shape of every class and
+# module the app's own code defines, and what the app answers about each name
+# the app's own signature files declare. It runs inside the app process (through
+# `bin/rails runner`), so it loads nothing of sigfactory but Inputs, and nothing
+# outside the standard library. Everything after it reads the JSON.
+module Sigfactory
+  # Declares the Ruby types of an attribute type class the app defines.
+  # config/sigfactory.rb calls it; the block receives the type object.
+  #
+  #   Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
+  #
+  # @rbs name: String
+  # @rbs reads: untyped
+  # @rbs writes: untyped
+  # @rbs &block: ? (untyped) -> Hash[Symbol, untyped]
+  # : (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
+  def self.attribute_type: (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
+
+  module Reflect
+    # Each type class Rails ships, by exact class name, to what a read returns
+    # and what an assignment or a query condition accepts. A subclass is not
+    # looked up through its parent: an app's subclass can cast to anything.
+    BUILT_IN: Hash[String, [ String, String ]]
+
+    # A time zone aware attribute wraps the database type and reads in the
+    # app's zone. Only these wrapped types are known to read as a time: an
+    # adapter's own date type can read as something else, such as infinity.
+    TIME_ZONE_CONVERTER: String
+
+    ZONED: Array[String]
+
+    IN_ZONE: [ String, String ]
+
+    # Built-in types whose values have no shape sigfactory can name.
+    SHAPELESS: Hash[String, String]
+
+    # Wrappers that change how a value is stored, not what it is: the Ruby
+    # types are the wrapped type's.
+    WRAPPERS: Array[String]
+
+    ENUM_TYPE: String
+
+    # An attribute the model declares with no column under it, as the
+    # column it stands in for.
+    class Virtual < Data
+      attr_reader name(): String
+
+      attr_reader null(): bool
+
+      def self.new: (String name, bool null) -> instance
+                  | (name: String, null: bool) -> instance
+
+      def self.members: () -> [ :name, :null ]
+
+      def members: () -> [ :name, :null ]
+    end
+
+    # The names RBS can spell as a keyword argument, as Signatures::KEYWORD
+    # says; Reflect cannot load Signatures, which needs the rbs gem.
+    KEYWORD: Regexp
+
+    DECLARED: Hash[String, ^(untyped) -> Hash[Symbol, untyped]]
+
+    # The options of each enum call, by class and enum name. Rails keeps only
+    # the mapping, and the method names depend on the options.
+    # A class hashes by identity, so two classes of one name stay apart.
+    ENUM_OPTIONS: Hash[untyped, Hash[String, Hash[Symbol, untyped]]]
+
+    # The target of each delegate_missing_to call, by class. Rails keeps it
+    # only inside the method_missing it writes.
+    MISSING_TARGETS: Hash[untyped, String]
+
+    # Records the target of every delegate_missing_to call made after it is
+    # installed.
+    module MissingRecorder
+      # @rbs target: untyped
+      # @rbs options: untyped
+      # : (untyped, **untyped) -> untyped
+      def delegate_missing_to: (untyped, **untyped) -> untyped
+    end
+
+    # The module each scope's block makes, by class and scope name, nil for
+    # a scope with no block. Rails keeps it only inside the method it
+    # defines for the scope.
+    SCOPE_EXTENSIONS: Hash[untyped, Hash[String, Module?]]
+
+    # Records the extension of every scope defined after it is installed,
+    # built from the block as Rails builds it. A scope with no block is
+    # recorded too, as it replaces a superclass's scope of the same name.
+    module ScopeRecorder
+      # @rbs name: untyped
+      # @rbs body: untyped
+      # : (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
+      def scope: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
+    end
+
+    # Records the options of every enum call made after it is installed.
+    module EnumRecorder
+      # @rbs name: untyped
+      # @rbs values: untyped
+      # @rbs options: untyped
+      # : (untyped, ?untyped, **untyped) -> untyped
+      def enum: (untyped, ?untyped, **untyped) -> untyped
+    end
+
+    # Reflects the app and writes the facts as JSON to the given path. The
+    # request is a JSON file of the names to answer about, which sigfactory
+    # reads from the app's own signature files, and of the classes and
+    # modules the signatures the app reads declare, or null when sigfactory
+    # did not read them: Reflect cannot read RBS.
+    # @rbs path: String
+    # @rbs request: String
+    # : (String, String) -> void
+    def self.write: (String, String) -> void
+
+    # Each name ActiveSupport.on_load has run blocks for on one named class
+    # or module: a block the app hands it runs with that one as self. A name
+    # with several, such as :action_controller for both kinds of
+    # controller, says no one self.
+    # : () -> Array[Hash[Symbol, String]]
+    def self.load_hooks: () -> Array[Hash[Symbol, String]]
+
+    # The options the app sets on Rails.application.config that no class
+    # defines, such as `config.app_version = ...`: Rails keeps them in one
+    # table and answers each by method_missing.
+    # : () -> Array[String]
+    def self.config_options: () -> Array[String]
+
+    # The files under the autoloaded directories that the autoloaders
+    # ignore, such as lib/ext with `autoload_lib(ignore: ...)`. The app
+    # requires them itself, if at all, so sigfactory reads them as source.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    # : (String, Inputs) -> Array[String]
+    def self.unloaded: (String, Inputs) -> Array[String]
+
+    # The _path and _url helpers of the app's routes: one of each for every
+    # named route, and the ones `direct` defines. Rails loads the routes on
+    # first use, so they are loaded here first.
+    # : () -> Array[String]
+    def self.route_helpers: () -> Array[String]
+
+    # Loads every class the app's autoloaders know, or, where one of the
+    # gems' classes cannot load, the app's own.
+    # @rbs root: String
+    # @rbs roots: Array[String]
+    # : (String, Array[String]) -> void
+    def self.eager_load: (String, Array[String]) -> void
+
+    # The directories, relative to the root, that the app's autoloaders load
+    # the app's own code from: those inside the root, except vendor/ and the
+    # directories gems are installed in, so a vendored or bundled gem's app/
+    # is not the app's. Tests, initializers, and files the app requires by
+    # hand are not autoloaded, so they are not the app's own code here.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.autoload_roots: (String) -> Array[String]
+
+    # @rbs path: String
+    # : (String) -> String?
+    def self.real: (String) -> String?
+
+    # A class the app defines in its own files: under app/models, or
+    # elsewhere under the root, such as a model in lib/ that extends a
+    # library's namespace. vendor/ holds gems, whose models are the gems'.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # : (untyped, String) -> bool
+    def self.own?: (untyped, String) -> bool
+
+    # Where a model is defined: under the app's root, or under the gem that
+    # defines it, which names no place on this machine.
+    # @rbs file: String
+    # @rbs root: String
+    # : (String, String) -> String
+    def self.model_path: (String, String) -> String
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs declared: Set[String]
+    # : (untyped, String, Set[String]) -> bool
+    def self.library_model?: (untyped, String, Set[String]) -> bool
+
+    # The nearest ancestor the signatures can name: ActiveRecord::Base, a
+    # class of the app's own, or one a signature declares.
+    # @rbs klass: untyped
+    # @rbs own: Array[untyped]
+    # : (untyped, Array[untyped]) -> String
+    def self.superclass_of: (untyped, Array[untyped]) -> String
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs own: Array[untyped]
+    # @rbs models: Array[untyped]
+    # @rbs dirs: Array[String]
+    # : (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
+    def self.model: (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
+
+    # The public class methods the app's own files give the model, its
+    # superclasses, and the modules it extends, that a relation of the given
+    # class answers by calling the model's: Active Record hands a relation
+    # any method the model answers and the relation does not define. So
+    # are the ones Rails defines on the model's own class for a macro, such
+    # as find_by_password_reset_token for has_secure_password, which no
+    # library signature can know; one every model answers is the libraries'.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # @rbs relation: untyped
+    # : (untyped, Array[String], untyped) -> Array[Hash[Symbol, untyped]]
+    def self.delegated: (untyped, Array[String], untyped) -> Array[Hash[Symbol, untyped]]
+
+    # Whether Rails defined the class method on the model or a superclass
+    # of the app's, rather than on Active Record for every model.
+    # @rbs klass: untyped
+    # @rbs name: Symbol
+    # @rbs method: untyped
+    # : (untyped, Symbol, untyped) -> bool
+    def self.macro?: (untyped, Symbol, untyped) -> bool
+
+    # Whether the module is a public constant under its own name: one only
+    # Rails can name, such as a model's generated attribute methods, is a
+    # private constant.
+    # @rbs mod: untyped
+    # : (untyped) -> bool
+    def self.public_constant?: (untyped) -> bool
+
+    # The model's generated instance methods. The modules Rails keeps a
+    # model's attribute and association methods in are left out, because
+    # the columns and the associations give those their types, except for
+    # the writers accepts_nested_attributes_for adds there. The autosave and
+    # validation callbacks of each association are Rails' own hooks.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # : (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.model_generated: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+
+    # The class methods a macro of a library defines on the class itself,
+    # such as the reader and writer of thread_mattr_accessor, which its
+    # superclass does not answer. Signatures leaves out the ones a model's
+    # signature already writes, such as its scopes.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # : (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.generated_class_methods: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+
+    # The instance methods Rails generates for the class, which no
+    # signature of a library can know: those defined on the class itself or
+    # in a module that is not a public constant, by a file outside the app's
+    # own. A name that starts with an underscore is Rails' own hook. The
+    # block leaves out a method by its name and the module that defines it.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # @rbs &skip: (String, untyped) -> boolish
+    # : (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
+    def self.generated: (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
+
+    # The public methods of each scope's block, for the scopes the model
+    # answers: its own and those of its superclasses.
+    # @rbs klass: untyped
+    # : (untyped) -> Array[Hash[Symbol, untyped]]
+    def self.scope_extensions: (untyped) -> Array[Hash[Symbol, untyped]]
+
+    # The methods a model hands to the target of delegate_missing_to: each
+    # public method of the target's class that the model does not answer
+    # itself, as Ruby calls method_missing for those only. Only an
+    # association to one model names that class; for any other target,
+    # untyped says why the model declares none of them.
+    # @rbs klass: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.missing_delegated: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
+    # Whether a file outside the app's own directories defines the method.
+    # @rbs method: untyped
+    # @rbs dirs: Array[String]
+    # : (untyped, Array[String]) -> bool
+    def self.outside?: (untyped, Array[String]) -> bool
+
+    # A method as the facts hold it.
+    # @rbs name: Symbol | String
+    # @rbs singleton: bool
+    # @rbs visibility: Symbol | String
+    # @rbs method: untyped
+    # : (Symbol | String, bool, Symbol | String, untyped) -> Hash[Symbol, untyped]
+    def self.method_fact: (Symbol | String, bool, Symbol | String, untyped) -> Hash[Symbol, untyped]
+
+    # Methods a model answers that no column or association declares a type
+    # for: the keys of a store and Active Storage attachments. They are
+    # written untyped so a call to one is not reported as a missing method.
+    # @rbs klass: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.accessors: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # @rbs klass: untyped
+    # @rbs column: untyped
+    # @rbs keys: Array[String]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+    # @rbs type: untyped
+    # : (untyped) -> untyped
+    def self.unwrap: (untyped) -> untyped
+
+    # A class, an RBS type string, or an array of either, as one RBS type.
+    # @rbs value: untyped
+    # : (untyped) -> String
+    def self.spell: (untyped) -> String
+
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs models: Array[untyped]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.association: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+    # Why a through association cannot load, or nil. Rails defines its reader
+    # even when through: names no association of the model, and the reader
+    # raises HasManyThroughAssociationNotFoundError when it is called, so the
+    # association is kept with an untyped target.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # : (untyped, untyped) -> String?
+    def self.broken_through: (untyped, untyped) -> String?
+
+    # The modules an association's proxy extends: the extend option's and
+    # the one Rails names for the association's block. One with no name
+    # RBS can write is left out, with the reason.
+    # @rbs reflection: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.extensions: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # The model an association holds, or nil when it holds one sigfactory
+    # cannot name, with the reason recorded.
+    # @rbs reflection: untyped
+    # @rbs models: Array[untyped]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> String?
+    def self.target_of: (untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> String?
+
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # : (untyped, untyped) -> bool
+    def self.optional?: (untyped, untyped) -> bool
+
+    # @rbs klass: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.enums: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
+    # Reads every class and module the app's own code defines, with what a
+    # skeleton signature needs: its shape, not its types. A constant is the
+    # app's when an autoloader loads it from one of the app's directories, or
+    # when it is a public constant of one of those that names a class or
+    # module by its own path, such as Order::Id or a concern's ClassMethods.
+    # A method is the app's when its source location is one of the files
+    # under those directories.
+    class Namespaces
+      @helpers: Set[untyped]?
+
+      @gems: Array[[ String, String ]]?
+
+      @expected: Set[String]?
+
+      @url_helpers: Hash[String, untyped]
+
+      @classes: Array[untyped]
+
+      @real: Hash[String, String?]
+
+      @root: String
+
+      @dirs: Array[String]
+
+      @files: Set[String]
+
+      VISIBILITIES: Array[Symbol]
+
+      MODULE_NAME: UnboundMethod
+
+      # The self of a helper module, which Rails mixes into every view.
+      VIEW: String
+
+      # @rbs root: String
+      # @rbs roots: Array[String]
+      def initialize: (String root, Array[String] roots) -> void
+
+      # : () -> Array[Hash[Symbol, untyped]]
+      def read: () -> Array[Hash[Symbol, untyped]]
+
+      # The classes and modules outside the app's own code that the read
+      # ones mix in, descend from, or take as their self type, and in turn
+      # theirs and the ones that hold them, leaving out what declared
+      # names. Each comes with the library that defines it.
+      # named adds the classes and modules the app's code names.
+      # @rbs read: Array[Hash[Symbol, untyped]]
+      # @rbs declared: Set[String]
+      # @rbs named: Array[String]
+      # : (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
+      def outside: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
+
+      # The library classes the app's classes stand on, and the view its
+      # helpers run in, each with the modules a gem mixes into it that no
+      # signature declares, such as a pagination gem's controller methods
+      # in ActionController::Base, and the library classes the app mixes a
+      # module of its own into: Ruby shows them among the class's own
+      # mixins, and the library's signatures cannot know them.
+      # @rbs read: Array[Hash[Symbol, untyped]]
+      # @rbs declared: Set[String]
+      # : (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
+      def patches: (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
+
+      # The methods the app's own files define on a library class, as an
+      # initializer does in `ActiveSupport.on_load(:active_storage_blob) do`
+      # or a file in lib/ that reopens the class: the library's signatures
+      # cannot know them.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def app_methods: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # The public methods a library class defines on itself, as
+      # class_attribute or `class << self; delegate` do, which its signature
+      # may leave out, as the collection's ActiveSupport::CurrentAttributes
+      # leaves out `set`. Signatures writes the ones no signature declares.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def library_methods: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # @rbs modules: Array[untyped]
+      # : (Array[untyped]) -> Array[String]
+      def names_of: (Array[untyped]) -> Array[String]
+
+      # The modules a class mixes in itself: Ruby puts the ones it prepends
+      # before it among its ancestors, and the ones it includes after it.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[untyped]
+      def own_mixins: (untyped) -> Array[untyped]
+
+      # @rbs klass: untyped
+      # : (untyped) -> Array[untyped]
+      def prepended: (untyped) -> Array[untyped]
+
+      # Whether the module named is one the app's own files define, in one
+      # of dirs. A module in an autoloaded directory that Reflect does not
+      # read, as one the autoloaders ignore, is read from its source.
+      # @rbs name: String
+      # @rbs dirs: Array[String]
+      # : (String, ?Array[String]) -> bool
+      def app_module?: (String, ?Array[String]) -> bool
+
+      # Whether the file is one of the app's own, in one of dirs, outside
+      # vendor/.
+      # @rbs file: String
+      # @rbs dirs: Array[String]
+      # : (String, ?Array[String]) -> bool
+      def app_file?: (String, ?Array[String]) -> bool
+
+      # The name of the class or module a constant means where it is
+      # written, as Ruby looks it up: in the classes and modules around it,
+      # innermost first, then in the ancestors of the innermost one and at
+      # the top; each later part of a path is looked up in the one before.
+      # A path that ends in a value, such as Options::DEFAULT, means the
+      # module that holds the value, whose signature declares it. nil when
+      # it means none, or something that is not a named class or module, or
+      # when a name around it is not one.
+      # @rbs path: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> String?
+      def resolve: (String, Array[String]) -> String?
+
+      # What the views of each of the app's controllers and mailers answer,
+      # each set once:
+      # the helper modules its helper module mixes in that are the app's, by
+      # the names given, or that no signature declares, such as a gem's
+      # `turbo_frame_tag`, and the methods helper_method defines on the
+      # helper modules of the class and its superclasses. A gem's helper is
+      # in every view of the classes that mix it in, and in no other, so
+      # it goes with the app's own rather than onto ActionView::Base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      # : (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
+      def views: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
+
+      private
+
+      # What the autoloaders load from the app's directories. A directory
+      # with no file of its own is a namespace Zeitwerk makes, and is here too.
+      # : () -> Array[untyped]
+      def tops: () -> Array[untyped]
+
+      # The classes and modules in one the app reads. In a gem's namespace
+      # that the app opens too, as with a lib/<gem>/ directory of its own,
+      # a module the gem defines is the gem's, unless the app's files define
+      # a method in it: it is read from outside, with its methods, and not
+      # as the app's, whose methods it has none of. In the app's own class,
+      # a module that Rails makes, such as an association's extension, is
+      # the app's.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[untyped]
+      def nested: (untyped) -> Array[untyped]
+
+      # Whether the app's files define a method in the class or module.
+      # @rbs mod: untyped
+      # : (untyped) -> bool
+      def reopened?: (untyped) -> bool
+
+      # Whether the class or module named is first defined in a file outside
+      # the app, as a gem's is.
+      # @rbs name: String
+      # : (String) -> bool
+      def library_module?: (String) -> bool
+
+      # The constants of the module with their values, sorted by name,
+      # leaving out each one that cannot load: a gem's autoload under a
+      # namespace the app opens can require a library the bundle does not
+      # hold, and such a constant is the gem's, not the app's.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[[Symbol, untyped]]
+      def loadable: (untyped) -> Array[[ Symbol, untyped ]]
+
+      # The value when it is a class or module whose name is the path: not an
+      # alias of one named elsewhere.
+      # @rbs value: untyped
+      # @rbs path: String
+      # : (untyped, String) -> untyped
+      def named: (untyped, String) -> untyped
+
+      # @rbs path: String
+      # : (String) -> bool
+      def inside?: (String) -> bool
+
+      # @rbs path: String?
+      # : (String?) -> bool
+      def own_file?: (String?) -> bool
+
+      # @rbs path: String
+      # : (String) -> String?
+      def real: (String) -> String?
+
+      # @rbs mod: untyped
+      # @rbs outside: bool
+      # : (untyped, ?outside: bool) -> Hash[Symbol, untyped]
+      def namespace: (untyped, ?outside: bool) -> Hash[Symbol, untyped]
+
+      # The class or module of the name, nil when there is none or the name
+      # is not its own.
+      # @rbs name: String
+      # : (String) -> untyped
+      def lookup: (String) -> untyped
+
+      # The gem that defines the class or module, by where its constant was
+      # first set; for a file of Ruby's own library, the feature that file
+      # belongs to, the shortest path above it that is a file of its own,
+      # with "-" for "/", as RBS names its standard libraries: net/http.rb
+      # and net/http/requests.rb are both net-http.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def library: (untyped) -> String?
+
+      # The methods Rails generates for a class that is not a model, which
+      # writes its models' own: instance methods by the rule of
+      # Reflect.generated, except the ones the route helpers bring, and class
+      # methods defined on the class itself that its superclass does not
+      # answer. A CurrentAttributes class answers each public method of its
+      # instance through method_missing, so those are class methods too.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def generated: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # Action Cable defines each identifier the connection declares with
+      # identified_by on every channel instance as it subscribes, so a
+      # channel answers current_user. Nothing defines it on the class.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def identifiers: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # @rbs mod: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # A mailer answers each of its actions as a class method that returns
+      # the delivery, through method_missing. Rails decides which methods
+      # are actions.
+      # @rbs mod: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def mailer_actions: (untyped) -> Array[Hash[Symbol, untyped]]
+
+      # The modules among the ancestors that no other of them brings in, in
+      # the order they were mixed in. The ancestors come without the
+      # superclass's, which also holds what a gem prepends to Object or to
+      # Module. A module only Rails can name, such as a model's generated
+      # attribute methods, is a private constant and is left out.
+      # @rbs ancestors: Array[untyped]
+      # : (Array[untyped]) -> Array[String]
+      def direct: (Array[untyped]) -> Array[String]
+
+      # Every class that includes the module descends from this one, and
+      # this one does not include it: RBS counts a self type among the
+      # module's ancestors, so a class that includes the module cannot be
+      # its self type. A module that something extends has no one class for
+      # self.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def self_type: (untyped) -> String?
+
+      # Whether the helper module of a controller's or a mailer's views
+      # mixes the module in.
+      # @rbs mod: untyped
+      # : (untyped) -> bool
+      def helper?: (untyped) -> bool
+
+      # The methods the chain defines in the app's own files, or anywhere.
+      # @rbs chain: Array[untyped]
+      # @rbs anywhere: bool
+      # : (Array[untyped], ?anywhere: bool) -> Array[Hash[Symbol, untyped]]
+      def defined_methods: (Array[untyped], ?anywhere: bool) -> Array[Hash[Symbol, untyped]]
+
+      # @rbs mod: untyped
+      # : (untyped) -> Hash[Symbol, untyped]?
+      def record: (untyped) -> Hash[Symbol, untyped]?
+    end
+
+    # What the loaded app answers about each name sigfactory asks about: the
+    # classes and modules the app's own signature files declare, and the
+    # methods and constants they declare of each. A class or module is
+    # looked up one segment at a time, each in the one before alone, so a
+    # name the app does not define is not found through an ancestor, as
+    # Object.const_get("A::String") finds ::String.
+    class Answers
+      @modules: Array[untyped]?
+
+      @request: Hash[String, Hash[String, untyped]]
+
+      # What a lookup gives when loading the constant raised.
+      UNLOADABLE: Object
+
+      # The names of the classes and modules a name of the app's is looked
+      # up in, and the methods and constants asked about each.
+      # @rbs request: Hash[String, Hash[String, untyped]]
+      def initialize: (Hash[String, Hash[String, untyped]] request) -> void
+
+      # : () -> Array[Hash[Symbol, untyped]]
+      def read: () -> Array[Hash[Symbol, untyped]]
+
+      private
+
+      # @rbs name: String
+      # @rbs asked: Hash[String, untyped]
+      # : (String, Hash[String, untyped]) -> Hash[Symbol, untyped]
+      def answer: (String, Hash[String, untyped]) -> Hash[Symbol, untyped]
+
+      # The class or module of the name, nil when the app defines none, and
+      # UNLOADABLE when loading it raised.
+      # @rbs name: String
+      # : (String) -> untyped
+      def lookup: (String) -> untyped
+
+      # Every module and class in the process, read once: a method missing
+      # on one may be defined below it.
+      # : () -> Array[untyped]
+      def modules: () -> Array[untyped]
+
+      # A model defines the methods of its attributes on first use; the
+      # answer is about the model as a record of it sees it.
+      # @rbs mod: untyped
+      # : (untyped) -> void
+      def define_attribute_methods: (untyped) -> void
+
+      # A class can override name, so it is read as Module defines it.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def name_of: (untyped) -> String?
+
+      # The names of the named modules, without the ones Reflect itself
+      # prepends to record what Rails keeps no record of.
+      # @rbs modules: Array[untyped]
+      # : (Array[untyped]) -> Array[String]
+      def names: (Array[untyped]) -> Array[String]
+
+      # The nearest named superclass: an anonymous one, such as the one
+      # Data.define makes, has no name a signature can write.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def superclass_of: (untyped) -> String?
+
+      # Whether one of the ancestors below Object defines method_missing:
+      # BasicObject's raises, and a gem's on Object or Kernel would make
+      # every class answer every name.
+      # @rbs ancestors: Array[untyped]
+      # : (Array[untyped]) -> bool
+      def missing?: (Array[untyped]) -> bool
+
+      # The method of the name on one side, "below" when the class or
+      # module has none but one below it does, and nil otherwise. Class#new
+      # hands its arguments to initialize, so its parameters are those.
+      # @rbs mod: untyped
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs below: Array[untyped]
+      # : (untyped, String, bool, Array[untyped]) -> (Hash[Symbol, untyped] | String | nil)
+      def reply: (untyped, String, bool, Array[untyped]) -> (Hash[Symbol, untyped] | String | nil)
+
+      # Whether a class or module that descends from the given one or
+      # includes it defines the method. A module's singleton methods reach
+      # nothing that includes it, and a class's reach only its subclasses.
+      # @rbs mod: untyped
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs below: Array[untyped]
+      # : (untyped, String, bool, Array[untyped]) -> bool
+      def below?: (untyped, String, bool, Array[untyped]) -> bool
+
+      # A constant the class or module reaches by its own name: its own, or
+      # an ancestor's below Object, as Ruby finds A::B.
+      # @rbs mod: untyped
+      # @rbs name: String
+      # : (untyped, String) -> bool
+      def constant?: (untyped, String) -> bool
+    end
+
+    # @rbs option: untyped
+    # @rbs name: String
+    # : (untyped, String) -> String?
+    def self.affix: (untyped, String) -> String?
+
+    # Scopes are the class methods `scope` defined. An enum's own scopes are
+    # the enum's, so they are left out.
+    # @rbs klass: untyped
+    # @rbs enums: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.scopes: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+  end
+end

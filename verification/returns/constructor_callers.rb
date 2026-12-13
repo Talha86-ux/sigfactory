@@ -3,7 +3,7 @@
 # Type check the recovered app interfaces with the generated gem declarations.
 # This isolated project never loads the fixture's handwritten signatures.
 require "tmpdir"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 constructors, dependencies = ARGV
 Dir.mktmpdir do |root|
@@ -48,7 +48,7 @@ Dir.mktmpdir do |root|
     TypedId.new(1, 2)
     ShippingQuote.new(:parcel, unknown: true)
   RUBY
-  project = Railscan::Project.open(root)
+  project = Sigfactory::Project.open(root)
   raise unless project.checked_files == ["calls.rb"]
   expected = (8..11).map { ["calls.rb", _1, "Ruby::MethodBodyTypeMismatch"] }
   expected.concat([[13, "Ruby::InsufficientPositionalArguments"], [14, "Ruby::UnexpectedPositionalArgument"],

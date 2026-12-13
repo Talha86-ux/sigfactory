@@ -12,7 +12,7 @@ module FinderCertificates
     targets = models.flat_map do |model|
       model.fetch("associations").filter_map { _1["target"] if PortableSchema.direct_collection?(_1.transform_keys(&:to_sym)) }
     end
-    lines = ["import Finder", "open Railscan.Finder"]
+    lines = ["import Finder", "open Sigfactory.Finder"]
     models.each do |model|
       name = model.fetch("owner")
       keys = model.fetch("columns").select { _1["type"] }.map { _1.fetch("name") }

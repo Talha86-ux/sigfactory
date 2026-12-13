@@ -2,7 +2,7 @@
 -- fail, but cannot return normally from the enclosing method on its own.
 import Std
 
-namespace Railscan.AssertionPath
+namespace Sigfactory.AssertionPath
 
 inductive Body where
   | literal (value : Bool)
@@ -47,4 +47,4 @@ theorem delta_does_not_count_prior_messages (prior sent : Nat) :
     capturedCount prior (prior + sent) = sent := by
   simp [capturedCount]
 
-end Railscan.AssertionPath
+end Sigfactory.AssertionPath

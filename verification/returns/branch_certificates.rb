@@ -23,7 +23,7 @@ module BranchCertificates
       end
     end.to_h
     witnesses = observed.to_h { [_1.fetch("key"), _1.fetch("cases")] }
-    lean = ["import BranchReturn", "open Railscan.BranchReturn"]
+    lean = ["import BranchReturn", "open Sigfactory.BranchReturn"]
     emitted.each do |row|
       tree = row.fetch("evidence")["branches"]
       next unless tree

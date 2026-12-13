@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Restocks what a customer ordered. No signature of the app types it, so
-# railscan cannot check a query on what it keeps or on what it is given.
+# sigfactory cannot check a query on what it keeps or on what it is given.
 class Restock
   def initialize(customer)
     @customer = customer

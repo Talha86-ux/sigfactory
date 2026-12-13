@@ -76,7 +76,7 @@ module PortableRedirects
     accepted = 0
     cases.each do |scope, (parent, calls)|
       next unless report[scope]
-      header = "class RailscanRedirect#{scope.to_s.capitalize}Probe < ::#{parent}"
+      header = "class SigfactoryRedirect#{scope.to_s.capitalize}Probe < ::#{parent}"
       ruby << header
       rbs << header
       calls.each_with_index do |(body, type, problem), index|

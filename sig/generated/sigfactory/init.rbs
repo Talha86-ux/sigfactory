@@ -1,0 +1,35 @@
+# Generated from lib/sigfactory/init.rb with RBS::Inline
+
+module Sigfactory
+  # The files sigfactory init writes once, when an app has none, and never
+  # again: what an app needs before its first check. sigfactory does not own
+  # them, so it never changes one that is there. Pure: text out.
+  module Init
+    STEEPFILE: String
+
+    COLLECTION: String
+
+    CONFIG: String
+
+    # What `rbs collection init` writes, so the gems' signatures come from
+    # gem_rbs_collection, as they do for any app that uses Steep.
+    COLLECTION_TEXT: String
+
+    # The directories a Steepfile checks, among those an app has.
+    CHECKED: Array[String]
+
+    # One target that reads every signature under sig/, sigfactory's
+    # included, and checks the given directories. It reads the standard
+    # libraries given, which RBS ships and the collection does not bring.
+    # @rbs directories: Array[String]
+    # @rbs libraries: Array[String]
+    # : (Array[String], ?Array[String]) -> String
+    def self.steepfile: (Array[String], ?Array[String]) -> String
+
+    # A line, commented out, for each attribute type sigfactory does not
+    # know, so the app fills in two classes and uncomments it.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String
+    def self.config: (Array[String]) -> String
+  end
+end

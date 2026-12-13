@@ -20,7 +20,7 @@ module AssertionCallsReplay
           [rails.full_name, Digest::SHA256.file(rails_path).hexdigest]
       return { unresolved: "loaded assertion sources differ from locked archives" }
     end
-    test = ActiveSupport::TestCase.new("railscan_assertion_probe")
+    test = ActiveSupport::TestCase.new("sigfactory_assertion_probe")
     %i[assert_match assert_empty assert_includes refute_match assert_no_match].each do |name|
       method = test.method(name)
       raise "Unexpected assertion dispatch" unless method.source_location&.first == minitest_path &&
@@ -73,7 +73,7 @@ module AssertionCallsReplay
     plan = PortableAssertionCalls.plan(lock, cache)
     return plan if plan[:unresolved]
     id = plan.fetch(:sources).fetch(PortableAssertionCalls::MINITEST).fetch(:gem)
-    Dir.mktmpdir("railscan-minitest-") do |root|
+    Dir.mktmpdir("sigfactory-minitest-") do |root|
       spec = Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
       ArchiveDependency.install_closure(lock, cache, ["activesupport"], root)
       output, status = Bundler.with_unbundled_env do

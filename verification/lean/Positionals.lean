@@ -1,7 +1,7 @@
 -- Positional call inclusion for one overload. Parameter extraction is external.
 import Std
 
-namespace Railscan
+namespace Sigfactory
 
 structure Shape where
   required : Nat
@@ -63,4 +63,4 @@ theorem correct (s m : Shape) : witness s m = none ↔ Compatible s m := by
       obtain ⟨hs, hm, _⟩ := minimal hw
       exact False.elim (hm (h n hs))
 
-end Railscan
+end Sigfactory

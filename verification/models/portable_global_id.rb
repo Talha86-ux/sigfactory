@@ -105,7 +105,7 @@ module PortableGlobalID
         token.match?(/\A[A-Za-z0-9_-]+\z/)
       "example : parameter #{uri.dump} = #{token.dump}.toList := by decide"
     end
-    (["import GlobalIDEncoding", "open Railscan.GlobalIDEncoding"] + samples +
+    (["import GlobalIDEncoding", "open Sigfactory.GlobalIDEncoding"] + samples +
       ["example : #{verified} = true := by decide"]).join("\n") + "\n"
   end
 end

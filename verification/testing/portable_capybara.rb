@@ -193,7 +193,7 @@ module PortableCapybara
     raise "IntegrationTest does not include only the DSL" unless included == ["::Capybara::DSL"]
     dsl = decls.find { _1.is_a?(RBS::AST::Declarations::Module) && _1.name.to_s == "::Capybara::DSL" }
     defined = dsl.members.grep(RBS::AST::Members::MethodDefinition).to_h { [_1.name.to_s, _1] }
-    lines = ["import Capybara", "open Railscan.Capybara"]
+    lines = ["import Capybara", "open Sigfactory.Capybara"]
     DSL_EXACT.each_key do |name|
       type = defined.fetch(name).overloads.first.method_type.type.return_type.to_s
       lines << "theorem emitted_#{name.tr('?!', 'qb')} : result \"#{name}\" = #{KINDS.fetch(type)} := by decide"

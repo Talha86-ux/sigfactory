@@ -2,7 +2,7 @@
 -- Both methods have a positional rest and no trailing or named keyword slots.
 import Std
 
-namespace Railscan.Forwarding
+namespace Sigfactory.Forwarding
 
 inductive Mode where
   | tagged
@@ -43,4 +43,4 @@ theorem correct (s : Overload) (required : Nat) :
 
 example : slots .tagged 0 true = 1 ∧ slots .separate 0 true = 0 := by decide
 
-end Railscan.Forwarding
+end Sigfactory.Forwarding

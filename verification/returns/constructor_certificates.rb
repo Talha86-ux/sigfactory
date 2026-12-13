@@ -36,7 +36,7 @@ module ConstructorCertificates
     declarations = RBS::Parser.parse_signature(text).last
     raise "Unexpected declarations" unless declarations.size == entries.size && entries.any?
 
-    lines = ["import Constructor", "open Railscan.Constructor", ""]
+    lines = ["import Constructor", "open Sigfactory.Constructor", ""]
     entries.zip(declarations).each_with_index do |(entry, declaration), index|
       n = entry.fetch("positionals").size
       slot = entry.fetch("slot")

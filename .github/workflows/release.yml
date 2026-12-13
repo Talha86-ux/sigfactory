@@ -8,7 +8,7 @@ on:
     branches:
       - main
     paths:
-      - lib/railscan/version.rb
+      - lib/sigfactory/version.rb
   workflow_dispatch:
     inputs:
       rubygems-owner:
@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(ruby -Ilib -e 'require "railscan/version"; puts Railscan::VERSION')
+          version=$(ruby -Ilib -e 'require "sigfactory/version"; puts Sigfactory::VERSION')
           tag="v$version"
           found=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq "map(select(.ref == \"refs/tags/$tag\")) | length")
           if [ "$found" != 0 ]; then
@@ -95,8 +95,8 @@ jobs:
         env:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
-          gem build railscan.gemspec
-          test -f "railscan-${TAG#v}.gem"
+          gem build sigfactory.gemspec
+          test -f "sigfactory-${TAG#v}.gem"
       # RubyGems creates a new gem from a pending trusted publisher only when the
       # exchange names the account that will own it, and no release of
       # rubygems/configure-rubygems-credentials sends that yet. The first
@@ -123,7 +123,7 @@ jobs:
         env:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
-          if output=$(gem push "railscan-${TAG#v}.gem" 2>&1); then
+          if output=$(gem push "sigfactory-${TAG#v}.gem" 2>&1); then
             echo "$output"
           elif echo "$output" | grep -q "Repushing of gem versions is not allowed"; then
             echo "$output"

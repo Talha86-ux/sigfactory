@@ -41,7 +41,7 @@ module PortableConcernCertificates
   end
 
   def self.render(report, signature)
-    proofs = ["import Concern", "open Railscan.Concern"]
+    proofs = ["import Concern", "open Sigfactory.Concern"]
     rows = report.fetch("concerns")
     return proofs if rows.empty?
     queries = report.fetch("model_queries")

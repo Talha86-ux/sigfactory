@@ -1,27 +1,27 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "railscan/false_signatures"
+require "sigfactory/false_signatures"
 
 # What a method of the app's does not take of the calls a signature allows,
 # read from the two shapes: the signature's parameters as RBS writes them,
 # and the method's as Ruby reports them.
 class FalseSignaturesTest < Minitest::Test
-  AT = Railscan::FalseSignatures::Place.new(path: "sig/x.rbs", line: 1, column: 2)
+  AT = Sigfactory::FalseSignatures::Place.new(path: "sig/x.rbs", line: 1, column: 2)
 
   # The parameters Ruby reports for a method with this parameter list.
   def parameters(list)
     klass = Class.new { class_eval("def m(#{list}) = nil", __FILE__, __LINE__) }
-    klass.instance_method(:m).parameters.map { |kind, name| Railscan::Facts::Parameter.new(kind: kind.to_s, name: name&.to_s) }
+    klass.instance_method(:m).parameters.map { |kind, name| Sigfactory::Facts::Parameter.new(kind: kind.to_s, name: name&.to_s) }
   end
 
   def shape(required: 0, optional: 0, rest: false, trailing: 0, required_keywords: [], optional_keywords: [], keyword_rest: false)
-    Railscan::FalseSignatures::Shape.new(required: required, optional: optional, rest: rest, trailing: trailing,
+    Sigfactory::FalseSignatures::Shape.new(required: required, optional: optional, rest: rest, trailing: trailing,
                                          required_keywords: required_keywords, optional_keywords: optional_keywords,
                                          keyword_rest: keyword_rest, text: "()", at: AT)
   end
 
-  def refusals(list, **shape) = Railscan::FalseSignatures.refusals(shape(**shape), parameters(list))
+  def refusals(list, **shape) = Sigfactory::FalseSignatures.refusals(shape(**shape), parameters(list))
 
   def test_a_signature_that_allows_what_the_method_takes_is_refused_nothing
     assert_equal [], refusals("a, b = nil, *rest, c, size:, color: nil, **more, &block",
@@ -71,7 +71,7 @@ class FalseSignaturesTest < Minitest::Test
   # whatever they are given.
   def test_a_method_that_takes_anything_refuses_nothing
     everything = { required: 3, optional: 1, rest: true, required_keywords: ["size"], keyword_rest: true }
-    assert_equal [], Railscan::FalseSignatures.refusals(shape(**everything), [Railscan::Facts::Parameter.new(kind: "rest", name: nil)])
+    assert_equal [], Sigfactory::FalseSignatures.refusals(shape(**everything), [Sigfactory::Facts::Parameter.new(kind: "rest", name: nil)])
     assert_equal [], refusals("...", **everything)
   end
 
@@ -90,14 +90,14 @@ class FalseSignaturesComparisonTest < Minitest::Test
     claims = Dir.mktmpdir do |dir|
       files.each { Probe.write(dir, _1, _2) }
       known = answers.map(&:name)
-      Railscan::Declarations.read(dir, []).claims(->(name) { known.include?(name) })
+      Sigfactory::Declarations.read(dir, []).claims(->(name) { known.include?(name) })
     end
-    Railscan::FalseSignatures.of(claims, answers, outlined).map { "#{_1.at.path}:#{_1.at.line}:#{_1.at.column}: #{_1.message}" }
+    Sigfactory::FalseSignatures.of(claims, answers, outlined).map { "#{_1.at.path}:#{_1.at.line}:#{_1.at.column}: #{_1.message}" }
   end
 
   def answer(name, kind = "class", superclass: "Object", ancestors: nil, singleton_ancestors: nil, method_missing: false,
              singleton_method_missing: false, descendants: false, instance: {}, singleton: {}, constants: {})
-    Railscan::Facts::Answer.new(
+    Sigfactory::Facts::Answer.new(
       name: name, kind: kind, superclass: kind == "class" ? superclass : nil, ancestors: ancestors, singleton_ancestors: singleton_ancestors,
       method_missing: method_missing, singleton_method_missing: singleton_method_missing, descendants: descendants,
       instance_methods: instance, singleton_methods: singleton, constants: constants
@@ -107,8 +107,8 @@ class FalseSignaturesComparisonTest < Minitest::Test
   # The method Ruby defines for a parameter list.
   def defined(visibility, list = "", singleton: false)
     klass = Class.new { class_eval("def m(#{list}) = nil", __FILE__, __LINE__) }
-    parameters = klass.instance_method(:m).parameters.map { |kind, name| Railscan::Facts::Parameter.new(kind: kind.to_s, name: name&.to_s) }
-    Railscan::Facts::Method.new(name: "m", singleton: singleton, visibility: visibility, parameters: parameters)
+    parameters = klass.instance_method(:m).parameters.map { |kind, name| Sigfactory::Facts::Parameter.new(kind: kind.to_s, name: name&.to_s) }
+    Sigfactory::Facts::Method.new(name: "m", singleton: singleton, visibility: visibility, parameters: parameters)
   end
 
   def object = answer("Object", constants: {})

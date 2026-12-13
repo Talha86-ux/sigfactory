@@ -3,7 +3,7 @@
 # Check both sides of each reader decision, including the unchanged
 # named scope body. Reject adding scope-only methods to ordinary records.
 require_relative "selections"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 require "fileutils"
 require "tmpdir"
 
@@ -40,7 +40,7 @@ Dir.mktmpdir do |dir|
   STEEP
   File.write("#{dir}/sig/check.rbs", "class Probe\n  def run: () -> void\nend\n")
   File.write("#{dir}/calls.rb", lines.join("\n"))
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   diagnostics = project.diagnostics(untyped: true)
   errors = diagnostics.map { |d, _| [d.line, d.id] }.sort

@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "tmpdir"
-require "railscan/reflect"
+require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
@@ -12,7 +12,7 @@ class ReflectTest < Minitest::Test
 
   def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
-    answers = Railscan::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read
+    answers = Sigfactory::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read
     assert_equal({ Item.name => Product.name, "BasicObject" => nil }, answers.to_h { [_1[:name], _1[:superclass]] })
   end
 
@@ -20,10 +20,10 @@ class ReflectTest < Minitest::Test
     model = Struct.new(:attribute_types).new({ "quantity" => CustomType.new })
     column = Struct.new(:name, :null).new("quantity", false)
     left = []
-    field = Railscan::Reflect.attribute(model, column, [], left)
+    field = Sigfactory::Reflect.attribute(model, column, [], left)
     assert_nil field[:reads]
     assert_nil field[:writes]
-    assert_equal "ReflectTest::CustomType is a type railscan does not know", field[:untyped]
+    assert_equal "ReflectTest::CustomType is a type sigfactory does not know", field[:untyped]
     assert_equal [field[:untyped]], left.map { _1[:reason] }
   end
 
@@ -43,7 +43,7 @@ class ReflectTest < Minitest::Test
     def reflection.foreign_key = raise(NoMethodError, "undefined method 'klass' for nil")
     def reflection.klass = raise(NoMethodError, "undefined method 'klass' for nil")
     left = []
-    field = Railscan::Reflect.association(Product, reflection, [Product], left)
+    field = Sigfactory::Reflect.association(Product, reflection, [Product], left)
     assert_nil field[:model]
     assert_equal [], field[:foreign_key]
     assert_equal ["it goes through tagings, which ReflectTest::Product does not define, so Rails raises when it is read"],
@@ -61,8 +61,8 @@ class ReflectTest < Minitest::Test
         File.write(path, "class #{name}; end\n")
         load path
       end
-      assert Railscan::Reflect.own?(ReflectTestLibModel, root)
-      refute Railscan::Reflect.own?(ReflectTestVendorModel, root)
+      assert Sigfactory::Reflect.own?(ReflectTestLibModel, root)
+      refute Sigfactory::Reflect.own?(ReflectTestVendorModel, root)
     ensure
       Object.send(:remove_const, :ReflectTestLibModel) if defined?(ReflectTestLibModel)
       Object.send(:remove_const, :ReflectTestVendorModel) if defined?(ReflectTestVendorModel)

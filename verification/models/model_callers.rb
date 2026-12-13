@@ -3,7 +3,7 @@
 # Check both shop query paths and reject mistakes at the argument or use.
 # No fixture signatures or collection can satisfy these probes.
 require "tmpdir"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 Dir.mktmpdir do |root|
   Dir.mkdir("#{root}/sig")
@@ -56,7 +56,7 @@ Dir.mktmpdir do |root|
     LineItem.where(quantity: "zero")
     LineItem.where(quantity: 0).pluck(:unknown)
   RUBY
-  project = Railscan::Project.open(root)
+  project = Sigfactory::Project.open(root)
   raise unless project.checked_files == ["calls.rb"]
   results = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }.sort
   expected = (7..9).map { [_1, "Ruby::MethodBodyTypeMismatch"] } +

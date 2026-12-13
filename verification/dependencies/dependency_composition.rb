@@ -169,12 +169,12 @@ module DependencyComposition
   def self.certificate(report)
     app, deps, total = report.values_at(:application_methods, :dependency_methods, :combined_methods)
     shared = report.fetch(:identical_duplicates).size
-    ["import DependencyCoverage", "open Railscan.DependencyCoverage",
+    ["import DependencyCoverage", "open Sigfactory.DependencyCoverage",
       "theorem composed_methods_accounted_for : #{total} + #{shared} = #{app} + #{deps} := by decide"].join("\n") + "\n"
   end
 
   def self.observed_coverage_gaps(before, after, observations)
-    previously_untyped = before.select { _1[:id] == "Railscan::UntypedCall" }
+    previously_untyped = before.select { _1[:id] == "Sigfactory::UntypedCall" }
       .to_h { [_1.values_at(:path, :line, :column), true] }
     active = observations.select { _1["active"] }.group_by { _1.values_at("owner", "singleton", "name") }
     after.uniq.filter_map do |diagnostic|

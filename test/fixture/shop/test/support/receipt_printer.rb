@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Prints what a test reads back of an order. No signature types what it is
-# given, so railscan cannot check a query on it.
+# given, so sigfactory cannot check a query on it.
 class ReceiptPrinter
   def heading(customer) = "#{customer.email}: #{customer.orders.where(status: "paid").count} paid"
 

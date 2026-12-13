@@ -79,13 +79,13 @@ module PortableMissingDelegation
     readers = row.fetch(:readers)
     reader = readers.key?("status") ? "status" : readers.keys.first
     ruby = <<~RUBY
-      class RailscanMissingDelegationProbe
+      class SigfactoryMissingDelegationProbe
         def read(record) = record.#{reader}
         def wrong(record) = record.#{reader}
       end
     RUBY
     rbs = <<~RBS
-      class RailscanMissingDelegationProbe
+      class SigfactoryMissingDelegationProbe
         def read: (::#{owner}) -> #{readers.fetch(reader)}
         def wrong: (::#{owner}) -> ::Array[::String]
       end

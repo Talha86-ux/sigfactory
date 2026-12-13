@@ -118,7 +118,7 @@ module PortableTransaction
     end.join(", ")
     <<~LEAN
       import Transaction
-      open Railscan.Transaction
+      open Sigfactory.Transaction
       example : [#{rows}].all checkCase = true := by decide
       example : [#{nullable.join(', ')}].all id = true := by decide
       example : checkHandles [#{states}] [#{observations}] = true := by decide

@@ -6,7 +6,7 @@ Nobody pushes a `v*` tag or runs `gem push` by hand.
 
 ## Cut a release
 
-1. Write one commit that sets `VERSION` in `lib/railscan/version.rb` to the new version and renames `## [Unreleased]` in `CHANGELOG.md` to `## [<version>]`.
+1. Write one commit that sets `VERSION` in `lib/sigfactory/version.rb` to the new version and renames `## [Unreleased]` in `CHANGELOG.md` to `## [<version>]`.
 2. Push the commit to `main`.
 3. The push to `main` starts the Release workflow.
    The `check` job reads the version and stops with nothing to do when the tag `v<version>` exists.
@@ -16,7 +16,7 @@ Nobody pushes a `v*` tag or runs `gem push` by hand.
    The job builds the gem and pushes it to RubyGems with trusted publishing.
 5. The `release` job creates the tag on the released commit and a GitHub Release whose notes are the `CHANGELOG.md` section.
 
-The first version is the one `lib/railscan/version.rb` already holds, 0.1.0.
+The first version is the one `lib/sigfactory/version.rb` already holds, 0.1.0.
 The commit that renames `## [Unreleased]` to `## [0.1.0]` does not change `version.rb`, so its push starts nothing.
 Start that release by hand from `main`: in the Actions tab, open Release and choose Run workflow on `main`, or run `gh workflow run release.yml --ref main`.
 Give that run the RubyGems.org id of the account that will own the gem in the `rubygems-owner` input, as the account's Pending Trusted Publishers page shows it.
@@ -52,10 +52,10 @@ After the first successful push, RubyGems turns it into the gem's trusted publis
 
    | Field | Value |
    | --- | --- |
-   | RubyGem name | `railscan` |
+   | RubyGem name | `sigfactory` |
    | Trusted publisher type | GitHub Actions |
    | Repository owner | `meganemura` |
-   | Repository name | `railscan` |
+   | Repository name | `sigfactory` |
    | Workflow filename | `release.yml` |
    | Environment | `release` |
 

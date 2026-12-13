@@ -70,7 +70,7 @@ module LiteralReplay
       reject_call(method, receiver, Array.new(min), required_args.reject { |k, _| k == name }, key)
     end
     unless keywords.empty?
-      unknown = :__railscan_unknown
+      unknown = :__sigfactory_unknown
       unknown = "#{unknown}_".to_sym while keywords.key?(unknown)
       reject_call(method, receiver, Array.new(min), required_args.merge(unknown => nil), key)
     end

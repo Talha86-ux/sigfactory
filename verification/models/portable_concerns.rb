@@ -234,7 +234,7 @@ module PortableConcerns
     first, second = row.fetch(:direct).take(2)
     instance, scope, prefix = row.values_at(:instance, :scope, :prefix)
     ruby = <<~RUBY
-      class RailscanConcernProbe
+      class SigfactoryConcernProbe
         def first_label(record) = record.#{instance}
         def second_label(record) = record.#{instance}
         def first_row = ::#{first}.#{scope}.first!
@@ -244,7 +244,7 @@ module PortableConcerns
       end
     RUBY
     rbs = <<~RBS
-      class RailscanConcernProbe
+      class SigfactoryConcernProbe
         def first_label: (::#{first}) -> ::String
         def second_label: (::#{second}) -> ::String
         def first_row: () -> ::#{first}
@@ -256,14 +256,14 @@ module PortableConcerns
     child, root = row.fetch(:inherited_queries).first
     if child
       ruby << <<~RUBY
-        class RailscanConcernProbe
+        class SigfactoryConcernProbe
           def inherited = ::#{child}.#{scope}.where.not(id: 1).order(:id).limit(1).first!
           def inherited_as_parent = ::#{child}.#{scope}
           def wrong_subclass = ::#{root}.#{scope}.first!
         end
       RUBY
       rbs << <<~RBS
-        class RailscanConcernProbe
+        class SigfactoryConcernProbe
           def inherited: () -> ::#{child}
           def inherited_as_parent: () -> ::#{root}::_Query
           def wrong_subclass: () -> ::#{child}

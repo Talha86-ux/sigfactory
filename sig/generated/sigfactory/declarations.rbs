@@ -1,0 +1,295 @@
+# Generated from lib/sigfactory/declarations.rb with RBS::Inline
+
+module Sigfactory
+  # What the signatures outside sig/sigfactory/ already declare, by class or
+  # module name: that it is declared, its type parameters, whether a
+  # declaration names its superclass or a self type, and each member. What is
+  # declared here wins: sigfactory writes none of it. It reads RBS and never
+  # Ruby. The app's own signature files are the .rbs files under sig/ outside
+  # sig/sigfactory/, and it parses them itself; the library signatures come as
+  # the loaders Project builds from the Steepfile, and it reads their files
+  # itself too, so that it knows each one it read. It also reads what the
+  # app's own files claim, which FalseSignatures holds against the app.
+  class Declarations
+    @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
+
+    @methods: Array[FalseSignatures::Claims::Method]
+
+    @constants: Array[FalseSignatures::Claims::Constant]
+
+    @namespaces: Array[FalseSignatures::Claims::Namespace]
+
+    # A signature file that does not parse. Writing past it would declare
+    # what it may already declare a second time.
+    class Invalid < StandardError
+    end
+
+    # RBS makes these instance methods private unless a member says
+    # otherwise, as Ruby does.
+    PRIVATE_BY_NAME: Array[String]
+
+    # How the cache spells a member's kind.
+    # A member is a method of each kind, a constant, or a module or an
+    # interface the declaration includes or extends, by the name written.
+    KINDS: Hash[String, Symbol]
+
+    # The app's own signature files under the app root, in path order.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.app_files: (String) -> Array[String]
+
+    # Parses the app's own signature files first, so that one that does not
+    # parse stops sigfactory before it reads the libraries. Parsing the library
+    # files is most of the time a read takes, so with a cache path the
+    # library part comes from the cache when its key still matches. The app's
+    # own files are parsed every time: they change between two runs.
+    # @rbs root: String
+    # @rbs libraries: Array[RBS::EnvironmentLoader]
+    # @rbs cache: String?
+    # : (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
+    def self.read: (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
+
+    # What the library files declare, from the cache when the files are the
+    # ones it was written from.
+    # @rbs libraries: Array[RBS::EnvironmentLoader]
+    # @rbs cache: String?
+    # : (Array[RBS::EnvironmentLoader], String?) -> Hash[String, Hash[Symbol, untyped]]
+    def self.library: (Array[RBS::EnvironmentLoader], String?) -> Hash[String, Hash[Symbol, untyped]]
+
+    # Each library file with its text, in the order each loader's own
+    # each_signature reads them: by directory, then by path, each file once
+    # per loader. Reading them here rather than through each_signature is
+    # what lets the cache key name every file a read depends on.
+    # @rbs libraries: Array[RBS::EnvironmentLoader]
+    # : (Array[RBS::EnvironmentLoader]) -> Array[[Pathname, String]]
+    def self.library_files: (Array[RBS::EnvironmentLoader]) -> Array[[ Pathname, String ]]
+
+    # Everything that decides what the library files declare: each file by
+    # path and text, in the order they are read; the version of the parser
+    # that reads them; and this file, whose code turns them into entries. A
+    # change to the collection lock, the Steepfile, or an installed gem's
+    # signatures changes the files the loaders find, so it changes the key.
+    # @rbs files: Array[[Pathname, String]]
+    # : (Array[[Pathname, String]]) -> String
+    def self.key_of: (Array[[ Pathname, String ]]) -> String
+
+    # The cached entries, or nil when there are none for this key. A file
+    # that does not parse or has the wrong shape is a miss, not an error:
+    # the libraries are read again and the file is written over.
+    # @rbs path: String
+    # @rbs key: String
+    # : (String, String) -> Hash[String, Hash[Symbol, untyped]]?
+    def self.cached: (String, String) -> Hash[String, Hash[Symbol, untyped]]?
+
+    # One entry as the cache keeps it, or nil when it is not one.
+    # @rbs entry: untyped
+    # : (untyped) -> Hash[Symbol, untyped]?
+    def self.revive: (untyped) -> Hash[Symbol, untyped]?
+
+    # Writes the cache beside a .gitignore that keeps the folder out of the
+    # app's history: the key names files by their place on this machine. A
+    # cache that cannot be written costs the next read its speed only, so a
+    # failure to write it never stops sigfactory.
+    # @rbs path: String
+    # @rbs key: String
+    # @rbs entries: Hash[String, Hash[Symbol, untyped]]
+    # : (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
+    def self.store: (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
+
+    # The file's directives, such as `use`, and its declarations.
+    # @rbs buffer: RBS::Buffer
+    # : (RBS::Buffer) -> [Array[RBS::AST::Directives::t], Array[RBS::AST::Declarations::t]]
+    def self.parse: (RBS::Buffer) -> [ Array[RBS::AST::Directives::t], Array[RBS::AST::Declarations::t] ]
+
+    # Each class or module as all of its declarations together say: its
+    # type parameters, whether one names a superclass or a self type,
+    # whether it is an alias, and its members.
+    def initialize: () -> void
+
+    # Each class or module by name: its type parameters, whether a
+    # declaration names its superclass or a self type, and its members.
+    attr_reader entries: Hash[String, Hash[Symbol, untyped]]
+
+    # The instance methods the app's own signature files declare, by name.
+    attr_reader app_methods: Set[String]
+
+    # Two reads that declare the same things are equal, whichever way each
+    # read the library files.
+    # @rbs other: untyped
+    # : (untyped) -> bool
+    def ==: (untyped) -> bool
+
+    # Adds the entries of a later read, as if its declarations came after
+    # these: a later list of type parameters wins, and the rest add up.
+    # @rbs others: Hash[String, Hash[Symbol, untyped]]
+    # : (Hash[String, Hash[Symbol, untyped]]) -> self
+    def absorb: (Hash[String, Hash[Symbol, untyped]]) -> self
+
+    # app says the declarations come from the app's own signature files,
+    # and directives that their file has directives, such as `use`, which
+    # change what a written name means there.
+    # @rbs decls: Array[RBS::AST::Declarations::t]
+    # @rbs app: bool
+    # @rbs directives: bool
+    # : (Array[RBS::AST::Declarations::t], ?app: bool, ?directives: bool) -> self
+    def add: (Array[RBS::AST::Declarations::t], ?app: bool, ?directives: bool) -> self
+
+    # What the app's own signature files claim. A superclass or a mixin is
+    # claimed by the absolute name RBS gives the written one: the first of
+    # the declarations around it, innermost first, then the top, that
+    # declares the head of the name, as RBS resolves a name. known says
+    # what other signatures declare, such as sigfactory's own, which are not
+    # among these declarations. A name that resolves to nothing, or to a
+    # class or module alias, whose name is not the class's own, is claimed
+    # with no name, and so is every one in a file with directives.
+    # @rbs known: ^(String) -> bool
+    # : (?^(String) -> bool) -> FalseSignatures::Claims
+    def claims: (?^(String) -> bool) -> FalseSignatures::Claims
+
+    # Whether one of the app's own signature files declares an instance
+    # method of the name anywhere: in a class, a module, or an interface.
+    # @rbs name: String
+    # : (String) -> bool
+    def app_method?: (String) -> bool
+
+    # @rbs name: String
+    # : (String) -> bool
+    def declared?: (String) -> bool
+
+    # Every class and module the declarations name.
+    # : () -> Array[String]
+    def names: () -> Array[String]
+
+    # Whether the name is a class or module alias, such as `class A = B`.
+    # @rbs name: String
+    # : (String) -> bool
+    def alias?: (String) -> bool
+
+    # The type parameters as RBS spells them, such as "out T < Integer".
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def type_params: (String) -> Array[String]
+
+    # @rbs name: String
+    # : (String) -> bool
+    def superclass?: (String) -> bool
+
+    # @rbs name: String
+    # : (String) -> bool
+    def self_type?: (String) -> bool
+
+    # Whether the class or module declares the member: an :instance or a
+    # :singleton method (an attribute or an alias declares its methods), or
+    # a :constant.
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs member: String
+    # : (String, Symbol, String) -> bool
+    def member?: (String, Symbol, String) -> bool
+
+    # Whether the class, module, or interface declares the method, or a
+    # module or an interface it includes, for an :instance method, or
+    # extends, for a :singleton one, declares it as an instance method. A
+    # written name is tried in the namespaces of the owner's name, innermost
+    # first, then at the top.
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs method: String
+    # @rbs seen: Set[String]
+    # : (String, Symbol, String, ?Set[String]) -> bool
+    def answers?: (String, Symbol, String, ?Set[String]) -> bool
+
+    # Whether one of the classes or modules mixes the module in the way
+    # given (:include, :extend, or :prepend), as a signature writes it, or
+    # through a module it mixes in that way, which includes it.
+    # @rbs names: Array[String]
+    # @rbs how: Symbol
+    # @rbs mixin: String
+    # @rbs seen: Set[String]
+    # : (Array[String], Symbol, String, ?Set[String]) -> bool
+    def mixes?: (Array[String], Symbol, String, ?Set[String]) -> bool
+
+    private
+
+    # @rbs owner: String
+    # @rbs written: String
+    # : (String, String) -> String?
+    def mixin_name: (String, String) -> String?
+
+    # @rbs decl: untyped
+    # : (untyped) -> void
+    def collect_methods: (untyped) -> void
+
+    # What one declaration of the app's claims, and each declaration in it.
+    # context holds the names of the declarations around it, innermost
+    # first, as RBS resolves a name written there.
+    # @rbs decl: untyped
+    # @rbs namespace: RBS::Namespace
+    # @rbs context: Array[String]
+    # @rbs directives: bool
+    # : (untyped, RBS::Namespace, Array[String], bool) -> void
+    def claim: (untyped, RBS::Namespace, Array[String], bool) -> void
+
+    # The members of one declaration. A `private` or `public` line sets the
+    # visibility of the instance methods and attributes after it, and RBS
+    # makes initialize and its kin private unless a member says otherwise;
+    # a singleton method is public unless it says otherwise.
+    # @rbs owner: String
+    # @rbs namespace: RBS::Namespace
+    # @rbs members: Array[untyped]
+    # @rbs context: Array[String]
+    # @rbs directives: bool
+    # : (String, RBS::Namespace, Array[untyped], Array[String], bool) -> void
+    def members: (String, RBS::Namespace, Array[untyped], Array[String], bool) -> void
+
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs visibility: String?
+    # @rbs shapes: Array[FalseSignatures::Shape]
+    # @rbs member: untyped
+    # : (String, String, bool, String?, Array[FalseSignatures::Shape], untyped) -> void
+    def claim_method: (String, String, bool, String?, Array[FalseSignatures::Shape], untyped) -> void
+
+    # The calls one overload allows, nil for `(?)`, which allows any.
+    # @rbs method_type: RBS::MethodType
+    # : (RBS::MethodType) -> FalseSignatures::Shape?
+    def shape: (RBS::MethodType) -> FalseSignatures::Shape?
+
+    # An attribute's reader takes nothing, and its writer one argument.
+    # @rbs required: Integer
+    # @rbs text: String
+    # @rbs at: FalseSignatures::Place
+    # : (Integer, String, FalseSignatures::Place) -> FalseSignatures::Shape
+    def attribute_shape: (Integer, String, FalseSignatures::Place) -> FalseSignatures::Shape
+
+    # @rbs location: untyped
+    # : (untyped) -> FalseSignatures::Place
+    def place: (untyped) -> FalseSignatures::Place
+
+    # The absolute name of a written class or module name, as RBS resolves
+    # it: an absolute name as it is, and otherwise the head of the name
+    # tried in each declaration around it, innermost first, then at the
+    # top. nil when it names nothing declared, or an alias.
+    # @rbs written: RBS::TypeName
+    # @rbs context: Array[String]
+    # @rbs known: ^(String) -> bool
+    # : (RBS::TypeName, Array[String], ^(String) -> bool) -> String?
+    def resolve: (RBS::TypeName, Array[String], ^(String) -> bool) -> String?
+
+    # @rbs name: RBS::TypeName
+    # : (RBS::TypeName) -> Hash[Symbol, untyped]
+    def entry: (RBS::TypeName) -> Hash[Symbol, untyped]
+
+    # @rbs decl: untyped
+    # @rbs namespace: RBS::Namespace
+    # : (untyped, RBS::Namespace) -> void
+    def walk: (untyped, RBS::Namespace) -> void
+
+    # @rbs entry: Hash[Symbol, untyped]
+    # @rbs member: untyped
+    # @rbs namespace: RBS::Namespace
+    # : (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
+    def member: (Hash[Symbol, untyped], untyped, RBS::Namespace) -> void
+  end
+end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Mutate calls in the bodies as well as on their direct and inherited hosts.
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 require_relative "concerns"
 require "tmpdir"
 require "fileutils"
@@ -50,7 +50,7 @@ Dir.mktmpdir do |dir|
     Order.newest_first
   RUBY
   check = lambda do
-    project = Railscan::Project.open(dir)
+    project = Sigfactory::Project.open(dir)
     Concerns.configure(project)
     raise unless project.checked_files.sort == (paths + ["app/calls.rb"]).sort
     project.diagnostics(untyped: true).map { |d, _| [d.path, d.line, d.id] }.sort

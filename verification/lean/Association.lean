@@ -2,7 +2,7 @@
 -- Keys identify rows. The visible predicate includes association scopes.
 import Std
 
-namespace Railscan.Association
+namespace Sigfactory.Association
 
 structure Database where
   key : Nat → Option Nat
@@ -65,4 +65,4 @@ example :
       read hidden saved = none := by
   exact ⟨rfl, ⟨2, rfl⟩, fun _ _ => rfl, rfl⟩
 
-end Railscan.Association
+end Sigfactory.Association

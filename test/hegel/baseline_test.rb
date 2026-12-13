@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "railscan/baseline"
+require "sigfactory/baseline"
 require "hegel"
 
 # Whatever the diagnostics, a shelf written from a run hides that run
@@ -18,7 +18,7 @@ class BaselinePropertyTest < Minitest::Test
 
   def diagnostic(tc)
     kind = tc.draw(optional(sampled_from(%w[missing_column wrong_type])))
-    Railscan::Diagnostic.new(
+    Sigfactory::Diagnostic.new(
       path: tc.draw(sampled_from(PATHS)), line: tc.draw(integers(min_value: 1, max_value: 40)),
       column: tc.draw(integers(min_value: 0, max_value: 9)), severity: "error", id: tc.draw(sampled_from(IDS)),
       message: tc.draw(sampled_from(MESSAGES)), model: kind && "Order", kind: kind, name: nil, suggestion: nil
@@ -27,12 +27,12 @@ class BaselinePropertyTest < Minitest::Test
 
   def diagnostics(tc, max_size: 12) = Array.new(tc.draw(integers(min_value: 0, max_value: max_size))) { diagnostic(tc) }
 
-  def keys(diagnostics) = diagnostics.reject(&:kind).map { Railscan::Baseline.key(_1) }.tally
+  def keys(diagnostics) = diagnostics.reject(&:kind).map { Sigfactory::Baseline.key(_1) }.tally
 
   def test_a_shelf_hides_the_run_it_was_written_from
     Hegel.test(**SETTINGS) do |tc|
       found = diagnostics(tc)
-      result = Railscan::Baseline.of(found).apply(found)
+      result = Sigfactory::Baseline.of(found).apply(found)
       assert_equal found.select(&:kind), result.printed
       assert_equal [found.count { !_1.kind }, 0], [result.hidden, result.stale]
     end
@@ -42,7 +42,7 @@ class BaselinePropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       found = diagnostics(tc)
       moves = PATHS.to_h { [_1, tc.draw(integers(min_value: -40, max_value: 40))] }
-      result = Railscan::Baseline.of(found).apply(found.map { _1.with(line: _1.line + moves.fetch(_1.path)) })
+      result = Sigfactory::Baseline.of(found).apply(found.map { _1.with(line: _1.line + moves.fetch(_1.path)) })
       assert_equal [found.count(&:kind), 0], [result.printed.size, result.stale]
     end
   end
@@ -51,7 +51,7 @@ class BaselinePropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       found = diagnostics(tc)
       added = diagnostics(tc, max_size: 6)
-      result = Railscan::Baseline.of(found).apply(tc.draw(permutations(found + added)))
+      result = Sigfactory::Baseline.of(found).apply(tc.draw(permutations(found + added)))
       assert_equal keys(added), keys(result.printed)
       assert_equal (found + added).count(&:kind), result.printed.count(&:kind)
       assert_equal 0, result.stale
@@ -62,7 +62,7 @@ class BaselinePropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       found = diagnostics(tc)
       kept = tc.draw(subsequences(found))
-      result = Railscan::Baseline.of(found).apply(kept)
+      result = Sigfactory::Baseline.of(found).apply(kept)
       assert_equal kept.select(&:kind), result.printed
       assert_equal found.count { !_1.kind } - kept.count { !_1.kind }, result.stale
     end
@@ -70,8 +70,8 @@ class BaselinePropertyTest < Minitest::Test
 
   def test_a_shelf_reads_back_from_its_json
     Hegel.test(**SETTINGS) do |tc|
-      shelf = Railscan::Baseline.of(diagnostics(tc))
-      assert_equal shelf, Railscan::Baseline.parse(shelf.to_json)
+      shelf = Sigfactory::Baseline.of(diagnostics(tc))
+      assert_equal shelf, Sigfactory::Baseline.parse(shelf.to_json)
     end
   end
 end

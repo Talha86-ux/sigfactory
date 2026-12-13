@@ -101,7 +101,7 @@ module PortableTemporal
     owner = "::#{field.fetch(:owner)}"
     reader = field.fetch(:name)
     ruby = <<~RUBY
-      class RailscanTemporalProbe
+      class SigfactoryTemporalProbe
         def epoch(row)
           time = row.#{reader}
           time&.to_i
@@ -111,7 +111,7 @@ module PortableTemporal
       end
     RUBY
     rbs = <<~RBS
-      class ::RailscanTemporalProbe
+      class ::SigfactoryTemporalProbe
         def epoch: (#{owner}) -> ::Integer?
         def wrong_type: (#{owner}) -> ::String?
         def missing_guard: (#{owner}) -> (::Time | ::ActiveSupport::TimeWithZone)

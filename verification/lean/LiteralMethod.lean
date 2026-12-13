@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.LiteralMethod
+namespace Sigfactory.LiteralMethod
 
 inductive Kind where
   | string | integer | float | symbol | nil | yes | no | bool
@@ -53,4 +53,4 @@ theorem changing_keyword_name_breaks_call (result : Kind) :
     invoke 0 0 ⟨["new"], []⟩ result ([] : List Unit) ["old"] = none := by
   constructor <;> rfl
 
-end Railscan.LiteralMethod
+end Sigfactory.LiteralMethod

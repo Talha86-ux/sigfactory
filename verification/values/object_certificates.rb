@@ -8,7 +8,7 @@ rows = JSON.parse(File.read("#{output}/portable.json")).fetch("objects")
 declarations = RBS::Parser.parse_signature(File.read("#{output}/objects.rbs")).last
 kinds = { "::String" => ".string", "::Integer" => ".integer", "bool" => ".bool", "nil" => ".nil",
           "::Float" => ".float", "::Regexp" => ".regexp", "::Symbol" => ".symbol" }
-lean = ["import ObjectTuple", "open Railscan.ObjectTuple"]
+lean = ["import ObjectTuple", "open Sigfactory.ObjectTuple"]
 rows.each do |row|
   declaration = declarations.find { _1.name.to_s == "::#{row.fetch('owner')}" }
   by_name = declaration.members.grep(RBS::AST::Members::MethodDefinition).to_h { [_1.name.to_s, _1] }

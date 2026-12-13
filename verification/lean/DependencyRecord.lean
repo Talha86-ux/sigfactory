@@ -1,9 +1,9 @@
 import DependencyTuple
 
-namespace Railscan.DependencyRecord
+namespace Sigfactory.DependencyRecord
 
-open Railscan.DependencyTuple
-open Railscan.LiteralMethod
+open Sigfactory.DependencyTuple
+open Sigfactory.LiteralMethod
 
 structure Shape where
   arity : Nat
@@ -36,4 +36,4 @@ theorem duplicate_keys_rejected :
     check ⟨0, [("labels", .constant .string), ("labels", .constant .nil)]⟩
           ⟨0, [("labels", .constant .string), ("labels", .constant .nil)]⟩ = false := by decide
 
-end Railscan.DependencyRecord
+end Sigfactory.DependencyRecord

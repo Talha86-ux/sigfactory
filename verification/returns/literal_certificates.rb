@@ -15,7 +15,7 @@ methods = declarations.flat_map do |decl|
 end.to_h
 kinds = { "::String" => ".string", "::Integer" => ".integer", "::Float" => ".float", "::Symbol" => ".symbol",
           "nil" => ".nil", "true" => ".yes", "false" => ".no", "bool" => ".bool" }
-lean = ["import LiteralMethod", "open Railscan.LiteralMethod"]
+lean = ["import LiteralMethod", "open Sigfactory.LiteralMethod"]
 environment.fetch("emitted").each do |row|
   evidence = row.fetch("evidence")
   next if evidence["receiver"] || evidence["branches"] || evidence["tuple"] || evidence["record"] || evidence["indexed"] || evidence.key?("projection")

@@ -2,7 +2,7 @@
 -- This says nothing about exceptions in either method body.
 import Positionals
 
-namespace Railscan.Delegates
+namespace Sigfactory.Delegates
 
 def forward : Shape := ⟨0, 0, true, 0⟩
 
@@ -28,4 +28,4 @@ theorem firstRejected {t : Shape} {n : Nat} (h : witness forward t = some n) :
   have hw : Accepts forward k := (bounds _ _).mpr ⟨Nat.zero_le k, Or.inl rfl⟩
   exact ⟨hw, ok k hk hw⟩
 
-end Railscan.Delegates
+end Sigfactory.Delegates

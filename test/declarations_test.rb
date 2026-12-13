@@ -42,18 +42,18 @@ class DeclarationsTest < Minitest::Test
     Probe.write(dir, "rbs_collection.lock.yaml", "---\npath: \".gem_rbs_collection\"\ngems:\n#{gem}")
   end
 
-  def read(dir, cache: File.join(dir, ".railscan/cache/declarations.json"))
-    libraries = Railscan::Project.open(dir).libraries("sig/railscan/x.rbs")
-    Railscan::Declarations.read(dir, libraries, cache: cache)
+  def read(dir, cache: File.join(dir, ".sigfactory/cache/declarations.json"))
+    libraries = Sigfactory::Project.open(dir).libraries("sig/sigfactory/x.rbs")
+    Sigfactory::Declarations.read(dir, libraries, cache: cache)
   end
 
   # What the loaders' own walk gives, added in the order it gives it: the
   # app's files first, then each library file.
   def walked(dir, libraries)
-    declarations = Railscan::Declarations.new
-    Railscan::Declarations.app_files(dir).each do |path|
+    declarations = Sigfactory::Declarations.new
+    Sigfactory::Declarations.app_files(dir).each do |path|
       buffer = RBS::Buffer.new(name: Pathname(path), content: File.read(File.join(dir, path), encoding: "UTF-8"))
-      directives, decls = Railscan::Declarations.parse(buffer)
+      directives, decls = Sigfactory::Declarations.parse(buffer)
       declarations.add(decls, app: true, directives: !directives.empty?)
     end
     libraries.each { |loader| loader.each_signature { |_s, _p, _b, decls, _d| declarations.add(decls) } }
@@ -64,14 +64,14 @@ class DeclarationsTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
-      libraries = Railscan::Project.open(dir).libraries("sig/railscan/x.rbs")
+      libraries = Sigfactory::Project.open(dir).libraries("sig/sigfactory/x.rbs")
       expected = walked(dir, libraries)
-      cache = File.join(dir, ".railscan/cache/declarations.json")
+      cache = File.join(dir, ".sigfactory/cache/declarations.json")
       # Thousands of classes: a failure names the read, not its contents.
-      assert expected == Railscan::Declarations.read(dir, libraries), "a read without the cache differs"
-      assert expected == Railscan::Declarations.read(dir, libraries, cache: cache), "the read that wrote the cache differs"
+      assert expected == Sigfactory::Declarations.read(dir, libraries), "a read without the cache differs"
+      assert expected == Sigfactory::Declarations.read(dir, libraries, cache: cache), "the read that wrote the cache differs"
       assert File.file?(cache)
-      assert expected == Railscan::Declarations.read(dir, libraries, cache: cache), "the read from the cache differs"
+      assert expected == Sigfactory::Declarations.read(dir, libraries, cache: cache), "the read from the cache differs"
     end
   end
 
@@ -79,7 +79,7 @@ class DeclarationsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")
       read(dir)
-      cache = File.join(dir, ".railscan/cache/declarations.json")
+      cache = File.join(dir, ".sigfactory/cache/declarations.json")
       written = JSON.parse(File.read(cache, encoding: "UTF-8"))
       written["entries"]["LanternLedger"]["members"] << %w[instance planted]
       File.write(cache, JSON.generate(written))
@@ -125,9 +125,9 @@ class DeclarationsTest < Minitest::Test
   def test_a_cache_that_does_not_parse_is_read_again
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")
-      Probe.write(dir, ".railscan/cache/declarations.json", "{")
+      Probe.write(dir, ".sigfactory/cache/declarations.json", "{")
       assert read(dir).member?("LanternLedger", :instance, "total")
-      assert_equal "*\n", File.read(File.join(dir, ".railscan/cache/.gitignore"))
+      assert_equal "*\n", File.read(File.join(dir, ".sigfactory/cache/.gitignore"))
     end
   end
 end
@@ -172,11 +172,11 @@ class DeclarationsClaimsTest < Minitest::Test
   def claims(files, known: ->(_) { false })
     Dir.mktmpdir do |dir|
       files.each { Probe.write(dir, _1, _2) }
-      Railscan::Declarations.read(dir, []).claims(known)
+      Sigfactory::Declarations.read(dir, []).claims(known)
     end
   end
 
-  def at(line, column) = Railscan::FalseSignatures::Place.new(path: "sig/crate.rbs", line: line, column: column)
+  def at(line, column) = Sigfactory::FalseSignatures::Place.new(path: "sig/crate.rbs", line: line, column: column)
 
   def test_each_class_and_module_is_claimed_where_it_is_declared
     assert_equal [["Crate", "class", at(1, 0)], ["Crate::Lid", "class", at(18, 2)], ["Stackable", "module", at(21, 0)],

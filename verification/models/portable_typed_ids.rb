@@ -128,7 +128,7 @@ module PortableTypedIds
     other = report.fetch(:classes).find { _1 != expected }
     return { accepted: 0, rejected: 0 } unless other
     ruby = <<~RUBY
-      class RailscanTypedIdProbe
+      class SigfactoryTypedIdProbe
         def direct = ::#{target}.find_by!(#{key}: ::#{expected}[7])
         def batch = ::#{target}.where(#{key}: [::#{expected}[7]]).pluck(:#{key})
         def invalid = ::#{target}.where(#{key}: ::#{other}[7])
@@ -136,7 +136,7 @@ module PortableTypedIds
       end
     RUBY
     rbs = <<~RBS
-      class RailscanTypedIdProbe
+      class SigfactoryTypedIdProbe
         def direct: () -> ::#{target}
         def batch: () -> ::Array[::#{expected}?]
         def invalid: () -> ::#{target}::_Query

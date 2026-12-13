@@ -1,4 +1,4 @@
-namespace Railscan.Transaction
+namespace Sigfactory.Transaction
 
 inductive Case where
   | committed | falseValue | rolledBack | raised | joinedRollback | savepointRollback
@@ -30,4 +30,4 @@ def checkHandles (allowed : List ClosedResult) (observed : List (ClosedResult ×
 theorem boolean_only_loses_committed_state :
     checkHandles [.trueValue] [(.fullyCommitted, false)] = false := by decide
 
-end Railscan.Transaction
+end Sigfactory.Transaction

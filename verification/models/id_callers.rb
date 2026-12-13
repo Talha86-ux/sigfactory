@@ -2,7 +2,7 @@
 
 # Check nominal key identity, direct payload preservation, conversion
 # boundaries and compatibility with the previously checked query calls.
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 require "tmpdir"
 require "fileutils"
 
@@ -45,7 +45,7 @@ Dir.mktmpdir do |dir|
   File.write("#{dir}/sig/check.rbs", "class KeyCalls\n" + cases.map.with_index { |(sig, _), i| "  def call#{i}: #{sig}\n" }.join + "end\n")
   methods = cases.map.with_index { |(_, body), i| "  def call#{i}(x) = #{body}" }
   File.write("#{dir}/calls.rb", ["class KeyCalls", *methods, "end", *bad].join("\n"))
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }.sort
   expected = (12..14).map { [_1, "Ruby::MethodBodyTypeMismatch"] } +

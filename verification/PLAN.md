@@ -1,6 +1,6 @@
 # Verification plan
 
-Read [the research goals](../docs/goals.md) for the destination and [the repository skill](../.agents/skills/railscan-lean-verification/SKILL.md) for the procedure.
+Read [the research goals](../docs/goals.md) for the destination and [the repository skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) for the procedure.
 
 ## Current decision
 
@@ -10,7 +10,7 @@ Grow the contracts one method at a time, in the shape of [the status code contra
 
 ## CodeTriage
 
-The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp, in 2 minutes, on a copy of the submodule (its lock has checksums) and an archive cache that `dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock` fills. CodeTriage locks Rails 8.1.4.1, the shop's version, so the replays observe its Rails without its own bundle. The shop cannot boot on CodeTriage's gems (they have no sqlite3), so `RAILSCAN_TARGET_GEMFILE=<prepared copy>/Gemfile` gives CodeTriage's bundle only to the replays that load gems and not the shop, such as Nokogiri's. Two changes were needed: its models inherit `ActiveRecord::Base` directly, with no `ApplicationRecord`, and the inventory reads Devise's generator templates (`lib/generators/templates/`) as templates.
+The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp, in 2 minutes, on a copy of the submodule (its lock has checksums) and an archive cache that `dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock` fills. CodeTriage locks Rails 8.1.4.1, the shop's version, so the replays observe its Rails without its own bundle. The shop cannot boot on CodeTriage's gems (they have no sqlite3), so `SIGFACTORY_TARGET_GEMFILE=<prepared copy>/Gemfile` gives CodeTriage's bundle only to the replays that load gems and not the shop, such as Nokogiri's. Two changes were needed: its models inherit `ActiveRecord::Base` directly, with no `ApplicationRecord`, and the inventory reads Devise's generator templates (`lib/generators/templates/`) as templates.
 
 | Step | Errors | Calls with an `untyped` receiver |
 | --- | --- | --- |
@@ -71,14 +71,14 @@ Read and booted on 2026-12-13 from a fresh clone at `45422f2d243e364d9ec69baae28
 - The lock has no `CHECKSUMS` section. `anchor_lock.rb` anchors 118 packages by RubyGems and 14 by git: the 13 Rails gems at `439aad5` and useragent. The inventory reads all 132, with 59523 public candidates, and lists the two jbuilder ERB generator templates apart from parse errors.
 - The controllers pass a status Symbol to `head` or `status:` on 41 lines, 6 of them `:unprocessable_entity`.
 - The same boot rule holds as for Campfire: a copy of the pinned commit, in the test environment, with its own database.
-- Baseline, 2026-12-13, railscan `717764f` and scarp 0.1.0, on the 117 files under `app` and `lib`. `scarp stats --format=csv` counts the calls per file:
+- Baseline, 2026-12-13, sigfactory `717764f` and scarp 0.1.0, on the 117 files under `app` and `lib`. `scarp stats --format=csv` counts the calls per file:
 
   | Signatures | Typed calls | Untyped calls | All calls |
   | --- | --- | --- | --- |
   | none (no collection, no `sig/`) | 301 | 1646 | 3308 |
-  | `railscan init` (collection and `sig/railscan/`, 20 models) | 2360 | 888 | 3322 |
+  | `sigfactory init` (collection and `sig/sigfactory/`, 20 models) | 2360 | 888 | 3322 |
 
-  `railscan check --no-baseline` reports 34 diagnostics. The two runs count 14 calls apart in all; the cause is not read yet.
+  `sigfactory check --no-baseline` reports 34 diagnostics. The two runs count 14 calls apart in all; the cause is not read yet.
 
 - The static portable check passes on Writebook, 2026-12-13: `bash verification/application/portable_check.sh <copy> <cache> <run>/writebook-portable`, on a copy of the submodule with the anchored lock, in about 25 minutes. It reads 202 files under `app`, `lib` and `test` with the generated dependency RBS and no collection. From the schema and the models alone it types 9 models, 37 columns and 4 associations. It leaves 31 models unresolved: 20 for unsupported storage, 4 for explicit model definitions, 4 for unsupported options and 3 with no unique model.
 
@@ -90,9 +90,9 @@ Read and booted on 2026-12-13 from a fresh clone at `45422f2d243e364d9ec69baae28
 
   The counts are distinct diagnostics. None of the shop's call contracts (routes, cookies, redirects, controller responses, model queries) accepts a Writebook call yet: each observation of the locked sources stops as unresolved, for example on a different loaded Active Record or a missing local identifier codec. The probes check 41 readers, 13 writes and 9 flow bindings, and every one of the 584 test bodies.
 
-  With scarp (`Railscan::Project.open`) the same run takes 2 minutes instead of 25, with the same counts but for three places. Steep stopped with an internal error on 5 places in three helpers and reports them as `Railscan::NotChecked`; scarp checks them and reports nothing there. scarp numbers one type variable differently (`T(5)` for `T(14)`). The third place, the writer of `@id_counts[base_id] += 1` in `lib/markdown_renderer.rb:30`, was railscan's reading of scarp's document, and now sits at column 18 with either checker.
+  With scarp (`Sigfactory::Project.open`) the same run takes 2 minutes instead of 25, with the same counts but for three places. Steep stopped with an internal error on 5 places in three helpers and reports them as `Sigfactory::NotChecked`; scarp checks them and reports nothing there. scarp numbers one type variable differently (`T(5)` for `T(14)`). The third place, the writer of `@id_counts[base_id] += 1` in `lib/markdown_renderer.rb:30`, was sigfactory's reading of scarp's document, and now sits at column 18 with either checker.
 
-The shop's call contracts now reach Writebook. Rails 8.2 writes 17 of the source lines the contracts point at differently, with the same behavior (for example `spawn._where!(args.shift, args)` for `spawn.where!(*args)`, and a third argument to `permitted_scalar_filter`); each such marker now names both lines. The replays boot the shop with Writebook's gems (`RAILSCAN_REPLAY_GEMFILE=<prepared copy>/Gemfile`), so they observe Rails 8.2 and not the shop's 8.1. Run on 2026-12-13 with scarp, in 2.5 minutes, every Lean certificate checks:
+The shop's call contracts now reach Writebook. Rails 8.2 writes 17 of the source lines the contracts point at differently, with the same behavior (for example `spawn._where!(args.shift, args)` for `spawn.where!(*args)`, and a third argument to `permitted_scalar_filter`); each such marker now names both lines. The replays boot the shop with Writebook's gems (`SIGFACTORY_REPLAY_GEMFILE=<prepared copy>/Gemfile`), so they observe Rails 8.2 and not the shop's 8.1. Run on 2026-12-13 with scarp, in 2.5 minutes, every Lean certificate checks:
 
 | Step | Errors | Calls with an `untyped` receiver |
 | --- | --- | --- |

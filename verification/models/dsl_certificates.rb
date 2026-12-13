@@ -60,7 +60,7 @@ module DSLProof
     spell = lambda { |rows| rows.map { "(#{_1.join(', ')})" }.join(", ") }
     proof = <<~LEAN
       import Commands
-      open Railscan.Commands
+      open Sigfactory.Commands
       def observed : List Pattern := [#{spell.call(source)}]
       def emitted : List Pattern := [#{spell.call(generated)}]
       theorem samePatterns : ∀ p, p ∈ observed ↔ p ∈ emitted :=

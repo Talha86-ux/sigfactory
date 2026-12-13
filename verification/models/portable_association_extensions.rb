@@ -91,7 +91,7 @@ module PortableAssociationExtensions
     owner, association, target = row.values_at(:owner, :association, :target)
     method, type = row.fetch(:methods).first.values_at(:name, :type)
     ruby = <<~RUBY
-      class RailscanAssociationExtensionProbe
+      class SigfactoryAssociationExtensionProbe
         def direct(owner) = owner.#{association}.#{method}
         def filtered(owner) = owner.#{association}.where(id: 1).#{method}
         def chained(owner) = owner.#{association}.where.not(id: 1).order(:id).limit(1).#{method}
@@ -100,7 +100,7 @@ module PortableAssociationExtensions
       end
     RUBY
     rbs = <<~RBS
-      class RailscanAssociationExtensionProbe
+      class SigfactoryAssociationExtensionProbe
         def direct: (::#{owner}) -> #{type}
         def filtered: (::#{owner}) -> #{type}
         def chained: (::#{owner}) -> #{type}

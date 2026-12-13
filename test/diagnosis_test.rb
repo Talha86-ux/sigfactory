@@ -5,16 +5,16 @@ require "test_helper"
 # Diagnosis reads a refused call and the facts, and rewrites Steep's words
 # only when the facts explain the refusal.
 class DiagnosisTest < Minitest::Test
-  STEEP = Railscan::Diagnostic.new(
+  STEEP = Sigfactory::Diagnostic.new(
     path: "app/x.rb", line: 3, column: 4, severity: "error", id: "Ruby::UnresolvedOverloading",
     message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil
   )
 
-  def keyword(name, type = "::String") = Railscan::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])
-  def symbol(name) = Railscan::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10])
+  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])
+  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10])
 
   def rewrite(method, receiver, *arguments)
-    Railscan::Diagnosis.rewrite(STEEP, Railscan::Call.new(method: method, receiver: receiver, arguments: arguments), Shop.facts)
+    Sigfactory::Diagnosis.rewrite(STEEP, Sigfactory::Call.new(method: method, receiver: receiver, arguments: arguments), Shop.facts)
   end
 
   def test_the_class_a_relation_a_proxy_and_a_record_all_name_the_model

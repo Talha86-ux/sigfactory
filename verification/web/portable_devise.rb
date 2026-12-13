@@ -252,7 +252,7 @@ module PortableDevise
     decls = RBS::Parser.parse_signature(extension).last
     base = decls.find { _1.is_a?(RBS::AST::Declarations::Class) && _1.name.to_s == "::ActionController::Base" }
     defined = base.members.grep(RBS::AST::Members::MethodDefinition).to_h { [_1.name.to_s, _1] }
-    lines = ["import Devise", "open Railscan.Devise"]
+    lines = ["import Devise", "open Sigfactory.Devise"]
     mapping_names.each do |name|
       %W[current_#{name} #{name}_signed_in? authenticate_#{name}! #{name}_session].each do |method|
         type = defined.fetch(method).overloads.first.method_type.type.return_type.to_s

@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Redirect
+namespace Sigfactory.Redirect
 
 structure Response where
   status : Nat
@@ -50,4 +50,4 @@ theorem flash_keys_never_reach_response (flashTypes keys : List String) (key : S
   simp [responseKeys] at member
   exact ⟨by simpa using member.2.1, member.2.2⟩
 
-end Railscan.Redirect
+end Sigfactory.Redirect

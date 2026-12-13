@@ -15,19 +15,19 @@ permissions:
 jobs:
   # The fixture tests boot test/fixture/shop with its own bundle and type
   # check it against its RBS collection, so both are installed first, and
-  # RAILSCAN_FIXTURE=required fails a test that would skip without them.
+  # SIGFACTORY_FIXTURE=required fails a test that would skip without them.
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         ruby: [ "3.3", "3.4", "4.0" ]
-        # railscan checks with scarp where its gem is installed, as it is
+        # sigfactory checks with scarp where its gem is installed, as it is
         # in this bundle, and with Steep anywhere else.
         checker: [ scarp, steep ]
     env:
-      RAILSCAN_CHECKER: ${{ matrix.checker }}
+      SIGFACTORY_CHECKER: ${{ matrix.checker }}
       BUNDLE_WITHOUT: ${{ matrix.ruby == '3.3' && 'hegel' || '' }}
-      RAILSCAN_FIXTURE: required
+      SIGFACTORY_FIXTURE: required
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +41,7 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      # rbs comes from railscan's own bundle; the fixture's bundle has none.
+      # rbs comes from sigfactory's own bundle; the fixture's bundle has none.
       - name: Install the fixture's RBS collection
         working-directory: test/fixture/shop
         run: bundle exec rbs collection install --frozen
@@ -69,7 +69,7 @@ jobs:
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: git add --intent-to-add sig && git diff --exit-code sig
       - name: Validate the signatures without development stubs
-        run: bundle exec rbs -r railscan validate
+        run: bundle exec rbs -r sigfactory validate
       - name: Check the types
         run: bundle exec steep check --severity-level=hint
       # A file Steep cannot type check at all gets no diagnostic, so `steep

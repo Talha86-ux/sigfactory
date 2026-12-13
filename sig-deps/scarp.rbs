@@ -1,5 +1,5 @@
 # The parts of the scarp gem that lib/ calls. The gem is no dependency of
-# railscan, so its own signatures are not always there.
+# sigfactory, so its own signatures are not always there.
 module Scarp
   class Error < StandardError
   end

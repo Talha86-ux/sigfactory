@@ -6,7 +6,7 @@ require "json"
 
 module ReceiverCertificates
   def self.render(inventory, bindings)
-    lines = ["import Receivers", "open Railscan.Receivers"]
+    lines = ["import Receivers", "open Sigfactory.Receivers"]
     owners = inventory.keys.each_with_index.to_h
     bindings.each_value do |group|
       group.each_value do |binding|

@@ -86,8 +86,8 @@ module PortableStringBuilders
     return { accepted: 0, rejected: 0 } unless model
     owner = "::#{model.fetch(:name)}"
     name = model.fetch(:string_builders).first.fetch(:name)
-    ruby = "class RailscanStringBuilderProbe\n  def valid = #{owner}.#{name}\n  def invalid = #{owner}.#{name}\nend\n"
-    rbs = "class ::RailscanStringBuilderProbe\n  def valid: () -> ::String\n  def invalid: () -> ::Integer\nend\n"
+    ruby = "class SigfactoryStringBuilderProbe\n  def valid = #{owner}.#{name}\n  def invalid = #{owner}.#{name}\nend\n"
+    rbs = "class ::SigfactoryStringBuilderProbe\n  def valid: () -> ::String\n  def invalid: () -> ::Integer\nend\n"
     errors = Portable.measure({ "app/string_builder_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
     raise "Unexpected string builder diagnostics #{errors}" unless errors.map { _1.values_at(:line, :id) } == [[3, "Ruby::MethodBodyTypeMismatch"]]
     { accepted: 1, rejected: 1 }

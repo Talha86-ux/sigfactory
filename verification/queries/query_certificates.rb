@@ -9,7 +9,7 @@ module QueryCertificates
   def self.render(text, rows)
     cases = rows.select { _1["samples"] }.to_h { |row| [[row.fetch("via"), row.fetch("key").last], row] }
     ids = {}
-    lines = ["import QueryBody", "open Railscan.QueryBody"]
+    lines = ["import QueryBody", "open Sigfactory.QueryBody"]
     RBS::Parser.parse_signature(text).last.each do |decl|
       via, kind = { "::Order" => ["all", :singleton], "::Customer::_OrderQueries" => ["scope", :instance] }.fetch(decl.name.to_s)
       decl.members.each do |member|

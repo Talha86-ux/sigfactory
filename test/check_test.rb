@@ -506,10 +506,10 @@ class CheckTest < Minitest::Test
   def test_code_steep_did_not_check_is_an_error_that_never_goes_on_the_shelf
     stopped = Probe.check("class Probe\n  define_method(:run) { super() }\nend\n", rbs: "class Probe\nend\n")
     assert_equal [{
-      path: "app/probe.rb", line: 2, column: 24, severity: "error", id: "Railscan::NotChecked",
+      path: "app/probe.rb", line: 2, column: 24, severity: "error", id: "Sigfactory::NotChecked",
       message: "Steep stopped on this code, so it is not checked: UnexpectedError: (RuntimeError)", kind: "not_checked"
     }], stopped.map(&:to_h)
-    assert_equal [], Railscan::Baseline.of(stopped).entries
+    assert_equal [], Sigfactory::Baseline.of(stopped).entries
 
     annotated = "class Probe\n  def run\n    # @type var x: Strin[\n    x = 1\n  end\nend\n"
     assert_equal ["app/probe.rb:1:0: [error] Steep stopped on this file, so none of it is checked"],

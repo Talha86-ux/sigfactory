@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Which query calls railscan could not check, and what can be said for
+# Which query calls sigfactory could not check, and what can be said for
 # sure about why, on plain Steep with the stand-in for the Rails
 # signatures.
 class UncheckedTest < Minitest::Test
@@ -181,7 +181,7 @@ class UncheckedTest < Minitest::Test
   # for each attribute and association, and what its superclasses and the
   # modules they include define.
   def test_a_model_answers_what_its_facts_give_it
-    answering = ->(*names) { Railscan::Unchecked.answering(names, Shop.facts) }
+    answering = ->(*names) { Sigfactory::Unchecked.answering(names, Shop.facts) }
     assert_equal %w[Customer], answering.("email", "orders")
     assert_equal %w[Coupon Customer GiftCoupon], answering.("orders")
     assert_equal %w[Coupon Customer GiftCoupon], answering.("label")
@@ -196,17 +196,17 @@ class UncheckedTest < Minitest::Test
   # does not answer says the variable is a class or a relation.
   def test_a_list_of_models_is_left_out_when_it_says_nothing
     query = ->(calls) do
-      origin = Railscan::Origin.new(kind: "parameter", name: "record", owner: "::Probe#run", declared: [], calls: calls)
-      Railscan::Query.new(path: "app/probe.rb", line: 1, column: 0, method: "where", receiver: "untyped", text: "record.comments", origin: origin)
+      origin = Sigfactory::Origin.new(kind: "parameter", name: "record", owner: "::Probe#run", declared: [], calls: calls)
+      Sigfactory::Query.new(path: "app/probe.rb", line: 1, column: 0, method: "where", receiver: "untyped", text: "record.comments", origin: origin)
     end
-    wide = Railscan::Unchecked.entry(query.(["id"]), Shop.facts)
+    wide = Sigfactory::Unchecked.entry(query.(["id"]), Shop.facts)
     assert_equal [["id"], nil], [wide.calls, wide.models]
-    relation = Railscan::Unchecked.entry(query.(%w[comments order]), Shop.facts)
+    relation = Sigfactory::Unchecked.entry(query.(%w[comments order]), Shop.facts)
     assert_equal [%w[comments order], nil], [relation.calls, relation.models]
-    assert_equal %w[Customer], Railscan::Unchecked.entry(query.(%w[comments]), Shop.facts).models
+    assert_equal %w[Customer], Sigfactory::Unchecked.entry(query.(%w[comments]), Shop.facts).models
   end
 
   def test_names_are_listed_as_a_sentence_lists_them
-    assert_equal ["a", "a and b", "a, b, and c"], [%w[a], %w[a b], %w[a b c]].map { Railscan::Unchecked.listed(_1) }
+    assert_equal ["a", "a and b", "a, b, and c"], [%w[a], %w[a b], %w[a b c]].map { Sigfactory::Unchecked.listed(_1) }
   end
 end

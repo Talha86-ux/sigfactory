@@ -10,19 +10,19 @@ if [[ -n ${4:-} ]]; then
   dependency_bundle=$(cd "$4" && pwd)
 fi
 # The replays boot the shop. By default they load the shop's own gems; with
-# RAILSCAN_REPLAY_GEMFILE they load the gems of that Gemfile instead, such as a
+# SIGFACTORY_REPLAY_GEMFILE they load the gems of that Gemfile instead, such as a
 # prepared copy of the target, so they observe the target's locked versions.
 replay_gemfile=
-if [[ -n ${RAILSCAN_REPLAY_GEMFILE:-} ]]; then
-  replay_gemfile=$(cd "$(dirname "$RAILSCAN_REPLAY_GEMFILE")" && pwd)/$(basename "$RAILSCAN_REPLAY_GEMFILE")
+if [[ -n ${SIGFACTORY_REPLAY_GEMFILE:-} ]]; then
+  replay_gemfile=$(cd "$(dirname "$SIGFACTORY_REPLAY_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_REPLAY_GEMFILE")
 fi
 # The replays that load gems and not the shop, such as Nokogiri's, need only
-# the target's bundle: RAILSCAN_TARGET_GEMFILE names it where the shop cannot
+# the target's bundle: SIGFACTORY_TARGET_GEMFILE names it where the shop cannot
 # boot on the target's gems (CodeTriage has no sqlite3), and falls back to
-# RAILSCAN_REPLAY_GEMFILE.
+# SIGFACTORY_REPLAY_GEMFILE.
 target_gemfile=$replay_gemfile
-if [[ -n ${RAILSCAN_TARGET_GEMFILE:-} ]]; then
-  target_gemfile=$(cd "$(dirname "$RAILSCAN_TARGET_GEMFILE")" && pwd)/$(basename "$RAILSCAN_TARGET_GEMFILE")
+if [[ -n ${SIGFACTORY_TARGET_GEMFILE:-} ]]; then
+  target_gemfile=$(cd "$(dirname "$SIGFACTORY_TARGET_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_TARGET_GEMFILE")
 fi
 target_bundle() {
   replay_bundle
@@ -46,7 +46,7 @@ bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$out
   # environment: its draw block needs the app's gems and models.
   if [[ -z $replay_gemfile && -n $target_gemfile ]]; then
     target_bundle
-    export RAILSCAN_ROUTE_APP=${target_gemfile%/*}
+    export SIGFACTORY_ROUTE_APP=${target_gemfile%/*}
   else
     replay_bundle
   fi

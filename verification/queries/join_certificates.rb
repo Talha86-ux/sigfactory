@@ -13,7 +13,7 @@ module JoinCertificates
 
   def self.render(text, trace)
     decls = RBS::Parser.parse_signature(text).last.to_h { [_1.name.to_s, _1.members] }
-    lines = ["import Joins", "open Railscan.Joins"]
+    lines = ["import Joins", "open Sigfactory.Joins"]
     methods = %w[joins left_joins left_outer_joins]
     rows = trace.fetch("rows")
     raise unless rows.map { _1.values_at("method", "association") }.tally == methods.product(%w[customer coupon]).tally

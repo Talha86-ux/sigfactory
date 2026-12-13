@@ -4,7 +4,7 @@
 require "json"
 require "fileutils"
 require "tmpdir"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 root = ARGV.fetch(0)
 rows = JSON.parse(File.read("#{root}/query_replay.json")).fetch("rows")
@@ -42,7 +42,7 @@ Dir.mktmpdir do |dir|
     end
   RBS
   File.write("#{dir}/calls.rb", ["class Probe", "def run(customer)", *calls, "end", "end"].join("\n"))
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }.sort
   raise (errors - failures.to_a).take(8).inspect unless errors == failures.to_a

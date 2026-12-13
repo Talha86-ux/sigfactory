@@ -75,7 +75,7 @@ module PortableSingularAssociations
     return { accepted: 0, rejected: 0 } unless row
     owner, target, reader = row.values_at(:owner, :target, :name)
     ruby = <<~RUBY
-      class RailscanSingularAssociationProbe
+      class SigfactorySingularAssociationProbe
         def read(record) = record.#{reader}
         def present(record)
           value = record.#{reader}
@@ -86,7 +86,7 @@ module PortableSingularAssociations
       end
     RUBY
     rbs = <<~RBS
-      class RailscanSingularAssociationProbe
+      class SigfactorySingularAssociationProbe
         def read: (::#{owner}) -> ::#{target}?
         def present: (::#{owner}) -> top
         def required: (::#{owner}) -> ::#{target}

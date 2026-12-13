@@ -97,7 +97,7 @@ module DependencyEntrypoints
     suppressed = report.fetch(:withheld).values.sum
     proof = [
       "import DependencyCoverage",
-      "open Railscan.DependencyCoverage",
+      "open Sigfactory.DependencyCoverage",
       "theorem entrypoint_outcomes_accounted_for : #{candidates} + #{suppressed} = #{report.fetch(:unmatched)} := by decide"
     ]
     if (stored = report[:storage])

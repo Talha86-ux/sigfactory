@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Numeric
+namespace Sigfactory.Numeric
 
 inductive Token where
   | alias | decimal | overflow | invalid
@@ -32,9 +32,9 @@ def label : Magnitude → String
   | .finite => "finite"
   | .infinite => "infinite"
 
-end Railscan.Numeric
+end Sigfactory.Numeric
 
-open Railscan.Numeric
+open Sigfactory.Numeric
 
 def main : IO Unit := do
   for (name, token) in [

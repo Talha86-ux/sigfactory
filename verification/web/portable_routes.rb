@@ -61,7 +61,7 @@ module PortableRoutes
   def self.probe(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:helpers]
     parent = report.fetch(:roots).first
-    ruby = ["class RailscanRouteProbe < ::#{parent}"]
+    ruby = ["class SigfactoryRouteProbe < ::#{parent}"]
     rbs = [ruby.first]
     expected = []
     accepted = 0
@@ -97,7 +97,7 @@ module PortableRoutes
     end
     ruby << "end"
     rbs << "end"
-    diagnostics = Portable.measure({ "app/railscan_route_probe.rb" => ruby.join("\n") }, signature + rbs.join("\n"))[:diagnostics]
+    diagnostics = Portable.measure({ "app/sigfactory_route_probe.rb" => ruby.join("\n") }, signature + rbs.join("\n"))[:diagnostics]
     actual = diagnostics.map { _1.values_at(:line, :id) }.sort
     raise "Unexpected route probe diagnostics #{actual}" unless actual == expected
     { accepted:, rejected: expected.size }

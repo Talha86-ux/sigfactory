@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# exe/railscan in a copy of the shop whose committed facts are fresh, so no
+# exe/sigfactory in a copy of the shop whose committed facts are fresh, so no
 # command here boots the app.
 class CLITest < Minitest::Test
   def in_copy
@@ -12,24 +12,24 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_when_a_model_changed_since_the_facts
     in_copy do |dir|
       File.write(File.join(dir, "app/models/order.rb"), "# a change\n", mode: "a")
-      assert_equal [2, "", "railscan: app/models/order.rb changed since .railscan/facts.json was written; run railscan rbs\n"],
-                   Shop.railscan(dir, "check", "--frozen")
+      assert_equal [2, "", "sigfactory: app/models/order.rb changed since .sigfactory/facts.json was written; run sigfactory rbs\n"],
+                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
   def test_check_frozen_fails_when_a_signature_was_edited_by_hand
     in_copy do |dir|
-      File.write(File.join(dir, "sig/railscan/order.rbs"), "\n", mode: "a")
-      assert_equal [2, "", "railscan: sig/railscan/order.rbs does not match .railscan/facts.json; run railscan rbs\n"],
-                   Shop.railscan(dir, "check", "--frozen")
+      File.write(File.join(dir, "sig/sigfactory/order.rbs"), "\n", mode: "a")
+      assert_equal [2, "", "sigfactory: sig/sigfactory/order.rbs does not match .sigfactory/facts.json; run sigfactory rbs\n"],
+                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
   def test_check_frozen_fails_when_one_of_the_apps_signature_files_changed
     in_copy do |dir|
       File.write(File.join(dir, "sig/order.rbs"), "\n", mode: "a")
-      assert_equal [2, "", "railscan: sig/order.rbs changed since .railscan/facts.json was written; run railscan rbs\n"],
-                   Shop.railscan(dir, "check", "--frozen")
+      assert_equal [2, "", "sigfactory: sig/order.rbs changed since .sigfactory/facts.json was written; run sigfactory rbs\n"],
+                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
@@ -38,8 +38,8 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_when_a_signature_names_what_the_facts_do_not_answer
     in_copy do |dir|
       File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () -> String\n  def total: () -> Integer\nend\n")
-      assert_equal [2, "", "railscan: sig/order.rbs:3 names Order#total, which .railscan/facts.json does not answer; run railscan rbs\n"],
-                   Shop.railscan(dir, "check", "--frozen")
+      assert_equal [2, "", "sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs\n"],
+                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
@@ -54,111 +54,111 @@ class CLITest < Minitest::Test
       denied = "sig/checkout.rbs:4:2: [error] The signature declares Checkout#initialize public, but the app's Checkout#initialize is private\n"
       File.write(signature, public_initialize.sub("-> Order\n", "-> Nope\n"))
       assert_equal [1, "#{denied}sig/checkout.rbs:5:60: [error] Cannot find type `Nope`\n", "2 diagnostics\n"],
-                   Shop.railscan(dir, "check", "--no-baseline", "sig/checkout.rbs")
+                   Shop.sigfactory(dir, "check", "--no-baseline", "sig/checkout.rbs")
       File.write(signature, public_initialize.sub("  @customer: Customer\n", "  def largest: () -> Nope\n").sub("  def largest: () -> Money?\n", ""))
       assert_equal [1, "sig/checkout.rbs:2:21: [error] Cannot find type `Nope`\n#{denied}", "2 diagnostics\n"],
-                   Shop.railscan(dir, "check", "--no-baseline", "sig/checkout.rbs")
+                   Shop.sigfactory(dir, "check", "--no-baseline", "sig/checkout.rbs")
     end
   end
 
   # What a signature file that does not parse declares cannot be known, so
-  # railscan writes nothing rather than declare a member twice.
+  # sigfactory writes nothing rather than declare a member twice.
   def test_rbs_stops_on_an_app_signature_file_that_does_not_parse
     in_copy do |dir|
       File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () ->\nend\n")
-      FileUtils.rm(File.join(dir, "sig/railscan/order.rbs"))
-      status, out, err = Shop.railscan(dir, "rbs")
+      FileUtils.rm(File.join(dir, "sig/sigfactory/order.rbs"))
+      status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal [1, ""], [status, out]
-      assert_match(%r{\Arailscan: sig/order\.rbs does not parse: sig/order\.rbs:3:0\.\.\.3:3: Syntax error: }, err)
-      refute File.exist?(File.join(dir, "sig/railscan/order.rbs"))
+      assert_match(%r{\Asigfactory: sig/order\.rbs does not parse: sig/order\.rbs:3:0\.\.\.3:3: Syntax error: }, err)
+      refute File.exist?(File.join(dir, "sig/sigfactory/order.rbs"))
     end
   end
 
   def test_check_frozen_fails_without_facts
     in_copy do |dir|
-      FileUtils.rm(File.join(dir, ".railscan/facts.json"))
-      assert_equal [2, "", "railscan: .railscan/facts.json is missing; run railscan rbs\n"], Shop.railscan(dir, "check", "--frozen")
+      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json is missing; run sigfactory rbs\n"], Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
-      File.write(File.join(dir, ".railscan/facts.json"), %({"railscan": 0}))
-      assert_equal [2, "", "railscan: .railscan/facts.json cannot be read (facts.railscan: format 0, but this railscan reads format 17); run railscan rbs\n"],
-                   Shop.railscan(dir, "check", "--frozen")
+      File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 17); run sigfactory rbs\n"],
+                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
   def test_rbs_writes_only_what_is_missing
     in_copy do |dir|
-      assert_equal [0, "", ""], Shop.railscan(dir, "rbs")
-      FileUtils.rm(File.join(dir, "sig/railscan/gift_coupon.rbs"))
-      File.write(File.join(dir, "sig/railscan/refund.rbs"), "")
-      assert_equal [0, "wrote sig/railscan/gift_coupon.rbs\nremoved sig/railscan/refund.rbs\n", ""], Shop.railscan(dir, "rbs")
-      assert_equal [0, "", ""], Shop.railscan(dir, "rbs")
+      assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
+      FileUtils.rm(File.join(dir, "sig/sigfactory/gift_coupon.rbs"))
+      File.write(File.join(dir, "sig/sigfactory/refund.rbs"), "")
+      assert_equal [0, "wrote sig/sigfactory/gift_coupon.rbs\nremoved sig/sigfactory/refund.rbs\n", ""], Shop.sigfactory(dir, "rbs")
+      assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
     end
   end
 
   # The cache names library files by their place on this machine, so it
-  # stays out of the app's history even though .railscan/ is committed.
+  # stays out of the app's history even though .sigfactory/ is committed.
   def test_rbs_keeps_its_library_cache_out_of_the_apps_history
     in_copy do |dir|
       system("git", "init", "--quiet", dir, exception: true)
-      assert_equal [0, "", ""], Shop.railscan(dir, "rbs")
-      assert File.file?(File.join(dir, ".railscan/cache/declarations.json"))
+      assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
+      assert File.file?(File.join(dir, ".sigfactory/cache/declarations.json"))
       listed, = Open3.capture2("git", "status", "--porcelain", "--untracked-files=all", chdir: dir)
-      assert_includes listed, ".railscan/facts.json"
-      refute_includes listed, ".railscan/cache/"
+      assert_includes listed, ".sigfactory/facts.json"
+      refute_includes listed, ".sigfactory/cache/"
     end
   end
 
   def test_untyped_lists_each_entry_with_its_fix
     in_copy do |dir|
-      status, out, err = Shop.railscan(dir, "untyped")
+      status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
       assert_equal <<~TEXT, out
-        AbstractController::Base library methods: the library defines 3 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        AbstractController::Base library methods: the library defines 3 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActionCable::Channel::Base library methods: the library defines 6 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        ActionCable::Channel::Base library methods: the library defines 6 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActionCable::Connection::Base library methods: the library defines 6 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        ActionCable::Connection::Base library methods: the library defines 6 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActionMailer::Base library methods: the library defines 87 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        ActionMailer::Base library methods: the library defines 87 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActionMailer::Base::HelperMethods methods: the signatures the app reads do not declare ActionMailer::Base::HelperMethods, so railscan writes its methods untyped, as the booted app reports them (it comes from actionpack)
+        ActionMailer::Base::HelperMethods methods: the signatures the app reads do not declare ActionMailer::Base::HelperMethods, so sigfactory writes its methods untyped, as the booted app reports them (it comes from actionpack)
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so railscan writes its methods untyped, as the booted app reports them
+        ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        ActionMailer::TrackedDelivery::ClassMethods methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery::ClassMethods, so railscan writes its methods untyped, as the booted app reports them
+        ActionMailer::TrackedDelivery::ClassMethods methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery::ClassMethods, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActiveModel::Errors method count_text: the app defines it on a library class, and railscan writes what the app defines untyped
-        ActiveRecord::Base library methods: the library defines 34 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        ActiveModel::Errors method count_text: the app defines it on a library class, and sigfactory writes what the app defines untyped
+        ActiveRecord::Base library methods: the library defines 34 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActiveSupport::CurrentAttributes library methods: the library defines 9 methods on the class that its signature does not declare, so railscan writes them untyped, as the booted app reports them
+        ActiveSupport::CurrentAttributes library methods: the library defines 9 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         Comment association commentable: a polymorphic association can hold a record of any model
-        Comment delegate_missing_to commentable: the target is not an association to one model, so railscan cannot know the methods the model hands it, and a call to one is an error
+        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Coupon attribute code: UpcaseString is a type railscan does not know
-          fix: add to config/railscan.rb: Railscan.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
+        Coupon attribute code: UpcaseString is a type sigfactory does not know
+          fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
         Customer attribute preferences: a JSON column has no declared shape
-          fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/railscan.rb
+          fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
         Customer store accessor theme: the store settings declares no type for its keys
-        GiftCoupon attribute code: UpcaseString is a type railscan does not know
-          fix: add to config/railscan.rb: Railscan.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so railscan writes each untyped
-        Report table reports: it does not exist in the database railscan read, so the class answers the query methods untyped and a record answers no column
-          fix: create the table with a migration; railscan reads the app again when db/schema.rb changes
-        Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so railscan writes its methods untyped, as the booted app reports them
+        GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
+          fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
+        Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
+        Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
+          fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
+        Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        Tracking::LinkHelper methods: the signatures the app reads do not declare Tracking::LinkHelper, so railscan writes its methods untyped, as the booted app reports them
+        Tracking::LinkHelper methods: the signatures the app reads do not declare Tracking::LinkHelper, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        Tracking::Lookup methods: the signatures the app reads do not declare Tracking::Lookup, so railscan writes its methods untyped, as the booted app reports them
+        Tracking::Lookup methods: the signatures the app reads do not declare Tracking::Lookup, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        Tracking::Page methods: the signatures the app reads do not declare Tracking::Page, so railscan writes its methods untyped, as the booted app reports them
+        Tracking::Page methods: the signatures the app reads do not declare Tracking::Page, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
       TEXT
     end
@@ -166,7 +166,7 @@ class CLITest < Minitest::Test
 
   def test_untyped_json_prints_one_object_per_entry
     in_copy do |dir|
-      _, out, = Shop.railscan(dir, "untyped", "--json")
+      _, out, = Shop.sigfactory(dir, "untyped", "--json")
       assert_equal({ "owner" => "Comment", "subject" => "association commentable",
                      "reason" => "a polymorphic association can hold a record of any model", "fix" => nil },
                    JSON.parse(out.lines.fetch(11)))
@@ -177,24 +177,24 @@ class CLITest < Minitest::Test
   def test_check_needs_a_steepfile
     in_copy do |dir|
       FileUtils.rm(File.join(dir, "Steepfile"))
-      status, out, err = Shop.railscan(dir, "check")
+      status, out, err = Shop.sigfactory(dir, "check")
       assert_equal [2, ""], [status, out]
-      assert_equal "railscan: there is no Steepfile in #{File.realpath(dir)}\n", err.sub(dir, File.realpath(dir))
+      assert_equal "sigfactory: there is no Steepfile in #{File.realpath(dir)}\n", err.sub(dir, File.realpath(dir))
     end
   end
 
   def test_an_unknown_command_or_option_prints_the_usage
     in_copy do |dir|
-      status, out, err = Shop.railscan(dir, "facts", "--frozen")
+      status, out, err = Shop.sigfactory(dir, "facts", "--frozen")
       assert_equal [2, ""], [status, out]
-      assert_equal "railscan: invalid option: --frozen\n#{Railscan::CLI::USAGE}", err
-      assert_equal [2, "", Railscan::CLI::USAGE], Shop.railscan(dir, "lint")
-      assert_equal [2, "", Railscan::CLI::USAGE], Shop.exe(dir)
+      assert_equal "sigfactory: invalid option: --frozen\n#{Sigfactory::CLI::USAGE}", err
+      assert_equal [2, "", Sigfactory::CLI::USAGE], Shop.sigfactory(dir, "lint")
+      assert_equal [2, "", Sigfactory::CLI::USAGE], Shop.exe(dir)
     end
   end
 
   def test_the_checker_is_the_one_the_environment_names
-    named = { "scarp" => Railscan::ScarpProject, "steep" => Railscan::Project }[ENV[Railscan::ScarpProject::CHECKER]] or skip("no checker is named")
-    assert_instance_of named, Railscan::Project.open(Shop::DIR)
+    named = { "scarp" => Sigfactory::ScarpProject, "steep" => Sigfactory::Project }[ENV[Sigfactory::ScarpProject::CHECKER]] or skip("no checker is named")
+    assert_instance_of named, Sigfactory::Project.open(Shop::DIR)
   end
 end

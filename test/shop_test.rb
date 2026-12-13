@@ -2,9 +2,9 @@
 
 require "test_helper"
 
-# The booted shop through exe/railscan, type checked against the real Rails
+# The booted shop through exe/sigfactory, type checked against the real Rails
 # signatures of its collection. These skip until the fixture's bundle and
-# collection are installed; RAILSCAN_FIXTURE=required turns the skip into a
+# collection are installed; SIGFACTORY_FIXTURE=required turns the skip into a
 # failure.
 class ShopTest < Minitest::Test
   PLANTED = <<~RUBY
@@ -46,26 +46,26 @@ class ShopTest < Minitest::Test
   def test_the_booted_shop_gives_the_committed_facts
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      FileUtils.rm(File.join(dir, ".railscan/facts.json"))
-      status, out, err = Shop.railscan(dir, "facts", "--json")
+      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
+      status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
-      assert_equal File.read(File.join(Shop::DIR, ".railscan/facts.json")), out
-      assert_equal out, File.read(File.join(dir, ".railscan/facts.json"))
+      assert_equal File.read(File.join(Shop::DIR, ".sigfactory/facts.json")), out
+      assert_equal out, File.read(File.join(dir, ".sigfactory/facts.json"))
     end
   end
 
   # A class of a standard library that RBS ships signatures for is the
-  # Steepfile's to name, so railscan writes no shape for it and says which
+  # Steepfile's to name, so sigfactory writes no shape for it and says which
   # library to add.
   def test_a_class_of_a_standard_library_is_left_to_the_steepfile
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
-      assert_equal [0, "wrote sig/railscan/carrier_link.rbs\n", ""], Shop.railscan(dir, "rbs")
-      status, out, err = Shop.railscan(dir, "untyped")
+      assert_equal [0, "wrote sig/sigfactory/carrier_link.rbs\n", ""], Shop.sigfactory(dir, "rbs")
+      status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
       assert_includes out, <<~TEXT
-        CarrierLink superclass Net::HTTP: the signatures the app reads do not declare Net::HTTP, so railscan leaves it out
+        CarrierLink superclass Net::HTTP: the signatures the app reads do not declare Net::HTTP, so sigfactory leaves it out
           fix: add library "net-http" to the Steepfile's target; RBS ships its signatures
       TEXT
     end
@@ -83,11 +83,11 @@ class ShopTest < Minitest::Test
   def test_check_reports_what_steep_cannot_follow_and_names_each_planted_mistake
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.railscan(dir, "check", "--frozen")
+      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "9 diagnostics\n"], Shop.railscan(dir, "check")
+      assert_equal [1, <<~TEXT, "9 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -96,7 +96,7 @@ class ShopTest < Minitest::Test
         app/services/planted.rb:9:28: [error] Order has no column totl. Did you mean total? #{ORDER_COLUMNS}
       TEXT
 
-      status, out, err = Shop.railscan(dir, "check", "--json", "app/services/planted.rb")
+      status, out, err = Shop.sigfactory(dir, "check", "--json", "app/services/planted.rb")
       assert_equal [1, ""], [status, err]
       assert_equal({ "path" => "app/services/planted.rb", "line" => 7, "column" => 22, "severity" => "error",
                      "id" => "Ruby::ArgumentTypeMismatch", "message" => "LineItem has no association ordr. Did you mean order? (associations: order)",
@@ -107,19 +107,19 @@ class ShopTest < Minitest::Test
   end
 
   # The Steepfile checks the shop's tests, which the autoloaders never
-  # load: railscan reads their classes from source and runs a test's blocks
+  # load: sigfactory reads their classes from source and runs a test's blocks
   # on the test, so they check clean, and a misspelled column in one is
   # named as it is in app/.
   def test_a_misspelled_column_in_a_test_is_named_in_the_models_words
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
       tests = %w[test/models/order_test.rb test/support/receipt_printer.rb test/test_helper.rb]
-      assert_equal [0, "", "0 diagnostics\n"], Shop.railscan(dir, "check", "--frozen", *tests)
+      assert_equal [0, "", "0 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen", *tests)
 
       test = File.join(dir, "test/models/order_test.rb")
       File.write(test, File.read(test).sub('Order.where(status: "pending")', 'Order.where(stauts: "pending")'))
       assert_equal [1, "test/models/order_test.rb:16:29: [error] Order has no column stauts. Did you mean status? #{ORDER_COLUMNS}\n", "1 diagnostic\n"],
-                   Shop.railscan(dir, "check", "--frozen", *tests)
+                   Shop.sigfactory(dir, "check", "--frozen", *tests)
     end
   end
 
@@ -128,51 +128,51 @@ class ShopTest < Minitest::Test
   # untyped.
   SHELF = <<~JSON
     {
-      "railscan": 2,
+      "sigfactory": 2,
       "diagnostics": [
-        {"path":"app/mailers/receipt_mailer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `id`: its receiver is untyped","count":1},
+        {"path":"app/mailers/receipt_mailer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `id`: its receiver is untyped","count":1},
         {"path":"app/models/concerns/labelled.rb","id":"Ruby::NoMethod","message":"Type `singleton(::ApplicationRecord)` does not have method `order`","count":1},
         {"path":"app/models/concerns/labelled.rb","id":"Ruby::UndeclaredMethodDefinition","message":"Method `::Labelled#label_prefix` is not declared in RBS","count":1},
-        {"path":"app/models/current.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `name`: its receiver is untyped","count":1},
-        {"path":"app/models/customer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `downcase`: its receiver is untyped","count":1},
-        {"path":"app/models/customer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `strip`: its receiver is untyped","count":1},
-        {"path":"app/models/money.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `is_a?`: its receiver is untyped","count":1},
-        {"path":"app/models/money.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
+        {"path":"app/models/current.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `name`: its receiver is untyped","count":1},
+        {"path":"app/models/customer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `downcase`: its receiver is untyped","count":1},
+        {"path":"app/models/customer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `strip`: its receiver is untyped","count":1},
+        {"path":"app/models/money.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `is_a?`: its receiver is untyped","count":1},
+        {"path":"app/models/money.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
         {"path":"app/models/order.rb","id":"Ruby::NoMethod","message":"Type `::Order` does not have method `order`","count":1},
         {"path":"app/models/order.rb","id":"Ruby::UndeclaredMethodDefinition","message":"Method `::Order#newest_first` is not declared in RBS","count":1},
-        {"path":"app/models/parcel.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `>`: its receiver is untyped","count":1},
-        {"path":"app/models/typed_id.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `inspect`: its receiver is untyped","count":1},
-        {"path":"app/models/typed_id.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `instance_of?`: its receiver is untyped","count":1},
-        {"path":"app/models/typed_id.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
-        {"path":"app/models/upcase_string.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `upcase`: its receiver is untyped","count":1},
-        {"path":"app/services/overrides/error_summary_override.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `join`: its receiver is untyped","count":1},
-        {"path":"app/services/overrides/error_summary_override.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `uniq`: its receiver is untyped","count":1},
-        {"path":"app/services/payments/card_charge.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
-        {"path":"app/services/restock.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":1},
-        {"path":"app/services/restock.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `orders`: its receiver is untyped","count":1},
-        {"path":"app/services/restock.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":1},
-        {"path":"app/services/restock.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `where`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `*`: its receiver is untyped","count":2},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":3},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `==`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `fetch`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `keys`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `map`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `min_by`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `price`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `zone`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `cents`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `count`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `customer`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `email`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `last_order`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":2},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `orders`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":2},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `to_s`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
-        {"path":"test/support/receipt_printer.rb","id":"Railscan::UntypedCall","message":"Steep cannot check the call to `where`: its receiver is untyped","count":2}
+        {"path":"app/models/parcel.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `>`: its receiver is untyped","count":1},
+        {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `inspect`: its receiver is untyped","count":1},
+        {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `instance_of?`: its receiver is untyped","count":1},
+        {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
+        {"path":"app/models/upcase_string.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `upcase`: its receiver is untyped","count":1},
+        {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `join`: its receiver is untyped","count":1},
+        {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `uniq`: its receiver is untyped","count":1},
+        {"path":"app/services/payments/card_charge.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
+        {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":1},
+        {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `orders`: its receiver is untyped","count":1},
+        {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":1},
+        {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `where`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `*`: its receiver is untyped","count":2},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":3},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `==`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `fetch`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `keys`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `map`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `min_by`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `price`: its receiver is untyped","count":1},
+        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `zone`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `cents`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `count`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `customer`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `email`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `last_order`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":2},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `orders`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":2},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `to_s`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
+        {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `where`: its receiver is untyped","count":2}
       ]
     }
   JSON
@@ -182,15 +182,15 @@ class ShopTest < Minitest::Test
   def test_the_baseline_hides_what_was_there_and_check_prints_what_is_new
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [0, "", "railscan: wrote .railscan/baseline.json\n0 diagnostics (49 in the baseline)\n"], Shop.railscan(dir, "baseline")
-      assert_equal SHELF, File.read(File.join(dir, ".railscan/baseline.json"))
-      assert_equal [0, "", "railscan: .railscan/baseline.json is up to date\n0 diagnostics (49 in the baseline)\n"], Shop.railscan(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal SHELF, File.read(File.join(dir, ".sigfactory/baseline.json"))
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       labelled = File.join(dir, "app/models/concerns/labelled.rb")
       File.write(labelled, "\n#{File.read(labelled)}")
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED.sub("  end\nend\n", "    1 + \"a\"\n  end\nend\n"))
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics (49 in the baseline)\n"], Shop.railscan(dir, "check")
+      assert_equal [1, <<~TEXT, "6 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
         app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
@@ -203,7 +203,7 @@ class ShopTest < Minitest::Test
       # shelf holds, so it is printed though the call before it is not.
       restock = File.join(dir, "app/services/restock.rb")
       File.write(restock, File.read(restock).sub("\nend\n", "\n\n  def pending = @customer.orders.where(status: \"pending\")\nend\n"))
-      assert_equal [1, <<~TEXT, "2 diagnostics (4 in the baseline)\n"], Shop.railscan(dir, "check", "app/services/restock.rb")
+      assert_equal [1, <<~TEXT, "2 diagnostics (4 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/services/restock.rb")
         app/services/restock.rb:16:26: [warning] Steep cannot check the call to `orders`: its receiver is untyped
         app/services/restock.rb:16:33: [warning] Steep cannot check the call to `where`: its receiver is untyped
       TEXT
@@ -217,17 +217,17 @@ class ShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
       gone = %(    {"path":"app/models/order.rb","id":"Ruby::NoMethod","message":"Type `::Order` does not have method `staus`","count":2},\n)
-      File.write(File.join(dir, ".railscan/baseline.json"), SHELF.sub(%(  "diagnostics": [\n), %(  "diagnostics": [\n#{gone})))
-      stale = "railscan: .railscan/baseline.json holds 2 diagnostics that no longer occur; run railscan baseline\n"
-      assert_equal [0, "", "#{stale}0 diagnostics (49 in the baseline)\n"], Shop.railscan(dir, "check")
-      assert_equal [2, "", "#{stale}0 diagnostics (49 in the baseline)\n"], Shop.railscan(dir, "check", "--frozen")
-      assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.railscan(dir, "check", "app/models/order.rb")
-      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.railscan(dir, "check", "--no-baseline")
+      File.write(File.join(dir, ".sigfactory/baseline.json"), SHELF.sub(%(  "diagnostics": [\n), %(  "diagnostics": [\n#{gone})))
+      stale = "sigfactory: .sigfactory/baseline.json holds 2 diagnostics that no longer occur; run sigfactory baseline\n"
+      assert_equal [0, "", "#{stale}0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [2, "", "#{stale}0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/models/order.rb")
+      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
-      File.write(File.join(dir, ".railscan/baseline.json"), "{")
-      status, out, err = Shop.railscan(dir, "check")
+      File.write(File.join(dir, ".sigfactory/baseline.json"), "{")
+      status, out, err = Shop.sigfactory(dir, "check")
       assert_equal [2, ""], [status, out]
-      assert_match(%r{\Arailscan: \.railscan/baseline\.json cannot be read \(not JSON .*\); run railscan baseline\n\z}, err)
+      assert_match(%r{\Asigfactory: \.sigfactory/baseline\.json cannot be read \(not JSON .*\); run sigfactory baseline\n\z}, err)
     end
   end
 
@@ -315,31 +315,31 @@ class ShopTest < Minitest::Test
 
   # The new files are new inputs, so the first check boots the copy; the
   # rest change a signature file alone and do not. A finding goes on the
-  # shelf as any diagnostic railscan did not rewrite, and a fixed one
+  # shelf as any diagnostic sigfactory did not rewrite, and a fixed one
   # leaves the shelf stale.
   def test_check_names_what_the_apps_own_signatures_say_wrong
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       LIES.each { |path, text| File.write(File.join(dir, path), text) }
-      assert_equal [1, <<~TEXT, "17 diagnostics\n"], Shop.railscan(dir, "check")
+      assert_equal [1, <<~TEXT, "17 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/inventory.rb:3:7: [error] ::Inventory is declared as a class in RBS
         app/services/stockroom.rb:11:11: [error] Method parameters are incompatible with declaration `(::String, ?::Integer) -> ::Integer`
         #{DENIED.chomp}
       TEXT
 
-      status, out, err = Shop.railscan(dir, "check", "--json", "sig/stockroom.rbs")
+      status, out, err = Shop.sigfactory(dir, "check", "--json", "sig/stockroom.rbs")
       assert_equal [1, ""], [status, err]
       assert_equal 11, out.lines.size
-      assert_equal({ "path" => "sig/stockroom.rbs", "line" => 6, "column" => 15, "severity" => "error", "id" => "Railscan::FalseSignature",
+      assert_equal({ "path" => "sig/stockroom.rbs", "line" => 6, "column" => 15, "severity" => "error", "id" => "Sigfactory::FalseSignature",
                      "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments" },
                    JSON.parse(out.lines.fetch(4)))
 
-      assert_equal [0, "", "railscan: wrote .railscan/baseline.json\n0 diagnostics (62 in the baseline)\n"], Shop.railscan(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (62 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       signature = File.join(dir, "sig/stockroom.rbs")
       File.write(signature, File.read(signature).sub("  AISLES: Integer\n", ""))
-      assert_equal [0, "", "railscan: .railscan/baseline.json holds 1 diagnostic that no longer occurs; run railscan baseline\n0 diagnostics (61 in the baseline)\n"],
-                   Shop.railscan(dir, "check")
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (61 in the baseline)\n"],
+                   Shop.sigfactory(dir, "check")
     end
   end
 
@@ -349,18 +349,18 @@ class ShopTest < Minitest::Test
   # each narrows down which models it can be: ReceiptPrinter#heading's
   # customer to one, #lines's order to two, and #latest reassigns its
   # order, so nothing is said of it.
-  def test_unchecked_names_each_query_railscan_could_not_check_and_why
+  def test_unchecked_names_each_query_sigfactory_could_not_check_and_why
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
-      assert_equal [0, <<~TEXT, "checked 16 of 22 query calls\n"], Shop.railscan(dir, "unchecked")
+      assert_equal [0, <<~TEXT, "checked 16 of 22 query calls\n"], Shop.sigfactory(dir, "unchecked")
         app/services/restock.rb:10:33: where is not checked: @customer.orders is untyped; Restock declares no type for @customer; Coupon, Customer, and GiftCoupon answer orders
-        app/services/restock.rb:12:37: pluck is not checked: order.line_items is untyped; order is a parameter of Restock#skus, and railscan's skeleton leaves it untyped; Customer, LineItem, and Order answer line_items
-        test/support/receipt_printer.rb:6:64: where is not checked: customer.orders is untyped; customer is a parameter of ReceiptPrinter#heading, and railscan's skeleton leaves it untyped; Customer is the only model that answers email and orders
-        test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is untyped; order is a parameter of ReceiptPrinter#lines, and railscan's skeleton leaves it untyped; LineItem and Order answer line_items and total
-        test/support/receipt_printer.rb:8:57: pluck is not checked: order.line_items.where(quantity: 1) is untyped; order is a parameter of ReceiptPrinter#lines, and railscan's skeleton leaves it untyped; LineItem and Order answer line_items and total
+        app/services/restock.rb:12:37: pluck is not checked: order.line_items is untyped; order is a parameter of Restock#skus, and sigfactory's skeleton leaves it untyped; Customer, LineItem, and Order answer line_items
+        test/support/receipt_printer.rb:6:64: where is not checked: customer.orders is untyped; customer is a parameter of ReceiptPrinter#heading, and sigfactory's skeleton leaves it untyped; Customer is the only model that answers email and orders
+        test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is untyped; order is a parameter of ReceiptPrinter#lines, and sigfactory's skeleton leaves it untyped; LineItem and Order answer line_items and total
+        test/support/receipt_printer.rb:8:57: pluck is not checked: order.line_items.where(quantity: 1) is untyped; order is a parameter of ReceiptPrinter#lines, and sigfactory's skeleton leaves it untyped; LineItem and Order answer line_items and total
         test/support/receipt_printer.rb:12:21: pluck is not checked: order.line_items is untyped; order is a local variable
       TEXT
-      status, out, err = Shop.railscan(dir, "unchecked", "--json", "app/services/restock.rb", "test/support/receipt_printer.rb")
+      status, out, err = Shop.sigfactory(dir, "unchecked", "--json", "app/services/restock.rb", "test/support/receipt_printer.rb")
       assert_equal [0, "checked 2 of 8 query calls\n"], [status, err]
       assert_equal [
         { "path" => "app/services/restock.rb", "line" => 10, "column" => 33, "method" => "where", "receiver" => "@customer.orders",
@@ -384,7 +384,7 @@ class ShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.delete(File.join(dir, ".gem_rbs_collection"))
-      assert_equal [2, "", "railscan: the RBS collection is not installed; run bundle exec rbs collection install\n"], Shop.railscan(dir, "check")
+      assert_equal [2, "", "sigfactory: the RBS collection is not installed; run bundle exec rbs collection install\n"], Shop.sigfactory(dir, "check")
     end
   end
 
@@ -407,9 +407,9 @@ class ShopTest < Minitest::Test
       File.write(lock, YAML.dump(locked))
 
       core = File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "core/ractor.rbs")
-      assert_equal [2, "", "railscan: the gem stray and Ruby's own signatures both declare ::Ractor (#{collection}/stray/1.0/stray.rbs:1, #{core}:207), " \
+      assert_equal [2, "", "sigfactory: the gem stray and Ruby's own signatures both declare ::Ractor (#{collection}/stray/1.0/stray.rbs:1, #{core}:207), " \
                            "so the signatures cannot load; to leave stray's out, list it under gems: in rbs_collection.yaml with ignore: true and run rbs collection install\n"],
-                   Shop.railscan(dir, "check")
+                   Shop.sigfactory(dir, "check")
     end
   end
 
@@ -417,20 +417,20 @@ class ShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, "app/models/gift_coupon.rb"))
-      assert_equal [0, "removed sig/railscan/gift_coupon.rbs\n", ""], Shop.railscan(dir, "rbs")
-      refute_includes Railscan::Facts.load(File.join(dir, ".railscan/facts.json")).models.map(&:name), "GiftCoupon"
-      assert_equal [0, "", ""], Shop.railscan(dir, "rbs")
+      assert_equal [0, "removed sig/sigfactory/gift_coupon.rbs\n", ""], Shop.sigfactory(dir, "rbs")
+      refute_includes Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).models.map(&:name), "GiftCoupon"
+      assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
     end
   end
 
   def test_a_failed_boot_prints_the_apps_own_error
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "config/railscan.rb"), %(raise "the shop is closed"\n))
-      status, out, err = Shop.railscan(dir, "facts")
+      File.write(File.join(dir, "config/sigfactory.rb"), %(raise "the shop is closed"\n))
+      status, out, err = Shop.sigfactory(dir, "facts")
       assert_equal [1, ""], [status, out]
       assert_includes err, "the shop is closed (RuntimeError)"
-      assert err.end_with?("railscan: bin/rails runner failed while railscan read the app's models (exit 1)\n"), err
+      assert err.end_with?("sigfactory: bin/rails runner failed while sigfactory read the app's models (exit 1)\n"), err
     end
   end
 end

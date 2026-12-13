@@ -12,7 +12,7 @@ load Rails.root.join("db/schema.rb")
 Rails.application.eager_load!
 
 customer = Customer.create!(name: "Rollback")
-decls = RBS::Parser.parse_signature(Rails.root.join("sig/railscan/order.rbs").read).last
+decls = RBS::Parser.parse_signature(Rails.root.join("sig/sigfactory/order.rbs").read).last
 record = decls.find { _1.name.to_s == "::Order::_Record" }
 checker = RBS::Test::TypeCheck.new(self_class: Order, builder: RBS::DefinitionBuilder.new(env: RBS::Environment.new),
                                    sample_size: 1, unchecked_classes: [])

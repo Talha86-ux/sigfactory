@@ -3,7 +3,7 @@
 # Collect possible definitions under lexical branches. No predicate is
 # evaluated. Visibility, dispatch and the selected branch need a live boot.
 require_relative "readers"
-require_relative "../../lib/railscan/outline"
+require_relative "../../lib/sigfactory/outline"
 require "digest"
 
 module Guarded
@@ -55,7 +55,7 @@ module Guarded
       return if node.receiver && (singleton || !node.receiver.is_a?(Prism::SelfNode))
       # Reuse the ordinary parameter extractor. A slice with incomplete
       # syntax (such as a detached heredoc) remains explicitly unresolved.
-      parsed = Railscan::Outline.of("class Sample\n#{node.slice}\nend").first
+      parsed = Sigfactory::Outline.of("class Sample\n#{node.slice}\nend").first
       method = parsed&.defined_methods&.find { _1.name == node.name.to_s }
       rows << { owner: nesting.join("::"), kind:, singleton: singleton || !!node.receiver,
                 name: node.name.to_s, parameters: method&.to_json_value&.fetch(:parameters),

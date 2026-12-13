@@ -11,7 +11,7 @@ require "digest"
 require "rubygems/package"
 require "stringio"
 require "zlib"
-require_relative "../../lib/railscan/outline"
+require_relative "../../lib/sigfactory/outline"
 
 module Inventory
   def self.packages(lock, cache)
@@ -92,7 +92,7 @@ module Inventory
       definitions.each { |name, count| namespaces[name] += count }
       readers = Readers.find(result.value)
       digest = Digest::SHA256.hexdigest(source) unless readers.empty?
-      Railscan::Outline.of(source).each do |owner|
+      Sigfactory::Outline.of(source).each do |owner|
         owner.defined_methods.each do |method|
           next unless method.visibility == "public"
 

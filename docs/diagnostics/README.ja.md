@@ -1,10 +1,10 @@
 # 呼び出しの診断とアプリの RBS の修正
 
-[railscan](../../README.ja.md)
+[sigfactory](../../README.ja.md)
 
-## railscan が説明を補うエラー
+## sigfactory が説明を補うエラー
 
-`railscan check` が診断を言い直すのは、Steep がクエリのメソッド(`where`、`find_by`、`order`、`pluck`、`includes`、`update!`、`create!` ほか、`lib/railscan/registry.rb` にあるもの)の呼び出しを拒み、その理由を facts で説明できるときです。
+`sigfactory check` が診断を言い直すのは、Steep がクエリのメソッド(`where`、`find_by`、`order`、`pluck`、`includes`、`update!`、`create!` ほか、`lib/sigfactory/registry.rb` にあるもの)の呼び出しを拒み、その理由を facts で説明できるときです。
 
 ```
 app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: ...)
@@ -16,16 +16,16 @@ app/services/checkout.rb:22:38: [error] LineItem.order_id takes Order::Id, Integ
 ほかの診断は Steep が書いたとおりに出します。
 受け手は、Steep の型でモデル、そのリレーション、その関連のプロキシでなければなりません。
 型の付いていない値への呼び出しは検査されません。
-`railscan unchecked` がそれを一つずつ並べます。
+`sigfactory unchecked` がそれを一つずつ並べます。
 
 ## アプリ自身の RBS の誤り
 
-アプリ自身の RBS ファイルが宣言するものは、railscan の書くものより優先されます。
+アプリ自身の RBS ファイルが宣言するものは、sigfactory の書くものより優先されます。
 そのため、正しくても誤っていても、Steep はすべての呼び出し元をそれに照らして検査します。
 Steep が RBS と比べるのは、検査するソースにある `def` だけで、それも引数の数だけです。
 可視性、`define_method`、`attr_*`、`module_function`、`private_class_method`、ライブラリが定義するものは見ません。
-railscan は、それらのファイルが宣言するクラス、メソッド、定数を一つずつ、起動したアプリに問い合わせます。
-`railscan check` は、アプリが否定する宣言を、ID が `Railscan::FalseSignature` のエラーとして、宣言が書かれた場所に出します。
+sigfactory は、それらのファイルが宣言するクラス、メソッド、定数を一つずつ、起動したアプリに問い合わせます。
+`sigfactory check` は、アプリが否定する宣言を、ID が `Sigfactory::FalseSignature` のエラーとして、宣言が書かれた場所に出します。
 例のアプリに、`test/shop_test.rb` が置く RBS ファイルとコードを足すと、次のように出ます。
 
 ```
@@ -39,8 +39,8 @@ sig/stockroom.rbs:13:2: [error] The signature declares Stocktake#tally public, b
 `Stockroom#restock` は `define_method` に引数二つのブロックを渡して定義しています。
 `Stocktake#tally` は `module_function` で private のインスタンスメソッドになっています。
 
-比べるのはアプリ自身の RBS ファイル、つまり `sig/railscan/` の外の `sig/**/*.rbs` で、rbs-inline の `sig/generated/` も含みます。
-railscan が出すのは次のものです。
+比べるのはアプリ自身の RBS ファイル、つまり `sig/sigfactory/` の外の `sig/**/*.rbs` で、rbs-inline の `sig/generated/` も含みます。
+sigfactory が出すのは次のものです。
 
 - アプリが定義しないクラスやモジュール。
   最初に宣言された場所に一度だけ出し、その中身については何も出しません。
@@ -74,9 +74,9 @@ railscan が出すのは次のものです。
   `use` はそのファイルでの名前の意味を変えるからです。
 - メソッドが受け取るブロック、`(?)` と書いたオーバーロード、C のメソッドや `...` で引数を渡すメソッドのように、何でも受け取るメソッド。
 - アプリにあって、どの RBS も宣言しないメソッド。
-  railscan の骨組みがそれを書きます。
-- `sig/railscan/` が宣言するもの。
+  sigfactory の骨組みがそれを書きます。
+- `sig/sigfactory/` が宣言するもの。
 
 facts は答えを `answers` に、問い合わせた名前ごとに持ちます。
-facts に問い合わせていない名前を RBS ファイルが書くと、railscan はアプリを読み直します。
+facts に問い合わせていない名前を RBS ファイルが書くと、sigfactory はアプリを読み直します。
 `check --frozen` は読み直さず、2 で終わってその場所を出します。

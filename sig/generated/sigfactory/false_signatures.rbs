@@ -1,0 +1,346 @@
+# Generated from lib/sigfactory/false_signatures.rb with RBS::Inline
+
+module Sigfactory
+  # Where the app's own signature files say something the booted app
+  # denies. What those files declare wins over what sigfactory writes, so
+  # Steep checks every caller against it, and Steep compares a signature
+  # with a def in the checked source only, by its arity. Pure: what the
+  # signatures claim and what the app answers in, the findings out. It
+  # knows neither RBS's parser nor Rails. Exact or silent: where the app
+  # cannot say, it reports nothing.
+  module FalseSignatures
+    # Where a claim is written: a signature file by its path from the app
+    # root, and the line and the column, from 0, where the claim starts.
+    class Place < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      def self.new: (String path, Integer line, Integer column) -> instance
+                  | (path: String, line: Integer, column: Integer) -> instance
+
+      def self.members: () -> [ :path, :line, :column ]
+
+      def members: () -> [ :path, :line, :column ]
+    end
+
+    # The calls one overload allows: the positional arguments it requires
+    # before and after its optional ones, how many optional ones, whether
+    # it takes any number more, and its keywords. text is the parameters as
+    # the signature writes them, and at is where the overload starts.
+    class Shape < Data
+      attr_reader required(): Integer
+
+      attr_reader optional(): Integer
+
+      attr_reader rest(): bool
+
+      attr_reader trailing(): Integer
+
+      attr_reader required_keywords(): Array[String]
+
+      attr_reader optional_keywords(): Array[String]
+
+      attr_reader keyword_rest(): bool
+
+      attr_reader text(): String
+
+      attr_reader at(): Place
+
+      def self.new: (Integer required, Integer optional, bool rest, Integer trailing, Array[String] required_keywords, Array[String] optional_keywords, bool keyword_rest, String text, Place at) -> instance
+                  | (required: Integer, optional: Integer, rest: bool, trailing: Integer, required_keywords: Array[String], optional_keywords: Array[String], keyword_rest: bool, text: String, at: Place) -> instance
+
+      def self.members: () -> [ :required, :optional, :rest, :trailing, :required_keywords, :optional_keywords, :keyword_rest, :text, :at ]
+
+      def members: () -> [ :required, :optional, :rest, :trailing, :required_keywords, :optional_keywords, :keyword_rest, :text, :at ]
+    end
+
+    # What the app's own signature files claim, by kind: each class and
+    # module declaration; each superclass and module mixed in, by the
+    # absolute name RBS gives it; and each constant and method declared.
+    class Claims < Data
+      attr_reader namespaces(): Array[Claims::Namespace]
+
+      attr_reader relations(): Array[Claims::Relation]
+
+      attr_reader constants(): Array[Claims::Constant]
+
+      attr_reader methods(): Array[Claims::Method]
+
+      def self.new: (Array[Claims::Namespace] namespaces, Array[Claims::Relation] relations, Array[Claims::Constant] constants, Array[Claims::Method] methods) -> instance
+                  | (namespaces: Array[Claims::Namespace], relations: Array[Claims::Relation], constants: Array[Claims::Constant], methods: Array[Claims::Method]) -> instance
+
+      def self.members: () -> [ :namespaces, :relations, :constants, :methods ]
+
+      def members: () -> [ :namespaces, :relations, :constants, :methods ]
+    end
+
+    class Claims
+      # A declaration of a class or module: kind is "class" or "module".
+      class Namespace < Data
+        attr_reader name(): String
+
+        attr_reader kind(): String
+
+        attr_reader at(): Place
+
+        def self.new: (String name, String kind, Place at) -> instance
+                    | (name: String, kind: String, at: Place) -> instance
+
+        def self.members: () -> [ :name, :kind, :at ]
+
+        def members: () -> [ :name, :kind, :at ]
+      end
+
+      # A superclass or a module the owner mixes in: how is "superclass",
+      # "include", "extend", or "prepend". name is nil when the written
+      # name means nothing that can be held against the app: it resolves
+      # to no class or module declared by its own name.
+      class Relation < Data
+        attr_reader owner(): String
+
+        attr_reader how(): String
+
+        attr_reader name(): String?
+
+        attr_reader at(): Place
+
+        def self.new: (String owner, String how, String? name, Place at) -> instance
+                    | (owner: String, how: String, name: String?, at: Place) -> instance
+
+        def self.members: () -> [ :owner, :how, :name, :at ]
+
+        def members: () -> [ :owner, :how, :name, :at ]
+      end
+
+      # What sigfactory asks the booted app about one class or module: the
+      # instance methods, singleton methods, and constants claimed of it,
+      # and whether its ancestors are wanted, for a module it mixes in.
+      class Asked < Data
+        attr_reader instance(): Array[String]
+
+        attr_reader singleton(): Array[String]
+
+        attr_reader constants(): Array[String]
+
+        attr_reader ancestors(): bool
+
+        def self.new: (Array[String] instance, Array[String] singleton, Array[String] constants, bool ancestors) -> instance
+                    | (instance: Array[String], singleton: Array[String], constants: Array[String], ancestors: bool) -> instance
+
+        def self.members: () -> [ :instance, :singleton, :constants, :ancestors ]
+
+        def members: () -> [ :instance, :singleton, :constants, :ancestors ]
+      end
+
+      # A top-level constant's owner is Object.
+      class Constant < Data
+        attr_reader owner(): String
+
+        attr_reader name(): String
+
+        attr_reader at(): Place
+
+        def self.new: (String owner, String name, Place at) -> instance
+                    | (owner: String, name: String, at: Place) -> instance
+
+        def self.members: () -> [ :owner, :name, :at ]
+
+        def members: () -> [ :owner, :name, :at ]
+      end
+
+      # A method, an attribute's reader or writer, or an alias. visibility
+      # is "public" or "private", or nil where the signature does not say,
+      # as for an alias, which is as visible as what it names. shapes are
+      # the overloads with their parameters written: `(?)` allows any call
+      # and claims nothing about the parameters.
+      class Method < Data
+        attr_reader owner(): String
+
+        attr_reader name(): String
+
+        attr_reader singleton(): bool
+
+        attr_reader visibility(): String?
+
+        attr_reader shapes(): Array[Shape]
+
+        attr_reader at(): Place
+
+        def self.new: (String owner, String name, bool singleton, String? visibility, Array[Shape] shapes, Place at) -> instance
+                    | (owner: String, name: String, singleton: bool, visibility: String?, shapes: Array[Shape], at: Place) -> instance
+
+        def self.members: () -> [ :owner, :name, :singleton, :visibility, :shapes, :at ]
+
+        def members: () -> [ :owner, :name, :singleton, :visibility, :shapes, :at ]
+      end
+
+      # What sigfactory asks the booted app about, by class or module: every
+      # class or module the claims name, the methods and constants claimed
+      # of each, sorted, and its ancestors when it mixes a module in. A
+      # mixin is asked about by its owner's ancestors whatever name it
+      # resolves to, so the request does not depend on what other
+      # signatures declare.
+      # : () -> Hash[String, Asked]
+      def request: () -> Hash[String, Asked]
+
+      # The answers to the request alone: what a read of the app with this
+      # request would give, when the answers answer all of it.
+      # @rbs answers: Array[Facts::Answer]
+      # : (Array[Facts::Answer]) -> Array[Facts::Answer]
+      def kept: (Array[Facts::Answer]) -> Array[Facts::Answer]
+
+      # The first claim, by its place, that names something the answers
+      # do not answer, as the name it names and its place; nil when they
+      # answer every one.
+      # @rbs answers: Array[Facts::Answer]
+      # : (Array[Facts::Answer]) -> [String, Place]?
+      def unanswered: (Array[Facts::Answer]) -> [ String, Place ]?
+    end
+
+    # The diagnostic id of every finding, so a shelf counts them apart from
+    # what Steep says.
+    ID: String
+
+    # One claim the app denies: where the signature writes it, and what
+    # the signature says against what the app says.
+    class Finding < Data
+      attr_reader at(): Place
+
+      attr_reader message(): String
+
+      def self.new: (Place at, String message) -> instance
+                  | (at: Place, message: String) -> instance
+
+      def self.members: () -> [ :at, :message ]
+
+      def members: () -> [ :at, :message ]
+    end
+
+    # Each claim the answers deny, in the order the signature files write
+    # them. outlined names the classes and modules an Outline defines: the
+    # app is booted without that code, so it cannot answer about them or
+    # about anything nested in them.
+    # @rbs claims: Claims
+    # @rbs answers: Array[Facts::Answer]
+    # @rbs outlined: Array[String]
+    # : (Claims, Array[Facts::Answer], Array[String]) -> Array[Finding]
+    def self.of: (Claims, Array[Facts::Answer], Array[String]) -> Array[Finding]
+
+    # One comparison of the claims with the answers.
+    class Comparison
+      @gone: Array[String]
+
+      @outlined: Array[String]
+
+      @answers: Hash[String, Facts::Answer]
+
+      @claims: Claims
+
+      # @rbs claims: Claims
+      # @rbs answers: Array[Facts::Answer]
+      # @rbs outlined: Array[String]
+      def initialize: (Claims claims, Array[Facts::Answer] answers, Array[String] outlined) -> void
+
+      # : () -> Array[Finding]
+      def findings: () -> Array[Finding]
+
+      private
+
+      # A class or module the app does not define is said once, where it
+      # is first declared, and not again for a class or module nested in
+      # one already said to be missing.
+      # : () -> Array[Finding]
+      def namespaces: () -> Array[Finding]
+
+      # A superclass is compared with the nearest named one, since a
+      # signature cannot name an anonymous class such as the one
+      # Data.define makes. A mixin is looked for among the ancestors of the
+      # side it is mixed into, wherever it sits there, so a module prepended
+      # where the signature says included is not reported.
+      # : () -> Array[Finding]
+      def relations: () -> Array[Finding]
+
+      # A constant of a class or module that no signature declares, and
+      # that the app does not define, is missing with its owner.
+      # : () -> Array[Finding]
+      def constants: () -> Array[Finding]
+
+      # : () -> Array[Finding]
+      def methods: () -> Array[Finding]
+
+      # A method the app does not have is not reported where the app could
+      # still answer the call: through method_missing on that side, or by a
+      # class or module below that defines it, which Reflect answers as
+      # "below". A module's instance method is not reported either when
+      # nothing in the app includes the module, descends from it, or is
+      # extended with it: its methods can come from whatever includes it,
+      # and nothing does here to say.
+      # @rbs method: Claims::Method
+      # @rbs answer: Facts::Answer
+      # : (Claims::Method, Facts::Answer) -> Finding?
+      def missing: (Claims::Method, Facts::Answer) -> Finding?
+
+      # RBS has no protected, so a signature that says private of a
+      # protected method says the closest it can.
+      # @rbs method: Claims::Method
+      # @rbs reply: Facts::Method
+      # : (Claims::Method, Facts::Method) -> Finding?
+      def visibility: (Claims::Method, Facts::Method) -> Finding?
+
+      # One finding for each overload that allows a call the method does
+      # not take, at the overload.
+      # @rbs method: Claims::Method
+      # @rbs reply: Facts::Method
+      # : (Claims::Method, Facts::Method) -> Array[Finding]
+      def parameters: (Claims::Method, Facts::Method) -> Array[Finding]
+
+      # Whether the claims about the class or module say nothing the app
+      # can be held to: it, or one it is nested in, is defined by code the
+      # app is booted without, or is already said to be missing.
+      # @rbs owner: String
+      # : (String) -> bool
+      def hidden?: (String) -> bool
+
+      # @rbs name: String
+      # : (String) -> bool
+      def outlined?: (String) -> bool
+
+      # Whether the name is the outer name or nested in it.
+      # @rbs name: String
+      # @rbs outer: String
+      # : (String, String) -> bool
+      def within?: (String, String) -> bool
+
+      # @rbs place: Place
+      # : (Place) -> [String, Integer, Integer]
+      def at: (Place) -> [ String, Integer, Integer ]
+
+      # @rbs method: Claims::Method
+      # : (Claims::Method) -> String
+      def spelled: (Claims::Method) -> String
+
+      # @rbs items: Array[String]
+      # : (Array[String]) -> String
+      def listed: (Array[String]) -> String
+    end
+
+    # What a method with these parameters, as Method#parameters gives
+    # them, does not take of the calls the overload allows, each said as
+    # what the method does, such as "takes at most 1 positional argument".
+    # Empty when it takes every one. It reads the two shapes only, so a
+    # method that takes whatever it is given, such as a C method of arity
+    # -1 or one that forwards with `...`, takes every call. Blocks are not
+    # compared.
+    # @rbs shape: Shape
+    # @rbs parameters: Array[Facts::Parameter]
+    # : (Shape, Array[Facts::Parameter]) -> Array[String]
+    def self.refusals: (Shape, Array[Facts::Parameter]) -> Array[String]
+
+    # @rbs count: Integer
+    # : (Integer) -> String
+    def self.positionals: (Integer) -> String
+  end
+end

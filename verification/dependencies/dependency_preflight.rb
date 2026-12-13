@@ -211,7 +211,7 @@ module DependencyPreflight
       chosen = row.fetch(:status) == "conventional Ruby entry"
       "(#{allowed}, #{exact}, #{candidates.size}, #{chosen})"
     end
-    ["import DependencyCoverage", "open Railscan.DependencyCoverage",
+    ["import DependencyCoverage", "open Sigfactory.DependencyCoverage",
       "def preflightEntries : List (List Bool × Bool) := [", declarations.join(",\n"), "]",
       "theorem preflight_ready_matches_requirements : preflightEntries.all checkPreflight = true := by decide",
       "def directEntries : List (Bool × Nat × Nat × Bool) := [", initial.join(",\n"), "]",

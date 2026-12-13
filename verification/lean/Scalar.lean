@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Scalar
+namespace Sigfactory.Scalar
 
 -- Bounds for String#[offset, length]. Negative offsets count from the end.
 def slice (size : Nat) (offset length : Int) : Option Nat :=
@@ -40,9 +40,9 @@ theorem clamp_raises_iff (value : Int) (lower upper : Option Int) :
 theorem clamp_without_upper (value lower : Int) :
     clamp value (some lower) none = some (max value lower) := by simp [clamp]
 
-end Railscan.Scalar
+end Sigfactory.Scalar
 
-open Railscan.Scalar
+open Sigfactory.Scalar
 
 def main : IO Unit := do
   for size in [0, 1, 2, 4] do

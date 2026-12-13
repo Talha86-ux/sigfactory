@@ -50,7 +50,7 @@ module PortableAttributeAliases
     owner = "::#{model.fetch(:name)}"
     name = model.fetch(:aliases).first.fetch(:name)
     ruby = <<~RUBY
-      class RailscanAttributeAliasProbe
+      class SigfactoryAttributeAliasProbe
         def write(record)
           record.#{name} = nil
           record.#{name}
@@ -61,7 +61,7 @@ module PortableAttributeAliases
       end
     RUBY
     rbs = <<~RBS
-      class RailscanAttributeAliasProbe
+      class SigfactoryAttributeAliasProbe
         def write: (#{owner}) -> ::String?
         def build: () -> #{owner}
         def pluck: () -> ::Array[::String?]

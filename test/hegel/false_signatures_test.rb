@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "railscan/false_signatures"
+require "sigfactory/false_signatures"
 require "hegel"
 
 # Whatever the parameters of a method and whatever the parameters of an
@@ -16,7 +16,7 @@ class FalseSignaturesPropertyTest < Minitest::Test
 
   SETTINGS = { test_cases: 300, seed: 11 }.freeze
 
-  AT = Railscan::FalseSignatures::Place.new(path: "sig/x.rbs", line: 1, column: 2)
+  AT = Sigfactory::FalseSignatures::Place.new(path: "sig/x.rbs", line: 1, column: 2)
 
   # A keyword no drawn method takes, for an overload with a keyword rest.
   OTHER = "other"
@@ -47,11 +47,11 @@ class FalseSignaturesPropertyTest < Minitest::Test
   end
 
   def parameters(klass)
-    klass.instance_method(:m).parameters.map { |kind, name| Railscan::Facts::Parameter.new(kind: kind.to_s, name: name&.to_s) }
+    klass.instance_method(:m).parameters.map { |kind, name| Sigfactory::Facts::Parameter.new(kind: kind.to_s, name: name&.to_s) }
   end
 
   def shape(required:, optional:, rest:, trailing:, required_keywords:, optional_keywords:, keyword_rest:)
-    Railscan::FalseSignatures::Shape.new(required: required, optional: optional, rest: rest, trailing: trailing,
+    Sigfactory::FalseSignatures::Shape.new(required: required, optional: optional, rest: rest, trailing: trailing,
                                          required_keywords: required_keywords, optional_keywords: optional_keywords,
                                          keyword_rest: keyword_rest, text: "()", at: AT)
   end
@@ -95,18 +95,18 @@ class FalseSignaturesPropertyTest < Minitest::Test
   # The findings for a signature that declares the method with the one
   # overload, against the app's method.
   def findings(drawn, shape)
-    claim = Railscan::FalseSignatures::Claims::Method.new(owner: "Crate", name: "m", singleton: false, visibility: "public", shapes: [shape], at: AT)
-    claims = Railscan::FalseSignatures::Claims.new(namespaces: [], relations: [], constants: [], methods: [claim])
-    method = Railscan::Facts::Method.new(name: "m", singleton: false, visibility: "public", parameters: parameters(method_of(drawn)))
-    answer = Railscan::Facts::Answer.new(name: "Crate", kind: "class", superclass: "Object", ancestors: nil, singleton_ancestors: nil,
+    claim = Sigfactory::FalseSignatures::Claims::Method.new(owner: "Crate", name: "m", singleton: false, visibility: "public", shapes: [shape], at: AT)
+    claims = Sigfactory::FalseSignatures::Claims.new(namespaces: [], relations: [], constants: [], methods: [claim])
+    method = Sigfactory::Facts::Method.new(name: "m", singleton: false, visibility: "public", parameters: parameters(method_of(drawn)))
+    answer = Sigfactory::Facts::Answer.new(name: "Crate", kind: "class", superclass: "Object", ancestors: nil, singleton_ancestors: nil,
                                          method_missing: false, singleton_method_missing: false, descendants: false,
                                          instance_methods: { "m" => method }, singleton_methods: {}, constants: {})
-    Railscan::FalseSignatures.of(claims, [answer], [])
+    Sigfactory::FalseSignatures.of(claims, [answer], [])
   end
 
   def assert_oracle(drawn, shape)
     klass = method_of(drawn)
-    refusals = Railscan::FalseSignatures.refusals(shape, parameters(klass))
+    refusals = Sigfactory::FalseSignatures.refusals(shape, parameters(klass))
     refused = calls(shape).reject { |count, keywords| takes?(klass, count, keywords) }
     assert_equal refused.empty?, refusals.empty?, "def m(#{source(drawn)}) and #{shape.to_h.except(:text, :at)}: refusals #{refusals}, calls Ruby refuses #{refused.first(3)}"
   end

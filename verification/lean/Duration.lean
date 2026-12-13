@@ -1,4 +1,4 @@
-namespace Railscan.Duration
+namespace Sigfactory.Duration
 
 inductive Unit where
   | minute | hour | day
@@ -21,4 +21,4 @@ def checkOrigins (explicit implicit : List Origin) : Bool :=
 theorem implicit_time_cannot_be_assumed_plain :
     checkOrigins [.time, .zoned] [.time, .time] = false := by decide
 
-end Railscan.Duration
+end Sigfactory.Duration

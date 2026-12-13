@@ -93,7 +93,7 @@ if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   portable = JSON.parse(File.read(File.join(output, "portable.json")))
   report = portable.fetch("routes")
-  lines = ["import Routes", "open Railscan.Routes"]
+  lines = ["import Routes", "open Sigfactory.Routes"]
   if report["helpers"]
     roots = report.fetch("roots")
     roots += ["ActionDispatch::IntegrationTest"] if portable.fetch("integration").fetch("inherited_paths", 0).positive?

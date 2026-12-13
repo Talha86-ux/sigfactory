@@ -6,17 +6,17 @@ require "test_helper"
 # initializer does with `ActiveSupport.on_load(:active_record) { include M }`:
 # its methods run on that class, so a call in one is checked on it.
 class PatchedModuleTest < Minitest::Test
-  PATCH = Railscan::Facts::Patch.new(name: "ActiveRecord::Base", library: "activerecord", includes: ["Archivable"], extends: ["Archivable::ClassMethods"], prepends: [], defined_methods: [],
+  PATCH = Sigfactory::Facts::Patch.new(name: "ActiveRecord::Base", library: "activerecord", includes: ["Archivable"], extends: ["Archivable::ClassMethods"], prepends: [], defined_methods: [],
                                      library_methods: [], ancestors: [], superclasses: [], extended: [])
 
   def test_the_methods_of_a_module_mixed_into_a_library_class_run_on_it
     # Reflect names the module class_methods makes, which the source alone
     # does not declare.
-    class_methods = Railscan::Facts::Namespace.new(
+    class_methods = Sigfactory::Facts::Namespace.new(
       name: "Archivable::ClassMethods", kind: "module", superclass: nil, includes: [], extends: [], self_type: nil,
       constants: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [],
       defined_methods: [
-        Railscan::Facts::Method.new(name: "archived_by", singleton: false, visibility: "public", parameters: [Railscan::Facts::Parameter.new(kind: "req", name: "name")])
+        Sigfactory::Facts::Method.new(name: "archived_by", singleton: false, visibility: "public", parameters: [Sigfactory::Facts::Parameter.new(kind: "req", name: "name")])
       ]
     )
     facts = Shop.facts.with(patches: [*Shop.facts.patches, PATCH], namespaces: [*Shop.facts.namespaces, class_methods].sort_by(&:name))
@@ -67,14 +67,14 @@ end
 # for, and which each of those classes extends with the concern's module.
 class ConcernClassMethodsTest < Minitest::Test
   def namespace(name, **fields)
-    Railscan::Facts::Namespace.new(
+    Sigfactory::Facts::Namespace.new(
       name: name, kind: "module", superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [],
       record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], **fields
     )
   end
 
   def test_the_class_methods_of_a_concern_answer_each_other_and_the_self_type
-    methods = %w[open_gate close_gate].map { Railscan::Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: []) }
+    methods = %w[open_gate close_gate].map { Sigfactory::Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: []) }
     added = [
       namespace("Gate", extends: ["ActiveSupport::Concern"], self_type: "ActionController::Base"),
       namespace("Gate::ClassMethods", defined_methods: methods)

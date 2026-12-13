@@ -1,4 +1,4 @@
 # version.rb carries no rbs-inline comments: a change to it starts a release.
-module Railscan
+module Sigfactory
   VERSION: String
 end

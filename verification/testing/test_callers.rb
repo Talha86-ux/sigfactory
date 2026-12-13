@@ -2,7 +2,7 @@
 
 # Type-check the original tests and helper plus mutations inside the blocks.
 # A well-typed assertion can still fail when it runs.
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 require "tmpdir"
 require "fileutils"
 
@@ -47,7 +47,7 @@ Dir.mktmpdir do |dir|
       test "no block"
     end
   RUBY
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   raise unless project.checked_files.sort == %w[test/calls.rb test/order_test.rb test/test_helper.rb]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.path, d.line, d.id] }.sort
   expected = [[3, "Ruby::MethodBodyTypeMismatch"], [7, "Ruby::ArgumentTypeMismatch"],

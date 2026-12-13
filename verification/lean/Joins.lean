@@ -2,7 +2,7 @@
 -- differs from an absent result row and from a later association miss.
 import Std
 
-namespace Railscan.Joins
+namespace Sigfactory.Joins
 
 def emits (outer matched : Bool) : Bool := outer || matched
 
@@ -40,4 +40,4 @@ theorem deleted (cached : Bool) :
 
 example : emits false true = true ∧ lookup none false = false := by decide
 
-end Railscan.Joins
+end Sigfactory.Joins

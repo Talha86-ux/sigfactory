@@ -6,7 +6,7 @@ require "rbs"
 output = ARGV.fetch(0)
 numeric = JSON.parse(File.read("#{output}/portable.json")).fetch("numeric")
 declarations = RBS::Parser.parse_signature(File.read("#{output}/numeric.rbs")).last
-lean = ["import Numeric", "open Railscan.Numeric"]
+lean = ["import Numeric", "open Sigfactory.Numeric"]
 numeric.fetch("parsers").each do |row|
   owners = declarations.select { _1.name.to_s == "::#{row.fetch('owner')}" }
   methods = owners.flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)

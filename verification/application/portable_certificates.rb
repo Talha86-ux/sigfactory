@@ -17,7 +17,7 @@ module PortableCertificates
     methods = evidence.fetch("minitest").merge(evidence.fetch("rails"))
     decls = RBS::Parser.parse_signature(text).last.group_by { _1.name.to_s }
       .transform_values { _1.flat_map(&:members).grep(RBS::AST::Members::MethodDefinition) }
-    lines = ["import AssertionPath", "open Railscan.AssertionPath"]
+    lines = ["import AssertionPath", "open Sigfactory.AssertionPath"]
     methods.each_key do |key|
       owner = evidence.fetch("minitest").key?(key) ? "::Minitest::Assertions" : "::ActiveSupport::TestCase"
       member = decls.fetch(owner).find { _1.name.to_s == key }

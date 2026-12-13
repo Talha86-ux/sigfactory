@@ -3,7 +3,7 @@
 # rack_status_code and head in a booted copy, write their signatures, prove
 # them in Lean against the observation, and check the target's own files
 # with the untyped collection and with the contract. The copy must be
-# prepared as the skill says (bundle, test database, railscan init).
+# prepared as the skill says (bundle, test database, sigfactory init).
 set -euo pipefail
 app=$(cd "${1:?expected a prepared copy of the target application}" && pwd)
 cache=$(cd "${2:?expected the anchored archive cache of that target}" && pwd)

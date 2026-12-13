@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Parameters
+namespace Sigfactory.Parameters
 
 inductive Input where
   | missing | null | blankText | text | falseValue | trueValue | number
@@ -43,9 +43,9 @@ def name : Input → String
   | .mapping => "hash"
   | .array => "array"
 
-end Railscan.Parameters
+end Sigfactory.Parameters
 
-open Railscan.Parameters
+open Sigfactory.Parameters
 
 def main : IO Unit := do
   for input in [.missing, .null, .blankText, .text, .falseValue, .trueValue, .number, .symbol,

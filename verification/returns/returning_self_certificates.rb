@@ -13,7 +13,7 @@ methods = decls.flat_map do |decl|
     [[decl.name.to_s.delete_prefix("::"), method.kind == :singleton, method.name.to_s], method]
   end
 end.to_h
-lean = ["import ReturningSelf", "open Railscan.ReturningSelf"]
+lean = ["import ReturningSelf", "open Sigfactory.ReturningSelf"]
 emitted.select { _1.fetch("evidence")["receiver"] }.each do |entry|
   key = entry.fetch("key")
   observed = observations.fetch(key)

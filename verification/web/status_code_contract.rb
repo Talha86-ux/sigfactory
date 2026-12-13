@@ -105,7 +105,7 @@ module StatusCodeContract
       -- #{observation.fetch('gem')} #{observation.fetch('file')}:#{observation.fetch('line')}
       -- method sha256 #{observation.fetch('method_sha256')}
       import StatusCode
-      open Railscan.StatusCode
+      open Sigfactory.StatusCode
 
       def table : Table := #{table(observation.fetch('table'))}
       def obsolete : Table := #{table(observation.fetch('obsolete'))}

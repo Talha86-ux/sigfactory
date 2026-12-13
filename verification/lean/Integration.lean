@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Integration
+namespace Sigfactory.Integration
 
 inductive Kind where
   | integer | success | nil | nodes
@@ -42,4 +42,4 @@ theorem modeled_results_admitted (op : Operation) (kinds : List Kind)
 theorem zero_body_selection_is_nil : result .selection "body" (some 0) = .nil := rfl
 theorem zero_match_selection_can_return_nodes : result .selection "span" (some 0) = .nodes := rfl
 
-end Railscan.Integration
+end Sigfactory.Integration

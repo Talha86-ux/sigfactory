@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "railscan/implements"
+require "sigfactory/implements"
 
 # A text drawn from the blocks Implements notes and the ones it leaves:
 # whatever it adds is comments, so every token but a line end keeps its kind,
@@ -36,7 +36,7 @@ class ImplementsPropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       text = draw_text(tc, self)
       known = tc.draw(booleans)
-      noted = Railscan::Implements.annotate(text, ->(_) { known }, ->(_) { "Order" })
+      noted = Sigfactory::Implements.annotate(text, ->(_) { known }, ->(_) { "Order" })
       assert_equal text.lines.size, noted.lines.size, text
       text.lines.zip(noted.lines).each { |before, after| assert after.start_with?(before.chomp), text }
       assert Prism.parse(noted).success?, noted

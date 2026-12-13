@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require "railscan"
+require "sigfactory"
 require "fileutils"
 require "json"
 require "open3"
@@ -9,26 +9,26 @@ require "rbconfig"
 require "tmpdir"
 
 # The invented app under test/fixture/shop, its committed facts, and the
-# ways a test reaches it: as files, as a booted app, or through exe/railscan.
+# ways a test reaches it: as files, as a booted app, or through exe/sigfactory.
 module Shop
   DIR = File.expand_path("fixture/shop", __dir__)
-  EXE = File.expand_path("../exe/railscan", __dir__)
+  EXE = File.expand_path("../exe/sigfactory", __dir__)
   LIB = File.expand_path("../lib", __dir__)
   STUB = File.expand_path("support/rails.rbs", __dir__)
 
-  # The environment of a process outside railscan's bundle.
+  # The environment of a process outside sigfactory's bundle.
   UNBUNDLED = Bundler.unbundled_env.freeze
 
-  # What railscan never copies: the database, logs, and the installed
+  # What sigfactory never copies: the database, logs, and the installed
   # collection, which a copy links to instead.
   LEFT_OUT = %w[db/development.sqlite3 log tmp .gem_rbs_collection].freeze
 
-  def self.facts = @facts ||= Railscan::Facts.load(File.join(DIR, Railscan::Workspace::FACTS))
+  def self.facts = @facts ||= Sigfactory::Facts.load(File.join(DIR, Sigfactory::Workspace::FACTS))
 
   # What the shop's own signature files declare, over the core signatures
   # and the stand-in for the Rails ones: what the committed signatures were
   # written around, as far as a pure test can know it.
-  def self.declarations = @declarations ||= Railscan::Declarations.read(DIR, [library])
+  def self.declarations = @declarations ||= Sigfactory::Declarations.read(DIR, [library])
 
   # The core signatures, the libraries the probes name, and the stand-in.
   def self.library
@@ -38,13 +38,13 @@ module Shop
     loader
   end
 
-  # What the shop's test folder defines, read from its source as railscan
+  # What the shop's test folder defines, read from its source as sigfactory
   # reads it: the Steepfile checks the folder and the autoloaders never
   # load it.
-  def self.outlines = @outlines ||= Railscan::Workspace.new(DIR).outlines(facts, Railscan::Project.open(DIR).checked_files)
+  def self.outlines = @outlines ||= Sigfactory::Workspace.new(DIR).outlines(facts, Sigfactory::Project.open(DIR).checked_files)
 
   # The shop's own signature files, by path, as an app keeps them.
-  def self.app_signatures = Railscan::Declarations.app_files(DIR).to_h { [_1, File.read(File.join(DIR, _1))] }
+  def self.app_signatures = Sigfactory::Declarations.app_files(DIR).to_h { [_1, File.read(File.join(DIR, _1))] }
 
   # Booting the app needs its bundle, and type checking it needs the Rails
   # signatures of its collection. Neither is there in a fresh checkout.
@@ -60,10 +60,10 @@ module Shop
   end
 
   # Skips a test that needs the booted fixture, or fails it when
-  # RAILSCAN_FIXTURE=required says the fixture must be there.
+  # SIGFACTORY_FIXTURE=required says the fixture must be there.
   def self.require!(test)
     reason = missing or return
-    test.flunk("RAILSCAN_FIXTURE=required, but #{reason}") if ENV["RAILSCAN_FIXTURE"] == "required"
+    test.flunk("SIGFACTORY_FIXTURE=required, but #{reason}") if ENV["SIGFACTORY_FIXTURE"] == "required"
     test.skip(reason)
   end
 
@@ -94,12 +94,12 @@ module Shop
     File.join(dir, "db/development.sqlite3")
   end
 
-  # Runs the railscan command in dir, in railscan's own bundle. Returns the
+  # Runs the sigfactory command in dir, in sigfactory's own bundle. Returns the
   # exit status, stdout, and stderr. The command runs in a fork of this
-  # process, which has railscan loaded: starting Ruby and loading it again
+  # process, which has sigfactory loaded: starting Ruby and loading it again
   # took 0.6 s of each of the suite's 48 runs. Shop.exe runs the file a
   # user runs.
-  def self.railscan(dir, *args)
+  def self.sigfactory(dir, *args)
     out, out_writer = IO.pipe
     err, err_writer = IO.pipe
     pid = fork do
@@ -110,7 +110,7 @@ module Shop
       Dir.chdir(dir)
       status =
         begin
-          Railscan::CLI.new.run(args)
+          Sigfactory::CLI.new.run(args)
         rescue SystemExit => e
           e.status
         rescue Exception => e # rubocop:disable Lint/RescueException
@@ -131,7 +131,7 @@ module Shop
   # What `rbs validate` says against the app in dir, of the declarations
   # its sig folder writes, read beside its RBS collection; empty when it
   # says nothing. The command itself validates the collection's every
-  # declaration too, which took 18 s and says nothing of railscan.
+  # declaration too, which took 18 s and says nothing of sigfactory.
   def self.validation(dir)
     require "rbs/cli"
     options = RBS::CLI::LibraryOptions.new
@@ -173,7 +173,7 @@ module Shop
     def finish = 0
   end
 
-  # Runs exe/railscan itself in dir, as a user would.
+  # Runs exe/sigfactory itself in dir, as a user would.
   def self.exe(dir, *args)
     out, err, status = Open3.capture3(RbConfig.ruby, "-I", LIB, EXE, *args, chdir: dir)
     [status.exitstatus, out, err]
@@ -192,22 +192,22 @@ module Probe
     end
   RUBY
 
-  # Each diagnostic Steep reports on the given Ruby, as railscan prints it.
+  # Each diagnostic Steep reports on the given Ruby, as sigfactory prints it.
   # The shop's own signature files and the given RBS are the app's, so
-  # railscan leaves out what they declare, as it does in an app. With
+  # sigfactory leaves out what they declare, as it does in an app. With
   # outlined, the Ruby is read as code the autoloaders do not load, and the
   # checker reads it with the notes Implements adds.
   def self.check(ruby, rbs: "", facts: Shop.facts, app: Shop.app_signatures, untyped: false, outlined: false)
     project(ruby, rbs: rbs, facts: facts, app: app, outlined: outlined) do |project|
       project.diagnostics(untyped: untyped).map do |diagnostic, call|
-        (call ? Railscan::Diagnosis.rewrite(diagnostic, call, facts) : diagnostic)
+        (call ? Sigfactory::Diagnosis.rewrite(diagnostic, call, facts) : diagnostic)
       end
     end
   end
 
-  # What railscan unchecked reports on the given Ruby.
+  # What sigfactory unchecked reports on the given Ruby.
   def self.unchecked(ruby, rbs: "", facts: Shop.facts, app: Shop.app_signatures)
-    project(ruby, rbs: rbs, facts: facts, app: app) { Railscan::Unchecked.of(_1.queries, facts) }
+    project(ruby, rbs: rbs, facts: facts, app: app) { Sigfactory::Unchecked.of(_1.queries, facts) }
   end
 
   def self.project(ruby, rbs:, facts:, app:, outlined: false)
@@ -217,11 +217,11 @@ module Probe
       write(dir, "sig/probe.rbs", rbs)
       write(dir, "app/probe.rb", ruby)
       write(dir, "Steepfile", STEEPFILE)
-      project = Railscan::Project.open(dir)
-      declared = Railscan::Declarations.read(dir, project.libraries("sig/railscan/x.rbs"))
-      outlines = outlined ? Railscan::Outline.of(ruby) : []
-      Railscan::Signatures.of(facts, declared, outlines).each { write(dir, File.join("sig/railscan", _1), _2) }
-      project.implementing(*Railscan::Signatures.known(facts, declared, outlines)) if outlined
+      project = Sigfactory::Project.open(dir)
+      declared = Sigfactory::Declarations.read(dir, project.libraries("sig/sigfactory/x.rbs"))
+      outlines = outlined ? Sigfactory::Outline.of(ruby) : []
+      Sigfactory::Signatures.of(facts, declared, outlines).each { write(dir, File.join("sig/sigfactory", _1), _2) }
+      project.implementing(*Sigfactory::Signatures.known(facts, declared, outlines)) if outlined
       yield project
     end
   end

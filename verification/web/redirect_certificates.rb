@@ -50,7 +50,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("redirects")
-  lines = ["import Redirect", "open Railscan.Redirect"]
+  lines = ["import Redirect", "open Sigfactory.Redirect"]
   lines.concat(RedirectCertificates.render(report, File.read(File.join(output, "redirects.rbs")))) if report["observations"]
   File.write(File.join(output, "RedirectChecks.lean"), lines.join("\n") + "\n")
 end

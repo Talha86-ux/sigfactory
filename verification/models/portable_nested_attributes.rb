@@ -63,7 +63,7 @@ module PortableNestedAttributes
     owner = "::#{model.fetch(:name)}"
     field = model.fetch(:nested_attributes).first.fetch(:field)
     ruby = <<~RUBY
-      class RailscanNestedAttributesProbe
+      class SigfactoryNestedAttributesProbe
         def assign(owner)
           owner.#{field} = [{}]
         end
@@ -73,7 +73,7 @@ module PortableNestedAttributes
       end
     RUBY
     rbs = <<~RBS
-      class RailscanNestedAttributesProbe
+      class SigfactoryNestedAttributesProbe
         def assign: (#{owner}) -> void
         def build: () -> #{owner}
         def bad_payload: () -> #{owner}

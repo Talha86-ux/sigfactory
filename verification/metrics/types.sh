@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Counts a target's typed and untyped calls after `railscan init`, in a copy
+# Counts a target's typed and untyped calls after `sigfactory init`, in a copy
 # of the pinned submodule, and writes scarp's per-file CSV to OUT.
 # The copy boots with a database of its own, as the plan allows for Writebook
 # and Campfire. The submodule itself stays unchanged.
@@ -26,13 +26,13 @@ gem list -i bundler -v "$bundler" > /dev/null || gem install bundler -v "$bundle
 cat >> Gemfile <<GEMFILE
 
 group :development do
-  gem "railscan", path: "$checkout"
+  gem "sigfactory", path: "$checkout"
   gem "scarp", "0.1.0"
 end
 GEMFILE
 # ractor-dispatch ships a signature that reopens Ractor as a module, which
 # neither Steep nor scarp can load, so the collection leaves it out.
-ruby -I"$checkout/lib" -rrailscan/init -e 'print Railscan::Init::COLLECTION_TEXT' > rbs_collection.yaml
+ruby -I"$checkout/lib" -rsigfactory/init -e 'print Sigfactory::Init::COLLECTION_TEXT' > rbs_collection.yaml
 printf 'gems:\n  - name: ractor-dispatch\n    ignore: true\n' >> rbs_collection.yaml
 # CodeTriage commits no database.yml, only the one its CI uses (Postgres on
 # localhost, user postgres), which the metrics workflow gives it.
@@ -43,5 +43,5 @@ bundle "_${bundler}_" install --quiet
 # db:prepare would also run the seeds, and CodeTriage's seeds enqueue jobs
 # into Redis, so only the schema is loaded.
 bundle "_${bundler}_" exec bin/rails db:create db:schema:load > /dev/null
-bundle "_${bundler}_" exec railscan init
+bundle "_${bundler}_" exec sigfactory init
 bundle "_${bundler}_" exec scarp stats --format=csv > "$out"

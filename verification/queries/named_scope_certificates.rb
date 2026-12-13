@@ -61,7 +61,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json")))
-  lines = ["import NamedScope", "open Railscan.AssociationExtension Railscan.NamedScope"]
+  lines = ["import NamedScope", "open Sigfactory.AssociationExtension Sigfactory.NamedScope"]
   lines.concat(NamedScopeCertificates.render(report, File.read(File.join(output, "model_queries.rbs"))))
   File.write(File.join(output, "NamedScopeChecks.lean"), lines.join("\n") + "\n")
 end

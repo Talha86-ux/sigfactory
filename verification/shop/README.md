@@ -14,7 +14,7 @@ bundle exec ruby verification/shop/static.rb "$cache/shop.json"
 ```
 
 The locked versions (Prism 1.9.0, RBS 4.2.0, Bundler 4.0.18) reproduced the
-initial counts before extending inference. [Static callers](static.rb) uses Railscan's in-process
+initial counts before extending inference. [Static callers](static.rb) uses Sigfactory's in-process
 Steep 2.1.0 project with collection loading disabled and only the generated
 Rack fragment. It accepts `Rack.release.upcase` and requires exact diagnostics
 for an extra argument, an integer operation on the result and a misspelling.

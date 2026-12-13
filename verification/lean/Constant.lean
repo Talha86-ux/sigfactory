@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Constant
+namespace Sigfactory.Constant
 
 inductive Atom where
   | int (value : Int)
@@ -56,9 +56,9 @@ def label (binding : Binding) : String :=
     | .integer => "integer"
     | .string => "string")
 
-end Railscan.Constant
+end Sigfactory.Constant
 
-open Railscan.Constant
+open Sigfactory.Constant
 
 def main : IO Unit := do
   for frozen in [false, true] do

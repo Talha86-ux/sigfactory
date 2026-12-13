@@ -175,7 +175,7 @@ module PortableReaderExpressions
     end
     <<~LEAN
       import ReaderExpression
-      open Railscan.ReaderExpression
+      open Sigfactory.ReaderExpression
       example : [#{claims.join(', ')}].all checkResult = true := by decide
       example : splitResult .nilValue = none := by decide
       example : presence .nilValue = false := by decide

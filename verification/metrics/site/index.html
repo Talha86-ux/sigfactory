@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>railscan: Lean and type coverage on real Rails apps</title>
+<title>sigfactory: Lean and type coverage on real Rails apps</title>
 <style>
   :root {
     color-scheme: light;
@@ -44,16 +44,16 @@
 </style>
 </head>
 <body>
-<h1>railscan on real Rails apps</h1>
-<p class="note"><a href="https://github.com/meganemura/railscan">github.com/meganemura/railscan</a></p>
-<p class="note">How much of real Rails apps railscan can type check, and how much of it rests on contracts checked in Lean.
-Each app is pinned at one commit, so a change in these numbers comes from railscan or its tools.
+<h1>sigfactory on real Rails apps</h1>
+<p class="note"><a href="https://github.com/meganemura/sigfactory">github.com/meganemura/sigfactory</a></p>
+<p class="note">How much of real Rails apps sigfactory can type check, and how much of it rests on contracts checked in Lean.
+Each app is pinned at one commit, so a change in these numbers comes from sigfactory or its tools.
 Each point is one daily run; <a href="history.jsonl">history.jsonl</a> holds every run.</p>
 
 <h2>The apps, in order</h2>
 <p class="note">The work takes one app at a time, from the smallest and most ordinary to the largest, and runs the same commands on each.
 CodeTriage comes first: it runs on released Rails, and its lock has a checksum for every gem.
-The list and its reasons are in <a href="https://github.com/meganemura/railscan/blob/main/docs/goals.md#target-applications">docs/goals.md</a>.</p>
+The list and its reasons are in <a href="https://github.com/meganemura/sigfactory/blob/main/docs/goals.md#target-applications">docs/goals.md</a>.</p>
 <table class="targets">
 <tr><th>Order</th><th>App</th><th>License</th><th>Ruby in app/</th><th>Here</th></tr>
 <tr><td>1</td><td><a href="https://github.com/codetriage/CodeTriage">CodeTriage</a></td><td>MIT</td><td>about 3,000 lines</td><td>measured daily</td></tr>
@@ -109,7 +109,7 @@ function chart(target, rows, series) {
     svg += `<path class="line" d="${path}" stroke="${color}"/>`;
     for (const row of own) {
       svg += `<circle class="dot" r="4" cx="${x(Date.parse(row.at))}" cy="${y(s.value(row))}" fill="${color}">` +
-        `<title>${day(Date.parse(row.at))} ${s.name}: ${s.value(row).toLocaleString()} (railscan ${(row.railscan || '').slice(0, 7)})</title></circle>`;
+        `<title>${day(Date.parse(row.at))} ${s.name}: ${s.value(row).toLocaleString()} (sigfactory ${(row.sigfactory || '').slice(0, 7)})</title></circle>`;
     }
     const last = own[own.length - 1];
     if (series.length > 1) {
@@ -153,7 +153,7 @@ function section(t, rows) {
     (f ? tile(pct(f.stages.target, f.used), `${of(f.stages.target, f.used)} Rails features ${t.title} uses are checked in Lean on ${t.title}. ${f.stages.shop} more on the shop fixture only, ${f.stages.open} with no Lean model yet. ${t.title} uses ${of(f.used, f.catalog)} features listed`) : '') +
     '</div>' +
     `<h3>${t.title} calls the checker can type</h3>` +
-    '<p class="note">Calls in <code>app/</code> and <code>lib/</code> after <code>railscan init</code>, counted by <code>scarp stats</code>.</p>' +
+    '<p class="note">Calls in <code>app/</code> and <code>lib/</code> after <code>sigfactory init</code>, counted by <code>scarp stats</code>.</p>' +
     `<div class="legend" id="legend-types-${t.id}"></div><div id="chart-types-${t.id}"></div>` +
     `<h3>Rails features ${t.title} uses, by evidence</h3>` +
     `<p class="note">A feature is checked on ${t.title} when its Lean model was certified against ${t.title}'s own calls. ` +
@@ -188,11 +188,11 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
   const runs = rows.filter((row, i) => i === 0 || row.at !== rows[i - 1].at);
   chart('chart-theorems', runs, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
 
-  const head = ['Run', 'railscan', 'App', 'Theorems', 'sorry', 'Typed', 'Untyped', 'Checked on the app', 'Shop only', 'Open'];
+  const head = ['Run', 'sigfactory', 'App', 'Theorems', 'sorry', 'Typed', 'Untyped', 'Checked on the app', 'Shop only', 'Open'];
   const cell = v => v == null ? '' : v.toLocaleString();
   document.getElementById('table').innerHTML =
     `<tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>` +
-    [...rows].reverse().map(row => `<tr><td>${row.at.slice(0, 16).replace('T', ' ')}</td><td>${(row.railscan || '').slice(0, 7)}</td><td>${row.target?.name || ''}</td>` +
+    [...rows].reverse().map(row => `<tr><td>${row.at.slice(0, 16).replace('T', ' ')}</td><td>${(row.sigfactory || '').slice(0, 7)}</td><td>${row.target?.name || ''}</td>` +
       [row.lean?.theorems, row.lean?.sorry, row.types?.typed, row.types?.untyped,
         row.features?.stages.target, row.features?.stages.shop, row.features?.stages.open].map(v => `<td>${cell(v)}</td>`).join('') + '</tr>').join('');
 });

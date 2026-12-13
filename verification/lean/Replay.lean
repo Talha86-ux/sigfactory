@@ -1,6 +1,6 @@
 -- Emit a small deterministic corpus for comparison with CRuby.
 import Positionals
-open Railscan
+open Sigfactory
 
 def shapes : List Shape := Id.run do
   let mut result := #[]

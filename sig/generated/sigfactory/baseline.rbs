@@ -1,0 +1,108 @@
+# Generated from lib/sigfactory/baseline.rb with RBS::Inline
+
+module Sigfactory
+  # The shelf: the diagnostics an app has put aside, as
+  # .sigfactory/baseline.json holds them, and what a run prints once they are
+  # set aside. An entry is a path, a diagnostic id, a message, and how many
+  # times the three occur together, with no line, so an edit above a
+  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote is about
+  # a model, so it never goes on the shelf and is always printed. Pure:
+  # diagnostics in, the shelf or what to print out.
+  class Baseline < Data
+    attr_reader entries(): Array[Baseline::Entry]
+
+    def self.new: (Array[Baseline::Entry] entries) -> instance
+                | (entries: Array[Baseline::Entry]) -> instance
+
+    def self.members: () -> [ :entries ]
+
+    def members: () -> [ :entries ]
+  end
+
+  class Baseline
+    # The format of baseline.json. A change that an older sigfactory cannot
+    # read raises it. Format 2 holds the untyped calls too; a format 1 file
+    # would print every one of them as new.
+    FORMAT: Integer
+
+    # The JSON is not a baseline this sigfactory can read.
+    class Invalid < StandardError
+    end
+
+    class Entry < Data
+      attr_reader path(): String
+
+      attr_reader id(): String
+
+      attr_reader message(): String
+
+      attr_reader count(): Integer
+
+      def self.new: (String path, String id, String message, Integer count) -> instance
+                  | (path: String, id: String, message: String, count: Integer) -> instance
+
+      def self.members: () -> [ :path, :id, :message, :count ]
+
+      def members: () -> [ :path, :id, :message, :count ]
+    end
+
+    # A run against the shelf: the diagnostics to print, in the order the
+    # run gave them; how many the shelf hid; and how many the shelf holds
+    # that the run did not have.
+    class Result < Data
+      attr_reader printed(): Array[Diagnostic]
+
+      attr_reader hidden(): Integer
+
+      attr_reader stale(): Integer
+
+      def self.new: (Array[Diagnostic] printed, Integer hidden, Integer stale) -> instance
+                  | (printed: Array[Diagnostic], hidden: Integer, stale: Integer) -> instance
+
+      def self.members: () -> [ :printed, :hidden, :stale ]
+
+      def members: () -> [ :printed, :hidden, :stale ]
+    end
+
+    # The shelf of every diagnostic sigfactory did not rewrite.
+    # @rbs diagnostics: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Baseline
+    def self.of: (Array[Diagnostic]) -> Baseline
+
+    # @rbs text: String
+    # : (String) -> Baseline
+    def self.parse: (String) -> Baseline
+
+    # @rbs value: untyped
+    # @rbs at: String
+    # : (untyped, String) -> Entry
+    def self.entry_of: (untyped, String) -> Entry
+
+    # @rbs entries: Array[Entry]
+    # : (Array[Entry]) -> Baseline
+    def self.sorted: (Array[Entry]) -> Baseline
+
+    # What a diagnostic is on the shelf by. A line is not part of it.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> [String, String, String]
+    def self.key: (Diagnostic) -> [ String, String, String ]
+
+    # One entry per line, so a shelf that shrinks is a diff that removes lines.
+    # : () -> String
+    def to_json: () -> String
+
+    # : () -> Integer
+    def size: () -> Integer
+
+    # Sets the shelf's diagnostics aside. When a path holds more of an entry
+    # than its count, the last ones in the file are printed: an edit adds
+    # them more often below what was there than above it. paths names the
+    # files the run checked, or nil for all of them; an entry of a file the
+    # run did not check is neither hidden nor stale, because the run cannot
+    # know whether it still occurs.
+    # @rbs diagnostics: Array[Diagnostic]
+    # @rbs paths: Array[String]?
+    # : (Array[Diagnostic], ?paths: Array[String]?) -> Result
+    def apply: (Array[Diagnostic], ?paths: Array[String]?) -> Result
+  end
+end

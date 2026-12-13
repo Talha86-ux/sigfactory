@@ -144,7 +144,7 @@ module PortableCoreExt
     rows = blank.map { |name, value| "(.#{names.fetch(name)}, #{value})" }.join(", ")
     <<~LEAN
       import Blank
-      open Railscan.Blank
+      open Sigfactory.Blank
       example : checkTable [#{rows}] = true := by decide
       example : afterBlankGuard .nil = none := guard_drops_nil
       example : afterBlankGuard .float = some .float := guard_keeps_float

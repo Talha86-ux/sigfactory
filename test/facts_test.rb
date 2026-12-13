@@ -2,18 +2,18 @@
 
 require "test_helper"
 
-# Facts are parsed once, at the boundary, and a fact railscan cannot use is
+# Facts are parsed once, at the boundary, and a fact sigfactory cannot use is
 # refused with the place it sits.
 class FactsTest < Minitest::Test
   def test_reader_checks_the_requested_class_and_allows_an_absent_or_null_optional_key
-    reader = Railscan::Facts::Reader.new({ "name" => "Shop", "id" => 1, "tags" => [], "options" => {}, "empty" => nil }, "facts")
+    reader = Sigfactory::Facts::Reader.new({ "name" => "Shop", "id" => 1, "tags" => [], "options" => {}, "empty" => nil }, "facts")
     assert_equal "Shop", reader.fetch("name", String)
     assert_equal 1, reader.fetch("id", Integer)
     assert_equal [], reader.optional("tags", Array)
     assert_equal({}, reader.fetch("options", Hash))
     assert_nil reader.optional("absent", String)
     assert_nil reader.optional("empty", String)
-    error = assert_raises(Railscan::Facts::Invalid) { reader.optional("id", String) }
+    error = assert_raises(Sigfactory::Facts::Invalid) { reader.optional("id", String) }
     assert_equal "facts.id: expected string, got 1", error.message
   end
 
@@ -30,7 +30,7 @@ class FactsTest < Minitest::Test
         end
       RUBY
       Probe.write(dir, "lib/user.rb", <<~RUBY)
-        reader = Railscan::Facts::Reader.new({"name" => "a", "id" => 1}, "facts")
+        reader = Sigfactory::Facts::Reader.new({"name" => "a", "id" => 1}, "facts")
         reader.fetch("name", String).upcase
         reader.fetch("id", Integer).succ
         reader.optional("name", String)&.upcase
@@ -38,24 +38,24 @@ class FactsTest < Minitest::Test
         reader.optional("name", String).upcase
         reader.fetch("id", Integer).upcase
       RUBY
-      errors = Railscan::Project.open(dir).diagnostics.map(&:first)
+      errors = Sigfactory::Project.open(dir).diagnostics.map(&:first)
       assert_equal [5, 6, 7], errors.map(&:line).sort, errors.join("\n")
       assert_equal ["Ruby::NoMethod"], errors.map(&:id).uniq
     end
   end
 
-  def committed = JSON.parse(File.read(File.join(Shop::DIR, Railscan::Workspace::FACTS)))
+  def committed = JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)))
 
   def refusal(&change)
     json = committed
     change.call(json)
-    error = assert_raises(Railscan::Facts::Invalid) { Railscan::Facts.parse(JSON.generate(json)) }
+    error = assert_raises(Sigfactory::Facts::Invalid) { Sigfactory::Facts.parse(JSON.generate(json)) }
     error.message
   end
 
   def test_the_committed_facts_round_trip_through_json
-    assert_equal Shop.facts, Railscan::Facts.parse(Shop.facts.to_json)
-    assert_equal File.read(File.join(Shop::DIR, Railscan::Workspace::FACTS)), Shop.facts.to_json
+    assert_equal Shop.facts, Sigfactory::Facts.parse(Shop.facts.to_json)
+    assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
   end
 
   def test_the_shop_reads_as_its_models_say
@@ -82,7 +82,7 @@ class FactsTest < Minitest::Test
                     UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/blank_errors_override.rb", "app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
-    assert_equal({ "name" => "ActiveModel::Errors", "includes" => ["Enumerable", "ErrorSummary"], "extends" => ["BlankErrors"], "prepends" => ["DistinctMessages"], "defined_methods" => [Railscan::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])] }, Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s))
+    assert_equal({ "name" => "ActiveModel::Errors", "includes" => ["Enumerable", "ErrorSummary"], "extends" => ["BlankErrors"], "prepends" => ["DistinctMessages"], "defined_methods" => [Sigfactory::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])] }, Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s))
     helper = Shop.facts.namespace("ReceiptsHelper") or flunk
     assert_equal ["ActionView::Base", "paths"], [helper.self_type, helper.url_helpers]
     payments = Shop.facts.namespace("Payments") or flunk
@@ -136,12 +136,12 @@ class FactsTest < Minitest::Test
     entries = Shop.facts.models.flat_map { |model| model.untyped.map { "#{model.name} #{_1.subject}: #{_1.reason}" } }
     assert_equal [
       "Comment association commentable: a polymorphic association can hold a record of any model",
-      "Comment delegate_missing_to commentable: the target is not an association to one model, so railscan cannot know the methods the model hands it, and a call to one is an error",
-      "Coupon attribute code: UpcaseString is a type railscan does not know",
+      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+      "Coupon attribute code: UpcaseString is a type sigfactory does not know",
       "Customer attribute preferences: a JSON column has no declared shape",
       "Customer attribute settings: a serialized column holds whatever its coder loads",
       "Customer store accessor theme: the store settings declares no type for its keys",
-      "GiftCoupon attribute code: UpcaseString is a type railscan does not know"
+      "GiftCoupon attribute code: UpcaseString is a type sigfactory does not know"
     ], entries
   end
 
@@ -158,7 +158,7 @@ class FactsTest < Minitest::Test
     view = Shop.facts.views.find { _1.helpers.include?("ReceiptsHelper") } || flunk
     assert_equal [%w[MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper], true],
                  [view.helpers, view.helper_methods.map(&:name).include?("store_name")]
-    assert_includes File.read(File.join(Shop::DIR, "sig/railscan/receipts_helper.rbs")), <<~RBS
+    assert_includes File.read(File.join(Shop::DIR, "sig/sigfactory/receipts_helper.rbs")), <<~RBS
       interface ::ReceiptsHelper::_View
         def amount: (untyped cents) ?{ (?) -> untyped } -> untyped
         def store_name: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
@@ -170,7 +170,7 @@ class FactsTest < Minitest::Test
   # so a module that every including mailer has them in may call them.
   def test_a_module_whose_includers_all_answer_the_route_helpers_answers_them
     assert_equal "urls", Shop.facts.namespace("OrderMention")&.url_helpers
-    assert_includes File.read(File.join(Shop::DIR, "sig/railscan/order_mention.rbs")), <<~RBS
+    assert_includes File.read(File.join(Shop::DIR, "sig/sigfactory/order_mention.rbs")), <<~RBS
       module ::OrderMention : ::ActionMailer::Base
         include ::_RouteUrlHelpers
     RBS
@@ -186,11 +186,11 @@ class FactsTest < Minitest::Test
     assert_equal [true, %w[[] type]], [typed.descendants, typed.singleton_methods.keys]
     price = Shop.facts.answers.find { _1.name == "ShippingQuote" }&.instance_methods&.fetch("price")
     assert_equal ["public", [%w[rest extras], %w[keyreq zone], %w[key insured], %w[keyrest surcharges], %w[block adjust]]],
-                 price.is_a?(Railscan::Facts::Method) ? [price.visibility, price.parameters.map { [_1.kind, _1.name] }] : flunk
+                 price.is_a?(Sigfactory::Facts::Method) ? [price.visibility, price.parameters.map { [_1.kind, _1.name] }] : flunk
   end
 
-  def test_a_fact_railscan_cannot_use_is_refused_with_its_place
-    assert_equal "facts.railscan: format 1, but this railscan reads format 17", refusal { _1["railscan"] = 1 }
+  def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 17", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[35].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][35]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),
@@ -203,6 +203,6 @@ class FactsTest < Minitest::Test
                  refusal { _1["answers"][0]["kind"] = "gone" }
     assert_equal %(facts.answers[0].instance_methods["place"].visibility: expected one of public, protected, private, got "hidden"),
                  refusal { _1["answers"][0]["instance_methods"]["place"]["visibility"] = "hidden" }
-    assert_match(/\Afacts: not JSON/, assert_raises(Railscan::Facts::Invalid) { Railscan::Facts.parse("{") }.message)
+    assert_match(/\Afacts: not JSON/, assert_raises(Sigfactory::Facts::Invalid) { Sigfactory::Facts.parse("{") }.message)
   end
 end

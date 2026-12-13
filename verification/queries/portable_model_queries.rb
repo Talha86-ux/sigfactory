@@ -235,18 +235,18 @@ module PortableModelQueries
     return { accepted: 0, rejected: 0 } unless model
     owner = "::#{model.fetch(:name)}"
     ruby = <<~RUBY
-      class RailscanModelQueryProbe
+      class SigfactoryModelQueryProbe
         def single = #{owner}.create!(id: 1)
         def batch = #{owner}.create!([{ id: 2 }, { id: 3 }])
         def boolean = #{owner}.where(id: 1).exists?
         def removed = #{owner}.where(id: 1).destroy_all
-        def bad_field = #{owner}.where(unknown_railscan_field: 1)
+        def bad_field = #{owner}.where(unknown_sigfactory_field: 1)
         def bad_return = #{owner}.create!([{ id: 1 }])
         def fragment = #{owner}.where("id = ?", 1).where.not("id = 2")
       end
     RUBY
     rbs = <<~RBS
-      class RailscanModelQueryProbe
+      class SigfactoryModelQueryProbe
         def single: () -> #{owner}
         def batch: () -> ::Array[#{owner}]
         def boolean: () -> bool
@@ -264,10 +264,10 @@ module PortableModelQueries
     return { accepted: 5, rejected: expected.size } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
-      class RailscanModelConstructionProbe
+      class SigfactoryModelConstructionProbe
         def built = #{owner}.new(id: 1) { |record| record }
         def empty = #{owner}.new
-        def bad_field = #{owner}.new(unknown_railscan_field: 1)
+        def bad_field = #{owner}.new(unknown_sigfactory_field: 1)
         def bad_batch = #{owner}.new([{ id: 1 }])
         def bad_return = #{owner}.new(id: 1)
         def written = #{owner}.new.tap { _1.id = 1 }
@@ -275,7 +275,7 @@ module PortableModelQueries
       end
     RUBY
     rbs = <<~RBS
-      class RailscanModelConstructionProbe
+      class SigfactoryModelConstructionProbe
         def built: () -> #{owner}
         def empty: () -> #{owner}
         def bad_field: () -> #{owner}
@@ -311,14 +311,14 @@ module PortableModelQueries
                 '"not a registered value"'
               end
     ruby = <<~RUBY
-      class RailscanEnumProbe
+      class SigfactoryEnumProbe
         def from_label = #{owner}.create!(#{field}: #{label})
         def raw_filter = #{owner}.where(#{field}: #{unknown}).pluck(:#{field})
         def wrong_assignment = #{owner}.create!(#{field}: #{unknown})
       end
     RUBY
     rbs = <<~RBS
-      class RailscanEnumProbe
+      class SigfactoryEnumProbe
         def from_label: () -> #{owner}
         def raw_filter: () -> ::Array[#{enum.fetch(:read)}]
         def wrong_assignment: () -> #{owner}
@@ -546,17 +546,17 @@ module PortableModelQueries
   def self.probe_primary_abstract(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:primary_abstract_class]
     source = <<~RUBY
-      class RailscanAbstractRecordProbe < ActiveRecord::Base
+      class SigfactoryAbstractRecordProbe < ActiveRecord::Base
         def self.valid = primary_abstract_class
         def self.wrong_result = primary_abstract_class
         def self.wrong_argument = primary_abstract_class(:extra)
       end
     RUBY
     types = <<~RBS
-      class ::RailscanAbstractRecordProbe < ::ActiveRecord::Base
-        def self.valid: () -> singleton(::RailscanAbstractRecordProbe)
+      class ::SigfactoryAbstractRecordProbe < ::ActiveRecord::Base
+        def self.valid: () -> singleton(::SigfactoryAbstractRecordProbe)
         def self.wrong_result: () -> ::Integer
-        def self.wrong_argument: () -> singleton(::RailscanAbstractRecordProbe)
+        def self.wrong_argument: () -> singleton(::SigfactoryAbstractRecordProbe)
       end
     RBS
     diagnostics = Portable.measure({ "app/primary_abstract_probe.rb" => source }, signature + types).fetch(:diagnostics)
@@ -571,7 +571,7 @@ module PortableModelQueries
     target = "::#{model.fetch(:name)}"
     rows = "#{target}::#{model.fetch(:collection) ? '_Rows' : '_Query'}"
     source = <<~RUBY
-      class RailscanIterationProbe
+      class SigfactoryIterationProbe
         def materialized(rows) = rows.each { |row| record(row) }
         def deferred(rows) = rows.each
         def wrong_element(rows) = rows.each { |row| integer(row) }
@@ -580,7 +580,7 @@ module PortableModelQueries
       end
     RUBY
     types = <<~RBS
-      class ::RailscanIterationProbe
+      class ::SigfactoryIterationProbe
         def materialized: (#{rows}) -> ::Array[#{target}]
         def deferred: (#{rows}) -> ::Enumerator[#{target}, ::Array[#{target}]]
         def wrong_element: (#{rows}) -> void

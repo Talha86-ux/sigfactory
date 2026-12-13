@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.GlobalIDEncoding
+namespace Sigfactory.GlobalIDEncoding
 
 def alphabet : List Char :=
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".toList
@@ -39,4 +39,4 @@ theorem url_alphabet_uses_dash : encode [248] = ['-', 'A'] := by decide
 
 theorem url_alphabet_uses_underscore : encode [252] = ['_', 'A'] := by decide
 
-end Railscan.GlobalIDEncoding
+end Sigfactory.GlobalIDEncoding

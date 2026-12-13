@@ -50,10 +50,10 @@ module ScopeCertificates
       <<~LEAN
         theorem callback_#{i} (result : Kind) :
             result ∈ ([#{kinds.join(', ')}] : List Kind) ↔ resolve .relation result = .relation :=
-          Railscan.Scopes.exact _ (by decide) result
+          Sigfactory.Scopes.exact _ (by decide) result
       LEAN
     end
-    ["import Scopes", "open Railscan.Scopes", *proofs].join("\n")
+    ["import Scopes", "open Sigfactory.Scopes", *proofs].join("\n")
   end
 end
 

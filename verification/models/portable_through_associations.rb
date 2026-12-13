@@ -80,7 +80,7 @@ module PortableThroughAssociations
     return { accepted: 0, rejected: 0 } unless row
     owner, name, bridge, target = row.values_at(:owner, :name, :bridge, :target)
     ruby = <<~RUBY
-      class RailscanThroughProbe
+      class SigfactoryThroughProbe
         def target(owner) = owner.#{name}.first!
         def filtered(owner) = owner.#{name}.where.not(id: 0).order(:id).limit(1).first!
         def created(bridge) = bridge.#{name}.create!
@@ -89,7 +89,7 @@ module PortableThroughAssociations
       end
     RUBY
     rbs = <<~RBS
-      class RailscanThroughProbe
+      class SigfactoryThroughProbe
         def target: (::#{owner}) -> ::#{target}
         def filtered: (::#{owner}) -> ::#{target}
         def created: (::#{bridge}) -> ::#{target}

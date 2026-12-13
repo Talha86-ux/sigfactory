@@ -3,7 +3,7 @@
 -- side effects of user-defined predicates are outside this model.
 import Std
 
-namespace Railscan.Assertions
+namespace Sigfactory.Assertions
 
 inductive Check where
   | equal (nilExpected equalValues : Bool)
@@ -35,4 +35,4 @@ theorem emptySuccess (x y : Bool) :
 example : run (.equal true true) = ⟨none, 1⟩ := by decide
 example : run (.empty true true) = ⟨some true, 2⟩ := by decide
 
-end Railscan.Assertions
+end Sigfactory.Assertions

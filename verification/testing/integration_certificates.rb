@@ -36,7 +36,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("integration")
-  lines = ["import Integration", "open Railscan.Integration"]
+  lines = ["import Integration", "open Sigfactory.Integration"]
   lines.concat(IntegrationCertificates.render(File.read(File.join(output, "integrated.rbs")))) if report["sources"]
   File.write(File.join(output, "IntegrationChecks.lean"), lines.join("\n") + "\n")
 end

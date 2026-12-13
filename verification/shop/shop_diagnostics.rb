@@ -6,7 +6,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "tmpdir"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 require_relative "../queries/scopes"
 require_relative "../models/concerns"
@@ -31,7 +31,7 @@ def measure(files, signatures, binding = nil, concerns = nil)
       FileUtils.mkdir_p(File.dirname(full))
       File.binwrite(full, content)
     end
-    project = Railscan::Project.open(root)
+    project = Sigfactory::Project.open(root)
     Scopes.configure(project, binding) if binding
     Concerns.configure(project) if concerns
     raise "Incomplete file list" unless project.checked_files.sort == files.keys.sort

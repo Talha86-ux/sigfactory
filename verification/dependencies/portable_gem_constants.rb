@@ -7,7 +7,7 @@
 # declared here and not mixed into the test class, so that contract stays
 # with the helper types.
 require "digest"
-require_relative "../../lib/railscan/outline"
+require_relative "../../lib/sigfactory/outline"
 require_relative "../web/portable_application"
 require_relative "../application/portable_library_surface"
 
@@ -35,10 +35,10 @@ module PortableGemConstants
       source = File.binread(File.join(root, name))
       mocha ||= source.include?(MOCHA_REQUIRE)
       minitest_mock ||= source.include?(MOCK_REQUIRE)
-      outlined = Railscan::Outline.of(source)
+      outlined = Sigfactory::Outline.of(source)
       defined.concat(outlined.map { _1.name })
       defined.concat(outlined.filter_map { _1.superclass&.path })
-      Railscan::Outline.references(source).each do |ref|
+      Sigfactory::Outline.references(source).each do |ref|
         path = ref.path.delete_prefix("::")
         next unless path.match?(/\A[A-Z]/)
         names << path
@@ -141,7 +141,7 @@ module PortableGemConstants
     end
     <<~LEAN
       import GemConstant
-      open Railscan.GemConstant
+      open Sigfactory.GemConstant
       example : checkCounts [#{rows.join(", ")}] = true := by decide
       example : refuses "use_cassete" ["use_cassette"] = true := by decide
     LEAN

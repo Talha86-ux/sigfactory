@@ -104,7 +104,7 @@ module RailsStatusContract
       -- rack_status_code #{observation.dig('rack_status_code', 'file')}:#{observation.dig('rack_status_code', 'line')} sha256 #{observation.dig('rack_status_code', 'method_sha256')}
       -- head #{observation.dig('head', 'file')}:#{observation.dig('head', 'line')} sha256 #{observation.dig('head', 'method_sha256')}
       import StatusCode
-      open Railscan.StatusCode
+      open Sigfactory.StatusCode
 
       def table : Table := #{StatusCodeContract.table(observation.fetch('table'))}
       def obsolete : Table := #{StatusCodeContract.table(observation.fetch('obsolete'))}

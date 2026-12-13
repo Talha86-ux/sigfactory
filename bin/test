@@ -5,7 +5,7 @@
 # Other arguments go to Minitest, which reads ARGV at exit.
 #
 # With no file, the tests are dealt out to one process a processor
-# (RAILSCAN_TEST_PROCESSES sets how many): most tests compute in Ruby, where
+# (SIGFACTORY_TEST_PROCESSES sets how many): most tests compute in Ruby, where
 # threads only take turns. Each run keeps how long each test took in
 # tmp/test-times.json, and the next run deals the slow ones out first, so
 # the processes end together.
@@ -23,7 +23,7 @@ if files.empty? && !share
   require "open3"
   require "rbconfig"
 
-  count = Integer(ENV.fetch("RAILSCAN_TEST_PROCESSES", Etc.nprocessors))
+  count = Integer(ENV.fetch("SIGFACTORY_TEST_PROCESSES", Etc.nprocessors))
   runs = count.times.map do |index|
     Thread.new { Open3.capture2e(RbConfig.ruby, __FILE__, "--share=#{index}/#{count}", *options) }
   end

@@ -35,7 +35,7 @@ module ModelCertificates
     rows = mapping.map { |k, v| "(#{k.inspect}, #{v.inspect})" }.join(", ")
     <<~LEAN
       import Enum
-      open Railscan.Enum
+      open Sigfactory.Enum
       def shopMapping : Mapping := [#{rows}]
       def statusLabels : List String := #{labels.inspect}
       theorem shopStatus (value : String) :
@@ -50,7 +50,7 @@ if $PROGRAM_NAME == __FILE__
   report = JSON.parse(File.read(File.join(app, "models.json")))
   text = File.read(File.join(app, "models.rbs"))
   raise unless Digest::SHA256.hexdigest(text) == report.fetch("rbs_sha256")
-  fixture = File.expand_path("../../test/fixture/shop/sig/railscan", __dir__)
+  fixture = File.expand_path("../../test/fixture/shop/sig/sigfactory", __dir__)
   order = File.read(File.join(fixture, "order.rbs"))
   item = File.read(File.join(fixture, "line_item.rbs"))
   check = ModelCertificates

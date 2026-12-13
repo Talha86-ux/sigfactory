@@ -73,7 +73,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("cookies")
-  lines = ["import Cookie", "open Railscan.Cookie"]
+  lines = ["import Cookie", "open Sigfactory.Cookie"]
   lines.concat(CookieCertificates.render(report, File.read(File.join(output, "cookies.rbs")))) if report["observation"]
   File.write(File.join(output, "CookieChecks.lean"), lines.join("\n") + "\n")
 end

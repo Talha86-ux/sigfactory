@@ -2,7 +2,7 @@
 -- before the status assignment differs from rollback at commit time.
 import Std
 
-namespace Railscan.Update
+namespace Sigfactory.Update
 
 inductive Phase where
   | success | abort | beforeUpdate | afterUpdate | beforeCommit | afterCommit
@@ -46,9 +46,9 @@ def casesToReplay : List (String × Phase) :=
   [("success", .success), ("abort", .abort), ("before_update", .beforeUpdate),
    ("after_update", .afterUpdate), ("before_commit", .beforeCommit), ("after_commit", .afterCommit)]
 
-end Railscan.Update
+end Sigfactory.Update
 
-open Railscan.Update
+open Sigfactory.Update
 
 def main : IO Unit := do
   for (name, bang) in [("update", false), ("update!", true), ("paid!", true), ("toggle!", false)] do

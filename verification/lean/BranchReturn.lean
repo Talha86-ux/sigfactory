@@ -1,8 +1,8 @@
 import LiteralMethod
 
-namespace Railscan.BranchReturn
+namespace Sigfactory.BranchReturn
 
-open Railscan.LiteralMethod
+open Sigfactory.LiteralMethod
 
 inductive Tree where
   | value (kind : Kind)
@@ -37,4 +37,4 @@ theorem false_override_fits_boolean : covers [.bool] .no = true := rfl
 
 theorem missing_else_is_nil : run (fun _ => false) (.choose 0 (.value .string) (.value .nil)) = .nil := rfl
 
-end Railscan.BranchReturn
+end Sigfactory.BranchReturn

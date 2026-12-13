@@ -112,14 +112,14 @@ module PortableNamedScopes
     method = row.fetch(:methods).first.fetch(:name)
     field = row.fetch(:filter).fetch(:fields).first
     ruby = <<~RUBY
-      class RailscanNamedScopeProbe
+      class SigfactoryNamedScopeProbe
         def scoped = ::#{owner}.#{name}.where(#{field}: nil).#{method}
         def ordered = ::#{owner}.#{name}.#{method}.count
         def plain = ::#{owner}.where(#{field}: nil).#{method}
       end
     RUBY
     rbs = <<~RBS
-      class RailscanNamedScopeProbe
+      class SigfactoryNamedScopeProbe
         def scoped: () -> #{query}
         def ordered: () -> ::Integer
         def plain: () -> #{query}

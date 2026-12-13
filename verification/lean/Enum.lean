@@ -2,7 +2,7 @@
 -- The storage type provides exact equality after adapter decoding.
 import Std
 
-namespace Railscan.Enum
+namespace Sigfactory.Enum
 
 abbrev MappingOf (α : Type) := List (String × α)
 abbrev Mapping := MappingOf String
@@ -89,4 +89,4 @@ theorem attached_label_retained {α : Type} (label : String) (mapping : MappingO
 example : read "unknown" [("pending", "pending"), ("paid", "paid"), ("shipped", "shipped")] = none := by decide
 example : read "same" [("a", "same"), ("b", "same")] ≠ some "b" := by decide
 
-end Railscan.Enum
+end Sigfactory.Enum

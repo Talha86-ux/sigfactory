@@ -50,7 +50,7 @@ module DependencyStorageCertificates
   def self.render(entries, text)
     declarations = RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Class)
     raise "Missing class declarations" unless declarations.size == entries.size
-    lines = ["import Constructor", "open Railscan.Constructor"]
+    lines = ["import Constructor", "open Sigfactory.Constructor"]
     entries.zip(declarations).each do |row, declaration|
       raise "Missing identity evidence" unless row.fetch("identity_checks").positive?
       raise "Unexpected owner" unless declaration.name.to_s == "::#{row.fetch('owner')}"

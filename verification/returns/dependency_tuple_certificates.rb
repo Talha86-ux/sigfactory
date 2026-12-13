@@ -55,7 +55,7 @@ module DependencyTupleCertificates
       end
     end.to_h
     witnesses = observations.to_h { [_1.fetch("key"), _1] }
-    lean = ["import DependencyTuple", "open Railscan.DependencyTuple"]
+    lean = ["import DependencyTuple", "open Sigfactory.DependencyTuple"]
     emitted.each do |row|
       next unless row.fetch("evidence")["tuple"]
       key = row.fetch("key")

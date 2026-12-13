@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    railscan (0.2.0)
+    sigfactory (0.2.0)
       steep (>= 2.1.0, < 2.2)
 
 GEM
@@ -108,9 +108,9 @@ PLATFORMS
 DEPENDENCIES
   hegeltest (= 0.5.8)
   minitest (= 6.0.6)
-  railscan!
   rbs-inline (= 0.14.0)
   scarp (= 0.1.0)
+  sigfactory!
   steep (= 2.1.0)
 
 CHECKSUMS
@@ -143,7 +143,6 @@ CHECKSUMS
   parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
   prism (1.9.0) sha256=7b530c6a9f92c24300014919c9dcbc055bf4cdf51ec30aed099b06cd6674ef85
   racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
-  railscan (0.2.0)
   rainbow (3.1.1) sha256=039491aa3a89f42efa1d6dec2fc4e62ede96eb6acd95e52f1ad581182b79bc6a
   rb-fsevent (0.11.2) sha256=43900b972e7301d6570f64b850a5aa67833ee7d87b458ee92805d56b7318aefe
   rb-inotify (0.11.1) sha256=a0a700441239b0ff18eb65e3866236cd78613d6b9f78fea1f9ac47a85e47be6e
@@ -154,6 +153,7 @@ CHECKSUMS
   scarp (0.1.0-arm64-darwin) sha256=5e5dddac266bf625db52330667a747cf0923e60c21ad725f75942a0d70bf94c4
   scarp (0.1.0-x86_64-linux-gnu) sha256=dd4fb95be3525090d9281fbf99519843cfb03889a61465de6dd66508a1e5c9c9
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
+  sigfactory (0.2.0)
   steep (2.1.0) sha256=1daf53573283b0e6d404a7273cca41fe5c15b14ece05167934f5ffc179e171d9
   strscan (3.1.8) sha256=aae2db611a225559f21ffbb71765c9a4e60fd262534a9ea84f4f11c7f32f679e
   terminal-table (4.1.0) sha256=420b206116f1c8c68719814100ed760c57c61e12ae250f973a904b55f45c3266

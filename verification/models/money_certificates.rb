@@ -65,7 +65,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   portable = JSON.parse(File.read(File.join(output, "portable.json")))
-  lines = ["import MoneyAggregate", "open Railscan.MoneyAggregate"]
+  lines = ["import MoneyAggregate", "open Sigfactory.MoneyAggregate"]
   lines.concat(MoneyCertificates.render(portable, File.read(File.join(output, "model_queries.rbs")))) if portable.fetch("money")["observation"]
   File.write(File.join(output, "MoneyChecks.lean"), lines.join("\n") + "\n")
 end

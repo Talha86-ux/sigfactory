@@ -1,4 +1,4 @@
-# One method of a service, typed by the app; railscan writes the rest.
+# One method of a service, typed by the app; sigfactory writes the rest.
 class ShippingQuote
   def price: (*Integer extras, zone: Symbol, ?insured: bool, **Integer surcharges) ?{ (Integer) -> Integer } -> Integer
 end

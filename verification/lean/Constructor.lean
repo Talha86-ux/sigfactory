@@ -1,8 +1,8 @@
 -- One ordinary instance variable and its reader, observed after construction.
 import Projection
 
-namespace Railscan.Constructor
-open Railscan.Projection
+namespace Sigfactory.Constructor
+open Sigfactory.Projection
 
 structure State (V : Type) where
   stored : V
@@ -50,7 +50,7 @@ theorem verified (body sig : Selection) (ok : check body sig = true) :
   refine ⟨arity, bound, ?_⟩
   intro W field args events h
   rw [unchanged field _ events h]
-  exact Railscan.Projection.identity ok args
+  exact Sigfactory.Projection.identity ok args
 
 -- Absence of the optional positional argument differs from a supplied nil.
 theorem omitted (field : String) (fallback : V) (events : List (Event V))
@@ -67,4 +67,4 @@ example : read "x" 1 [.write "x" 2] ≠ 1 := by decide
 example : read "x" 1 [.overrideReader 2] ≠ 1 := by decide
 example : read "x" ((some (none : Option Nat)).getD (some 1)) [] = none := rfl
 
-end Railscan.Constructor
+end Sigfactory.Constructor

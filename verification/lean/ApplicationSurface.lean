@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.ApplicationSurface
+namespace Sigfactory.ApplicationSurface
 
 def application (cached registered : Option String) : Option String :=
   cached.or registered
@@ -37,4 +37,4 @@ theorem forwarding_preserves_result {α β : Type} (lookup : String → Option (
     forward lookup target input = some (call input) := by
   simp [forward, h]
 
-end Railscan.ApplicationSurface
+end Sigfactory.ApplicationSurface

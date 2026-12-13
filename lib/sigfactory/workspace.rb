@@ -1,0 +1,335 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "fileutils"
+require "json"
+require "open3"
+require "rbconfig"
+require_relative "baseline"
+require_relative "declarations"
+require_relative "facts"
+require_relative "false_signatures"
+require_relative "inputs"
+require_relative "outline"
+require_relative "signatures"
+
+module Sigfactory
+  # The files sigfactory owns in an app: .sigfactory/facts.json,
+  # .sigfactory/baseline.json, the signatures under sig/sigfactory/, and the
+  # cache of the library signatures under .sigfactory/cache/, which only
+  # Declarations reads and writes. It knows when each is stale and how to
+  # bring it up to date; it boots the app only in a child process, and only
+  # when a file the facts depend on changed.
+  class Workspace
+    FACTS = ".sigfactory/facts.json" #: String
+    BASELINE = ".sigfactory/baseline.json" #: String
+    CACHE = ".sigfactory/cache/declarations.json" #: String
+    SIGNATURES = "sig/sigfactory" #: String
+    RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
+
+    # The app did not boot, or Reflect failed inside it.
+    class BootFailed < StandardError
+      attr_reader :output #: String
+
+      # @rbs message: String
+      # @rbs output: String
+      def initialize(message, output) #: void
+        super(message)
+        @output = output
+      end
+    end
+
+    attr_reader :root #: String
+
+    # @rbs root: String
+    def initialize(root) #: void
+      @root = File.expand_path(root)
+    end
+
+    # The facts as written, or nil when there are none this sigfactory can read.
+    #: () -> Facts?
+    def facts
+      path = File.join(@root, FACTS)
+      File.file?(path) ? Facts.load(path) : nil
+    rescue Facts::Invalid
+      nil
+    end
+
+    # The shelf as committed, or nil when the app has none. A file this
+    # sigfactory cannot read raises Baseline::Invalid.
+    #: () -> Baseline?
+    def baseline
+      path = File.join(@root, BASELINE)
+      File.file?(path) ? Baseline.parse(File.read(path, encoding: "UTF-8")) : nil
+    end
+
+    # Writes the shelf unless the file already holds it, and says whether it
+    # wrote. The text goes to a scratch file first, so a run that stops
+    # halfway leaves the old shelf, not half of a new one.
+    # @rbs shelf: Baseline
+    #: (Baseline) -> bool
+    def write_baseline(shelf)
+      path = File.join(@root, BASELINE)
+      text = shelf.to_json
+      return false if File.file?(path) && File.read(path, encoding: "UTF-8") == text
+
+      FileUtils.mkdir_p(File.dirname(path))
+      scratch = "#{path}.#{Process.pid}"
+      File.write(scratch, text)
+      File.rename(scratch, path)
+      true
+    end
+
+    # A path as the app root sees it, for a path given from where the
+    # command runs.
+    # @rbs path: String
+    #: (String) -> String
+    def relative(path)
+      full = File.expand_path(path, Dir.pwd)
+      full.start_with?("#{@root}/") ? full.delete_prefix("#{@root}/") : path
+    end
+
+    # The first input file that changed since the facts were written, nil
+    # when none did.
+    # @rbs facts: Facts
+    #: (Facts) -> String?
+    def changed_input(facts) = facts.inputs.reread(@root).changes_since(facts.inputs).first
+
+    # Boots the app in a child process, reads its models, asks it about
+    # each name the claims of the app's own signature files name, and
+    # writes the facts. The child writes to a scratch file, and the facts
+    # file is replaced only by facts that parse.
+    # declared names the classes and modules the signatures the app reads
+    # declare; with it, the facts describe the ones the app's code leans on
+    # that none of them declares. nil leaves those out.
+    # referenced lists the constants the app's checked code names that
+    # nothing sigfactory read defines, which the app is asked about too.
+    # @rbs claims: FalseSignatures::Claims
+    # @rbs declared: Array[String]?
+    # @rbs referenced: Array[Facts::Reference]?
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?) -> Facts
+    def reflect(claims, declared = nil, referenced = nil)
+      reason = unbootable
+      raise BootFailed.new(reason, "") if reason
+
+      rails = File.join(@root, "bin/rails")
+      FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
+      scratch = File.join(@root, ".sigfactory", "facts.#{Process.pid}.json")
+      request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
+      begin
+        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h) }),
+                   encoding: "UTF-8")
+        output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
+        unless status.success? && File.file?(scratch)
+          raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
+        end
+
+        facts = Facts.load(scratch)
+        File.write(File.join(@root, FACTS), facts.to_json)
+        facts
+      ensure
+        FileUtils.rm_f([scratch, request])
+      end
+    end
+
+    # Why sigfactory cannot boot an app here, nil when it can try.
+    #: () -> String?
+    def unbootable
+      "there is no bin/rails in #{@root}; run sigfactory from the app's root" unless File.file?(File.join(@root, "bin/rails"))
+    end
+
+    # The facts, read again from the app when they are missing, when a
+    # file they depend on changed, or when the claims of the app's own
+    # signature files name something the facts do not answer. When only a
+    # signature input changed, such as one of the app's own signature
+    # files, and the facts answer every name the claims name, the facts
+    # stand without a boot: their record of the inputs is brought up to
+    # date, and they keep the answers the claims still ask for.
+    # Facts read with no declarations to hold the classes and modules
+    # outside the app's code against, as sigfactory facts reads them, are
+    # read again too.
+    # libraries says the declarations hold the libraries the Steepfile
+    # names; without them, nothing says which classes outside the app's
+    # code have a signature, so the facts describe none.
+    # The constants the checked files name that nothing sigfactory read
+    # defines are asked about too, and facts that were not asked about one
+    # of them are read again: the checked files include ones, such as the
+    # tests, that are no input of the facts.
+    # @rbs declared: Declarations
+    # @rbs libraries: bool
+    # @rbs checked: Array[String]
+    #: (Declarations, libraries: bool, ?checked: Array[String]) -> Facts
+    def fresh_facts(declared, libraries:, checked: [])
+      claims = declared.claims
+      names = (declared.names if libraries)
+      current = facts
+      referenced = (unknown_references(checked, declared, current) if libraries)
+      asked = current&.referenced
+      unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
+      return reflect(claims, names, referenced) if current.nil? || (libraries && current.outside.nil?) || unasked || claims.unanswered(current.answers)
+
+      inputs = current.inputs.reread(@root)
+      changes = inputs.changes_since(current.inputs)
+      return current if changes.empty?
+      return reflect(claims, names, referenced) unless changes.all? { Inputs.signature_only?(_1) }
+
+      refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
+      File.write(File.join(@root, FACTS), refreshed.to_json)
+      refreshed
+    end
+
+    # The constants the checked files name that neither a signature, the
+    # facts, nor the source sigfactory reads defines, by where they are
+    # written. A name in a path counts once it means a class or module
+    # that one of those defines, as Signatures resolves it. The outside
+    # classes and modules the facts describe are asked about again, or a
+    # new read of the app would drop them.
+    # @rbs checked: Array[String]
+    # @rbs declared: Declarations
+    # @rbs facts: Facts?
+    #: (Array[String], Declarations, Facts?) -> Array[Facts::Reference]
+    def unknown_references(checked, declared, facts)
+      sources = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      defined = Set.new(sources.flat_map { Outline.of(_1, hooks: HOOKS).map(&:name) })
+      if facts
+        defined.merge(facts.namespaces.map(&:name))
+        defined.merge(facts.models.map(&:name))
+      end
+      known = ->(name) { defined.include?(name) || declared.declared?(name) } #: ^(String) -> bool
+      sources.flat_map { Outline.references(_1) }.uniq.filter_map do |reference|
+        next if known.call(Signatures.resolve(reference, known).delete_prefix("::"))
+
+        Facts::Reference.new(path: reference.path, nesting: reference.nesting)
+      end.uniq.sort_by { [_1.path, _1.nesting] }
+    end
+
+    # The calls whose block Rails runs once the framework it names loads,
+    # or before each request in development and once at boot otherwise.
+    # An app defines a class there, such as one that extends Action Text,
+    # so the class is there whenever the code that uses it runs.
+    HOOKS = %w[
+      ActiveSupport.on_load
+      Rails.application.config.to_prepare Rails.application.reloader.to_prepare Rails.configuration.to_prepare
+      Rails.application.config.after_initialize Rails.configuration.after_initialize
+    ].freeze #: Array[String]
+
+    # The classes and modules of the checked files, paths from the root,
+    # that the app's autoloaders do not load, such as its tests: Reflect
+    # never sees them. They are read from the files as they are now, on
+    # every run, and the facts do not keep them, so they cannot go stale.
+    # Of a file the app loads, only the private constants are read: Ruby
+    # lists none of them to Reflect, and the rest Reflect read from Ruby.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    #: (Facts, Array[String]) -> Array[Outline::Namespace]
+    def outlines(facts, checked)
+      tags = [] #: Array[String]
+      found = checked.sort.flat_map do |path|
+        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        tags.concat(Outline.tags(text))
+        if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
+          Outline.of(text, hooks: HOOKS)
+        elsif text.include?("private_constant")
+          Outline.of(text, hooks: HOOKS).filter_map do |found|
+            next if found.private_constants.empty? || facts.namespace(found.name).nil?
+
+            found.with(superclass: nil, includes: [], extends: [], constants: [], defined_methods: [], record: nil)
+          end
+        else
+          []
+        end
+      end
+      tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
+    end
+
+    # The tag builder as the checked code calls it: an element method for
+    # each name, which the skeleton leaves out where a signature declares
+    # it. Rails answers each with tag_string(name, content, **options).
+    TAG_BUILDER = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+    TAG_PARAMETERS = [
+      Facts::Parameter.new(kind: "opt", name: "content"), Facts::Parameter.new(kind: "key", name: "escape"),
+      Facts::Parameter.new(kind: "keyrest", name: "options"), Facts::Parameter.new(kind: "block", name: "block")
+    ].freeze #: Array[Facts::Parameter]
+
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Outline::Namespace
+    def tag_builder(names)
+      Outline::Namespace.new(
+        name: TAG_BUILDER, kind: "class", superclass: nil, includes: [], extends: [], constants: [], private_constants: [], record: nil,
+        defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: TAG_PARAMETERS) }
+      )
+    end
+
+    # Writes the signatures of the facts and the outlines, leaving out what
+    # the declarations hold. sigfactory owns sig/sigfactory/, so a file there
+    # that they no longer give is removed. Returns the paths it wrote or
+    # removed; a file whose text is already right is left untouched.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    #: (Facts, Declarations, ?Array[Outline::Namespace]) -> Array[String]
+    def write_signatures(facts, declared, outlines = [])
+      wanted = Signatures.of(facts, declared, outlines).transform_keys { File.join(SIGNATURES, _1) }
+      touched = [] #: Array[String]
+      wanted.each do |path, text|
+        full = File.join(@root, path)
+        next if File.file?(full) && File.read(full, encoding: "UTF-8") == text
+
+        FileUtils.mkdir_p(File.dirname(full))
+        File.write(full, text)
+        touched << path
+      end
+      (written_signatures - wanted.keys).each do |path|
+        File.delete(File.join(@root, path))
+        touched << path
+      end
+      remove_empty_directories
+      touched.sort
+    end
+
+    # The first signature file that differs from what the facts and the
+    # outlines give, that is missing, or that they no longer give.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    #: (Facts, Declarations, ?Array[Outline::Namespace]) -> String?
+    def stale_signature(facts, declared, outlines = [])
+      wanted = Signatures.of(facts, declared, outlines).transform_keys { File.join(SIGNATURES, _1) }
+      (wanted.keys | written_signatures).sort.find do |path|
+        full = File.join(@root, path)
+        !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]
+      end
+    end
+
+    private
+
+    #: () -> Array[String]
+    def written_signatures
+      Dir.glob("**/*", base: File.join(@root, SIGNATURES)).map { File.join(SIGNATURES, _1) }.select { File.file?(File.join(@root, _1)) }
+    end
+
+    #: () -> void
+    def remove_empty_directories
+      Dir.glob("**/", base: File.join(@root, SIGNATURES)).sort_by { -_1.size }.each do |directory|
+        full = File.join(@root, SIGNATURES, directory)
+        Dir.rmdir(full) if Dir.empty?(full)
+      end
+    end
+
+    # The app boots with its own bundle, not with the one sigfactory runs in:
+    # the environment from before Bundler, less the Gemfile it may name,
+    # since the app's bin/rails names its own. The rest of what the person
+    # set stays, such as BUNDLE_PATH, where the app's gems are.
+    # @rbs [T] &block: () -> T
+    #: [T] () { () -> T } -> T
+    def unbundled(&block)
+      return block.call unless defined?(Bundler)
+
+      Bundler.with_original_env do
+        ENV.delete("BUNDLE_GEMFILE")
+        ENV.delete("BUNDLE_LOCKFILE")
+        block.call
+      end
+    end
+  end
+end

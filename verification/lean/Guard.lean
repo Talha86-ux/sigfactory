@@ -2,7 +2,7 @@
 -- unambiguous source location. Integers encode digests and parameter lists.
 import Std
 
-namespace Railscan.Guard
+namespace Sigfactory.Guard
 
 structure Stamp where
   digest : Nat
@@ -49,4 +49,4 @@ theorem exclusive {a b : Stamp} {live : List Observation}
 
 -- Same file and parameters, different branch.
 example : selectBranch true true (some ⟨1, 33, 0⟩) [⟨true, ⟨1, 37, 0⟩⟩] = false := by decide
-end Railscan.Guard
+end Sigfactory.Guard

@@ -64,7 +64,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("typed_ids")
-  lines = ["import TypedIdentifier", "open Railscan.TypedIdentifier"]
+  lines = ["import TypedIdentifier", "open Sigfactory.TypedIdentifier"]
   if report["observation"]
     lines.concat(TypedIdCertificates.render(report, File.read(File.join(output, "portable.rbs")), File.read(File.join(output, "model_queries.rbs"))))
   end

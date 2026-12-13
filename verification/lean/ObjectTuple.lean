@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.ObjectTuple
+namespace Sigfactory.ObjectTuple
 
 inductive Tag where
   | string | integer | bool | nil | float | regexp | symbol
@@ -34,9 +34,9 @@ def label : Tag → String
   | .regexp => "Regexp"
   | .symbol => "Symbol"
 
-end Railscan.ObjectTuple
+end Sigfactory.ObjectTuple
 
-open Railscan.ObjectTuple
+open Sigfactory.ObjectTuple
 
 def main : IO Unit := do
   for (name, result) in [("short", [.string, .string]), ("normal", [.string, .string, .bool]),

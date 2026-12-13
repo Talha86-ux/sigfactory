@@ -50,7 +50,7 @@ module PortableControllerTests
   def self.probe(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:sources]
     ruby = <<~RUBY
-      class RailscanControllerTestProbe < ActionController::TestCase
+      class SigfactoryControllerTestProbe < ActionController::TestCase
         def listed = get(:index, params: { names: ["new"] })
         def created = post("create", params: { item: { flag: true } }, as: :json, xhr: true)
         def wrong_params = get(:index, params: 1)
@@ -58,7 +58,7 @@ module PortableControllerTests
       end
     RUBY
     rbs = <<~RBS
-      class RailscanControllerTestProbe < ::ActionController::TestCase
+      class SigfactoryControllerTestProbe < ::ActionController::TestCase
         def listed: () -> untyped
         def created: () -> untyped
         def wrong_params: () -> untyped

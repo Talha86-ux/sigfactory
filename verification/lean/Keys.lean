@@ -2,7 +2,7 @@
 -- below covers exactly three ASCII decimal digits with a leading zero.
 import Std
 
-namespace Railscan.Keys
+namespace Sigfactory.Keys
 
 structure Key (α : Type) where
   table : Nat
@@ -43,9 +43,9 @@ theorem minimum (a b : Fin 10) (n : Nat) (ok : detected a b = some n)
 
 example : decimal 1 0 = 10 ∧ detected 1 0 = some 8 := by decide
 
-end Railscan.Keys
+end Sigfactory.Keys
 
-open Railscan.Keys
+open Sigfactory.Keys
 
 def main : IO Unit := do
   for a in List.finRange 10 do

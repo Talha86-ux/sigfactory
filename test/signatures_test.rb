@@ -5,36 +5,36 @@ require "test_helper"
 # The RBS the shop's facts give: the committed files are exactly what
 # Signatures writes, and they validate against the Rails signatures.
 class SignaturesTest < Minitest::Test
-  def written = @written ||= Railscan::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
+  def written = @written ||= Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")
 
   # What the signatures would be if the app's own files were these.
   def written_with(app, outlines: Shop.outlines)
     Dir.mktmpdir do |dir|
       app.each { Probe.write(dir, _1, _2) }
-      Railscan::Signatures.of(Shop.facts, Railscan::Declarations.read(dir, [Shop.library]), outlines)
+      Sigfactory::Signatures.of(Shop.facts, Sigfactory::Declarations.read(dir, [Shop.library]), outlines)
     end
   end
 
   # What the signatures would be if the shop's test folder held only these
   # files.
-  def written_from(*sources) = Railscan::Signatures.of(Shop.facts, Shop.declarations, sources.flat_map { Railscan::Outline.of(_1) })
+  def written_from(*sources) = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, sources.flat_map { Sigfactory::Outline.of(_1) })
 
   # The methods a library defines on its own classes that its signature
   # leaves out are written from the Rails signatures the shop reads, which
   # the stand-in does not hold.
   def test_the_committed_signatures_are_what_the_facts_give
     Shop.require!(self)
-    committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/railscan")).sort.to_h do |path|
-      [path, File.read(File.join(Shop::DIR, "sig/railscan", path))]
+    committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
+      [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
-    declared = Railscan::Declarations.read(Shop::DIR, Railscan::Project.open(Shop::DIR).libraries("sig/railscan/x.rbs"))
-    assert_equal committed, Railscan::Signatures.of(Shop.facts, declared, Shop.outlines)
+    declared = Sigfactory::Declarations.read(Shop::DIR, Sigfactory::Project.open(Shop::DIR).libraries("sig/sigfactory/x.rbs"))
+    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, declared, Shop.outlines)
   end
 
   def test_the_signatures_validate_against_the_rails_signatures
     Dir.mktmpdir do |dir|
-      written.each { Probe.write(dir, File.join("railscan", _1), _2) }
+      written.each { Probe.write(dir, File.join("sigfactory", _1), _2) }
       Shop.app_signatures.each { Probe.write(dir, File.join("app", File.basename(_1)), _2) }
       FileUtils.cp(Shop::STUB, dir)
       out, status = Open3.capture2e(RbConfig.ruby, Gem.bin_path("rbs", "rbs"), "-r", "date", "-r", "bigdecimal", "-I", dir, "validate")
@@ -44,7 +44,7 @@ class SignaturesTest < Minitest::Test
 
   def test_a_plain_class_is_written_as_its_files_define_it_without_what_the_app_declares
     assert_equal <<~RBS, written.fetch("shipping_quote.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       class ::ShippingQuote
         prepend ::RoundedPrice
 
@@ -59,7 +59,7 @@ class SignaturesTest < Minitest::Test
 
   def test_a_data_class_takes_its_members_as_its_own_initialize_allows
     assert_equal <<~RBS, written.fetch("parcel.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       class ::Parcel < ::Data
         def weight: () ?{ (?) -> untyped } -> untyped
         def zone: () ?{ (?) -> untyped } -> untyped
@@ -79,7 +79,7 @@ class SignaturesTest < Minitest::Test
   def test_a_concern_runs_its_prepended_block_on_the_class_that_prepends_it
     assert_equal "class ::ShippingQuote\n  prepend ::RoundedPrice\n", written.fetch("shipping_quote.rbs").lines[1, 2].join
     assert_equal <<~RBS, written.fetch("rounded_price.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       module ::RoundedPrice
         extend ::ActiveSupport::Concern
 
@@ -91,7 +91,7 @@ class SignaturesTest < Minitest::Test
 
   def test_a_concern_runs_its_included_block_on_the_class_that_includes_it
     assert_equal <<~RBS, written.fetch("labelled.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       module ::Labelled : ::ApplicationRecord, ::Labelled::_Shared
         extend ::ActiveSupport::Concern
 
@@ -118,7 +118,7 @@ class SignaturesTest < Minitest::Test
   def test_a_superclass_generic_in_rbs_takes_untyped_parameters
     assert_includes written.fetch("payments/declined.rbs"), "class ::Payments::Declined < ::KeyError[untyped, untyped]\n"
     assert_includes written.fetch("dimensions.rbs"), "class ::Dimensions < ::Struct[untyped]\n"
-    assert_equal "#{Railscan::Signatures::HEADER}module ::Payments\nend\n", written.fetch("payments.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}module ::Payments\nend\n", written.fetch("payments.rbs")
   end
 
   # A method one of the app's own files declares is left out, and nothing
@@ -132,7 +132,7 @@ class SignaturesTest < Minitest::Test
     assert_equal written.keys, without.keys
   end
 
-  # A class the app declares in full needs no file of railscan's.
+  # A class the app declares in full needs no file of sigfactory's.
   def test_a_class_the_app_declares_whole_gets_no_file
     refute written.key?("checkout.rbs")
     assert_includes written_with(Shop.app_signatures.except("sig/checkout.rbs")).fetch("checkout.rbs"),
@@ -164,8 +164,8 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_reflect_records_what_the_keyword_lists_leave_out
-    require "railscan/reflect"
-    assert_equal Railscan::Signatures::KEYWORD, Railscan::Reflect::KEYWORD
+    require "sigfactory/reflect"
+    assert_equal Sigfactory::Signatures::KEYWORD, Sigfactory::Reflect::KEYWORD
   end
 
   def test_a_class_of_single_table_inheritance_stands_on_its_parent
@@ -178,21 +178,21 @@ class SignaturesTest < Minitest::Test
   # so its classes come from its source.
   def test_a_class_the_autoloaders_do_not_load_is_written_from_its_source
     assert_equal <<~RBS, written.fetch("receipt_printer.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       class ::ReceiptPrinter
         def heading: (untyped customer) ?{ (?) -> untyped } -> untyped
         def latest: (untyped order) ?{ (?) -> untyped } -> untyped
         def lines: (untyped order) ?{ (?) -> untyped } -> untyped
       end
     RBS
-    assert_equal "#{Railscan::Signatures::HEADER}class ::OrderTest < ::ActiveSupport::TestCase\nend\n", written.fetch("order_test.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::OrderTest < ::ActiveSupport::TestCase\nend\n", written.fetch("order_test.rbs")
   end
 
   # The Rails signatures give a test's blocks no self, so Steep would read
   # every assertion in them as a call on the class.
   def test_the_blocks_of_a_test_run_on_the_test
     assert_equal <<~RBS, written.fetch("active_support/test_case.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       class ::ActiveSupport::TestCase
         def self.test: (untyped name) ?{ () [self: instance] -> untyped } -> untyped
         def self.setup: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
@@ -209,9 +209,9 @@ class SignaturesTest < Minitest::Test
   def test_the_blocks_are_left_as_they_are_where_no_test_needs_them
     refute written_from("class Printer\nend\n").key?("active_support/test_case.rbs")
     declared = written_with({ "sig/test_case.rbs" => "class ActiveSupport::TestCase\n  def self.test: (String name) { () -> void } -> void\nend\n" },
-                            outlines: Railscan::Outline.of("class CartTest < ActiveSupport::TestCase\nend\n"))
+                            outlines: Sigfactory::Outline.of("class CartTest < ActiveSupport::TestCase\nend\n"))
     assert_equal <<~RBS, declared.fetch("active_support/test_case.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       class ::ActiveSupport::TestCase
         def self.setup: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
         def self.teardown: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
@@ -225,7 +225,7 @@ class SignaturesTest < Minitest::Test
   def test_an_integration_test_and_a_system_test_answer_the_route_helpers
     files = written_with(
       { "sig/tests.rbs" => "class ActionDispatch::IntegrationTest < ActiveSupport::TestCase\nend\nclass ActionDispatch::SystemTestCase < ActiveSupport::TestCase\nend\n" },
-      outlines: Railscan::Outline.of(<<~RUBY)
+      outlines: Sigfactory::Outline.of(<<~RUBY)
         class CheckoutTest < ActionDispatch::IntegrationTest
         end
         class BrowserTest < ActionDispatch::SystemTestCase
@@ -237,10 +237,10 @@ class SignaturesTest < Minitest::Test
       RUBY
     )
     helpers = "  include ::_RoutePathHelpers\n  include ::_RouteUrlHelpers\n  include ::_RoutePolymorphicHelpers\n  include ::_RouteMountedHelpers\n"
-    assert_equal "#{Railscan::Signatures::HEADER}class ::CheckoutTest < ::ActionDispatch::IntegrationTest\n#{helpers}end\n", files.fetch("checkout_test.rbs")
-    assert_equal "#{Railscan::Signatures::HEADER}class ::BrowserTest < ::ActionDispatch::SystemTestCase\n#{helpers}end\n", files.fetch("browser_test.rbs")
-    assert_equal "#{Railscan::Signatures::HEADER}class ::CartBrowserTest < ::BrowserTest\nend\n", files.fetch("cart_browser_test.rbs")
-    assert_equal "#{Railscan::Signatures::HEADER}class ::CartTest < ::ActiveSupport::TestCase\nend\n", files.fetch("cart_test.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::CheckoutTest < ::ActionDispatch::IntegrationTest\n#{helpers}end\n", files.fetch("checkout_test.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::BrowserTest < ::ActionDispatch::SystemTestCase\n#{helpers}end\n", files.fetch("browser_test.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::CartBrowserTest < ::BrowserTest\nend\n", files.fetch("cart_browser_test.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::CartTest < ::ActiveSupport::TestCase\nend\n", files.fetch("cart_test.rbs")
   end
 
   # A declared module that a library mixes into its own class is written
@@ -283,13 +283,13 @@ class SignaturesTest < Minitest::Test
       class StubQuote < Unknown::Quote
       end
     RUBY
-    assert_equal "#{Railscan::Signatures::HEADER}class ::Payments::TestCharge < ::Payments::CardCharge\n  include ::Labelled\nend\n",
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::Payments::TestCharge < ::Payments::CardCharge\n  include ::Labelled\nend\n",
                  files.fetch("payments/test_charge.rbs")
-    assert_equal "#{Railscan::Signatures::HEADER}class ::StubQuote\nend\n", files.fetch("stub_quote.rbs")
-    assert_equal [["StubQuote", Railscan::Facts::Untyped.new(
-      subject: "superclass Unknown::Quote", reason: "the signatures the app reads do not declare Unknown::Quote, so railscan leaves it out",
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::StubQuote\nend\n", files.fetch("stub_quote.rbs")
+    assert_equal [["StubQuote", Sigfactory::Facts::Untyped.new(
+      subject: "superclass Unknown::Quote", reason: "the signatures the app reads do not declare Unknown::Quote, so sigfactory leaves it out",
       fix: "add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/"
-    )]], Railscan::Signatures.untyped(Shop.facts, Shop.declarations, Railscan::Outline.of("class StubQuote < Unknown::Quote\nend\n"))
+    )]], Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Sigfactory::Outline.of("class StubQuote < Unknown::Quote\nend\n"))
       .select { _1.first == "StubQuote" }
   end
 
@@ -310,7 +310,7 @@ class SignaturesTest < Minitest::Test
       end
     SECOND
     assert_equal <<~RBS, files.fetch("ledger.rbs")
-      #{Railscan::Signatures::HEADER.chomp}
+      #{Sigfactory::Signatures::HEADER.chomp}
       class ::Ledger
         def rows: () ?{ (?) -> untyped } -> untyped
         def total: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
@@ -319,18 +319,18 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_an_empty_reference_has_no_constant_to_look_up
-    reference = Railscan::Outline::Reference.new(path: "", nesting: ["Store"])
-    assert_equal "", Railscan::Signatures.resolve(reference, ->(name) { flunk "looked up #{name.inspect}" })
+    reference = Sigfactory::Outline::Reference.new(path: "", nesting: ["Store"])
+    assert_equal "", Sigfactory::Signatures.resolve(reference, ->(name) { flunk "looked up #{name.inspect}" })
   end
 
   def test_only_a_standard_library_warrants_a_steepfile_entry
     namespace = Shop.facts.outside.find { _1.library.nil? }.namespace
     facts = Shop.facts.with(outside: [
-      Railscan::Facts::Outside.new(library: nil, namespace: namespace.with(name: "RemoteService")),
-      Railscan::Facts::Outside.new(library: "net-http", namespace: namespace.with(name: "Net::HTTP"))
+      Sigfactory::Facts::Outside.new(library: nil, namespace: namespace.with(name: "RemoteService")),
+      Sigfactory::Facts::Outside.new(library: "net-http", namespace: namespace.with(name: "Net::HTTP"))
     ])
-    assert_equal ["net-http"], Railscan::Signatures.standard_libraries(facts, Shop.declarations)
-    reports = Railscan::Signatures.untyped(facts, Shop.declarations).to_h
+    assert_equal ["net-http"], Sigfactory::Signatures.standard_libraries(facts, Shop.declarations)
+    reports = Sigfactory::Signatures.untyped(facts, Shop.declarations).to_h
     assert_equal "methods", reports.fetch("RemoteService").subject
     standard = reports.fetch("Net::HTTP")
     assert_equal "library net-http", standard.subject
@@ -350,12 +350,12 @@ class SignaturesTest < Minitest::Test
   # Ruby's order of parameters that RBS has no spelling for takes anything
   # in that place, never a narrower list.
   def test_parameters_ruby_orders_and_rbs_cannot_spell_take_anything
-    parameter = ->(kind, name = nil) { Railscan::Facts::Parameter.new(kind: kind, name: name) }
-    assert_equal "(*untyped, **untyped)", Railscan::Signatures.parameters([parameter.("rest"), parameter.("keyrest")])
-    assert_equal "(*untyped items, **untyped opts)", Railscan::Signatures.parameters([parameter.("rest", "items"), parameter.("keyrest", "opts")])
-    assert_equal "(*untyped)", Railscan::Signatures.parameters([parameter.("opt", "a"), parameter.("req", "b")])
-    assert_equal "(*untyped, **untyped)", Railscan::Signatures.parameters([parameter.("rest", "*"), parameter.("keyrest", "**"), parameter.("block", "&")])
-    assert_equal "(untyped a, **untyped)", Railscan::Signatures.parameters([parameter.("req", "a"), parameter.("keyreq", "not a name")])
-    assert_equal "(untyped, ?untyped end)", Railscan::Signatures.parameters([parameter.("req"), parameter.("opt", "end")])
+    parameter = ->(kind, name = nil) { Sigfactory::Facts::Parameter.new(kind: kind, name: name) }
+    assert_equal "(*untyped, **untyped)", Sigfactory::Signatures.parameters([parameter.("rest"), parameter.("keyrest")])
+    assert_equal "(*untyped items, **untyped opts)", Sigfactory::Signatures.parameters([parameter.("rest", "items"), parameter.("keyrest", "opts")])
+    assert_equal "(*untyped)", Sigfactory::Signatures.parameters([parameter.("opt", "a"), parameter.("req", "b")])
+    assert_equal "(*untyped, **untyped)", Sigfactory::Signatures.parameters([parameter.("rest", "*"), parameter.("keyrest", "**"), parameter.("block", "&")])
+    assert_equal "(untyped a, **untyped)", Sigfactory::Signatures.parameters([parameter.("req", "a"), parameter.("keyreq", "not a name")])
+    assert_equal "(untyped, ?untyped end)", Sigfactory::Signatures.parameters([parameter.("req"), parameter.("opt", "end")])
   end
 end

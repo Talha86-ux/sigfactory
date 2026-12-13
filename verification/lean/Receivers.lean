@@ -3,7 +3,7 @@
 -- separate obligations, outside this necessary-condition check.
 import Std
 
-namespace Railscan.Receivers
+namespace Sigfactory.Receivers
 
 abbrev Owner := Nat × List Nat
 
@@ -27,4 +27,4 @@ theorem narrow (owners : List Owner) (before after : List Nat)
 example : selectOwners [(0, [1, 2]), (1, [1])] [1] = [0, 1] := by decide
 example : selectOwners [(0, [1, 2]), (1, [1])] [1, 2] = [0] := by decide
 
-end Railscan.Receivers
+end Sigfactory.Receivers

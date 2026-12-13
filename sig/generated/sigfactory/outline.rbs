@@ -1,0 +1,412 @@
+# Generated from lib/sigfactory/outline.rb with RBS::Inline
+
+module Sigfactory
+  # The classes and modules a Ruby text defines, read from the text alone,
+  # for code the app's autoloaders do not load, such as its tests: Reflect
+  # never sees that code, so its shape comes from what the text states. A
+  # namespace here is what the text says of it: its methods as
+  # Method#parameters would give them once the text is loaded, with their
+  # visibility; its constants; and the superclass and mixins as written,
+  # with the nesting they were written in. Which class or module a written
+  # name means depends on names this text cannot see, so the caller
+  # resolves them. It knows Prism and nothing of Steep, Rails, or files,
+  # but for Active Support's delegate, which every Rails app has.
+  # Where the text does not settle something, such as a method a block
+  # defines or a class whose name depends on what another file defines, it
+  # records nothing for it.
+  module Outline
+    # A constant path as the text writes it, such as "Foo::Bar" or
+    # "::Foo", with the names of the classes and modules lexically around
+    # it, innermost first, as Module.nesting gives them there.
+    class Reference < Data
+      attr_reader path(): String
+
+      attr_reader nesting(): Array[String]
+
+      def self.new: (String path, Array[String] nesting) -> instance
+                  | (path: String, nesting: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :nesting ]
+
+      def members: () -> [ :path, :nesting ]
+    end
+
+    # One class or module as one text or several state it. record is set
+    # for a class that Struct.new or Data.define with literal members
+    # makes, and then superclass names Struct or Data.
+    class Namespace < Data
+      attr_reader name(): String
+
+      attr_reader kind(): String
+
+      attr_reader superclass(): Reference?
+
+      attr_reader includes(): Array[Reference]
+
+      attr_reader extends(): Array[Reference]
+
+      attr_reader constants(): Array[String]
+
+      attr_reader private_constants(): Array[String]
+
+      attr_reader defined_methods(): Array[Facts::Method]
+
+      attr_reader record(): Facts::Record?
+
+      def self.new: (String name, String kind, Reference? superclass, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record) -> instance
+                  | (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?) -> instance
+
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record ]
+
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record ]
+    end
+
+    # Ruby makes these instance methods private wherever they are defined.
+    ALWAYS_PRIVATE: Array[String]
+
+    # The parameters Ruby gives a method that takes `...`.
+    FORWARDING: Array[Facts::Parameter]
+
+    # Every constant the text names, as written, with the names of the
+    # classes and modules lexically around it, innermost first, as
+    # Module.nesting gives them there when each name means what it says. A
+    # path such as Net::HTTP is one reference, and the name a class or
+    # module statement defines is none. A text that does not parse names
+    # nothing here.
+    # @rbs text: String
+    # : (String) -> Array[Reference]
+    def self.references: (String) -> Array[Reference]
+
+    # The names the text calls on `tag`, as in `tag.lexxy_prompt`. Action
+    # View's tag builder answers any name with an element of that name, so
+    # a custom element is a method no signature can list in advance.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.tags: (String) -> Array[String]
+
+    # Walks a whole tree for the constants it names, keeping the nesting.
+    class Referrer < Prism::Visitor
+      @nesting: Array[String]
+
+      attr_reader found: Array[Reference]
+
+      def initialize: () -> void
+
+      # @rbs node: Prism::ClassNode
+      # : (Prism::ClassNode) -> void
+      def visit_class_node: (Prism::ClassNode) -> void
+
+      # @rbs node: Prism::ModuleNode
+      # : (Prism::ModuleNode) -> void
+      def visit_module_node: (Prism::ModuleNode) -> void
+
+      # @rbs node: Prism::ConstantReadNode
+      # : (Prism::ConstantReadNode) -> void
+      def visit_constant_read_node: (Prism::ConstantReadNode) -> void
+
+      # A path whose parent is not a constant, such as foo::Bar, names
+      # nothing settled; its parent is still walked.
+      # @rbs node: Prism::ConstantPathNode
+      # : (Prism::ConstantPathNode) -> void
+      def visit_constant_path_node: (Prism::ConstantPathNode) -> void
+
+      private
+
+      # @rbs path: Prism::Node
+      # @rbs &block: () -> void
+      # : (Prism::Node) { () -> void } -> void
+      def within: (Prism::Node) { () -> void } -> void
+    end
+
+    # A constant path as written, nil for anything but constants.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.written: (Prism::Node?) -> String?
+
+    # The classes and modules the text defines, by name. A text that does
+    # not parse defines nothing here: what it would define is not settled.
+    # hooks names the calls, as "Receiver.method", whose block the caller
+    # knows runs: the classes, modules, and constants in such a block are
+    # read as if written around it, because a block defines a constant
+    # where it is written, whatever self it runs with.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    # : (String, ?hooks: Array[String]) -> Array[Namespace]
+    def self.of: (String, ?hooks: Array[String]) -> Array[Namespace]
+
+    # What one class or module has gathered so far. Methods are keyed by
+    # whether they are singleton and by name, so a later definition
+    # replaces an earlier one, as it does when Ruby loads the text.
+    class Builder
+      attr_reader name: String
+
+      attr_reader kind: String
+
+      attr_accessor superclass: Reference?
+
+      attr_accessor record: Facts::Record?
+
+      attr_reader includes: Array[Reference]
+
+      attr_reader extends: Array[Reference]
+
+      attr_reader constants: Array[String]
+
+      attr_reader private_constants: Array[String]
+
+      attr_reader defined: Hash[[ bool, String ], Facts::Method]
+
+      # What each method's definition is, as Ruby compares two: each def
+      # its own, an attribute by its kind and name, and an alias or a
+      # module function's copy the one it copies.
+      attr_reader origins: Hash[[ bool, String ], Object]
+
+      # @rbs name: String
+      # @rbs kind: String
+      def initialize: (String name, String kind) -> void
+
+      # : () -> Namespace
+      def to_namespace: () -> Namespace
+    end
+
+    # The body being read: the class or module it defines into, whether it
+    # is the body of `class << self`, the names around it, and the
+    # visibility and module_function mode a bare def there takes.
+    class Frame
+      attr_reader builder: Builder
+
+      attr_reader singleton: bool
+
+      attr_reader nesting: Array[String]
+
+      attr_accessor visibility: String
+
+      attr_accessor module_function: bool
+
+      # @rbs builder: Builder
+      # @rbs singleton: bool
+      # @rbs nesting: Array[String]
+      def initialize: (Builder builder, bool singleton, Array[String] nesting) -> void
+    end
+
+    # Reads one parsed text, statement by statement in the order Ruby runs
+    # them, because a later statement can change what an earlier one
+    # defined: a visibility call, an alias, a second def.
+    class Reader
+      @hooks: Array[String]
+
+      @found: Hash[String, Builder]
+
+      # @rbs hooks: Array[String]
+      def initialize: (Array[String] hooks) -> void
+
+      # @rbs program: Prism::ProgramNode
+      # : (Prism::ProgramNode) -> Array[Namespace]
+      def read: (Prism::ProgramNode) -> Array[Namespace]
+
+      private
+
+      # @rbs node: Prism::Node?
+      # @rbs frame: Frame?
+      # : (Prism::Node?, Frame?) -> void
+      def statements: (Prism::Node?, Frame?) -> void
+
+      # A statement at the top of the text or of a class body. Anything
+      # that runs only on a condition, or in a block, does not settle what
+      # is defined, so it is passed over, but for the block of a hook the
+      # caller names.
+      # @rbs node: Prism::Node
+      # @rbs frame: Frame?
+      # : (Prism::Node, Frame?) -> void
+      def statement: (Prism::Node, Frame?) -> void
+
+      # A call the caller says runs its block, such as a load hook.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def hook?: (Prism::CallNode) -> bool
+
+      # A receiver as written: a constant, or calls without arguments on
+      # one, such as Rails.application.config. nil for anything else.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def chain: (Prism::Node?) -> String?
+
+      # The classes, modules, and constants of a hook's block. Its methods
+      # and macros run on whatever self the hook gives, which the text does
+      # not settle, so they are passed over.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame?
+      # : (Prism::CallNode, Frame?) -> void
+      def hooked: (Prism::CallNode, Frame?) -> void
+
+      # @rbs node: Prism::ClassNode | Prism::ModuleNode
+      # @rbs frame: Frame?
+      # : (Prism::ClassNode | Prism::ModuleNode, Frame?) -> void
+      def namespace: (Prism::ClassNode | Prism::ModuleNode, Frame?) -> void
+
+      # The name a class or module statement defines. A bare name defines
+      # it in the class or module around it. A scoped name, such as
+      # Admin::OrderTest, looks its scope up through constants the text
+      # may not show, so one inside another namespace is passed over.
+      # @rbs path: Prism::Node
+      # @rbs frame: Frame?
+      # : (Prism::Node, Frame?) -> String?
+      def defined_name: (Prism::Node, Frame?) -> String?
+
+      # A constant path as written, nil for anything but constants.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def constant_path: (Prism::Node?) -> String?
+
+      # @rbs node: Prism::SingletonClassNode
+      # @rbs frame: Frame
+      # : (Prism::SingletonClassNode, Frame) -> void
+      def singleton_class: (Prism::SingletonClassNode, Frame) -> void
+
+      # `X = Struct.new(:a)` and `X = Data.define(:a)` make a class named
+      # X; any other value is a constant.
+      # @rbs node: Prism::ConstantWriteNode | Prism::ConstantOrWriteNode
+      # @rbs frame: Frame?
+      # : (Prism::ConstantWriteNode | Prism::ConstantOrWriteNode, Frame?) -> void
+      def constant: (Prism::ConstantWriteNode | Prism::ConstantOrWriteNode, Frame?) -> void
+
+      # Makes the class a Struct or Data class when the value makes one,
+      # and says whether it did. The superclass is Struct or Data as
+      # written, which the caller resolves like any other name.
+      # @rbs node: Prism::Node
+      # @rbs builder: Builder
+      # @rbs outer: Array[String]
+      # : (Prism::Node, Builder, Array[String]) -> bool
+      def record: (Prism::Node, Builder, Array[String]) -> bool
+
+      # The members of Struct.new or Data.define when the call names them
+      # all as literal symbols, with Struct's keyword_init when it is a
+      # literal. A splat, a name for the Struct class, or any other option
+      # leaves the class unsettled.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Facts::Record?
+      def record_of: (Prism::Node) -> Facts::Record?
+
+      # Defines the method and says which it is, nil when the def is not
+      # one on this class or module or its singleton.
+      # @rbs node: Prism::DefNode
+      # @rbs frame: Frame
+      # : (Prism::DefNode, Frame) -> [bool, String]?
+      def define: (Prism::DefNode, Frame) -> [ bool, String ]?
+
+      # @rbs builder: Builder
+      # @rbs singleton: bool
+      # @rbs name: String
+      # @rbs visibility: String
+      # @rbs parameters: Array[Facts::Parameter]
+      # @rbs origin: Object
+      # : (Builder, bool, String, String, Array[Facts::Parameter], Object) -> void
+      def put: (Builder, bool, String, String, Array[Facts::Parameter], Object) -> void
+
+      # The parameters as Method#parameters gives them, which names an
+      # anonymous rest, keyword rest, or block by its sigil.
+      # @rbs node: Prism::ParametersNode?
+      # : (Prism::ParametersNode?) -> Array[Facts::Parameter]
+      def parameters: (Prism::ParametersNode?) -> Array[Facts::Parameter]
+
+      # A destructured parameter, such as (a, b), has no name of its own.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Facts::Parameter
+      def required: (Prism::Node) -> Facts::Parameter
+
+      # A call with no receiver in a class body that changes what the class
+      # defines. It returns the methods it defined, so that a visibility
+      # call around it, such as `private attr_reader :x`, can reach them.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame
+      # : (Prism::CallNode, Frame) -> Array[[bool, String]]
+      def macro: (Prism::CallNode, Frame) -> Array[[ bool, String ]]
+
+      # include and extend, each mixing its arguments in from the last, so
+      # that `include A, B` puts A before B among the ancestors. A module
+      # already mixed in stays where it was.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> void
+      def mix: (Symbol, Array[Prism::Node], Frame) -> void
+
+      # A bare visibility call sets the visibility of the defs after it,
+      # and ends module_function's; with arguments it sets theirs.
+      # @rbs visibility: String
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (String, Array[Prism::Node], Frame) -> void
+      def visibility: (String, Array[Prism::Node], Frame) -> void
+
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> void
+      def class_visibility: (Symbol, Array[Prism::Node], Frame) -> void
+
+      # module_function makes each method a private instance method and a
+      # public method of the module, which keeps the parameters the method
+      # had then. Bare, it does so for the defs after it.
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Array[Prism::Node], Frame) -> void
+      def module_function: (Array[Prism::Node], Frame) -> void
+
+      # The methods an argument of a visibility call names, on the side
+      # the call looks them up on: a literal name, an array of them, or the
+      # names a def or a macro there returns. A def or a macro is run
+      # first, and returns only names, so `private def self.x` looks up an
+      # instance method x, as Ruby does.
+      # @rbs node: Prism::Node
+      # @rbs frame: Frame
+      # @rbs singleton: bool
+      # : (Prism::Node, Frame, bool) -> Array[[bool, String]]
+      def named: (Prism::Node, Frame, bool) -> Array[[ bool, String ]]
+
+      # A visibility call on a method the class does not define itself,
+      # such as an inherited one, leaves the class's own methods as they are.
+      # @rbs builder: Builder
+      # @rbs key: [bool, String]
+      # @rbs visibility: String
+      # : (Builder, [bool, String], String) -> void
+      def set_visibility: (Builder, [ bool, String ], String) -> void
+
+      # Readers take nothing and writers one value, which Ruby leaves
+      # unnamed. A name that is not a literal is not settled, and a literal
+      # true or false is attr's old way to ask for a writer.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def attributes: (Symbol, Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+
+      # Active Support's delegate, which every Rails app has: a method per
+      # name that forwards its arguments, public whatever visibility is
+      # around it unless private: true says so, named with the prefix the
+      # options give. Options the text does not settle define nothing.
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def delegated: (Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+
+      # An alias is a copy of the method as it is now, with its visibility.
+      # The method of a superclass or a library is not in the text, so an
+      # alias of one is not settled.
+      # @rbs new_name: Prism::Node
+      # @rbs old_name: Prism::Node
+      # @rbs frame: Frame
+      # : (Prism::Node, Prism::Node, Frame) -> [bool, String]?
+      def alias_of: (Prism::Node, Prism::Node, Frame) -> [ bool, String ]?
+
+      # @rbs name: String?
+      # @rbs frame: Frame
+      # : (String?, Frame) -> void
+      def remove: (String?, Frame) -> void
+
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def literal: (Prism::Node?) -> String?
+    end
+  end
+end

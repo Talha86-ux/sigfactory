@@ -231,13 +231,13 @@ module PortableApplication
     route = "Rails.application.routes.url_helpers.#{helper.fetch('name')}"
     arguments = Array.new(helper.fetch("required").size, '"marker"').join(", ")
     ruby = <<~RUBY
-      class RailscanApplicationProbe
+      class SigfactoryApplicationProbe
         def valid = #{route}(#{arguments})
         def invalid = #{route}
       end
     RUBY
     rbs = <<~RBS
-      class RailscanApplicationProbe
+      class SigfactoryApplicationProbe
         def valid: () -> ::String
         def invalid: () -> ::String
       end
@@ -251,7 +251,7 @@ module PortableApplication
   def self.probe_wrappers(signature, report)
     forwarders = report.fetch(:forwarders, [])
     return { accepted: 0, rejected: 0 } if forwarders.empty?
-    ruby = ["class RailscanApplicationWrapperProbe"]
+    ruby = ["class SigfactoryApplicationWrapperProbe"]
     rbs = ruby.dup
     expected = []
     forwarders.each_with_index do |fact, index|

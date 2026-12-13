@@ -100,7 +100,7 @@ module PortableControllerResponses
   def self.probe(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:controller]
     ruby = <<~RUBY
-      class RailscanControllerResponseProbe < ActionController::Base
+      class SigfactoryControllerResponseProbe < ActionController::Base
         def empty_body = head(:no_content)
         def wrong_status = head(:no_content)
         def wrapper
@@ -112,7 +112,7 @@ module PortableControllerResponses
       end
     RUBY
     rbs = <<~RBS
-      class RailscanControllerResponseProbe < ::ActionController::Base
+      class SigfactoryControllerResponseProbe < ::ActionController::Base
         def empty_body: () -> true
         def wrong_status: () -> ::Integer
         def wrapper: () -> true

@@ -2,7 +2,7 @@
 -- signature uses a single type variable at a slot and as its result.
 import Std
 
-namespace Railscan.Projection
+namespace Sigfactory.Projection
 
 structure Selection where
   arity : Nat
@@ -41,4 +41,4 @@ example : check ⟨2, 1⟩ ⟨2, 0⟩ = false := by decide
 example : check ⟨1, 0⟩ ⟨2, 0⟩ = false := by decide
 example : check ⟨1, 1⟩ ⟨1, 1⟩ = false := by decide
 
-end Railscan.Projection
+end Sigfactory.Projection

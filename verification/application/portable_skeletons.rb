@@ -9,7 +9,7 @@
 require "prism"
 require "rbs"
 require "set"
-require_relative "../../lib/railscan"
+require_relative "../../lib/sigfactory"
 
 module PortableSkeletons
   # Calls a class body may make: each defines methods Outline reads, or
@@ -110,7 +110,7 @@ module PortableSkeletons
   # names. Each such def exists as written; its values stay untyped.
   def self.additions(files, text)
     readable = files.select { |path, _| path.start_with?("app/", "lib/", "test/") }
-    outlines = readable.flat_map { |_, source| Railscan::Outline.of(source) }.group_by(&:name)
+    outlines = readable.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     decls = RBS::Parser.parse_signature(text).last
     kinds = {}
     taken = Hash.new { _1[_2] = Set.new }
@@ -158,8 +158,8 @@ module PortableSkeletons
   def self.line(method)
     initialize = method.name == "initialize" && !method.singleton
     visibility = method.visibility == "private" && !initialize ? "private " : ""
-    "#{visibility}def #{'self.' if method.singleton}#{Railscan::Signatures.method_name(method.name)}: " \
-      "#{Railscan::Signatures.parameters(method.parameters)} #{Railscan::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}"
+    "#{visibility}def #{'self.' if method.singleton}#{Sigfactory::Signatures.method_name(method.name)}: " \
+      "#{Sigfactory::Signatures.parameters(method.parameters)} #{Sigfactory::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}"
   end
 
   # Whether a class's superclasses, through the app's own, reach base.
@@ -177,7 +177,7 @@ module PortableSkeletons
 
   def self.render(files, text)
     own = files.select { |path, _| path.start_with?("app/", "lib/") }
-    outlines = own.flat_map { |_, source| Railscan::Outline.of(source) }.group_by(&:name)
+    outlines = own.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     settled, nested, needs = bodies(own)
     declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
     names = outlines.keys.to_set
@@ -242,9 +242,9 @@ module PortableSkeletons
       shape[:methods].each do |method|
         initialize = method.name == "initialize" && !method.singleton
         visibility = method.visibility == "private" && !initialize ? "private " : ""
-        parameters = Railscan::Signatures.parameters(method.parameters)
-        rbs << "  #{visibility}def #{'self.' if method.singleton}#{Railscan::Signatures.method_name(method.name)}: " \
-               "#{parameters} #{Railscan::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}\n"
+        parameters = Sigfactory::Signatures.parameters(method.parameters)
+        rbs << "  #{visibility}def #{'self.' if method.singleton}#{Sigfactory::Signatures.method_name(method.name)}: " \
+               "#{parameters} #{Sigfactory::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}\n"
         rows << { owner: name, name: method.name, singleton: method.singleton, parameters: method.parameters.map(&:kind) }
       end
       # A mailer answers each public action on the class too, which builds
@@ -253,8 +253,8 @@ module PortableSkeletons
         singletons = shape[:methods].select(&:singleton).map(&:name)
         shape[:methods].each do |method|
           next if method.singleton || method.visibility != "public" || method.name == "initialize" || singletons.include?(method.name)
-          rbs << "  def self.#{Railscan::Signatures.method_name(method.name)}: " \
-                 "#{Railscan::Signatures.parameters(method.parameters)} #{Railscan::Signatures::BLOCK} -> untyped\n"
+          rbs << "  def self.#{Sigfactory::Signatures.method_name(method.name)}: " \
+                 "#{Sigfactory::Signatures.parameters(method.parameters)} #{Sigfactory::Signatures::BLOCK} -> untyped\n"
         end
       end
       rbs << "end\n"

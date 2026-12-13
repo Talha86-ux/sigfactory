@@ -2,7 +2,7 @@
 -- custom SQL, eager loading or a change of the selected base model.
 import Std
 
-namespace Railscan.Selection
+namespace Sigfactory.Selection
 
 inductive Column where
   | status | total
@@ -62,4 +62,4 @@ theorem readable (ops : List Op) (c : Column) :
 example : reads (step (summarize []) (.add .status)) .total = false := by decide
 example : reads (step (summarize [.total]) (.replace .status)) .total = false := by decide
 
-end Railscan.Selection
+end Sigfactory.Selection

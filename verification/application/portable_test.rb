@@ -94,13 +94,13 @@ class PortableTest < Minitest::Test
     code = "test '雪' do\n  assert true\nend\n"
     result, n = PortableProbes.inject(code)
     assert_equal 1, n
-    assert_equal code.b, result.sub("nil.__railscan_probe__; ", "")
+    assert_equal code.b, result.sub("nil.__sigfactory_probe__; ", "")
   end
 
   def test_injection_reaches_a_body_with_ensure
     code = "test 'x' do\n  assert true\nensure\n  cleanup\nend\n"
     result, n = PortableProbes.inject(code)
     assert_equal 1, n
-    assert_includes result, "nil.__railscan_probe__; assert true"
+    assert_includes result, "nil.__sigfactory_probe__; assert true"
   end
 end

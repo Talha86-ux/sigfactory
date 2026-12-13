@@ -23,7 +23,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("cookie_writers")
-  lines = ["import CookieWriter", "open Railscan.CookieWriter"]
+  lines = ["import CookieWriter", "open Sigfactory.CookieWriter"]
   lines.concat(CookieWriterCertificates.render(report, File.read(File.join(output, "formatter.rbs")))) if report["hex"]
   File.write(File.join(output, "CookieWriterChecks.lean"), lines.join("\n") + "\n")
 end

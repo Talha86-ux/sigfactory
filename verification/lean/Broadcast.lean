@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Broadcast
+namespace Sigfactory.Broadcast
 
 -- Normal exits of a chain of methods ending in a test transport.
 -- A guard can abandon the command with nil at any layer.
@@ -23,9 +23,9 @@ theorem no_subscribers (guards : List Bool) : run guards false = .absent := by
   | nil => rfl
   | cons stop rest ih => cases stop <;> simp [run, ih]
 
-end Railscan.Broadcast
+end Sigfactory.Broadcast
 
-open Railscan.Broadcast
+open Sigfactory.Broadcast
 
 def main : IO Unit := do
   for adapter in ["inline", "async", "test"] do

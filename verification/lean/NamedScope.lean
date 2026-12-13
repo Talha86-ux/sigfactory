@@ -1,8 +1,8 @@
 import AssociationExtension
 
-namespace Railscan.NamedScope
+namespace Sigfactory.NamedScope
 
-open Railscan.AssociationExtension
+open Sigfactory.AssociationExtension
 
 def execute (original : Relation) (body : Option Relation) (extension : Option String) : Relation :=
   let selected := body.getD original
@@ -22,4 +22,4 @@ theorem query_keeps_scope_method (original body : Relation) (extension : String)
     extension ∈ (ordinaryQuery (execute original (some body) (some extension))).extensions := by
   exact ordinary_query_preserves_attachment body extension
 
-end Railscan.NamedScope
+end Sigfactory.NamedScope

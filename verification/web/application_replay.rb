@@ -16,7 +16,7 @@ app = Rails.application
 after_boot = Rails.initialized? && app.instance_of?(Shop::Application) && Rails.application.equal?(app)
 routes = app.routes
 route_helpers = routes.url_helpers
-option = :railscan_application_replay_option
+option = :sigfactory_application_replay_option
 app.config.public_send(:"#{option}=", "marker")
 matched = plan.fetch("sources").all? do |path, row|
   gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }

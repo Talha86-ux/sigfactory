@@ -25,21 +25,21 @@ class SignaturesPropertyTest < Minitest::Test
   def attribute(tc, attribute_name)
     reads = tc.draw(optional(sampled_from(TYPES)))
     writes = reads && tc.draw(sampled_from(TYPES))
-    Railscan::Facts::Attribute.new(name: attribute_name, null: tc.draw(booleans), reads: reads, writes: writes,
-                                  type: "ActiveModel::Type::Value", untyped: reads ? nil : "a type railscan does not know")
+    Sigfactory::Facts::Attribute.new(name: attribute_name, null: tc.draw(booleans), reads: reads, writes: writes,
+                                  type: "ActiveModel::Type::Value", untyped: reads ? nil : "a type sigfactory does not know")
   end
 
   def association(tc, association_name, models)
     macro = tc.draw(sampled_from(%w[belongs_to has_one has_many has_and_belongs_to_many]))
     collection = %w[has_many has_and_belongs_to_many].include?(macro)
-    Railscan::Facts::Association.new(name: association_name, macro: macro, model: tc.draw(optional(sampled_from(models))),
+    Sigfactory::Facts::Association.new(name: association_name, macro: macro, model: tc.draw(optional(sampled_from(models))),
                                     foreign_key: "#{association_name}_id", optional: tc.draw(booleans), scoped: tc.draw(booleans), defaulted: false,
                                     collection: collection, ids: collection ? "#{association_name}_ids" : nil,
                                     extensions: collection ? tc.draw(arrays(sampled_from(["Quote", "Pricing::Rule", "Unknown::Ext"]), max_size: 2, unique: true)) : [])
   end
 
   def enum(tc, attribute_name)
-    Railscan::Facts::Enum.new(attribute: attribute_name, plural: "#{attribute_name}s",
+    Sigfactory::Facts::Enum.new(attribute: attribute_name, plural: "#{attribute_name}s",
                              values: tc.draw(arrays(sampled_from(["paid", "b c", "end", "x-y"]), min_size: 1, max_size: 3, unique: true)),
                              prefix: tc.draw(optional(sampled_from(%w[is status]))), suffix: tc.draw(optional(just("now"))),
                              scopes: tc.draw(booleans), instance_methods: tc.draw(booleans))
@@ -51,7 +51,7 @@ class SignaturesPropertyTest < Minitest::Test
     associations = tc.draw(arrays(odd_name, max_size: 3, unique: true)).map { association(tc, _1, models) }
     key = tc.draw(one_of(optional(sampled_from(names)), just(names.first(2))))
     scopes = tc.draw(arrays(odd_name, max_size: 2, unique: true))
-    Railscan::Facts::Model.new(
+    Sigfactory::Facts::Model.new(
       name: model_name, superclass: tc.draw(sampled_from(%w[ActiveRecord::Base ApplicationRecord])),
       table: model_name.downcase.tr(":", "_"), primary_key: key, path: "app/models/#{model_name.downcase}.rb",
       attributes: attributes, associations: associations,
@@ -60,13 +60,13 @@ class SignaturesPropertyTest < Minitest::Test
       enums: tc.draw(booleans) ? [enum(tc, names.last)] : [], scopes: scopes,
       scope_extensions: tc.draw(arrays(sampled_from(scopes + ["gone"]), max_size: 2, unique: true)).map do |scope|
         methods = tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 2, unique: true)).map { defined_method(tc, _1, false) }
-        Railscan::Facts::ScopeExtension.new(scope: scope, defined_methods: methods)
+        Sigfactory::Facts::ScopeExtension.new(scope: scope, defined_methods: methods)
       end,
       relation_methods: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 2, unique: true)).map { defined_method(tc, _1, false) },
       generated_methods: tc.draw(arrays(sampled_from(METHOD_NAMES + names.map { "#{_1}=" }), max_size: 3, unique: true)).map { defined_method(tc, _1, false) },
       proxy_methods: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 2, unique: true)).map { defined_method(tc, _1, false) },
       accessors: tc.draw(arrays(odd_name, max_size: 2, unique: true)),
-      untyped: attributes.select(&:untyped).map { Railscan::Facts::Untyped.new(subject: "attribute #{_1.name}", reason: _1.untyped.to_s, fix: nil) }
+      untyped: attributes.select(&:untyped).map { Sigfactory::Facts::Untyped.new(subject: "attribute #{_1.name}", reason: _1.untyped.to_s, fix: nil) }
     )
   end
 
@@ -96,10 +96,10 @@ class SignaturesPropertyTest < Minitest::Test
   RBS
 
   def defined_method(tc, name, singleton)
-    parameters = tc.draw(arrays(sampled_from(Railscan::Facts::PARAMETER_KINDS), max_size: 5)).map do |kind|
-      Railscan::Facts::Parameter.new(kind: kind, name: tc.draw(optional(one_of(odd_name, sampled_from(%w[* ** &])))))
+    parameters = tc.draw(arrays(sampled_from(Sigfactory::Facts::PARAMETER_KINDS), max_size: 5)).map do |kind|
+      Sigfactory::Facts::Parameter.new(kind: kind, name: tc.draw(optional(one_of(odd_name, sampled_from(%w[* ** &])))))
     end
-    Railscan::Facts::Method.new(name: name, singleton: singleton, visibility: tc.draw(sampled_from(Railscan::Facts::VISIBILITIES)),
+    Sigfactory::Facts::Method.new(name: name, singleton: singleton, visibility: tc.draw(sampled_from(Sigfactory::Facts::VISIBILITIES)),
                                 parameters: parameters)
   end
 
@@ -107,14 +107,14 @@ class SignaturesPropertyTest < Minitest::Test
     kind = superclass || models.include?(name) || !tc.draw(booleans) ? "class" : "module"
     mixins = sampled_from([*NAMESPACES, *models, "ActiveSupport::Concern", "Unknown::Mixin"].reject { _1 == name })
     record = case superclass
-             when "Data" then Railscan::Facts::Record.new(kind: "data", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)), keyword_init: nil)
-             when "Struct" then Railscan::Facts::Record.new(kind: "struct", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)),
+             when "Data" then Sigfactory::Facts::Record.new(kind: "data", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)), keyword_init: nil)
+             when "Struct" then Sigfactory::Facts::Record.new(kind: "struct", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)),
                                                             keyword_init: tc.draw(sampled_from([nil, true, false])))
              end
     methods = [false, true].flat_map do |singleton|
       tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 4, unique: true)).map { defined_method(tc, _1, singleton) }
     end
-    Railscan::Facts::Namespace.new(
+    Sigfactory::Facts::Namespace.new(
       name: name, kind: kind, superclass: kind == "class" ? superclass : nil,
       includes: tc.draw(arrays(mixins, max_size: 2, unique: true)), extends: tc.draw(arrays(mixins, max_size: 2, unique: true)),
       self_type: kind == "module" ? tc.draw(optional(sampled_from(["ApplicationRecord", "Quote", "Unknown::Base"]))) : nil,
@@ -134,12 +134,12 @@ class SignaturesPropertyTest < Minitest::Test
     models = names.map { model(tc, _1, names) }
     others = tc.draw(arrays(sampled_from(NAMESPACES), max_size: 3, unique: true))
     namespaces = models.map { namespace(tc, _1.name, names, superclass: _1.superclass) } + others.map { namespace(tc, _1, names) }
-    Railscan::Facts.new(
+    Sigfactory::Facts.new(
       rails: tc.draw(sampled_from(%w[7.2.2 8.0.4 8.1.0 8.1.4.1 9.0.0])),
-      inputs: Railscan::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
+      inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
       route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
       namespaces: namespaces.sort_by(&:name), models: models,
-      tableless: tc.draw(subsequences(others)).map { Railscan::Facts::Tableless.new(name: _1, table: _1.downcase) },
+      tableless: tc.draw(subsequences(others)).map { Sigfactory::Facts::Tableless.new(name: _1, table: _1.downcase) },
       unloaded: [], outside: [], referenced: [], views: [], config_options: [], load_hooks: [], patches: [],
       answers: []
     )
@@ -156,12 +156,12 @@ class SignaturesPropertyTest < Minitest::Test
   # The declarations of the libraries and of an app file that declares
   # each of the methods given.
   def declarations(declared)
-    Railscan::Declarations.new.add(RBS::Parser.parse_signature(LIBRARY)[2]).add(RBS::Parser.parse_signature(app_text(declared))[2])
+    Sigfactory::Declarations.new.add(RBS::Parser.parse_signature(LIBRARY)[2]).add(RBS::Parser.parse_signature(app_text(declared))[2])
   end
 
   def app_text(declared)
     declared.map do |namespace, method|
-      "#{namespace.kind} ::#{namespace.name}\n  def #{"self." if method.singleton}#{Railscan::Signatures.method_name(method.name)}: (?) -> untyped\nend\n"
+      "#{namespace.kind} ::#{namespace.name}\n  def #{"self." if method.singleton}#{Sigfactory::Signatures.method_name(method.name)}: (?) -> untyped\nend\n"
     end.join
   end
 
@@ -205,7 +205,7 @@ class SignaturesPropertyTest < Minitest::Test
   def test_the_signatures_of_any_facts_parse
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
-      Railscan::Signatures.of(facts, declarations(draw_declared(tc, facts))).each do |path, text|
+      Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts))).each do |path, text|
         RBS::Parser.parse_signature(text)
       rescue RBS::ParsingError => e
         flunk "#{path}: #{e.message}\n#{text}"
@@ -216,29 +216,29 @@ class SignaturesPropertyTest < Minitest::Test
   def test_every_column_is_a_condition_keyword_and_an_order_literal
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
-      signatures = Railscan::Signatures.of(facts, Railscan::Declarations.new)
+      signatures = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new)
       facts.models.each do |model|
-        text = signatures.fetch(Railscan::Signatures.path_of(model.name))
+        text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
         where, = keywords_and_symbols(text, model.name, :where)
         _, order = keywords_and_symbols(text, model.name, :order)
         columns = model.attributes.map(&:name)
         taken = columns + model.virtual_attributes.map(&:name)
         aliases = model.aliases.filter_map { |name, target| name if columns.include?(target) && !taken.include?(name) }
         (columns + aliases).each do |name|
-          assert_includes where, name, model.name if name.match?(Railscan::Signatures::KEYWORD)
+          assert_includes where, name, model.name if name.match?(Sigfactory::Signatures::KEYWORD)
           assert_includes order, name, model.name
         end
       end
     end
   end
 
-  # Every method the app's own files define is declared once, by railscan
+  # Every method the app's own files define is declared once, by sigfactory
   # or by the app, whichever the app's signature files say.
   def test_every_defined_method_is_declared_exactly_once
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
       declared = draw_declared(tc, facts)
-      counts = declared_methods([*Railscan::Signatures.of(facts, declarations(declared)).values, app_text(declared)], facts).tally
+      counts = declared_methods([*Sigfactory::Signatures.of(facts, declarations(declared)).values, app_text(declared)], facts).tally
       facts.namespaces.each do |namespace|
         namespace.defined_methods.reject { _1.name.include?("`") }.each do |method|
           key = [namespace.name, method.singleton ? :singleton : :instance, method.name]
@@ -249,17 +249,17 @@ class SignaturesPropertyTest < Minitest::Test
   end
 
   # RBS refuses a class that declares one method twice, so whatever the
-  # facts hold, railscan's signatures declare each method at most once.
+  # facts hold, sigfactory's signatures declare each method at most once.
   def test_no_method_is_declared_twice
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
-      counts = declared_methods(Railscan::Signatures.of(facts, declarations(draw_declared(tc, facts))).values, facts).tally
+      counts = declared_methods(Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts))).values, facts).tally
       assert_equal({}, counts.select { _2 > 1 })
     end
   end
 
   # Taking one declaration out of the app's signature files puts that
-  # method into railscan's, and changes nothing else.
+  # method into sigfactory's, and changes nothing else.
   def test_removing_a_declaration_adds_exactly_that_method
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
@@ -269,8 +269,8 @@ class SignaturesPropertyTest < Minitest::Test
       index = tc.draw(integers(min_value: 0, max_value: declared.size - 1))
       removed = declared.fetch(index)
       kept = declared.reject.with_index { _2 == index }
-      before = declared_methods(Railscan::Signatures.of(facts, declarations(declared)).values, facts)
-      after = declared_methods(Railscan::Signatures.of(facts, declarations(kept)).values, facts)
+      before = declared_methods(Sigfactory::Signatures.of(facts, declarations(declared)).values, facts)
+      after = declared_methods(Sigfactory::Signatures.of(facts, declarations(kept)).values, facts)
       namespace, method = removed
       assert_equal [[namespace.name, method.singleton ? :singleton : :instance, method.name]], after - before
       assert_equal before.size + 1, after.size
@@ -280,7 +280,7 @@ class SignaturesPropertyTest < Minitest::Test
   def test_facts_round_trip_through_json
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
-      assert_equal facts, Railscan::Facts.parse(facts.to_json)
+      assert_equal facts, Sigfactory::Facts.parse(facts.to_json)
     end
   end
 end

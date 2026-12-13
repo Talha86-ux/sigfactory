@@ -1,8 +1,8 @@
 import LiteralMethod
 
-namespace Railscan.DependencyTuple
+namespace Sigfactory.DependencyTuple
 
-open Railscan.LiteralMethod
+open Sigfactory.LiteralMethod
 
 inductive Item where
   | slot (index : Nat)
@@ -42,4 +42,4 @@ theorem swap_counterexample :
     evaluate ⟨2, [.slot 1, .slot 0, .slot 0]⟩ id (fun _ => 0) ≠
     evaluate ⟨2, [.slot 0, .slot 1, .slot 0]⟩ id (fun _ => 0) := by decide
 
-end Railscan.DependencyTuple
+end Sigfactory.DependencyTuple

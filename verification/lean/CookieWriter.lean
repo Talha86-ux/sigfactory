@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.CookieWriter
+namespace Sigfactory.CookieWriter
 
 def hexDigits : List Nat → List Nat
   | [] => []
@@ -41,4 +41,4 @@ theorem issuer_returns_string (existing : CachedValue) (onlyStrings : existing �
 theorem legacy_value_refutes_unconditional_string :
     issue .nonblankOther ≠ .nonblankString := by decide
 
-end Railscan.CookieWriter
+end Sigfactory.CookieWriter

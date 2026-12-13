@@ -1,0 +1,1628 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "json"
+require_relative "inputs"
+
+# Reads the facts of a booted Rails app: its models, each attribute's Ruby
+# types, its associations, enums, and scopes, the shape of every class and
+# module the app's own code defines, and what the app answers about each name
+# the app's own signature files declare. It runs inside the app process (through
+# `bin/rails runner`), so it loads nothing of sigfactory but Inputs, and nothing
+# outside the standard library. Everything after it reads the JSON.
+module Sigfactory
+  # Declares the Ruby types of an attribute type class the app defines.
+  # config/sigfactory.rb calls it; the block receives the type object.
+  #
+  #   Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
+  #
+  # @rbs name: String
+  # @rbs reads: untyped
+  # @rbs writes: untyped
+  # @rbs &block: ? (untyped) -> Hash[Symbol, untyped]
+  #: (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
+  def self.attribute_type(name, reads: nil, writes: nil, &block)
+    Reflect::DECLARED[name] = block || ->(_type) { { reads: reads, writes: writes } }
+  end
+
+  module Reflect
+    # Each type class Rails ships, by exact class name, to what a read returns
+    # and what an assignment or a query condition accepts. A subclass is not
+    # looked up through its parent: an app's subclass can cast to anything.
+    BUILT_IN = {
+      "ActiveModel::Type::BigInteger" => ["::Integer", "::Integer"],
+      "ActiveModel::Type::Binary" => ["::String", "::String"],
+      "ActiveModel::Type::Boolean" => ["bool", "bool"],
+      "ActiveModel::Type::Date" => ["::Date", "::Date"],
+      "ActiveModel::Type::DateTime" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
+      "ActiveModel::Type::Decimal" => ["::BigDecimal", "::BigDecimal | ::Integer"],
+      "ActiveModel::Type::Float" => ["::Float", "::Float | ::Integer"],
+      "ActiveModel::Type::ImmutableString" => ["::String", "::String"],
+      "ActiveModel::Type::Integer" => ["::Integer", "::Integer"],
+      "ActiveModel::Type::String" => ["::String", "::String"],
+      "ActiveModel::Type::Time" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
+      "ActiveRecord::Type::Date" => ["::Date", "::Date"],
+      "ActiveRecord::Type::DateTime" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
+      "ActiveRecord::Type::DecimalWithoutScale" => ["::Integer", "::Integer"],
+      "ActiveRecord::Type::Text" => ["::String", "::String"],
+      "ActiveRecord::Type::Time" => ["::Time", "::Time | ::ActiveSupport::TimeWithZone"],
+      "ActiveRecord::Type::UnsignedInteger" => ["::Integer", "::Integer"],
+      "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer" => ["::Integer", "::Integer"]
+    }.freeze #: Hash[String, [String, String]]
+
+    # A time zone aware attribute wraps the database type and reads in the
+    # app's zone. Only these wrapped types are known to read as a time: an
+    # adapter's own date type can read as something else, such as infinity.
+    TIME_ZONE_CONVERTER = "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter" #: String
+    ZONED = ["ActiveModel::Type::DateTime", "ActiveRecord::Type::DateTime", "ActiveModel::Type::Time", "ActiveRecord::Type::Time"].freeze #: Array[String]
+    IN_ZONE = ["::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"].freeze #: [String, String]
+
+    # Built-in types whose values have no shape sigfactory can name.
+    SHAPELESS = {
+      "ActiveRecord::Type::Json" => "a JSON column has no declared shape",
+      "ActiveRecord::Type::Serialized" => "a serialized column holds whatever its coder loads",
+      "ActiveModel::Type::Value" => "an attribute declared without a type holds any value"
+    }.freeze #: Hash[String, String]
+
+    # Wrappers that change how a value is stored, not what it is: the Ruby
+    # types are the wrapped type's.
+    WRAPPERS = [
+      "ActiveModel::Attributes::Normalization::NormalizedValueType",
+      "ActiveRecord::Normalization::NormalizedValueType",
+      "ActiveRecord::Encryption::EncryptedAttributeType"
+    ].freeze #: Array[String]
+
+    ENUM_TYPE = "ActiveRecord::Enum::EnumType" #: String
+
+    # An attribute the model declares with no column under it, as the
+    # column it stands in for.
+    Virtual = Data.define(
+      :name, #: String
+      :null #: bool
+    )
+
+    # The names RBS can spell as a keyword argument, as Signatures::KEYWORD
+    # says; Reflect cannot load Signatures, which needs the rbs gem.
+    KEYWORD = /\A[A-Za-z_][A-Za-z0-9_]*[?!]?\z/ #: Regexp
+
+    DECLARED = {} #: Hash[String, ^(untyped) -> Hash[Symbol, untyped]]
+
+    # The options of each enum call, by class and enum name. Rails keeps only
+    # the mapping, and the method names depend on the options.
+    # A class hashes by identity, so two classes of one name stay apart.
+    ENUM_OPTIONS = {} #: Hash[untyped, Hash[String, Hash[Symbol, untyped]]]
+
+    # The target of each delegate_missing_to call, by class. Rails keeps it
+    # only inside the method_missing it writes.
+    MISSING_TARGETS = {} #: Hash[untyped, String]
+
+    # Records the target of every delegate_missing_to call made after it is
+    # installed.
+    module MissingRecorder
+      # @rbs target: untyped
+      # @rbs options: untyped
+      #: (untyped, **untyped) -> untyped
+      def delegate_missing_to(target, **options)
+        MISSING_TARGETS[self] = target.to_s
+        super
+      end
+    end
+
+    # The module each scope's block makes, by class and scope name, nil for
+    # a scope with no block. Rails keeps it only inside the method it
+    # defines for the scope.
+    SCOPE_EXTENSIONS = {} #: Hash[untyped, Hash[String, Module?]]
+
+    # Records the extension of every scope defined after it is installed,
+    # built from the block as Rails builds it. A scope with no block is
+    # recorded too, as it replaces a superclass's scope of the same name.
+    module ScopeRecorder
+      # @rbs name: untyped
+      # @rbs body: untyped
+      #: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
+      def scope(name, body, &block)
+        (SCOPE_EXTENSIONS[self] ||= {})[name.to_s] = block && Module.new(&block)
+        super
+      end
+    end
+
+    # Records the options of every enum call made after it is installed.
+    module EnumRecorder
+      # @rbs name: untyped
+      # @rbs values: untyped
+      # @rbs options: untyped
+      #: (untyped, ?untyped, **untyped) -> untyped
+      def enum(name, values = nil, **options)
+        recorded = values ? options : {} #: Hash[Symbol, untyped]
+        (ENUM_OPTIONS[self] ||= {})[name.to_s] = recorded
+        super
+      end
+    end
+
+    # Reflects the app and writes the facts as JSON to the given path. The
+    # request is a JSON file of the names to answer about, which sigfactory
+    # reads from the app's own signature files, and of the classes and
+    # modules the signatures the app reads declare, or null when sigfactory
+    # did not read them: Reflect cannot read RBS.
+    # @rbs path: String
+    # @rbs request: String
+    #: (String, String) -> void
+    def self.write(path, request)
+      root = File.realpath(Rails.root.to_s)
+      roots = autoload_roots(root)
+      inputs = Inputs.read(root, Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + Inputs::SIGNATURES)
+      ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
+      ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
+      Module.prepend(MissingRecorder)
+      config = File.join(root, "config/sigfactory.rb")
+      load config if File.file?(config)
+      eager_load(root, roots)
+
+      asked = JSON.parse(File.read(request, encoding: "UTF-8"))
+      declared = asked.fetch("declared")&.to_set
+      own = ActiveRecord::Base.descendants.select { own?(_1, root) }.sort_by(&:name)
+      models, tableless = own.reject(&:abstract_class?).partition(&:table_exists?)
+      # A library's model that a signature declares as a plain class, such
+      # as ActiveStorage::Attachment, gets the same signature as the app's,
+      # less what the library's signature declares, so its query methods and
+      # the columns the app adds to its table are found.
+      library = declared ? ActiveRecord::Base.descendants.select { library_model?(_1, root, declared) }.sort_by(&:name) : [] #: Array[untyped]
+      own += library
+      models += library
+      reader = Namespaces.new(root, roots)
+      namespaces = reader.read
+      # A model stands on its nearest superclass that sigfactory reads or a
+      # signature declares, such as ActionText::Record under a model the
+      # app adds to Action Text.
+      named = declared ? own + ActiveRecord::Base.descendants.select { _1.name && declared.include?(_1.name) } : own
+      read = models.map { [_1, model(_1, root, named, models, roots.map { |dir| File.join(root, dir) })] }
+      # Last, because naming what a model hands on defines the attribute
+      # methods of both sides, which gives each an id_value alias that a
+      # model in a fresh process does not have yet.
+      read.each { |klass, fact| fact[:generated_methods] += missing_delegated(klass, fact[:untyped]) }
+      # Last of all, because it defines the attribute methods of the
+      # models it is asked about, as their first record would.
+      answers = Answers.new(asked.fetch("answers")).read
+      referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
+      patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
+      helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
+      views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
+      facts = {
+        sigfactory: 17,
+        rails: Rails.version,
+        inputs: inputs.to_h,
+        route_helpers: route_helpers,
+        namespaces: namespaces,
+        models: read.map(&:last),
+        tableless: tableless.map { { name: _1.name, table: _1.table_name } },
+        unloaded: unloaded(root, inputs),
+        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
+                                                                    patches.flat_map { [*_1[:includes], *_1[:extends]] } +
+                                                                    views.flat_map { _1[:helpers] }),
+        referenced: referenced,
+        patches: patches,
+        config_options: config_options,
+        load_hooks: load_hooks,
+        views: views,
+        answers: answers
+      }
+      File.write(path, JSON.generate(facts))
+    end
+
+    # Each name ActiveSupport.on_load has run blocks for on one named class
+    # or module: a block the app hands it runs with that one as self. A name
+    # with several, such as :action_controller for both kinds of
+    # controller, says no one self.
+    #: () -> Array[Hash[Symbol, String]]
+    def self.load_hooks
+      loaded = ActiveSupport.instance_variable_get(:@loaded) || {} #: Hash[Symbol, Array[untyped]]
+      loaded.filter_map do |name, bases|
+        named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
+        { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
+      end.sort_by { _1[:name] }
+    end
+
+    # The options the app sets on Rails.application.config that no class
+    # defines, such as `config.app_version = ...`: Rails keeps them in one
+    # table and answers each by method_missing.
+    #: () -> Array[String]
+    def self.config_options
+      Rails::Railtie::Configuration.class_variable_get(:@@options).keys.map(&:to_s).sort
+    rescue StandardError
+      []
+    end
+
+    # The files under the autoloaded directories that the autoloaders
+    # ignore, such as lib/ext with `autoload_lib(ignore: ...)`. The app
+    # requires them itself, if at all, so sigfactory reads them as source.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    #: (String, Inputs) -> Array[String]
+    def self.unloaded(root, inputs)
+      expected = Rails.autoloaders.flat_map { _1.all_expected_cpaths.keys }.filter_map { real(_1) }.to_set
+      inputs.files.keys.select do |path|
+        path.end_with?(".rb") && inputs.autoloaded?(path) && !expected.include?(File.join(root, path))
+      end
+    end
+
+    # The _path and _url helpers of the app's routes: one of each for every
+    # named route, and the ones `direct` defines. Rails loads the routes on
+    # first use, so they are loaded here first.
+    #: () -> Array[String]
+    def self.route_helpers
+      app = Rails.application
+      app.respond_to?(:reload_routes_unless_loaded) ? app.reload_routes_unless_loaded : app.reload_routes!
+      app.routes.named_routes.helper_names.map(&:to_s).uniq.sort
+    end
+
+    # Loads every class the app's autoloaders know, or, where one of the
+    # gems' classes cannot load, the app's own.
+    # @rbs root: String
+    # @rbs roots: Array[String]
+    #: (String, Array[String]) -> void
+    def self.eager_load(root, roots)
+      Rails.application.eager_load!
+    rescue StandardError, ScriptError => e
+      # A gem's class can need what only another environment configures,
+      # such as a database the development environment does not name, and
+      # Rails stops at the first such class. The app's own classes are what
+      # sigfactory reads, so it loads those and leaves the rest to load when
+      # asked for.
+      warn "sigfactory: loading every class stopped at #{e.class}: #{e.message.lines.first&.strip}; sigfactory loads the app's own directories"
+      dirs = roots.map { File.join(root, _1) }
+      Rails.autoloaders.each do |loader|
+        loader.dirs.filter_map { real(_1) }.select { dirs.include?(_1) }.each { loader.eager_load_dir(_1) }
+      end
+    end
+
+    # The directories, relative to the root, that the app's autoloaders load
+    # the app's own code from: those inside the root, except vendor/ and the
+    # directories gems are installed in, so a vendored or bundled gem's app/
+    # is not the app's. Tests, initializers, and files the app requires by
+    # hand are not autoloaded, so they are not the app's own code here.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.autoload_roots(root)
+      gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+      dirs = Rails.autoloaders.flat_map(&:dirs).filter_map { real(_1) } #: Array[String]
+      dirs.filter_map do |dir|
+        next unless dir.start_with?("#{root}/")
+        next if gems.any? { dir == _1 || dir.start_with?("#{_1}/") }
+
+        relative = dir.delete_prefix("#{root}/")
+        relative unless relative == "vendor" || relative.start_with?("vendor/")
+      end.uniq.sort
+    end
+
+    # @rbs path: String
+    #: (String) -> String?
+    def self.real(path)
+      File.realpath(path)
+    rescue SystemCallError
+      nil
+    end
+
+    # A class the app defines in its own files: under app/models, or
+    # elsewhere under the root, such as a model in lib/ that extends a
+    # library's namespace. vendor/ holds gems, whose models are the gems'.
+    # @rbs klass: untyped
+    # @rbs root: String
+    #: (untyped, String) -> bool
+    def self.own?(klass, root)
+      return false unless klass.name
+
+      file, = Object.const_source_location(klass.name)
+      return false if file.nil?
+
+      real = File.realpath(file)
+      real.start_with?("#{root}/") && !real.start_with?(File.join(root, "vendor/"))
+    rescue NameError, Errno::ENOENT
+      false
+    end
+
+    # Where a model is defined: under the app's root, or under the gem that
+    # defines it, which names no place on this machine.
+    # @rbs file: String
+    # @rbs root: String
+    #: (String, String) -> String
+    def self.model_path(file, root)
+      return file.delete_prefix("#{root}/") if file.start_with?("#{root}/")
+
+      spec = Gem.loaded_specs.each_value.find { file.start_with?("#{File.realpath(_1.full_gem_path)}/") }
+      spec ? "#{spec.name}/#{file.delete_prefix("#{File.realpath(spec.full_gem_path)}/")}" : File.basename(file)
+    rescue Errno::ENOENT
+      File.basename(file)
+    end
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs declared: Set[String]
+    #: (untyped, String, Set[String]) -> bool
+    def self.library_model?(klass, root, declared)
+      name = Namespaces::MODULE_NAME.bind_call(klass)
+      return false unless name && declared.include?(name) && !own?(klass, root) && !klass.abstract_class?
+      # A signature that gives the model its relation types it as a model.
+      return false if declared.include?("#{name}::ActiveRecord_Relation")
+
+      klass.table_exists?
+    rescue StandardError
+      false
+    end
+
+    # The nearest ancestor the signatures can name: ActiveRecord::Base, a
+    # class of the app's own, or one a signature declares.
+    # @rbs klass: untyped
+    # @rbs own: Array[untyped]
+    #: (untyped, Array[untyped]) -> String
+    def self.superclass_of(klass, own)
+      parent = klass.superclass
+      parent = parent.superclass until parent == ActiveRecord::Base || own.include?(parent)
+      parent.name
+    end
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs own: Array[untyped]
+    # @rbs models: Array[untyped]
+    # @rbs dirs: Array[String]
+    #: (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
+    def self.model(klass, root, own, models, dirs)
+      untyped = [] #: Array[Hash[Symbol, untyped]]
+      keys = Array(klass.primary_key)
+      if klass.primary_key.nil? || keys.size > 1
+        reason = klass.primary_key.nil? ? "the table has no primary key" : "a composite primary key"
+        untyped << { subject: "primary key", reason: reason, fix: nil }
+      end
+      columns = klass.columns.map(&:name)
+      # An attribute with no column holds nil until something sets it.
+      virtual = (klass.attribute_types.keys - columns).map { Virtual.new(name: _1, null: true) }
+      file, = Object.const_source_location(klass.name)
+      raise ArgumentError, "#{klass.name} has no source file" unless file
+
+      enums = enums(klass, untyped)
+      {
+        name: klass.name,
+        superclass: superclass_of(klass, own),
+        table: klass.table_name,
+        primary_key: keys.size == 1 ? keys.first : klass.primary_key,
+        path: model_path(File.realpath(file), root),
+        attributes: klass.columns.map { attribute(klass, _1, keys, untyped) },
+        virtual_attributes: virtual.map { attribute(klass, _1, keys, untyped) },
+        aliases: klass.attribute_aliases.sort.to_h,
+        associations: klass.reflect_on_all_associations.map { association(klass, _1, models, untyped) },
+        enums: enums,
+        scopes: scopes(klass, enums),
+        scope_extensions: scope_extensions(klass),
+        relation_methods: delegated(klass, dirs, ActiveRecord::Relation),
+        proxy_methods: delegated(klass, dirs, ActiveRecord::Associations::CollectionProxy),
+        generated_methods: model_generated(klass, dirs),
+        accessors: accessors(klass, untyped),
+        untyped: untyped
+      }
+    end
+
+    # The public class methods the app's own files give the model, its
+    # superclasses, and the modules it extends, that a relation of the given
+    # class answers by calling the model's: Active Record hands a relation
+    # any method the model answers and the relation does not define. So
+    # are the ones Rails defines on the model's own class for a macro, such
+    # as find_by_password_reset_token for has_secure_password, which no
+    # library signature can know; one every model answers is the libraries'.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # @rbs relation: untyped
+    #: (untyped, Array[String], untyped) -> Array[Hash[Symbol, untyped]]
+    def self.delegated(klass, dirs, relation)
+      klass.singleton_class.public_instance_methods.sort.filter_map do |name|
+        next if relation.method_defined?(name)
+
+        method = klass.method(name)
+        file = method.source_location&.first
+        real = file && real(file)
+        next unless real
+        next unless dirs.any? { real.start_with?("#{_1}/") } || macro?(klass, name, method)
+
+        method_fact(name, false, "public", method)
+      end
+    end
+
+    # Whether Rails defined the class method on the model or a superclass
+    # of the app's, rather than on Active Record for every model.
+    # @rbs klass: untyped
+    # @rbs name: Symbol
+    # @rbs method: untyped
+    #: (untyped, Symbol, untyped) -> bool
+    def self.macro?(klass, name, method)
+      return false if name.start_with?("_") || ActiveRecord::Base.respond_to?(name, true)
+
+      owner = method.owner
+      owner.singleton_class? && klass.ancestors.any? { _1.singleton_class.equal?(owner) && !_1.equal?(ActiveRecord::Base) }
+    end
+
+    # Whether the module is a public constant under its own name: one only
+    # Rails can name, such as a model's generated attribute methods, is a
+    # private constant.
+    # @rbs mod: untyped
+    #: (untyped) -> bool
+    def self.public_constant?(mod)
+      return false unless mod.name
+
+      *path, last = mod.name.split("::")
+      parent = path.empty? ? Object : Object.const_get(path.join("::"))
+      parent.constants(false).include?(last.to_sym) && parent.const_get(last, false).equal?(mod)
+    rescue StandardError, ScriptError
+      # A class that failed to load part way, as a gem's can in an
+      # environment that lacks its database, loads again when asked for, and
+      # fails again.
+      false
+    end
+
+    # The model's generated instance methods. The modules Rails keeps a
+    # model's attribute and association methods in are left out, because
+    # the columns and the associations give those their types, except for
+    # the writers accepts_nested_attributes_for adds there. The autosave and
+    # validation callbacks of each association are Rails' own hooks.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.model_generated(klass, dirs)
+      nested = klass.nested_attributes_options.keys.map { "#{_1}_attributes=" }
+      instance = generated(klass, dirs) do |name, owner|
+        name.start_with?("autosave_associated_records_for_", "validate_associated_records_for_") ||
+          (owner.name&.end_with?("::GeneratedAttributeMethods", "::GeneratedAssociationMethods") && !nested.include?(name))
+      end
+      instance + generated_class_methods(klass, dirs)
+    end
+
+    # The class methods a macro of a library defines on the class itself,
+    # such as the reader and writer of thread_mattr_accessor, which its
+    # superclass does not answer. Signatures leaves out the ones a model's
+    # signature already writes, such as its scopes.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.generated_class_methods(klass, dirs)
+      klass.singleton_class.public_instance_methods(false).sort.filter_map do |name|
+        method = klass.method(name)
+        # respond_to? on an abstract model loads its schema, which it has none of.
+        next if name.start_with?("_") || klass.superclass.singleton_class.method_defined?(name) || !outside?(method, dirs)
+
+        method_fact(name, true, "public", method)
+      end
+    end
+
+    # The instance methods Rails generates for the class, which no
+    # signature of a library can know: those defined on the class itself or
+    # in a module that is not a public constant, by a file outside the app's
+    # own. A name that starts with an underscore is Rails' own hook. The
+    # block leaves out a method by its name and the module that defines it.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # @rbs &skip: (String, untyped) -> boolish
+    #: (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
+    def self.generated(klass, dirs, &skip)
+      %i[public private].flat_map do |visibility|
+        klass.public_send(:"#{visibility}_instance_methods").sort.filter_map do |name|
+          next if name.start_with?("_")
+
+          method = klass.instance_method(name)
+          owner = method.owner
+          next unless owner.equal?(klass) || !public_constant?(owner)
+          next if skip.call(name.to_s, owner) || !outside?(method, dirs)
+
+          method_fact(name, false, visibility, method)
+        end
+      end
+    end
+
+    # The public methods of each scope's block, for the scopes the model
+    # answers: its own and those of its superclasses.
+    # @rbs klass: untyped
+    #: (untyped) -> Array[Hash[Symbol, untyped]]
+    def self.scope_extensions(klass)
+      found = {} #: Hash[String, Module?]
+      klass.ancestors.reverse_each { SCOPE_EXTENSIONS[_1]&.then { |scopes| found.merge!(scopes) } }
+      found.sort.filter_map do |scope, extension|
+        next unless extension
+
+        methods = extension.public_instance_methods(false).sort.map { method_fact(_1, false, :public, extension.instance_method(_1)) }
+        { scope: scope, defined_methods: methods }
+      end
+    end
+
+    # The methods a model hands to the target of delegate_missing_to: each
+    # public method of the target's class that the model does not answer
+    # itself, as Ruby calls method_missing for those only. Only an
+    # association to one model names that class; for any other target,
+    # untyped says why the model declares none of them.
+    # @rbs klass: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.missing_delegated(klass, untyped)
+      owner = klass.ancestors.find { MISSING_TARGETS.key?(_1) } or return []
+      target = MISSING_TARGETS.fetch(owner)
+      reflection = klass.reflect_on_association(target.to_sym)
+      if reflection.nil? || reflection.polymorphic? || reflection.collection?
+        untyped << { subject: "delegate_missing_to #{target}",
+                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+                     fix: "declare the methods #{klass.name} hands to #{target} in a signature file under sig/" }
+        return []
+      end
+
+      other = reflection.klass
+      # Rails defines the attribute methods on first use; both sides need
+      # theirs to say which methods reach method_missing.
+      [klass, other].each(&:define_attribute_methods)
+      (other.public_instance_methods - klass.public_instance_methods).sort.map do |name|
+        method_fact(name, false, :public, other.instance_method(name))
+      end
+    end
+
+    # Whether a file outside the app's own directories defines the method.
+    # @rbs method: untyped
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String]) -> bool
+    def self.outside?(method, dirs)
+      file = method.source_location&.first
+      real = file && real(file)
+      !real.nil? && dirs.none? { real.start_with?("#{_1}/") }
+    end
+
+    # A method as the facts hold it.
+    # @rbs name: Symbol | String
+    # @rbs singleton: bool
+    # @rbs visibility: Symbol | String
+    # @rbs method: untyped
+    #: (Symbol | String, bool, Symbol | String, untyped) -> Hash[Symbol, untyped]
+    def self.method_fact(name, singleton, visibility, method)
+      parameters = method.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] }
+      { name: name.to_s, singleton: singleton, visibility: visibility.to_s, parameters: parameters }
+    end
+
+    # Methods a model answers that no column or association declares a type
+    # for: the keys of a store and Active Storage attachments. They are
+    # written untyped so a call to one is not reported as a missing method.
+    # @rbs klass: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.accessors(klass, untyped)
+      stored = klass.stored_attributes.flat_map do |store, keys|
+        keys.map do |key|
+          untyped << { subject: "store accessor #{key}", reason: "the store #{store} declares no type for its keys", fix: nil }
+          key.to_s
+        end
+      end
+      # An app without Active Storage loaded has no attachment_reflections.
+      attached = klass.try(:attachment_reflections)&.keys&.map(&:to_s) || [] #: Array[String]
+      attached.each do |name|
+        untyped << { subject: "attachment #{name}", reason: "Active Storage's models are outside app/models, so sigfactory reads none of them", fix: nil }
+      end
+      (stored + attached).uniq.sort
+    end
+
+    # @rbs klass: untyped
+    # @rbs column: untyped
+    # @rbs keys: Array[String]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.attribute(klass, column, keys, untyped)
+      name = column.name
+      type = unwrap(klass.attribute_types.fetch(name))
+      type_name = type.class.name.to_s
+      # A record read from the database has its key, so a key column reads as present.
+      row = { name: name, null: column.null && !keys.include?(name), reads: nil, writes: nil, type: type_name } #: Hash[Symbol, untyped]
+      unless name.match?(KEYWORD)
+        untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
+      end
+      if type_name == ENUM_TYPE
+        labels = klass.defined_enums.fetch(name).keys
+        row[:reads] = labels.map(&:inspect).join(" | ")
+        row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
+      elsif (declared = DECLARED.fetch(type_name, nil))
+        spelled = declared.call(type)
+        row[:reads] = spell(spelled.fetch(:reads))
+        row[:writes] = spell(spelled.fetch(:writes))
+      elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
+        row[:reads], row[:writes] = IN_ZONE
+      elsif (built_in = BUILT_IN.fetch(type_name, nil))
+        row[:reads], row[:writes] = built_in
+      else
+        reason = SHAPELESS.fetch(type_name, nil)
+        fix = if reason
+          # A serialized column's coder, such as a store's, is what reads it;
+          # a type class of its own would replace the coder.
+          unless type_name == "ActiveRecord::Type::Serialized"
+            "give the attribute a type class of its own (attribute :#{name}, YourType.new), then declare it in config/sigfactory.rb"
+          end
+        else
+          reason = "#{type_name} is a type sigfactory does not know"
+          "add to config/sigfactory.rb: Sigfactory.attribute_type #{type_name.inspect}, reads: <class a read returns>, writes: [<classes an assignment accepts>]"
+        end
+        row[:untyped] = reason
+        untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
+      end
+      row
+    end
+
+    # @rbs type: untyped
+    #: (untyped) -> untyped
+    def self.unwrap(type)
+      type = type.cast_type while WRAPPERS.include?(type.class.name)
+      type
+    end
+
+    # A class, an RBS type string, or an array of either, as one RBS type.
+    # @rbs value: untyped
+    #: (untyped) -> String
+    def self.spell(value)
+      case value
+      when Module then "::#{value.name}"
+      when String then value
+      when Array then value.map { spell(_1) }.join(" | ")
+      else raise ArgumentError, "config/sigfactory.rb: #{value.inspect} is neither a class nor an RBS type"
+      end
+    end
+
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs models: Array[untyped]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.association(klass, reflection, models, untyped)
+      name = reflection.name.to_s
+      broken = broken_through(klass, reflection)
+      untyped << { subject: "association #{name}", reason: broken, fix: "name an association of #{klass.name} in through:" } if broken
+      target = broken ? nil : target_of(reflection, models, untyped)
+      collection = reflection.collection?
+      # A broken through association has no source, so no foreign key.
+      foreign_key = broken ? [] : reflection.foreign_key #: untyped
+      {
+        name: name,
+        macro: reflection.macro.to_s,
+        model: target,
+        foreign_key: foreign_key.is_a?(Array) ? foreign_key.map(&:to_s) : foreign_key.to_s,
+        optional: optional?(klass, reflection),
+        scoped: !reflection.scope.nil?,
+        defaulted: reflection.options[:default].is_a?(Proc),
+        collection: collection,
+        ids: collection ? "#{name.singularize}_ids" : nil,
+        extensions: extensions(reflection, untyped)
+      }
+    end
+
+    # Why a through association cannot load, or nil. Rails defines its reader
+    # even when through: names no association of the model, and the reader
+    # raises HasManyThroughAssociationNotFoundError when it is called, so the
+    # association is kept with an untyped target.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    #: (untyped, untyped) -> String?
+    def self.broken_through(klass, reflection)
+      return nil unless reflection.through_reflection?
+      return nil if reflection.through_reflection
+
+      "it goes through #{reflection.options[:through]}, which #{klass.name} does not define, so Rails raises when it is read"
+    end
+
+    # The modules an association's proxy extends: the extend option's and
+    # the one Rails names for the association's block. One with no name
+    # RBS can write is left out, with the reason.
+    # @rbs reflection: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.extensions(reflection, untyped)
+      reflection.extensions.filter_map do |mod|
+        next mod.name if public_constant?(mod)
+
+        untyped << { subject: "association #{reflection.name}", reason: "it extends a module with no name, so its proxy answers none of that module's methods", fix: "name the module with a constant" }
+        nil
+      end
+    end
+
+    # The model an association holds, or nil when it holds one sigfactory
+    # cannot name, with the reason recorded.
+    # @rbs reflection: untyped
+    # @rbs models: Array[untyped]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> String?
+    def self.target_of(reflection, models, untyped)
+      subject = "association #{reflection.name}"
+      if reflection.polymorphic?
+        untyped << { subject: subject, reason: "a polymorphic association can hold a record of any model", fix: nil }
+        return nil
+      end
+      target = reflection.klass
+      return target.name if models.include?(target)
+
+      untyped << { subject: subject, reason: "#{target.name} is not a model sigfactory reads (it is abstract, has no table, or is a gem's that no signature declares)", fix: nil }
+      nil
+    rescue NameError => e
+      untyped << { subject: subject, reason: "its class cannot be loaded: #{e.message}", fix: nil }
+      nil
+    end
+
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    #: (untyped, untyped) -> bool
+    def self.optional?(klass, reflection)
+      return reflection.macro == :has_one unless reflection.macro == :belongs_to
+
+      options = reflection.options
+      return options[:optional] ? true : false if options.key?(:optional)
+      return !options[:required] if options.key?(:required)
+
+      !klass.belongs_to_required_by_default
+    end
+
+    # @rbs klass: untyped
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.enums(klass, untyped)
+      klass.defined_enums.filter_map do |name, mapping|
+        options = klass.ancestors.lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
+        unless options
+          untyped << { subject: "enum #{name}", reason: "the model was loaded before sigfactory could read the options of its enum", fix: "do not load models from an initializer" }
+          next
+        end
+        {
+          attribute: name,
+          plural: name.pluralize,
+          values: mapping.keys,
+          prefix: affix(options[:prefix], name),
+          suffix: affix(options[:suffix], name),
+          scopes: options.fetch(:scopes, true) ? true : false,
+          instance_methods: options.fetch(:instance_methods, true) ? true : false
+        }
+      end
+    end
+
+    # Reads every class and module the app's own code defines, with what a
+    # skeleton signature needs: its shape, not its types. A constant is the
+    # app's when an autoloader loads it from one of the app's directories, or
+    # when it is a public constant of one of those that names a class or
+    # module by its own path, such as Order::Id or a concern's ClassMethods.
+    # A method is the app's when its source location is one of the files
+    # under those directories.
+    class Namespaces
+      # @rbs @files: Set[String]
+      # @rbs @dirs: Array[String]
+      # @rbs @root: String
+      # @rbs @real: Hash[String, String?]
+      # @rbs @classes: Array[untyped]
+      # @rbs @url_helpers: Hash[String, untyped]
+      # @rbs @expected: Set[String]?
+      # @rbs @gems: Array[[String, String]]?
+      # @rbs @helpers: Set[untyped]?
+
+      VISIBILITIES = %i[public protected private].freeze #: Array[Symbol]
+
+      MODULE_NAME = Module.instance_method(:name) #: UnboundMethod
+
+      # The self of a helper module, which Rails mixes into every view.
+      VIEW = "ActionView::Base" #: String
+
+      # @rbs root: String
+      # @rbs roots: Array[String]
+      def initialize(root, roots) #: void
+        @files = roots.flat_map { |dir| Dir.glob("#{dir}/**/*.rb", base: root).filter_map { Reflect.real(File.join(root, _1)) } }.to_set #: Set[String]
+        @dirs = roots.map { File.join(root, _1) } #: Array[String]
+        @root = root
+        @real = {} #: Hash[String, String?]
+        @classes = ObjectSpace.each_object(Class).to_a #: Array[untyped]
+        routes = Rails.application.routes
+        # The modules Rails includes for the named routes: a controller's
+        # answers _path and _url helpers, a mailer's only _url ones. An
+        # engine's controller has the engine's, but main_app all the same.
+        @url_helpers = { "paths" => routes.url_helpers(true), "urls" => routes.url_helpers(false), "mounted" => routes.mounted_helpers } #: Hash[String, untyped]
+      end
+
+      #: () -> Array[Hash[Symbol, untyped]]
+      def read
+        found = {} #: Hash[String, untyped]
+        queue = tops
+        while (mod = queue.shift)
+          next if found.key?(mod.name)
+
+          found[mod.name] = mod
+          queue.concat(nested(mod))
+        end
+        found.sort.map { |_, mod| namespace(mod) }
+      end
+
+      # The classes and modules outside the app's own code that the read
+      # ones mix in, descend from, or take as their self type, and in turn
+      # theirs and the ones that hold them, leaving out what declared
+      # names. Each comes with the library that defines it.
+      # named adds the classes and modules the app's code names.
+      # @rbs read: Array[Hash[Symbol, untyped]]
+      # @rbs declared: Set[String]
+      # @rbs named: Array[String]
+      #: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
+      def outside(read, declared, named = [])
+        own = read.to_set { _1[:name] }
+        queue = read.flat_map { [_1[:superclass], *_1[:includes], *_1[:extends], _1[:self_type]] }.compact + named
+        found = {} #: Hash[String, Hash[Symbol, untyped]]
+        while (name = queue.shift)
+          next if own.include?(name) || declared.include?(name) || found.key?(name) || app_module?(name, @dirs)
+
+          mod = lookup(name) or next
+          described = namespace(mod, outside: true)
+          found[name] = { library: library(mod), namespace: described }
+          parts = name.split("::")
+          queue.concat([described[:superclass], *described[:includes], *described[:extends]].compact)
+          queue.concat((1...parts.size).map { parts.take(_1).join("::") })
+        end
+        found.sort.map(&:last)
+      end
+
+      # The library classes the app's classes stand on, and the view its
+      # helpers run in, each with the modules a gem mixes into it that no
+      # signature declares, such as a pagination gem's controller methods
+      # in ActionController::Base, and the library classes the app mixes a
+      # module of its own into: Ruby shows them among the class's own
+      # mixins, and the library's signatures cannot know them.
+      # @rbs read: Array[Hash[Symbol, untyped]]
+      # @rbs declared: Set[String]
+      #: (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
+      def patches(read, declared)
+        own = read.to_set { _1[:name] }
+        bases = read.any? { _1[:self_type] == VIEW } ? [VIEW] : [] #: Array[String]
+        read.each do |namespace|
+          klass = namespace[:superclass] && lookup(namespace[:superclass])
+          while klass.is_a?(Class) && klass.name && !klass.equal?(Object) && !klass.equal?(BasicObject)
+            bases << klass.name unless own.include?(klass.name)
+            klass = klass.superclass || break
+          end
+        end
+        # A module of the app's own that the app mixes into a library class
+        # no class of the app stands on, as an initializer does with
+        # `ActiveStorage::Attachment.include M`.
+        # A class can answer `name` itself, so Module#name gives its name.
+        mixed = @classes.filter_map do |klass|
+          name = Namespaces::MODULE_NAME.bind_call(klass)
+          next unless name && declared.include?(name) && !own.include?(name)
+
+          name if direct(own_mixins(klass)).any? { app_module?(_1) } || !app_methods(klass).empty?
+        end
+        bases.concat(mixed)
+        bases.uniq.sort.filter_map do |name|
+          klass = lookup(name)
+          next unless klass.is_a?(Class) && declared.include?(name)
+
+          parent = klass.superclass
+          # A module of the class's own library that no signature declares
+          # is the library's inside, not a patch: writing it would only add
+          # an untyped skeleton under a namespace the signatures may not
+          # declare. A declared one is kept, since a signature can leave out
+          # the mixin, as railties' does for Rails::Railtie's
+          # `extend Rails::Initializable::ClassMethods`; Signatures drops the
+          # ones the signatures already mix in. Reflect's own recorders are
+          # mixed in only while it reads the app.
+          # Another gem's module under the same root, such as the
+          # ActiveJob::ConcurrencyControls that Solid Queue mixes into
+          # ActiveJob::Base, is a patch all the same.
+          root = "#{name.split("::").first}::"
+          owner_library = library(klass)
+          skip = lambda do |mixin|
+            mixin.start_with?("Sigfactory::") ||
+              (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == owner_library))
+          end
+          includes = direct(klass.ancestors.drop(1) - (parent&.ancestors || [])).reject(&skip)
+          # A module prepended to the singleton comes before it.
+          extends = direct(klass.singleton_class.ancestors - [klass.singleton_class] - (parent ? parent.singleton_class.ancestors : [])).reject(&skip)
+          prepends = direct(prepended(klass)).reject(&skip)
+          methods = app_methods(klass)
+          library = library_methods(klass)
+          next if [includes, extends, prepends, methods, library].all?(&:empty?)
+
+          { name: name, library: library(klass), includes: includes, extends: extends, prepends: prepends, methods: methods, library_methods: library,
+            # Where a signature may declare one of those methods: Ruby's
+            # ancestors for an instance method; for a class method, the
+            # classes above it and the modules it extends.
+            ancestors: names_of(klass.ancestors), superclasses: names_of(klass.ancestors.grep(Class)), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
+        end
+      end
+
+      # The methods the app's own files define on a library class, as an
+      # initializer does in `ActiveSupport.on_load(:active_storage_blob) do`
+      # or a file in lib/ that reopens the class: the library's signatures
+      # cannot know them.
+      # @rbs klass: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def app_methods(klass)
+        [[klass, false], [klass.singleton_class, true]].flat_map do |owner, singleton|
+          names = owner.public_instance_methods(false) + owner.protected_instance_methods(false) + owner.private_instance_methods(false)
+          names.sort.filter_map do |name|
+            method = owner.instance_method(name)
+            # A prepended module's methods are listed as the class's own.
+            next unless method.owner.equal?(owner)
+
+            file, = method.source_location
+            next unless file && app_file?(file)
+
+            visibility = owner.private_method_defined?(name) ? :private : owner.protected_method_defined?(name) ? :protected : :public
+            Reflect.method_fact(name, singleton, visibility, method)
+          end
+        end
+      end
+
+      # The public methods a library class defines on itself, as
+      # class_attribute or `class << self; delegate` do, which its signature
+      # may leave out, as the collection's ActiveSupport::CurrentAttributes
+      # leaves out `set`. Signatures writes the ones no signature declares.
+      # @rbs klass: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def library_methods(klass)
+        [[klass, false], [klass.singleton_class, true]].flat_map do |owner, singleton|
+          owner.public_instance_methods(false).sort.filter_map do |name|
+            # RBS gives new from initialize.
+            next if name.start_with?("_") || (singleton && %i[new allocate].include?(name))
+
+            method = owner.instance_method(name)
+            next unless method.owner.equal?(owner)
+
+            # A method written in C or in Ruby's own prelude (<internal:...>)
+            # is Ruby's, which RBS's core declares and which differs between
+            # Ruby versions; one of a standard library is the Steepfile's to name.
+            file, = method.source_location
+            next if file.nil? || file.start_with?("<internal:") || app_file?(file) || file.start_with?("#{RbConfig::CONFIG["rubylibdir"]}/")
+
+            Reflect.method_fact(name, singleton, :public, method)
+          end
+        end
+      end
+
+      # @rbs modules: Array[untyped]
+      #: (Array[untyped]) -> Array[String]
+      def names_of(modules) = modules.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.uniq
+
+      # The modules a class mixes in itself: Ruby puts the ones it prepends
+      # before it among its ancestors, and the ones it includes after it.
+      # @rbs klass: untyped
+      #: (untyped) -> Array[untyped]
+      def own_mixins(klass)
+        prepended(klass) + klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (klass.superclass&.ancestors || [])
+      end
+
+      # @rbs klass: untyped
+      #: (untyped) -> Array[untyped]
+      def prepended(klass) = klass.ancestors.take_while { !_1.equal?(klass) }
+
+      # Whether the module named is one the app's own files define, in one
+      # of dirs. A module in an autoloaded directory that Reflect does not
+      # read, as one the autoloaders ignore, is read from its source.
+      # @rbs name: String
+      # @rbs dirs: Array[String]
+      #: (String, ?Array[String]) -> bool
+      def app_module?(name, dirs = [@root])
+        file, = Object.const_source_location(name)
+        !file.nil? && app_file?(file, dirs)
+      rescue NameError
+        false
+      end
+
+      # Whether the file is one of the app's own, in one of dirs, outside
+      # vendor/.
+      # @rbs file: String
+      # @rbs dirs: Array[String]
+      #: (String, ?Array[String]) -> bool
+      def app_file?(file, dirs = [@root])
+        real = real(file)
+        !real.nil? && dirs.any? { real.start_with?("#{_1}/") } && !real.start_with?("#{@root}/vendor/")
+      end
+
+      # The name of the class or module a constant means where it is
+      # written, as Ruby looks it up: in the classes and modules around it,
+      # innermost first, then in the ancestors of the innermost one and at
+      # the top; each later part of a path is looked up in the one before.
+      # A path that ends in a value, such as Options::DEFAULT, means the
+      # module that holds the value, whose signature declares it. nil when
+      # it means none, or something that is not a named class or module, or
+      # when a name around it is not one.
+      # @rbs path: String
+      # @rbs nesting: Array[String]
+      #: (String, Array[String]) -> String?
+      def resolve(path, nesting)
+        head, *rest = path.delete_prefix("::").split("::")
+        return nil unless head
+
+        value =
+          if path.start_with?("::")
+            Object.const_get(head, false)
+          else
+            scopes = nesting.map { lookup(_1) }
+            return nil if scopes.include?(nil)
+
+            around = scopes.find { _1.const_defined?(head, false) }
+            around ? around.const_get(head, false) : (scopes.first || Object).const_get(head)
+          end
+        holder = nil #: Module?
+        rest.each do |segment|
+          return nil unless Module === value && value.const_defined?(segment, false)
+
+          holder = value
+          value = value.const_get(segment, false)
+        end
+        value = holder unless Module === value
+        Module === value && (name = MODULE_NAME.bind_call(value)) ? name : nil
+      rescue StandardError, ScriptError
+        nil
+      end
+
+      # What the views of each of the app's controllers and mailers answer,
+      # each set once:
+      # the helper modules its helper module mixes in that are the app's, by
+      # the names given, or that no signature declares, such as a gem's
+      # `turbo_frame_tag`, and the methods helper_method defines on the
+      # helper modules of the class and its superclasses. A gem's helper is
+      # in every view of the classes that mix it in, and in no other, so
+      # it goes with the app's own rather than onto ActionView::Base.
+      # @rbs helpers: Set[String]
+      # @rbs own: Set[String]
+      # @rbs declared: Set[String]?
+      #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
+      def views(helpers, own, declared)
+        holders = @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }
+        generated = holders.map(&:_helpers).to_set
+        gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
+        # Rails mixes the app's helpers into a gem's controller too, as
+        # into any class that inherits from ActionController::Base, but the
+        # gem's templates call none of them, so only the app's own classes
+        # say what a helper's views answer.
+        holders.select { (name = MODULE_NAME.bind_call(_1)) && app_module?(name) }.map do |klass|
+          ancestors = klass._helpers.ancestors
+          # The helper modules Rails makes for helper_method are told by
+          # their methods below, not as a gem's.
+          names = ancestors.filter_map do |mod|
+            name = MODULE_NAME.bind_call(mod)
+            name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
+          end.uniq.sort
+          methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
+            mod.public_instance_methods(false).map { Reflect.method_fact(_1, false, "public", mod.instance_method(_1)) }
+          end
+          { helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
+        end.uniq.sort_by { [_1[:helpers], _1[:helper_methods].map { |method| method[:name] }] }
+      rescue StandardError, ScriptError
+        []
+      end
+
+      private
+
+      # What the autoloaders load from the app's directories. A directory
+      # with no file of its own is a namespace Zeitwerk makes, and is here too.
+      #: () -> Array[untyped]
+      def tops
+        cpaths = Rails.autoloaders.flat_map do |loader|
+          raise "sigfactory reads the app's classes through Zeitwerk's Loader#all_expected_cpaths, which this Zeitwerk lacks; update zeitwerk" unless loader.respond_to?(:all_expected_cpaths)
+
+          loader.all_expected_cpaths.filter_map { |path, cpath| cpath if cpath != "Object" && inside?(path) }
+        end
+        @expected = cpaths.to_set #: Set[String]?
+        cpaths.uniq.sort.filter_map { named(Object.const_get(_1), _1) }
+      end
+
+      # The classes and modules in one the app reads. In a gem's namespace
+      # that the app opens too, as with a lib/<gem>/ directory of its own,
+      # a module the gem defines is the gem's, unless the app's files define
+      # a method in it: it is read from outside, with its methods, and not
+      # as the app's, whose methods it has none of. In the app's own class,
+      # a module that Rails makes, such as an association's extension, is
+      # the app's.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[untyped]
+      def nested(mod)
+        expected = @expected || Set.new
+        shared = library_module?(mod.name)
+        loadable(mod).filter_map do |name, value|
+          path = "#{mod.name}::#{name}"
+          found = named(value, path)
+          found if found && (!shared || expected.include?(path) || !library_module?(path) || reopened?(found))
+        end
+      end
+
+      # Whether the app's files define a method in the class or module.
+      # @rbs mod: untyped
+      #: (untyped) -> bool
+      def reopened?(mod)
+        [mod, mod.singleton_class].any? do |owner|
+          (owner.instance_methods(false) + owner.private_instance_methods(false)).any? do |name|
+            file, = owner.instance_method(name).source_location
+            file && app_file?(file)
+          end
+        end
+      end
+
+      # Whether the class or module named is first defined in a file outside
+      # the app, as a gem's is.
+      # @rbs name: String
+      #: (String) -> bool
+      def library_module?(name)
+        file, = Object.const_source_location(name)
+        !file.nil? && !file.empty? && !app_file?(file)
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # The constants of the module with their values, sorted by name,
+      # leaving out each one that cannot load: a gem's autoload under a
+      # namespace the app opens can require a library the bundle does not
+      # hold, and such a constant is the gem's, not the app's.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[[Symbol, untyped]]
+      def loadable(mod)
+        mod.constants(false).sort.filter_map do |name|
+          [name, mod.const_get(name, false)]
+        rescue StandardError, ScriptError
+          nil
+        end
+      end
+
+      # The value when it is a class or module whose name is the path: not an
+      # alias of one named elsewhere.
+      # @rbs value: untyped
+      # @rbs path: String
+      #: (untyped, String) -> untyped
+      def named(value, path) = value.is_a?(Module) && value.name == path ? value : nil
+
+      # @rbs path: String
+      #: (String) -> bool
+      def inside?(path)
+        real = real(path) or return false
+        @dirs.any? { real == _1 || real.start_with?("#{_1}/") }
+      end
+
+      # @rbs path: String?
+      #: (String?) -> bool
+      def own_file?(path)
+        return false unless path
+
+        real = real(path)
+        !real.nil? && @files.include?(real)
+      end
+
+      # @rbs path: String
+      #: (String) -> String?
+      def real(path) = @real.fetch(path) { @real[path] = Reflect.real(path) }
+
+      # @rbs mod: untyped
+      # @rbs outside: bool
+      #: (untyped, ?outside: bool) -> Hash[Symbol, untyped]
+      def namespace(mod, outside: false)
+        klass = mod.is_a?(Class)
+        # An anonymous superclass, such as the one Data.define returns, has
+        # no name RBS can write, so the class stands on the nearest named one
+        # and takes the anonymous ones' members as its own.
+        chain = [mod] #: Array[untyped]
+        stop = klass ? mod.superclass : nil #: untyped
+        while stop && stop.name.nil?
+          chain << stop
+          stop = stop.superclass
+        end
+        self_type = klass || outside ? nil : self_type(mod)
+        # A view answers the route helpers, so a helper module may call them.
+        # Rails includes them in each controller class it makes, not in
+        # ActionController::Base, so a concern may call them when every
+        # class that includes it has them.
+        view = if self_type == VIEW
+                 "paths"
+               elsif self_type && (holders = @classes.select { !_1.singleton_class? && _1 < mod }).any?
+                 @url_helpers.find { |_, helpers| holders.all? { _1.include?(helpers) } }&.first
+               end
+        {
+          name: mod.name,
+          kind: klass ? "class" : "module",
+          superclass: stop.nil? || stop.equal?(Object) ? nil : stop.name,
+          includes: direct(mod.ancestors.drop_while { !_1.equal?(mod) }.drop(1) - (stop&.ancestors || [])),
+          extends: direct(mod.singleton_class.ancestors - [mod.singleton_class] - (klass ? stop.singleton_class : Module).ancestors),
+          self_type: self_type,
+          constants: loadable(mod).reject { |name, value| named(value, "#{mod.name}::#{name}") }.map { _1.first.to_s },
+          # A gem's module that the app opens too keeps the gem's methods,
+          # as one read from outside does.
+          defined_methods: defined_methods(chain, anywhere: outside || library_module?(mod.name)),
+          record: record(mod),
+          url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
+          generated_methods: outside ? [] : generated(mod),
+          mailer_actions: outside ? [] : mailer_actions(mod),
+          prepends: direct(prepended(mod))
+        }
+      end
+
+      # The class or module of the name, nil when there is none or the name
+      # is not its own.
+      # @rbs name: String
+      #: (String) -> untyped
+      def lookup(name)
+        value = Object.const_get(name)
+        # Through Module's own methods, so a constant that stands in for
+        # another, such as a deprecated one, answers for itself and warns
+        # nothing.
+        Module === value && MODULE_NAME.bind_call(value) == name ? value : nil
+      rescue NameError, LoadError
+        nil
+      end
+
+      # The gem that defines the class or module, by where its constant was
+      # first set; for a file of Ruby's own library, the feature that file
+      # belongs to, the shortest path above it that is a file of its own,
+      # with "-" for "/", as RBS names its standard libraries: net/http.rb
+      # and net/http/requests.rb are both net-http.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def library(mod)
+        file = Object.const_source_location(mod.name)&.first
+        # Active Support's class_methods sets ClassMethods in its own file,
+        # so the methods say where such a module comes from.
+        if file&.end_with?("/active_support/concern.rb")
+          file = mod.instance_methods(false).filter_map { mod.instance_method(_1).source_location&.first }.first || file
+        end
+        real = file && real(file) or return nil
+        gems = @gems ||= Gem.loaded_specs.values.filter_map do |spec|
+          path = Reflect.real(spec.full_gem_path)
+          [spec.name, "#{path}/"] if path #: [String, String]?
+        end
+        gem, = gems.find { |_, dir| real.start_with?(dir) }
+        # Zeitwerk sets the module of a directory with no file of its own,
+        # which says nothing of the gem that the directory belongs to.
+        return nil if gem == "zeitwerk" && !mod.name.start_with?("Zeitwerk")
+        return gem if gem
+
+        lib = Reflect.real(RbConfig::CONFIG["rubylibdir"])
+        return nil unless lib && real.start_with?("#{lib}/")
+
+        parts = real.delete_prefix("#{lib}/").delete_suffix(".rb").split("/")
+        feature = (1..parts.size).map { parts.take(_1) }.find { File.file?(File.join(lib, "#{_1.join("/")}.rb")) }
+        feature&.join("-")
+      end
+
+      # The methods Rails generates for a class that is not a model, which
+      # writes its models' own: instance methods by the rule of
+      # Reflect.generated, except the ones the route helpers bring, and class
+      # methods defined on the class itself that its superclass does not
+      # answer. A CurrentAttributes class answers each public method of its
+      # instance through method_missing, so those are class methods too.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def generated(mod)
+        return [] unless mod.is_a?(Class) && !(defined?(ActiveRecord::Base) && mod < ActiveRecord::Base)
+
+        instance = Reflect.generated(mod, @dirs) { |_, owner| @url_helpers.values.any? { _1 <= owner } }
+        instance + Reflect.generated_class_methods(mod, @dirs) + forwarded(mod) + identifiers(mod)
+      end
+
+      # Action Cable defines each identifier the connection declares with
+      # identified_by on every channel instance as it subscribes, so a
+      # channel answers current_user. Nothing defines it on the class.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def identifiers(mod)
+        return [] unless defined?(ActionCable::Channel::Base) && mod < ActionCable::Channel::Base
+
+        connection = ActionCable.server.config.connection_class&.call
+        return [] unless connection.respond_to?(:identifiers)
+
+        connection.identifiers.map(&:to_s).sort.reject { mod.method_defined?(_1) || mod.private_method_defined?(_1) }.map do |name|
+          parameters = [] #: Array[untyped]
+          { name: name, singleton: false, visibility: "public", parameters: parameters }
+        end
+      rescue StandardError, ScriptError
+        []
+      end
+
+      # @rbs mod: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def forwarded(mod)
+        return [] unless defined?(ActiveSupport::CurrentAttributes) && mod < ActiveSupport::CurrentAttributes
+
+        (mod.public_instance_methods - ActiveSupport::CurrentAttributes.public_instance_methods).sort.filter_map do |name|
+          next if mod.singleton_class.method_defined?(name)
+
+          Reflect.method_fact(name, true, "public", mod.instance_method(name))
+        end
+      end
+
+      # A mailer answers each of its actions as a class method that returns
+      # the delivery, through method_missing. Rails decides which methods
+      # are actions.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[Hash[Symbol, untyped]]
+      def mailer_actions(mod)
+        return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+
+        mod.action_methods.sort.map { Reflect.method_fact(_1, true, "public", mod.instance_method(_1)) }
+      end
+
+      # The modules among the ancestors that no other of them brings in, in
+      # the order they were mixed in. The ancestors come without the
+      # superclass's, which also holds what a gem prepends to Object or to
+      # Module. A module only Rails can name, such as a model's generated
+      # attribute methods, is a private constant and is left out.
+      # @rbs ancestors: Array[untyped]
+      #: (Array[untyped]) -> Array[String]
+      def direct(ancestors)
+        # A module with no name, such as the one a Rails engine's `helpers`
+        # gives, cannot be written, so it covers none of what it includes.
+        modules = ancestors.reject { _1.is_a?(Class) }.select { |mod| mod.name && Reflect.public_constant?(mod) }
+        modules.reject { |mod| modules.any? { !_1.equal?(mod) && _1.include?(mod) } }.reverse.map(&:name)
+      end
+
+      # Every class that includes the module descends from this one, and
+      # this one does not include it: RBS counts a self type among the
+      # module's ancestors, so a class that includes the module cannot be
+      # its self type. A module that something extends has no one class for
+      # self.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def self_type(mod)
+        holders = @classes.select { _1 < mod }
+        # Rails mixes the app's helpers into every view through a module,
+        # never into a class of the app's, so a view is their self.
+        return VIEW if holders.empty? && helper?(mod)
+        # A helper that a class includes too runs in a view and in that
+        # class, which share no class but Object.
+        return nil if holders.empty? || holders.any?(&:singleton_class?) || helper?(mod)
+
+        common = holders.first
+        common = common.superclass until common.nil? || holders.all? { _1 <= common }
+        common = common.superclass while common && (common.name.nil? || common < mod)
+        common.nil? || common.equal?(Object) || common.equal?(BasicObject) ? nil : common.name
+      end
+
+      # Whether the helper module of a controller's or a mailer's views
+      # mixes the module in.
+      # @rbs mod: untyped
+      #: (untyped) -> bool
+      def helper?(mod)
+        helpers = @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
+        helpers.include?(mod)
+      end
+
+      # The methods the chain defines in the app's own files, or anywhere.
+      # @rbs chain: Array[untyped]
+      # @rbs anywhere: bool
+      #: (Array[untyped], ?anywhere: bool) -> Array[Hash[Symbol, untyped]]
+      def defined_methods(chain, anywhere: false)
+        found = {} #: Hash[[bool, Symbol], Hash[Symbol, untyped]]
+        chain.each do |owner|
+          [[owner, false], [owner.singleton_class, true]].each do |holder, singleton|
+            VISIBILITIES.each do |visibility|
+              holder.public_send(:"#{visibility}_instance_methods", false).each do |name|
+                method = holder.instance_method(name)
+                next unless anywhere || own_file?(method.source_location&.first)
+
+                found[[singleton, name]] ||= {
+                  name: name.to_s, singleton: singleton, visibility: visibility.to_s,
+                  parameters: method.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] }
+                }
+              end
+            end
+          end
+        end
+        found.values.sort_by { [_1[:singleton] ? 1 : 0, _1[:name]] }
+      end
+
+      # @rbs mod: untyped
+      #: (untyped) -> Hash[Symbol, untyped]?
+      def record(mod)
+        return nil unless mod.is_a?(Class)
+
+        # The RBS of a Data class's singleton has no members, though Ruby's
+        # does.
+        record = mod #: untyped
+        if mod < Data
+          { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil }
+        elsif mod < Struct
+          { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init? }
+        end
+      end
+    end
+
+    # What the loaded app answers about each name sigfactory asks about: the
+    # classes and modules the app's own signature files declare, and the
+    # methods and constants they declare of each. A class or module is
+    # looked up one segment at a time, each in the one before alone, so a
+    # name the app does not define is not found through an ancestor, as
+    # Object.const_get("A::String") finds ::String.
+    class Answers
+      # @rbs @request: Hash[String, Hash[String, untyped]]
+      # @rbs @modules: Array[untyped]?
+
+      # What a lookup gives when loading the constant raised.
+      UNLOADABLE = Object.new.freeze #: Object
+
+      # The names of the classes and modules a name of the app's is looked
+      # up in, and the methods and constants asked about each.
+      # @rbs request: Hash[String, Hash[String, untyped]]
+      def initialize(request) #: void
+        @request = request
+        @modules = nil #: Array[untyped]?
+      end
+
+      #: () -> Array[Hash[Symbol, untyped]]
+      def read = @request.sort.map { |name, asked| answer(name, asked) }
+
+      private
+
+      # @rbs name: String
+      # @rbs asked: Hash[String, untyped]
+      #: (String, Hash[String, untyped]) -> Hash[Symbol, untyped]
+      def answer(name, asked)
+        instance = asked.fetch("instance") #: Array[String]
+        singleton = asked.fetch("singleton") #: Array[String]
+        constants = asked.fetch("constants") #: Array[String]
+        none = [] #: Array[String]
+        ancestors = asked.fetch("ancestors") ? none : nil
+        found = lookup(name)
+        unless found.is_a?(Module)
+          return { name: name, kind: found.equal?(UNLOADABLE) ? "unloadable" : "missing", superclass: nil, ancestors: ancestors, singleton_ancestors: ancestors,
+                   method_missing: false, singleton_method_missing: false, descendants: false,
+                   instance_methods: instance.to_h { [_1, nil] }, singleton_methods: singleton.to_h { [_1, nil] }, constants: constants.to_h { [_1, false] } }
+        end
+
+        define_attribute_methods(found)
+        below = modules.select { _1 < found }
+        {
+          name: name,
+          kind: found.is_a?(Class) ? "class" : "module",
+          superclass: superclass_of(found),
+          ancestors: ancestors && names(found.ancestors),
+          singleton_ancestors: ancestors && names(found.singleton_class.ancestors),
+          method_missing: missing?(found.ancestors),
+          singleton_method_missing: missing?(found.singleton_class.ancestors),
+          descendants: !below.empty?,
+          instance_methods: instance.to_h { [_1, reply(found, _1, false, below)] },
+          singleton_methods: singleton.to_h { [_1, reply(found, _1, true, below)] },
+          constants: constants.to_h { [_1, constant?(found, _1)] }
+        }
+      end
+
+      # The class or module of the name, nil when the app defines none, and
+      # UNLOADABLE when loading it raised.
+      # @rbs name: String
+      #: (String) -> untyped
+      def lookup(name)
+        found = Object #: untyped
+        name.split("::").each do |segment|
+          return nil unless found.is_a?(Module) && found.const_defined?(segment, false)
+
+          found = found.const_get(segment, false)
+        end
+        found.is_a?(Module) ? found : nil
+      rescue StandardError, ScriptError
+        UNLOADABLE
+      end
+
+      # Every module and class in the process, read once: a method missing
+      # on one may be defined below it.
+      #: () -> Array[untyped]
+      def modules = @modules ||= ObjectSpace.each_object(Module).to_a
+
+      # A model defines the methods of its attributes on first use; the
+      # answer is about the model as a record of it sees it.
+      # @rbs mod: untyped
+      #: (untyped) -> void
+      def define_attribute_methods(mod)
+        return unless defined?(ActiveRecord::Base) && ActiveRecord::Base > mod
+
+        mod.define_attribute_methods if !mod.abstract_class? && mod.table_exists?
+      end
+
+      # A class can override name, so it is read as Module defines it.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def name_of(mod) = Module.instance_method(:name).bind_call(mod)
+
+      # The names of the named modules, without the ones Reflect itself
+      # prepends to record what Rails keeps no record of.
+      # @rbs modules: Array[untyped]
+      #: (Array[untyped]) -> Array[String]
+      def names(modules) = (modules - [EnumRecorder, ScopeRecorder, MissingRecorder]).filter_map { name_of(_1) }
+
+      # The nearest named superclass: an anonymous one, such as the one
+      # Data.define makes, has no name a signature can write.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def superclass_of(mod)
+        return nil unless mod.is_a?(Class)
+
+        parent = mod.superclass
+        while parent
+          name = name_of(parent)
+          return name if name
+
+          parent = parent.superclass || break
+        end
+        nil
+      end
+
+      # Whether one of the ancestors below Object defines method_missing:
+      # BasicObject's raises, and a gem's on Object or Kernel would make
+      # every class answer every name.
+      # @rbs ancestors: Array[untyped]
+      #: (Array[untyped]) -> bool
+      def missing?(ancestors)
+        ancestors.take_while { !_1.equal?(Object) && !_1.equal?(BasicObject) }.any? do
+          _1.method_defined?(:method_missing, false) || _1.private_method_defined?(:method_missing, false)
+        end
+      end
+
+      # The method of the name on one side, "below" when the class or
+      # module has none but one below it does, and nil otherwise. Class#new
+      # hands its arguments to initialize, so its parameters are those.
+      # @rbs mod: untyped
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs below: Array[untyped]
+      #: (untyped, String, bool, Array[untyped]) -> (Hash[Symbol, untyped] | String | nil)
+      def reply(mod, name, singleton, below)
+        holder = singleton ? mod.singleton_class : mod
+        visibility = %w[public protected private].find { holder.public_send(:"#{_1}_method_defined?", name) }
+        unless visibility
+          return below?(mod, name, singleton, below) ? "below" : nil
+        end
+
+        method = holder.instance_method(name)
+        method = mod.instance_method(:initialize) if singleton && name == "new" && method.owner.equal?(Class)
+        Reflect.method_fact(name, singleton, visibility, method)
+      end
+
+      # Whether a class or module that descends from the given one or
+      # includes it defines the method. A module's singleton methods reach
+      # nothing that includes it, and a class's reach only its subclasses.
+      # @rbs mod: untyped
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs below: Array[untyped]
+      #: (untyped, String, bool, Array[untyped]) -> bool
+      def below?(mod, name, singleton, below)
+        return false if singleton && !mod.is_a?(Class)
+
+        below.any? do |lower|
+          next false if singleton && (!lower.is_a?(Class) || lower.singleton_class?)
+
+          holder = singleton ? lower.singleton_class : lower
+          holder.method_defined?(name) || holder.private_method_defined?(name)
+        end
+      end
+
+      # A constant the class or module reaches by its own name: its own, or
+      # an ancestor's below Object, as Ruby finds A::B.
+      # @rbs mod: untyped
+      # @rbs name: String
+      #: (untyped, String) -> bool
+      def constant?(mod, name)
+        [mod, *mod.ancestors.take_while { !_1.equal?(Object) }].any? { _1.const_defined?(name, false) }
+      rescue NameError
+        false
+      end
+    end
+
+    # @rbs option: untyped
+    # @rbs name: String
+    #: (untyped, String) -> String?
+    def self.affix(option, name)
+      return nil unless option
+
+      option == true ? name : option.to_s
+    end
+
+    # Scopes are the class methods `scope` defined. An enum's own scopes are
+    # the enum's, so they are left out.
+    # @rbs klass: untyped
+    # @rbs enums: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.scopes(klass, enums)
+      named = klass.methods.select do |name|
+        method = klass.method(name)
+        file, = method.source_location
+        file&.end_with?("active_record/scoping/named.rb") && method.owner.singleton_class?
+      end
+      enum_scopes = enums.select { _1[:scopes] }.flat_map do |enum|
+        enum[:values].flat_map do |label|
+          base = "#{enum[:prefix]&.then { "#{_1}_" }}#{label.gsub(/[\W&&[:ascii:]]+/, "_")}#{enum[:suffix]&.then { "_#{_1}" }}"
+          [base, "not_#{base}"]
+        end
+      end
+      (named.map(&:to_s) - enum_scopes).sort
+    end
+  end
+end

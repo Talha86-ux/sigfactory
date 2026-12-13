@@ -64,7 +64,7 @@ class DependencyCompositionTest < Minitest::Test
 
   def test_links_a_newly_checkable_call_to_its_untyped_runtime_observation
     location = { path: "app/service.rb", line: 5, column: 12 }
-    before = [location.merge(id: "Railscan::UntypedCall")]
+    before = [location.merge(id: "Sigfactory::UntypedCall")]
     after = [location.merge(id: "Ruby::NoMethod", message: "Type `singleton(::Rails)` does not have method `application`")]
     observed = { "owner" => "Rails", "singleton" => true, "name" => "application",
       "active" => true, "gem" => "railties", "path" => "lib/rails.rb", "line" => 44 }

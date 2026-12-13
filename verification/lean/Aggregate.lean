@@ -2,7 +2,7 @@
 -- A relation marked none bypasses the active attribute decoder.
 import Std
 
-namespace Railscan.Aggregate
+namespace Sigfactory.Aggregate
 
 inductive Path where
   | bypass
@@ -59,4 +59,4 @@ theorem exactRange (value : Value) :
 example : scalar (.query none) ≠ scalar .bypass := by decide
 example : ¬ admitted [.wrapper] (scalar .bypass) := by simp [admitted, scalar]
 
-end Railscan.Aggregate
+end Sigfactory.Aggregate

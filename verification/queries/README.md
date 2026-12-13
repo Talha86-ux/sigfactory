@@ -310,7 +310,7 @@ For Postgres timestamp columns, readers add `Float` to that union:
 Postgres stores `infinity` and `-infinity`, and the Postgres type casts
 them to `Float::INFINITY` and `-Float::INFINITY` before Rails sees a time.
 `temporal_postgres_replay.rb` runs in the target's bundle against the
-database `RAILSCAN_POSTGRES_URL` names, in a table of its own that it
+database `SIGFACTORY_POSTGRES_URL` names, in a table of its own that it
 drops. It checks the loaded Postgres and time zone sources against the
 archive, and observes both time zone settings, NULL, an unset required
 field, epoch seconds, and both infinities. `ModelQuery.lean` proves that a

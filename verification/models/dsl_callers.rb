@@ -3,7 +3,7 @@
 # Recheck the original source lines with their original lexical model.
 # Negative probes are outside the recovered vocabulary, not necessarily
 # rejected by the underlying dynamic Rails method.
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 require "tmpdir"
 require "json"
 require "fileutils"
@@ -43,7 +43,7 @@ Dir.mktmpdir do |dir|
     end
   STEEP
   File.write("#{dir}/calls.rb", (valid + invalid).join("\n"))
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }
   expected = (valid.size + 1..valid.size + invalid.size).to_a

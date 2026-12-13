@@ -10,7 +10,7 @@ module ApplicationCertificates
   end
 
   def self.render(report, signature, files = {})
-    proof = ["import ApplicationSurface", "open Railscan.ApplicationSurface"]
+    proof = ["import ApplicationSurface", "open Sigfactory.ApplicationSurface"]
     return proof if report["unresolved"]
     observed = report.fetch("observation")
     flags = %w[before_boot after_boot route_module dynamic_option]

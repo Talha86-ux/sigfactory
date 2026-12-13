@@ -5,7 +5,7 @@
 -- by digest; it says nothing about a body with other lines.
 import Std
 
-namespace Railscan.StatusCode
+namespace Sigfactory.StatusCode
 
 -- A Symbol by its name, or a value whose to_i answered n. The premise that
 -- to_i returns an Integer is the _ToI interface's, and Ruby does not check it.
@@ -133,4 +133,4 @@ theorem head_sound {table obsolete : Table} {literals : List String}
   | sym name => exact rails_sound covered target (.sym name) h
   | toI n => exact rails_sound covered target (.toI n) h
 
-end Railscan.StatusCode
+end Sigfactory.StatusCode

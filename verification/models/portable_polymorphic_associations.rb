@@ -86,13 +86,13 @@ module PortablePolymorphicAssociations
     inverse_owner = (inverse || rows.find { _1[:owner_key_type] })&.fetch(:owner)
     narrow = inverse_owner ? "::#{inverse_owner}?" : "::String?"
     ruby = <<~RUBY
-      class RailscanPolymorphicProbe
+      class SigfactoryPolymorphicProbe
         def parent(note) = note.#{reader}
         def assumed(note) = note.#{reader}
       end
     RUBY
     rbs = <<~RBS
-      class RailscanPolymorphicProbe
+      class SigfactoryPolymorphicProbe
         def parent: (::#{target}) -> ::ActiveRecord::Base?
         def assumed: (::#{target}) -> #{narrow}
       end
@@ -100,8 +100,8 @@ module PortablePolymorphicAssociations
     expected = [[3, "Ruby::MethodBodyTypeMismatch"]]
     if inverse
       owner, name = inverse.values_at(:owner, :name)
-      ruby << "class RailscanPolymorphicProbe\n  def inverse(owner) = owner.#{name}.map { |note| note }\nend\n"
-      rbs << "class RailscanPolymorphicProbe\n  def inverse: (::#{owner}) -> ::Array[::#{inverse.fetch(:target)}]\nend\n"
+      ruby << "class SigfactoryPolymorphicProbe\n  def inverse(owner) = owner.#{name}.map { |note| note }\nend\n"
+      rbs << "class SigfactoryPolymorphicProbe\n  def inverse: (::#{owner}) -> ::Array[::#{inverse.fetch(:target)}]\nend\n"
     end
     actual = Portable.measure({ "app/polymorphic_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     raise "Unexpected polymorphic diagnostics #{actual}" unless actual.map { _1.values_at(:line, :id) }.sort == expected

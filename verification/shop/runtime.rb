@@ -19,7 +19,7 @@ Rails.application.eager_load!
 def association_observations
   require "rbs"
   require "rbs/test"
-  path = Rails.root.join("sig/railscan/order.rbs")
+  path = Rails.root.join("sig/sigfactory/order.rbs")
   _, _, declarations = RBS::Parser.parse_signature(path.read)
   order_decl = declarations.find { _1.name.to_s == "::Order::_Record" }
   checker = RBS::Test::TypeCheck.new(self_class: Order, builder: RBS::DefinitionBuilder.new(env: RBS::Environment.new),

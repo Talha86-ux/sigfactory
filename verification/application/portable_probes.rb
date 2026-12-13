@@ -21,7 +21,7 @@ module PortableProbes
       false
     end
     copy = text.b.dup
-    offsets.sort.reverse_each { |offset| copy.insert(offset, "nil.__railscan_probe__; ") }
+    offsets.sort.reverse_each { |offset| copy.insert(offset, "nil.__sigfactory_probe__; ") }
     raise unless Prism.parse(copy).success?
     [copy, offsets.size]
   end
@@ -36,7 +36,7 @@ module PortableProbes
     result = Portable.measure(copies, sig)
     # Steep checks the block of a call it cannot resolve more than once, so
     # one probe can be reported twice at the same place.
-    actual = result.fetch(:diagnostics).select { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("__railscan_probe__") }.uniq { _1.values_at(:path, :line, :column) }
+    actual = result.fetch(:diagnostics).select { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("__sigfactory_probe__") }.uniq { _1.values_at(:path, :line, :column) }
     raise "Unchecked tests" unless actual.map { _1[:path] }.tally == counts.reject { |_, v| v.zero? }
     counts
   end

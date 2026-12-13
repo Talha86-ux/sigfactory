@@ -43,7 +43,7 @@ module GuardCertificates
       end
     end
     raise "Missing cases" unless cases.size == inventory.fetch("gems").sum { _1.fetch("guarded").size }
-    ["import Guard", "open Railscan.Guard", *cases].join("\n") + "\n"
+    ["import Guard", "open Sigfactory.Guard", *cases].join("\n") + "\n"
   end
 end
 

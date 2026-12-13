@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Routes
+namespace Sigfactory.Routes
 
 abbrev Helper := String × List String × Bool
 abbrev Shape := Nat × Bool × List String × List String
@@ -63,4 +63,4 @@ theorem member_can_use_path_keyword :
 theorem root_has_no_positional_format :
     (shapes ("root_path", [], false)).any (fun s => accepts s 1 []) = false := by decide
 
-end Railscan.Routes
+end Sigfactory.Routes

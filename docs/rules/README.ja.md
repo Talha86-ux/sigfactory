@@ -1,6 +1,6 @@
 # 型付けの規則と制約
 
-[railscan](../../README.ja.md)
+[sigfactory](../../README.ja.md)
 
 ## 決まりごと
 
@@ -17,28 +17,28 @@ decimal は `BigDecimal` で読み、`Integer` も受け取ります。
 主キーは値があるものとして読み、`NOT NULL` のカラムは nil でないものとして読み、必須の `belongs_to` は nil でなくそのレコードとして読みます。
 
 **独自の型。**
-アプリが定義した属性の型クラスは、`config/railscan.rb` が Ruby の型を宣言するまで untyped です。
+アプリが定義した属性の型クラスは、`config/sigfactory.rb` が Ruby の型を宣言するまで untyped です。
 クラスか RBS の型の文字列、またはその配列を渡します。
 一つの型クラスを多くのカラムで使うときは、ブロックが型オブジェクトを受け取ります。
 
 ```ruby
-# config/railscan.rb
-Railscan.attribute_type "TypedId::Type" do |type|
+# config/sigfactory.rb
+Sigfactory.attribute_type "TypedId::Type" do |type|
   { reads: type.id_class, writes: [type.id_class, Integer, String] }
 end
-Railscan.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
+Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
 ```
 
 そのクラス自体(ここでは `TypedId` と `Money`)の RBS は、アプリの他のクラスと同じく、アプリが用意します。
 
 **untyped のまま残るもの。**
 型は正確か `untyped` かのどちらかで、近いだけの型は書きません。
-`railscan untyped` は、次のものを理由付きで並べます。
+`sigfactory untyped` は、次のものを理由付きで並べます。
 
 - JSON やシリアライズしたカラム。
   形が宣言されていないからです。
-- railscan の知らない属性の型。
-  アプリ自身の型やアダプタの型がそうで、`config/railscan.rb` で宣言するまで untyped です。
+- sigfactory の知らない属性の型。
+  アプリ自身の型やアダプタの型がそうで、`config/sigfactory.rb` で宣言するまで untyped です。
 - テーブルのないモデル。
   クラスはクエリのメソッドに untyped で答え、レコードはどのカラムにも答えません。
 - `delegate_missing_to` の行き先のうち、一つのモデルへの関連でないもの。
@@ -47,10 +47,10 @@ Railscan.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
   そのスコープが返すリレーションは、ブロックのメソッドに一つも答えません。
 - ストアのキーと、Active Storage の添付。
   そのメソッドは `untyped` を受け取って返す形で書きます。
-- ポリモーフィックな関連と、railscan が読まないモデルへの関連。
+- ポリモーフィックな関連と、sigfactory が読まないモデルへの関連。
   抽象クラス、テーブルのないモデル、アプリが読むどのシグネチャも宣言していない gem のモデルがそうです。
 - 複合主キーと、主キーのないテーブル。
-- railscan が enum のオプションを読む前に読み込まれたモデルの enum。
+- sigfactory が enum のオプションを読む前に読み込まれたモデルの enum。
   イニシャライザから読み込んだときがそうです。
 - `first name` のように、RBS がキーワードとして書けない名前のカラム。
   条件と代入のキーワードから外します。
@@ -71,13 +71,13 @@ RBS が書けない名前のキーワードを持つメソッドは、どんな�
 次のものも、作りとして untyped にしています。
 `build_x` と `create_x` の属性、スコープの引数、関連やテーブルにかける入れ子の条件、生の SQL、`group`、`sum`、`average` の結果、二つ以上のカラムの `pluck`、enum の対応表の値です。
 
-railscan はアプリ自身のファイルが定義するモデルを読みます。
+sigfactory はアプリ自身のファイルが定義するモデルを読みます。
 `app/models` の下と、`vendor/` を除くルートの下のほかの場所です。
 たとえば `lib/` でライブラリの名前空間に足したモデルです。
-そのモデルは、railscan が読むか、シグネチャが宣言している一番近い親クラスの上に立ちます。
+そのモデルは、sigfactory が読むか、シグネチャが宣言している一番近い親クラスの上に立ちます。
 たとえば `ActionText::Record` です。
 抽象クラスは飛ばし、テーブルのないモデルにはクエリのメソッドを untyped で書きます。
-アプリが読み込むシグネチャで `ActiveStorage::Attachment` のようなライブラリのモデルが通常のクラスとして宣言されている場合、railscan はそのモデルも読み取ります。
+アプリが読み込むシグネチャで `ActiveStorage::Attachment` のようなライブラリのモデルが通常のクラスとして宣言されている場合、sigfactory はそのモデルも読み取ります。
 アプリのモデルと同じ方法でシグネチャを生成し、宣言済みの項目は除きます。
 これにより、クエリメソッドやアプリがそのテーブルに追加したカラムも型検査の対象になります。
 ただし、ライブラリのシグネチャにそのモデルの `ActiveRecord_Relation` がすでに定義されている場合は、ライブラリ側の型定義をそのまま使います。

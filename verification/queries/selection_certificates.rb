@@ -14,7 +14,7 @@ module SelectionCertificates
 
   def self.render(text, rows)
     decls = RBS::Parser.parse_signature(text).last.to_h { [_1.name.to_s, _1.members] }
-    lines = ["import Selection", "open Railscan.Selection"]
+    lines = ["import Selection", "open Sigfactory.Selection"]
     raise unless rows.size == 24
     STATES.each do |name, start|
       query = decls.fetch("::Order::_Query#{name}")

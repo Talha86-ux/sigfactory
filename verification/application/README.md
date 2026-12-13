@@ -27,16 +27,16 @@ severity, diagnostic code and message. A failed overload may report
 the same nested error repeatedly. Use distinct counts for comparisons.
 
 The replays boot the shop with the shop's own gems. When the target locks
-other versions, set `RAILSCAN_REPLAY_GEMFILE` to the Gemfile of a copy of
+other versions, set `SIGFACTORY_REPLAY_GEMFILE` to the Gemfile of a copy of
 the target whose bundle is installed, and the replays load those gems
 instead, so they observe the versions the target locks.
 
 ```sh
-RAILSCAN_REPLAY_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+SIGFACTORY_REPLAY_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
 ```
 
 When the shop cannot boot on the target's gems, such as a target without
-sqlite3, set `RAILSCAN_TARGET_GEMFILE` instead. Only the replays that load
+sqlite3, set `SIGFACTORY_TARGET_GEMFILE` instead. Only the replays that load
 gems and not the shop, such as Nokogiri's, then use the target's bundle.
 
 A source marker is one line, or a list of the lines that different versions
@@ -116,7 +116,7 @@ file names the same superclass.
 
 [Skeletons](portable_skeletons.rb) declare the app's own plain Ruby
 classes under `app/` and `lib/` that no other contract declares, with the
-methods [Outline](../../lib/railscan/outline.rb) reads from their source
+methods [Outline](../../lib/sigfactory/outline.rb) reads from their source
 and untyped values. A class is declared only when every body of it holds
 defs, constants, nested classes, and the macros Outline reads, and when
 its superclass and mixins are such classes and modules or Ruby's own. A

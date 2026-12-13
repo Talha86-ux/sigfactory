@@ -61,7 +61,7 @@ end
 if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("controller_responses")
-  lines = ["import ControllerResponse", "open Railscan.ControllerResponse"]
+  lines = ["import ControllerResponse", "open Sigfactory.ControllerResponse"]
   lines.concat(ControllerResponseCertificates.render(report, File.read(File.join(output, "controller_responses.rbs")))) if report["observations"]
   File.write(File.join(output, "ControllerResponseChecks.lean"), lines.join("\n") + "\n")
 end

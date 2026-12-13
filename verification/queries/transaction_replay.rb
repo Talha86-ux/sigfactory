@@ -7,7 +7,7 @@ require "json"
 
 module TransactionReplay
   class Record < ActiveRecord::Base
-    self.table_name = "railscan_transaction_records"
+    self.table_name = "sigfactory_transaction_records"
   end
 
   def self.run(plan)

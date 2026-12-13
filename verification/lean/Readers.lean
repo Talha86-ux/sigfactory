@@ -1,7 +1,7 @@
 -- A reader can be checked against a snapshot only while its binding stays valid.
 import Std
 
-namespace Railscan.Reader
+namespace Sigfactory.Reader
 
 inductive Ty where
   | string | integer | float | symbol | trueVal | falseVal | nil
@@ -76,4 +76,4 @@ theorem boolean_join (accepts : Value → Prop) :
     · exact hf
     · exact ht
 
-end Railscan.Reader
+end Sigfactory.Reader

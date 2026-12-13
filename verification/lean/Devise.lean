@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Devise
+namespace Sigfactory.Devise
 
 inductive Kind where
   | optionalModel | bool | untyped
@@ -29,4 +29,4 @@ theorem authenticate_is_not_a_value : runtime "authenticate_user!" = .untyped :=
 theorem sign_in_stays_untyped : emitted "sign_in" = .untyped := by native_decide
 theorem login_as_stays_untyped : emitted "login_as" = .untyped := by native_decide
 
-end Railscan.Devise
+end Sigfactory.Devise

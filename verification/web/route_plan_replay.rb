@@ -3,13 +3,13 @@
 require "digest"
 require "json"
 require "uri"
-# The replay boots the shop by default. RAILSCAN_ROUTE_APP names a copy of the
+# The replay boots the shop by default. SIGFACTORY_ROUTE_APP names a copy of the
 # target, in the test environment, for a draw block that needs the app's own
 # gems and models, such as Devise's devise_for, where the shop cannot boot on
 # the target's gems.
-if ENV["RAILSCAN_ROUTE_APP"]
+if ENV["SIGFACTORY_ROUTE_APP"]
   ENV["RAILS_ENV"] = "test"
-  require File.join(ENV.fetch("RAILSCAN_ROUTE_APP"), "config/environment")
+  require File.join(ENV.fetch("SIGFACTORY_ROUTE_APP"), "config/environment")
 else
   require_relative "../../test/fixture/shop/config/environment"
 end
@@ -143,7 +143,7 @@ module RoutePlanReplay
         rows.each { RoutePlanReplay.apply(mapper, _1) }
       end
     else
-      if (app = ENV["RAILSCAN_ROUTE_APP"])
+      if (app = ENV["SIGFACTORY_ROUTE_APP"])
         bytes = File.binread(File.join(app, "config/routes.rb"))
         return { unresolved: "booted routes differ from the plan" } unless Digest::SHA256.hexdigest(bytes) == plan.fetch("digest")
       end

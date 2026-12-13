@@ -24,7 +24,7 @@ module SkeletonCertificates
   end
 
   def self.render(text, report)
-    lines = ["import Skeleton", "open Railscan.Skeleton"]
+    lines = ["import Skeleton", "open Sigfactory.Skeleton"]
     members = RBS::Parser.parse_signature(text).last.each_with_object({}) do |decl, all|
       next unless decl.respond_to?(:members)
       decl.members.grep(RBS::AST::Members::MethodDefinition).each { all[[decl.name.to_s, _1.name.to_s, _1.kind == :singleton]] = _1 }

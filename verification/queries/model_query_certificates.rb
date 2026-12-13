@@ -137,13 +137,13 @@ module ModelQueryCertificates
       raise "Unserializable enum literals" unless type && mapping.keys.all? { _1.match?(/\A[a-z_][a-z_0-9]*\z/) }
       pairs = mapping.map { |label, code| "(#{label.dump}, #{code.inspect})" }.join(", ")
       canonical = mapping.to_a.uniq(&:last).map { |label, code| "(#{label.dump}, #{code.inspect})" }.join(", ")
-      typed = "([#{pairs}] : Railscan.Enum.MappingOf #{type})"
+      typed = "([#{pairs}] : Sigfactory.Enum.MappingOf #{type})"
       ["theorem enum_read_#{index}_#{enum_index} (value : #{type}) : " \
-        "Railscan.Enum.read value #{typed} = none ∨ ∃ k ∈ #{labels.inspect}, " \
-        "Railscan.Enum.read value #{typed} = some k := Railscan.Enum.covered _ _ (by decide) value",
+        "Sigfactory.Enum.read value #{typed} = none ∨ ∃ k ∈ #{labels.inspect}, " \
+        "Sigfactory.Enum.read value #{typed} = some k := Sigfactory.Enum.covered _ _ (by decide) value",
         "theorem enum_canonical_#{index}_#{enum_index} : " \
-        "([#{canonical}] : Railscan.Enum.MappingOf #{type}).all " \
-        "(fun p => Railscan.Enum.read p.2 #{typed} == some p.1) = true := by decide"]
+        "([#{canonical}] : Sigfactory.Enum.MappingOf #{type}).all " \
+        "(fun p => Sigfactory.Enum.read p.2 #{typed} == some p.1) = true := by decide"]
     end
   end
 
@@ -162,11 +162,11 @@ module ModelQueryCertificates
       "assigned" => "final_stop", "stored" => 20, "reloaded" => "first_stop", "selected" => ["first_stop"],
       "loaded_label" => "final_stop", "negative" => -4 }
     observations = [
-      "theorem observed_enum_encode : Railscan.Enum.queryValue \"packed\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = \"p\" := by decide",
-      "theorem observed_enum_legacy : Railscan.Enum.read \"legacy\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = none := by decide",
-      'theorem observed_integer_unknown : Railscan.Enum.read (99 : Int) [("queued", 0), ("dispatched", 1)] = none := by decide',
-      'theorem observed_integer_assigned : Railscan.Enum.assignedLabel "final_stop" ([("first_stop", 20), ("final_stop", 20)] : Railscan.Enum.MappingOf Int) = some "final_stop" := by decide',
-      'theorem observed_integer_reloaded : Railscan.Enum.read (20 : Int) [("first_stop", 20), ("final_stop", 20)] = some "first_stop" := by decide',
+      "theorem observed_enum_encode : Sigfactory.Enum.queryValue \"packed\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = \"p\" := by decide",
+      "theorem observed_enum_legacy : Sigfactory.Enum.read \"legacy\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = none := by decide",
+      'theorem observed_integer_unknown : Sigfactory.Enum.read (99 : Int) [("queued", 0), ("dispatched", 1)] = none := by decide',
+      'theorem observed_integer_assigned : Sigfactory.Enum.assignedLabel "final_stop" ([("first_stop", 20), ("final_stop", 20)] : Sigfactory.Enum.MappingOf Int) = some "final_stop" := by decide',
+      'theorem observed_integer_reloaded : Sigfactory.Enum.read (20 : Int) [("first_stop", 20), ("final_stop", 20)] = some "first_stop" := by decide',
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]
@@ -519,7 +519,7 @@ if $PROGRAM_NAME == __FILE__
   portable = JSON.parse(File.read(File.join(output, "portable.json")))
   report = portable.fetch("model_queries")
   signature = File.read(File.join(output, "model_queries.rbs"))
-  lines = ["import ModelQuery", "import Enum", "open Railscan.ModelQuery"]
+  lines = ["import ModelQuery", "import Enum", "open Sigfactory.ModelQuery"]
   lines.concat(ModelQueryCertificates.render(report, signature)) if report["observation"]
   lines.concat(ModelQueryCertificates.verify_through(portable, signature))
   lines.concat(ModelQueryCertificates.verify_polymorphic(portable, signature))

@@ -63,8 +63,8 @@ module PortableRecordFactories
     return { accepted: 0, rejected: 0 } unless model
     owner = "::#{model.fetch(:name)}"
     name = model.fetch(:factories).first.fetch(:name)
-    source = "class RailscanRecordFactoryProbe\n  def valid = #{owner}.#{name}\n  def invalid = #{owner}.#{name}\nend\n"
-    types = "class ::RailscanRecordFactoryProbe\n  def valid: () -> #{owner}\n  def invalid: () -> ::Integer\nend\n"
+    source = "class SigfactoryRecordFactoryProbe\n  def valid = #{owner}.#{name}\n  def invalid = #{owner}.#{name}\nend\n"
+    types = "class ::SigfactoryRecordFactoryProbe\n  def valid: () -> #{owner}\n  def invalid: () -> ::Integer\nend\n"
     errors = Portable.measure({ "app/record_factory_probe.rb" => source }, signature + types).fetch(:diagnostics)
     raise "Unexpected record factory diagnostics #{errors}" unless errors.map { _1.values_at(:line, :id) } == [[3, "Ruby::MethodBodyTypeMismatch"]]
     { accepted: 1, rejected: 1 }

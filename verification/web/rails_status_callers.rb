@@ -7,7 +7,7 @@
 # probe controller with a correct and a wrong call. The application's own
 # diagnostics must not change, and the contract must refuse each wrong call.
 #
-# It works on two copies of the prepared application copy (railscan init
+# It works on two copies of the prepared application copy (sigfactory init
 # done, collection installed), so neither the target nor that copy changes.
 require "fileutils"
 require "json"

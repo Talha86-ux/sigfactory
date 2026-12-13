@@ -32,7 +32,7 @@ module PortableCookies
   def self.probe(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:observation]
     ruby = <<~RUBY
-      class RailscanCookieProbe < ActionController::Base
+      class SigfactoryCookieProbe < ActionController::Base
         def parsed = request.cookies["flag"]
         def signed = cookies.permanent.signed
         def encrypted = cookies.encrypted
@@ -43,7 +43,7 @@ module PortableCookies
       end
     RUBY
     rbs = <<~RBS
-      class RailscanCookieProbe < ::ActionController::Base
+      class SigfactoryCookieProbe < ::ActionController::Base
         def parsed: () -> ::String?
         def signed: () -> ::ActionDispatch::Cookies::SignedKeyRotatingCookieJar
         def encrypted: () -> ::ActionDispatch::Cookies::EncryptedKeyRotatingCookieJar

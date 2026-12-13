@@ -9,7 +9,7 @@ module ActionCertificates
   end
 
   def self.render(report)
-    lines = ["import Action", "open Railscan.Action"]
+    lines = ["import Action", "open Sigfactory.Action"]
     report.fetch("controllers").each do |controller|
       finder = controller.fetch("finder")
       bang = { "find_by!" => true, "find_by" => false }.fetch(finder.fetch("via"))

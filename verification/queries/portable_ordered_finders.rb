@@ -49,7 +49,7 @@ module PortableOrderedFinders
     row = report.fetch(:models).find { _1.fetch(:class_order) && _1.fetch(:order_columns).include?("id") }
     return { accepted: 0, rejected: 0 } unless row
     model = row.fetch(:name)
-    missing = "railscan_unknown_order_column"
+    missing = "sigfactory_unknown_order_column"
     missing += "_" while row.fetch(:order_columns).include?(missing)
     ruby = <<~RUBY
       class OrderedFinderProbe

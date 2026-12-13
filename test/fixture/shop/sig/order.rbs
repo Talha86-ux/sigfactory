@@ -1,4 +1,4 @@
-# One method of a model, typed by the app; railscan writes the rest.
+# One method of a model, typed by the app; sigfactory writes the rest.
 class Order
   def summary: () -> String
 end

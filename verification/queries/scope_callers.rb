@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Check the real deferred commands and their bodies together with mutations.
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 require_relative "scopes"
 require "tmpdir"
 require "fileutils"
@@ -64,7 +64,7 @@ Dir.mktmpdir do |dir|
     end
   RBS
   File.write("#{dir}/calls.rb", code)
-  project = Railscan::Project.open(dir)
+  project = Sigfactory::Project.open(dir)
   Scopes.configure(project, report)
   raise unless project.checked_files == ["calls.rb"]
   annotated = project.source("calls.rb")
@@ -78,7 +78,7 @@ Dir.mktmpdir do |dir|
   errors = project.diagnostics(untyped: true).map { |d,_| [d.line, d.id] }.sort
   raise errors.inspect unless errors == expected
   File.write("#{dir}/calls.rb", code.sub("sum(:total)", "sum(:sku)"))
-  changed = Railscan::Project.open(dir)
+  changed = Sigfactory::Project.open(dir)
   Scopes.configure(changed, report)
   errors = changed.diagnostics(untyped: true).map { |d,_| [d.line, d.id] }.sort
   raise errors.inspect unless errors == [[8, "Ruby::ArgumentTypeMismatch"], *expected]

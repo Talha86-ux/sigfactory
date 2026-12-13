@@ -1,8 +1,8 @@
 import LocalReturn
 
-namespace Railscan.IndexedReturn
+namespace Sigfactory.IndexedReturn
 
-open Railscan.LiteralMethod
+open Sigfactory.LiteralMethod
 
 inductive Origin where
   | argument (slot : Nat)
@@ -94,4 +94,4 @@ theorem empty_input_has_nil_slots :
 theorem swapped_indices_change_tuple :
     readTuple [1, 2, 3] [0, 2] ≠ readTuple [1, 2, 3] [2, 0] := by decide
 
-end Railscan.IndexedReturn
+end Sigfactory.IndexedReturn

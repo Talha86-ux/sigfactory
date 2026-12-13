@@ -42,7 +42,7 @@ module IndexedCertificates
       end
     end.to_h
     witnesses = replay.to_h { [_1.fetch("key"), _1] }
-    lines = ["import IndexedReturn", "open Railscan.IndexedReturn"]
+    lines = ["import IndexedReturn", "open Sigfactory.IndexedReturn"]
     entries.each do |entry|
       next unless entry.fetch("evidence")["indexed"]
       key = entry.fetch("key")

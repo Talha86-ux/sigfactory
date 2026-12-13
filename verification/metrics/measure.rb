@@ -106,7 +106,7 @@ module Metrics
     lean = lean(root)
     {
       at: at.iso8601,
-      railscan: commit,
+      sigfactory: commit,
       target: target_dir && { name: target_name, commit: git_head(target_dir) },
       versions:,
       # Whether check.sh built the models and ran their replays on this run.

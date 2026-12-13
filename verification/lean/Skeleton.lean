@@ -4,7 +4,7 @@
 -- is accepted by one exactly when it is accepted by the other.
 import Std
 
-namespace Railscan.Skeleton
+namespace Sigfactory.Skeleton
 
 def rubyAccepts (required optional : Nat) (rest : Bool) (n : Nat) : Bool :=
   required ≤ n && (rest || n ≤ required + optional)
@@ -25,4 +25,4 @@ theorem skeleton_arity (required optional : Nat) (rest : Bool) (n : Nat) :
     rbsAccepts (slots required optional rest) n = rubyAccepts required optional rest n := by
   cases rest <;> simp [rbsAccepts, rubyAccepts, slots, List.count_replicate]
 
-end Railscan.Skeleton
+end Sigfactory.Skeleton

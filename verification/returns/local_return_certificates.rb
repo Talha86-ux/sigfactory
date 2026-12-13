@@ -22,7 +22,7 @@ module LocalReturnCertificates
       end
     end.to_h
     witnesses = observations.to_h { [_1.fetch("key"), _1] }
-    lines = ["import LocalReturn", "open Railscan.LocalReturn"]
+    lines = ["import LocalReturn", "open Sigfactory.LocalReturn"]
     emitted.each do |entry|
       next unless entry.fetch("evidence")["flow"]
       key = entry.fetch("key")

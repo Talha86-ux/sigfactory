@@ -88,7 +88,7 @@ module PortableAssertionCalls
     end.join(", ")
     <<~LEAN
       import AssertionPath
-      open Railscan.AssertionPath
+      open Sigfactory.AssertionPath
       example : [#{rows}].all checkAssertion = true := by decide
     LEAN
   end

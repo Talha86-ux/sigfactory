@@ -20,8 +20,8 @@ module GlobalIDReplay
     app.config.root = root
     app.config.eager_load = false
     app.config.logger = Logger.new(nil)
-    app.config.secret_key_base = "railscan-synthetic-global-id-app-secret"
-    app.config.global_id.app = "railscan-probe"
+    app.config.secret_key_base = "sigfactory-synthetic-global-id-app-secret"
+    app.config.global_id.app = "sigfactory-probe"
     app.initialize!
     unless plan.fetch("sources").all? do |path, entry|
       gem = Gem.loaded_specs.values.find { _1.full_name == entry.fetch("gem") }
@@ -49,7 +49,7 @@ module GlobalIDReplay
         token = model.to_gid_param
         gid = GlobalID.parse(token)
         unless gid.instance_of?(GlobalID) && gid.model_id == model_id && gid.model_name == model.class.name &&
-            gid.app == "railscan-probe" && gid.to_param == token && GlobalID.parse(gid.to_s) == gid
+            gid.app == "sigfactory-probe" && gid.to_param == token && GlobalID.parse(gid.to_s) == gid
           raise "Invalid GlobalID round trip"
         end
         [gid.to_s, token]
@@ -63,7 +63,7 @@ module GlobalIDReplay
         missing_id: raises?(URI::GID::MissingModelIdError) { record.new.to_gid_param },
         missing_app: raises?(ArgumentError) { ordinary.to_gid_param(app: nil) },
         bad_encoding: GlobalID.parse("!").nil?,
-        bad_uri: GlobalID.parse("gid://railscan-probe/").nil?,
+        bad_uri: GlobalID.parse("gid://sigfactory-probe/").nil?,
         accepts_gid: GlobalID.parse(alternative).equal?(alternative),
         argument_app: alternative.app == "alternative" && alternative.model_id == "7",
         scalar: GlobalID.parse(samples.first.last).model_id == "7",
@@ -90,7 +90,7 @@ module GlobalIDReplay
     plan = PortableGlobalID.plan(File.binread(lock_file), cache)
     return plan if plan[:unresolved]
     ids = plan.fetch(:sources).values.map { _1.fetch(:gem) }.uniq
-    Dir.mktmpdir("railscan-globalid-") do |root|
+    Dir.mktmpdir("sigfactory-globalid-") do |root|
       ids.each do |id|
         Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
       end

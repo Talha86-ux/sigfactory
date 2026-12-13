@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.TypedIdentifier
+namespace Sigfactory.TypedIdentifier
 
 structure Id where
   domain : String
@@ -42,4 +42,4 @@ theorem missing_list_entry_preserved (domain : String) :
 theorem integer_and_digits_share_payload (domain : String) (value : Int) :
     cast domain (.number value) = cast domain (.parsedDigits value) := rfl
 
-end Railscan.TypedIdentifier
+end Sigfactory.TypedIdentifier

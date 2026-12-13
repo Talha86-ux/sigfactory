@@ -1,10 +1,10 @@
 # 生成される型定義と Rails の機能別対応
 
-[railscan](../../README.ja.md)
+[sigfactory](../../README.ja.md)
 
 ## アプリ自身のクラス
 
-railscan は、アプリのオートローダーがアプリのルート配下から読み込むすべてのクラスとモジュールについて、RBS のひな形を生成します。
+sigfactory は、アプリのオートローダーがアプリのルート配下から読み込むすべてのクラスとモジュールについて、RBS のひな形を生成します。
 ひな形には、スーパークラス、`include`、`prepend`、`extend` で組み込むモジュール、定数、アプリ内で定義したメソッドが含まれます。
 メソッドの可視性と引数は Ruby から取得したとおりに記載します。
 引数と戻り値はすべて `untyped` で、`initialize` は `void` を返し、どのメソッドも省略できるブロックを受け取ります。
@@ -14,7 +14,7 @@ Action Cable のチャネルは、アプリのコネクションの識別子、�
 Action Cable はクライアントが購読したときにはじめて、そのメソッドをチャネルに定義するからです。
 
 ```rbs
-# sig/railscan/shipping_quote.rbs
+# sig/sigfactory/shipping_quote.rbs
 class ::ShippingQuote
   RATES: untyped
   def carrier: () ?{ (?) -> untyped } -> untyped
@@ -32,7 +32,7 @@ end
 クラスが prepend する場合は、`prepended` のブロックも同じように動かします。
 クラスが `prepend` するモジュールは、そのクラスに `prepend` として書きます。
 1 つのモデルだけが include するモジュールの self 型には、`<Model>::_Record` も加わります。
-このインターフェースには、カラムや関連などのレコードのメソッドに加え、モデルや他のモジュールが定義し、railscan が untyped として出力する public メソッドも含まれます。
+このインターフェースには、カラムや関連などのレコードのメソッドに加え、モデルや他のモジュールが定義し、sigfactory が untyped として出力する public メソッドも含まれます。
 Concern からこれらのメソッドを呼び出せます。
 `included` ブロックではモデル自身が self になるので、そこで定義した scope からモデルのクエリメソッドを呼び出せます。
 モジュールの他のメソッドでもモデルが self になるため、モデルの private メソッドも呼び出せます。
@@ -44,7 +44,7 @@ Concern からこれらのメソッドを呼び出せます。
 `ActiveSupport.on_load(:active_storage_blob) do def accessible_to?(user)` のように、アプリのファイルがライブラリのクラスにメソッドを定義した場合、シグネチャがなければそのクラスのメソッドとして untyped で宣言します。
 Active Support が `ActiveSupport::CurrentAttributes` に定義する `set` のように、ライブラリが自分のクラスに定義する public メソッドも、シグネチャがそのクラスにも、シグネチャが include や extend するモジュールやインターフェースにも、クラスの祖先にも宣言していなければ、untyped で宣言します。
 C で書いたメソッド、標準ライブラリのメソッド、`new` は RBS に任せます。
-`railscan untyped` は、クラスごとにいくつのメソッドを足したかを出します。
+`sigfactory untyped` は、クラスごとにいくつのメソッドを足したかを出します。
 Rails がビューに混ぜ込むヘルパーのモジュールは、`ActionView::Base` を self 型に持ち、ルートのヘルパーを含みます。
 さらに、そのモジュールを混ぜ込むすべてのビューが持つ、アプリのほかのヘルパーのモジュールの public なメソッド、シグネチャのない gem のヘルパー(`turbo_frame_tag` など)のメソッド、`helper_method` のメソッドを、インターフェース `<Helper>::_View` として self 型に持ちます。
 そのため、ヘルパーからほかのヘルパーを呼べます。
@@ -58,25 +58,25 @@ Rails は gem のコントローラにもアプリのヘルパーを混ぜます
 アプリ自身のコードとは、オートローダーがアプリのルートの中のディレクトリから読むものです。
 `vendor/` と、gem が入るディレクトリは除きます。
 オートロードされるファイルは、どれも facts の入力です。
-テスト、イニシャライザ、アプリが自分で require するファイルはオートロードされないので、起動したアプリはそれらを railscan に見せません。
+テスト、イニシャライザ、アプリが自分で require するファイルはオートロードされないので、起動したアプリはそれらを sigfactory に見せません。
 
 **シグネチャのない gem のクラスとモジュール。**
-アプリのコードが、アプリの読むシグネチャのどれも宣言していないクラスやモジュールを継承、include、extend しているときは、railscan はそれにも骨組みを書きます。
+アプリのコードが、アプリの読むシグネチャのどれも宣言していないクラスやモジュールを継承、include、extend しているときは、sigfactory はそれにも骨組みを書きます。
 たとえば RBS collection にシグネチャがない gem のクラスです。
 骨組みは起動したアプリから読み、そのクラスが定義するメソッドを Ruby が教える引数のまま持ち、シグネチャが知っていればスーパークラスと mixin も持ちます。
 名前が解決できるように、それを中に持つクラスとモジュールにも同じことをします。
 `Resque.enqueue` や `rescue SQLite3::Exception` のように、コードが名前で直接使うものにも同じことをします。
-railscan は、検査するファイルが使う定数のうち、railscan が読むものでは定義されていないものを集め、それぞれが書いた場所で何を指すかを、Ruby が探すのと同じやり方で起動したアプリに聞きます。
-`railscan untyped` は、それぞれを元の gem の名前と一緒に出します。
-`Net::HTTP` のように RBS がシグネチャを持つ標準ライブラリのクラスには骨組みを書かず、`railscan untyped` が Steepfile に `library "net-http"` を足すように言います。
-検査するファイルが、まだアプリに聞いていない定数を使い始めると、たとえばテストが新しい gem を使い始めると、railscan はアプリを読み直します。
-railscan がこれを読むのは RBS collection が入ってからです。
+sigfactory は、検査するファイルが使う定数のうち、sigfactory が読むものでは定義されていないものを集め、それぞれが書いた場所で何を指すかを、Ruby が探すのと同じやり方で起動したアプリに聞きます。
+`sigfactory untyped` は、それぞれを元の gem の名前と一緒に出します。
+`Net::HTTP` のように RBS がシグネチャを持つ標準ライブラリのクラスには骨組みを書かず、`sigfactory untyped` が Steepfile に `library "net-http"` を足すように言います。
+検査するファイルが、まだアプリに聞いていない定数を使い始めると、たとえばテストが新しい gem を使い始めると、sigfactory はアプリを読み直します。
+sigfactory がこれを読むのは RBS collection が入ってからです。
 入る前は、どのクラスにシグネチャがあるかが分からないからです。
 
 **オートローダーが読まないテストなどのコード。**
 Steepfile が検査し、オートローダーが読まない Ruby ファイル、たとえばテストにも、ソースから読んだ骨組みが付きます。
 `autoload_lib(ignore: %w[ext])` の `lib/ext` のように、オートロードするディレクトリの中でオートローダーが無視するファイルも同じです。
-railscan はそれを実行のたびに Prism で読み、facts には残しません。
+sigfactory はそれを実行のたびに Prism で読み、facts には残しません。
 そのため、テストを変えてもアプリを読み直す必要はありません。
 テストを型検査するには、check の行に `test` を足します。
 
@@ -88,7 +88,7 @@ target :app do
 end
 ```
 
-`railscan init` は `check "app", "lib"` と書き、`test` を足すかどうかはアプリに任せます。
+`sigfactory init` は `check "app", "lib"` と書き、`test` を足すかどうかはアプリに任せます。
 
 ソースからは、クラスやモジュールごとに、テキストで決まるものを読みます。
 スーパークラスと、include と extend するモジュールの名前は、それを書いたクラスやモジュールの内側から順に、Ruby が定数を探すのと同じように解決します。
@@ -108,7 +108,7 @@ Action View のタグビルダーは、任意のメソッド名に対して同�
 
 Rails は `test`、`setup`、`teardown` のブロックを、テストを self として動かします。
 Rails の RBS はそれらのブロックに self を与えないので、Steep はブロックの中のアサーションをすべてクラスへの呼び出しとして読んでしまいます。
-アプリのコードが `ActiveSupport::TestCase` を開き直すか継承するときは、railscan が `sig/railscan/active_support/test_case.rbs` にそのことを書きます。
+アプリのコードが `ActiveSupport::TestCase` を開き直すか継承するときは、sigfactory が `sig/sigfactory/active_support/test_case.rbs` にそのことを書きます。
 例のアプリでは、`test/test_helper.rb` がヘルパー `regular` を足しています。
 
 ```rbs
@@ -132,12 +132,12 @@ test/models/order_test.rb:16:29: [error] Order has no column stauts. Did you mea
 たとえば、システムテストの `visit` や `assert_text` は、その元のライブラリの RBS がコレクションに無ければそうなります。
 スーパークラスが `ActionDispatch::IntegrationTest` か `ActionDispatch::SystemTestCase` のテストは、Rails がそうするとおりに、ルートのヘルパーに答えます。
 どの RBS もスーパークラスを宣言しないテストのクラスは、スーパークラス無しで書くので、そのブロックはクラスを self として動きます。
-これらは `railscan baseline` が預かるので、検査では新しく出たものだけを出します。
+これらは `sigfactory baseline` が預かるので、検査では新しく出たものだけを出します。
 
 **アプリが宣言したものが勝ちます。**
-アプリ自身の RBS ファイルは、`sig/` の下で `sig/railscan/` の外にある `.rbs` ファイルです。
+アプリ自身の RBS ファイルは、`sig/` の下で `sig/sigfactory/` の外にある `.rbs` ファイルです。
 rbs-inline が `sig/generated/` に書くファイルもここに入ります。
-railscan は、それらが宣言するもの、つまりメソッド、属性、エイリアス、定数、スーパークラスを書きません。
+sigfactory は、それらが宣言するもの、つまりメソッド、属性、エイリアス、定数、スーパークラスを書きません。
 モデルのメソッドも同じです。
 rbs-inline の三行で、一つのメソッドに本当の型が付きます。
 
@@ -152,25 +152,25 @@ rbs-inline の三行で、一つのメソッドに本当の型が付きます。
 `bundle exec rbs-inline --output=sig/generated app` のあとで:
 
 ```
-$ bundle exec railscan rbs
-removed sig/railscan/payments/card_charge.rbs
+$ bundle exec sigfactory rbs
+removed sig/sigfactory/payments/card_charge.rbs
 ```
 
 rbs-inline は、有効にしたファイルのメソッドをすべて宣言し、型の書いていないものは untyped にします。
-そのため、railscan のそのクラスの骨組みには書くことが残らなくなりました。
+そのため、sigfactory のそのクラスの骨組みには書くことが残らなくなりました。
 手で書いた RBS ファイルなら、一つのメソッドだけを宣言できます。
 `test/fixture/shop/sig/shipping_quote.rbs` は `ShippingQuote#price` を宣言していて、上の骨組みはそのメソッドを書かずに残りを書いています。
-アプリのファイルがすべてを宣言したクラスには、railscan はファイルを書きません。
+アプリのファイルがすべてを宣言したクラスには、sigfactory はファイルを書きません。
 Steep は Steepfile が挙げるものしか読まないので、`signature "sig"` と書きます。
 
-railscan はクラスやモジュールごとに、名前に対応するパスにファイルを一つ書きます。
-`Payments::CardCharge` は `sig/railscan/payments/card_charge.rbs` になり、モデルの骨組みはモデルのファイルに入ります。
+sigfactory はクラスやモジュールごとに、名前に対応するパスにファイルを一つ書きます。
+`Payments::CardCharge` は `sig/sigfactory/payments/card_charge.rbs` になり、モデルの骨組みはモデルのファイルに入ります。
 こうすると、一つのクラスの変更は一つのファイルの変更になり、無くなったクラスのファイルはいっしょに消えます。
 
 **ブロックの中で定義したメソッド。**
 Steep はブロックの中で定義したメソッドを、ブロックを囲むクラスのメソッドとして数えます。
 けれども Ruby は、そのブロックを動かすクラスやモジュールにメソッドを定義します。
-railscan は、ブロックが始まる行の行末にコメントを足して、検査器にそれがどれかを伝えます。
+sigfactory は、ブロックが始まる行の行末にコメントを足して、検査器にそれがどれかを伝えます。
 コメントを足すのは検査器に渡すテキストだけで、アプリのファイルは変えません。
 行末に足すだけなので、行と列は動きません。
 `X = Data.define(...) do`、`Struct.new`、`Class.new`、`Module.new` には `# @implements ::X` を足します。
@@ -188,13 +188,13 @@ Concern では、include するクラスが一つならそのクラス、そう�
 これでブロックから Concern の private メソッドを呼べます。
 シグネチャが名前を宣言していないとき、行がすでにコメントで終わるとき、`class_methods` や関連のブロックのメソッドに一行で書く `def` があるときは、ブロックをそのままにします。
 一行の `def` には、self を書ける自分の行がないからです。
-Steep には railscan が渡すテキストを読ませます。
+Steep には sigfactory が渡すテキストを読ませます。
 scarp はファイルを読むので、アプリのファイルへのリンクと書き換えたファイルを置いた一時フォルダで動かします。
 
 **コントローラのマクロのラムダ。**
 Rails は `rate_limit` の `by:` と `with:`、`protect_from_forgery`、`content_security_policy`、`allow_browser` の `if:` と `unless:` のラムダ、`allow_browser` の `block:` のラムダ、`etag` のブロックを、リクエストを受けたコントローラの上で動かします。
 しかし Rails のシグネチャはどれも untyped で受けるので、ラムダの self はクラスのままです。
-railscan はコントローラごとに `rate_limit`、`protect_from_forgery`、`content_security_policy`、`allow_browser`、`etag` を書き、そのラムダとブロックの self をそのコントローラにします。
+sigfactory はコントローラごとに `rate_limit`、`protect_from_forgery`、`content_security_policy`、`allow_browser`、`etag` を書き、そのラムダとブロックの self をそのコントローラにします。
 これで `with: -> { redirect_to root_path }` はコントローラの上で検査されます。
 代わりに Symbol を渡す形は別のオーバーロードにします。
 `ApplicationController` の Concern のように、一つのコントローラだけが include する Concern は、`included` のブロックとメソッドをそのコントローラの上で動かします。
@@ -202,18 +202,18 @@ railscan はコントローラごとに `rate_limit`、`protect_from_forgery`、
 
 **belongs_to のデフォルト値**
 Rails は `belongs_to :account, default: -> { board.account }` のラムダを、レコードを self として実行します。
-railscan はモデルの `belongs_to` にその関連専用のオーバーロードを追加し、`default:` のラムダ内の self にモデルのインスタンス型を指定します。
+sigfactory はモデルの `belongs_to` にその関連専用のオーバーロードを追加し、`default:` のラムダ内の self にモデルのインスタンス型を指定します。
 これにより、`board` はレコードに対するメソッド呼び出しとして検査されます。
 
 **private な定数。**
 `private_constant` で private にした定数は、ふつうの定数として書きます。
 RBS には private な定数がないからです。
-Ruby は起動したアプリに private な定数を一覧で見せないので、railscan は定数を定義するファイルから読みます。
+Ruby は起動したアプリに private な定数を一覧で見せないので、sigfactory は定数を定義するファイルから読みます。
 これでそのクラスの中のコードは定数を使えますが、Ruby が拒む外からの読み出しも Steep は通します。
 
 **Steep が追えないもの。**
 骨組みが正確に書いた Ruby でも、Steep が別の読み方をするために診断が出るものがあります。
-Steep は、スコープのブロックの中や、`class_methods do ... end` や関連のブロックの中の一行の `def` のように、railscan が印を付けないブロックの中で定義したメソッドを、ブロックを囲むクラスのメソッドとして数えます。
+Steep は、スコープのブロックの中や、`class_methods do ... end` や関連のブロックの中の一行の `def` のように、sigfactory が印を付けないブロックの中で定義したメソッドを、ブロックを囲むクラスのメソッドとして数えます。
 スコープの本体や `rescue_from ..., with: -> { ... }` のように、クラスの本体に書いたラムダは、クラスを self として型を付けます。
 `new(*values)` や `new(**hash)` のような展開を、必須の引数に渡すことを拒みます。
 例のアプリでは、このうち三つが出ます。
@@ -228,12 +228,12 @@ app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
 
 ## 機能別の処理内容
 
-表の一行が Rails の機能の一つの系統で、railscan がそれに書くものと、untyped のまま残るものを示します。
+表の一行が Rails の機能の一つの系統で、sigfactory がそれに書くものと、untyped のまま残るものを示します。
 正確とは、Steep がまちがった呼び出しを拒み、正しい呼び出しを受け入れることです。
 
-| 機能 | railscan が書くもの | 正確か untyped か |
+| 機能 | sigfactory が書くもの | 正確か untyped か |
 |---|---|---|
-| カラム | カラムごとの読み出し、書き込み、`x?`、変更追跡のメソッド | 正確。JSON やシリアライズしたカラムと、railscan の知らない型は、`config/railscan.rb` が宣言するまで untyped |
+| カラム | カラムごとの読み出し、書き込み、`x?`、変更追跡のメソッド | 正確。JSON やシリアライズしたカラムと、sigfactory の知らない型は、`config/sigfactory.rb` が宣言するまで untyped |
 | カラムのない属性(`attribute`) | 同じメソッドと、`new`、`update`、`assign_attributes` のキーワード | 正確。クエリの条件には取りません |
 | `alias_attribute` | 別名でのカラムのメソッドと、すべての条件、代入、カラムのリテラルでの別名 | 正確 |
 | クエリの条件(`where`、`find_by`、`exists?`、`rewhere`、`destroy_by`、`where.not`) | カラムと別名ごとの、受け取る型付きのキーワード | 正確。生の SQL、入れ子の条件、文字列のキーは untyped |
@@ -245,9 +245,9 @@ app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
 | enum | 述語、`!` の付いたメソッド、スコープと、カラムの値としてのラベル | 正確 |
 | スコープ | モデル、リレーション、プロキシのメソッドと、インターフェース `_Scope_<name>` を通したスコープのブロックのメソッド | 引数は untyped。スコープからつないだリレーションはブロックのメソッドに答えないので、Steep はその呼び出しを拒みます |
 | Rails が生成するメソッド(`has_secure_password`、`has_secure_token`、`accepts_nested_attributes_for`、`delegated_type`、ストアのアクセサ、添付、`thread_mattr_accessor` などのクラスメソッド) | Ruby が示す引数を持つ、それぞれのメソッド | 戻り値は untyped |
-| `delegate_missing_to` | 一つのモデルへの関連なら、そのモデルの public なメソッドのうち、レコード自身が答えないもの | 戻り値は untyped。ほかの行き先には何も宣言せず、`railscan untyped` が並べます |
+| `delegate_missing_to` | 一つのモデルへの関連なら、そのモデルの public なメソッドのうち、レコード自身が答えないもの | 戻り値は untyped。ほかの行き先には何も宣言せず、`sigfactory untyped` が並べます |
 | リレーションやプロキシでの、モデルのクラスメソッド | アプリのファイルがモデルに与える public なクラスメソッドと、`has_secure_password` の `find_by_password_reset_token` のように Rails がそのモデルだけに定義するもの | untyped |
-| テーブルのないモデル | クエリのメソッド | untyped。`railscan untyped` が並べます |
+| テーブルのないモデル | クエリのメソッド | untyped。`sigfactory untyped` が並べます |
 | ルートのヘルパー(含めるクラスがすべて持つモジュールでも) | Rails が取り込むところ、`Rails.application.routes.url_helpers` そのもの、結合テストとシステムテストでの `_path` と `_url` のヘルパー。エンジンのコントローラも含め、Rails が取り込むところの `main_app` と、それが答える同じヘルパー。`_url` のヘルパーのあるところの `polymorphic_url` と `polymorphic_path`、その `edit_` と `new_` の形 | 戻り値は `String`、引数は untyped |
 | `ActionController::Base` など、アプリが継承する Rails のクラスに gem が混ぜたモジュール | そのクラスへの include や extend と、シグネチャが無ければモジュールの骨組み | モジュールのメソッドは untyped |
 | `config.app_version = ...` のような `Rails.application.config` の設定 | Rails のシグネチャが宣言していなければ、`Rails::Application::Configuration` にそれぞれの読み書きのメソッド | untyped |

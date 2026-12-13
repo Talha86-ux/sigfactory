@@ -29,7 +29,7 @@ module AggregateCertificates
             admitted #{literal} v ↔ ∃ p, scalar p = v := exactRange v
       LEAN
     end
-    ["import Aggregate", "open Railscan.Aggregate", *proofs].join("\n")
+    ["import Aggregate", "open Sigfactory.Aggregate", *proofs].join("\n")
   end
 end
 

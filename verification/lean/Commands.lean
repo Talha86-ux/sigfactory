@@ -1,7 +1,7 @@
 -- Finite call patterns. Each token identifies one receiver/method pair,
 -- one leading argument, or an entire remaining argument tuple.
 import Std
-namespace Railscan.Commands
+namespace Sigfactory.Commands
 
 abbrev Pattern := Nat × Nat × Nat
 
@@ -28,4 +28,4 @@ theorem mixed {rows : List Pattern} {m a b c d : Nat}
     independent rows (m, a, d) ∧ (m, a, d) ∉ rows :=
   ⟨⟨⟨b, left⟩, ⟨c, right⟩⟩, missing⟩
 
-end Railscan.Commands
+end Sigfactory.Commands

@@ -94,7 +94,7 @@ module PortableDuration
     end.join(", ")
     <<~LEAN
       import Duration
-      open Railscan.Duration
+      open Sigfactory.Duration
       example : checkUnits [#{units}] = true := by decide
       example : checkOrigins [#{explicit}] [#{implicit}] = true := by decide
     LEAN

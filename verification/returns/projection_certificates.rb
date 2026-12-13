@@ -46,7 +46,7 @@ module ProjectionCertificates
       index, n, i, m, j = row
       "theorem entry_#{index} : Valid ⟨#{n}, #{i}⟩ ⟨#{m}, #{j}⟩ := (correct _ _).mp (by decide)"
     end
-    (["import Projection", "open Railscan.Projection", ""] + proofs).join("\n") + "\n"
+    (["import Projection", "open Sigfactory.Projection", ""] + proofs).join("\n") + "\n"
   end
 end
 

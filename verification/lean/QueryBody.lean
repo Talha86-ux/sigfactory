@@ -2,7 +2,7 @@
 -- subsequent failures separately from the initial ArgumentError.
 import Std
 
-namespace Railscan.QueryBody
+namespace Sigfactory.QueryBody
 
 inductive Result where
   | empty
@@ -40,4 +40,4 @@ theorem supported {declared observed : List Nat} (h : covered declared observed 
 example : run 0 [none] List.isEmpty = .relation 0 := by decide
 example : run 0 [] List.isEmpty = .empty := by decide
 
-end Railscan.QueryBody
+end Sigfactory.QueryBody

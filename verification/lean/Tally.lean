@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Tally
+namespace Sigfactory.Tally
 
 def add (key : String) : List (String × Nat) → List (String × Nat)
   | [] => [(key, 1)]
@@ -43,9 +43,9 @@ theorem guarded_has_pair (keys : List String) (h : keys ≠ []) :
 theorem clearing_counterexample (keys : List String) :
     maximum ((tally keys).take 0) = none := rfl
 
-end Railscan.Tally
+end Sigfactory.Tally
 
-open Railscan.Tally
+open Sigfactory.Tally
 
 def main : IO Unit := do
   for keys in [[], ["a"], ["a", "b"], ["b", "a"], ["a", "b", "b"], ["b", "a", "a", "b"]] do

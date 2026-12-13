@@ -226,8 +226,8 @@ class OutlinePropertyTest < Minitest::Test
           method = holder.instance_method(name)
           next if record && method.source_location.nil?
 
-          parameters = method.parameters.map { |kind, parameter| Railscan::Facts::Parameter.new(kind: kind.to_s, name: parameter&.to_s) }
-          Railscan::Facts::Method.new(name: name.to_s, singleton: singleton, visibility: visibility, parameters: parameters)
+          parameters = method.parameters.map { |kind, parameter| Sigfactory::Facts::Parameter.new(kind: kind.to_s, name: parameter&.to_s) }
+          Sigfactory::Facts::Method.new(name: name.to_s, singleton: singleton, visibility: visibility, parameters: parameters)
         end
       end
     end
@@ -244,9 +244,9 @@ class OutlinePropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       wrapper = "OutlineProbe#{count += 1}"
       text = draw_text(tc, wrapper)
-      outlines = Railscan::Outline.of(text)
+      outlines = Sigfactory::Outline.of(text)
       known = outlines.map(&:name)
-      read = outlines.to_h { [_1.name, Railscan::Signatures.resolved(_1, ->(name) { known.include?(name) })] }
+      read = outlines.to_h { [_1.name, Sigfactory::Signatures.resolved(_1, ->(name) { known.include?(name) })] }
       begin
         TOPLEVEL_BINDING.eval(text, FILE)
         read.each_value do |namespace|

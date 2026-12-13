@@ -1,4 +1,4 @@
-# The app's own types. railscan's signatures name the value types; the rest
+# The app's own types. sigfactory's signatures name the value types; the rest
 # lets plain Steep check app/.
 class TypedId
   attr_reader value: Integer

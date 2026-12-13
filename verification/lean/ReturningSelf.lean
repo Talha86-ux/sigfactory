@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.ReturningSelf
+namespace Sigfactory.ReturningSelf
 
 inductive Body (Receiver : Type) where
   | identity
@@ -22,4 +22,4 @@ theorem fixed_receiver_fails {Receiver : Type} (base child : Receiver) (differen
   intro h
   exact different (h child)
 
-end Railscan.ReturningSelf
+end Sigfactory.ReturningSelf

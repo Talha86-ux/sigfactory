@@ -59,7 +59,7 @@ the model keeps.
 A block that needs the app's own models cannot be drawn inside the shop:
 CodeTriage's `devise_for :users` reads the `User` model's Devise modules,
 and the shop cannot boot on CodeTriage's gems. With only
-`RAILSCAN_TARGET_GEMFILE`, the replay boots the prepared copy of the
+`SIGFACTORY_TARGET_GEMFILE`, the replay boots the prepared copy of the
 target in its test environment instead, checks that its
 `config/routes.rb` has the planned digest and that the booted application
 is the class the draw names (`CodeTriage::Application.routes.draw`), loads

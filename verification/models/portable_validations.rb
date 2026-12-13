@@ -79,12 +79,12 @@ module PortableValidations
     samples = { "presence" => "true", "uniqueness" => "true", "length" => "{ maximum: 4 }", "format" => "{ with: /a/ }" }
     args = row.fetch(:options).map { "#{_1}: #{samples.fetch(_1)}" }.join(", ")
     ruby = <<~RUBY
-      class RailscanValidationProbe
+      class SigfactoryValidationProbe
         def valid = #{owner}.validates(:#{row.fetch(:field)}, #{args})
-        def unknown = #{owner}.validates(:railscan_unknown_field, #{args})
+        def unknown = #{owner}.validates(:sigfactory_unknown_field, #{args})
       end
     RUBY
-    rbs = "class ::RailscanValidationProbe\n  def valid: () -> void\n  def unknown: () -> void\nend\n"
+    rbs = "class ::SigfactoryValidationProbe\n  def valid: () -> void\n  def unknown: () -> void\nend\n"
     errors = Portable.measure({ "app/validation_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
     valid_failure = errors.one? && errors.first.fetch(:line) == 3 &&
       %w[Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading].include?(errors.first.fetch(:id))

@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.MoneyAggregate
+namespace Sigfactory.MoneyAggregate
 
 structure Money where
   cents : Int
@@ -37,4 +37,4 @@ theorem empty_extremes_are_missing :
 theorem addition_preserves_integer_payload (left right : Money) :
     (add left right).cents = left.cents + right.cents := rfl
 
-end Railscan.MoneyAggregate
+end Sigfactory.MoneyAggregate

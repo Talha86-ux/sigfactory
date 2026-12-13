@@ -3,7 +3,7 @@
 -- helper takes every keyword of process but method.
 import Std
 
-namespace Railscan.ControllerTest
+namespace Sigfactory.ControllerTest
 
 def helperKeywords (process : List String) : List String :=
   process.filter (· != "method")
@@ -18,4 +18,4 @@ theorem helper_keeps (process : List String) (k : String) (h : k ∈ process) (h
 theorem helper_adds_nothing (process : List String) (k : String) (h : k ∈ helperKeywords process) :
     k ∈ process := (List.mem_filter.mp h).1
 
-end Railscan.ControllerTest
+end Sigfactory.ControllerTest

@@ -37,7 +37,7 @@ module TestCertificates
     raise unless results.uniq.one?
     rows = trace.fetch("trials")
     raise unless rows.size == 7
-    lines = ["import Assertions", "open Railscan.Assertions",
+    lines = ["import Assertions", "open Sigfactory.Assertions",
              "theorem assertionResult (c : Check) (b : Bool) (h : (run c).result = some b) : b = #{results.first} := normal c b h"]
     rows.each_with_index { |row, index| lines << proof(row, index) }
     lines.join("\n") + "\n"

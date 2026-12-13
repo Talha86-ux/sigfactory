@@ -15,7 +15,7 @@ root = ARGV.fetch(0)
 rows = JSON.parse(File.read("#{root}/dynamic_trace.json")).fetch("rows").select { _1.fetch("kind") == "delegate" }
 results = JSON.parse(File.read("#{root}/delegates.json")).fetch("results")
 raise unless rows.size == results.size
-lines = ["import Delegates", "open Railscan Railscan.Delegates"]
+lines = ["import Delegates", "open Sigfactory Sigfactory.Delegates"]
 rows.zip(results).each_with_index do |(row, result), index|
   raise unless row.fetch("key") == result.fetch("key")
   target = row["target"] && shape(row["target"].fetch("parameters"))

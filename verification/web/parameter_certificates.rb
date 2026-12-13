@@ -5,7 +5,7 @@ require "rbs"
 
 output = ARGV.fetch(0)
 report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("parameters")
-lean = ["import Parameters", "open Railscan.Parameters"]
+lean = ["import Parameters", "open Sigfactory.Parameters"]
 if report["sources"]
   declarations = RBS::Parser.parse_signature(File.read(File.join(output, "parameters.rbs"))).last
   mod = declarations.find { _1.name.to_s == "::ActionController" && !_1.members.empty? }

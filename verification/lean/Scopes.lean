@@ -1,7 +1,7 @@
 -- Association scope fallback after a successful callback. A relation here
 -- has the required model capabilities. Query evaluation is outside the model.
 import Std
-namespace Railscan.Scopes
+namespace Sigfactory.Scopes
 
 inductive Kind where
   | relation | nilValue | falseValue | orderOnly | other
@@ -49,4 +49,4 @@ theorem cannotShare (a b : Association) (method : Nat)
   rw [← same]
   exact ha.mpr positive
 
-end Railscan.Scopes
+end Sigfactory.Scopes

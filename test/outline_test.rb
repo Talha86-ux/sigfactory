@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "railscan/outline"
+require "sigfactory/outline"
 
 # What Outline reads from a Ruby text: each class and module with the
 # methods Ruby would report once the text is loaded, its constants, and its
 # superclass and mixins as written. Where the text does not settle
 # something, it reads nothing for it.
 class OutlineTest < Minitest::Test
-  def outline(text) = Railscan::Outline.of(text).to_h { [_1.name, _1] }
+  def outline(text) = Sigfactory::Outline.of(text).to_h { [_1.name, _1] }
 
   # Each method as "visibility name parameters", the parameters as
   # Method#parameters gives them, a class method with self. in front.
@@ -21,10 +21,10 @@ class OutlineTest < Minitest::Test
 
   def test_written_requires_a_name_after_the_separator
     node = ->(text) { Prism.parse(text).value.statements.body.first }
-    assert_nil Railscan::Outline.written(node.call("Shop::"))
-    assert_nil Railscan::Outline.written(node.call("::"))
-    assert_equal "::Shop::Order", Railscan::Outline.written(node.call("::Shop::Order"))
-    assert_equal "Shop::Order", Railscan::Outline.written(node.call("Shop::Order"))
+    assert_nil Sigfactory::Outline.written(node.call("Shop::"))
+    assert_nil Sigfactory::Outline.written(node.call("::"))
+    assert_equal "::Shop::Order", Sigfactory::Outline.written(node.call("::Shop::Order"))
+    assert_equal "Shop::Order", Sigfactory::Outline.written(node.call("Shop::Order"))
   end
 
   def test_a_name_comes_from_the_nesting_it_is_written_in
@@ -64,7 +64,7 @@ class OutlineTest < Minitest::Test
         end
       end
     RUBY
-    reference = Railscan::Outline::Reference
+    reference = Sigfactory::Outline::Reference
     assert_equal reference.new(path: "ActiveSupport::TestCase", nesting: ["Shop"]), found.superclass
     # include A, B puts A first among the ancestors, so B is mixed in first.
     assert_equal [reference.new(path: "::Fixtures", nesting: %w[Shop::OrderTest Shop]), reference.new(path: "Helpers", nesting: %w[Shop::OrderTest Shop])],
@@ -272,13 +272,13 @@ class OutlineTest < Minitest::Test
         Odd = Data.define(:a, keyword_init: true)
       end
     RUBY
-    record = Railscan::Facts::Record
+    record = Sigfactory::Facts::Record
     assert_equal record.new(kind: "struct", fields: %w[width height], keyword_init: true), found.fetch("Shop::Dimensions").record
     assert_equal record.new(kind: "data", fields: %w[weight], keyword_init: nil), found.fetch("Shop::Parcel").record
     assert_equal record.new(kind: "struct", fields: %w[size], keyword_init: nil), found.fetch("Shop::Box").record
     assert_equal ["Struct", ["Shop"]], found.fetch("Shop::Dimensions").superclass.deconstruct
     # The block's constants are the ones around the call, not the class's.
-    assert_equal [Railscan::Outline::Reference.new(path: "Measured", nesting: ["Shop"])], found.fetch("Shop::Parcel").includes
+    assert_equal [Sigfactory::Outline::Reference.new(path: "Measured", nesting: ["Shop"])], found.fetch("Shop::Parcel").includes
     assert_equal ["public area []"], methods_of(<<~RUBY, "Shop::Dimensions")
       module Shop
         Dimensions = Struct.new(:width, keyword_init: true) do
@@ -364,7 +364,7 @@ class OutlineTest < Minitest::Test
         class Shop::NotHooked; end
       end
     RUBY
-    found = Railscan::Outline.of(hooked, hooks: %w[ActiveSupport.on_load Rails.application.config.to_prepare]).to_h { [_1.name, _1] }
+    found = Sigfactory::Outline.of(hooked, hooks: %w[ActiveSupport.on_load Rails.application.config.to_prepare]).to_h { [_1.name, _1] }
     assert_equal %w[Shop Shop::Embed Shop::Prepared], found.keys.sort
     assert_equal [%w[LIMIT], []], [found.fetch("Shop").constants, found.fetch("Shop").defined_methods]
     assert_equal [%w[KIND], %w[kind]], [found.fetch("Shop::Embed").constants, found.fetch("Shop::Embed").defined_methods.map(&:name)]
@@ -372,7 +372,7 @@ class OutlineTest < Minitest::Test
   end
 
   def test_references_are_the_constants_named_with_their_nesting
-    found = Railscan::Outline.references(<<~RUBY).map { [_1.path, _1.nesting] }
+    found = Sigfactory::Outline.references(<<~RUBY).map { [_1.path, _1.nesting] }
       module Shop
         class Label < Base
           LIMIT = Tracking::Page.url_for(::Net::HTTP)
@@ -385,7 +385,7 @@ class OutlineTest < Minitest::Test
       ["Base", ["Shop"]], ["Tracking::Page", ["Shop::Label", "Shop"]], ["::Net::HTTP", ["Shop::Label", "Shop"]],
       ["Rows", ["Shop::Admin::Report", "Shop"]]
     ], found
-    assert_equal [], Railscan::Outline.references("class Shop\n  def broken(\nend\n")
+    assert_equal [], Sigfactory::Outline.references("class Shop\n  def broken(\nend\n")
   end
 
   def test_tags_are_the_names_called_on_the_tag_builder
@@ -399,8 +399,8 @@ class OutlineTest < Minitest::Test
         end
       end
     RUBY
-    assert_equal %w[span status_badge], Railscan::Outline.tags(text)
-    assert_equal [], Railscan::Outline.tags("tag.broken(\n")
+    assert_equal %w[span status_badge], Sigfactory::Outline.tags(text)
+    assert_equal [], Sigfactory::Outline.tags("tag.broken(\n")
   end
 
   def test_a_text_that_does_not_parse_defines_nothing

@@ -6,7 +6,7 @@ require "json"
 require "tmpdir"
 require_relative "tuple_returns"
 require_relative "record_returns"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 directory = ARGV.fetch(0)
 signature = File.read(File.join(directory, "readers.rbs"))
@@ -114,7 +114,7 @@ report.fetch("emitted").each_with_index do |method, index|
     expected << ["probe.rb", calls.size, "Ruby::InsufficientPositionalArguments"]
   end
   unless keywords.empty?
-    key = "__railscan_unknown"
+    key = "__sigfactory_unknown"
     key += "_" while keywords.key?(key)
     declarations << "  def unknown_key_#{index}: (#{arg}) -> void"
     calls << "  def unknown_key_#{index}(#{param}) = #{invoke.call(inputs, notes + ["#{key}: :unexpected"])}"
@@ -249,7 +249,7 @@ Dir.mktmpdir do |root|
   File.write("#{root}/sig/generated.rbs", signature)
   File.write("#{root}/sig/callers.rbs", declarations.join("\n"))
   File.write("#{root}/probe.rb", calls.join("\n"))
-  project = Railscan::Project.open(root)
+  project = Sigfactory::Project.open(root)
   raise unless project.checked_files == ["probe.rb"]
 
   results = project.diagnostics(untyped: true).map do |diagnostic, _|

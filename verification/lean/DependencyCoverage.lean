@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.DependencyCoverage
+namespace Sigfactory.DependencyCoverage
 
 structure Counts where
   candidates : Nat
@@ -169,4 +169,4 @@ def checkPrismField (entry : PrismField × PrismField) : Bool :=
 theorem prism_optional_node_cannot_be_declared_required :
     checkPrismField (.optionalNode, .node) = false := by decide
 
-end Railscan.DependencyCoverage
+end Sigfactory.DependencyCoverage

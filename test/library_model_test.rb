@@ -3,7 +3,7 @@
 require "test_helper"
 
 # Plain Steep on a model a library defines and declares, as Active Storage
-# does ActiveStorage::Attachment: railscan writes it the signature of an
+# does ActiveStorage::Attachment: sigfactory writes it the signature of an
 # app's model, less what the library's signature declares, so its query
 # methods and the columns of its table are found.
 class LibraryModelTest < Minitest::Test

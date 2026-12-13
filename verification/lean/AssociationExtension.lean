@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.AssociationExtension
+namespace Sigfactory.AssociationExtension
 
 structure Relation where
   model : String
@@ -28,4 +28,4 @@ theorem independent_query_does_not_acquire_extension (model extensionName : Stri
 theorem arrays_do_not_carry_query_extensions (relation : Relation) (name : String) :
     name ∉ arrayExtensions relation := by simp [arrayExtensions]
 
-end Railscan.AssociationExtension
+end Sigfactory.AssociationExtension

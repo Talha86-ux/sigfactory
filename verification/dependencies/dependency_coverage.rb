@@ -258,7 +258,7 @@ module DependencyCoverage
     end
     total = report.fetch(:summary)
     numbers = [total.fetch(:public_source_candidates), *CANDIDATE_COUNTS.map { total.fetch(:outcomes).fetch(_1) }]
-    proof = ["import DependencyCoverage", "open Railscan.DependencyCoverage", "", "def covered : List Counts := [",
+    proof = ["import DependencyCoverage", "open Sigfactory.DependencyCoverage", "", "def covered : List Counts := [",
       rows.join(",\n"), "]",
       "theorem each_package_accounts : covered.all accounts = true := by decide",
       "theorem aggregate_matches : aggregate covered = ⟨#{numbers.join(', ')}⟩ := by decide"]

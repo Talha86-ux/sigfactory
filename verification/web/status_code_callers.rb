@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Check the callers in status_code_probe/ with Steep twice on the same files:
-# once against the untyped signature railscan writes today, once against the
+# once against the untyped signature sigfactory writes today, once against the
 # contract. The contract must accept every positive line and refuse each
 # negative line with the expected diagnostic; the untyped one refuses nothing
 # and leaves the calls on its result unchecked.
@@ -9,7 +9,7 @@
 require "digest"
 require "json"
 require "tmpdir"
-require_relative "../../lib/railscan/scarp_project"
+require_relative "../../lib/sigfactory/scarp_project"
 
 directory = ARGV.fetch(0)
 contract = File.read(File.join(directory, "status_code.rbs"))
@@ -45,7 +45,7 @@ def diagnostics(signature, probe, files)
     STEEP
     File.write("#{root}/sig/rack.rbs", signature)
     files.each { File.write("#{root}/#{_1}", File.read(File.join(probe, _1))) }
-    project = Railscan::Project.open(root)
+    project = Sigfactory::Project.open(root)
     raise "Unexpected files #{project.checked_files}" unless project.checked_files.sort == files.sort
 
     project.diagnostics(untyped: true).map do |diagnostic, _|
@@ -65,7 +65,7 @@ unless keys.sort == expected.sort
 end
 # The untyped signature refuses nothing; it only reports the calls on its
 # untyped result, which Steep cannot check.
-abort "The untyped signature refused a call" unless before.all? { _1["id"] == "Railscan::UntypedCall" }
+abort "The untyped signature refused a call" unless before.all? { _1["id"] == "Sigfactory::UntypedCall" }
 
 positives = File.readlines(File.join(probe, "positive.rb")).count { !_1.start_with?("#") && !_1.strip.empty? }
 puts "The type checker accepted #{positives} positive calls and refused #{expected.size} negative calls; the untyped signature refused none and left #{before.size} calls unchecked."

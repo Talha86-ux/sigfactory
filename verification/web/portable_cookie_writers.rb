@@ -115,7 +115,7 @@ module PortableCookieWriters
   def self.probe(signature, report)
     return { accepted: 0, rejected: 0 } unless report[:hex]
     ruby = <<~RUBY
-      class RailscanFormatterProbe
+      class SigfactoryFormatterProbe
         def token = SecureRandom.hex(16)
         def default_token = SecureRandom.hex
         def wrong_argument = SecureRandom.hex("16")
@@ -123,7 +123,7 @@ module PortableCookieWriters
       end
     RUBY
     rbs = <<~RBS
-      class RailscanFormatterProbe
+      class SigfactoryFormatterProbe
         def token: () -> ::String
         def default_token: () -> ::String
         def wrong_argument: () -> ::String

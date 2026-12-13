@@ -1,5 +1,5 @@
 # The parts of Rails that Reflect names. Reflect runs inside the app, where
-# Rails is loaded; railscan itself never loads Rails, so these declare names
+# Rails is loaded; sigfactory itself never loads Rails, so these declare names
 # only and every model class stays untyped.
 module Rails
   def self.root: () -> untyped
@@ -48,7 +48,7 @@ end
 
 # These modules are prepended to the hosts that provide the recorded
 # methods. Each super forwards the call to the original Rails method.
-module Railscan::Reflect
+module Sigfactory::Reflect
   interface _MissingHost
     def delegate_missing_to: (untyped, **untyped) -> untyped
   end

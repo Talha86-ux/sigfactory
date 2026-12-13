@@ -48,10 +48,10 @@ module CableAssertionReplay
     server = ActionCable.server
     server.config.logger = Logger.new(nil)
     server.config.cable = { "adapter" => "test" }
-    test = klass.new("railscan_cable_assertion_probe")
+    test = klass.new("sigfactory_cable_assertion_probe")
     test.before_setup
-    stream = "railscan-probe"
-    other = "railscan-other"
+    stream = "sigfactory-probe"
+    other = "sigfactory-other"
     rows = {}
     rows[:empty] = passed(test.assert_no_broadcasts(stream))
     server.broadcast(stream, { value: 1 })
@@ -95,7 +95,7 @@ module CableAssertionReplay
     plan = PortableCableAssertions.plan(File.binread(lock_file), cache)
     return plan if plan[:unresolved]
     id = plan.fetch(:sources).fetch(PortableCableAssertions::MINITEST).fetch(:gem)
-    Dir.mktmpdir("railscan-cable-") do |root|
+    Dir.mktmpdir("sigfactory-cable-") do |root|
       Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
       turbo_root = File.join(root, "turbo")
       if (turbo = plan[:turbo])

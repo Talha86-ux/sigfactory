@@ -1,0 +1,650 @@
+# Generated from lib/sigfactory/facts.rb with RBS::Inline
+
+module Sigfactory
+  # What Reflect read from a booted app, as typed values. JSON from
+  # .sigfactory/facts.json is parsed and checked here, once; everything after
+  # trusts these types and never loads Rails.
+  class Facts < Data
+    attr_reader rails(): String
+
+    attr_reader inputs(): Inputs
+
+    attr_reader route_helpers(): Array[String]
+
+    attr_reader namespaces(): Array[Facts::Namespace]
+
+    attr_reader models(): Array[Facts::Model]
+
+    attr_reader tableless(): Array[Facts::Tableless]
+
+    attr_reader unloaded(): Array[String]
+
+    attr_reader outside(): Array[Facts::Outside]?
+
+    attr_reader referenced(): Array[Facts::Reference]?
+
+    attr_reader patches(): Array[Facts::Patch]
+
+    attr_reader views(): Array[Facts::View]
+
+    attr_reader config_options(): Array[String]
+
+    attr_reader load_hooks(): Array[Facts::LoadHook]
+
+    attr_reader answers(): Array[Facts::Answer]
+
+    def self.new: (String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
+                | (rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
+
+    def self.members: () -> [ :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :patches, :views, :config_options, :load_hooks, :answers ]
+
+    def members: () -> [ :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :patches, :views, :config_options, :load_hooks, :answers ]
+  end
+
+  class Facts
+    # The facts format. A change that an older sigfactory cannot read raises it.
+    FORMAT: Integer
+
+    # The JSON is not facts this sigfactory can read.
+    class Invalid < StandardError
+    end
+
+    # The kinds Method#parameters gives a parameter.
+    PARAMETER_KINDS: Array[String]
+
+    VISIBILITIES: Array[String]
+
+    # One parameter as Method#parameters gives it; name is nil where Ruby
+    # gives none, as for an attribute writer's.
+    class Parameter < Data
+      attr_reader kind(): String
+
+      attr_reader name(): String?
+
+      def self.new: (String kind, String? name) -> instance
+                  | (kind: String, name: String?) -> instance
+
+      def self.members: () -> [ :kind, :name ]
+
+      def members: () -> [ :kind, :name ]
+    end
+
+    # A method the app's own files define, by its source location.
+    class Method < Data
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader visibility(): String
+
+      attr_reader parameters(): Array[Parameter]
+
+      def self.new: (String name, bool singleton, String visibility, Array[Parameter] parameters) -> instance
+                  | (name: String, singleton: bool, visibility: String, parameters: Array[Parameter]) -> instance
+
+      def self.members: () -> [ :name, :singleton, :visibility, :parameters ]
+
+      def members: () -> [ :name, :singleton, :visibility, :parameters ]
+    end
+
+    class Method
+      # The method as facts.json writes it, each parameter as
+      # Method#parameters gives it.
+      # : () -> Hash[Symbol, untyped]
+      def to_json_value: () -> Hash[Symbol, untyped]
+    end
+
+    # A Data or a Struct class: its fields are its members, in order.
+    # keyword_init is Struct's keyword_init?: true takes keywords only,
+    # false positions only, and nil either; a Data class always takes either.
+    class Record < Data
+      attr_reader kind(): String
+
+      attr_reader fields(): Array[String]
+
+      attr_reader keyword_init(): bool?
+
+      def self.new: (String kind, Array[String] fields, bool? keyword_init) -> instance
+                  | (kind: String, fields: Array[String], keyword_init: bool?) -> instance
+
+      def self.members: () -> [ :kind, :fields, :keyword_init ]
+
+      def members: () -> [ :kind, :fields, :keyword_init ]
+    end
+
+    # A class or module the app's own code defines. superclass is the
+    # nearest named one, nil for Object; includes and extends are the
+    # modules it mixes in directly, in the order Ruby mixed them in; a
+    # module's self_type is the nearest class that every class including it
+    # descends from, nil when that is Object or when something extends it.
+    # url_helpers is "paths" when it includes the app's _path and _url
+    # helpers, "urls" when it includes only the _url ones, as a mailer does,
+    # and "mounted" when it includes only the mounted helpers, such as
+    # main_app, as an engine's controller does.
+    # generated_methods are what Rails gives a class that is not a model and
+    # no library signature can know, and mailer_actions are a mailer's
+    # actions, which the class answers too.
+    class Namespace < Data
+      attr_reader name(): String
+
+      attr_reader kind(): String
+
+      attr_reader superclass(): String?
+
+      attr_reader includes(): Array[String]
+
+      attr_reader extends(): Array[String]
+
+      attr_reader self_type(): String?
+
+      attr_reader constants(): Array[String]
+
+      attr_reader defined_methods(): Array[Method]
+
+      attr_reader record(): Record?
+
+      attr_reader url_helpers(): String?
+
+      attr_reader generated_methods(): Array[Method]
+
+      attr_reader mailer_actions(): Array[Method]
+
+      attr_reader prepends(): Array[String]
+
+      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] prepends) -> instance
+                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], prepends: Array[String]) -> instance
+
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :prepends ]
+
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :prepends ]
+    end
+
+    class Namespace
+      # Whether the class or module includes or prepends the module named.
+      # @rbs name: String
+      # : (String) -> bool
+      def mixes_in?: (String) -> bool
+    end
+
+    # One column. reads is what a read returns and writes what an assignment
+    # or a query condition accepts, both as RBS; nil when untyped says why.
+    class Attribute < Data
+      attr_reader name(): String
+
+      attr_reader null(): bool
+
+      attr_reader reads(): String?
+
+      attr_reader writes(): String?
+
+      attr_reader type(): String
+
+      attr_reader untyped(): String?
+
+      def self.new: (String name, bool null, String? reads, String? writes, String type, String? untyped) -> instance
+                  | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
+
+      def self.members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+
+      def members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+    end
+
+    # model is nil when sigfactory cannot name the model it holds; the model's
+    # untyped list says why. ids is the ids reader of a collection.
+    # extensions are the modules its proxy extends, by name. defaulted says
+    # a belongs_to takes a lambda as its default, which Rails runs on the record.
+    class Association < Data
+      attr_reader name(): String
+
+      attr_reader macro(): String
+
+      attr_reader model(): String?
+
+      attr_reader foreign_key(): String | Array[String]
+
+      attr_reader optional(): bool
+
+      attr_reader scoped(): bool
+
+      attr_reader defaulted(): bool
+
+      attr_reader collection(): bool
+
+      attr_reader ids(): String?
+
+      attr_reader extensions(): Array[String]
+
+      def self.new: (String name, String macro, String? model, String | Array[String] foreign_key, bool optional, bool scoped, bool defaulted, bool collection, String? ids, Array[String] extensions) -> instance
+                  | (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, collection: bool, ids: String?, extensions: Array[String]) -> instance
+
+      def self.members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :collection, :ids, :extensions ]
+
+      def members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :collection, :ids, :extensions ]
+    end
+
+    # plural is the class method that returns the mapping.
+    class Enum < Data
+      attr_reader attribute(): String
+
+      attr_reader plural(): String
+
+      attr_reader values(): Array[String]
+
+      attr_reader prefix(): String?
+
+      attr_reader suffix(): String?
+
+      attr_reader scopes(): bool
+
+      attr_reader instance_methods(): bool
+
+      def self.new: (String attribute, String plural, Array[String] values, String? prefix, String? suffix, bool scopes, bool instance_methods) -> instance
+                  | (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool) -> instance
+
+      def self.members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods ]
+
+      def members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods ]
+    end
+
+    # A model class of the app's whose table does not exist in the database
+    # Reflect read, so it has no columns to read.
+    class Tableless < Data
+      attr_reader name(): String
+
+      attr_reader table(): String
+
+      def self.new: (String name, String table) -> instance
+                  | (name: String, table: String) -> instance
+
+      def self.members: () -> [ :name, :table ]
+
+      def members: () -> [ :name, :table ]
+    end
+
+    # The public methods of the module a scope's block makes, which extends
+    # the relation the scope returns.
+    class ScopeExtension < Data
+      attr_reader scope(): String
+
+      attr_reader defined_methods(): Array[Method]
+
+      def self.new: (String scope, Array[Method] defined_methods) -> instance
+                  | (scope: String, defined_methods: Array[Method]) -> instance
+
+      def self.members: () -> [ :scope, :defined_methods ]
+
+      def members: () -> [ :scope, :defined_methods ]
+    end
+
+    # What the booted app answers about one class or module that the app's
+    # own signature files name, as sigfactory asked. kind is "class" or
+    # "module"; "missing" when the loaded app defines no class or module
+    # of the name; and "unloadable" when loading it raised, so the app
+    # cannot say. superclass is the nearest named one. ancestors and
+    # singleton_ancestors are the names of the named ones, of the class or
+    # module and of its singleton class, nil when sigfactory did not ask for
+    # them: it asks only when a signature mixes a module in. method_missing and
+    # singleton_method_missing say whether it or an ancestor below Object
+    # defines method_missing, on that side. descendants says whether a
+    # class or module descends from it or includes it. Each method asked
+    # about is the method; "below" when it has none of the name but a
+    # class or module that descends from it or includes it does; or nil.
+    # Each constant asked about is whether it or an ancestor below Object
+    # defines it. The names asked about are the keys, so the answers keep
+    # the request they answer.
+    class Answer < Data
+      attr_reader name(): String
+
+      attr_reader kind(): String
+
+      attr_reader superclass(): String?
+
+      attr_reader ancestors(): Array[String]?
+
+      attr_reader singleton_ancestors(): Array[String]?
+
+      attr_reader method_missing(): bool
+
+      attr_reader singleton_method_missing(): bool
+
+      attr_reader descendants(): bool
+
+      attr_reader instance_methods(): Hash[String, Method | "below" | nil]
+
+      attr_reader singleton_methods(): Hash[String, Method | "below" | nil]
+
+      attr_reader constants(): Hash[String, bool]
+
+      def self.new: (String name, String kind, String? superclass, Array[String]? ancestors, Array[String]? singleton_ancestors, bool method_missing, bool singleton_method_missing, bool descendants, Hash[String, Method | "below" | nil] instance_methods, Hash[String, Method | "below" | nil] singleton_methods, Hash[String, bool] constants) -> instance
+                  | (name: String, kind: String, superclass: String?, ancestors: Array[String]?, singleton_ancestors: Array[String]?, method_missing: bool, singleton_method_missing: bool, descendants: bool, instance_methods: Hash[String, Method | "below" | nil], singleton_methods: Hash[String, Method | "below" | nil], constants: Hash[String, bool]) -> instance
+
+      def self.members: () -> [ :name, :kind, :superclass, :ancestors, :singleton_ancestors, :method_missing, :singleton_method_missing, :descendants, :instance_methods, :singleton_methods, :constants ]
+
+      def members: () -> [ :name, :kind, :superclass, :ancestors, :singleton_ancestors, :method_missing, :singleton_method_missing, :descendants, :instance_methods, :singleton_methods, :constants ]
+    end
+
+    class Answer
+      # The answer as facts.json writes it.
+      # : () -> Hash[Symbol, untyped]
+      def to_json_value: () -> Hash[Symbol, untyped]
+
+      # @rbs replies: Hash[String, Method | "below" | nil]
+      # : (Hash[String, Method | "below" | nil]) -> Hash[String, untyped]
+      def self.replies_value: (Hash[String, Method | "below" | nil]) -> Hash[String, untyped]
+    end
+
+    # A constant the app's checked code names that nothing sigfactory read
+    # defines, as written, with the names of the classes and modules
+    # lexically around it, innermost first. sigfactory asked the booted app
+    # what each means, and the outside ones it means are described.
+    class Reference < Data
+      attr_reader path(): String
+
+      attr_reader nesting(): Array[String]
+
+      def self.new: (String path, Array[String] nesting) -> instance
+                  | (path: String, nesting: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :nesting ]
+
+      def members: () -> [ :path, :nesting ]
+    end
+
+    # A class or module outside the app's own code that one of the app's
+    # mixes in, descends from, takes as its self type, or names, or that
+    # holds one of those, which the signatures the app read when sigfactory asked did
+    # not declare: its shape as Ruby reports it, every method it defines
+    # itself, wherever the file. library names the gem that defines it, or
+    # for a file of Ruby's own library the path under it with "-" for "/",
+    # as RBS names its standard libraries; nil when it is neither.
+    class Outside < Data
+      attr_reader library(): String?
+
+      attr_reader namespace(): Namespace
+
+      def self.new: (String? library, Namespace namespace) -> instance
+                  | (library: String?, namespace: Namespace) -> instance
+
+      def self.members: () -> [ :library, :namespace ]
+
+      def members: () -> [ :library, :namespace ]
+    end
+
+    # A name ActiveSupport.on_load takes, with the one class or module it
+    # ran its blocks on, which is their self.
+    class LoadHook < Data
+      attr_reader name(): String
+
+      attr_reader base(): String
+
+      def self.new: (String name, String base) -> instance
+                  | (name: String, base: String) -> instance
+
+      def self.members: () -> [ :name, :base ]
+
+      def members: () -> [ :name, :base ]
+    end
+
+    # A class of a library the app stands on, with the modules a gem mixes
+    # into it, by name, that no signature declares: the ones it includes,
+    # extends, and prepends; the gem or standard library that defines it, as
+    # Outside names one; the methods the app's own files define on it;
+    # the public methods the library defines on the class itself; and where
+    # a signature may declare those: its ancestors for an instance method,
+    # and for a class method the classes above it and the modules it
+    # extends.
+    class Patch < Data
+      attr_reader name(): String
+
+      attr_reader library(): String?
+
+      attr_reader includes(): Array[String]
+
+      attr_reader extends(): Array[String]
+
+      attr_reader prepends(): Array[String]
+
+      attr_reader defined_methods(): Array[Method]
+
+      attr_reader library_methods(): Array[Method]
+
+      attr_reader ancestors(): Array[String]
+
+      attr_reader superclasses(): Array[String]
+
+      attr_reader extended(): Array[String]
+
+      def self.new: (String name, String? library, Array[String] includes, Array[String] extends, Array[String] prepends, Array[Method] defined_methods, Array[Method] library_methods, Array[String] ancestors, Array[String] superclasses, Array[String] extended) -> instance
+                  | (name: String, library: String?, includes: Array[String], extends: Array[String], prepends: Array[String], defined_methods: Array[Method], library_methods: Array[Method], ancestors: Array[String], superclasses: Array[String], extended: Array[String]) -> instance
+
+      def self.members: () -> [ :name, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ancestors, :superclasses, :extended ]
+
+      def members: () -> [ :name, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ancestors, :superclasses, :extended ]
+    end
+
+    # What the views of a controller or a mailer answer besides ActionView::Base:
+    # the app's helper modules they mix in, by name, and the methods
+    # helper_method hands them from the controller.
+    class View < Data
+      attr_reader helpers(): Array[String]
+
+      attr_reader helper_methods(): Array[Method]
+
+      def self.new: (Array[String] helpers, Array[Method] helper_methods) -> instance
+                  | (helpers: Array[String], helper_methods: Array[Method]) -> instance
+
+      def self.members: () -> [ :helpers, :helper_methods ]
+
+      def members: () -> [ :helpers, :helper_methods ]
+    end
+
+    # Something sigfactory leaves untyped, why, and what the app can do about it.
+    class Untyped < Data
+      attr_reader subject(): String
+
+      attr_reader reason(): String
+
+      attr_reader fix(): String?
+
+      def self.new: (String subject, String reason, String? fix) -> instance
+                  | (subject: String, reason: String, fix: String?) -> instance
+
+      def self.members: () -> [ :subject, :reason, :fix ]
+
+      def members: () -> [ :subject, :reason, :fix ]
+    end
+
+    # One model. accessors are methods it answers with no declared type, such
+    # as the keys of a store; untyped says why each is so. attributes are
+    # the columns; virtual_attributes are the attributes with no column,
+    # which a record reads and assigns but a query cannot name. relation_methods
+    # and proxy_methods are the class methods the app's own files define
+    # that its relation and its association proxy answer by calling them.
+    # generated_methods are the instance methods Rails generates for it, such
+    # as has_secure_password's, by their shape.
+    class Model < Data
+      attr_reader name(): String
+
+      attr_reader superclass(): String
+
+      attr_reader table(): String
+
+      attr_reader primary_key(): String | Array[String] | nil
+
+      attr_reader path(): String
+
+      attr_reader attributes(): Array[Attribute]
+
+      attr_reader virtual_attributes(): Array[Attribute]
+
+      attr_reader aliases(): Hash[String, String]
+
+      attr_reader associations(): Array[Association]
+
+      attr_reader enums(): Array[Enum]
+
+      attr_reader scopes(): Array[String]
+
+      attr_reader scope_extensions(): Array[ScopeExtension]
+
+      attr_reader relation_methods(): Array[Method]
+
+      attr_reader proxy_methods(): Array[Method]
+
+      attr_reader generated_methods(): Array[Method]
+
+      attr_reader accessors(): Array[String]
+
+      attr_reader untyped(): Array[Untyped]
+
+      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Array[Method] generated_methods, Array[String] accessors, Array[Untyped] untyped) -> instance
+                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], generated_methods: Array[Method], accessors: Array[String], untyped: Array[Untyped]) -> instance
+
+      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :generated_methods, :accessors, :untyped ]
+
+      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :generated_methods, :accessors, :untyped ]
+    end
+
+    class Model
+      # : () -> Attribute?
+      def key_attribute: () -> Attribute?
+    end
+
+    # @rbs text: String
+    # : (String) -> Facts
+    def self.parse: (String) -> Facts
+
+    # @rbs path: String
+    # : (String) -> Facts
+    def self.load: (String) -> Facts
+
+    # @rbs namespace: Namespace
+    # : (Namespace) -> Hash[Symbol, untyped]
+    def self.namespace_value: (Namespace) -> Hash[Symbol, untyped]
+
+    # : () -> Hash[Symbol, untyped]
+    def to_h: () -> Hash[Symbol, untyped]
+
+    # : () -> String
+    def to_json: () -> String
+
+    # : (String) -> Model?
+    def model: (String) -> Model?
+
+    # : (String) -> Namespace?
+    def namespace: (String) -> Namespace?
+
+    # The attribute type classes Reflect did not know, which
+    # config/sigfactory.rb can declare. Reflect says so, in these words, in
+    # the reason an attribute is untyped.
+    # : () -> Array[String]
+    def unknown_attribute_types: () -> Array[String]
+
+    # Reads one JSON value against the shape, and names the place that does
+    # not fit, such as facts.models[2].attributes[0].reads.
+    class Reader
+      # @rbs value: untyped
+      # @rbs at: String
+      def initialize: (untyped value, String at) -> void
+
+      # : () -> Facts
+      def facts: () -> Facts
+
+      # : () -> Answer
+      def answer: () -> Answer
+
+      # Each method asked about, by name: the method, "below", or nil.
+      # @rbs key: String
+      # : (String) -> Hash[String, Method | "below" | nil]
+      def replies: (String) -> Hash[String, Method | "below" | nil]
+
+      # : () -> Namespace
+      def namespace: () -> Namespace
+
+      # : () -> Method
+      def defined_method: () -> Method
+
+      # A parameter is written as Method#parameters gives it: [kind] or
+      # [kind, name].
+      # : () -> Parameter
+      def parameter: () -> Parameter
+
+      # : () -> Record
+      def record: () -> Record
+
+      # A string that must be one of the given values.
+      # @rbs key: String
+      # @rbs values: Array[String]
+      # : (String, Array[String]) -> String
+      def one_of: (String, Array[String]) -> String
+
+      # : () -> Model
+      def model: () -> Model
+
+      # : () -> Attribute
+      def attribute: () -> Attribute
+
+      # : () -> Association
+      def association: () -> Association
+
+      # : () -> Enum
+      def enum: () -> Enum
+
+      attr_reader at: String
+
+      # @rbs key: String
+      # : (String) -> Reader
+      def []: (String) -> Reader
+
+      # : (String, singleton(String)) -> String
+      # : (String, singleton(Integer)) -> Integer
+      # : (String, singleton(Hash)) -> Hash[untyped, untyped]
+      # : (String, singleton(Array)) -> Array[untyped]
+      # : (String, Class) -> untyped
+      def fetch: (String, singleton(String)) -> String
+               | (String, singleton(Integer)) -> Integer
+               | (String, singleton(Hash)) -> Hash[untyped, untyped]
+               | (String, singleton(Array)) -> Array[untyped]
+               | (String, Class) -> untyped
+
+      # A key that may be absent or null.
+      # : (String, singleton(String)) -> String?
+      # : (String, singleton(Integer)) -> Integer?
+      # : (String, singleton(Hash)) -> Hash[untyped, untyped]?
+      # : (String, singleton(Array)) -> Array[untyped]?
+      # : (String, Class) -> untyped
+      def optional: (String, singleton(String)) -> String?
+                  | (String, singleton(Integer)) -> Integer?
+                  | (String, singleton(Hash)) -> Hash[untyped, untyped]?
+                  | (String, singleton(Array)) -> Array[untyped]?
+                  | (String, Class) -> untyped
+
+      # @rbs key: String
+      # : (String) -> bool
+      def boolean: (String) -> bool
+
+      # An RBS type, checked by RBS's own parser so a bad declaration in
+      # config/sigfactory.rb is named here and not as a broken signature later.
+      # @rbs key: String
+      # : (String) -> String?
+      def rbs: (String) -> String?
+
+      # @rbs [T] key: String
+      # @rbs &block: (Reader) -> T
+      # : [T] (String) { (Reader) -> T } -> Array[T]
+      def each: [T] (String) { (Reader) -> T } -> Array[T]
+
+      # : () -> (String | Array[String] | nil)
+      def key: () -> (String | Array[String] | nil)
+
+      # : () -> (String | Array[String])
+      def string_or_strings: () -> (String | Array[String])
+
+      attr_reader value: untyped
+
+      # @rbs klass: Class
+      # : (Class) -> untyped
+      def as: (Class) -> untyped
+    end
+  end
+end

@@ -1,6 +1,6 @@
 import Std
 
-namespace Railscan.Capybara
+namespace Sigfactory.Capybara
 
 inductive Kind where
   | session | element | optionalElement | bool | result | string | untyped
@@ -51,4 +51,4 @@ theorem content_is_bool : result "has_content?" = .bool := by decide
 theorem all_is_result : result "all" = .result := by decide
 theorem within_stays_untyped : result "within" = .untyped := by decide
 
-end Railscan.Capybara
+end Sigfactory.Capybara

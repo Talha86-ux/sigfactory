@@ -8,7 +8,7 @@ require "rbs"
 
 module ControllerTestCertificates
   def self.render(text, report)
-    lines = ["import ControllerTest", "open Railscan.ControllerTest"]
+    lines = ["import ControllerTest", "open Sigfactory.ControllerTest"]
     return lines unless report["sources"]
     process = report.fetch("process")
     members = RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Class).

@@ -4,7 +4,7 @@
 # column: a Time without time zone awareness, a TimeWithZone with it, nil when
 # nothing is stored, and a Float for Postgres' infinity and -infinity, which
 # the Postgres type casts before Active Record's own codec sees them. It runs
-# in the target's bundle against the database RAILSCAN_POSTGRES_URL names, in
+# in the target's bundle against the database SIGFACTORY_POSTGRES_URL names, in
 # a table of its own that it drops, and checks each loaded source against the
 # plan's archive digests.
 
@@ -16,7 +16,7 @@ if plan["unresolved"]
   puts JSON.pretty_generate(plan)
   exit
 end
-url = ENV["RAILSCAN_POSTGRES_URL"]
+url = ENV["SIGFACTORY_POSTGRES_URL"]
 unless url
   puts JSON.pretty_generate(unresolved: "no Postgres database for the datetime replay")
   exit
@@ -41,7 +41,7 @@ end
 
 ActiveRecord::Base.establish_connection(url)
 ActiveRecord::Base.logger = nil
-table = "railscan_replay_datetimes"
+table = "sigfactory_replay_datetimes"
 connection = ActiveRecord::Base.connection
 connection.create_table(table, force: true) do |t|
   t.datetime :observed_at
@@ -50,8 +50,8 @@ end
 begin
   plain = Class.new(ActiveRecord::Base) { self.table_name = table }
   zoned = Class.new(ActiveRecord::Base) { self.table_name = table }
-  Object.const_set(:RailscanReplayPlainDate, plain)
-  Object.const_set(:RailscanReplayZonedDate, zoned)
+  Object.const_set(:SigfactoryReplayPlainDate, plain)
+  Object.const_set(:SigfactoryReplayZonedDate, zoned)
   plain.time_zone_aware_attributes = false
   zoned.time_zone_aware_attributes = true
   zoned.time_zone_aware_types = [:datetime]

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# An invented shop: just enough of a Rails app for railscan to reflect.
+# An invented shop: just enough of a Rails app for sigfactory to reflect.
 require_relative "boot"
 require "rails"
 require "active_model/railtie"

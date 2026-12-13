@@ -1,7 +1,7 @@
 name: Metrics
 
 # Once a day, measures how far the Lean models reach and how much of each
-# target application railscan can type, appends one line per target to
+# target application sigfactory can type, appends one line per target to
 # history.jsonl on the metrics branch, and publishes the chart and the
 # badges to Pages. The numbers live on that branch and on Pages, never in a
 # commit to main, so no change to main has to update them.
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /home/runner/codetriage-bundle
-          key: codetriage-bundle-${{ hashFiles('verification/targets/codetriage/Gemfile.lock', 'railscan.gemspec') }}
+          key: codetriage-bundle-${{ hashFiles('verification/targets/codetriage/Gemfile.lock', 'sigfactory.gemspec') }}
           restore-keys: codetriage-bundle-
       # Without signatures Steep reads nothing, so a failed init is no
       # count: the line keeps types null rather than a wrong number.
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /home/runner/writebook-bundle
-          key: writebook-bundle-${{ hashFiles('verification/targets/writebook/Gemfile.lock', 'railscan.gemspec') }}
+          key: writebook-bundle-${{ hashFiles('verification/targets/writebook/Gemfile.lock', 'sigfactory.gemspec') }}
           restore-keys: writebook-bundle-
       - name: Count Writebook's typed and untyped calls
         id: writebook

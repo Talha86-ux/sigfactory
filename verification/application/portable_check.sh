@@ -85,6 +85,11 @@ bundle exec ruby -e \
   target_bundle
   bundle exec ruby "$root"/verification/testing/capybara_replay.rb "$output/capybara_plan.json"
 ) > "$output/capybara_observations.json"
+bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
+(
+  target_bundle
+  bundle exec ruby "$root"/verification/dependencies/gem_constant_replay.rb "$output/gem_constant_plan.json"
+) > "$output/gem_constant_observations.json"
 (
   target_bundle
   bundle exec ruby "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app"
@@ -151,6 +156,14 @@ if [[ -f "$output/DurationChecks.lean" ]]; then
     trap 'rm -f "$duration_build/Duration.olean"; rmdir "$duration_build"' EXIT
     lean -o "$duration_build/Duration.olean" verification/lean/Duration.lean
     LEAN_PATH="$duration_build" lean "$output/DurationChecks.lean"
+  )
+fi
+if [[ -f "$output/GemConstantChecks.lean" ]]; then
+  gem_constant_build=$(mktemp -d)
+  (
+    trap 'rm -f "$gem_constant_build/GemConstant.olean"; rmdir "$gem_constant_build"' EXIT
+    lean -o "$gem_constant_build/GemConstant.olean" verification/lean/GemConstant.lean
+    LEAN_PATH="$gem_constant_build" lean "$output/GemConstantChecks.lean"
   )
 fi
 if [[ -f "$output/CoreExtChecks.lean" ]]; then

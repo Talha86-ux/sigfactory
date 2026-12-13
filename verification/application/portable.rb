@@ -44,6 +44,7 @@ require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_application"
 require_relative "../values/portable_duration"
 require_relative "../values/portable_core_ext"
+require_relative "../dependencies/portable_gem_constants"
 require_relative "../testing/portable_assertion_calls"
 require_relative "../queries/portable_transaction"
 require_relative "../testing/portable_cable_assertions"
@@ -248,6 +249,11 @@ module Portable
     application, report[:capybara] = PortableCapybara.render(application, files, output, File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:capybara].delete(:certificate))
       File.write("#{output}/CapybaraChecks.lean", certificate)
+    end
+    application, report[:gem_constants] = PortableGemConstants.render(application, "#{output}/gem_constant_observations.json",
+      root, File.binread("#{root}/Gemfile.lock"))
+    if (certificate = report[:gem_constants].delete(:certificate))
+      File.write("#{output}/GemConstantChecks.lean", certificate)
     end
     RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)

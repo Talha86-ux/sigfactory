@@ -1,0 +1,4 @@
+feature: Gem constants
+calls: [use_cassette]
+lean: [GemConstant]
+checked_on: [codetriage]

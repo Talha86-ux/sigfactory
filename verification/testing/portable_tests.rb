@@ -12,6 +12,30 @@ module PortableTests
                           lib/active_support/testing/declarative.rb lib/active_support/testing/setup_and_teardown.rb],
     "actionpack" => %w[lib/action_dispatch/testing/integration.rb]
   }.freeze
+  # Rails test cases that add helpers on top of ActiveSupport::TestCase.
+  # A test class on one of them gets the same assertions and test blocks;
+  # the helpers each adds stay out until a contract covers them.
+  BASES = {
+    "ActionController::TestCase" => ["actionpack", "lib/action_controller/test_case.rb"],
+    "ActiveJob::TestCase" => ["activejob", "lib/active_job/test_case.rb"],
+    "ActionMailer::TestCase" => ["actionmailer", "lib/action_mailer/test_case.rb"],
+    "ActionView::TestCase" => ["actionview", "lib/action_view/test_case.rb"]
+  }.freeze
+
+  # The base test cases the app's test classes use, each checked in its
+  # locked archive to descend from ActiveSupport::TestCase.
+  def self.bases(names, lock, cache)
+    packages = Inventory.packages(lock, cache)
+    BASES.slice(*names).to_h do |name, (gem_name, file)|
+      gem = packages.find { _1[:name] == gem_name }
+      raise "Missing verified archive for #{gem_name}" unless gem && gem[:sha256]
+      source = nil
+      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) { |path, entry| source = entry.read if path == file }
+      module_name = name.split("::").first
+      raise "Changed #{name}" unless source&.include?("module #{module_name}") && source.include?("  class TestCase < ActiveSupport::TestCase")
+      [name, { gem: gem.fetch(:id), path: file, sha256: Digest::SHA256.hexdigest(source) }]
+    end
+  end
 
   def self.sources(lock, cache)
     packages = Inventory.packages(lock, cache)
@@ -83,13 +107,15 @@ module PortableTests
     raise unless sources.fetch("lib/action_dispatch/testing/integration.rb").include?("class IntegrationTest < ActiveSupport::TestCase")
     raise unless sources.fetch("lib/active_support/testing/declarative.rb").include?("define_method(test_name, &block)")
     raise unless sources.fetch("lib/active_support/testing/setup_and_teardown.rb").include?("set_callback(:setup, :before, *args, &block)")
+    parents = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest] + BASES.keys
     classes = PortableSchema.model_nodes(files).filter_map do |name, defs|
       next unless defs.one?
       path, node = defs.first
       parent = node.superclass&.slice
-      next unless %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].include?(parent)
+      next unless parents.include?(parent)
       { name:, parent:, path:, line: node.location.start_line }
     end
+    bases = bases(classes.map { _1[:parent] }.uniq, lock, cache)
     text = <<~RBS
       module ::Minitest
       end
@@ -113,8 +139,9 @@ module PortableTests
       class ::ActionDispatch::IntegrationTest < ::ActiveSupport::TestCase
       end
     RBS
+    bases.each_key { text << "module ::#{_1.split('::').first}\nend\nclass ::#{_1} < ::ActiveSupport::TestCase\nend\n" }
     classes.each { text << "class ::#{_1[:name]} < ::#{_1[:parent]}\nend\n" }
-    evidence = { files: sources.transform_values { Digest::SHA256.hexdigest(_1) }, minitest: mt, rails:, classes:,
+    evidence = { files: sources.transform_values { Digest::SHA256.hexdigest(_1) }, minitest: mt, rails:, classes:, bases:,
                  assumptions: ["Standard Rails testing mixins and callbacks", "Spec guard permits test registration",
                                "No assertion overrides or nonlocal exits", "Only normal return values"] }
     [text, evidence]

@@ -100,6 +100,11 @@ normal return. [Certificates](portable_certificates.rb) compare these
 results with the emitted assertion types. Guard selection, test loading,
 method lookup and syntax extraction remain assumptions. The test adapter
 requires minitest, activesupport and actionpack.
+Direct subclasses of `ActionController::TestCase`, `ActiveJob::TestCase`,
+`ActionMailer::TestCase` and `ActionView::TestCase` count too, once the
+locked archive shows that base descending from `ActiveSupport::TestCase`.
+They get its assertions and test blocks, and none of the helpers each base
+adds.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

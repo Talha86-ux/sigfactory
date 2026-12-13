@@ -247,7 +247,18 @@ negating, ordering and limiting retain the model.
 The query interface retains the model through filtering and exposes
 `exists?` and `destroy_all`. Constructor signatures cover a single
 record and an array of attributes, including ordinary has-many
-collections. Recognized association declarations keep their literal
+collections. The record also takes, untyped, every other writer the model's own
+class body makes (columns of another type, `has_one` and `has_many`
+writers with their `_ids`, `has_secure_password`, `attr_accessor`, and
+`def x=`), because Active Record hands each key to its writer.
+`Model.new` takes the same record, or a `ActionController::Parameters`,
+and yields the record, but only where that list is all the writers:
+no included module, no macro outside the known list, a direct
+`ApplicationRecord` child, and a base that only marks itself abstract.
+The replay checks that `new` returns the class, yields the record,
+builds the STI subclass, and refuses an unknown key and unpermitted
+parameters; [ModelQuery.lean](../lean/ModelQuery.lean) proves `new`
+builds one record where `create!` does and refuses an array. Recognized association declarations keep their literal
 name and options. Simple scope lambdas use the target model's query
 interface as their receiver.
 

@@ -5,6 +5,7 @@ require_relative "../models/portable_enum"
 require_relative "../models/portable_money"
 require_relative "../models/portable_attribute_aliases"
 require_relative "../models/portable_nested_attributes"
+require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
 require_relative "../models/portable_validations"
 require_relative "portable_record_factories"
@@ -47,6 +48,18 @@ module PortableModelQueries
   }, "activesupport" => {
     "lib/active_support/time_with_zone.rb" => ["def acts_like_time?"]
   } }.freeze
+  # Model.new hands its hash to Active Model's assignment, the same writes
+  # create! makes, and yields the record before the initialize callbacks.
+  CONSTRUCTION_MARKERS = { "activerecord" => {
+    "lib/active_record/inheritance.rb" => ["def new(attributes = nil, &block)", "subclass.new(attributes, &block)"],
+    "lib/active_record/core.rb" => ["def initialize(attributes = nil)", "yield self if block_given?", "_run_initialize_callbacks"]
+  }, "activemodel" => {
+    "lib/active_model/api.rb" => ["def initialize(attributes = {})", "assign_attributes(attributes) if attributes"],
+    "lib/active_model/attribute_assignment.rb" => ["def assign_attributes(new_attributes)", "unless new_attributes.respond_to?(:each_pair)"],
+    "lib/active_model/forbidden_attributes_protection.rb" => ["if attributes.respond_to?(:permitted?)",
+      "raise ActiveModel::ForbiddenAttributesError if !attributes.permitted?"]
+  } }.freeze
+  CONSTRUCTION_OBSERVATIONS = %i[record block subclass unknown_rejected unpermitted_rejected permitted].freeze
   CONCERN_MARKERS = {
     "activemodel" => { "lib/active_model/naming.rb" => [
       "def human(options = {})",
@@ -150,14 +163,15 @@ module PortableModelQueries
     ordered_sources = PortableParameters.sources(lock, cache, files: PortableOrderedFinders::MARKERS)
     temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
     validation_sources = PortableParameters.sources(lock, cache, files: PortableValidations::MARKERS)
-    [primary_sources, iteration_sources, ordered_sources, temporal_sources, validation_sources].compact.each do |extra|
+    construction_sources = PortableParameters.sources(lock, cache, files: CONSTRUCTION_MARKERS)
+    [primary_sources, iteration_sources, ordered_sources, temporal_sources, validation_sources, construction_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
       end
     end
     { lock: Digest::SHA256.hexdigest(lock), sources:, primary_abstract_class: !!primary_sources,
       relation_iteration: !!iteration_sources, ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
-      validation: !!validation_sources }
+      validation: !!validation_sources, construction: !!construction_sources }
   end
 
   def self.attributes(model)
@@ -242,7 +256,31 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     expected = [[6, "Ruby::ArgumentTypeMismatch"], [7, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 4, rejected: expected.size }
+    built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" }
+    return { accepted: 4, rejected: expected.size } unless built
+    owner = "::#{built.fetch(:name)}"
+    ruby = <<~RUBY
+      class RailscanModelConstructionProbe
+        def built = #{owner}.new(id: 1) { |record| record }
+        def empty = #{owner}.new
+        def bad_field = #{owner}.new(unknown_railscan_field: 1)
+        def bad_batch = #{owner}.new([{ id: 1 }])
+        def bad_return = #{owner}.new(id: 1)
+      end
+    RUBY
+    rbs = <<~RBS
+      class RailscanModelConstructionProbe
+        def built: () -> #{owner}
+        def empty: () -> #{owner}
+        def bad_field: () -> #{owner}
+        def bad_batch: () -> #{owner}
+        def bad_return: () -> ::String
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
+    raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
+    { accepted: 6, rejected: expected.size + built_expected.size }
   end
 
   def self.probe_enum(signature, report)
@@ -289,7 +327,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources primary_abstract_class relation_iteration ordered_finders datetime validation]
+    flags = %w[lock sources primary_abstract_class relation_iteration ordered_finders datetime validation construction]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -334,12 +372,18 @@ module PortableModelQueries
       { "relation" => true, "collection" => true, "empty" => true, "extra_argument_rejected" => true }
     ordered_finders = observation["ordered_finders"] && observation["ordered_finder_observation"] ==
       PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
+    construction = observation["construction"] &&
+      observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
+    parameters = !!report.dig(:parameters, :sources)
+    quiet_base = PortableModelWriters.quiet_base?(files)
     validates = observation["validation"] && observation["validation_observation"] == PortableValidations::OBSERVATIONS.to_h { [_1, true] }
     regexps = validates ? RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Constant)
       .select { _1.type.to_s == "::Regexp" }.map { _1.name.to_s } : []
     models.each do |name, model|
       klass = groups.fetch(name).first.last
-      overridden = (klass.body&.body || []).grep(Prism::DefNode).select(&:receiver).map(&:name)
+      defs = (klass.body&.body || []).grep(Prism::DefNode)
+      overridden = defs.select(&:receiver).map(&:name)
+      class_construct = construction && !overridden.include?(:new) && defs.none? { !_1.receiver && _1.name == :initialize }
       enumerations = enums.fetch(name)
       fields = attributes.fetch(name).merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:write)] })
       next if fields.empty?
@@ -356,6 +400,9 @@ module PortableModelQueries
       nested_attributes = PortableNestedAttributes.scan(model, klass, models, contracts.fetch(name), observation)
       nested_attributes.reject! { fields.key?(_1.fetch(:field)) }
       nested_attributes.each { fields[_1.fetch(:field)] = _1.fetch(:input) }
+      writers, complete = PortableModelWriters.scan(klass, model, fields, quiet_base)
+      fields.merge!(writers)
+      class_construct &&= complete
       target = "::#{name}"
       fields_type = fields.map { |key, type| "?#{key}: #{type}" }.join(", ")
       query_fields = query_types.map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
@@ -408,6 +455,11 @@ module PortableModelQueries
       class_members << pluck.sub("def pluck", "def self.pluck") unless overridden.include?(:pluck)
       class_members << query.sub("def where", "def self.where") unless overridden.include?(:where)
       class_members << create.sub("def create!", "def self.create!") unless overridden.include?(:create!)
+      if class_construct
+        block = "?{ (#{target}) -> void }"
+        class_members << "  def initialize: (?#{target}::create_attributes) #{block} -> void\n"
+        class_members << "                | (::ActionController::Parameters) #{block} -> void\n" if parameters
+      end
       columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
       order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target)
       last = ordered_finders ? PortableOrderedFinders.last(target) : ""
@@ -444,11 +496,11 @@ module PortableModelQueries
       rbs << "end\n"
       emitted << { name:, fields:, query_types:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
-        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), order_columns: columns, class_order:, class_last:,
+        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
         sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
     end
-    [rbs, { observation:, models: emitted, primary_abstract_class:, iteration:, ordered_finders:, temporal: report[:temporal],
+    [rbs, { observation:, models: emitted, construction:, primary_abstract_class:, iteration:, ordered_finders:, temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
   end

@@ -32,6 +32,18 @@ theorem expected_batch_models (model : String) (size : Nat) :
 theorem create_retains_record_type_on_rollback (model : String) :
     constructed model .one = .record model := rfl
 
+/-- `Model.new` assigns the hash `create!` takes, one record at a time:
+an array is not a hash, and Active Model's assignment raises on it. -/
+def build (model : String) : Arguments → Option Result
+  | .one => some (.record model)
+  | .many _ => none
+
+theorem build_matches_single_create (model : String) :
+    build model .one = some (constructed model .one) := rfl
+
+theorem build_refuses_batches (model : String) (size : Nat) :
+    build model (.many size) = none := rfl
+
 structure StoredRecord where
   model : String
   persisted : Bool

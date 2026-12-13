@@ -27,6 +27,14 @@ module ModelQueryCertificates
     raise "Changed create! contract" unless methods == expected
   end
 
+  def self.verify_construct(members, name, parameters)
+    methods = definition(members, :initialize, :instance).map(&:to_s)
+    block = "?{ (::#{name}) -> void }"
+    expected = ["(?::#{name}::create_attributes) #{block} -> void"]
+    expected << "(::ActionController::Parameters) #{block} -> void" if parameters
+    raise "Changed new contract" unless methods == expected
+  end
+
   def self.verify_where(members, name, kind)
     methods = definition(members, :where, kind).map(&:to_s)
     expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain"]
@@ -188,6 +196,11 @@ module ModelQueryCertificates
         observations << 'theorem observed_postgres_negative_infinity (zoned : Bool) : decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := postgres_negative_infinity_is_float zoned'
       end
     end
+    if report.fetch("models").any? { _1["class_construct"] }
+      expected = %w[record block subclass unknown_rejected unpermitted_rejected permitted].to_h { [_1, true] }
+      raise "Changed construction replay" unless source.fetch("construction") && source.fetch("construction_observation") == expected
+      observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
+    end
     if report.fetch("models").any? { _1.fetch("validations", []).any? }
       expected = PortableValidations::OBSERVATIONS.to_h { [_1, true] }
       raise "Changed built-in validation replay" unless source.fetch("validation") && source.fetch("validation_observation") == expected
@@ -241,6 +254,7 @@ module ModelQueryCertificates
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
       verify_where(model, name, :singleton) if row.fetch("class_where")
       verify_create(model, name, :singleton) if row.fetch("class_create")
+      verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
       verify_where(relation, name, :instance)
       pluck = row.fetch("pluck_types")
       verify_pluck(relation, pluck, :instance)
@@ -273,7 +287,8 @@ module ModelQueryCertificates
       raise "Changed query destruction result" unless returned == ["::Array[::#{name}]"]
       enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{actual.keys.to_s}).model = #{name.dump} := rfl"] +
-        enum_proofs + singular_proofs + alias_proofs + nested_proofs + builders
+        enum_proofs + singular_proofs + alias_proofs + nested_proofs + builders +
+        (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])
     end
   end
 

@@ -31,6 +31,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | own defs on models, controllers and test classes | 895 | 1589 |
 | test classes written in an app module, such as `GithubFetcher::RepoTest` | 863 | 1589 |
 | flash keys and `allow_other_host:` on `redirect_to` | 849 | 1589 |
+| `Model.new`, and every writer a model body makes as an untyped key | 838 | 1589 |
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 

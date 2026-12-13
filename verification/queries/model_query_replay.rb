@@ -37,6 +37,32 @@ module ModelQueryReplay
     evidence
   end
 
+  def self.construction(shelf, keeper)
+    yielded = nil
+    record = Parcel.new(shelf:, keeper:, label: "built") { yielded = _1 }
+    special = Shelf.new(type: SpecialShelf.sti_name)
+    unknown = begin
+      Parcel.new(missing: 1)
+      false
+    rescue ActiveModel::UnknownAttributeError
+      true
+    end
+    raw = ActionController::Parameters.new(label: "raw")
+    unpermitted = begin
+      Parcel.new(raw)
+      false
+    rescue ActiveModel::ForbiddenAttributesError
+      true
+    end
+    permitted = Parcel.new(raw.permit(:label))
+    evidence = { record: record.instance_of?(Parcel) && record.new_record? && record.label == "built",
+      block: yielded.equal?(record), subclass: special.instance_of?(SpecialShelf) && special.is_a?(Shelf),
+      unknown_rejected: unknown, unpermitted_rejected: unpermitted,
+      permitted: permitted.instance_of?(Parcel) && permitted.label == "raw" }
+    raise "Unexpected model construction #{evidence}" unless evidence.values.all?
+    evidence
+  end
+
   def self.datetime
     plain = const_set(:ReplayPlainDate, Class.new(ActiveRecord::Base))
     zoned = const_set(:ReplayZonedDate, Class.new(ActiveRecord::Base))
@@ -518,7 +544,8 @@ module ModelQueryReplay
   end
 
   def self.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:, delegation_sources:,
-    alias_sources:, nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:)
+    alias_sources:, nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:,
+    construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
     ActiveRecord::Schema.define do
@@ -561,6 +588,7 @@ module ModelQueryReplay
     end
     shelf = Shelf.create!
     keeper = Keeper.create!
+    construction = construction(shelf, keeper) if construction_sources
     concern = concern(shelf, keeper) if concern_sources
     inherited_scope = inherited_scope(shelf) if concern_sources && sti_sources
     single = Parcel.create!(shelf:, keeper:, label: "base")
@@ -644,7 +672,7 @@ module ModelQueryReplay
       inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
       reserved_relation_methods:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
-      validation_observation: (validation if validation_sources), factory_observation: factory,
+      validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
       rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,
@@ -673,7 +701,7 @@ if $PROGRAM_NAME == __FILE__
                ModelQueryReplay.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
                  delegation_sources:, alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
                  ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
-                 validation_sources: plan["validation"]).merge(plan).tap do |observed|
+                 validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan).tap do |observed|
                    observed[:primary_abstract_observation] = ModelQueryReplay.primary_abstract_class if plan["primary_abstract_class"]
                  end
              else

@@ -431,3 +431,5 @@ Where a test file requires a gem's Minitest integration, such as `webmock/minite
 A module that one declared class alone includes, directly or through another such module, runs on that class. The check declares it, when no contract does, with the methods its body and its `class_methods do` define, untyped, and the app modules it includes. Its defs read with that class and the module as self, its `class_methods do` with the class's singleton, and its `included do` block with the class's singleton.
 
 With `fixtures :all`, every other file under `test/fixtures` gives the test case an accessor named by its path, with `/` as `_`. Its model is not settled, so it takes the set's labels or any String and returns untyped records.
+
+The class that includes such a module includes the declared module too, so it answers the module's methods, such as the sign-in helpers a test helper module adds to the test case.

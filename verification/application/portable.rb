@@ -186,6 +186,11 @@ module Portable
         concern_text = "module ::ActiveSupport::Concern\n  def class_methods: () { () -> void } -> untyped\n" \
                        "  def included: (?untyped) ?{ () -> void } -> untyped\nend\n" + concern_text
       end
+      # The class that includes each one answers its methods.
+      sole.slice(*concerns).each do |mod, owner|
+        next if (signatures + forms).include?("class ::#{owner}[")
+        concern_text << "class ::#{owner}\n  include ::#{mod}\nend\n"
+      end
       checked = included_blocks(files, sole.slice(*concerns))
       checked.merge("sig/models.rbs" => signatures + forms + concern_text).each do |path, text|
         file = File.join(dir, path)

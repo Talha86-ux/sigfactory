@@ -5,6 +5,7 @@ require "rbs"
 require_relative "../web/portable_application"
 require_relative "../models/portable_schema"
 require_relative "../models/portable_model_writers"
+require_relative "portable_skeletons"
 
 # The contracts declare Rails classes, and model relations as interfaces,
 # with only the methods they type. Those declarations are closed, so every
@@ -84,6 +85,71 @@ module PortableLibrarySurface
     [text + added, { versions: observation.fetch("versions"), added: counts,
       assumptions: ["a method a gem or the app adds at boot is not listed and stays refused"] }]
   end
+
+  def self.core_generics
+    @core_generics ||= Dir[File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "core", "**", "*.rbs")]
+      .flat_map { File.read(_1, encoding: "UTF-8").scan(/^class (\w+)\[/).flatten }.uniq
+  end
+
+  # The other framework classes and modules the app's sources name. One a
+  # contract declares takes the methods it leaves out, as above. One no
+  # contract declares is declared here with every method it answers,
+  # untyped, under a superclass only where that superclass is already
+  # declared or is Ruby's own, so the lists of its ancestors stand in for
+  # the rest of its chain.
+# Runs before the skeletons, so an app class that mixes one of these in
+# can be declared.
+def self.declare(signature, output)
+  path = File.join(output, "library_surface_observations.json")
+  return [signature, { unresolved: "no Rails surface replay" }] unless File.file?(path)
+  observation = JSON.parse(File.read(path))
+  return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
+  counts = {}
+  added = referenced(RBS::Parser.parse_signature(signature).last, observation.fetch("referenced", {}), counts)
+  [signature + added, { added: counts }]
+end
+
+def self.referenced(decls, observed, counts)
+    # A superclass with type parameters, such as KeyError, would need its
+    # arguments, which the replay does not know.
+    generic = decls.select { _1.respond_to?(:type_params) && _1.type_params.any? }.map { _1.name.to_s.delete_prefix("::") } + core_generics
+    kinds = decls.select { _1.respond_to?(:members) }.to_h { [_1.name.to_s.delete_prefix("::"), _1.class.name.split("::").last.downcase] }
+    added = +""
+    observed.sort_by { |name, _| [name.count(":"), name] }.each do |name, methods|
+      kind = methods.fetch("kind")
+      next if kinds.key?(name) && kinds[name] != kind
+      namespace = name.split("::")[0..-2]
+      # An outer name is written as a module only where it is a framework
+      # root; any other one must be declared, here or before, since it may
+      # be a class. A shallower name is declared first.
+      next unless namespace.each_index.all? { |index| index.zero? || kinds.key?(namespace[0..index].join("::")) }
+      have = kinds.key?(name) ? answered(decls, "::#{name}") : {}
+      instance = have.fetch(:instance, [])
+      body = PortableApplication.untyped(methods.fetch("instance"), instance) +
+        private_untyped(methods.fetch("private_instance"), instance + methods.fetch("instance")) +
+        PortableApplication.untyped(methods.fetch("singleton"), have.fetch(:singleton, []), "self.")
+      next if kinds.key?(name) && body.empty?
+      counts[name] = body.lines.size
+      unless kinds.key?(name)
+        namespace.each_index do |index|
+          outer = namespace[0..index].join("::")
+          next if kinds.key?(outer)
+          kinds[outer] = "module"
+          added << "module ::#{outer}\nend\n"
+        end
+        # Its own superclass where that is declared, else the nearest one
+        # Ruby defines, so an error class keeps Exception's methods.
+        superclass = [methods["superclass"], methods["core_superclass"]].compact
+          .find { (kinds[_1] == "class" || PortableSkeletons.core?(_1)) && !generic.include?(_1) }
+        known = superclass
+        kinds[name] = kind
+        next added << "#{kind} ::#{name}#{" < ::#{superclass}" if kind == "class" && known}\n#{body}end\n"
+      end
+      added << "#{kind} ::#{name}\n#{body}end\n"
+    end
+    added
+  end
+
   # A model's declaration is closed too: a reader its contract leaves out,
   # such as an association with options the contract does not read, would be
   # refused. This declares, untyped, each method a macro in the model's own

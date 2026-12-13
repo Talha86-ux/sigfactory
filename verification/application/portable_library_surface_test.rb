@@ -28,6 +28,13 @@ class PortableLibrarySurfaceTest < Minitest::Test
     end
   end
 
+  def declare(observation)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(observation))
+      PortableLibrarySurface.declare(SIGNATURE, dir)
+    end
+  end
+
   def observation
     { versions: {}, interfaces: { query: %w[where first], rows: %w[build] },
       classes: { "ActionDispatch::IntegrationTest" => { instance: %w[get assert_response], private_instance: %w[get open_session],
@@ -43,6 +50,34 @@ class PortableLibrarySurfaceTest < Minitest::Test
     refute_match(/def (?:self\.test|get): /, added)
     refute_includes text, "ActionMailer"
     assert_equal({ "ActionDispatch::IntegrationTest" => 3, "query" => 1 }, report[:added])
+  end
+
+  def test_declares_referenced_names_no_contract_declares
+    referenced = {
+      "ActionMailer::TestCase" => { kind: "class", superclass: "ActiveSupport::TestCase", instance: %w[assert_emails],
+        private_instance: [], singleton: [] },
+      "ActionController::ParameterMissing" => { kind: "class", superclass: "KeyError", instance: %w[param],
+        private_instance: [], singleton: [] },
+      "ActionController::RoutingError" => { kind: "class", superclass: "ActionController::ActionControllerError",
+        core_superclass: "StandardError", instance: [], private_instance: [], singleton: [] },
+      "ActionView::Helpers::DateHelper" => { kind: "module", superclass: nil, instance: %w[time_ago_in_words],
+        private_instance: [], singleton: [] },
+      "ActiveSupport::TestCase" => { kind: "class", superclass: "Minitest::Test", instance: %w[assert_not],
+        private_instance: [], singleton: [] }
+    }
+    text, report = declare(observation.merge(referenced:))
+    assert_includes text, "module ::ActionMailer\nend\nclass ::ActionMailer::TestCase < ::ActiveSupport::TestCase\n  def assert_emails: "
+    # KeyError takes type arguments the replay does not know.
+    assert_includes text, "class ::ActionController::ParameterMissing\n  def param: "
+    assert_includes text, "class ::ActionController::RoutingError < ::StandardError\nend\n"
+    # Helpers is not a framework root and nothing declares or lists it, so it may be a class.
+    refute_includes text, "DateHelper"
+    text, = declare(observation.merge(referenced: referenced.merge("ActionView::Helpers" => { kind: "module", instance: [],
+      private_instance: [], singleton: [] })))
+    assert_includes text, "module ::ActionView\nend\nmodule ::ActionView::Helpers\nend\n"
+    assert_includes text, "module ::ActionView::Helpers::DateHelper\n  def time_ago_in_words: "
+    assert_includes text, "class ::ActiveSupport::TestCase\n  def assert_not: "
+    assert_equal 1, report[:added]["ActionMailer::TestCase"]
   end
 
   def test_fills_an_interface_in_its_one_declaration

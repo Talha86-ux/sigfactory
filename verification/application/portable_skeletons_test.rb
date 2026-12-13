@@ -26,6 +26,25 @@ class PortableSkeletonsTest < Minitest::Test
     assert_includes rbs, "def self.open: (*untyped names) ?{ (?) -> untyped } -> untyped"
   end
 
+  def test_mailers_answer_their_actions_on_the_class_and_take_library_helpers
+    rbs, report = render({ "app/mailers/note_mailer.rb" => <<~RUBY, "app/mailers/base_mailer.rb" => "class BaseMailer < ActionMailer::Base\n  default from: \"shop@example.com\"\nend\n" },
+      class NoteMailer < BaseMailer
+        include ActionView::Helpers::DateHelper
+        def remind(note, at: nil) = mail
+        def self.remind = :custom
+
+        private def sign = nil
+      end
+    RUBY
+      "module ::ActionView\nend\nmodule ::ActionView::Helpers\nend\nmodule ::ActionView::Helpers::DateHelper\nend\n")
+    assert_equal({}, report[:left])
+    assert_includes rbs, "class ::ActionMailer::Base\nend\n"
+    assert_includes rbs, "class ::NoteMailer < ::BaseMailer\n  include ::ActionView::Helpers::DateHelper\n"
+    assert_equal 1, rbs.scan("def self.remind: ").size
+    refute_includes rbs, "def self.sign"
+    RBS::Parser.parse_signature(rbs)
+  end
+
   def test_what_the_source_does_not_settle_stays_out
     _, report = render({
       "app/models/a.rb" => "class Dynamic\n  define_method(:x) { 1 }\nend\n",

@@ -234,6 +234,7 @@ module Portable
     if (certificate = report[:reader_expressions].delete(:certificate))
       File.write("#{output}/ReaderExpressionChecks.lean", certificate)
     end
+    application, report[:library_references] = PortableLibrarySurface.declare(application, output)
     application, report[:skeletons] = PortableSkeletons.render(files, application)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models).map { _1[:owner] })

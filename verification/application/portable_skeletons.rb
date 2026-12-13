@@ -157,12 +157,25 @@ module PortableSkeletons
       "#{Railscan::Signatures.parameters(method.parameters)} #{Railscan::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}"
   end
 
+  def self.mailer?(name, kept)
+    seen = []
+    while (shape = kept[name]) && !seen.include?(name)
+      seen << name
+      name = shape[:superclass]
+      return true if name == "ActionMailer::Base"
+    end
+    false
+  end
+
   def self.render(files, text)
     own = files.select { |path, _| path.start_with?("app/", "lib/") }
     outlines = own.flat_map { |_, source| Railscan::Outline.of(source) }.group_by(&:name)
     settled, nested = bodies(own)
     declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
     names = outlines.keys.to_set
+    # Library modules an earlier contract declares, such as a Rails helper
+    # the Rails surface lists with every method untyped.
+    library = text.scan(/^module ::([\w:]+)$/).flatten.to_set - names
     shapes = {}
     outlines.each do |name, parts|
       kinds = parts.map(&:kind).uniq
@@ -192,7 +205,7 @@ module PortableSkeletons
         reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass) &&
           !LIBRARY_BASES.key?(superclass)
         shape[:mixins].each do |_, mixin|
-          reasons << "mixin #{mixin}" unless kept.(mixin) == "module" || CORE_MODULES.key?(mixin)
+          reasons << "mixin #{mixin}" unless kept.(mixin) == "module" || CORE_MODULES.key?(mixin) || library.include?(mixin)
         end
         shape[:reason] = reasons.first if reasons.any?
         reasons.any?
@@ -223,9 +236,19 @@ module PortableSkeletons
                "#{parameters} #{Railscan::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}\n"
         rows << { owner: name, name: method.name, singleton: method.singleton, parameters: method.parameters.map(&:kind) }
       end
+      # A mailer answers each public action on the class too, which builds
+      # the message and returns a delivery (ActionMailer::Base.method_missing).
+      if mailer?(name, kept)
+        singletons = shape[:methods].select(&:singleton).map(&:name)
+        shape[:methods].each do |method|
+          next if method.singleton || method.visibility != "public" || method.name == "initialize" || singletons.include?(method.name)
+          rbs << "  def self.#{Railscan::Signatures.method_name(method.name)}: " \
+                 "#{Railscan::Signatures.parameters(method.parameters)} #{Railscan::Signatures::BLOCK} -> untyped\n"
+        end
+      end
       rbs << "end\n"
     end
-    left = shapes.select { _2[:reason] }.transform_values { _1[:reason] }
+    left =shapes.select { _2[:reason] }.transform_values { _1[:reason] }
     added, more = additions(files, text + rbs)
     [text + rbs + added, { declared: kept.size, added: more.size, methods: rows + more, left:,
       assumptions: ["The app's files under app/ and lib/ are what defines these classes and modules",

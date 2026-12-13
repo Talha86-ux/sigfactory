@@ -36,6 +36,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | the methods a model's own macros define, untyped where no contract types them | 560 | 1590 |
 | skeletons of jobs and mailers on `ActiveJob::Base` and `ActionMailer::Base` | 554 | 1581 |
 | a test class written in two files with the same superclass | 530 | 1577 |
+| the other Rails classes and modules the app names, untyped, and mailer actions on the class | 502 | 1558 |
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 

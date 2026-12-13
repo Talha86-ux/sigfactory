@@ -8,6 +8,8 @@
 require "json"
 
 lock = File.read(ARGV.fetch(0))
+# The app root, whose sources name the other framework constants to list.
+root = ARGV[1]
 FRAMEWORKS = %w[activesupport activemodel activerecord actionpack actionview activejob actionmailer railties].freeze
 locked = FRAMEWORKS.to_h { [_1, lock[/^    #{_1} \(([^)]+)\)/, 1]] }
 require "rails"
@@ -20,6 +22,8 @@ require "action_mailer"
 require "action_mailer/test_case"
 require "active_job"
 require "active_job/test_helper"
+require "action_view/test_case"
+require "action_mailer/preview"
 loaded = FRAMEWORKS.to_h { [_1, Gem.loaded_specs[_1]&.version&.to_s] }
 unless loaded == locked
   puts JSON.pretty_generate(unresolved: "Rails surface replay version mismatch", locked:, loaded:)
@@ -32,10 +36,35 @@ CLASSES = {
   "ActionController::TestCase" => ActionController::TestCase, "ActionDispatch::IntegrationTest" => ActionDispatch::IntegrationTest,
   "ActiveSupport::TestCase" => ActiveSupport::TestCase, "ActionMailer::Base" => ActionMailer::Base, "ActiveJob::Base" => ActiveJob::Base
 }.freeze
-classes = CLASSES.transform_values do |klass|
-  { instance: names.(klass.public_instance_methods - Object.public_instance_methods),
-    private_instance: names.(klass.private_instance_methods - Object.private_instance_methods),
-    singleton: names.(klass.singleton_class.public_instance_methods - Class.public_instance_methods) }
+surface = lambda do |value|
+  klass = value.is_a?(Class)
+  base = klass ? Object : Module.new
+  # The nearest superclass Ruby itself defines, which RBS core declares.
+  core = klass ? value.ancestors.grep(Class).drop(1).find { _1.name && !_1.name.include?("::") && Object.const_source_location(_1.name) == [] } : nil
+  { kind: klass ? "class" : "module", superclass: klass ? value.superclass&.name : nil, core_superclass: core&.name,
+    instance: names.(value.public_instance_methods - base.public_instance_methods),
+    private_instance: names.(value.private_instance_methods - base.private_instance_methods),
+    singleton: names.(value.singleton_class.public_instance_methods - (klass ? Class : Module).public_instance_methods) }
+end
+classes = CLASSES.transform_values(&surface)
+# Each other framework class or module the app's sources name, such as a
+# test case, a helper module or a mailer preview, that the frameworks
+# loaded above define. It lists every method the value answers, its
+# ancestors' included, so a declaration with no superclass refuses none.
+FRAMEWORK = /\b(?:ActiveRecord|ActiveModel|ActiveSupport|ActiveJob|ActionController|ActionDispatch|ActionMailer|ActionView)(?:::[A-Z]\w*)+/
+named = root ? Dir.glob("{app,lib,test,config}/**/*.rb", base: root).flat_map { File.read(File.join(root, _1)).scan(FRAMEWORK) } : []
+# The outer names too, so a nested module is declared inside modules, not
+# names that may be classes.
+named = named.flat_map { |name| parts = name.split("::"); (2..parts.size).map { parts.first(_1).join("::") } }
+referenced = named.uniq.sort.each_with_object({}) do |name, found|
+  next if classes.key?(name)
+  value = begin
+    Object.const_get(name)
+  rescue NameError, LoadError
+    next
+  end
+  next unless value.is_a?(Module) && value.name == name
+  found[name] = surface.(value)
 end
 # A relation and an association proxy answer their own methods; the model's
 # class methods they forward are the app's, and are not listed here.
@@ -43,4 +72,4 @@ interfaces = {
   query: names.(ActiveRecord::Relation.public_instance_methods - Object.public_instance_methods),
   rows: names.(ActiveRecord::Associations::CollectionProxy.public_instance_methods - Object.public_instance_methods)
 }
-puts JSON.pretty_generate(versions: loaded, classes:, interfaces:)
+puts JSON.pretty_generate(versions: loaded, classes:, referenced:, interfaces:)

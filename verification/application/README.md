@@ -148,6 +148,16 @@ A model's declaration also takes, untyped, each method a macro in its own
 body defines (association readers, writers and builders, `attr_*`,
 `has_secure_password`) that no contract types, such as the reader of a
 `belongs_to` with options the association contract does not read.
+The replay also lists each other class and module of those frameworks that
+the app's sources name, such as `ActionMailer::TestCase`,
+`ActiveJob::TestHelper` or `ActionView::Helpers::DateHelper`, with every
+method it answers. One no contract declares is declared with them all,
+untyped, under its superclass where that is declared, or else under the
+nearest superclass Ruby defines that takes no type arguments. A nested
+name is declared only inside names that are declared or listed, since an
+outer name may be a class. This runs before the skeletons, so an app class
+may mix in such a module. A mailer's skeleton also answers each public
+action on the class, as `ActionMailer::Base` does.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

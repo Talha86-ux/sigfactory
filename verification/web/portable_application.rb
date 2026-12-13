@@ -154,7 +154,10 @@ module PortableApplication
     end
   end
 
-  UNTYPED = "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped"
+  # No **untyped: with it, Steep reads a braceless hash such as
+  # routing(/x/ => :inbox) as keywords and refuses the non-Symbol key, while
+  # a rest of positionals alone takes keywords as a hash.
+  UNTYPED = "(*untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped"
 
   # Declares each listed method untyped, so a closed declaration refuses
   # nothing the booted object answers. Operators and other names RBS cannot

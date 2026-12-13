@@ -169,6 +169,7 @@ Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobs
 | --- | --- | --- |
 | baseline, with the booted copy | 559 | 4172 |
 | attribute writes on a job class settle it, and methods the app defines in `class << Rails.application` are typed untyped on the application object | 489 | 4165 |
+| Action Mailbox: the base and its macros, and untyped surface methods take a rest of positionals only, so a braceless hash with a Regexp key passes | 461 | 4165 |
 
 ## Campfire
 

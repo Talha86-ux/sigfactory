@@ -10,7 +10,7 @@ require "json"
 lock = File.read(ARGV.fetch(0))
 # The app root, whose sources name the other framework constants to list.
 root = ARGV[1]
-FRAMEWORKS = %w[activesupport activemodel activerecord actionpack actionview activejob actionmailer railties actioncable].freeze
+FRAMEWORKS = %w[activesupport activemodel activerecord actionpack actionview activejob actionmailer railties actioncable actionmailbox].freeze
 locked = FRAMEWORKS.to_h { [_1, lock[/^    #{_1} \(([^)]+)\)/, 1]] }
 require "rails"
 require "active_record"
@@ -29,6 +29,13 @@ if locked["actioncable"]
   require "action_cable"
   require "action_cable/connection/test_case"
   require "action_cable/channel/test_case"
+end
+# Action Mailbox the same way. Its records load only when named, so the
+# base needs no database.
+if locked["actionmailbox"]
+  require "action_mailbox"
+  require "action_mailbox/base"
+  require "action_mailbox/test_case"
 end
 loaded = FRAMEWORKS.to_h { [_1, Gem.loaded_specs[_1]&.version&.to_s] }
 unless loaded == locked
@@ -92,7 +99,7 @@ end
 # test case, a helper module or a mailer preview, that the frameworks
 # loaded above define. It lists every method the value answers, its
 # ancestors' included, so a declaration with no superclass refuses none.
-FRAMEWORK = /\b(?:Arel|ActiveRecord|ActiveModel|ActiveSupport|ActiveJob|ActionController|ActionDispatch|ActionMailer|ActionView|ActionCable)(?:::[A-Z]\w*)+/
+FRAMEWORK = /\b(?:Arel|ActiveRecord|ActiveModel|ActiveSupport|ActiveJob|ActionController|ActionDispatch|ActionMailer|ActionView|ActionCable|ActionMailbox)(?:::[A-Z]\w*)+/
 named = root ? Dir.glob("{app,lib,test,config}/**/*.rb", base: root).flat_map { File.read(File.join(root, _1)).scan(FRAMEWORK) } : []
 # An app helper runs in a view, an ActionView::Base, so its methods answer.
 named << "ActionView::Base" if root && Dir.glob("app/helpers/**/*.rb", base: root).any?

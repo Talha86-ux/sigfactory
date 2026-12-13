@@ -35,7 +35,8 @@ module PortableSkeletons
       after_deliver around_deliver],
     "ActionCable::Connection::Base" => %i[identified_by rescue_from before_command after_command around_command],
     "ActionCable::Channel::Base" => %i[rescue_from before_subscribe after_subscribe before_unsubscribe after_unsubscribe
-      on_subscribe on_unsubscribe periodically]
+      on_subscribe on_unsubscribe periodically],
+    "ActionMailbox::Base" => %i[routing rescue_from before_processing after_processing around_processing]
   }.freeze
 
   # Whether a class or module body holds only what Outline settles. A

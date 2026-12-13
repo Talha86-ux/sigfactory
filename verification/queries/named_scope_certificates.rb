@@ -15,13 +15,22 @@ module NamedScopeCertificates
     return [] if scopes.empty?
     replay = report.fetch("model_queries").fetch("observation").fetch("scope")
     raise "Changed scope observation" unless replay == {
-      "scoped" => true, "filtered" => true, "method_owner_anonymous" => true, "independent" => false, "fallback" => true
+      "scoped" => true, "filtered" => true, "method_owner_anonymous" => true, "independent" => false, "fallback" => true, "chained" => true
     }
     declarations = RBS::Parser.parse_signature(signature).last
     scopes.each_with_index.flat_map do |row, index|
       model = row.fetch("owner")
       owner = "::#{model}"
       query = row.fetch("interface")
+      if row["plain"]
+        params = (["untyped"] * row.fetch("arity")).join(", ")
+        expected = ["(#{params}) -> #{owner}::_Query"]
+        raise "Changed plain scope" unless query == "#{owner}::_Query" &&
+          methods(declarations, owner, row.fetch("name").to_sym, :singleton).map(&:to_s) == expected &&
+          methods(declarations, query, row.fetch("name").to_sym, :instance).map(&:to_s) == expected
+        next ["theorem plain_scope_#{index} : (execute ⟨#{model.dump}, []⟩ (some ⟨#{model.dump}, []⟩) none).model = #{model.dump} :=",
+          "  scope_preserves_body_model _ _ _"]
+      end
       raw = methods(declarations, owner, row.fetch("name").to_sym, :singleton).map(&:to_s)
       raise "Changed named scope return" unless raw == ["() -> #{query}"]
       expected_where = [query, "#{query}WhereChain", query].map { RBS::Parser.parse_type(_1) }

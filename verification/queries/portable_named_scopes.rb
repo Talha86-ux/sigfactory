@@ -54,15 +54,33 @@ module PortableNamedScopes
     methods if methods.any? && methods.uniq { _1.fetch(:name) }.size == methods.size
   end
 
+  # The number of required positional parameters of a scope's lambda, or nil
+  # when it takes any other kind, which this contract does not type.
+  def self.plain_arity(body)
+    return 0 unless body.parameters
+    params = body.parameters.is_a?(Prism::BlockParametersNode) ? body.parameters.parameters : nil
+    return unless params && body.parameters.locals.empty?
+    return unless params.optionals.empty? && !params.rest && params.posts.empty? && params.keywords.empty? &&
+      !params.keyword_rest && !params.block && params.requireds.all?(Prism::RequiredParameterNode)
+    params.requireds.size
+  end
+
   def self.scope(call, owner, fields, columns, reserved)
     args = call.arguments&.arguments
     return unless !call.receiver && !call.safe_navigation? && args&.size == 2 && args.first.is_a?(Prism::SymbolNode)
     name = args.first.unescaped
     return if reserved.include?(name) || !name.match?(PortableSchema::IDENT)
     body = args.last
-    return unless body.is_a?(Prism::LambdaNode) && !body.parameters
-    filter = conditions(single(body.body), fields) or return
-    extension = sort_methods(call.block, columns, reserved) or return
+    return unless body.is_a?(Prism::LambdaNode)
+    arity = plain_arity(body)
+    # Any other block-less lambda is a plain scope: Rails runs its body on
+    # the model's relation, so the body is checked as returning the model's
+    # query, and the scope gives that query back on the class and on it.
+    plain = { owner:, name:, line: call.location.start_line, filter: nil, methods: [], plain: true,
+      arity:, interface: "::#{owner}::_Query", implementation: nil } if arity && !call.block
+    return plain if body.parameters
+    filter = conditions(single(body.body), fields) or return plain
+    extension = sort_methods(call.block, columns, reserved) or return plain
     stem = name.split("_").map(&:capitalize).join
     { owner:, name:, line: call.location.start_line, filter:, methods: extension,
       interface: "::#{owner}::_#{stem}Scope", implementation: ("::#{owner}::#{stem}Extension" if call.block) }
@@ -123,7 +141,14 @@ module PortableNamedScopes
       target = "::#{owner}"
       commands = []
       readers = []
-      scopes.each do |row|
+      plain = scopes.select { _1[:plain] }.map do |row|
+        params = (["untyped"] * row.fetch(:arity)).join(", ")
+        commands << "(:#{row.fetch(:name)}, ^(#{params}) [self: #{target}::_Query] -> #{target}::_Query) -> void"
+        readers << "  def self.#{row.fetch(:name)}: (#{params}) -> #{target}::_Query\n"
+        "  def #{row.fetch(:name)}: (#{params}) -> #{target}::_Query\n"
+      end
+      PortableModelQueries.add_methods(rbs, "interface #{target}::_Query", plain.join) if plain.any?
+      scopes.reject { _1[:plain] }.each do |row|
         name = row.fetch(:name)
         query = row.fetch(:interface)
         chain = "#{query}WhereChain"

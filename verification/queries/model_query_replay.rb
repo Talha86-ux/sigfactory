@@ -628,10 +628,12 @@ module ModelQueryReplay
       filtered: filtered.model == Parcel && filtered.count == 1 && filtered.first! == nested,
       method_owner_anonymous: observed.method(:newest_first).owner.name.nil?,
       independent: Parcel.where(keeper:).respond_to?(:newest_first),
-      fallback: Parcel.fallback.count == Parcel.count
+      fallback: Parcel.fallback.count == Parcel.count,
+      # A scope is also called on a relation, and narrows that relation.
+      chained: Parcel.where(keeper:).observed.model == Parcel && Parcel.where(label: "missing").observed.count.zero?
     }
     raise "Unexpected named scope results" unless scope == {
-      scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true
+      scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true, chained: true
     }
     scoped = shelf.parcels.where(keeper:, label: "nested")
     negated = shelf.parcels.where.not(label: "missing")

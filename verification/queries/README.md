@@ -452,6 +452,14 @@ through ordinary query steps. A checker annotation connects the
 anonymous declaration block to a synthetic module so its body is
 still type checked.
 
+Any other scope without a block, whose lambda takes only required
+positional arguments, is a plain scope. Rails runs its body on the
+model's relation and gives back what it returns, or the relation when
+that is nil. So the body is checked as returning the model's query, and
+the scope reader returns that query, on the class and on the query
+itself; each argument is untyped. The replay checks that a scope called
+on a relation narrows that relation.
+
 [NamedScope.lean](../lean/NamedScope.lean) models the selected relation, the
 fallback for a nil scope body and the addition of scope methods.
 The replay also compares filtered results with an independent

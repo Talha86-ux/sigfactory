@@ -122,9 +122,9 @@ defs, constants, nested classes, and the macros Outline reads, and when
 its superclass and mixins are such classes and modules or Ruby's own. A
 module with instance methods stays out, because its methods run on a
 class the source does not name. A class may also inherit `ActiveJob::Base`
-or `ActionMailer::Base` when its body calls only that base's macros that
-define no method (`queue_as`, `retry_on`, `default`, `layout`, callbacks)
-and its blocks hold no def. [Skeleton](../lean/Skeleton.lean) proves
+or `ActionMailer::Base`, directly or through the app's own classes, when
+its body calls only that base's macros that define no method (`queue_as`,
+`retry_on`, `default`, `layout`, callbacks) and its blocks hold no def. [Skeleton](../lean/Skeleton.lean) proves
 that the RBS slots accept the same positional counts as the Ruby
 parameters, and [the certificates](skeleton_certificates.rb) carry each
 method's counts from both sides into that theorem.

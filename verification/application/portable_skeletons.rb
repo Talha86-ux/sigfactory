@@ -30,9 +30,12 @@ module PortableSkeletons
       after_deliver around_deliver]
   }.freeze
 
-  # Whether a class or module body holds only what Outline settles.
-  def self.settled?(node)
-    library = node.is_a?(Prism::ClassNode) && LIBRARY_BASES[node.superclass&.slice&.delete_prefix("::")] || []
+  # Whether a class or module body holds only what Outline settles. A
+  # library base's macro is settled when the class descends from that base,
+  # which the caller checks: each such call adds the bases that define it
+  # to needs.
+  def self.settled?(node, needs = [])
+    library = node.is_a?(Prism::ClassNode) ? LIBRARY_BASES.values.flatten.uniq : []
     (node.body&.body || []).all? do |statement|
       case statement
       when Prism::DefNode then !DYNAMIC.include?(statement.name)
@@ -40,6 +43,7 @@ module PortableSkeletons
            Prism::ConstantOrWriteNode, Prism::StringNode, Prism::SymbolNode then true
       when Prism::CallNode
         if statement.receiver.nil? && library.include?(statement.name)
+          needs << LIBRARY_BASES.filter_map { |base, macros| base if macros.include?(statement.name) }
           !statement.block || !statement.block.breadth_first_search { _1.is_a?(Prism::DefNode) }
         elsif statement.receiver.nil? || statement.receiver.is_a?(Prism::SelfNode)
           MACROS.include?(statement.name) && !statement.block
@@ -58,6 +62,7 @@ module PortableSkeletons
   def self.bodies(files)
     settled = Hash.new(true)
     nested = Hash.new { _1[_2] = [] }
+    needs = Hash.new { _1[_2] = [] }
     files.each do |_, text|
       walk = lambda do |node, nesting|
         case node
@@ -65,7 +70,7 @@ module PortableSkeletons
         when Prism::ClassNode, Prism::ModuleNode
           written = node.constant_path.slice.delete_prefix("::")
           name = node.constant_path.slice.start_with?("::") || nesting.empty? ? written : "#{nesting}::#{written}"
-          settled[name] &&= settled?(node)
+          settled[name] &&= settled?(node, needs[name])
           # A constant written inside another one value, such as
           # KINDS = [OWNED = "repos"], is the class one too.
           (node.body&.body || []).grep(Prism::ConstantWriteNode).each do |write|
@@ -78,7 +83,7 @@ module PortableSkeletons
       result = Prism.parse(text)
       result.success? ? walk.(result.value, "") : nil
     end
-    [settled, nested]
+    [settled, nested, needs]
   end
 
   def self.resolve(reference, names)
@@ -157,20 +162,23 @@ module PortableSkeletons
       "#{Railscan::Signatures.parameters(method.parameters)} #{Railscan::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}"
   end
 
-  def self.mailer?(name, kept)
+  # Whether a class's superclasses, through the app's own, reach base.
+  def self.descends?(name, base, shapes)
     seen = []
-    while (shape = kept[name]) && !seen.include?(name)
+    while (shape = shapes[name]) && !seen.include?(name)
       seen << name
       name = shape[:superclass]
-      return true if name == "ActionMailer::Base"
+      return true if name == base
     end
     false
   end
 
+  def self.mailer?(name, kept) = descends?(name, "ActionMailer::Base", kept)
+
   def self.render(files, text)
     own = files.select { |path, _| path.start_with?("app/", "lib/") }
     outlines = own.flat_map { |_, source| Railscan::Outline.of(source) }.group_by(&:name)
-    settled, nested = bodies(own)
+    settled, nested, needs = bodies(own)
     declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
     names = outlines.keys.to_set
     # Library modules an earlier contract declares, such as a Rails helper
@@ -204,6 +212,9 @@ module PortableSkeletons
         superclass = shape[:superclass]
         reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass) &&
           !LIBRARY_BASES.key?(superclass)
+        needs.fetch(name, []).each do |bases|
+          reasons << "macro of #{bases.join(' or ')}" unless bases.any? { descends?(name, _1, shapes) }
+        end
         shape[:mixins].each do |_, mixin|
           reasons << "mixin #{mixin}" unless kept.(mixin) == "module" || CORE_MODULES.key?(mixin) || library.include?(mixin)
         end

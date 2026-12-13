@@ -41,6 +41,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | column writers typed as `Model.new` takes them | 472 | 1550 |
 | Capybara's DSL, where the test helper includes it in `ActionDispatch::IntegrationTest` | 398 | 1639 |
 | gem constants the app names, with the methods the locked gem answers, untyped | 374 | 1402 |
+| jobs and mailers that reach their base through the app's own classes, measured after Capybara and before the gem constants | 379 | 1512 |
 
 On one run of this tree the count before the Capybara step is 475 errors and 1662 untyped receivers, and after it 398 and 1639. The step adds no diagnostic. It types the integration tests' `visit`, `page`, `click_button`, `fill_in`, and the other DSL methods, and it declares the rest of those classes untyped. `select` in those tests was read as `Kernel#select`, so the `Array[IO]` mismatches go away with Capybara's method. `visit` stays untyped: the locked method returns whatever the driver returns.
 

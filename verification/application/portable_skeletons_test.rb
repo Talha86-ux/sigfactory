@@ -45,6 +45,13 @@ class PortableSkeletonsTest < Minitest::Test
     RBS::Parser.parse_signature(rbs)
   end
 
+  def test_library_macros_need_the_base_somewhere_above
+    _, report = render({ "app/jobs/a.rb" => "class ApplicationJob < ActiveJob::Base\nend\n",
+      "app/jobs/b.rb" => "class RepoJob < ApplicationJob\n  around_perform do |job, block|\n    block.call\n  end\nend\n",
+      "app/jobs/c.rb" => "class Stray\n  queue_as :default\nend\n" })
+    assert_equal({ "Stray" => "macro of ActiveJob::Base" }, report[:left])
+  end
+
   def test_what_the_source_does_not_settle_stays_out
     _, report = render({
       "app/models/a.rb" => "class Dynamic\n  define_method(:x) { 1 }\nend\n",

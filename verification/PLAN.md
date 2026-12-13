@@ -64,6 +64,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | `name?` of each column as `bool` | 142 | 1367 |
 | the reader and writer of a column whose storage is not typed, untyped | 139 | 1367 |
 | a plain string naming a column, with an optional direction, in `order` | 138 | 1367 |
+| `[]` and `[]=` on the Rails classes a contract declares, untyped | 137 | 1367 |
 
 A scalar column's `where` value also takes a set of that type and a range whose ends are bound as the column, including a nil end. A `belongs_to` name takes the record, nil, or a list or set of records. The result stays the model's query. The replay, on the shop's Rails and on Writebook's Rails, checks a finite range, an endless range, a set, an empty set, `where(shelf: shelf)`, and that a string range on an integer column is cast. On this tree the distinct errors stay 154 and the untyped receivers stay 1367. The step adds no diagnostic.
 

@@ -167,6 +167,8 @@ signature declares the module and no nesting could name another.
 A class a contract writes inside a module, such as `class Request` in
 `module ::ActionDispatch`, is found by its full name, so it takes the
 methods it leaves out too.
+The index operators `[]` and `[]=` a class answers, such as
+`ActionController::Parameters#[]=`, are added the same way.
 A helper module under `app/helpers/` is declared with its methods even
 though they are instance methods: Rails mixes it only into views and into
 the `ActionView::TestCase` its name gives, so it hides no typed method.

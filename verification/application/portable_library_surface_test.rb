@@ -107,10 +107,11 @@ class PortableLibrarySurfaceTest < Minitest::Test
     RBS
     text, report = Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(versions: {}, interfaces: { query: [], rows: [] },
-        classes: { "ActionDispatch::Request" => { instance: %w[cookies path headers], private_instance: [], singleton: [] } }))
+        classes: { "ActionDispatch::Request" => { instance: %w[cookies path headers []=], private_instance: [], singleton: [] } }))
       PortableLibrarySurface.render(signature, dir)
     end
     assert_includes text, "class ::ActionDispatch::Request\n  def headers: "
-    assert_equal({ "ActionDispatch::Request" => 1 }, report[:added])
+    assert_includes text, "  def []=: "
+    assert_equal({ "ActionDispatch::Request" => 2 }, report[:added])
   end
 end

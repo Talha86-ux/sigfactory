@@ -75,6 +75,14 @@ end
     names
   end
 
+  # Index operators a class answers, such as ActionController::Parameters'
+  # []=, which the name pattern of the other lists leaves out.
+  OPERATORS = %w[[] []=].freeze
+
+  def self.operators(names, declared)
+    ((names & OPERATORS) - declared).sort.map { "  def #{_1}: #{PortableApplication::UNTYPED}\n" }.join
+  end
+
   def self.private_untyped(names, declared)
     (names.uniq - declared).grep(/\A[A-Za-z_]\w*[?!=]?\z/).sort.map { "  private def #{_1}: #{PortableApplication::UNTYPED}\n" }.join
   end
@@ -94,7 +102,7 @@ end
       next if owned.empty?
       have = answered(decls, "::#{name}")
       instance = have.fetch(:instance, [])
-      body = PortableApplication.untyped(methods.fetch("instance"), instance) +
+      body = PortableApplication.untyped(methods.fetch("instance"), instance) + operators(methods.fetch("instance"), instance) +
         private_untyped(methods.fetch("private_instance"), instance + methods.fetch("instance")) +
         PortableApplication.untyped(methods.fetch("singleton"), have.fetch(:singleton, []), "self.")
       body << INITIALIZE if methods["initializes"] && !instance.include?("initialize")
@@ -154,7 +162,7 @@ def self.referenced(decls, observed, counts)
       next unless namespace.each_index.all? { |index| index.zero? || kinds.key?(namespace[0..index].join("::")) }
       have = kinds.key?(name) ? answered(decls, "::#{name}") : {}
       instance = have.fetch(:instance, [])
-      body = PortableApplication.untyped(methods.fetch("instance"), instance) +
+      body = PortableApplication.untyped(methods.fetch("instance"), instance) + operators(methods.fetch("instance"), instance) +
         private_untyped(methods.fetch("private_instance"), instance + methods.fetch("instance")) +
         PortableApplication.untyped(methods.fetch("singleton"), have.fetch(:singleton, []), "self.")
       body << INITIALIZE if methods["initializes"] && !instance.include?("initialize")

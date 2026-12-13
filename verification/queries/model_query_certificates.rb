@@ -64,8 +64,12 @@ module ModelQueryCertificates
       directions = RBS::Parser.parse_type("{ #{columns.map { "?#{_1}: (:asc | :desc)" }.join(', ')} }")
       args = actual.map { _1.type.required_positionals.map(&:type) }
       literal = RBS::Parser.parse_type("::Arel::Nodes::SqlLiteral")
-      unless args == [[union], [directions], [literal]] && actual.first.type.rest_positionals.type == union &&
-          actual.last.type.rest_positionals.nil? && actual.all? { _1.type.return_type.to_s == "#{target}::_Query" }
+      # The plain strings Rails takes without Arel.sql: a column, with a
+      # direction in either case.
+      texts = RBS::Parser.parse_type(columns.flat_map { [_1, "#{_1} ASC", "#{_1} DESC", "#{_1} asc", "#{_1} desc"] }.map { "\"#{_1}\"" }.join(" | "))
+      unless args == [[union], [directions], [literal], [texts]] && actual.first.type.rest_positionals.type == union &&
+          actual[2].type.rest_positionals.nil? && actual.last.type.rest_positionals.type == texts &&
+          actual.all? { _1.type.return_type.to_s == "#{target}::_Query" }
         raise "Changed order contract"
       end
     end

@@ -17,13 +17,19 @@ module PortableOrderedFinders
   OBSERVATIONS = %w[model_identity fresh_relation sorted_symbols sorted_directions counted loaded limited empty zero
     nil_argument collection invalid_direction raw_sql].freeze
 
-  # raw: Arel.sql's literal, which order takes as written SQL.
+  # raw: Arel.sql's literal, which order takes as written SQL, and a plain
+  # string naming a column with an optional direction. Rails takes a few
+  # more forms, such as a table prefix, which stay refused, and raises on
+  # any other string. Each accepted string is written out, so a misspelled
+  # column is still refused.
   def self.order(columns, target, raw: false)
+    texts = columns.flat_map { |column| [column, "#{column} ASC", "#{column} DESC", "#{column} asc", "#{column} desc"] }
+      .map { "\"#{_1}\"" }.join(" | ")
     keys = columns.map { |column| ":#{column}" }.join(" | ")
     directions = columns.map { |column| "?#{column}: (:asc | :desc)" }.join(", ")
     "  def order: ((#{keys}), *(#{keys})) -> #{target}::_Query\n" \
       "           | ({ #{directions} }) -> #{target}::_Query\n" +
-      (raw ? "           | (::Arel::Nodes::SqlLiteral) -> #{target}::_Query\n" : "")
+      (raw ? "           | (::Arel::Nodes::SqlLiteral) -> #{target}::_Query\n           | ((#{texts}), *(#{texts})) -> #{target}::_Query\n" : "")
   end
 
   # Arel.sql with no binds gives a SqlLiteral, a String, and gives a
@@ -59,7 +65,8 @@ module PortableOrderedFinders
         def nonexistent_column = ::#{model}.order(:#{missing})
         def invalid_direction = ::#{model}.order(id: :down)
         def raw = ::#{model}.order(Arel.sql("id DESC")).last
-        def bare_string = ::#{model}.order("id DESC")
+        def bare_string = ::#{model}.order("id DESC").last
+        def misspelled_string = ::#{model}.order("#{missing} DESC")
       end
     RUBY
     rbs = <<~RBS
@@ -70,12 +77,13 @@ module PortableOrderedFinders
         def nonexistent_column: () -> void
         def invalid_direction: () -> void
         def raw: () -> ::#{model}?
-        def bare_string: () -> void
+        def bare_string: () -> ::#{model}?
+        def misspelled_string: () -> void
       end
     RBS
     diagnostics = Portable.measure({ "app/ordered_finder_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
-    expected = [[4, "Ruby::MethodBodyTypeMismatch"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::UnresolvedOverloading"], [8, "Ruby::UnresolvedOverloading"]]
+    expected = [[4, "Ruby::MethodBodyTypeMismatch"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::UnresolvedOverloading"], [9, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected ordered finder diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 3, rejected: expected.size }
+    { accepted: 4, rejected: expected.size }
   end
 end

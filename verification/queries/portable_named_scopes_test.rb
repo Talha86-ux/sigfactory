@@ -16,7 +16,8 @@ class PortableNamedScopesTest < Minitest::Test
   end
 
   def test_leaves_dynamic_or_unsupported_scopes_unresolved
-    assert_nil parsed("scope :sent, -> { nil }")
+    # A body no filter reads is a plain scope; the checker holds it to the query.
+    assert_equal [true, 0], parsed("scope :sent, -> { nil }").values_at(:plain, :arity)
     assert_nil parsed("scope :sent, -> { where.not(sent_at: nil) }", ["sent"])
     assert_nil parsed("scope :sent, -> { where.not(sent_at: nil) } do\n  def newest = order(owner: :desc)\nend")
     assert_nil parsed("scope :sent, -> { where.not(sent_at: nil) } do\n  def where = order(sent_at: :desc)\nend", ["where"])

@@ -167,11 +167,22 @@ module ModelQueryReplay
     bound = Arel.sql("id = ?", 1)
     ordered = model.order(Arel.sql("id DESC")).where(id: ids)
     proxied = collection.order(Arel.sql("id DESC"))
+    # A plain string naming a column, with a direction in either case,
+    # passes; any other text raises before a query runs.
+    plain = model.order("id DESC").where(id: ids)
+    lower = model.order("id desc", "id").where(id: ids)
+    refused = begin
+      model.order("id; DROP TABLE x").to_a
+      false
+    rescue ActiveRecord::UnknownAttributeReference
+      true
+    end
     literal.instance_of?(Arel::Nodes::SqlLiteral) && literal.is_a?(String) && literal == "id DESC" &&
       retried.instance_of?(Arel::Nodes::SqlLiteral) && Arel.sql(literal).equal?(literal) &&
       !bound.is_a?(Arel::Nodes::SqlLiteral) &&
       ordered.is_a?(ActiveRecord::Relation) && ordered.model == model && ordered.last.id == ids.first &&
-      proxied.is_a?(ActiveRecord::Relation) && proxied.model == model
+      proxied.is_a?(ActiveRecord::Relation) && proxied.model == model &&
+      plain.is_a?(ActiveRecord::Relation) && plain.model == model && plain.last.id == ids.first && lower.last.id == ids.first && refused
   end
 
   def self.primary_abstract_class

@@ -386,8 +386,12 @@ model, a relation, and an association. `Arel.sql` with no binds gives an
 with binds it gives a bound literal, which stays untyped. The replay
 checks each case and an order by `Arel.sql("id DESC")`, and
 [ModelQuery.lean](../lean/ModelQuery.lean) proves the three cases of
-`arelSql`. A plain String stays refused: Rails takes one only when it
-names a column. Adapter-specific expressions are outside this signature.
+`arelSql`. A plain String is taken where it is one of the model's columns,
+alone or with `ASC`, `DESC`, `asc`, or `desc`, each written out as a
+literal type, so a misspelled column is still refused. The replay checks
+both cases and that any other string raises. Other forms Rails takes,
+such as a table prefix, stay refused. Adapter-specific expressions are
+outside this signature.
 
 ### Enum fields and selected query results
 

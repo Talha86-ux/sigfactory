@@ -239,6 +239,26 @@ module Portable
         end
         concern_text << "class ::#{name}\n#{macros.join}end\n"
       end
+      # An app helper runs in the app's view, which Rails builds from
+      # ActionView::Base with the routes and every app helper included
+      # (ActionView::Rendering.build_view_context_class), so a helper's self
+      # is that view.
+      helpers = files.filter_map do |path, text|
+        next unless path.start_with?("app/helpers/") && path.end_with?(".rb")
+        Sigfactory::Outline.of(text).filter_map { _1.name if _1.kind == "module" && declared.include?(["module", _1.name]) }
+      end.flatten.uniq.sort
+      helpers = [] unless classes.include?("ActionView::Base")
+      unless helpers.empty?
+        # A controller's helper_method names a method the view answers by
+        # calling the controller's, so the view takes it untyped.
+        shared = files.flat_map do |path, text|
+          next [] unless path.start_with?("app/controllers/") && path.end_with?(".rb")
+          Prism.parse(text).value.breadth_first_search_all { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && _1.name == :helper_method }
+            .flat_map { (_1.arguments&.arguments || []).grep(Prism::SymbolNode).map(&:unescaped) }
+        end.uniq.grep(/\A[a-z_]\w*[?!]?\z/).sort
+        concern_text << "class ::ActionView::Base\n#{helpers.map { "  include ::#{_1}\n" }.join}" \
+          "#{shared.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join}end\n"
+      end
       checked = included_blocks(files, sole.slice(*concerns))
       checked.merge("sig/models.rbs" => "#{signatures}\n#{forms}#{concern_text}").each do |path, text|
         file = File.join(dir, path)
@@ -247,7 +267,9 @@ module Portable
       end
       project = Sigfactory::Project.open(dir)
       self_of = lambda do |name|
-        if name.end_with?("::ClassMethods")
+        if helpers.include?(name) && !sole.key?(name)
+          "::ActionView::Base & ::#{name}"
+        elsif name.end_with?("::ClassMethods")
           owner = sole[name.delete_suffix("::ClassMethods")]
           "singleton(::#{owner}) & ::#{name}" if owner
         else

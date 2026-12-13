@@ -437,3 +437,5 @@ The class that includes such a module includes the declared module too, so it an
 `ActionDispatch::IntegrationTest` also lists the public methods of `ActionDispatch::Integration::Session`, such as `response`, which its `method_missing` hands to the session.
 
 A plain class body may hold `class << self` with defs and visibility calls, which Outline reads as the class's own methods. A module that extends itself, such as `module Oauth::McpServer; extend self`, is declared with its instance methods, since they run on the module.
+
+An app helper runs in the app's view, which Rails builds from `ActionView::Base` with the routes' `url_helpers` and every app helper included (`ActionView::Rendering.build_view_context_class`; the archive markers say so). So a helper module's self is `ActionView::Base & Helper`, `ActionView::Base` lists what the replay sees it answer, the routes contract gives it the route helpers, and each name a controller passes to `helper_method` is a view method, untyped.

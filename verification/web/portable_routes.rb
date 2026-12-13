@@ -173,6 +173,20 @@ module PortableRoutes
     }
   }.freeze
 
+  # A helper runs in a view whose class Rails builds with the routes'
+  # url_helpers included.
+  VIEW_ROUTES = {
+    "actionview" => { "lib/action_view/rendering.rb" => [
+      "def build_view_context_class(klass, supports_path, routes, helpers)", "include routes.url_helpers(supports_path)",
+      "include helpers"
+    ] }
+  }.freeze
+
+  def self.view_routes?(files, lock, cache)
+    cache && files.any? { |path, _| path.start_with?("app/helpers/") } &&
+      PortableParameters.sources(lock, cache, files: VIEW_ROUTES)
+  end
+
   def self.system_test_routes?(files, lock, cache)
     cache && files.any? { |path, text| path.start_with?("test/") && text.match?(/<\s*(?:::)?ActionDispatch::SystemTestCase\b/) } &&
       PortableParameters.sources(lock, cache, files: SYSTEM_TEST_ROUTES)
@@ -227,6 +241,11 @@ module PortableRoutes
     system_test = system_test_routes?(files, File.binread(File.join(root, "Gemfile.lock")), cache)
     owners = controller_roots.map { _1[:owner] } + (test_case ? ["ActionController::TestCase"] : []) +
       (system_test ? ["ActionDispatch::SystemTestCase"] : [])
+    view = view_routes?(files, File.binread(File.join(root, "Gemfile.lock")), cache)
+    if view
+      owners << "ActionView::Base"
+      rbs << "module ::ActionView\nend\n"
+    end
     owners.each do |owner|
       rbs << "class ::#{owner}\n"
       helpers.each do |helper|
@@ -237,7 +256,7 @@ module PortableRoutes
       rbs << PortableApplication.untyped(untyped, [])
       rbs << "end\n"
     end
-    result = { roots: controller_roots.map { _1[:owner] }, helpers:, untyped_helpers: untyped, test_case: !!test_case, system_test: !!system_test,
+    result = { roots: controller_roots.map { _1[:owner] }, helpers:, untyped_helpers: untyped, test_case: !!test_case, system_test: !!system_test, view: !!view,
       models:, default_parameters: defaults, observation:,
       assumptions: ["standard Rails inflector and draw context", "controller receives the app's routes",
         "standard path helper options on normal return", "no custom helper replacement",

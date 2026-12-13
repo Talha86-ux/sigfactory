@@ -88,6 +88,8 @@ end
 # ancestors' included, so a declaration with no superclass refuses none.
 FRAMEWORK = /\b(?:Arel|ActiveRecord|ActiveModel|ActiveSupport|ActiveJob|ActionController|ActionDispatch|ActionMailer|ActionView)(?:::[A-Z]\w*)+/
 named = root ? Dir.glob("{app,lib,test,config}/**/*.rb", base: root).flat_map { File.read(File.join(root, _1)).scan(FRAMEWORK) } : []
+# An app helper runs in a view, an ActionView::Base, so its methods answer.
+named << "ActionView::Base" if root && Dir.glob("app/helpers/**/*.rb", base: root).any?
 # The outer names too, so a nested module is declared inside modules, not
 # names that may be classes.
 named = named.flat_map { |name| parts = name.split("::"); (2..parts.size).map { parts.first(_1).join("::") } }

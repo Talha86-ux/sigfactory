@@ -8,17 +8,36 @@ module PortableOrderedFinders
     "lib/active_record/relation/finder_methods.rb" => ["def last(limit = nil)",
       "return find_last(limit) if loaded? || has_limit_or_offset?", "limit ? result.reverse : result.first",
       "limit ? records.last(limit) : records.last"],
-    "lib/active_record/associations/collection_proxy.rb" => ["def last(limit = nil)", "load_target if find_from_target?"]
+    "lib/active_record/associations/collection_proxy.rb" => ["def last(limit = nil)", "load_target if find_from_target?"],
+    "lib/arel.rb" => ["def self.sql(sql_string, *positional_binds, retryable: false, **named_binds)",
+      "if Arel::Nodes::SqlLiteral === sql_string", "elsif positional_binds.empty? && named_binds.empty?",
+      "Arel::Nodes::SqlLiteral.new(sql_string, retryable: retryable)"],
+    "lib/arel/nodes/sql_literal.rb" => ["class SqlLiteral < String"]
   } }.freeze
   OBSERVATIONS = %w[model_identity fresh_relation sorted_symbols sorted_directions counted loaded limited empty zero
-    nil_argument collection invalid_direction].freeze
+    nil_argument collection invalid_direction raw_sql].freeze
 
-  def self.order(columns, target)
+  # raw: Arel.sql's literal, which order takes as written SQL.
+  def self.order(columns, target, raw: false)
     keys = columns.map { |column| ":#{column}" }.join(" | ")
     directions = columns.map { |column| "?#{column}: (:asc | :desc)" }.join(", ")
     "  def order: ((#{keys}), *(#{keys})) -> #{target}::_Query\n" \
-      "           | ({ #{directions} }) -> #{target}::_Query\n"
+      "           | ({ #{directions} }) -> #{target}::_Query\n" +
+      (raw ? "           | (::Arel::Nodes::SqlLiteral) -> #{target}::_Query\n" : "")
   end
+
+  # Arel.sql with no binds gives a SqlLiteral, a String, and gives a
+  # SqlLiteral back as it is; with binds it gives a bound literal, untyped.
+  ARELS = <<~RBS
+    module ::Arel
+      def self.sql: (::String, ?retryable: boolish) -> ::Arel::Nodes::SqlLiteral
+                  | (::String, *untyped, ?retryable: boolish, **untyped) -> untyped
+    end
+    module ::Arel::Nodes
+    end
+    class ::Arel::Nodes::SqlLiteral < ::String
+    end
+  RBS
 
   def self.last(target)
     "  def last: (?nil) -> #{target}?\n" \
@@ -39,6 +58,8 @@ module PortableOrderedFinders
         def nonnullable = ::#{model}.order(:id).last
         def nonexistent_column = ::#{model}.order(:#{missing})
         def invalid_direction = ::#{model}.order(id: :down)
+        def raw = ::#{model}.order(Arel.sql("id DESC")).last
+        def bare_string = ::#{model}.order("id DESC")
       end
     RUBY
     rbs = <<~RBS
@@ -48,11 +69,13 @@ module PortableOrderedFinders
         def nonnullable: () -> ::#{model}
         def nonexistent_column: () -> void
         def invalid_direction: () -> void
+        def raw: () -> ::#{model}?
+        def bare_string: () -> void
       end
     RBS
     diagnostics = Portable.measure({ "app/ordered_finder_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
-    expected = [[4, "Ruby::MethodBodyTypeMismatch"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::UnresolvedOverloading"]]
+    expected = [[4, "Ruby::MethodBodyTypeMismatch"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::UnresolvedOverloading"], [8, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected ordered finder diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 2, rejected: expected.size }
+    { accepted: 3, rejected: expected.size }
   end
 end

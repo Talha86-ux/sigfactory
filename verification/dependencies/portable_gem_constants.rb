@@ -9,6 +9,7 @@
 require "digest"
 require_relative "../../lib/railscan/outline"
 require_relative "../web/portable_application"
+require_relative "../application/portable_library_surface"
 
 module PortableGemConstants
   # Gems whose require starts a server, or the whole framework surface,
@@ -69,10 +70,21 @@ module PortableGemConstants
 
   def self.declare(signature, constants)
     declared = signature.scan(/^(?:module|class) (::[\w:]+)/).flatten
+    kinds = signature.scan(/^(module|class) (::[\w:]+)/).to_h { [_2, _1] }
+    decls = nil
     text = +""
     constants.sort_by { |name, _| [name.count(":"), name] }.each do |name, row|
       full = "::#{name}"
-      next if declared.include?(full)
+      # A constant another contract declares, such as Arel for Active
+      # Record's order, takes the methods that contract leaves out.
+      if declared.include?(full)
+        decls ||= RBS::Parser.parse_signature(signature).last
+        have = PortableLibrarySurface.answered(decls, full)
+        body = PortableApplication.untyped(row.fetch("instance"), have.fetch(:instance, [])) +
+          PortableApplication.untyped(row.fetch("singleton"), have.fetch(:singleton, []), "self.")
+        text << "#{kinds.fetch(full, 'module')} #{full}\n#{body}end\n" unless body.empty?
+        next
+      end
       name.split("::")[0..-2].each_index do |index|
         outer_name = name.split("::")[0..index].join("::")
         outer = "::#{outer_name}"

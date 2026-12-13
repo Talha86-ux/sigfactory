@@ -60,7 +60,8 @@ module ModelQueryCertificates
       union = RBS::Parser.parse_type(columns.map { ":#{_1}" }.join(" | "))
       directions = RBS::Parser.parse_type("{ #{columns.map { "?#{_1}: (:asc | :desc)" }.join(', ')} }")
       args = actual.map { _1.type.required_positionals.map(&:type) }
-      unless args == [[union], [directions]] && actual.first.type.rest_positionals.type == union &&
+      literal = RBS::Parser.parse_type("::Arel::Nodes::SqlLiteral")
+      unless args == [[union], [directions], [literal]] && actual.first.type.rest_positionals.type == union &&
           actual.last.type.rest_positionals.nil? && actual.all? { _1.type.return_type.to_s == "#{target}::_Query" }
         raise "Changed order contract"
       end
@@ -186,6 +187,8 @@ module ModelQueryCertificates
       expected = PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
       raise "Changed ordered finder replay" unless source.fetch("ordered_finders") && source.fetch("ordered_finder_observation") == expected
       observations << "theorem observed_last_empty : selectLast ([] : List Nat) none = .single none := last_on_empty"
+      observations << "theorem observed_raw_sql_literal (sql : String) : arelSql (.text sql) 0 = .literal sql := plain_sql_is_literal sql"
+      observations << "theorem observed_raw_sql_kept (sql : String) (binds : Nat) : arelSql (.literal sql) binds = .literal sql := literal_sql_is_kept sql binds"
       observations << "theorem observed_last_suffix : selectLast ([1, 2, 3] : List Nat) (some 2) = .many [2, 3] := by decide"
     end
     temporals = report.dig("temporal", "fields") || []

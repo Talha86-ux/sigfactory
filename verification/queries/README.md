@@ -341,8 +341,16 @@ already-loaded and limited relation paths.
 integer count it returns an array of records in relation order, including
 an empty array for zero or an empty relation. Lean checks these result
 shapes on the ordered rows. Steep rejects an unknown column, an invalid
-direction, and a call that assumes a record exists. Custom SQL orders
-and adapter-specific expressions are outside this signature.
+direction, and a call that assumes a record exists.
+
+`order` also takes the literal `Arel.sql` gives, as written SQL, on a
+model, a relation, and an association. `Arel.sql` with no binds gives an
+`Arel::Nodes::SqlLiteral`, a `String`, and gives a literal back as it is;
+with binds it gives a bound literal, which stays untyped. The replay
+checks each case and an order by `Arel.sql("id DESC")`, and
+[ModelQuery.lean](../lean/ModelQuery.lean) proves the three cases of
+`arelSql`. A plain String stays refused: Rails takes one only when it
+names a column. Adapter-specific expressions are outside this signature.
 
 ### Enum fields and selected query results
 

@@ -150,10 +150,27 @@ module ModelQueryReplay
       zero: desc.last(0).empty?,
       nil_argument: desc.last(nil).id == ids.first,
       collection: proxy.last(2).map(&:id) == associated_ids.last(2) && collection.last.instance_of?(model),
-      invalid_direction:
+      invalid_direction:,
+      raw_sql: raw_sql(model, collection, ids)
     }
     raise "Unexpected ordered finder behavior #{evidence}" unless evidence.values.all?
     evidence
+  end
+
+  # Arel.sql with no binds gives a SqlLiteral, which is a String, and hands
+  # one back as it is; with binds it gives a bound literal. order takes the
+  # literal as written SQL on a model and on an association.
+  def self.raw_sql(model, collection, ids)
+    literal = Arel.sql("id DESC")
+    retried = Arel.sql("id DESC", retryable: true)
+    bound = Arel.sql("id = ?", 1)
+    ordered = model.order(Arel.sql("id DESC")).where(id: ids)
+    proxied = collection.order(Arel.sql("id DESC"))
+    literal.instance_of?(Arel::Nodes::SqlLiteral) && literal.is_a?(String) && literal == "id DESC" &&
+      retried.instance_of?(Arel::Nodes::SqlLiteral) && Arel.sql(literal).equal?(literal) &&
+      !bound.is_a?(Arel::Nodes::SqlLiteral) &&
+      ordered.is_a?(ActiveRecord::Relation) && ordered.model == model && ordered.last.id == ids.first &&
+      proxied.is_a?(ActiveRecord::Relation) && proxied.model == model
   end
 
   def self.primary_abstract_class

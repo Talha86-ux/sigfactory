@@ -477,7 +477,7 @@ module PortableModelQueries
         writers.each { |column| class_members << "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n" }
       end
       columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
-      order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target)
+      order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
       last = ordered_finders ? PortableOrderedFinders.last(target) : ""
       class_order = ordered_finders && columns.any? && !overridden.include?(:order)
       class_last = ordered_finders && !overridden.include?(:last)
@@ -515,6 +515,12 @@ module PortableModelQueries
         class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
         sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
+    end
+    # Declared once, after the models, for their order overloads. No
+    # earlier contract declares Arel; one that did would need merging.
+    if ordered_finders && emitted.any?
+      raise "Arel is already declared" if text.match?(/^(?:module|class) ::Arel\b/)
+      rbs << PortableOrderedFinders::ARELS
     end
     [rbs, { observation:, models: emitted, construction:, primary_abstract_class:, iteration:, ordered_finders:, temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",

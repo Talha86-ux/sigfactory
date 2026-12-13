@@ -51,7 +51,7 @@ classes = CLASSES.transform_values(&surface)
 # test case, a helper module or a mailer preview, that the frameworks
 # loaded above define. It lists every method the value answers, its
 # ancestors' included, so a declaration with no superclass refuses none.
-FRAMEWORK = /\b(?:ActiveRecord|ActiveModel|ActiveSupport|ActiveJob|ActionController|ActionDispatch|ActionMailer|ActionView)(?:::[A-Z]\w*)+/
+FRAMEWORK = /\b(?:Arel|ActiveRecord|ActiveModel|ActiveSupport|ActiveJob|ActionController|ActionDispatch|ActionMailer|ActionView)(?:::[A-Z]\w*)+/
 named = root ? Dir.glob("{app,lib,test,config}/**/*.rb", base: root).flat_map { File.read(File.join(root, _1)).scan(FRAMEWORK) } : []
 # The outer names too, so a nested module is declared inside modules, not
 # names that may be classes.

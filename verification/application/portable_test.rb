@@ -71,6 +71,18 @@ class PortableTest < Minitest::Test
     assert_equal files.fetch("app/models/shelf.rb"), checked.fetch("app/models/shelf.rb")
   end
 
+  def test_a_module_mixed_in_where_outline_does_not_see_gets_no_self
+    files = {
+      "app/models/shelf.rb" => "class Shelf < ApplicationRecord\n  include Labeled\n  include Tagged\nend\n",
+      "app/models/concerns/labeled.rb" => "module Labeled\n  def label = 1\nend\n",
+      "app/models/concerns/tagged.rb" => "module Tagged\n  def tag = 1\nend\n",
+      "config/initializers/labels.rb" => "Crate.include Labeled\nCrate.class_eval do\n  include ::Tagged\nend\n"
+    }
+    assert_equal Set["Labeled", "Tagged"], Portable.mixed_elsewhere(files)
+    assert_empty Portable.sole_includers(files, Set["Shelf"], Portable.mixed_elsewhere(files))
+    assert_equal({ "Labeled" => "Shelf", "Tagged" => "Shelf" }, Portable.sole_includers(files, Set["Shelf"]))
+  end
+
   def test_a_concern_several_classes_include_reads_as_their_union
     files = {
       "app/models/shelf.rb" => "class Shelf < ApplicationRecord\n  include Labeled\nend\n",

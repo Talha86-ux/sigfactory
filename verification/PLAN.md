@@ -89,6 +89,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | update and update! with a key whose column type is unread name the key with an untyped value; a model whose own code updates itself from a hash or a splat keeps them untyped (Writebook 315 to 288) | 97 | 1349 |
 | Action Cable: the surface replay lists its classes where the app locks it, skeletons take its connection and channel bases with their macros, and ActionCable::Connection::TestCase is a test base, also for a test class written inside an app module (Writebook 288 to 276) | 97 | 1349 |
 | test classes three or more names deep, such as Oauth::Client::MetadataDocumentTest, where each middle name is a model or a directory module (Writebook 276 to 260) | 97 | 1349 |
+| a module some code mixes in where Outline does not see it (a call with a receiver, or one in a block) gets no self from its app includers (Writebook 260, one error moves to the helper TurboStreamActionsHelper, which Turbo's tag builder also prepends) | 97 | 1349 |
 
 A scalar column's `where` value also takes a set of that type and a range whose ends are bound as the column, including a nil end. A `belongs_to` name takes the record, nil, or a list or set of records. The result stays the model's query. The replay, on the shop's Rails and on Writebook's Rails, checks a finite range, an endless range, a set, an empty set, `where(shelf: shelf)`, and that a string range on an integer column is cast. On this tree the distinct errors stay 154 and the untyped receivers stay 1367. The step adds no diagnostic.
 

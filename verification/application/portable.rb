@@ -76,13 +76,14 @@ module Portable
 
   # Each app module that exactly one class includes, by that class, when
   # the signatures declare it.
-  def self.sole_includers(files, classes)
+  def self.sole_includers(files, classes, elsewhere = Set.new)
     outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
     names = outlines.map(&:name).to_set
     includers = {}
     outlines.each do |outline|
       outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
     end
+    includers.reject! { |mod, _| mixed_elsewhere?(elsewhere, mod) }
     sole = includers.filter_map { |mod, owners| [mod, owners.first] if names.include?(mod) && owners.one? && classes.include?(owners.first) }.to_h
     # A module that one such module alone includes runs on the same class.
     loop do
@@ -93,6 +94,40 @@ module Portable
       sole.merge!(more)
     end
     sole
+  end
+
+  # The names of the modules some code mixes in where Outline does not see
+  # it: a call with a receiver, such as ActiveStorage::DiskController.include
+  # M, or one inside a block or a method, such as class_eval do include M.
+  # Such a module also runs on what that code names, so no self is given.
+  def self.mixed_elsewhere(files)
+    found = Set.new
+    files.each do |path, text|
+      next unless path.end_with?(".rb")
+      walk = lambda do |node, in_body|
+        if node.is_a?(Prism::CallNode) && %i[include extend prepend].include?(node.name) &&
+           (!in_body || (node.receiver && !node.receiver.is_a?(Prism::SelfNode)))
+          (node.arguments&.arguments || []).each do |arg|
+            found << arg.slice.delete_prefix("::") if arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode)
+          end
+        end
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          (node.body&.body || []).each { walk.(_1, true) }
+        when Prism::ProgramNode
+          node.statements.body.each { walk.(_1, true) }
+        else
+          node.compact_child_nodes.each { walk.(_1, false) }
+        end
+      end
+      walk.(Prism.parse(text).value, true)
+    end
+    found
+  end
+
+  # Whether a module's name may be one of those names.
+  def self.mixed_elsewhere?(elsewhere, name)
+    elsewhere.any? { name == _1 || name.end_with?("::#{_1}") }
   end
 
   # Each app module two or more declared classes include directly, and no
@@ -207,11 +242,12 @@ module Portable
       # module no contract declares is declared empty, with an empty
       # ClassMethods, so the checker reads its bodies with that self; it
       # claims no method.
-      sole = sole_includers(files, classes)
+      elsewhere = mixed_elsewhere(files)
+      sole = sole_includers(files, classes, elsewhere)
       # One that several declared classes include runs on any of them: its
       # self is their union, so a call checks only where every one answers.
       # It goes in annotations, which take a union only without parentheses.
-      common = shared_includers(files, classes).reject { |mod, owners| sole.key?(mod) || owners.any? { (signatures + forms).include?("class ::#{_1}[") } }
+      common = shared_includers(files, classes).reject { |mod, owners| sole.key?(mod) || mixed_elsewhere?(elsewhere, mod) || owners.any? { (signatures + forms).include?("class ::#{_1}[") } }
       union = ->(owners, single) { owners.map { single ? "singleton(::#{_1})" : "::#{_1}" }.join(" | ") }
       # The app modules these include are declared the same way, with no
       # self where more than one class or module includes them.
@@ -276,6 +312,7 @@ module Portable
         Sigfactory::Outline.of(text).filter_map { _1.name if _1.kind == "module" && declared.include?(["module", _1.name]) }
       end.flatten.uniq.sort
       helpers = [] unless classes.include?("ActionView::Base")
+      helpers = helpers.reject { mixed_elsewhere?(elsewhere, _1) }
       unless helpers.empty?
         # A controller's helper_method names a method the view answers by
         # calling the controller's, so the view takes it untyped.

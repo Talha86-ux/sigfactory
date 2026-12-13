@@ -44,7 +44,9 @@ surface = lambda do |value|
   { kind: klass ? "class" : "module", superclass: klass ? value.superclass&.name : nil, core_superclass: core&.name,
     instance: names.(value.public_instance_methods - base.public_instance_methods),
     private_instance: names.(value.private_instance_methods - base.private_instance_methods),
-    singleton: names.(value.singleton_class.public_instance_methods - (klass ? Class : Module).public_instance_methods) }
+    singleton: names.(value.singleton_class.public_instance_methods - (klass ? Class : Module).public_instance_methods),
+    # A class whose own initialize is not Object's takes what new passes it.
+    initializes: klass && ![Object, BasicObject].include?(value.instance_method(:initialize).owner) }
 end
 classes = CLASSES.transform_values(&surface)
 # Each other framework class or module the app's sources name, such as a

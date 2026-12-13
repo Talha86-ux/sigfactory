@@ -15,6 +15,10 @@ require_relative "portable_skeletons"
 module PortableLibrarySurface
   INTERFACES = { "_Query" => "query", "_Rows" => "rows" }.freeze
 
+  # new passes its arguments to initialize; where the class has its own,
+  # the replay says so and the signature takes any arguments.
+  INITIALIZE = "  def initialize: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> void\n"
+
   def self.declared(decls)
     decls.flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)
       .group_by(&:kind).transform_values { |defs| defs.map { _1.name.to_s } }
@@ -69,6 +73,7 @@ module PortableLibrarySurface
       body = PortableApplication.untyped(methods.fetch("instance"), instance) +
         private_untyped(methods.fetch("private_instance"), instance + methods.fetch("instance")) +
         PortableApplication.untyped(methods.fetch("singleton"), have.fetch(:singleton, []), "self.")
+      body << INITIALIZE if methods["initializes"] && !instance.include?("initialize")
       counts[name] = body.lines.size
       added << "class ::#{name}\n#{body}end\n" unless body.empty?
     end
@@ -128,6 +133,7 @@ def self.referenced(decls, observed, counts)
       body = PortableApplication.untyped(methods.fetch("instance"), instance) +
         private_untyped(methods.fetch("private_instance"), instance + methods.fetch("instance")) +
         PortableApplication.untyped(methods.fetch("singleton"), have.fetch(:singleton, []), "self.")
+      body << INITIALIZE if methods["initializes"] && !instance.include?("initialize")
       next if kinds.key?(name) && body.empty?
       counts[name] = body.lines.size
       unless kinds.key?(name)

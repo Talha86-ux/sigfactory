@@ -158,6 +158,9 @@ name is declared only inside names that are declared or listed, since an
 outer name may be a class. This runs before the skeletons, so an app class
 may mix in such a module. A mailer's skeleton also answers each public
 action on the class, as `ActionMailer::Base` does.
+A class whose own `initialize` is not `Object`'s, as the replay says, also
+takes an untyped `initialize`, so `new` passes it any arguments; a model's
+typed `initialize` still comes first.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

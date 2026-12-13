@@ -59,7 +59,7 @@ class PortableLibrarySurfaceTest < Minitest::Test
       "ActionController::ParameterMissing" => { kind: "class", superclass: "KeyError", instance: %w[param],
         private_instance: [], singleton: [] },
       "ActionController::RoutingError" => { kind: "class", superclass: "ActionController::ActionControllerError",
-        core_superclass: "StandardError", instance: [], private_instance: [], singleton: [] },
+        core_superclass: "StandardError", instance: [], private_instance: [], singleton: [], initializes: true },
       "ActionView::Helpers::DateHelper" => { kind: "module", superclass: nil, instance: %w[time_ago_in_words],
         private_instance: [], singleton: [] },
       "ActiveSupport::TestCase" => { kind: "class", superclass: "Minitest::Test", instance: %w[assert_not],
@@ -69,7 +69,8 @@ class PortableLibrarySurfaceTest < Minitest::Test
     assert_includes text, "module ::ActionMailer\nend\nclass ::ActionMailer::TestCase < ::ActiveSupport::TestCase\n  def assert_emails: "
     # KeyError takes type arguments the replay does not know.
     assert_includes text, "class ::ActionController::ParameterMissing\n  def param: "
-    assert_includes text, "class ::ActionController::RoutingError < ::StandardError\nend\n"
+    # Its own initialize takes what new passes it.
+    assert_includes text, "class ::ActionController::RoutingError < ::StandardError\n#{PortableLibrarySurface::INITIALIZE}end\n"
     # Helpers is not a framework root and nothing declares or lists it, so it may be a class.
     refute_includes text, "DateHelper"
     text, = declare(observation.merge(referenced: referenced.merge("ActionView::Helpers" => { kind: "module", instance: [],

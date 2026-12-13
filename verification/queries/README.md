@@ -172,6 +172,15 @@ observed decoders, unmodified queries, qualified column strings, and
 ordinary synchronous SQL. Changes to joins, scopes, aliases, decoding
 or constraints require new evidence.
 
+The portable check gives `joins`, `left_joins`, and `left_outer_joins`
+the association names it already resolved, and a string for a join
+written by hand. `left_joins` and `left_outer_joins` return `_Left`,
+whose `pluck` of the other table's `id` is optional. `joins` returns
+the model's query. `distinct` returns that same relation. The replay
+deletes the parent: the inner join drops the row, the left join keeps
+it with a NULL id, a loaded association still answers the parent, and
+a fresh read does not.
+
 The association reader remains nullable. Deleting a customer after the
 join removes the order from a new inner result, whereas the left join
 still emits a row with a NULL target. The earlier record returns the

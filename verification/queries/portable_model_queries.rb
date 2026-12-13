@@ -41,7 +41,9 @@ module PortableModelQueries
     "lib/active_record/persistence.rb" => ["def create!(attributes = nil, &block)", "attributes.collect { |attr| create!(attr, &block) }", "object.save!", "object"],
     "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"], ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"],
       "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)", ["spawn.includes!(*args)", "spawn._includes!(args)"],
-      "extend(*extending_values) if extending_values.any?"],
+      "extend(*extending_values) if extending_values.any?",
+      "def joins(*args)", "def left_outer_joins(*args)", "alias :left_joins :left_outer_joins",
+      "def distinct(value = true)"],
     "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }", "_scoping(nil, registry) { instance_exec(...) || self }"],
     "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1'],
     "lib/active_record/relation/predicate_builder.rb" => [
@@ -197,6 +199,32 @@ module PortableModelQueries
   # A range's endpoints are bound as the column, including a nil end.
   # A set is read by the array handler. A belongs_to value is the record,
   # or nil, or a list of them, not a range of records.
+  # A left join can miss the other table, so that table's id in pluck is
+  # nil even when the column itself is required. An inner join drops the
+  # row instead. The association reader stays nilable either way.
+  def self.left_pluck_arms(model, models)
+    model.fetch(:associations).filter_map do |edge|
+      next unless edge[:target] && edge[:name].to_s.match?(PortableSchema::IDENT)
+      other = models[edge[:target]]
+      table = other && other[:table].to_s
+      next unless table.match?(PortableSchema::IDENT)
+      column = other.fetch(:columns).find { _1[:name] == "id" && _1[:type] }
+      next unless column
+      type = column[:type].to_s.end_with?("?") ? column[:type] : "(#{column[:type]})?"
+      ["#{edge[:name]}", "(\"#{table}.id\") -> ::Array[#{type}]"]
+    end.uniq
+  end
+
+  def self.join_methods(names, target, left)
+    return "" if names.empty?
+    union = names.map { ":#{_1}" }.join(" | ")
+    argument = names.one? ? union : "(#{union})"
+    %w[joins left_joins left_outer_joins].map { |method|
+      returns = method == "joins" || !left ? "#{target}::_Query" : "#{target}::_Left"
+      "  def #{method}: (#{argument}) -> #{returns}\n              | (::String, *untyped) -> #{target}::_Query\n"
+    }.join
+  end
+
   def self.simple_optional?(type) = type.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)*\?\z/)
 
   def self.where_column(type, values)
@@ -310,7 +338,8 @@ module PortableModelQueries
       [10, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" && _1[:writers].include?("id") }
-    return { accepted: 6, rejected: expected.size } unless built
+    extra = probe_joins(signature, report)
+    return { accepted: 6 + extra[:accepted], rejected: expected.size + extra[:rejected] } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
       class SigfactoryModelConstructionProbe
@@ -337,7 +366,38 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::ArgumentTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 8, rejected: expected.size + built_expected.size }
+    extra = probe_joins(signature, report)
+    { accepted: 8 + extra[:accepted], rejected: expected.size + built_expected.size + extra[:rejected] }
+  end
+
+  def self.probe_joins(signature, report)
+    model = report.fetch(:models, []).find { _1[:class_where] && _1[:joins].is_a?(Array) && _1[:joins].any? }
+    return { accepted: 0, rejected: 0 } unless model
+    owner = "::#{model.fetch(:name)}"
+    row = model[:joins].first
+    column = row.fetch("pluck")[/\"([^\"]+)\"/, 1]
+    ruby = <<~RUBY
+      class SigfactoryJoinProbe
+        def inner = #{owner}.joins(:#{row.fetch("name")})
+        def outer = #{owner}.left_joins(:#{row.fetch("name")})
+        def sql = #{owner}.joins("LEFT OUTER JOIN t ON t.id = t.id")
+        def bad = #{owner}.joins(:missing_sigfactory_join)
+        def outer_id = #{owner}.left_joins(:#{row.fetch("name")}).pluck("#{column}")
+      end
+    RUBY
+    rbs = <<~RBS
+      class SigfactoryJoinProbe
+        def inner: () -> #{owner}::_Query
+        def outer: () -> #{owner}::_Left
+        def sql: () -> #{owner}::_Query
+        def bad: () -> #{owner}::_Query
+        def outer_id: () -> ::Array[::String]
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/join_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    expected = [[5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
+    raise "Unexpected join diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 3, rejected: expected.size }
   end
 
   def self.probe_enum(signature, report)
@@ -454,6 +514,10 @@ module PortableModelQueries
         expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range record_id]
         raise "Unexpected where values #{where_values}" unless where_values&.slice(*expected) == expected.to_h { [_1, true] }
       end
+      if observation["sources"]&.key?("lib/active_record/relation/query_methods.rb") && observation.key?("joins")
+        expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
+        raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
+      end
       # A query serializes a Symbol as its name for a string column.
       if keyed["symbol"]
         model.fetch(:columns).each do |column|
@@ -528,6 +592,9 @@ module PortableModelQueries
         "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
       end.join
       association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }
+      join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) }
+      left_arms = observation["joins"] ? left_pluck_arms(model, models) : []
+      join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?) : ""
       pluck_arms = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }.join("\n    | ")
       pluck = pluck_arms.empty? ? "" : "  def pluck: #{pluck_arms}\n"
       money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
@@ -558,6 +625,7 @@ module PortableModelQueries
       class_aggregates.each { |_, signature| class_members << signature.sub("def ", "def self.") }
       class_members << pluck.sub("def pluck", "def self.pluck") unless overridden.include?(:pluck)
       class_members << query.sub("def where", "def self.where") unless overridden.include?(:where)
+      class_members << join_text.gsub("def ", "def self.") unless overridden.intersect?(%i[joins left_joins left_outer_joins])
       class_members << create.sub("def create!", "def self.create!") unless overridden.include?(:create!)
       if class_construct
         block = "?{ (#{target}) -> void }"
@@ -641,6 +709,8 @@ module PortableModelQueries
         "  def exists?: () -> bool\n  def count: () -> ::Integer\n  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
         "  def first!: () -> #{target}\n#{pluck}#{aggregate_methods}#{each}"
+      rbs << "  def distinct: (?bool) -> self\n" if observation["joins"]
+      rbs << join_text
       unless association_names.empty?
         rbs << "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n"
       end
@@ -656,11 +726,18 @@ module PortableModelQueries
         rbs << delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join
       end
       rbs << "end\n"
+      if left_arms.any?
+        own = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }
+        rbs << "interface #{target}::_Left\n#{query}" \
+          "  def distinct: (?bool) -> self\n" \
+          "  def pluck: #{(left_arms.map(&:last) + own).join("\n    | ")}\nend\n"
+      end
       emitted << { name:, fields:, query_types:, where_associations: associations, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
         class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
-        sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
+        sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
+        joins: left_arms.map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }
     end
     # Declared once, after the models, for their order overloads. No
     # earlier contract declares Arel; one that did would need merging.

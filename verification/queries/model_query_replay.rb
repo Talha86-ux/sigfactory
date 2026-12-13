@@ -731,6 +731,28 @@ module ModelQueryReplay
       record_id: Parcel.where(id: nested).ids == [nested.id] && Parcel.where(shelf_id: nested.shelf).ids.include?(nested.id)
     }
     raise "Unexpected where values #{where_values}" unless where_values.values.all?
+    # An inner join drops a row whose parent is gone. A left join keeps
+    # the row and the parent's id is NULL. A loaded association can still
+    # answer the deleted parent; a fresh read cannot.
+    parent = ModelQueryReplay::Shelf.create!
+    child = Parcel.create!(shelf: parent, keeper:, label: "joined")
+    loaded = Parcel.find(child.id)
+    cached_parent = loaded.shelf
+    parent.delete
+    joins = {
+      inner: Parcel.joins(:shelf).where(id: child.id).none?,
+      left: Parcel.left_joins(:shelf).where(id: child.id).exists?,
+      outer: Parcel.left_outer_joins(:shelf).where(id: child.id).exists?,
+      alias_method: ActiveRecord::Relation.instance_method(:left_joins).original_name == :left_outer_joins,
+      distinct: Parcel.left_outer_joins(:shelf).distinct.model == Parcel,
+      orphan_pluck: Parcel.left_joins(:shelf).where(id: child.id).pluck("replay_shelves.id") == [nil],
+      cached: cached_parent&.id == parent.id,
+      fresh: Parcel.find(child.id).shelf.nil?,
+      string_join: Parcel.joins("LEFT OUTER JOIN replay_shelves ON replay_shelves.id = replay_parcels.shelf_id")
+        .where(id: child.id).exists?
+    }
+    child.destroy
+    raise "Unexpected joins #{joins}" unless joins.values.all?
     # A collection answers any? without a block from the rows, and select
     # with columns as a query, not an Array.
     raise "Unexpected collection any? or select" unless shelf.parcels.any? == true && Shelf.create!.parcels.any? == false &&
@@ -798,7 +820,7 @@ module ModelQueryReplay
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
       inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
-      reserved_relation_methods:, keyed_queries: keyed, where_values:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,

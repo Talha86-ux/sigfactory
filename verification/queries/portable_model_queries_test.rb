@@ -4,6 +4,17 @@ require "minitest/autorun"
 require_relative "portable_model_queries"
 
 class PortableModelQueriesTest < Minitest::Test
+  def test_left_join_pluck_of_the_other_table_is_optional
+    model = { associations: [{ name: "shelf", target: "Shelf" }], columns: [] }
+    models = { "Shelf" => { table: "replay_shelves", columns: [{ name: "id", type: "::Integer?" }] } }
+    assert_equal [["shelf", "(\"replay_shelves.id\") -> ::Array[::Integer?]"]],
+      PortableModelQueries.left_pluck_arms(model, models)
+    text = PortableModelQueries.join_methods(["shelf"], "::Parcel", true)
+    assert_includes text, "def joins: (:shelf) -> ::Parcel::_Query"
+    assert_includes text, "def left_joins: (:shelf) -> ::Parcel::_Left"
+    assert_includes text, "| (::String, *untyped) -> ::Parcel::_Query"
+  end
+
   def test_where_adds_a_range_and_a_set_for_a_scalar_and_not_for_an_association
     assert_equal "::Integer? | ::Array[::Integer?] | ::Set[::Integer?] | ::Range[(::Integer | nil)]",
       PortableModelQueries.where_column("::Integer?", true)

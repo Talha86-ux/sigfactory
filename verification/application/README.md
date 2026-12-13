@@ -423,3 +423,5 @@ model describes these cases without modeling the full floating-point
 implementation or uniqueness of the inferred input domain.
 
 The Steepfile reads the standard libraries the app requires by a literal `require` and that the rbs gem ships, and `date` when the app names `Date` or `DateTime`. `Open3.capture2e` also takes an environment hash and spawn options, as Ruby's own `Open3` does.
+
+The check hands the checker the classes and modules the signatures declare, so a callback block such as `before_action do` reads as an instance of its class, as Ruby runs it.

@@ -91,6 +91,12 @@ module Portable
         File.binwrite(file, text)
       end
       project = Sigfactory::Project.open(dir)
+      # A block Ruby runs on an instance, such as `before_action do`, reads
+      # as that instance when the signatures declare its class.
+      declared = (signatures + forms).scan(/^\s*(class|module) ::([A-Z]\w*(?:::[A-Z]\w*)*)/)
+      names = declared.to_set(&:last)
+      classes = declared.filter_map { |kind, name| name if kind == "class" }.to_set
+      project.implementing(->(name) { names.include?(name) }, ->(_) {}, ->(name) { "::#{name}" if classes.include?(name) })
       raise "Incomplete file set" unless project.checked_files.sort == files.keys.sort
       ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }
       { distinct: ds.uniq.map { _1[:severity] }.tally, distinct_untyped: ds.uniq.count { _1[:id] == "Sigfactory::UntypedCall" },

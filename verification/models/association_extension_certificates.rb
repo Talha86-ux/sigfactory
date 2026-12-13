@@ -50,7 +50,7 @@ module AssociationExtensionCertificates
         typed = ModelQueryCertificates.definition(extended_collection, method, :instance).map(&:to_s)
         raise "Changed underlying collection contract" unless plain == typed
       end
-      expected_where = [result, RBS::Parser.parse_type(chain), result]
+      expected_where = [result, RBS::Parser.parse_type(chain), result, result]
       [collection, query].each do |receiver|
         actual = method_types(declarations, receiver, :where).map { _1.type.return_type }
         raise "Where lost the extension" unless actual == expected_where

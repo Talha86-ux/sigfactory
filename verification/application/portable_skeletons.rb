@@ -84,6 +84,14 @@ module PortableSkeletons
           !statement.block || !statement.block.breadth_first_search { _1.is_a?(Prism::DefNode) }
         elsif ATTRIBUTES.key?(statement.name)
           !attribute_methods(statement).nil?
+        elsif statement.name == :delegate && statement.receiver.nil? && !statement.block
+          # Outline reads Active Support's delegate of plain names to a
+          # target, so the methods it defines are in the outline.
+          arguments = statement.arguments&.arguments || []
+          options = arguments.last
+          options.is_a?(Prism::KeywordHashNode) && arguments[0...-1].all?(Prism::SymbolNode) &&
+            options.elements.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.value.is_a?(Prism::SymbolNode) } &&
+            options.elements.any? { _1.key.unescaped == "to" }
         elsif statement.receiver.is_a?(Prism::SelfNode) && statement.name.end_with?("=") && !statement.block
           # An attribute write on the class, such as
           # self.enqueue_after_transaction_commit = true, calls a writer and

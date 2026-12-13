@@ -215,13 +215,25 @@ module PortableModelQueries
     end.uniq
   end
 
-  def self.join_methods(names, target, left)
+  # others are the model's other associations, which the contract did not
+  # resolve. An inner join on any association keeps the model's rows and
+  # their types; a left join on one the contract did not resolve may leave
+  # the other table's columns NULL, so it answers untyped. Several
+  # associations, or a hash of nested ones, join the same way.
+  def self.join_methods(names, target, left, others = [])
     return "" if names.empty?
     union = names.map { ":#{_1}" }.join(" | ")
     argument = names.one? ? union : "(#{union})"
+    all = (names + others).uniq.map { ":#{_1}" }.join(" | ")
+    rest = others.empty? ? "" : "              | ((#{others.uniq.map { ":#{_1}" }.join(' | ')})) -> %s\n"
     %w[joins left_joins left_outer_joins].map { |method|
-      returns = method == "joins" || !left ? "#{target}::_Query" : "#{target}::_Left"
-      "  def #{method}: (#{argument}) -> #{returns}\n              | (::String, *untyped) -> #{target}::_Query\n"
+      inner = method == "joins"
+      returns = inner || !left ? "#{target}::_Query" : "#{target}::_Left"
+      loose = inner ? "#{target}::_Query" : "untyped"
+      "  def #{method}: (#{argument}) -> #{returns}\n" + format(rest, loose) +
+        "              | (::Hash[(#{all}), untyped]) -> #{loose}\n" \
+        "              | ((#{all}), (#{all} | ::Hash[(#{all}), untyped]), *(#{all} | ::Hash[(#{all}), untyped])) -> #{loose}\n" \
+        "              | (::String, *untyped) -> #{target}::_Query\n"
     }.join
   end
 
@@ -601,9 +613,13 @@ module PortableModelQueries
       query_fields += ", ?#{table_key}: { #{query_fields} }" if table_key && !query_fields.empty?
       # A String is a SQL fragment, with its binds after it; the rows it
       # selects are not typed, only that the result is the model's query.
+      # A Hash under a key is a joined table's conditions (Rails reads any
+      # Hash value as a table), so a key that names another table passes
+      # with its conditions untyped. The own table's key goes there too.
       query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
         "           | () -> #{target}::_WhereChain\n" \
-        "           | (::String, *untyped) -> #{target}::_Query\n"
+        "           | (::String, *untyped) -> #{target}::_Query\n" \
+        "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]]) -> #{target}::_Query\n"
       create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
         "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
       grouped = contracts.fetch(name).group_by { _1[:kind] }
@@ -656,7 +672,8 @@ module PortableModelQueries
       association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }
       join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) }
       left_arms = observation["joins"] ? left_pluck_arms(model, models) : []
-      join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?) : ""
+      join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
+      join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
       pluck_arms = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }.join("\n    | ")
       pluck = pluck_arms.empty? ? "" : "  def pluck: #{pluck_arms}\n"
       money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }

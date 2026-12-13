@@ -12,6 +12,7 @@ module PortableTests
                           lib/active_support/testing/declarative.rb lib/active_support/testing/setup_and_teardown.rb],
     "actionpack" => %w[lib/action_dispatch/testing/integration.rb]
   }.freeze
+  CALL_CONTRACTS = %i[assert_match assert_empty assert_includes assert_no_match].freeze
   # Rails test cases that add helpers on top of ActiveSupport::TestCase.
   # A test class on one of them gets the same assertions and test blocks;
   # the helpers each adds stay out until a contract covers them.
@@ -64,7 +65,7 @@ module PortableTests
     loop do
       size = results.size
       pending.each do |node|
-        next if results.key?(node.name) || !node.name.match?(/\A(?:assert|refute)(?:_equal|_nil|_not)?\z/)
+        next if results.key?(node.name) || !node.name.match?(/\A(?:assert|refute)(?:_[a-z_]+)?\z/)
         next unless node.body.is_a?(Prism::StatementsNode)
         params = node.parameters
         next unless params && params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) } &&
@@ -87,6 +88,22 @@ module PortableTests
     results
   end
 
+# Plain aliases of known assertions, such as assert_not_nil for
+# refute_nil in ActiveSupport::TestCase: the alias runs the same body, so
+# it is one more tail call to it.
+def self.aliases(source, known)
+  parsed = Prism.parse(source)
+  raise unless parsed.success?
+  rows = {}
+  parsed.value.breadth_first_search do |node|
+    next false unless node.is_a?(Prism::AliasMethodNode) && node.new_name.is_a?(Prism::SymbolNode) && node.old_name.is_a?(Prism::SymbolNode)
+    target = known[node.old_name.unescaped.to_sym]
+    rows[node.new_name.unescaped.to_sym] = { line: node.location.start_line, arity: target[:arity], via: node.old_name.unescaped } if target
+    false
+  end
+  rows
+end
+
   def self.members(rows)
     rows.map do |name, row|
       args = Array.new(row[:arity], "top") + ["?::String?"]
@@ -98,7 +115,12 @@ module PortableTests
     sources = sources(lock, cache)
     mt = assertions(sources.fetch("lib/minitest/assertions.rb"))
     rails = assertions(sources.fetch("lib/active_support/testing/assertions.rb"), mt)
+    rails.merge!(aliases(sources.fetch("lib/active_support/test_case.rb"), mt.merge(rails)))
     raise unless mt.key?(:assert_equal) && rails.key?(:assert_not)
+    # The collection assertions have their own, narrower signatures in
+    # portable_assertion_calls.rb; a second definition here would clash.
+    [mt, rails].each { |rows| CALL_CONTRACTS.each { rows.delete(_1) } }
+    raise "Tail through a call contract" if (mt.values + rails.values).any? { CALL_CONTRACTS.include?(_1[:via].to_sym) }
     test_case = sources.fetch("lib/active_support/test_case.rb")
     raise unless test_case.include?("class TestCase < ::Minitest::Test") &&
                  test_case.include?("extend ActiveSupport::Testing::Declarative") &&

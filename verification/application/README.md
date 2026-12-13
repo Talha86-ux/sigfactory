@@ -92,7 +92,11 @@ interface only models the listed overloads. Missing calls can be coverage
 gaps. Conditional readers are not certified facts about a running app.
 
 [Test contracts](../testing/portable_tests.rb) inspect locked Minitest and Rails
-sources and direct subclasses. The top type on assertion inputs permits
+sources and direct subclasses. Every `assert_*` and `refute_*` method
+whose body ends in `true` or in a tail call to another such method counts,
+and so does a plain alias of one, such as `assert_not_nil` for
+`refute_nil`. The collection assertions keep their own signatures.
+The top type on assertion inputs permits
 arbitrary observed values, without supplying a type for their own calls.
 The return true describes normal completion only. [AssertionPath](../lean/AssertionPath.lean)
 proves propagation through finite tail-call chains, assuming no early

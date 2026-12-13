@@ -3,3 +3,6 @@ contact_links:
   - name: How to contribute
     url: https://github.com/meganemura/sigfactory/blob/main/CONTRIBUTING.md
     about: Two ways to help, and what each one needs.
+  - name: Questions and ideas
+    url: https://github.com/meganemura/sigfactory/discussions
+    about: Ask a question, or say what you want sigfactory to type next.

@@ -45,13 +45,13 @@ Do not reference private tools, private repositories, or internal working docume
 - A type is exact or `untyped`, never close. Whatever stays untyped is recorded in the facts with its reason, and `sigfactory untyped` lists it.
 - A change to `lib/` keeps `bundle exec steep check` green and regenerates `sig/generated/` in the same commit. Write `#:` and `# @rbs` types on methods and constants. A Steep, Parser, Rails, or Bundler method that `lib/` starts to call goes into `sig-deps/`. `lib/sigfactory/version.rb` carries none; its type is in `sig/version.rbs`.
 - A change to Reflect or Signatures regenerates the fixture's committed facts and signatures: run `sigfactory facts` and then `sigfactory rbs` in a copy of `test/fixture/shop` with its database loaded, and copy `.sigfactory/facts.json` and `sig/sigfactory/` back. Read the diff. `sigfactory rbs` alone keeps facts whose inputs did not change, and sigfactory's own code is not one of them.
-- Write property tests with hegeltest wherever a property exists. They need Ruby 3.4.
+- Write property tests with hegeltest wherever a property exists.
 - Comments say why: the constraint, or the alternative that was refused. Each file starts with its responsibility and its boundary.
 - A release or a change of the repository's visibility is the owner's to run. A commit that changes `lib/sigfactory/version.rb` and lands on `main` starts `.github/workflows/release.yml`; `docs/releasing.md` has the steps. Every change that a gem user can notice adds a line under `## [Unreleased]` in `CHANGELOG.md`.
 
 ## Commands
 
-- `bundle exec bin/test` runs every test, dealt out to one process a processor (`SIGFACTORY_TEST_PROCESSES` sets how many). It keeps each test's time in `tmp/test-times.json` and deals the next run by it. A test runs the command through `Shop.sigfactory`, in a fork of the test process; `Shop.exe` runs `exe/sigfactory` itself. `bundle exec bin/test test/check_test.rb` runs one file. On Ruby 3.3, `BUNDLE_WITHOUT=hegel bundle exec bin/test test/*_test.rb` runs all but the properties.
+- `bundle exec bin/test` runs every test, dealt out to one process a processor (`SIGFACTORY_TEST_PROCESSES` sets how many). It keeps each test's time in `tmp/test-times.json` and deals the next run by it. A test runs the command through `Shop.sigfactory`, in a fork of the test process; `Shop.exe` runs `exe/sigfactory` itself. `bundle exec bin/test test/check_test.rb` runs one file.
 - The fixture tests boot the shop and type check it against its RBS collection. They skip until both are installed: `bundle install` in `test/fixture/shop`, then `BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen` there. `SIGFACTORY_FIXTURE=required` turns the skip into a failure.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/` from the comments in `lib/`.
 - `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`.

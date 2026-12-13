@@ -19,7 +19,7 @@ sigfactory also writes a skeleton of every other class and module the app define
 
 ## Requirements
 
-Ruby 3.3 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
+Ruby 3.4 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
 
 ## Quick start
 

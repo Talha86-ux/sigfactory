@@ -25,7 +25,7 @@ sigfactory は、起動済みの Rails アプリからモデルを読み取り�
 
 ## 動作環境
 
-Ruby 3.3 以上と Steep 2.1 で動きます。
+Ruby 3.4 以上と Steep 2.1 で動きます。
 Rails 8.1.4.1 と SQLite で試しています。
 
 ## クイックスタート

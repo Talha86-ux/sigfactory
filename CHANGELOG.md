@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- sigfactory needs Ruby 3.4 or later. Ruby 3.3 is no longer supported.
+
 ## [0.3.0] - 2026-12-13
 
 - The gem is renamed from railscan to sigfactory. Its releases up to 0.2.0 are on RubyGems as `railscan`. The command, the module, and every name an app holds change with it: `sigfactory` runs the commands, `Sigfactory.attribute_type` goes in `config/sigfactory.rb`, the facts and the baseline are in `.sigfactory/`, the signatures are in `sig/sigfactory/`, diagnostic ids start with `Sigfactory::`, and environment variables start with `SIGFACTORY_`. sigfactory does not read the old names. To move an app, change the Gemfile line, rename `config/railscan.rb` to `config/sigfactory.rb` and its module, delete `.railscan/` and `sig/railscan/`, and run `sigfactory init`.

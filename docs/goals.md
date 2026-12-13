@@ -12,7 +12,7 @@ The targets are public Rails applications, each pinned at a commit when its turn
 | --- | --- | --- | --- | --- | --- |
 | 1 | [CodeTriage](https://github.com/codetriage/CodeTriage) | MIT | `b1041cb` | about 3,000 lines | Released Rails 8.1.4.1 and Postgres, 163 Ruby files (app, lib, config, test), 225 locked packages with Bundler, all with checksums |
 | 2 | [Writebook](https://github.com/basecamp/writebook) | MIT | `45422f2` | about 4,700 lines | Rails from GitHub at `439aad5` (8.2.0.alpha), SQLite, 227 Ruby files, 132 locked packages, 2 git sources |
-| 3 | [Lobsters](https://github.com/lobsters/lobsters) | BSD-3-Clause | not pinned yet | about 11,600 lines | |
+| 3 | [Lobsters](https://github.com/lobsters/lobsters) | BSD-3-Clause | `264d5897` | about 11,600 lines | Rails 8.1.4.1 and SQLite, 205 Ruby files (app, lib, config, test), 180 locked packages, all with checksums; tests in RSpec |
 | 4 | [Fizzy](https://github.com/basecamp/fizzy) | O'Saasy | not pinned yet | about 16,800 lines | Tried on a local copy only. Its numbers are not published |
 | 5 | [Campfire](https://github.com/basecamp/once-campfire) | MIT | `8a58768` | about 6,400 lines | Rails from GitHub at `439aad5`, 385 Ruby files, 144 locked packages, 5 git sources |
 

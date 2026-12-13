@@ -7,3 +7,6 @@
 [submodule "verification/targets/codetriage"]
 	path = verification/targets/codetriage
 	url = https://github.com/codetriage/CodeTriage.git
+[submodule "verification/targets/lobsters"]
+	path = verification/targets/lobsters
+	url = https://github.com/lobsters/lobsters.git

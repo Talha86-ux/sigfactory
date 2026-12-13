@@ -68,6 +68,7 @@ block in a fresh route set. Each URL form and each helper the replay
 could not type is declared untyped on the controllers and on the
 integration and controller tests, so a misspelled helper is still
 refused.
+Lobsters names a model constant in a constraint (`Category::CATEGORY_FORMAT`). Drawn inside the shop, such a block raises `NameError`, and the replay leaves the routes unresolved with the name it missed; the booted copy draws it.
 
 A controller test reaches a named route through its controller:
 `RoutingAssertions#method_missing` forwards a name the test's routes

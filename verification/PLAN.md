@@ -156,6 +156,19 @@ The shop's call contracts now reach Writebook. Rails 8.2 writes 17 of the source
 
 A step can add errors where it declares a class only in part: once `SecureRandom` is declared with the methods the formatter contract needs, 6 calls to its other methods (`uuid`, `alphanumeric`, `base58`, `random_number`) become `Ruby::NoMethod` instead of untyped. The finders return `Book?`, so 5 test lines that call a method on `Book.last` are refused. Writebook draws its routes with declarations outside the literal subset (`direct` and a path segment constraint), so the route replay now draws the app's own block, as written, with its gems, and checks the signatures of the 61 observed helpers against the model; 6 helpers (4 `direct`, 2 with a constraint) and every `_url` form stay untyped. Declaring `Rails.application.routes.url_helpers` made `Rails`, the application, and its route set closed types, which refused 41 calls to their other methods (`Rails.root`, `Rails.logger`, `config`); the application replay now lists every public method they answer, and the surface declares the others untyped, so the routes remove 66 untyped receivers and add no error. Rails 8.2 writes the uniqueness check and `process` differently: `process` takes `query:` and `body:`, which the request helpers now accept where the locked source does. With its sources matched, the integration contract applies to Writebook's 18 integration test classes and removes 1074 errors, most of them calls to `assert_response`, `get`, `post`, and `assert_select` that had no declaration. Three gaps in the contract showed only on real tests and are closed: a model passed to a path helper keeps Active Record's `to_param` (`String?`) when no file of the app replaces `to_param` or `id`; `assert_select` takes its comparisons as keywords (`text:`, `count:`); and `env:` is accepted. Nokogiri and its node set are declared with every public method the locked Nokogiri answers, untyped. One new error is a false one: a route helper refuses a query key it has not seen as a string literal (`new_oauth_authorization_path(client_id: ...)`). Writebook has no polymorphic `belongs_to` (it uses `delegated_type`), so the polymorphic markers, which Rails 8.2 moved into association routes, stay unmatched. Rails 8.2 changes the transaction files whose states `closed?` returns (savepoints, instrumentation, deprecations) and keeps the same states, so both reviewed digests are accepted. Still unresolved on Writebook: cable assertions (the test adapter keys a stream by `String(channel)`, and the cable replay activates gems from the archive, which does not hold Rails 8.2 from git), and typed ids and money (no local codec). Writebook is paused here; CodeTriage comes first.
 
+## Lobsters
+
+Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobsters`:
+
+- `.ruby-version` says 4.0.10. The bundle installs on Ruby 3.4.10 with Bundler 4.0.18 in a copy whose `.ruby-version` and lock say so; the lock names 4.0.20. Rails 8.1.4.1 from RubyGems and SQLite, 180 locked packages, all with checksums, so the static copy is a plain copy of the submodule.
+- Its tests are RSpec under `spec/`, which the portable check does not read yet; it checks `app`, `lib`, and `config`.
+- Its draw block names a model constant in a constraint (`Category::CATEGORY_FORMAT`), so the route replay needs the booted copy. The copy runs in the test environment on SQLite, after `bin/rails db:schema:load`, and is passed as `SIGFACTORY_TARGET_GEMFILE`. Without it the route replay now leaves the routes unresolved with the constant it missed.
+- Baseline, 2026-12-14: 1002 errors and 4611 untyped calls with no target bundle; 559 errors and 4172 untyped calls with the booted copy.
+
+| Step | Lobsters errors | Lobsters untyped |
+| --- | --- | --- |
+| baseline, with the booted copy | 559 | 4172 |
+
 ## Campfire
 
 Read on 2026-12-13 from a fresh clone at `8a58768`, without a boot:

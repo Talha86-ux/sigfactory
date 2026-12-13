@@ -153,7 +153,14 @@ module RoutePlanReplay
       body.fetch("requires", []).each { require _1 }
       # The app's own draw block, run in a fresh route set: the helpers come
       # from Rails itself, not from rules that derive them.
-      routes.draw { instance_eval(body.fetch("text"), "config/routes.rb", body.fetch("line")) }
+      # A draw block that names the app's own constants, such as a model's
+      # format in a constraint, needs the booted app.
+      begin
+        routes.draw { instance_eval(body.fetch("text"), "config/routes.rb", body.fetch("line")) }
+      rescue NameError => e
+        raise if e.is_a?(NoMethodError) || ENV["SIGFACTORY_ROUTE_APP"]
+        return { unresolved: "the draw block names #{e.name}, which needs the booted app" }
+      end
     end
     helpers = routes.url_helpers
     included = Class.new { include helpers }.new

@@ -36,7 +36,8 @@ module PortableSkeletons
     "ActionCable::Connection::Base" => %i[identified_by rescue_from before_command after_command around_command],
     "ActionCable::Channel::Base" => %i[rescue_from before_subscribe after_subscribe before_unsubscribe after_unsubscribe
       on_subscribe on_unsubscribe periodically],
-    "ActionMailbox::Base" => %i[routing rescue_from before_processing after_processing around_processing]
+    "ActionMailbox::Base" => %i[routing rescue_from before_processing after_processing around_processing],
+    "Parslet::Parser" => %i[rule root]
   }.freeze
 
   # Whether a class or module body holds only what Outline settles. A
@@ -341,7 +342,9 @@ module PortableSkeletons
 
   def self.mailer?(name, kept) = descends?(name, "ActionMailer::Base", kept)
 
-  def self.render(files, text)
+  # gem_classes are the gem classes the gem constant contract declares
+  # later, which an app class may inherit.
+  def self.render(files, text, gem_classes = [])
     own = files.select { |path, _| path.start_with?("app/", "lib/") }
     outlines = own.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     settled, nested, needs, attributes = bodies(own)
@@ -394,7 +397,7 @@ module PortableSkeletons
         reasons << "its namespace is not declared" unless parent.empty? || declared.include?(parent) || kept.(parent) || core?(parent)
         superclass = shape[:superclass]
         reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass) &&
-          !LIBRARY_BASES.key?(superclass)
+          !LIBRARY_BASES.key?(superclass) && !gem_classes.include?(superclass)
         needs.fetch(name, []).each do |bases|
           reasons << "macro of #{bases.join(' or ')}" unless bases.any? { descends?(name, _1, shapes) }
         end
@@ -434,6 +437,21 @@ module PortableSkeletons
         rbs << "  #{visibility}def #{'self.' if method.singleton}#{Sigfactory::Signatures.method_name(method.name)}: " \
                "#{parameters} #{Sigfactory::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}\n"
         rows << { owner: name, name: method.name, singleton: method.singleton, parameters: method.parameters.map(&:kind) }
+      end
+      # Parslet's rule(:name) { ... } defines the instance method name, whose
+      # body runs the block on the parser (Parslet::ClassMethods#rule), so the
+      # block's self is the parser and each rule is an untyped method.
+      if descends?(name, "Parslet::Parser", kept)
+        rules = own.values.flat_map do |source|
+          Prism.parse(source).value.breadth_first_search_all { _1.is_a?(Prism::ClassNode) && _1.constant_path.slice.delete_prefix("::") == name }
+            .flat_map { |node| (node.body&.body || []).grep(Prism::CallNode) }
+            .select { _1.name == :rule && _1.receiver.nil? && _1.arguments&.arguments&.first.is_a?(Prism::SymbolNode) }
+            .map { _1.arguments.arguments.first.unescaped }
+        end.uniq
+        rules.reject { |rule| shape[:methods].any? { !_1.singleton && _1.name == rule } }.sort.each do |rule|
+          rbs << "  def #{Sigfactory::Signatures.method_name(rule)}: () -> untyped\n"
+        end
+        rbs << "  def self.rule: (::Symbol) { () [self: ::#{name}] -> untyped } -> untyped\n"
       end
       attributes[name].uniq.each do |singleton, method|
         next if shape[:methods].any? { _1.singleton == singleton && _1.name == method }

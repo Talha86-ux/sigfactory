@@ -522,7 +522,9 @@ module Portable
       File.write("#{output}/ReaderExpressionChecks.lean", certificate)
     end
     application, report[:library_references] = PortableLibrarySurface.declare(application, output)
-    application, report[:skeletons] = PortableSkeletons.render(files, application)
+    gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
+    gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
+    application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files))
     application, report[:capybara] = PortableCapybara.render(application, files, output, File.binread("#{root}/Gemfile.lock"), cache)

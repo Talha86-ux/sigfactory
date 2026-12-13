@@ -19,7 +19,7 @@ module PortableGemConstants
     "warden" => "warden", "devise" => "devise", "omniauth" => "omniauth", "yard" => "yard",
     "sentry-ruby" => "sentry-ruby", "prawn" => "prawn", "scout_apm" => "scout_apm",
     "wicked" => "wicked", "capybara" => "capybara", "rack-mini-profiler" => "rack-mini-profiler",
-    "activerecord" => "active_record"
+    "activerecord" => "active_record", "parslet" => "parslet", "svg-graph" => "SVG/Graph/TimeSeries"
   }.freeze
   FRAMEWORK = /\A(?:Rails|Active(?:Record|Model|Support|Job)|Action(?:Controller|Dispatch|Mailer|View|Cable)|Nokogiri)(?:::|\z)/
   MOCHA_REQUIRE = 'require "mocha/minitest"'
@@ -37,7 +37,9 @@ module PortableGemConstants
       minitest_mock ||= source.include?(MOCK_REQUIRE)
       outlined = Sigfactory::Outline.of(source)
       defined.concat(outlined.map { _1.name })
-      defined.concat(outlined.filter_map { _1.superclass&.path })
+      # A superclass the app does not define, such as a gem's parser base,
+      # is a constant the app names too.
+      outlined.filter_map { _1.superclass&.path&.delete_prefix("::") }.each { names << _1 if _1.match?(/\A[A-Z]/) }
       Sigfactory::Outline.references(source).each do |ref|
         path = ref.path.delete_prefix("::")
         next unless path.match?(/\A[A-Z]/)
@@ -81,6 +83,7 @@ module PortableGemConstants
         decls ||= RBS::Parser.parse_signature(signature).last
         have = PortableLibrarySurface.answered(decls, full)
         body = PortableApplication.untyped(row.fetch("instance"), have.fetch(:instance, [])) +
+          PortableLibrarySurface.private_untyped(row.fetch("private_instance", []), have.fetch(:instance, []) + row.fetch("instance")) +
           PortableApplication.untyped(row.fetch("singleton"), have.fetch(:singleton, []), "self.")
         text << "#{kinds.fetch(full, 'module')} #{full}\n#{body}end\n" unless body.empty?
         next
@@ -94,6 +97,7 @@ module PortableGemConstants
       end
       kind = row.fetch("kind") == "class" ? "class" : "module"
       body = PortableApplication.untyped(row.fetch("instance"), []) +
+        PortableLibrarySurface.private_untyped(row.fetch("private_instance", []), row.fetch("instance")) +
         PortableApplication.untyped(row.fetch("singleton"), [], "self.")
       text << "#{kind} #{full}\n#{body}end\n"
       declared << full

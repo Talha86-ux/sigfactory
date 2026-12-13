@@ -20,7 +20,7 @@ PortableRequires = {
   "warden" => "warden", "devise" => "devise", "omniauth" => "omniauth", "yard" => "yard",
   "sentry-ruby" => "sentry-ruby", "prawn" => "prawn", "scout_apm" => "scout_apm",
   "wicked" => "wicked", "capybara" => "capybara", "rack-mini-profiler" => "rack-mini-profiler",
-  "activerecord" => "active_record"
+  "activerecord" => "active_record", "parslet" => "parslet", "svg-graph" => "SVG/Graph/TimeSeries"
 }
 plan.fetch("versions").each_key do |gem_name|
   next unless PortableRequires.key?(gem_name)
@@ -54,7 +54,11 @@ plan.fetch("names").each do |name|
   next unless spec && plan.fetch("versions").key?(spec.name)
   constants[name] = {
     kind: value.is_a?(Class) ? "class" : "module", gem: spec.name, version: spec.version.to_s,
-    instance: names.(value.public_instance_methods - Object.public_instance_methods),
+    # A protected method answers an implicit call from a subclass and a call
+    # on another instance of it, so it is listed with the public ones; a
+    # private one answers only the implicit call.
+    instance: names.(value.public_instance_methods + value.protected_instance_methods - Object.public_instance_methods),
+    private_instance: names.(value.private_instance_methods - Object.private_instance_methods),
     singleton: names.(value.singleton_class.public_instance_methods - Module.public_instance_methods)
   }
 end

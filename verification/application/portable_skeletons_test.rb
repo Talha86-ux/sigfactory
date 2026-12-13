@@ -26,6 +26,26 @@ class PortableSkeletonsTest < Minitest::Test
     assert_includes rbs, "def self.open: (*untyped names) ?{ (?) -> untyped } -> untyped"
   end
 
+  def test_a_gem_base_class_and_parslet_rules
+    rbs, report = PortableSkeletons.render({ "app/models/query_parser.rb" => <<~RUBY, "lib/chart.rb" => <<~CHART }, "", ["Parslet::Parser", "Plot::Chart"])
+      class QueryParser < Parslet::Parser
+        rule(:space) { match('\\s').repeat(1) }
+        rule(:word) { space.maybe >> str("x") }
+        root :word
+      end
+    RUBY
+      class Chart < Plot::Chart
+        def draw = 1
+      end
+    CHART
+    assert_equal 2, report[:declared]
+    assert_includes rbs, "class ::QueryParser < ::Parslet::Parser\n"
+    assert_includes rbs, "  def space: () -> untyped\n  def word: () -> untyped\n"
+    assert_includes rbs, "  def self.rule: (::Symbol) { () [self: ::QueryParser] -> untyped } -> untyped\n"
+    assert_includes rbs, "class ::Chart < ::Plot::Chart\n"
+    refute_includes rbs, "class ::Plot::Chart\n"
+  end
+
   def test_singleton_class_bodies_and_modules_that_extend_themselves
     rbs, report = render({ "app/models/stamp.rb" => <<~RUBY, "app/models/ink.rb" => <<~INK })
       class Stamp

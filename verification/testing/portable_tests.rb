@@ -122,6 +122,17 @@ def self.namespaces(app_files)
       kinds[node.constant_path.slice] << node.class if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
     end
   end
+  # A directory under an autoload root that no file opens is a module the
+  # autoloader makes, such as Users for app/controllers/users/, unless Ruby
+  # already defines the name.
+  app_files.each_key do |path|
+    parts = path.split("/")
+    next unless parts.first == "app" && parts.size > 3 && !%w[assets javascript views].include?(parts[1])
+    dir = parts[2] == "concerns" ? parts[3] : parts[2]
+    next if dir.nil? || dir.end_with?(".rb")
+    name = dir.split("_").map(&:capitalize).join
+    kinds[name] << Prism::ModuleNode unless kinds.key?(name) || Object.const_defined?(name, false)
+  end
   kinds.select { |_, seen| seen.uniq == [Prism::ModuleNode] }.keys
 end
 

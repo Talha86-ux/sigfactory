@@ -173,6 +173,11 @@ Where a test file requires `rails/test_help`, the replay first includes
 the Active Record test modules that file adds to `ActiveSupport::TestCase`
 (`TestFixtures`, `TestDatabases`, and the query assertions), so
 `fixtures` and the rest are listed.
+A directory under an autoload root that no file opens, such as
+`app/controllers/users/`, is a module the autoloader makes. It is
+declared where Ruby does not define the name and a class inside it is
+written, and test classes may be declared in it. A core superclass with
+type parameters, such as `KeyError`, is not taken as a skeleton's parent.
 A helper module under `app/helpers/` is declared with its methods even
 though they are instance methods: Rails mixes it only into views and into
 the `ActionView::TestCase` its name gives, so it hides no typed method.

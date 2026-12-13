@@ -97,4 +97,17 @@ class PortableSkeletonsTest < Minitest::Test
     assert_includes rbs, "class ::Object\n  private def shelf_path: (untyped name, ?root: untyped) ?{ (?) -> untyped } -> untyped\nend\n"
     refute_includes rbs, "def puts"
   end
+  def test_a_directory_with_no_file_of_its_own_is_an_implicit_module
+    files = {
+      "app/controllers/shelves/racks_controller.rb" => "class Shelves::RacksController\n  def index = 1\nend\n",
+      "app/models/random/pick.rb" => "class Random::Pick\nend\n",
+      "app/models/concerns/stocked/counting.rb" => "module Stocked::Counting\nend\n"
+    }
+    rbs, = render(files, "")
+    assert_includes rbs, "module ::Shelves\nend\n"
+    assert_includes rbs, "class ::Shelves::RacksController\n"
+    assert_includes rbs, "module ::Stocked\nend\n"
+    refute_includes rbs, "module ::Random\n"
+    refute_includes rbs, "module ::Concerns"
+  end
 end

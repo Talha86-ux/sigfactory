@@ -101,7 +101,15 @@ module PortableSkeletons
   def self.core_exception?(name)
     return false unless name.match?(/\A[A-Z]\w*\z/) && Object.const_defined?(name, false)
     value = Object.const_get(name, false)
-    value.is_a?(Class) && value <= Exception && Object.const_source_location(name) == []
+    value.is_a?(Class) && value <= Exception && Object.const_source_location(name) == [] && !core_generic?(name)
+  end
+
+  # RBS core declares some of them with type parameters, such as
+  # KeyError[K, R], which a superclass written without arguments refuses.
+  def self.core_generic?(name)
+    @core_generics ||= Dir[File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "core", "**", "*.rbs")]
+      .flat_map { File.read(_1, encoding: "UTF-8").scan(/^class (\w+)\[/).flatten }.to_set
+    @core_generics.include?(name)
   end
 
   # The methods the app's source defines on classes other contracts
@@ -197,6 +205,17 @@ module PortableSkeletons
       end
     end
     [rbs, rows]
+  end
+
+  def self.implicit_namespaces(paths)
+    paths.filter_map do |path|
+      parts = path.split("/")
+      next unless parts.first == "app" && parts.size > 3 && !%w[assets javascript views].include?(parts[1])
+      parts = parts.drop(2)
+      parts = parts.drop(1) if parts.first == "concerns"
+      parts[0..-2]
+    end.flat_map { |dirs| (1..dirs.size).map { dirs.first(_1) } }.uniq
+      .map { |dirs| dirs.map { |dir| dir.split("_").map(&:capitalize).join }.join("::") }
   end
 
   def self.top_level_defs(source)
@@ -298,6 +317,16 @@ module PortableSkeletons
       mixins = parts.flat_map { |part| part.includes.map { [:include, resolve(_1, names)] } + part.extends.map { [:extend, resolve(_1, names)] } }.uniq
       methods = parts.flat_map(&:defined_methods).reverse.uniq { [_1.singleton, _1.name] }.reverse
       shapes[name] = { kind: kinds.first, superclass: supers.first, mixins:, methods:, constants: (parts.flat_map(&:constants) + nested[name]).uniq }
+    end
+    # A directory under an autoload root with no file of its own is a module
+    # the autoloader makes (Zeitwerk's implicit namespace), such as Users for
+    # app/controllers/users/. It counts only where Ruby does not define the
+    # name already and the source names a constant inside it, which also
+    # settles the spelling.
+    implicit_namespaces(own.map(&:first)).each do |name|
+      next if shapes.key?(name) || declared.include?(name) || core?(name.split("::").first)
+      next unless outlines.keys.any? { _1.start_with?("#{name}::") }
+      shapes[name] = { kind: "module", superclass: nil, mixins: [], methods: [], constants: [] }
     end
     # A class stays declared only while everything it leans on is.
     kept = ->(name) { shapes[name] && !shapes[name][:reason] && shapes[name][:kind] }

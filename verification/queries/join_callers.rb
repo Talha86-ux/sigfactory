@@ -4,7 +4,7 @@
 # projection elements from the independently nullable belongs_to reader.
 require "tmpdir"
 require "fileutils"
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 
 root = ARGV.fetch(0)
 code = ["class Probe"]
@@ -49,7 +49,7 @@ Dir.mktmpdir do |dir|
   STEEP
   File.write("#{dir}/sig/check.rbs", (rbs << "end").join("\n"))
   File.write("#{dir}/calls.rb", (code << "end").join("\n"))
-  project = Railscan::Project.new(dir)
+  project = Railscan::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   diagnostics = project.diagnostics(untyped: true)
   actual = diagnostics.map { |d, _| [d.line, d.id] }.sort

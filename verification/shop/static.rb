@@ -3,7 +3,7 @@
 # Check actual callers against the generated fragment in an isolated Steep project.
 require "json"
 require "tmpdir"
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 
 report = JSON.parse(File.read(ARGV.fetch(0)))
 rack = report.fetch("gems").find { _1.fetch("name") == "rack" }
@@ -25,12 +25,12 @@ Dir.mktmpdir do |root|
     Rack.release.even?
     Rack.releaze
   RUBY
-  project = Railscan::Project.new(root)
+  project = Railscan::Project.open(root)
   raise unless project.checked_files == ["probe.rb"]
 
   results = project.diagnostics(untyped: true).map { |diagnostic, _| [diagnostic.path, diagnostic.line, diagnostic.id] }
   expected = [[2, "Ruby::UnexpectedPositionalArgument"], [3, "Ruby::NoMethod"], [4, "Ruby::NoMethod"]]
   raise results.inspect unless results.sort == expected.map { |line, id| ["probe.rb", line, id] }
 
-  puts "Steep accepted the valid call and rejected the extra argument, wrong result use and typo."
+  puts "The type checker accepted the valid call and rejected the extra argument, wrong result use and typo."
 end

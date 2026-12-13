@@ -9,7 +9,7 @@
 require "digest"
 require "json"
 require "tmpdir"
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 
 directory = ARGV.fetch(0)
 contract = File.read(File.join(directory, "status_code.rbs"))
@@ -45,7 +45,7 @@ def diagnostics(signature, probe, files)
     STEEP
     File.write("#{root}/sig/rack.rbs", signature)
     files.each { File.write("#{root}/#{_1}", File.read(File.join(probe, _1))) }
-    project = Railscan::Project.new(root)
+    project = Railscan::Project.open(root)
     raise "Unexpected files #{project.checked_files}" unless project.checked_files.sort == files.sort
 
     project.diagnostics(untyped: true).map do |diagnostic, _|
@@ -68,4 +68,4 @@ end
 abort "The untyped signature refused a call" unless before.all? { _1["id"] == "Railscan::UntypedCall" }
 
 positives = File.readlines(File.join(probe, "positive.rb")).count { !_1.start_with?("#") && !_1.strip.empty? }
-puts "Steep accepted #{positives} positive calls and refused #{expected.size} negative calls; the untyped signature refused none and left #{before.size} calls unchecked."
+puts "The type checker accepted #{positives} positive calls and refused #{expected.size} negative calls; the untyped signature refused none and left #{before.size} calls unchecked."

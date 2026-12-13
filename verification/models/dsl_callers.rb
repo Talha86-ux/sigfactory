@@ -3,7 +3,7 @@
 # Recheck the original source lines with their original lexical model.
 # Negative probes are outside the recovered vocabulary, not necessarily
 # rejected by the underlying dynamic Rails method.
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 require "tmpdir"
 require "json"
 require "fileutils"
@@ -43,12 +43,12 @@ Dir.mktmpdir do |dir|
     end
   STEEP
   File.write("#{dir}/calls.rb", (valid + invalid).join("\n"))
-  project = Railscan::Project.new(dir)
+  project = Railscan::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }
   expected = (valid.size + 1..valid.size + invalid.size).to_a
   allowed = %w[Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading Ruby::UnexpectedPositionalArgument
                Ruby::UnexpectedKeywordArgument Ruby::InsufficientKeywordArguments]
   raise errors.inspect unless errors.map(&:first).uniq.sort == expected && errors.all? { allowed.include?(_1.last) }
-  puts "Steep accepted #{valid.size} original DSL calls and rejected #{invalid.size} mutations."
+  puts "The type checker accepted #{valid.size} original DSL calls and rejected #{invalid.size} mutations."
 end

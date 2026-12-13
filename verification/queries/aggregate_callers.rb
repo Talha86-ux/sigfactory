@@ -2,7 +2,7 @@
 
 # Recheck the conversions at callers. A non-integer payload must survive
 # an in-memory cast, even if the database decoder always produces integers.
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 require "tmpdir"
 require "fileutils"
 
@@ -47,9 +47,9 @@ Dir.mktmpdir do |dir|
       def wrong_nil = Money::Type.new.deserialize(nil)
     end
   RUBY
-  project = Railscan::Project.new(dir)
+  project = Railscan::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }.sort
   raise errors.inspect unless errors == (7..11).map { [_1, "Ruby::MethodBodyTypeMismatch"] }
-  puts "Steep accepted five conversions and rejected five wrong return contracts."
+  puts "The type checker accepted five conversions and rejected five wrong return contracts."
 end

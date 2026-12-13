@@ -44,7 +44,7 @@ require_relative "../queries/portable_transaction"
 require_relative "../testing/portable_cable_assertions"
 require_relative "../models/portable_global_id"
 require_relative "../models/portable_reader_expressions"
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 
 module Portable
   def self.measure(files, signatures)
@@ -61,7 +61,7 @@ module Portable
         FileUtils.mkdir_p(File.dirname(file))
         File.binwrite(file, text)
       end
-      project = Railscan::Project.new(dir)
+      project = Railscan::Project.open(dir)
       raise "Incomplete file set" unless project.checked_files.sort == files.keys.sort
       ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }
       { distinct: ds.uniq.map { _1[:severity] }.tally, distinct_untyped: ds.uniq.count { _1[:id] == "Railscan::UntypedCall" },

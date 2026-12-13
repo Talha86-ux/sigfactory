@@ -31,4 +31,4 @@ unless entries.empty?
   actual = diagnostics.map { _1.values_at(:line, :id) }.sort
   raise "Unexpected constructor diagnostics #{diagnostics}" unless actual == expected
 end
-puts "#{expected.size} dependency constructor paths matched Steep and rejected incompatible uses"
+puts "#{expected.size} dependency constructor paths matched the type checker and rejected incompatible uses"

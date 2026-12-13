@@ -5,7 +5,7 @@
 require "fileutils"
 require "tmpdir"
 require "json"
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 
 root = ARGV.fetch(0)
 trace = JSON.parse(File.read("#{root}/consumer_trace.json"))
@@ -39,7 +39,7 @@ Dir.mktmpdir do |dir|
     ReceiptPrinter.new.heading(Order.new)
     ReceiptPrinter.new.latest(Customer.new)
   RUBY
-  project = Railscan::Project.new(dir)
+  project = Railscan::Project.open(dir)
   raise unless project.checked_files.sort == (files + ["calls.rb"]).sort
   ds = project.diagnostics(untyped: true).map(&:first)
   errors = ds.map { |d| [d.path, d.line, d.id] }.sort
@@ -51,7 +51,7 @@ Dir.mktmpdir do |dir|
   raise unless finding.message.include?("nil") && finding.message.include?(trace.fetch("failure").fetch("method"))
   source = File.read("#{dir}/#{path}")
   File.write("#{dir}/#{path}", source.sub("order.customer.last_order", "order.customer&.last_order"))
-  changed = Railscan::Project.new(dir)
+  changed = Railscan::Project.open(dir)
   raise unless changed.checked_files.sort == project.checked_files.sort
   raise unless changed.diagnostics(untyped: true).map { |d, _| [d.path, d.line, d.id] }.sort == expected
   puts "Matched a live nil receiver, checked a guarded copy and rejected six incompatible consumer calls."

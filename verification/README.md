@@ -27,6 +27,10 @@ A generator, its replay, its certificate writer, and its test sit together. Ever
 
 Entry points stay here: `check.sh` runs the core Lean models and replays, and `lean_smoke.sh` runs the shop smoke plan.
 
+The scripts type check through `Railscan::Project.open`, so they use scarp where its gem and binary are installed, as in the cloud environment.
+scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the same diagnostics.
+`RAILSCAN_CHECKER=steep` runs Steep instead: keep that for a scheduled run that confirms the two still agree.
+
 ## Experiment notes
 
 Each directory keeps the notes of its experiments in its own README.

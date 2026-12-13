@@ -2,7 +2,7 @@
 
 # Check nominal key identity, direct payload preservation, conversion
 # boundaries and compatibility with the previously checked query calls.
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 require "tmpdir"
 require "fileutils"
 
@@ -45,12 +45,12 @@ Dir.mktmpdir do |dir|
   File.write("#{dir}/sig/check.rbs", "class KeyCalls\n" + cases.map.with_index { |(sig, _), i| "  def call#{i}: #{sig}\n" }.join + "end\n")
   methods = cases.map.with_index { |(_, body), i| "  def call#{i}(x) = #{body}" }
   File.write("#{dir}/calls.rb", ["class KeyCalls", *methods, "end", *bad].join("\n"))
-  project = Railscan::Project.new(dir)
+  project = Railscan::Project.open(dir)
   raise unless project.checked_files == ["calls.rb"]
   errors = project.diagnostics(untyped: true).map { |d, _| [d.line, d.id] }.sort
   expected = (12..14).map { [_1, "Ruby::MethodBodyTypeMismatch"] } +
              [[15, "Ruby::NoMethod"], [17, "Ruby::UnresolvedOverloading"], [18, "Ruby::UnresolvedOverloading"],
               [19, "Ruby::ArgumentTypeMismatch"], [20, "Ruby::ArgumentTypeMismatch"], [21, "Ruby::UnresolvedOverloading"]]
   raise errors.inspect unless errors == expected
-  puts "Steep accepted ten key paths and rejected nine invalid uses."
+  puts "The type checker accepted ten key paths and rejected nine invalid uses."
 end

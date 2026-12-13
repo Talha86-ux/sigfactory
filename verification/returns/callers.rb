@@ -6,7 +6,7 @@ require "json"
 require "tmpdir"
 require_relative "tuple_returns"
 require_relative "record_returns"
-require_relative "../../lib/railscan/project"
+require_relative "../../lib/railscan/scarp_project"
 
 directory = ARGV.fetch(0)
 signature = File.read(File.join(directory, "readers.rbs"))
@@ -249,7 +249,7 @@ Dir.mktmpdir do |root|
   File.write("#{root}/sig/generated.rbs", signature)
   File.write("#{root}/sig/callers.rbs", declarations.join("\n"))
   File.write("#{root}/probe.rb", calls.join("\n"))
-  project = Railscan::Project.new(root)
+  project = Railscan::Project.open(root)
   raise unless project.checked_files == ["probe.rb"]
 
   results = project.diagnostics(untyped: true).map do |diagnostic, _|
@@ -266,5 +266,5 @@ Dir.mktmpdir do |root|
             evidence = entry.fetch("evidence")
             evidence.key?("optional_defaults") || evidence.fetch("keywords", {}).values.any? { _1["kind"] == "key" }
           end
-  puts "Steep checked #{valid + native_count} positive cases and rejected #{expected.size} negative cases."
+  puts "The type checker checked #{valid + native_count} positive cases and rejected #{expected.size} negative cases."
 end

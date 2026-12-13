@@ -29,3 +29,5 @@ and keeps the float. The comparison after that guard stays unresolved.
 `html_safe` returns `ActiveSupport::SafeBuffer`. A zero-argument
 `to_sentence` returns a String. `Time.zone` stays untyped, because
 `zone_default` is an open accessor.
+
+`Duration#from_now` and `since` return a Time for a Time and a TimeWithZone for a TimeWithZone, like `ago`. `beginning_of_day` and `change` keep the receiver's class. `String#pluralize` returns a String, `Module#delegate` returns the Symbols it defined, and a TimeWithZone compares with a Time or a TimeWithZone through `<=>`. The replay checks each on the locked Active Support.

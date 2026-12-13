@@ -22,9 +22,24 @@ module PortableCoreExt
       "def zone", "::ActiveSupport::IsolatedExecutionState[:time_zone] || zone_default"
     ],
     "lib/active_support/time_with_zone.rb" => [
-      "# An instance of ActiveSupport::TimeWithZone is never blank", "def blank?"
-    ]
+      "# An instance of ActiveSupport::TimeWithZone is never blank", "def blank?",
+      "def change(options)", "new_time = time.change(options)", "def method_missing(...)",
+      "wrap_with_time_zone time.__send__(...)", ["include Comparable, DateAndTime::Compatibility", "include Comparable"], "def <=>(other)",
+      "utc <=> other"
+    ],
+    "lib/active_support/core_ext/string/inflections.rb" => [
+      "def pluralize(count = nil, locale = :en)", "dup", "ActiveSupport::Inflector.pluralize(self, locale)"
+    ],
+    "lib/active_support/core_ext/module/delegation.rb" => [
+      "def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"
+    ],
+    "lib/active_support/core_ext/time/calculations.rb" => ["def change(options)", "def beginning_of_day", "change(hour: 0)"]
   } }.freeze
+  # The class each call returns, for a Time and a TimeWithZone receiver.
+  CALENDAR = { "time_midnight" => "Time", "zoned_midnight" => "ActiveSupport::TimeWithZone",
+    "time_change" => "Time", "zoned_change" => "ActiveSupport::TimeWithZone",
+    "time_change_hash" => "Time", "zoned_change_hash" => "ActiveSupport::TimeWithZone" }.freeze
+  PLURAL = { "one" => "Doc", "two" => "Docs", "none" => "Docs", "locale" => "Docs", "safe" => "Docs" }.freeze
   BLANK = { "nil" => true, "false" => true, "true" => false, "empty_string" => true, "spaces" => true,
     "text" => false, "zero" => false, "time" => false, "zoned" => false, "empty_array" => true,
     "filled_array" => false }.freeze
@@ -49,6 +64,12 @@ module PortableCoreExt
     raise "Different to_sentence observations" unless replay.fetch("sentence") == SENTENCE && replay.fetch("sentence_argument") == true
     raise "Different Time.zone observations" unless replay.fetch("zone_unset") == "nil" &&
       replay.fetch("zone_set") == "ActiveSupport::TimeZone" && replay.fetch("zone_argument") == true
+    raise "Different calendar observations" unless replay.fetch("calendar") == CALENDAR
+    raise "Different pluralize observations" unless replay.fetch("plural") == PLURAL && replay.fetch("plural_strings") == true
+    raise "Different comparison observations" unless replay.fetch("compare") == { "time" => [true, false], "zoned" => [false, true] } &&
+      replay.fetch("compare_owner") == "Comparable"
+    raise "Different delegate observations" unless replay.fetch("delegate") == %w[Symbol Symbol] &&
+      replay.fetch("delegate_owner") == "Module"
     extension = declare(signature)
     [extension, { observations: replay, probes: probe(extension), certificate: certificate(replay.fetch("blank")) }]
   end
@@ -74,6 +95,22 @@ module PortableCoreExt
     text << reopen(methods, "::Array", ["def to_sentence: (?::Hash[::Symbol, untyped]) -> ::String"],
       header: "class ::Array[unchecked out E]")
     text << singleton(methods, "::Time", "zone", "() -> untyped")
+    # A count is compared with 1 and a locale is handed to I18n, so both
+    # stay open; the result is always a String.
+    text << reopen(methods, "::String", ["def pluralize: (?untyped count, ?untyped locale) -> ::String"])
+    text << reopen(methods, "::Module", ["def delegate: (*untyped, ?to: untyped, ?prefix: untyped, ?allow_nil: untyped, " \
+      "?private: untyped) -> ::Array[::Symbol]"])
+    { "::Time" => "::Time", "::ActiveSupport::TimeWithZone" => "::ActiveSupport::TimeWithZone" }.each do |owner, result|
+      text << reopen(methods, owner, ["def beginning_of_day: () -> #{result}"])
+      # Options are read by key, so their values stay open.
+      text << reopen(methods, owner, ["def change: (**untyped) -> #{result}", "          | (::Hash[::Symbol, untyped]) -> #{result}"])
+    end
+    # Comparable answers these through TimeWithZone#<=>, which compares the
+    # UTC instant with a Time or another TimeWithZone.
+    %w[< <= > >=].each do |operator|
+      text << reopen(methods, "::ActiveSupport::TimeWithZone",
+        ["def #{operator}: (::Time | ::ActiveSupport::TimeWithZone) -> bool"])
+    end
     text
   end
 
@@ -113,6 +150,14 @@ module PortableCoreExt
         def bad_blank(value) = value.blank?(1)
         def bad_html(value) = value.html_safe(1)
         def bad_zone = Time.zone(1)
+        def plural(count) = "Doc".pluralize(count)
+        def midnight(time) = time.beginning_of_day
+        def moved(time) = time.change(year: 2000, day: 1)
+        def zoned_moved(time) = time.change({ hour: 0 })
+        def bad_plural = "Doc".pluralize(1, :en, 2)
+        def bad_midnight(time) = time.beginning_of_day
+        def bad_change(time) = time.change(2000)
+        def earlier(time, other) = time < other
       end
     RUBY
     rbs = <<~RBS
@@ -128,13 +173,22 @@ module PortableCoreExt
         def bad_blank: (::String) -> bool
         def bad_html: (::String) -> ::ActiveSupport::SafeBuffer
         def bad_zone: () -> untyped
+        def plural: (::Integer) -> ::String
+        def midnight: (::Time | ::ActiveSupport::TimeWithZone) -> (::Time | ::ActiveSupport::TimeWithZone)
+        def moved: (::Time) -> ::Time
+        def zoned_moved: (::ActiveSupport::TimeWithZone) -> ::ActiveSupport::TimeWithZone
+        def bad_plural: () -> ::String
+        def bad_midnight: (::ActiveSupport::TimeWithZone) -> ::Time
+        def bad_change: (::Time) -> ::Time
+        def earlier: (::Time | ::ActiveSupport::TimeWithZone, ::Time) -> bool
       end
     RBS
     diagnostics = Portable.measure({ "app/core_ext_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
     expected = [[10, "Ruby::UnexpectedPositionalArgument"], [11, "Ruby::UnexpectedPositionalArgument"],
-      [12, "Ruby::UnexpectedPositionalArgument"]]
+      [12, "Ruby::UnexpectedPositionalArgument"], [17, "Ruby::UnexpectedPositionalArgument"],
+      [18, "Ruby::MethodBodyTypeMismatch"], [19, "Ruby::ArgumentTypeMismatch"]]
     raise "Unexpected core extension diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 8, rejected: expected.size }
+    { accepted: 13, rejected: expected.size }
   end
 
   def self.certificate(blank)

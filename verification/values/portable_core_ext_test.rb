@@ -24,7 +24,7 @@ class PortableCoreExtTest < Minitest::Test
     assert_includes text, "class ::String\n  def html_safe: () -> ::ActiveSupport::SafeBuffer\nend\n"
     assert_includes text, "class ::ActiveSupport::SafeBuffer < ::String\nend\n"
     assert_includes text, "interface ::User::_Query\n  def blank?: () -> bool\n  def present?: () -> bool\n"
-    assert_equal({ accepted: 8, rejected: 3 }, PortableCoreExt.probe(text))
+    assert_equal({ accepted: 13, rejected: 6 }, PortableCoreExt.probe(text))
   end
 
   def test_skips_a_method_the_signature_already_declares

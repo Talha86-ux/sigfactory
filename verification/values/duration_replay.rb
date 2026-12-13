@@ -20,6 +20,7 @@ module DurationReplay
     active = [[1.method(:minute), numeric], [1.method(:minutes), numeric], [1.method(:hour), numeric],
       [1.method(:hours), numeric], [1.method(:day), numeric], [1.method(:days), numeric],
       [ActiveSupport::Duration.instance_method(:ago), duration],
+      [ActiveSupport::Duration.instance_method(:since), duration], [ActiveSupport::Duration.instance_method(:from_now), duration],
       [Time.method(:current), time], [Time.instance_method(:since), time],
       [ActiveSupport::TimeWithZone.instance_method(:since), zone]]
     raise "Different active duration methods" unless active.all? { |method, path| method.source_location&.first == path }
@@ -46,12 +47,27 @@ module DurationReplay
         kind(result)
       end
     end
-    begin
-      margin.ago("today")
+    later = { "explicit" => [origin, origin.in_time_zone("UTC")].map do |reference|
+      result = margin.from_now(reference)
+      raise "Unexpected explicit duration addition" unless result.to_i == origin.to_i + 120 && margin.since(reference) == result
+      kind(result)
+    end, "implicit" => [nil, "UTC"].map do |name|
+      Time.use_zone(name) do
+        before = Time.current
+        result = margin.from_now
+        after = Time.current
+        raise "Unexpected implicit duration addition" unless (before.to_r + 120..after.to_r + 120).cover?(result.to_r)
+        kind(result)
+      end
+    end }
+    %i[ago from_now].each do |name|
+      margin.public_send(name, "today")
     rescue ArgumentError
-      return plan.merge(units:, explicit:, implicit:)
+      next
+    else
+      raise "Expected #{name} to reject a string reference"
     end
-    raise "Expected ago to reject a string reference"
+    plan.merge(units:, explicit:, implicit:, later:)
   end
 
   def self.kind(value)

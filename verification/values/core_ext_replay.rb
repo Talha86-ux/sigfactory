@@ -45,9 +45,22 @@ module CoreExtReplay
     Time.zone = "UTC"
     zone_set = Time.zone.class.name
     zone_argument = raises?(ArgumentError) { Time.zone(1) }
-    plan.merge(blank:, present_negates:, zoned_blank_owner: zoned.method(:blank?).owner.name,
+    calendar = { "time_midnight" => Time.utc(2025, 1, 1, 5).beginning_of_day, "zoned_midnight" => zoned.beginning_of_day,
+      "time_change" => Time.utc(2025, 1, 1).change(year: 2000, day: 2), "zoned_change" => zoned.change(year: 2000, day: 2),
+      "time_change_hash" => Time.utc(2025, 1, 1).change({ hour: 3 }), "zoned_change_hash" => zoned.change({ hour: 3 }) }
+    raise "Unexpected midnight" unless calendar.fetch("time_midnight").hour.zero? && calendar.fetch("zoned_midnight").hour.zero?
+    calendar = calendar.transform_values { _1.class.name }
+    plurals = { "one" => "Doc".pluralize(1), "two" => "Doc".pluralize(2), "none" => "Doc".pluralize,
+      "locale" => "Doc".pluralize(:en), "safe" => "Doc".html_safe.pluralize(2) }
+    plural_strings = plurals.values.all? { _1.is_a?(String) }
+    holder = Class.new { delegate :size, :empty?, to: :to_s }
+    delegated = Class.new.class_eval { delegate :size, :length, to: :to_s }
+    early = Time.utc(2020, 1, 1)
+    compare = { "time" => [early < zoned, early > zoned], "zoned" => [zoned < early, zoned > early] }
+    plan.merge(compare:, compare_owner: zoned.method(:<).owner.name, blank:, present_negates:, zoned_blank_owner: zoned.method(:blank?).owner.name,
       html_safe: safe.class.name, html_safe_argument:, sentence:, sentence_argument:,
-      zone_unset:, zone_set:, zone_argument:)
+      zone_unset:, zone_set:, zone_argument:, calendar:, plural: plurals, plural_strings:,
+      delegate: delegated.map { _1.class.name }, delegate_owner: holder.method(:delegate).owner.name)
   ensure
     Time.zone = nil if defined?(Time.zone) && Time.respond_to?(:zone=)
   end

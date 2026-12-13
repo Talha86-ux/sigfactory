@@ -12,7 +12,8 @@ module PortableDuration
     NUMERIC => ["def minutes", "ActiveSupport::Duration.minutes(self)", "alias :minute :minutes",
       "def hours", "ActiveSupport::Duration.hours(self)", "alias :hour :hours",
       "def days", "ActiveSupport::Duration.days(self)", "alias :day :days"],
-    DURATION => ["def ago(time = ::Time.current)", "sum(-1, time)",
+    DURATION => ["def since(time = ::Time.current)", "sum(1, time)", "alias :from_now :since",
+      "def ago(time = ::Time.current)", "sum(-1, time)",
       "t.since(sign * number * 60)", "t.since(sign * number * 3600)"],
     TIME => ["def current", "::Time.zone ? ::Time.zone.now : ::Time.now", "def since(seconds)"],
     ZONE => ["alias_method :since, :+"]
@@ -37,7 +38,7 @@ module PortableDuration
     raise "Different duration sources" unless replay.slice("lock", "sources") == expected
     rows = replay.fetch("units")
     raise "Different duration observations" unless rows == UNITS && replay.fetch("explicit") == %w[time zoned] &&
-      replay.fetch("implicit") == %w[time zoned]
+      replay.fetch("implicit") == %w[time zoned] && replay.fetch("later") == { "explicit" => %w[time zoned], "implicit" => %w[time zoned] }
     extension = +<<~RBS
       module ::ActiveSupport
       end
@@ -47,6 +48,12 @@ module PortableDuration
         def ago: () -> (::Time | ::ActiveSupport::TimeWithZone)
                | (::Time) -> ::Time
                | (::ActiveSupport::TimeWithZone) -> ::ActiveSupport::TimeWithZone
+        def since: () -> (::Time | ::ActiveSupport::TimeWithZone)
+                 | (::Time) -> ::Time
+                 | (::ActiveSupport::TimeWithZone) -> ::ActiveSupport::TimeWithZone
+        def from_now: () -> (::Time | ::ActiveSupport::TimeWithZone)
+                    | (::Time) -> ::Time
+                    | (::ActiveSupport::TimeWithZone) -> ::ActiveSupport::TimeWithZone
       end
       class ::Integer
     RBS
@@ -65,6 +72,9 @@ module PortableDuration
         def wrong_input = 1.hours.ago("today")
         def wrong_result = 1.hour.ago
         def wrong_unit = 1.dayz
+        def later(time) = 2.days.from_now(time)
+        def later_either = 1.day.since
+        def later_wrong = 1.day.from_now("today")
       end
     RUBY
     rbs = <<~RBS
@@ -76,12 +86,15 @@ module PortableDuration
         def wrong_input: () -> void
         def wrong_result: () -> ::Integer
         def wrong_unit: () -> ::ActiveSupport::Duration
+        def later: (::ActiveSupport::TimeWithZone) -> ::ActiveSupport::TimeWithZone
+        def later_either: () -> (::Time | ::ActiveSupport::TimeWithZone)
+        def later_wrong: () -> void
       end
     RBS
     diagnostics = Portable.measure({ "app/duration_probe.rb" => ruby }, signatures + rbs).fetch(:diagnostics)
-    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::NoMethod"]]
+    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::NoMethod"], [11, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected duration diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 4, rejected: expected.size }
+    { accepted: 6, rejected: expected.size }
   end
 
   def self.certificate(replay)

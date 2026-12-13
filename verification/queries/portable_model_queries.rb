@@ -757,6 +757,18 @@ module PortableModelQueries
           class_members << "  def #{predicate}: () -> bool\n"
         end
       end
+      # The dirty predicates of each column answer true or false, which the
+      # replay checks with and without from: and to:.
+      if keyed["dirty"]
+        model.fetch(:columns).each do |column|
+          column_name = column.fetch(:name).to_s
+          next unless column_name.match?(PortableSchema::IDENT)
+          ["#{column_name}_changed?", "#{column_name}_previously_changed?", "saved_change_to_#{column_name}?", "will_save_change_to_#{column_name}?"].each do |dirty|
+            next if instance_defs.include?(dirty) || class_members.include?("  def #{dirty}:")
+            class_members << "  def #{dirty}: (?from: untyped, ?to: untyped) -> bool\n"
+          end
+        end
+      end
       columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
       order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
       last = ordered_finders ? PortableOrderedFinders.last(target) : ""

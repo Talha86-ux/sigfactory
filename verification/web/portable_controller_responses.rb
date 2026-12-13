@@ -74,7 +74,7 @@ module PortableControllerResponses
   end
 
   def self.wrappers(files, controllers, formats, helpers)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
     classes = controllers.map { groups.fetch(_1.fetch(:owner)).first }
     methods = classes.flat_map { |_, node| (node.body&.body || []).grep(Prism::DefNode) }
     return [] if methods.any? { %i[head redirect_to respond_to].include?(_1.name) }

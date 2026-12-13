@@ -52,8 +52,10 @@ module PortableParameters
     { gem:, sha256: Digest::SHA256.hexdigest(source), lines: found.map(&:succ) }
   end
 
+  BASES = %w[ActionController::Base ActionController::API].freeze
+
   def self.controllers(files)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
     rows = {}
     loop do
       base = rows.size
@@ -61,7 +63,7 @@ module PortableParameters
         next unless entries.one? && !rows.key?(name)
         path, node = entries.first
         parent = node.superclass&.slice&.delete_prefix("::")
-        next unless parent == "ActionController::Base" || rows.key?(parent)
+        next unless BASES.include?(parent) || rows.key?(parent)
         rows[name] = { owner: name, parent:, path:, line: node.location.start_line }
       end
       break if rows.size == base
@@ -133,6 +135,27 @@ module PortableParameters
         def params: () -> ::ActionController::Parameters
       end
     RBS
+    # An API controller reads params from the same StrongParameters module.
+    if rows.any? { _1[:parent] == "ActionController::API" }
+      signatures << "class ::ActionController::API\n  def params: () -> ::ActionController::Parameters\nend\n"
+    end
+    # A namespaced controller's outer names are modules: Zeitwerk makes a
+    # directory with no file of its own one. One an app file writes as a
+    # class, or that nothing declares yet as a module, keeps the controller
+    # out.
+    kinds = files.each_value.flat_map { |source| Sigfactory::Outline.of(source).map { [_1.name, _1.kind] } }
+    declared = (text + signatures).scan(/^\s*(class|module) ::([A-Z]\w*(?:::[A-Z]\w*)*)/).to_h { [_2, _1] }
+    modules = []
+    rows = rows.select do |row|
+      outer = row[:owner].split("::")[0...-1]
+      names = (1..outer.size).map { outer.first(_1).join("::") }
+      next false unless names.all? { |outer_name| declared[outer_name] == "module" || (!declared.key?(outer_name) && kinds.none? { |name, kind| name == outer_name && kind == "class" }) }
+      modules.concat(names.reject { declared.key?(_1) })
+      true
+    end
+    rows = rows.select { |row| row[:parent].start_with?("ActionController::") || rows.any? { _1[:owner] == row[:parent] } } until
+      rows.all? { |row| row[:parent].start_with?("ActionController::") || rows.any? { _1[:owner] == row[:parent] } }
+    modules.uniq.each { signatures << "module ::#{_1}\nend\n" }
     rows.each { |row| signatures << "class ::#{row[:owner]} < ::#{row[:parent]}\nend\n" }
     [text + signatures, { controllers: rows, sources:, scalars: SCALARS,
        assumptions: ["request values are standard parsed HTTP parameters or permitted scalar objects",

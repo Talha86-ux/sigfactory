@@ -28,7 +28,7 @@ module PortableRoutes
   end
 
   def self.model_parameter(files, models)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     models.filter_map do |model|
       entries = groups[model[:owner]]
       next unless entries.one?
@@ -46,7 +46,7 @@ module PortableRoutes
   end
 
   def self.controller_defs(files, controllers)
-    classes = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") })
+    classes = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
     controllers.flat_map do |row|
       klass = classes.fetch(row[:owner]).first.last
       (klass.body&.body || []).grep(Prism::DefNode).map { _1.name.to_s }
@@ -123,7 +123,7 @@ module PortableRoutes
     owners = replacing.map { |path, text| sole_model(path, text, models) }
     return [] if owners.include?(nil)
     # A model that inherits from one that replaces to_param replaces it too.
-    parents = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    parents = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
       .transform_values { |entries| entries.map { |_, node| node.superclass&.slice&.delete_prefix("::") } }
     replaced = owners.uniq
     loop do
@@ -201,7 +201,9 @@ module PortableRoutes
     (models + defaults).each do |model|
       rbs << "class ::#{model[:owner]}\n  def to_param: () -> ::String?\nend\n"
     end
-    controller_roots = controllers.select { _1[:parent] == "ActionController::Base" }
+    # Rails gives an API controller the routes too (on_load(:action_controller)
+    # runs for both bases).
+    controller_roots = controllers.select { PortableParameters::BASES.include?(_1[:parent]) }
     untyped = untyped_helpers(observation, helpers) - controller_defs(files, controllers)
     test_case = test_case_routes?(files, File.binread(File.join(root, "Gemfile.lock")), cache)
     owners = controller_roots.map { _1[:owner] } + (test_case ? ["ActionController::TestCase"] : [])

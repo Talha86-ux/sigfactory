@@ -217,8 +217,30 @@ module Portable
         klass = concerns.include?(mod) ? "singleton(::#{owner}) & ::#{mod}::ClassMethods" : "singleton(::#{owner})"
         concern_text << "module ::#{mod}\n  def class: () -> (#{klass})\nend\n"
       end
+      # Rails runs a controller macro's lambdas, such as rate_limit's with:,
+      # on the controller that takes the request; each declared controller
+      # takes them with that self, as Signatures#controller_macros writes.
+      parents = (signatures + forms).scan(/^\s*class ::([A-Z]\w*(?:::[A-Z]\w*)*) < ::([A-Z]\w*(?:::[A-Z]\w*)*)/).to_h
+      controller = lambda do |name|
+        seen = Set.new
+        name = parents[name] while name && seen.add?(name) && !Sigfactory::Signatures::CONTROLLERS.include?(name)
+        Sigfactory::Signatures::CONTROLLERS.include?(name)
+      end
+      classes.select { controller.(_1) && !Sigfactory::Signatures::CONTROLLERS.include?(_1) }.sort.each do |name|
+        callback = "^() [self: ::#{name}] -> untyped"
+        macros = Sigfactory::Signatures::CONTROLLER_MACROS.map do |_, macro, options, before, after, block|
+          kinds = options.empty? ? [[nil, nil]] : [callback, "Symbol"].product([callback, "Symbol"])
+          shapes = kinds.map do |first, second|
+            lambdas = [first && "?#{options[0]}: #{first}", second && "?#{options[1]}: #{second}"].compact
+            parameters = [before, *lambdas, after].reject(&:empty?).join(", ").gsub("SELF", "::#{name}")
+            "(#{parameters})#{block.sub("SELF", "::#{name}")} -> untyped"
+          end
+          "  def self.#{macro}: #{shapes.join("\n    | ")}\n"
+        end
+        concern_text << "class ::#{name}\n#{macros.join}end\n"
+      end
       checked = included_blocks(files, sole.slice(*concerns))
-      checked.merge("sig/models.rbs" => signatures + forms + concern_text).each do |path, text|
+      checked.merge("sig/models.rbs" => "#{signatures}\n#{forms}#{concern_text}").each do |path, text|
         file = File.join(dir, path)
         FileUtils.mkdir_p(File.dirname(file))
         File.binwrite(file, text)

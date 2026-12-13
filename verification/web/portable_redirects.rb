@@ -11,7 +11,7 @@ module PortableRedirects
         "def redirect_to(options = {}, response_options = {})", "raise AbstractController::DoubleRenderError if response_body",
         "proposed_status = _extract_redirect_to_status(options, response_options)", 'self.response_body = ""',
         "self.status        = proposed_status", "ActionDispatch::Response.rack_status_code(response_options[:status])",
-        "allow_other_host = response_options.delete(:allow_other_host)"
+        "allow_other_host = response_options.delete(:allow_other_host)", "url_for(options)"
       ],
       "lib/action_controller/metal/flash.rb" => ["add_flash_types(:alert, :notice)",
         "if type = response_options_and_flash.delete(flash_type)", "flash[flash_type] = type",
@@ -20,6 +20,11 @@ module PortableRedirects
       "lib/action_controller/metal/instrumentation.rb" => [
         'ActiveSupport::Notifications.instrument("redirect_to.action_controller", request: request) do |payload|',
         "result = super", "payload[:status]   = response.status", "result"
+      ],
+      "lib/action_dispatch/routing/url_for.rb" => ["when Symbol", "HelperMethodBuilder.url.handle_string_call self, options"],
+      "lib/action_dispatch/routing/polymorphic_routes.rb" => [
+        "def handle_string_call(target, str)", "target.public_send get_method_for_string str",
+        '"#{prefix}#{str}_#{suffix}"'
       ],
       "lib/action_dispatch/http/response.rb" => ["def status=(status)", "@status = Response.rack_status_code(status)"],
       "lib/action_dispatch/testing/assertions/response.rb" => [
@@ -73,6 +78,23 @@ module PortableRedirects
         ['assert_redirected_to(1)', "true", "Ruby::ArgumentTypeMismatch"]
       ]]
     }
+    symbol = report[:destinations]&.first
+    if symbol
+      # A symbol overload makes a value that matches none of them unresolved,
+      # where a string-only method reported an argument mismatch.
+      cases[:controller][1].each { _1[2] = "Ruby::UnresolvedOverloading" if _1[2] == "Ruby::ArgumentTypeMismatch" }
+      extra = [
+        ["redirect_to(:#{symbol})", "::Integer", nil],
+        ["redirect_to(:not_a_route)", "::Integer", "Ruby::UnresolvedOverloading"],
+        ["redirect_to(:#{symbol}, message: \"Saved\")", "::Integer", "Ruby::UnresolvedOverloading"]
+      ]
+      last = report[:destinations].last
+      extra.unshift(["redirect_to(:#{last})", "::Integer", nil]) if last != symbol
+      if (refused = report[:refused_symbol])
+        extra << ["redirect_to(:#{refused})", "::Integer", "Ruby::UnresolvedOverloading"]
+      end
+      cases[:controller][1].insert(1, *extra)
+    end
     accepted = 0
     cases.each do |scope, (parent, calls)|
       next unless report[scope]
@@ -97,6 +119,35 @@ module PortableRedirects
     { accepted:, rejected: expected.size }
   end
 
+  # A symbol redirect calls that route's url helper with no arguments, so only a
+  # named route the replay typed with no required parts is a destination.
+  # A route left untyped, or one that needs a part, is not: Rails would call
+  # the helper anyway and raise, and this contract does not guess that call.
+  def self.symbol_destinations(routes)
+    observation = routes&.[](:observation)
+    return [] unless observation&.[]("paths")
+    unresolved = observation["unresolved_helpers"] || {}
+    observation.fetch("paths").filter_map { |row|
+      name = row.fetch("name")
+      next unless name.end_with?("_path") && row.fetch("required").empty? && !unresolved.key?(name)
+      stem = name.delete_suffix("_path")
+      stem if stem.match?(/\A[a-z_]\w*\z/)
+    }.uniq.sort
+  end
+
+  # One route that needs a part, so a symbol of its name is not a destination.
+  def self.refused_symbol(routes, destinations)
+    observation = routes&.[](:observation)
+    return nil unless observation&.[]("paths")
+    observation.fetch("paths").each do |row|
+      name = row.fetch("name")
+      next unless name.end_with?("_path") && !row.fetch("required").empty?
+      stem = name.delete_suffix("_path")
+      return stem if stem.match?(/\A[a-z_]\w*\z/) && !destinations.include?(stem)
+    end
+    nil
+  end
+
   # A controller that adds flash types takes more keys than the two Rails adds.
   def self.flash_types_added?(files)
     files.any? { |_, text| text.match?(/\badd_flash_types\b/) }
@@ -110,16 +161,25 @@ module PortableRedirects
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
     raise "Different redirect sources" unless observations.slice("lock", "sources", "assertion_sources") == expected
 
+    symbols = observations.dig("symbols", "known") && observations.dig("symbols", "required") && observations.dig("symbols", "missing")
+    raise "Symbol redirect dispatch was not replayed" unless symbols
     controller = !!report[:parameters][:sources] && !flash_types_added?(files)
     integration = !!observations["assertion_sources"] && !!report[:integration][:sources]
+    destinations = controller ? symbol_destinations(report[:routes]) : []
     rbs = +""
     if controller
+      keywords = "?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]"
+      lines = ["(::String, #{keywords}) -> ::Integer", "(::String, redirect_options) -> ::Integer"]
+      lines << "(redirect_route, #{keywords}) -> ::Integer" unless destinations.empty?
+      lines << "(redirect_route, redirect_options) -> ::Integer" unless destinations.empty?
+      body = +""
+      body << "  type redirect_route = #{destinations.map { ":#{_1}" }.join(" | ")}\n" unless destinations.empty?
+      body << "  def redirect_to: #{lines.join("\n                 | ")}\n"
       rbs << <<~RBS
         class ::ActionController::Base
           type redirect_status = ::Integer | ::Symbol
           type redirect_options = { ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped] }
-          def redirect_to: (::String, ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]) -> ::Integer
-                         | (::String, redirect_options) -> ::Integer
+        #{body.chomp}
         end
       RBS
     end
@@ -134,8 +194,10 @@ module PortableRedirects
         end
       RBS
     end
-    [signature + rbs, { controller:, integration:, observations:,
-      assumptions: ["ordinary controller response state and Rails redirect dispatch", "only the flash types Rails adds", "standard response assertions after a request"] }]
+    assumptions = ["ordinary controller response state and Rails redirect dispatch", "only the flash types Rails adds", "standard response assertions after a request"]
+    assumptions << "a symbol destination is a named route with no required parts" unless destinations.empty?
+    refused = refused_symbol(report[:routes], destinations)
+    [signature + rbs, { controller:, integration:, destinations:, refused_symbol: refused, observations:, assumptions: }]
   end
 end
 

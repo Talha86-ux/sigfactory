@@ -134,7 +134,10 @@ formatter's string result.
 ## Redirect returns and assertions
 
 The redirect stage models ordinary string targets and integer or symbol
-status options. A normal `redirect_to` returns the status assigned to the
+status options. A symbol target is a named route the route replay typed
+with no required parts: `url_for` sends that symbol to the route's url
+helper with no arguments, and a route that needs a part is not a
+destination. A normal `redirect_to` returns the status assigned to the
 response. An already-performed response raises on a second redirect.
 `assert_redirected_to` returns true after checking the status and
 destination. Its default status check uses the 300 through 399 range.

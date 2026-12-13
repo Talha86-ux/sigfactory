@@ -68,12 +68,37 @@ def self.flash
   ignored_instance.redirect_to(TARGET, message: "lost")
   external = controller
   external.redirect_to("https://example.org/away", allow_other_host: true)
-  { notice: flash[:notice] == "saved", alert: flash[:alert] == "late", flash: flash[:extra] == 1 && instance.response.status == 303,
+    { notice: flash[:notice] == "saved", alert: flash[:alert] == "late", flash: flash[:extra] == 1 && instance.response.status == 303,
     ignored: ignored_instance.flash.empty? && ignored_instance.response.status == 302,
     external: external.response.location == "https://example.org/away" }
 end
 
-def self.run
+  # url_for sends a symbol to that name's url helper with no arguments.
+  # A helper that needs an argument, and a name with no helper, both raise.
+  def self.symbols
+    controller = Class.new(ActionController::Base) do
+      def root_url = "http://test.host/"
+
+      def user_url(id) = "http://test.host/users/#{id}"
+    end
+    known_instance = controller.new
+    known_instance.set_request!(ActionDispatch::TestRequest.create)
+    known_instance.set_response!(ActionDispatch::Response.new)
+    known_result = known_instance.redirect_to(:root)
+    known = known_result.is_a?(Integer) && known_instance.response.location == "http://test.host/"
+    required_instance = controller.new
+    required_instance.set_request!(ActionDispatch::TestRequest.create)
+    required_instance.set_response!(ActionDispatch::Response.new)
+    required = raises?(ArgumentError) { required_instance.redirect_to(:user) }
+    missing_instance = controller.new
+    missing_instance.set_request!(ActionDispatch::TestRequest.create)
+    missing_instance.set_response!(ActionDispatch::Response.new)
+    missing = raises?(NoMethodError) { missing_instance.redirect_to(:missing) }
+    raise "Symbol redirect dispatch changed" unless known && required && missing
+    { known:, required:, missing: }
+  end
+
+  def self.run
     rows = [[nil, 302], [:see_other, 303], [307, 307], [304, 304], [:ok, 200]].map { probe(*_1) }
     raise "Unexpected default status acceptance" unless rows.map { _1.fetch(:default_assertion) } == [true, true, true, true, false]
     subscription = ActiveSupport::Notifications.subscribe("redirect_to.action_controller") { |*| }
@@ -84,7 +109,7 @@ def self.run
     end
     unknown = raises?(ArgumentError) { controller.redirect_to(TARGET, status: :unknown_status) }
     raise "Unknown status accepted" unless unknown
-    { redirects: rows, instrumented:, unknown_status_rejected: unknown, flash: }
+    { redirects: rows, instrumented:, unknown_status_rejected: unknown, flash:, symbols: }
   end
 end
 

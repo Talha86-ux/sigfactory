@@ -140,14 +140,17 @@ function section(t, rows) {
   const latest = key => [...rows].reverse().find(row => row[key]);
   const types = latest('types'), features = latest('features');
   const calls = features?.features.calls, all = calls && calls.open + calls.shop + calls.target;
-  const share = n => `${Math.floor(100 * n / all)}%`;
+  // Every share is written with its numerator and its denominator.
+  const pct = (n, d) => `${Math.floor(100 * n / d)}%`;
+  const of = (n, d) => `${n.toLocaleString()} of ${d.toLocaleString()}`;
   const host = document.createElement('section');
+  const f = features?.features;
   host.innerHTML = `<h2>${t.title}</h2>` +
     `<p class="note">At commit <code>${(rows[rows.length - 1].target.commit || '').slice(0, 7)}</code>.</p>` +
     '<div class="tiles">' +
-    (calls ? tile(share(calls.shop + calls.target), `of ${all.toLocaleString()} ${t.title} calls to the Rails features below go to one with a Lean model. ${share(calls.target)} are checked in Lean on ${t.title} itself`) : '') +
-    (types ? tile(`${Math.floor(100 * types.types.typed / types.types.all)}%`, `of ${types.types.all.toLocaleString()} ${t.title} calls typed`) : '') +
-    (features ? tile(`${features.features.used}`, `Rails features ${t.title} uses: ${features.features.stages.target} checked in Lean on ${t.title}, ${features.features.stages.shop} checked on the shop fixture only, ${features.features.stages.open} with no Lean model yet`) : '') +
+    (calls ? tile(pct(calls.shop + calls.target, all), `${of(calls.shop + calls.target, all)} ${t.title} calls to the Rails features below go to one with a Lean model. ${of(calls.target, all)} (${pct(calls.target, all)}) are checked in Lean on ${t.title} itself`) : '') +
+    (types ? tile(pct(types.types.typed, types.types.all), `${of(types.types.typed, types.types.all)} ${t.title} calls typed, ${types.types.untyped.toLocaleString()} untyped`) : '') +
+    (f ? tile(pct(f.stages.target, f.used), `${of(f.stages.target, f.used)} Rails features ${t.title} uses are checked in Lean on ${t.title}. ${f.stages.shop} more on the shop fixture only, ${f.stages.open} with no Lean model yet. ${t.title} uses ${of(f.used, f.catalog)} features listed`) : '') +
     '</div>' +
     `<h3>${t.title} calls the checker can type</h3>` +
     '<p class="note">Calls in <code>app/</code> and <code>lib/</code> after <code>railscan init</code>, counted by <code>scarp stats</code>.</p>' +

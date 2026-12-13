@@ -45,6 +45,12 @@ class PortableSkeletonsTest < Minitest::Test
     RBS::Parser.parse_signature(rbs)
   end
 
+  def test_a_declared_class_takes_the_library_modules_its_body_includes
+    rbs, = render({ "test/jobs/digest_job_test.rb" => "class DigestJobTest < ActiveJob::TestCase\n  include ActionMailer::TestHelper\n  include Shelf\nend\n" },
+      "module ::ActionMailer\nend\nmodule ::ActionMailer::TestHelper\nend\nmodule ::Shelf\nend\nclass ::DigestJobTest\nend\n")
+    assert_includes rbs, "class ::DigestJobTest\n  include ::ActionMailer::TestHelper\n  include ::Shelf\nend\n"
+  end
+
   def test_library_macros_need_the_base_somewhere_above
     _, report = render({ "app/jobs/a.rb" => "class ApplicationJob < ActiveJob::Base\nend\n",
       "app/jobs/b.rb" => "class RepoJob < ApplicationJob\n  around_perform do |job, block|\n    block.call\n  end\nend\n",

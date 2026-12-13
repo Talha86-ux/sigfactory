@@ -161,6 +161,9 @@ action on the class, as `ActionMailer::Base` does.
 A class whose own `initialize` is not `Object`'s, as the replay says, also
 takes an untyped `initialize`, so `new` passes it any arguments; a model's
 typed `initialize` still comes first.
+A class another contract declares also takes each library module its body
+includes, such as `ActionMailer::TestHelper` in a job test, where the
+signature declares the module and no nesting could name another.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

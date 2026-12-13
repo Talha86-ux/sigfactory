@@ -120,6 +120,7 @@ module PortableSkeletons
     # a nested interface, such as the relation a model answers, holds
     # instance methods of another type.
     singletons = Hash.new { _1[_2] = Set.new }
+    included = Hash.new { _1[_2] = Set.new }
     walk = lambda do |decl, outer|
       next unless decl.respond_to?(:members)
       written = decl.name.to_s
@@ -129,6 +130,7 @@ module PortableSkeletons
       kinds[owner] = generic ? :generic : (kinds[owner] || decl.class.name.split("::").last.downcase)
       decl.members.each do |member|
         next walk.(member, owner) if member.respond_to?(:members)
+        included[owner] << member.name.to_s.delete_prefix("::") if member.is_a?(RBS::AST::Members::Include)
         names = case member
                 when RBS::AST::Members::MethodDefinition, RBS::AST::Members::AttrReader then [member.name.to_s]
                 when RBS::AST::Members::AttrWriter then ["#{member.name}="]
@@ -156,8 +158,17 @@ module PortableSkeletons
       next unless kinds[name] == parts.first.kind && parts.map(&:kind).uniq.one?
       methods = parts.flat_map(&:defined_methods).reverse.uniq { [_1.singleton, _1.name] }.reverse
       methods = methods.reject { (_1.singleton ? singletons[name] : taken[name]).include?(_1.name) }
-      next if methods.empty?
+      # A module the body includes, which the signature declares and the
+      # class does not include yet; only a library module, and only where no
+      # nesting could name another.
+      mixins = parts.flat_map(&:includes).filter_map do |ref|
+        path = ref.path.delete_prefix("::")
+        nested = ref.nesting.each_index.map { |index| "#{ref.nesting[0..index].join("::")}::#{path}" }
+        path if kinds[path] == "module" && !outlines.key?(path) && nested.none? { kinds.key?(_1) } && !included[name].include?(path)
+      end.uniq
+      next if methods.empty? && mixins.empty?
       rbs << "#{kinds[name]} ::#{name}\n"
+      mixins.each { rbs << "  include ::#{_1}\n" }
       methods.each do |method|
         rbs << "  #{line(method)}\n"
         rows << { owner: name, name: method.name, singleton: method.singleton, parameters: method.parameters.map(&:kind) }

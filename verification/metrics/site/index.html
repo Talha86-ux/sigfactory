@@ -8,13 +8,13 @@
   :root {
     color-scheme: light;
     --surface: #ffffff; --text: #1f1f1f; --muted: #6b6b6b; --grid: #e7e7e7;
-    --s1: #257de0; --s2: #f47230; --s3: #00b894;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #8e5bd9; --s5: #d6336c;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
       --surface: #191919; --text: #efefef; --muted: #9c9c9c; --grid: #303030;
-      --s1: #338ced; --s2: #e76624; --s3: #00a888;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9d6fe6; --s5: #e0517f;
     }
   }
   body { margin: 0 auto; max-width: 760px; padding: 24px 16px 48px; background: var(--surface); color: var(--text);
@@ -25,10 +25,11 @@
   table.targets { margin-top: 8px; }
   table.targets th, table.targets td { text-align: left; }
   p.note { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 20px 0; }
-  .tile { border: 1px solid var(--grid); border-radius: 8px; padding: 12px 14px; }
-  .tile .value { font-size: 28px; font-weight: 600; }
-  .tile .label { color: var(--muted); font-size: 13px; }
+  .shares { list-style: none; padding: 0; margin: 12px 0; }
+  .shares li { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; padding: 8px 0; border-top: 1px solid var(--grid); }
+  .shares .app { font-weight: 600; }
+  .shares .value { grid-row: span 2; align-self: center; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .shares .count { color: var(--muted); font-size: 13px; }
   .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 4px 0; }
   .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
   svg { width: 100%; height: auto; display: block; overflow: visible; }
@@ -63,7 +64,22 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <tr><td>5</td><td><a href="https://github.com/basecamp/once-campfire">Campfire</a></td><td>MIT</td><td>about 6,400 lines</td><td>later</td></tr>
 </table>
 
-<div id="targets"></div>
+<p class="note">Each section below is one metric, with a line per app, so the apps can be compared.</p>
+
+<h2>Calls the checker can type</h2>
+<p class="note">Of the method calls in an app's <code>app/</code> and <code>lib/</code>, the share whose receiver type the checker knows after <code>sigfactory init</code>, counted by <code>scarp stats</code>.</p>
+<ul class="shares" id="shares-typed"></ul>
+<div class="legend" id="legend-typed"></div><div id="chart-typed"></div>
+
+<h2>Calls that reach a Lean model</h2>
+<p class="note">Of an app's calls to the Rails features sigfactory lists, the share that go to a feature with a Lean model. The second number is the share whose model was certified on that same app's own calls.</p>
+<ul class="shares" id="shares-modeled"></ul>
+<div class="legend" id="legend-modeled"></div><div id="chart-modeled"></div>
+
+<h2>Rails features checked on the app</h2>
+<p class="note">Of the Rails features an app uses, the share whose Lean model was certified against that app's own calls. The rest are certified on the shop fixture only, or have no Lean model yet (open: a good place to help).</p>
+<ul class="shares" id="shares-features"></ul>
+<div class="legend" id="legend-features"></div><div id="chart-features"></div>
 
 <h2>Lean theorems</h2>
 <p class="note">Theorems and lemmas in <code>verification/lean/</code>.</p>
@@ -77,7 +93,7 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <script>
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-function chart(target, rows, series) {
+function chart(target, rows, series, fixed, suffix = '') {
   const width = 720, height = 220, left = 44, right = 96, top = 12, bottom = 28;
   const points = rows.filter(row => series.some(s => s.value(row) != null));
   const host = document.getElementById(target);
@@ -88,14 +104,14 @@ function chart(target, rows, series) {
   // Four gridline steps of 1, 2 or 5 times a power of ten, so every tick is a whole number.
   const rough = max / 4, magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
   const tick = Math.max(1, [1, 2, 5, 10].map(m => m * magnitude).find(t => t >= rough));
-  const ceiling = tick * 4;
+  const ceiling = fixed ?? tick * 4;
   const x = t => left + (t1 === t0 ? (width - left - right) / 2 : (t - t0) / (t1 - t0) * (width - left - right));
   const y = v => top + (1 - v / ceiling) * (height - top - bottom);
   let svg = `<svg viewBox="0 0 ${width} ${height}" role="img">`;
   for (let i = 0; i <= 4; i++) {
     const v = ceiling * i / 4;
     svg += `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/>`;
-    svg += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v).toLocaleString()}</text>`;
+    svg += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v).toLocaleString()}${suffix}</text>`;
   }
   // Runs within two days of each other are told apart by the time.
   const day = t => new Date(t).toISOString().slice(0, t1 - t0 < 2 * 864e5 ? 16 : 10).replace("T", " ");
@@ -109,7 +125,7 @@ function chart(target, rows, series) {
     svg += `<path class="line" d="${path}" stroke="${color}"/>`;
     for (const row of own) {
       svg += `<circle class="dot" r="4" cx="${x(Date.parse(row.at))}" cy="${y(s.value(row))}" fill="${color}">` +
-        `<title>${day(Date.parse(row.at))} ${s.name}: ${s.value(row).toLocaleString()} (sigfactory ${(row.sigfactory || '').slice(0, 7)})</title></circle>`;
+        `<title>${day(Date.parse(row.at))} ${s.name}: ${s.value(row).toLocaleString()}${suffix} (sigfactory ${(row.sigfactory || '').slice(0, 7)})</title></circle>`;
     }
     const last = own[own.length - 1];
     if (series.length > 1) {
@@ -124,10 +140,6 @@ function legend(target, series) {
     series.map(s => `<span><i style="background:${css(s.color)}"></i>${s.name}</span>`).join('');
 }
 
-function tile(value, label) {
-  return `<div class="tile"><div class="value">${value}</div><div class="label">${label}</div></div>`;
-}
-
 // The order of docs/goals.md. A target with no line yet is not drawn.
 const TARGETS = [
   { id: 'codetriage', title: 'CodeTriage' },
@@ -136,52 +148,40 @@ const TARGETS = [
   { id: 'campfire', title: 'Campfire' }
 ];
 
-function section(t, rows) {
-  const latest = key => [...rows].reverse().find(row => row[key]);
-  const types = latest('types'), features = latest('features');
-  const calls = features?.features.calls, all = calls && calls.open + calls.shop + calls.target;
-  // Every share is written with its numerator and its denominator.
-  const pct = (n, d) => `${Math.floor(100 * n / d)}%`;
-  const of = (n, d) => `${n.toLocaleString()} of ${d.toLocaleString()}`;
-  const host = document.createElement('section');
-  const f = features?.features;
-  host.innerHTML = `<h2>${t.title}</h2>` +
-    `<p class="note">At commit <code>${(rows[rows.length - 1].target.commit || '').slice(0, 7)}</code>.</p>` +
-    '<div class="tiles">' +
-    (calls ? tile(pct(calls.shop + calls.target, all), `${of(calls.shop + calls.target, all)} ${t.title} calls to the Rails features below go to one with a Lean model. ${of(calls.target, all)} (${pct(calls.target, all)}) are checked in Lean on ${t.title} itself`) : '') +
-    (types ? tile(pct(types.types.typed, types.types.all), `${of(types.types.typed, types.types.all)} ${t.title} calls typed, ${types.types.untyped.toLocaleString()} untyped`) : '') +
-    (f ? tile(pct(f.stages.target, f.used), `${of(f.stages.target, f.used)} Rails features ${t.title} uses are checked in Lean on ${t.title}. ${f.stages.shop} more on the shop fixture only, ${f.stages.open} with no Lean model yet. ${t.title} uses ${of(f.used, f.catalog)} features listed`) : '') +
-    '</div>' +
-    `<h3>${t.title} calls the checker can type</h3>` +
-    '<p class="note">Calls in <code>app/</code> and <code>lib/</code> after <code>sigfactory init</code>, counted by <code>scarp stats</code>.</p>' +
-    `<div class="legend" id="legend-types-${t.id}"></div><div id="chart-types-${t.id}"></div>` +
-    `<h3>Rails features ${t.title} uses, by evidence</h3>` +
-    `<p class="note">A feature is checked on ${t.title} when its Lean model was certified against ${t.title}'s own calls. ` +
-    'Shop only means a Lean model exists and was certified on the test fixture alone. Open means no Lean model yet: a good place to help.</p>' +
-    `<div class="legend" id="legend-features-${t.id}"></div><div id="chart-features-${t.id}"></div>`;
-  document.getElementById('targets').appendChild(host);
+// Every share is written with its numerator, its denominator, and its unit.
+const pct = (n, d) => d ? Math.floor(100 * n / d) : null;
+const of = (n, d, unit) => `${n.toLocaleString()} of ${d.toLocaleString()} ${unit}`;
+const COLORS = ['--s1', '--s2', '--s3', '--s4', '--s5'];
 
-  const typeSeries = [
-    { name: 'Typed', color: '--s1', value: row => row.types?.typed },
-    { name: 'Untyped', color: '--s2', value: row => row.types?.untyped }
-  ];
-  legend(`legend-types-${t.id}`, typeSeries);
-  chart(`chart-types-${t.id}`, rows, typeSeries);
-  const featureSeries = [
-    { name: `Checked on ${t.title}`, color: '--s1', value: row => row.features?.stages.target },
-    { name: 'Shop only', color: '--s2', value: row => row.features?.stages.shop },
-    { name: 'Open', color: '--s3', value: row => row.features?.stages.open }
-  ];
-  legend(`legend-features-${t.id}`, featureSeries);
-  chart(`chart-features-${t.id}`, rows, featureSeries);
+// One metric: a line per app with its newest share, and a chart with one series per app.
+function metric(id, apps, share) {
+  const items = [], series = [];
+  apps.forEach(({ t, rows }, i) => {
+    const latest = [...rows].reverse().find(row => share(row));
+    if (!latest) return;
+    const s = share(latest);
+    items.push(`<li><span class="app">${t.title}</span><span class="value">${pct(s.n, s.d)}%</span>` +
+      `<span class="count">${of(s.n, s.d, s.unit)}${s.more ? `; ${s.more}` : ''}</span></li>`);
+    series.push({ name: t.title, color: COLORS[i % COLORS.length], value: row => { const v = row.target?.name === t.id && share(row); return v ? pct(v.n, v.d) : null; } });
+  });
+  document.getElementById(`shares-${id}`).innerHTML = items.join('');
+  legend(`legend-${id}`, series);
+  chart(`chart-${id}`, apps.flatMap(a => a.rows).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)), series, 100, '%');
 }
 
 fetch('history.jsonl').then(r => r.text()).then(text => {
   const rows = text.split('\n').filter(Boolean).map(line => JSON.parse(line)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  for (const t of TARGETS) {
-    const own = rows.filter(row => row.target?.name === t.id);
-    if (own.length) section(t, own);
-  }
+  const apps = TARGETS.map(t => ({ t, rows: rows.filter(row => row.target?.name === t.id) })).filter(a => a.rows.length);
+  metric('typed', apps, row => row.types && { n: row.types.typed, d: row.types.all, unit: 'calls' });
+  metric('modeled', apps, row => {
+    const c = row.features?.calls; if (!c) return null;
+    const all = c.open + c.shop + c.target;
+    return { n: c.shop + c.target, d: all, unit: 'calls', more: `${pct(c.target, all)}% (${c.target.toLocaleString()}) certified on the app itself` };
+  });
+  metric('features', apps, row => {
+    const f = row.features; if (!f) return null;
+    return { n: f.stages.target, d: f.used, unit: 'features used', more: `${f.stages.shop} shop only, ${f.stages.open} open` };
+  });
 
   // A run writes one line per target with the same Lean counts, so the
   // chart takes one line per run.

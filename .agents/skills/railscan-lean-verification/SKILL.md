@@ -72,6 +72,8 @@ BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle _2.5.18_ install
 BUNDLE_PATH=/tmp/oss/bundle RAILS_ENV=test bin/rails db:prepare
 ~~~
 
+To measure railscan on the copy, add `gem "railscan", path: "<this checkout>"` and `gem "scarp", "0.1.0"` to its development group, write an `rbs_collection.yaml` that ignores `ractor-dispatch`, and run `bin/rails db:prepare` and `bundle exec railscan init` there. `bundle exec scarp stats --format=csv` then counts the typed and untyped calls of each checked file.
+
 For Campfire, use `verification/targets/campfire` and Bundler 4.0.13.
 Neither lock has checksums. Anchor it before the inventory, as [the archive notes](../../../verification/dependencies/README.md#anchoring-a-lock-without-checksums) show. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
 

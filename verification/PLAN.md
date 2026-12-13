@@ -16,6 +16,14 @@ Read and booted on 2026-12-13 from a fresh clone at `45422f2d243e364d9ec69baae28
 - The lock has no `CHECKSUMS` section. `anchor_lock.rb` anchors 118 packages by RubyGems and 14 by git: the 13 Rails gems at `439aad5` and useragent. The inventory reads all 132, with 59523 public candidates, and stops only on the two jbuilder ERB templates.
 - The controllers pass a status Symbol to `head` or `status:` on 41 lines, 6 of them `:unprocessable_entity`.
 - The same boot rule holds as for Campfire: a copy of the pinned commit, in the test environment, with its own database.
+- Baseline, 2026-12-13, railscan `717764f` and scarp 0.1.0, on the 117 files under `app` and `lib`. `scarp stats --format=csv` counts the calls per file:
+
+  | Signatures | Typed calls | Untyped calls | All calls |
+  | --- | --- | --- | --- |
+  | none (no collection, no `sig/`) | 301 | 1646 | 3308 |
+  | `railscan init` (collection and `sig/railscan/`, 20 models) | 2360 | 888 | 3322 |
+
+  `railscan check --no-baseline` reports 34 diagnostics. The two runs count 14 calls apart in all; the cause is not read yet.
 
 ## Campfire
 
@@ -51,7 +59,7 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 The first milestone, on Writebook:
 
 1. Let the inventory pass: it reads all 132 anchored packages and stops only on two ERB templates in jbuilder ([notes](dependencies/README.md#anchoring-a-lock-without-checksums)).
-2. Run the static portable check on Writebook with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver.
+2. Run the static portable check on Writebook with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver, against the baseline above.
 3. Write the Rails layer contract of a status Symbol: `ActionDispatch::Response.rack_status_code`, which `head` and `status=` call. Check Writebook's 41 call sites with the contract, then Campfire's 34.
 4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
 

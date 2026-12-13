@@ -192,7 +192,7 @@ module Portable
     RBS::Parser.parse_signature(formatter)
     File.write("#{output}/formatter.rbs", formatter)
     report[:with_formatter] = formatter == cookies ? report[:with_cookies] : measure(summarized, formatter)
-    redirects, report[:redirects] = PortableRedirects.render(File.binread("#{root}/Gemfile.lock"), cache, formatter, output, report)
+    redirects, report[:redirects] = PortableRedirects.render(File.binread("#{root}/Gemfile.lock"), cache, formatter, output, report, files)
     RBS::Parser.parse_signature(redirects)
     File.write("#{output}/redirects.rbs", redirects)
     report[:with_redirects] = redirects == formatter ? report[:with_formatter] : measure(summarized, redirects)

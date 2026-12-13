@@ -38,4 +38,16 @@ theorem default_assertion_requires_redirection (status : Nat) (matched : Bool)
 theorem successful_assignment_need_not_pass_default_assertion :
     (redirect false "/records" 200).isSome = true ∧ assertion 200 none true = false := by decide
 
+/-- The flash types Action Controller adds itself. -/
+def defaultFlashTypes : List String := ["alert", "notice"]
+
+/-- The option keys a redirect hands on to the response, once the flash took its own. -/
+def responseKeys (flashTypes : List String) (keys : List String) : List String :=
+  keys.filter fun key => !(flashTypes.contains key) && key != "flash"
+
+theorem flash_keys_never_reach_response (flashTypes keys : List String) (key : String)
+    (member : key ∈ responseKeys flashTypes keys) : key ∉ flashTypes ∧ key ≠ "flash" := by
+  simp [responseKeys] at member
+  exact ⟨by simpa using member.2.1, member.2.2⟩
+
 end Railscan.Redirect

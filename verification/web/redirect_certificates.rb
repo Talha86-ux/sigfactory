@@ -16,7 +16,12 @@ module RedirectCertificates
     declarations = RBS::Parser.parse_signature(signature).last
     if report.fetch("controller")
       actual = method_shapes(declarations, "::ActionController::Base", :redirect_to)
-      expected = ["(::String, ?status: redirect_status) -> ::Integer", "(::String, { status: redirect_status }) -> ::Integer"]
+      expected = ["(::String, ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]) -> ::Integer",
+        "(::String, redirect_options) -> ::Integer"]
+      options = declarations.grep(RBS::AST::Declarations::Class).select { _1.name.to_s == "::ActionController::Base" }.flat_map(&:members).
+        grep(RBS::AST::Declarations::TypeAlias).find { _1.name.to_s == "redirect_options" }
+      expected_options = "{ ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped] }"
+      raise "Changed redirect options" unless options && options.type.to_s == expected_options
       raise "Changed redirect method" unless actual == expected.sort
     end
     if report.fetch("integration")
@@ -26,8 +31,12 @@ module RedirectCertificates
       raise "Changed redirect assertion" unless actual == expected.sort
     end
     observations = report.fetch("observations")
+    flashes = observations.fetch("flash")
+    raise "Unexpected flash evidence" unless flashes.values_at("notice", "alert", "flash", "ignored", "external") == [true, true, true, true, true]
+    flash_proofs = ['theorem flash_keys_leave_response : responseKeys defaultFlashTypes ["notice", "alert", "flash", "status"] = ["status"] := by decide',
+      'theorem unknown_key_stays_response : responseKeys defaultFlashTypes ["message"] = ["message"] := by decide']
     rows = observations.fetch("redirects") + [observations.fetch("instrumented")]
-    rows.each_with_index.flat_map do |row, index|
+    flash_proofs + rows.each_with_index.flat_map do |row, index|
       code, status, confirmations, doubled, default = row.values_at("result", "status", "confirmations", "double_render", "default_assertion")
       raise "Unexpected redirect evidence" unless [code, status].all? { _1.is_a?(Integer) && _1 >= 0 } &&
         confirmations == [true, true, true] && doubled && [true, false].include?(default)

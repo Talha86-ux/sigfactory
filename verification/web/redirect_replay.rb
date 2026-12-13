@@ -58,7 +58,22 @@ module RedirectReplay
     { result:, status: response.status, location: response.location, double_render: repeated, confirmations:, default_assertion: }
   end
 
-  def self.run
+# Flash types and :flash go to the flash and not to the response; a key Rails
+# does not know is dropped without a word.
+def self.flash
+  instance = controller
+  instance.redirect_to(TARGET, notice: "saved", alert: "late", flash: { extra: 1 }, status: :see_other)
+  flash = instance.flash
+  ignored_instance = controller
+  ignored_instance.redirect_to(TARGET, message: "lost")
+  external = controller
+  external.redirect_to("https://example.org/away", allow_other_host: true)
+  { notice: flash[:notice] == "saved", alert: flash[:alert] == "late", flash: flash[:extra] == 1 && instance.response.status == 303,
+    ignored: ignored_instance.flash.empty? && ignored_instance.response.status == 302,
+    external: external.response.location == "https://example.org/away" }
+end
+
+def self.run
     rows = [[nil, 302], [:see_other, 303], [307, 307], [304, 304], [:ok, 200]].map { probe(*_1) }
     raise "Unexpected default status acceptance" unless rows.map { _1.fetch(:default_assertion) } == [true, true, true, true, false]
     subscription = ActiveSupport::Notifications.subscribe("redirect_to.action_controller") { |*| }
@@ -69,7 +84,7 @@ module RedirectReplay
     end
     unknown = raises?(ArgumentError) { controller.redirect_to(TARGET, status: :unknown_status) }
     raise "Unknown status accepted" unless unknown
-    { redirects: rows, instrumented:, unknown_status_rejected: unknown }
+    { redirects: rows, instrumented:, unknown_status_rejected: unknown, flash: }
   end
 end
 

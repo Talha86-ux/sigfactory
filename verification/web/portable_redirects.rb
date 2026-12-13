@@ -10,9 +10,13 @@ module PortableRedirects
       "lib/action_controller/metal/redirecting.rb" => [
         "def redirect_to(options = {}, response_options = {})", "raise AbstractController::DoubleRenderError if response_body",
         "proposed_status = _extract_redirect_to_status(options, response_options)", 'self.response_body = ""',
-        "self.status        = proposed_status", "ActionDispatch::Response.rack_status_code(response_options[:status])"
+        "self.status        = proposed_status", "ActionDispatch::Response.rack_status_code(response_options[:status])",
+        "allow_other_host = response_options.delete(:allow_other_host)"
       ],
-      "lib/action_controller/metal/flash.rb" => ["super(options, response_options_and_flash)"],
+      "lib/action_controller/metal/flash.rb" => ["add_flash_types(:alert, :notice)",
+        "if type = response_options_and_flash.delete(flash_type)", "flash[flash_type] = type",
+        "if other_flashes = response_options_and_flash.delete(:flash)", "flash.update(other_flashes)",
+        "super(options, response_options_and_flash)"],
       "lib/action_controller/metal/instrumentation.rb" => [
         'ActiveSupport::Notifications.instrument("redirect_to.action_controller", request: request) do |payload|',
         "result = super", "payload[:status]   = response.status", "result"
@@ -55,7 +59,11 @@ module PortableRedirects
         ['redirect_to("/records", status: :see_other)', "::Integer", nil],
         ['redirect_to("/records", { status: 307 })', "::Integer", nil],
         ['redirect_to("/records")', "::String", "Ruby::MethodBodyTypeMismatch"],
-        ['redirect_to(1)', "::Integer", "Ruby::ArgumentTypeMismatch"]
+        ['redirect_to(1)', "::Integer", "Ruby::ArgumentTypeMismatch"],
+        ['redirect_to("/records", notice: "Saved", alert: nil, flash: { id: 1 }, allow_other_host: true)', "::Integer", nil],
+        ['redirect_to("/records", { notice: "Saved", status: :see_other })', "::Integer", nil],
+        ['redirect_to("/records", message: "Saved")', "::Integer", "Ruby::ArgumentTypeMismatch"],
+        ['redirect_to("/records", flash: "Saved")', "::Integer", "Ruby::UnresolvedOverloading"]
       ]],
       integration: ["ActionDispatch::IntegrationTest", [
         ['assert_redirected_to("/records")', "true", nil],
@@ -89,7 +97,12 @@ module PortableRedirects
     { accepted:, rejected: expected.size }
   end
 
-  def self.render(lock, cache, signature, output, report)
+  # A controller that adds flash types takes more keys than the two Rails adds.
+  def self.flash_types_added?(files)
+    files.any? { |_, text| text.match?(/\badd_flash_types\b/) }
+  end
+
+  def self.render(lock, cache, signature, output, report, files = {})
     path = File.join(output, "redirect_observations.json")
     return [signature, { unresolved: "no redirect replay" }] unless File.file?(path)
     observations = JSON.parse(File.read(path))
@@ -97,15 +110,16 @@ module PortableRedirects
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
     raise "Different redirect sources" unless observations.slice("lock", "sources", "assertion_sources") == expected
 
-    controller = !!report[:parameters][:sources]
+    controller = !!report[:parameters][:sources] && !flash_types_added?(files)
     integration = !!observations["assertion_sources"] && !!report[:integration][:sources]
     rbs = +""
     if controller
       rbs << <<~RBS
         class ::ActionController::Base
           type redirect_status = ::Integer | ::Symbol
-          def redirect_to: (::String, ?status: redirect_status) -> ::Integer
-                         | (::String, { status: redirect_status }) -> ::Integer
+          type redirect_options = { ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped] }
+          def redirect_to: (::String, ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]) -> ::Integer
+                         | (::String, redirect_options) -> ::Integer
         end
       RBS
     end
@@ -121,7 +135,7 @@ module PortableRedirects
       RBS
     end
     [signature + rbs, { controller:, integration:, observations:,
-      assumptions: ["ordinary controller response state and Rails redirect dispatch", "standard response assertions after a request"] }]
+      assumptions: ["ordinary controller response state and Rails redirect dispatch", "only the flash types Rails adds", "standard response assertions after a request"] }]
   end
 end
 

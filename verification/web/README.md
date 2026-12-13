@@ -116,9 +116,14 @@ response. An already-performed response raises on a second redirect.
 `assert_redirected_to` returns true after checking the status and
 destination. Its default status check uses the 300 through 399 range.
 An explicit status can also match a response outside that range.
+The options also take the two flash types Rails adds (`notice:` and
+`alert:`), `flash:` with a hash, and `allow_other_host:`. Rails moves
+the flash keys to the flash before the response reads the rest, and
+drops any other key without a word, so the contract refuses it. An app
+that calls `add_flash_types` gets no redirect contract.
 
-[Redirect.lean](../lean/Redirect.lean) models status assignment and the default
-and explicit assertion checks. The replay exercises the redirect
+[Redirect.lean](../lean/Redirect.lean) models status assignment, the keys the flash
+takes, and the default and explicit assertion checks. The replay exercises the redirect
 controller and integration assertions with a local in-memory endpoint.
 It also runs with a notification subscriber to check the instrumented
 return path. The report records which Minitest source ran and whether it

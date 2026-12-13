@@ -6,17 +6,22 @@ The resulting RBS environment should let a checker run on the application withou
 
 ## Target applications
 
-The targets are two public Rails applications from 37signals under the MIT license, each pinned at a commit:
+The targets are public Rails applications, each pinned at a commit when its turn comes. They are taken in this order, from the smallest and most ordinary to the largest:
 
-| Application | Commit | Ruby files (app, lib, config, test) | Locked packages, with Bundler | Gems from git |
-| --- | --- | --- | --- | --- |
-| [Writebook](https://github.com/basecamp/writebook) | `45422f2` | 227 | 132 | 2 sources (Rails, useragent) |
-| [Campfire](https://github.com/basecamp/once-campfire) | `8a58768` | 385 | 144 | 5 sources (Rails, and four more) |
+| Order | Application | License | Commit | Ruby in `app/` | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [CodeTriage](https://github.com/codetriage/CodeTriage) | MIT | `b1041cb` | about 3,000 lines | Released Rails 8.1.4.1 and Postgres, 163 Ruby files (app, lib, config, test), 225 locked packages with Bundler, all with checksums |
+| 2 | [Writebook](https://github.com/basecamp/writebook) | MIT | `45422f2` | about 4,700 lines | Rails from GitHub at `439aad5` (8.2.0.alpha), SQLite, 227 Ruby files, 132 locked packages, 2 git sources |
+| 3 | [Lobsters](https://github.com/lobsters/lobsters) | BSD-3-Clause | not pinned yet | about 11,600 lines | |
+| 4 | [Fizzy](https://github.com/basecamp/fizzy) | O'Saasy | not pinned yet | about 16,800 lines | Tried on a local copy only. Its numbers are not published |
+| 5 | [Campfire](https://github.com/basecamp/once-campfire) | MIT | `8a58768` | about 6,400 lines | Rails from GitHub at `439aad5`, 385 Ruby files, 144 locked packages, 5 git sources |
 
-Both take Rails from GitHub at `439aad5` (8.2.0.alpha) with rack 3.2.9.
-The first milestone is on Writebook, the smaller one. Campfire follows with the same commands.
-A result on either can be checked by anyone with the same commit, so progress is reported on them.
+CodeTriage comes first because it runs on released Rails and its lock has checksums, so nothing in it waits on an alpha Rails or another trust anchor.
+Writebook and Campfire take Rails from GitHub at `439aad5` (8.2.0.alpha) with rack 3.2.9.
+Each step runs the same commands as the one before it.
+A result on any of them can be checked by anyone with the same commit, so progress is reported on them.
 The invented shop under `test/fixture/shop` stays as the regression fixture: the smoke run and the existing replays keep passing on it.
+The [daily metrics](../verification/metrics/README.md) measure each published target from the first one on.
 
 Progress on each application is reported as three numbers:
 

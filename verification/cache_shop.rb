@@ -9,15 +9,21 @@ require "tempfile"
 cache = ARGV.fetch(0)
 FileUtils.mkdir_p(cache)
 lock = File.read(File.expand_path("../test/fixture/shop/Gemfile.lock", __dir__))
-specs = Bundler::LockfileParser.new(lock).specs
-specs.group_by(&:name).each do |name, variants|
+parsed = Bundler::LockfileParser.new(lock)
+ids = parsed.specs.group_by(&:name).map do |name, variants|
   matches = variants.select { Gem::Platform.match_spec?(_1) }
   abort "Expected one local variant of #{name}" unless matches.one?
 
-  spec = matches.first
-  id = spec.full_name
+  [name, matches.first.full_name]
+end
+# The inventory counts the Bundler that BUNDLED WITH names when the lock
+# holds its checksum, so a fresh cache must hold that archive too.
+bundler = parsed.bundler_version
+ids << ["bundler", "bundler-#{bundler}"] if bundler && ids.none? { _1.first == "bundler" }
+ids.each do |name, id|
   version = id.delete_prefix("#{name}-")
   digest = lock[/^  #{Regexp.escape(name)} \(#{Regexp.escape(version)}\) sha256=([a-f0-9]{64})$/, 1]
+  next if name == "bundler" && !digest
   abort "No checksum for #{id}" unless digest
   target = File.join(cache, "#{id}.gem")
   if File.exist?(target)

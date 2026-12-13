@@ -256,6 +256,19 @@ Reflect は、アプリ自身の RBS ファイルが宣言するクラス、メ�
 sigfactory はその名前を、ただの名前を並べたファイルにして渡します。
 `lib/sigfactory/false_signatures.rb` が、それらのファイルの宣言とアプリの答えを比べます。
 
+## 協力のお願い
+
+sigfactory は、まだいくつかの公開アプリでしか確かめていません。
+次の 2 つの協力が、前に進める力になります。
+どちらもコーディングエージェントに任せられます。
+
+- **自分のアプリで試す。**
+  [自分のアプリで試す](docs/try-on-your-app.md) に、エージェントに渡すプロンプトがあります。
+  使い捨てのブランチで sigfactory を動かし、アプリの名前を消して、送る前に issue の全文を見せます。
+- **Rails の機能に Lean の契約を足す。**
+  [`verification/metrics/features/`](verification/metrics/features) の機能のうち、モデルがないものや、対象アプリでまだ確かめていないものが、空いている課題です。
+  取り方は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。
+
 ## ライセンス
 
 MIT です。

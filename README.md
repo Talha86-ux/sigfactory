@@ -133,6 +133,13 @@ scarp has a binary for macOS on Apple silicon and for Linux with glibc. On any o
 
 `sigfactory facts` runs `lib/sigfactory/reflect.rb` inside the app through `bin/rails runner`, with the app's own bundle. Everything else reads the JSON it writes and never boots the app. `lib/sigfactory/declarations.rb` reads what the app's own signature files and the library signatures declare, `lib/sigfactory/outline.rb` reads the classes and modules of the checked code the autoloaders do not load from its source, `lib/sigfactory/signatures.rb` turns facts, those declarations, and those outlines into RBS, `lib/sigfactory/project.rb` is the one file that touches Steep, and `lib/sigfactory/scarp_project.rb` the one that reads scarp. Reflect also answers about each class, method, and constant the app's own signature files declare, which sigfactory hands it as a file of plain names, and `lib/sigfactory/false_signatures.rb` holds what those files claim to what the app answered.
 
+## Help wanted
+
+sigfactory is checked on a few public apps only. Two kinds of help move it forward, and a coding agent can do either:
+
+- **Try it on your app.** [Try sigfactory on your app](docs/try-on-your-app.md) has a prompt that runs sigfactory in a throwaway branch, removes your app's names, and shows you the issue before it sends it.
+- **Add a Lean contract for a Rails feature.** Each feature in [`verification/metrics/features/`](verification/metrics/features) with no model, or with no check on a target, is an open task. [CONTRIBUTING.md](CONTRIBUTING.md) says how to take one.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

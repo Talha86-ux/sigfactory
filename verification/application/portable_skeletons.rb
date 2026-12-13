@@ -18,6 +18,11 @@ module PortableSkeletons
               private_constant alias_method include extend].freeze
   # Ruby's own modules an app class may mix in, declared by RBS core.
   CORE_MODULES = { "Comparable" => "::Comparable", "Enumerable" => "::Enumerable[untyped]", "Kernel" => "::Kernel" }.freeze
+  # Active Support's class attributes: whether each defines a reader and a
+  # writer, on the class and, unless an option turns it off, on instances.
+  ATTRIBUTES = { mattr_accessor: [true, true], cattr_accessor: [true, true], mattr_reader: [true, false],
+                 cattr_reader: [true, false], mattr_writer: [false, true], cattr_writer: [false, true] }.freeze
+  ATTRIBUTE_OPTIONS = %w[default instance_reader instance_writer instance_accessor].freeze
   DYNAMIC = %i[method_missing respond_to_missing? inherited included extended method_added].freeze
   # Library classes an app class may inherit from, which the Rails surface
   # declares, with the class macros of each that define no method on the
@@ -34,6 +39,30 @@ module PortableSkeletons
   # library base's macro is settled when the class descends from that base,
   # which the caller checks: each such call adds the bases that define it
   # to needs.
+  # The methods a class attribute call defines, as [singleton, name] pairs,
+  # or nil when the call is not one this reads.
+  def self.attribute_methods(call)
+    kinds = ATTRIBUTES[call.name]
+    return unless kinds && call.receiver.nil? && !call.block
+    arguments = (call.arguments&.arguments || []).dup
+    options = arguments.last.is_a?(Prism::KeywordHashNode) ? arguments.pop : nil
+    return unless arguments.any? && arguments.all?(Prism::SymbolNode)
+    off = []
+    (options&.elements || []).each do |element|
+      return unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode) &&
+        ATTRIBUTE_OPTIONS.include?(element.key.unescaped)
+      off << element.key.unescaped if element.value.is_a?(Prism::FalseNode)
+    end
+    reader, writer = kinds
+    instance_reader = reader && !off.include?("instance_reader") && !off.include?("instance_accessor")
+    instance_writer = writer && !off.include?("instance_writer") && !off.include?("instance_accessor")
+    arguments.flat_map do |argument|
+      name = argument.unescaped
+      [([true, name] if reader), ([true, "#{name}="] if writer), ([false, name] if instance_reader),
+       ([false, "#{name}="] if instance_writer)].compact
+    end
+  end
+
   def self.settled?(node, needs = [])
     library = node.is_a?(Prism::ClassNode) ? LIBRARY_BASES.values.flatten.uniq : []
     (node.body&.body || []).all? do |statement|
@@ -49,6 +78,8 @@ module PortableSkeletons
         if statement.receiver.nil? && library.include?(statement.name)
           needs << LIBRARY_BASES.filter_map { |base, macros| base if macros.include?(statement.name) }
           !statement.block || !statement.block.breadth_first_search { _1.is_a?(Prism::DefNode) }
+        elsif ATTRIBUTES.key?(statement.name)
+          !attribute_methods(statement).nil?
         elsif statement.receiver.nil? || statement.receiver.is_a?(Prism::SelfNode)
           MACROS.include?(statement.name) && !statement.block
         else
@@ -67,6 +98,7 @@ module PortableSkeletons
     settled = Hash.new(true)
     nested = Hash.new { _1[_2] = [] }
     needs = Hash.new { _1[_2] = [] }
+    attributes = Hash.new { _1[_2] = [] }
     files.each do |_, text|
       walk = lambda do |node, nesting|
         case node
@@ -75,6 +107,7 @@ module PortableSkeletons
           written = node.constant_path.slice.delete_prefix("::")
           name = node.constant_path.slice.start_with?("::") || nesting.empty? ? written : "#{nesting}::#{written}"
           settled[name] &&= settled?(node, needs[name])
+          (node.body&.body || []).grep(Prism::CallNode).each { attributes[name].concat(attribute_methods(_1) || []) }
           # A constant written inside another one value, such as
           # KINDS = [OWNED = "repos"], is the class one too.
           (node.body&.body || []).grep(Prism::ConstantWriteNode).each do |write|
@@ -87,7 +120,7 @@ module PortableSkeletons
       result = Prism.parse(text)
       result.success? ? walk.(result.value, "") : nil
     end
-    [settled, nested, needs]
+    [settled, nested, needs, attributes]
   end
 
   def self.resolve(reference, names)
@@ -294,7 +327,7 @@ module PortableSkeletons
   def self.render(files, text)
     own = files.select { |path, _| path.start_with?("app/", "lib/") }
     outlines = own.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
-    settled, nested, needs = bodies(own)
+    settled, nested, needs, attributes = bodies(own)
     declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
     names = outlines.keys.to_set
     # Library modules an earlier contract declares, such as a Rails helper
@@ -366,6 +399,11 @@ module PortableSkeletons
       rbs << "module ::#{namespace}\nend\n" unless declared.include?(namespace)
       rbs << "class ::#{base}\nend\n"
     end
+    # Active Support defines the class attribute macros on Module
+    # (core_ext/module/attribute_accessors.rb).
+    macros = kept.keys.any? { attributes[_1].any? } ? own.values.flat_map { _1.scan(/^\s*((?:m|c)attr_(?:accessor|reader|writer))\b/).flatten }.uniq.sort : []
+    macros -= text.scan(/^\s*def ((?:m|c)attr_\w+):/).flatten
+    rbs << "class ::Module\n#{macros.map { "  def #{_1}: (*untyped) ?{ () -> untyped } -> untyped\n" }.join}end\n" unless macros.empty?
     kept.keys.sort_by { [_1.count(":"), _1] }.each do |name|
       shape = kept.fetch(name)
       head = shape[:kind] == "class" && shape[:superclass] ? "class ::#{name} < ::#{shape[:superclass]}" : "#{shape[:kind]} ::#{name}"
@@ -379,6 +417,11 @@ module PortableSkeletons
         rbs << "  #{visibility}def #{'self.' if method.singleton}#{Sigfactory::Signatures.method_name(method.name)}: " \
                "#{parameters} #{Sigfactory::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}\n"
         rows << { owner: name, name: method.name, singleton: method.singleton, parameters: method.parameters.map(&:kind) }
+      end
+      attributes[name].uniq.each do |singleton, method|
+        next if shape[:methods].any? { _1.singleton == singleton && _1.name == method }
+        type = method.end_with?("=") ? "(untyped) -> untyped" : "() -> untyped"
+        rbs << "  def #{'self.' if singleton}#{method}: #{type}\n"
       end
       # A mailer answers each public action on the class too, which builds
       # the message and returns a delivery (ActionMailer::Base.method_missing).

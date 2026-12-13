@@ -46,6 +46,17 @@ class PortableSkeletonsTest < Minitest::Test
     assert_includes rbs, "module ::Ink\n  extend ::Ink\n  def color: "
   end
 
+  def test_class_attributes_define_their_readers_and_writers
+    rbs, = render({ "app/models/feed.rb" => <<~RUBY })
+      class Feed
+        mattr_accessor :client, default: nil
+        cattr_reader :limit, instance_reader: false
+      end
+    RUBY
+    %w[self.client: self.client=: client: client=: self.limit:].each { assert_includes rbs, "  def #{_1}" }
+    refute_includes rbs, "  def limit:"
+  end
+
   def test_mailers_answer_their_actions_on_the_class_and_take_library_helpers
     rbs, report = render({ "app/mailers/note_mailer.rb" => <<~RUBY, "app/mailers/base_mailer.rb" => "class BaseMailer < ActionMailer::Base\n  default from: \"shop@example.com\"\nend\n" },
       class NoteMailer < BaseMailer

@@ -1,0 +1,106 @@
+# Tests
+
+Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
+
+## The test environment
+
+[Test replay](test_trace.rb) runs both original OrderTest cases through
+Rails and Minitest autorun on an in-memory copy of the schema. The test
+process loads the schema before rails/test_help and disables automatic
+schema maintenance for this process. The after-run hook requires both
+setups, two successful test bodies and three total assertions. The
+registered blocks execute on OrderTest instances. The test helper returns
+a Customer. Time.current is exercised with and without a default zone.
+
+[Contracts](test_contracts.rb) check the active methods against the gem
+archives. Nine appear directly in the static inventory. Active Support
+defines test under an unless defined?(Spec) guard. The additional
+declaration requires a matching owner, parameter list, live source line,
+reviewed digest and conditional syntax. These are separate test-specific
+contracts. The original gem coverage count stays unchanged.
+The shop setup uses single-record create! and an order association whose
+interface combines its original listing extension with the exercised
+creation call. The last measurement uses test_scopes.rbs in place of
+key_scopes.rbs and adds testing.rbs.
+
+[Caller checks](test_callers.rb) reject nine mutations while retaining
+the original tests and helper. Equality arguments are independent. In
+this Minitest version 1 equals 1.0 but expecting nil fails even for nil.
+An empty array passes assert_empty and accounts for two assertions.
+The public empty? interface is conservative. Minitest also accepts a
+private empty? through __send__, as the replay demonstrates. The tested
+domain includes block-based registrations and optional string messages.
+It does not cover method-name setup hooks, deferred messages or all
+ways a Ruby test can be registered.
+
+[Assertions](../lean/Assertions.lean) models normal returns and assertion failures
+for observed predicate inputs. [The certificate bridge](test_certificates.rb)
+checks the generated true result types and the outcomes and assertion
+counts of seven live probes. The proof assumes Ruby's reported equality,
+nil and emptiness inputs. It makes no claim that well-typed assertions
+will pass, or that arbitrary user predicates terminate.
+
+## Test assertions for matches and collections
+
+The portable checker replays the locked Minitest archive in an isolated
+process with the corresponding Rails test case. It verifies the Rails
+alias for `assert_no_match` and tests matching and nonmatching strings,
+empty and nonempty collections, and membership. The match assertion
+returns `MatchData` on success for a string or regular expression
+pattern. String patterns are escaped before matching.
+
+The membership declaration requires an `include?` method that accepts
+the element type. The empty assertion accepts any test subject and
+reports a failed assertion for a subject without `empty?`. The replay
+checks failure as well as normal results. Lean checks that the emitted
+result type agrees with the replay, and Steep rejects an incorrect
+result type and a non-pattern argument.
+
+### Action Cable broadcasts
+
+The portable checker replays Action Cable's test helper on a private test
+adapter with the locked Minitest version. It verifies the count of
+messages already on a stream and the count sent during a block,
+including a block that sends to a different stream. The block form
+restores the earlier messages and then appends the newly captured
+messages. Payload matching uses Action Cable's JSON normalization.
+
+The signatures are available to `ActionCable::TestCase`. For a pinned
+Turbo Rails test hook, the checker also records its inclusion of the
+helper in `ActiveSupport::TestCase`. The replay exercises the archived
+Turbo helper inclusion on a synthetic test class. Application suites
+are checked under normal Rails test loading with Active Job present.
+Lean distinguishes total count from block count, and Steep checks
+the stream, count, optional block, and successful result.
+
+## Integration test contracts
+
+The integrated stage uses the locked Action Pack, Rack, Rack Test and
+Rails DOM Testing sources to recover request and assertion methods for
+standard `ActionDispatch::IntegrationTest` subclasses. The signatures
+cover GET and POST with ordinary request parameters, numeric and symbolic
+response assertions, and CSS selectors with common comparison arguments.
+When the app's routes are available, the same named path signatures are
+included on the integration test class.
+
+The selector result is nullable. A regular empty selection returns an
+empty Nokogiri node set. The special assertion that the document has no
+body returns nil when asked for a count of zero.
+[Integration.lean](../lean/Integration.lean) models those return paths and
+checks the alternatives from the emitted RBS.
+
+To reproduce the runtime observations in a fresh process, use the
+lockfile, the archive cache for the current platform and the inventory
+from a portable run.
+
+```sh
+bash verification/testing/integration_check.sh "$app/Gemfile.lock" "$cache" \
+  "$output/gems.json" "$output/integration-observations.json"
+```
+
+The replay activates the locked dependency closure and exercises a
+small in-memory Rack app with route helpers. It verifies status returns,
+response assertions, the selector result and block argument, and
+rejected calls. The modeled request values exclude arbitrary Rack
+environments and multipart uploads. Selector substitutions and the
+full Nokogiri node-set API remain unresolved.

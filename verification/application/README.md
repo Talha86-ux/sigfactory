@@ -1,0 +1,314 @@
+# Another Rails application
+
+Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
+
+## Static evaluation on another Rails application
+
+Run from this repository with a trusted application checkout, a directory
+of pinned gem archives and a new output directory.
+
+```sh
+bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+```
+
+The lock must have checksums and the cache must select one variant per
+resolved gem. The initial inventory fails on unavailable packages or
+unparseable library sources. As in the shop experiment, the library
+inventory counts candidates, not confirmed public runtime APIs. It does
+not add those candidates to the static checker. Keep reports local since
+they contain paths, method names, code locations and diagnostics.
+
+[The static adapter](portable.rb) reads Ruby files under app, test and
+lib, a literal db/schema.rb and Gemfile.lock. It does not boot the app,
+load its Gemfile, read its RBS or Steepfile, or use the shop templates.
+It checks the identical Ruby file list at each stage. It records both raw
+diagnostics and distinct entries after comparing path, line, column,
+severity, diagnostic code and message. A failed overload may report
+the same nested error repeatedly. Use distinct counts for comparisons.
+
+Pass an isolated archive-check output as a fourth argument to typecheck
+the same files with both generated environments.
+
+```sh
+bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/combined tmp/archive-checked
+```
+
+The linkage checks the application lock, archive identities and replay
+digests before it imports dependency declarations. Identical method
+declarations are included once. A conflicting declaration stops the
+linkage with its owner and method name. The run emits `combined.rbs`,
+validates it without an RBS collection, and records `with_dependencies`
+alongside the application-only diagnostics. Newly checkable calls can
+also point to an observed method with no emitted signature. The report
+keeps those diagnostics and records the observed source location.
+Bundles with constructor observations also import their generated generic
+constructors and readers after reproducing both the RBS and its evidence
+from the verified replay. Older bundles without constructor observations
+remain usable. The composition report counts attribute readers and checks
+that reopened classes agree on their type parameters.
+
+The application surface uses the conventional `config/environment.rb`
+bootstrap to type `Rails.application` in application code. The replay
+observes `nil` before registration and the configured application after
+boot. Verified path helpers are attached to the application's own route
+set. A direct `include Rails.application.routes.url_helpers` on a top-level
+class can also receive instance signatures. The replay compares calls on
+the helper module and an instance that includes it. The projection checks
+the source location and skips visible local overrides and competing mixins.
+A constructor with one required argument and a sole direct assignment of
+that argument receives its exact call shape. The argument accepts any value
+at construction time. Whether the value is suitable for a later route call
+remains a separate condition.
+A custom configuration reader is emitted for a used, unique literal
+assignment when the replayed configuration class has no method with
+that name. An already declared class can also receive signatures for
+singleton methods that directly return a known config reader or pass one
+positional argument unchanged to a known route helper.
+
+[Schema readers](../models/portable_schema.rb) require a conventional top-level
+ApplicationRecord hierarchy, matching snake-case stems with a simple
+plural s, and visible keys for direct associations. They rely on ordinary
+Rails dispatch, no later redefinitions and standard column codecs.
+Explicit attribute overrides and unsupported storage stay unresolved.
+Even a required column can be nil on an unsaved record. A collection
+interface only models the listed overloads. Missing calls can be coverage
+gaps. Conditional readers are not certified facts about a running app.
+
+[Test contracts](../testing/portable_tests.rb) inspect locked Minitest and Rails
+sources and direct subclasses. The top type on assertion inputs permits
+arbitrary observed values, without supplying a type for their own calls.
+The return true describes normal completion only. [AssertionPath](../lean/AssertionPath.lean)
+proves propagation through finite tail-call chains, assuming no early
+normal return. [Certificates](portable_certificates.rb) compare these
+results with the emitted assertion types. Guard selection, test loading,
+method lookup and syntax extraction remain assumptions. The test adapter
+requires minitest, activesupport and actionpack.
+
+[Coverage probes](portable_probes.rb) introduce a deliberate error inside
+each supported test block in temporary copies and check every reader with
+both the original spelling and a typo. Passing probes establish that
+Steep checked those calls. They do not establish the runtime truth of
+each reader type. The static shop baseline includes all 36 Ruby files.
+
+| Static shop stage | Distinct errors | Distinct warnings | Distinct untyped calls |
+| --- | ---: | ---: | ---: |
+| Core | 98 | 240 | 118 |
+| Schema | 106 | 214 | 110 |
+| Schema and tests | 103 | 209 | 109 |
+| Finders and setup | 103 | 208 | 108 |
+| Updates and association predicates | 101 | 208 | 108 |
+
+The last stage checks 19 reader names and two test bodies. Exposing an
+incomplete model interface can increase the number of missing methods.
+Compare these stages separately from the booted shop benchmark.
+
+### Finder returns and setup state
+
+[The flow adapter](portable_flow.rb) emits a separate `flow.rbs` containing
+the previous stages plus single-column find_by and find_by! overloads
+on classes and collection interfaces. String columns can retain their
+type through simple strip and case conversions under standard String
+dispatch. [Direct returns](portable_returns.rb) recognize association
+lookups by a column of matching type and block filters with no explicit
+break or return. The result describes successful execution. It does not
+guarantee that a row is present or that a predicate can never fail.
+
+With a direct fixtures :all in the conventional test helper, the adapter
+reads literal top-level fixture labels as YAML syntax. It never evaluates
+ERB. It assumes inline ERB values do not change the document structure.
+Only single-label calls are typed. In a single setup block, direct stores
+can feed subsequent collection lookups. Conditional stores and repeated
+writes do not establish a binding. The test-class declarations assume
+successful setup, no reads before it, and no indirect changes. Controller
+callback ordering is outside this rule.
+
+[Finder](../lean/Finder.lean) separates a nil result from a missing row that
+raises and proves that filtering cannot add an element. [The checker](../queries/finder_certificates.rb)
+reparses both finder overload sets and confirms the owner, required
+keyword names and nilability decisions. Ruby supplies dispatch and column
+evidence. The controlled [Rails replay](../queries/finder_replay.rb) in shop_check
+checks a missing row and a matching row on both receivers, normalization,
+reload identity and collection filters. The portable run itself stays
+static and checks each setup binding and each model's finder distinction
+with positive and negative Steep probes.
+
+### Transaction status and model commands
+
+[Update](../lean/Update.lean) models six paths for one save without an enclosing
+transaction. It proves the exact set of normal return values for these
+paths and identifies when a true status can coincide with a rollback.
+The model distinguishes a callback throwing :abort from a callback
+raising ActiveRecord::Rollback. It assumes the usual Active Record
+transaction wrapper and no application replacement of the write method.
+
+The [shop replay](../queries/update_replay.rb) receives 24 cases from Lean through
+projections.sh. On each path it checks the result or exception and
+reloads a stored marker to detect whether the save persisted. It also
+compares observed values with every generated overload in the shop
+record interface. A rollback during the update can return nil. Rolling
+back at before_commit can return true while leaving the old row in place.
+A rollback raised after the commit cannot undo the write.
+
+[The static adapter](../queries/portable_updates.rb) collects nonempty sets of
+keyword names used at update sites. It intersects each set with the
+model's supported columns and standard writer domains. It assumes
+ordinary Rails coercions and emits a subset of valid calls. A matching
+set of names is not evidence that the original receiver was that model.
+The update and predicate reports use updates.rbs and predicates.rbs independently
+of any generated fixture signatures.
+
+[Association predicates](portable_predicates.rb) recognize a direct find
+with a safe column read, or an any? block comparing a foreign key with
+the argument's id. The declared belongs_to supplies a candidate input
+class. Other objects may also answer id. This rule cannot prove argument
+identity or the validity of arbitrary predicates. The portable probes
+check positive calls, reject nil in place of each inferred model argument
+and reject each update result used as a non-nil status.
+
+### Controller entry conditions
+
+[The dispatch model](../lean/Action.lean) proves when every reachable action
+entry has a record on a fresh controller. A skipped filter leaves the
+variable nil. A missing record in a bang lookup raises, and a performed
+response stops the chain. Neither outcome enters the action. Run
+projections.sh to compare all 48 combinations with Rails and SQLite.
+
+[The portable adapter](../web/portable_actions.rb) recognizes one before_action
+with literal only/except selectors and a private, single-assignment
+finder. It records source locations, action names and conditional types.
+The dispatched stage adds method-local ivar annotations to temporary
+copies using predicates.rbs. Excluded actions retain a nullable type.
+The probes check the receiver Steep reports in every supported action.
+ActionChecks.lean checks each reported selector and nullability decision.
+
+The proof assumes the extracted policy, standard lookup behavior and
+framework dispatch. It does not cover manual calls, inherited filter
+changes, dynamic mutation, or the correctness of the parser. Callback
+source markers in the locked archive are evidence, not a semantics proof.
+
+### Values returned by broadcast commands
+
+[The portable effect experiment](portable_effects.rb) follows calls in
+tail position to a fixed point. It keeps explicit early nil returns and
+separately recognizes true tails with false exits. The commands stage
+uses effects.rbs in a **test environment only**. It requires a literal
+test adapter configuration and evidence in the locked Turbo and Action
+Cable sources for the broadcast rule. It never runs the target tests.
+The input types are hypotheses from literal and fixture arguments in
+test source. Missing or conflicting arguments leave the result in the
+report without emitting a method. Private helpers can propagate return
+information without becoming public declarations.
+
+[Broadcast.lean](../lean/Broadcast.lean) proves the condition for an array
+result in a chain of guards ending in a subscriber lookup. The replay
+in projections.sh uses synthetic guards and real inline, async and test
+servers. It waits for subscription acknowledgement before publishing.
+A channel with no subscribers can return nil. With subscribers the
+adapter can return a copy of the callback list. Array[top] leaves the
+element type unresolved. The checks do not establish Turbo rendering
+behavior, the truth of input hypotheses, or production transport types.
+The report records source evidence and assumptions for these gaps.
+
+### Scalar return types
+
+The refined stage adds overloads for string slices starting at zero
+with observed nonnegative literal lengths. It also specializes
+Integer#clamp for integer or nil bounds and reads String#blank? from
+the locked Active Support source. The inherited overloads cover other
+calls. The probes require an offset past the end of a string to remain
+nullable and a floating-point clamp bound to retain its possible float
+result.
+
+[Scalar.lean](../lean/Scalar.lean) proves the zero-offset rule for all modeled
+string lengths and shows how an intervening write can invalidate a
+guard on an attribute. The replay covers empty strings, multibyte
+characters, out-of-range and negative offsets, unbounded clamps and
+inverted bounds. It demonstrates the guard counterexample by clearing a
+nullable attribute on an actual Active Record object during conversion.
+With a nil upper bound the clamp can still return an Integer. A local
+snapshot preserves the earlier upper bound.
+
+### Literal constants
+
+The declared stage adds an RBS type for supported constants declared
+directly in conventional models. It covers scalar literals and frozen
+homogeneous arrays and hashes. The report records the initializer
+location and flags candidates it cannot type. It checks visible writes
+across the application sources, counting names conservatively when
+qualified writes or reflective calls could refer to the same constant.
+The rule assumes the ordinary implementation of freeze and stable
+bindings outside those sources.
+
+[Constant.lean](../lean/Constant.lean) models a frozen array of strings and
+integers. It proves that appending to the frozen array or editing a
+string in place preserves the sequence of element classes. The CRuby
+replay also demonstrates how rebinding the constant changes those
+classes even when the original array was frozen. RBS tracks the
+element classes and allows the values to vary.
+
+### Readers initialized by parallel assignment
+
+The constructed stage recovers constructors and readers of ordinary
+Ruby classes with a single parallel assignment from a private helper.
+The helper must return tuples of matching length and element types
+along the recognized normal exits. The adapter records those exits
+and the literal constructor arguments that suggest an input type.
+It assumes normal Ruby dispatch and stable instance variables.
+Any helper body outside the recognized return patterns stays unresolved.
+
+[ObjectTuple.lean](../lean/ObjectTuple.lean) specifies the positional mapping
+and the nil padding of short tuples. The generated checks compare
+each reader in the RBS with the element at its slot on each recorded
+exit. The CRuby replay covers short, matching, long and differently
+typed tuples. A separate Rails replay shows that an association
+projection can still include nil from an unsaved record even when the
+database column has a NOT NULL constraint.
+
+### Selecting from a nonempty tally
+
+The tallied stage recognizes an early return on an empty array,
+followed by tally and selection with max_by. Between tally and
+selection it accepts empty local array assignments and early exits
+whose conditions only read the collection sizes. It records the
+guard and selection locations and adds the tuple type to the checker
+copy. The target file retains its original contents.
+
+[Tally.lean](../lean/Tally.lean) proves that tallying a nonempty input supplies
+a pair for selection and models the nil result after clearing the
+counts. The CRuby replay also covers ties and an Array subclass that
+overrides empty?. The inference relies on ordinary dispatch and stable
+inputs through the guard and tally. It supplies no global max_by
+overload.
+
+### Optional numeric results
+
+The parsed stage recognizes a private string conversion helper used in
+a direct map followed by compact. It supports literal aliases that
+return floats, and a regexp condition that selects to_f or nil. It
+records the input evidence and each return location. The aggregated
+stage annotates the resulting float array and the extrema and mean
+under a recognized nonempty guard. These annotations stay in the
+checker copy. The input domain still depends on the constructor
+hypothesis.
+
+[Numeric.lean](../lean/Numeric.lean) distinguishes absent values from finite and
+infinite floats. Its classification of token cases is an assumption
+checked by the CRuby replay. A long decimal can overflow to infinity,
+compact retains infinity, and rounding infinity to an Integer raises.
+The generated RBS covers the class of the normal return values. It
+makes no claim about finiteness or exception freedom.
+
+### Numeric formatting
+
+The formatted stage follows the local values of extrema and mean into
+private methods called in string interpolations. It collects the
+argument locations and checks normal returns for a restricted set of
+numeric expressions and conversions. The signature describes Float
+arguments and String results on normal return.
+
+[Format.lean](../lean/Format.lean) models rounding for a bounded replay domain
+of exactly representable quarter increments. The CRuby replay checks
+ties in both directions, a literal alias, and rounding failures. It
+also reproduces a finite Float overflowing during scaling. The Lean
+model describes these cases without modeling the full floating-point
+implementation or uniqueness of the inferred input domain.

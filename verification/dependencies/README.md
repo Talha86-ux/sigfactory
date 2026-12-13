@@ -1,0 +1,286 @@
+# Dependencies
+
+Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
+
+## Measuring the shop dependencies
+
+Run from the repository root with Ruby, Bundler, Prism, RBS, Minitest and curl.
+Use a separate cache for each platform. Only the first command needs a network.
+The archives stay outside the repository.
+
+```sh
+cache=$(mktemp -d)
+ruby verification/dependencies/cache_shop.rb "$cache"
+ruby verification/dependencies/inventory_test.rb
+ruby verification/shop/shop.rb "$cache" > "$cache/shop.json"
+```
+
+The report lists every locked gem name once, its platform variants, direct
+dependency status, selected archive and SHA-256. The scanner reads Ruby
+files under lib/ from verified archives. It retains missing archives,
+ambiguous selections, parse failures, native file paths and gems with zero
+candidates. For the inventory alone run
+`ruby verification/dependencies/inventory.rb test/fixture/shop/Gemfile.lock "$cache"`.
+This experiment assumes a RubyGems lockfile with checksums.
+
+The unit of measurement is a public method candidate reported by Outline
+in one file. Reopenings can duplicate a method across files. Dynamic
+definitions, native entry points, inherited methods, other load paths
+and changes to visibility across files require a runtime comparison.
+Parameter slots include rest and block parameters. Unknown value types
+stay in the counts. No placeholder signatures are generated.
+
+### First measurement
+
+With Ruby 3.4.8 on x86_64 Linux, Bundler 2.6.9, Prism 1.5.2 and RBS 3.8.0,
+the shop has 2 direct and 64 transitive dependencies. All 66 archives
+matched. There were no parse failures. Thirteen gems contained potential
+native sources or binaries. Three had no public candidates under lib/
+(action_text-trix, io-console and rails).
+
+| Measure | Count |
+| --- | ---: |
+| Public candidates | 27,264 |
+| Conditional return types | 1 |
+| Unresolved return types | 27,263 |
+| Parameter slots with inferred value types | 0 of 24,159 |
+
+The first version of [Readers](../returns/readers.rb) handled zero-argument singleton methods in a
+top-level module with a single literal or a read of a directly assigned
+literal constant. It records the file, source lines and assumptions beside
+each generated RBS fragment. The shop replay executes only the reviewed,
+digest-pinned Rack version file. It parses the generated signature and
+checks the observed call with RBS::Test. The real string passes, changing
+the declaration to Integer fails, and an extra argument fails in both
+Ruby and the checker. This is a method-level replay. The app has not been
+type checked with the generated fragments alone.
+
+[Readers.lean](../lean/Readers.lean) proves the return type under stability of the
+referenced binding in a small expression language. The Ruby AST translation,
+constant resolution, active definition and correspondence between model
+types and RBS are trusted. Both Lean and Ruby reproduce the counterexample
+where a string constant is rebound to an integer.
+
+## One reader environment
+
+Install both bundles, populate the archive cache as above, and choose a
+new output directory. Run the shell script outside Bundler.
+
+```sh
+bash verification/shop/shop_check.sh "$cache" tmp/shop-readers
+bundle exec ruby verification/dependencies/environment_test.rb
+```
+
+The script writes source.json and runtime.json, then builds sig/readers.rbs
+and sig/evidence.json. The snapshot records the source report digest.
+Evidence includes both input digests, the signature digest, counts for
+every gem, source lines, assumptions, widening decisions and exclusions.
+The inventory retains candidates without type evidence.
+
+[Assembly](environment.rb) follows actual namespace and superclass paths,
+stopping at Ruby core declarations. It avoids autoloads and checks the
+constant still refers to the sampled module or class. The runtime audit
+compares dispatch on named classes and modules, including mixins. Private
+namespace components, missing parents, unavailable generic arguments and
+unexplained overrides prevent emission. Each candidate has one primary
+reason. For instance, an unknown override in a subclass can prevent a
+literal return type from being inherited even when the ancestor body is
+known.
+
+| First assembly of 846 zero-argument readers | Count |
+| --- | ---: |
+| Emitted, including 34 widened boolean results | 518 |
+| No unique active definition and matching source | 285 |
+| Incompatible or unknown dispatch | 22 |
+| Private constant on a required path | 18 |
+| Missing type arguments for Hash | 2 |
+| Unnamed or unbound superclass | 1 |
+
+On the shop, two fresh boots produced byte-identical RBS with 332 class
+and module declarations and 518 methods from 16 gems. Prism accounts
+for 303 methods. The file contains no untyped placeholders. RBS validation
+passed. [Steep callers](../returns/callers.rb) loads all declarations together with
+collection loading disabled. Each reader has a caller returning its
+declared type, a call with one extra argument, and a caller claiming an
+array of strings. The last claim conflicts with every zero-argument reader.
+Two Rack errors bring the expected total to 1,038 diagnostics. The check
+compares the complete list of file, line and diagnostic identifiers.
+
+## Replaying dependencies without an application boot
+
+The isolated dependency check loads selected entry points from the
+verifier's bundle. The selected gems and their runtime dependencies
+must have the versions recorded in the archive inventory. Replays resolve each active method to its installed file
+and compare the digest with the archived source. The output records
+the entry points, dependency versions and parent inventory digest.
+
+For example, the parser version in an inventory can be exercised
+using these entry points when they exist in the verifier's bundle.
+
+```sh
+bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/parser-grammars parser \
+  parser/ruby{18,19,20,21,22,23,24,25,26,27,30,31,32,33,34}
+```
+
+A JSON plan can select several gems. They load in the listed order,
+and the observer attributes the active definitions after all entry
+points have loaded.
+
+An empty entry list selects a package for activation without requiring
+a file from it. This supports metagems such as Rails. The plan must
+still include at least one file in another entry list.
+
+```json
+{
+  "ast": ["ast"],
+  "racc": ["racc"],
+  "parser": ["parser/ruby34"]
+}
+```
+
+```sh
+bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/parser-dependencies --plan plan.json
+```
+
+The denominator includes all public source candidates in the selected
+gems. The check exercises the replayable shapes recorded by the
+inventory, including literal results, receiver and argument identity,
+local bindings, array indexing, branches, tuples and records.
+A return that depends on reading a live constant stays unresolved
+in this check. It validates the
+resulting RBS, checks callers in Steep and builds the corresponding
+Lean certificates. A method whose entry point or override is missing
+from the observations remains unresolved.
+
+The isolated run writes `coverage.json` for the entire locked inventory,
+including packages outside the replay plan. It records archive availability,
+activation, dependency status, source candidates, replay outcomes and rejected
+reasons. Its parameter counts distinguish constrained types, a shape with an
+unconstrained component, `top`, and `untyped` in the emitted RBS. Native source
+files are counted separately from Ruby method candidates. A Lean certificate
+checks that the per-package counts account for every scanned candidate and
+sum to the report.
+Constructor and reader contracts also have per-package counts. Their
+source unit is a class pattern. The report tracks accepted and unresolved
+classes and totals the emitted constructor and reader entries with the
+ordinary method declarations. Lean checks the two totals against their
+respective source units.
+
+The run also writes `entrypoint-suggestions.json`. It groups unmatched
+methods by their archived Ruby file and ranks files by the number of
+candidate definitions. Files already observed through Ruby's loaded
+features or through the method snapshot are excluded, as are methods
+already observed under the same owner and name. A suggested entry is a
+file to try in another isolated replay. It can still require a different
+boot order or additional dependencies.
+Unresolved constructor patterns whose class was absent from the runtime
+snapshot can also suggest an entry. Their archive file must be absent
+from the loaded-file observations and the digest must match preflight.
+One entry can carry both method and class candidates.
+
+With an archive cache, `entrypoint-preflight.json` compares direct literal
+loads in the suggested source with the verified archives, activated versions
+and local Ruby standard library. It records absent providers, incompatible
+platforms, version mismatches and unresolved load expressions. A candidate
+with no known blocker can still fail on conditional or indirect loads.
+For direct dependencies absent from the replay activation set, the same
+report lists conventional Ruby entry candidates from verified archives.
+It prefers the exact gem name, falls back to a unique underscore or
+slash variant, and records missing, ambiguous and platform-incompatible
+cases. Literal requirements are measured against the current activation
+set. Adding a root can activate dependencies that were initially absent.
+
+### Replaying a locked archive closure
+
+Pass an archive cache before the plan to prepare the selected
+dependency closure from the inventory.
+
+```sh
+bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/archive-checked \
+  --archive "$cache" --plan plan.json
+```
+
+The preparer verifies each archive digest, validates dependency
+requirements against the locked versions and orders activation from
+dependencies to dependents. It reuses installed matching packages
+when available and installs missing packages from the cache into a
+temporary gem home. Native extensions can require the Ruby headers
+and a compiler. The runtime must match the selected archive
+platform. Use the locked archive for that platform when building
+the inventory.
+If the cache contains several locked variants, the inventory selects a
+unique host-compatible candidate and verifies its locked checksum. Cases
+with several compatible candidates require a cache with an explicit
+variant choice.
+
+When `BUNDLED WITH` names a version with an archive checksum, the
+inventory records that Bundler package as toolchain metadata. Bundler
+can then satisfy a gem's runtime dependency through the same archive
+verification path. The report keeps the toolchain package visible
+alongside direct and transitive dependencies.
+
+A fresh Ruby process activates the pinned packages before loading
+the replay code. The report includes the activation source and
+archive digest for each pinned dependency and the versions of the
+replay tools. The RBS assembler, caller checks and certificates run
+in the verifier's bundle.
+
+The isolated observer also considers pinned transitive gems that load
+a Ruby file while the explicit entries run. It records those new
+files and distinguishes them from the verifier's already-loaded
+files and from activation alone. The usual source and dispatch checks
+apply to every inferred declaration from those gems.
+
+For the packaged SQLite extension, a small set of native methods has
+contracts backed by exact C registration and return bodies. Replay
+checks the loaded Ruby ABI binary against the archive digest, verifies
+native ownership and arity, and runs the methods against an in-memory
+database. Lean checks the recorded integer and boolean results against
+the emitted RBS. The correspondence between the archived C source and
+its binary relies on the gem release.
+
+`SQLite3::Statement#step` is checked against the complete archived C
+body for the row-and-exhaustion contract. A row can contain integers,
+floats, text or blob strings, and `nil` for SQL NULL. Exhaustion returns
+`nil` for the whole row. The replay also checks a 64-bit row ID, the
+change count, and statement column and parameter counts.
+
+The binding contract covers integer indexes and string or symbol
+parameter names. It supports integers, floats, strings and `nil` as
+values. The replay checks round trips for those cases, rejection of an
+unknown parameter and a boolean value, clearing bindings, and receiver
+identity across binding, reset and clear. Parameter existence depends
+on the prepared SQL. Additional implicit index coercions remain open.
+
+The Ruby wrapper `Database#prepare` returns an open statement when
+called without a block. With a block it yields the statement and
+returns the block's result type. Replay checks that the wrapper closes
+the statement after a normal return and after an exception.
+
+SQLite's result builders choose an array cursor or a hash cursor using
+`results_as_hash`. The common `ResultSet#next` contract admits both
+shapes. `HashResultSet#next` retains its narrower hash result. Both
+include `nil` at exhaustion, and hash rows can contain `nil` values.
+Replay checks the alias, active Ruby methods and the matching native
+statement before the cursor signatures enter the dependency bundle.
+
+Prism's pinned C extension supplies parser entry points and Ruby result
+types. The replay checks both a successful parse and syntax recovery
+that still returns a program node. The signatures cover string input,
+file path and starting line. Lean records the distinction between a
+returned tree and a successful parse, and checks the complementary
+success and failure predicates.
+
+Prism's packaged `config.yml` supplies the generated AST field shapes.
+The replay checks the pinned C bridge and Ruby sources, confirms every
+getter against the active reflection table, and checks values from
+successful and recovered parses. Child fields use the common
+`Prism::Node` type, which also admits recovery nodes. Lean checks the
+schema-to-RBS type mapping for each emitted getter. Steep checks typed
+callers, including a caller that must handle a missing call receiver.
+
+The isolated replay also checks stored constructor arguments from the
+selected gems against their active Ruby definitions. The runner emits
+`sig/dependency_storage.rbs`, keeps accepted and rejected candidates in
+`sig/dependency_storage.json`, and validates the generic readers with
+Steep and Lean alongside the ordinary reader signatures.

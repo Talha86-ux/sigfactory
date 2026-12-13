@@ -253,6 +253,10 @@ columns. The replay checks both against the plain query.
 A `has_many` collection answers `any?` without a block as a bool, and
 `select` with columns, not a block, as a query of those columns only,
 which stays untyped because its records lack the other columns.
+A record answers `[]` with an attribute's name as its reader does, and
+any other name untyped. A column whose reader the model replaces keeps
+Active Record's writer and `[]` of the stored value. The replay checks
+both, with an enum and an alias.
 Query values may include arrays of the corresponding field type.
 A zero-argument `where` yields a `where.not` receiver. Filtering,
 negating, ordering and limiting retain the model.

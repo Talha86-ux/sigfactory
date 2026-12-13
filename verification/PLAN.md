@@ -52,6 +52,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | the model's public class methods on its query, untyped, as a relation runs them scoped to it | 212 | 1370 |
 | a Symbol for a string column in a query, and a hash under the model's own table name | 207 | 1368 |
 | `any?` without a block and `select` with columns on a `has_many` collection | 198 | 1368 |
+| a record's `[]` by attribute name, and the writer of a column whose reader the model replaces | 193 | 1367 |
 
 On one run of this tree the count before the Devise step is 365 errors and 1499 untyped receivers, and after it 304 and 1499. The step adds no diagnostic and removes 61. A literal `devise_for :users` puts `current_user`, `user_signed_in?`, `authenticate_user!`, and `user_session` on `ActionController::Base`. The replay sees `current_user` return `User` or nil. The signature leaves that return untyped: `::User?` refuses `present?`, `try`, and the calls that sit behind `authenticate_user!`, and that filter is not a type. `user_signed_in?` is bool. `sign_in` is declared where a test class already includes `Devise::Test::ControllerHelpers` in its body, with a required record and an optional `scope:`. `login_as` is declared where a test class already includes `Warden::Test::Helpers`. A missing record is refused. A class the signature does not already declare is left alone, so the include does not close it. Calls that remain are a `before_action` block whose self is the singleton, `Devise::OmniauthCallbacksController` where self is `Object`, and `ReposHelper`.
 

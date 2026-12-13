@@ -513,6 +513,23 @@ module PortableModelQueries
           .reject { skipped.include?(_1) || own.include?("#{_1}=") }
         writers.each { |column| class_members << "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n" }
       end
+      # A record's [] reads an attribute by name as its reader does. A column
+      # whose reader the model replaces keeps Active Record's writer and []
+      # of the stored value, which the replay checks.
+      instance_defs = defs.reject(&:receiver).map { _1.name.to_s }
+      if keyed["index"] && !instance_defs.include?("[]")
+        stored = model.fetch(:columns).filter_map do |column|
+          kind = column[:kind]
+          next unless column[:reason] == "explicit model definition" && PortableSchema::TYPES.key?(kind) && !pluck_types.key?(column[:name])
+          [column.fetch(:name), PortableSchema::TYPES.fetch(kind)]
+        end.to_h
+        stored.each do |column, type|
+          next if instance_defs.include?("#{column}=") || writers.include?(column)
+          class_members << "  def #{column}=: (#{type}) -> (#{type})\n"
+        end
+        arms = pluck_types.merge(stored).map { |field, type| "(:#{field}) -> (#{type})" }
+        class_members << "  def []: #{(arms + ['(::Symbol | ::String) -> untyped']).join("\n    | ")}\n"
+      end
       columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
       order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
       last = ordered_finders ? PortableOrderedFinders.last(target) : ""

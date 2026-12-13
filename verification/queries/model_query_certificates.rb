@@ -259,6 +259,12 @@ module ModelQueryCertificates
       expected_type = RBS::Parser.parse_type("{ #{expected_query} }")
       raise "Changed query fields" unless query_aliases.one? && query_aliases.first.type == expected_type
       verify_macros(model, row.fetch("macros"))
+      indexed = definition(model, :[], :instance).map(&:to_s)
+      unless indexed.empty?
+        readers = row.fetch("pluck_types").map { |field, type| RBS::Parser.parse_method_type("(:#{field}) -> (#{type})").to_s }
+        raise "Changed attribute index" unless source.dig("keyed_queries", "index") && indexed.last == "(::Symbol | ::String) -> untyped" &&
+          (readers - indexed).empty?
+      end
       validations = row.fetch("validations", [])
       if validations.any?
         expected = validations.map { RBS::Parser.parse_method_type(PortableValidations.method_type(_1)).to_s }.uniq

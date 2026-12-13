@@ -467,6 +467,12 @@ module ModelQueryReplay
     self.table_name = "replay_tallies"
   end
 
+  # A model that replaces a column reader keeps Active Record's writer and [].
+  class Board < ActiveRecord::Base
+    self.table_name = "replay_tallies"
+    def marks_count = -1
+  end
+
   # counter_cache: and touch: write the parent; the reader still gives the parent.
   class Mark < ActiveRecord::Base
     self.table_name = "replay_marks"
@@ -667,6 +673,9 @@ module ModelQueryReplay
       table: Parcel.where(replay_parcels: { label: "nested" }).ids == Parcel.where(label: "nested").ids,
       negated_table: Parcel.where.not(replay_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort
     }
+    board = Board.new.tap { _1.marks_count = 3 }
+    keyed[:index] = nested[:label] == nested.label && nested[:remarks] == nested.description && nested[:phase] == nested.phase &&
+      nested[:label].is_a?(String) && board[:marks_count] == 3 && board.marks_count == -1
     raise "Unexpected keyed query results" unless keyed.values.all?
     # A collection answers any? without a block from the rows, and select
     # with columns as a query, not an Array.

@@ -4,9 +4,9 @@
 # inventory can verify its archives. For each gem from RubyGems that this
 # platform resolves, it downloads the archive and accepts it only when its
 # SHA-256 equals the one RubyGems publishes for that version and platform.
-# It writes a copy of the lock with those checksums, and leaves the original
-# untouched. A gem from git has no archive to check: it is anchored by the
-# commit the lock names, and the inventory reports it as uncached.
+# A gem from git is anchored by the commit the lock names, and its archive
+# is built at that commit. It writes a copy of the lock with the checksums
+# of both, and leaves the original untouched.
 #
 # The anchor is weaker than a lock's own checksums: it trusts what RubyGems
 # serves today, not what the author resolved. anchors.yml says which anchor
@@ -17,6 +17,7 @@ require "fileutils"
 require "json"
 require "net/http"
 require "tempfile"
+require "tmpdir"
 
 lock_path, output, cache = ARGV
 abort "Usage: anchor_lock.rb LOCK OUTPUT_DIR CACHE" unless lock_path && output && cache
@@ -51,6 +52,46 @@ def fetch(id, digest, cache)
   end
 end
 
+# A git package has no published archive. Check out the locked revision and
+# build the archive from its gemspec, with a fixed SOURCE_DATE_EPOCH so the
+# same revision gives the same bytes. Its digest then names what was built
+# from the commit; the commit is the anchor. Building runs the gemspec, as
+# `bundle install` does for a git source.
+def checkout(remote, revision, cache)
+  clones = File.join(cache, "git")
+  FileUtils.mkdir_p(clones)
+  dir = File.join(clones, "#{File.basename(remote, '.git')}-#{revision}")
+  unless File.directory?(dir)
+    system("git", "clone", "--quiet", "--no-checkout", "--filter=blob:none", remote, dir, exception: true)
+    system("git", "-C", dir, "checkout", "--quiet", "--detach", revision, exception: true)
+  end
+  head = IO.popen(["git", "-C", dir, "rev-parse", "HEAD"], &:read).strip
+  raise "#{dir} is at #{head}, not #{revision}" unless head == revision
+  raise "#{dir} has local changes" unless IO.popen(["git", "-C", dir, "status", "--porcelain"], &:read).empty?
+
+  dir
+end
+
+def build(name, spec, cache)
+  target = File.join(cache, "#{spec.full_name}.gem")
+  dir = checkout(spec.source.uri, spec.source.revision, cache)
+  # Bundler's default glob for the gemspecs of a git source.
+  gemspec = Dir.glob("{,*,*/*}.gemspec", base: dir).find { File.basename(_1, ".gemspec") == name }
+  raise "No #{name}.gemspec at #{spec.source.revision}" unless gemspec
+
+  Dir.mktmpdir do |out|
+    Dir.chdir(File.join(dir, File.dirname(gemspec))) do
+      system({ "SOURCE_DATE_EPOCH" => "315619200" }, "gem", "build", "--silent", File.basename(gemspec),
+             "--output", File.join(out, "built.gem"), exception: true)
+    end
+    built = File.join(out, "built.gem")
+    raise "#{target} differs from the archive built at #{spec.source.revision}" if File.exist?(target) && !FileUtils.compare_file(built, target)
+
+    FileUtils.cp(built, target)
+  end
+  Digest::SHA256.file(target).hexdigest
+end
+
 rows = []
 checksums = []
 parsed.specs.group_by(&:name).sort.each do |name, variants|
@@ -62,8 +103,10 @@ parsed.specs.group_by(&:name).sort.each do |name, variants|
   spec = matches.first
   case spec.source
   when Bundler::Source::Git
+    digest = build(name, spec, cache)
+    checksums << "  #{name} (#{spec.version}) sha256=#{digest}"
     rows << { "name" => name, "version" => spec.version.to_s, "anchor" => "git",
-              "remote" => spec.source.uri, "revision" => spec.source.revision }
+              "remote" => spec.source.uri, "revision" => spec.source.revision, "sha256" => digest }
   when Bundler::Source::Rubygems
     platform = spec.platform.to_s
     digest = published(name, spec.version.to_s, platform)

@@ -296,9 +296,10 @@ bundle exec ruby verification/dependencies/anchor_lock.rb /tmp/oss/campfire/Gemf
 bundle exec ruby verification/dependencies/inventory.rb "$run/campfire/Gemfile.lock" "$run/campfire-cache" > "$run/campfire/inventory.json"
 ```
 
-On Campfire at `8a58768` (x86_64-linux), 127 packages are anchored by RubyGems and 17 by git: the 13 Rails gems at `439aad5`, importmap-rails, propshaft, surfguard, and turbo-rails.
-The inventory then exits 1 with `unavailable: 17`, one for each git package, because it reads gem archives only.
-Rails itself is among them, so reading git sources at the locked revision is the next step.
-It also reports two `parse_errors` in jbuilder, which are ERB templates under `lib/generators/`.
+A gem from git has no published archive. The script checks out the locked revision, checks that the tree is clean at that commit, and builds the archive from its gemspec with a fixed `SOURCE_DATE_EPOCH`, so a second run gives the same bytes.
 
-This anchor is weaker than a lock's own checksums: it trusts what RubyGems serves now, not what the author resolved.
+On Campfire at `8a58768` (x86_64-linux), 127 packages are anchored by RubyGems and 17 by git: the 13 Rails gems at `439aad5`, importmap-rails, propshaft, surfguard, and turbo-rails.
+The inventory then reads all 144 packages, with `unavailable: 0` and 61957 public candidates.
+It still exits 1 for two `parse_errors` in jbuilder, which are ERB templates under `lib/generators/`.
+
+This anchor is weaker than a lock's own checksums: it trusts what RubyGems serves now and what the git remote holds at the commit, not what the author resolved.

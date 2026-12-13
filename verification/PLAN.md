@@ -39,7 +39,7 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 
 ## Next exit test
 
-1. Read the 17 git packages of Campfire at their locked revisions, Rails among them, so the inventory has no unavailable package. `dependencies/anchor_lock.rb` already anchors the 127 RubyGems packages ([notes](dependencies/README.md#anchoring-a-lock-without-checksums)).
+1. Let the inventory pass on Campfire: it reads all 144 anchored packages and stops only on two ERB templates in jbuilder ([notes](dependencies/README.md#anchoring-a-lock-without-checksums)).
 2. Run the static portable check on Campfire with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver.
 3. Write the Rails layer contract of a status Symbol: `ActionDispatch::Response.rack_status_code`, which `head` and `status=` call. Check the Campfire call sites with the contract.
 4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.

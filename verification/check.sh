@@ -11,6 +11,7 @@ fi
 build=$(mktemp -d)
 trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
 lean lean/Association.lean
+lean lean/Migration.lean
 lean -o "$build/LiteralMethod.olean" lean/LiteralMethod.lean
 LEAN_PATH="$build" lean lean/BranchReturn.lean
 LEAN_PATH="$build" lean -o "$build/DependencyTuple.olean" lean/DependencyTuple.lean

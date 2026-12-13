@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+# Static test contracts depend on the locked assertion bodies and on
+# normal Rails test setup. Never execute an application's test helper.
+require_relative "../dependencies/inventory"
+require_relative "../models/portable_schema"
+
+module PortableTests
+  FILES = {
+    "minitest" => %w[lib/minitest/test.rb lib/minitest/assertions.rb],
+    "activesupport" => %w[lib/active_support/test_case.rb lib/active_support/testing/assertions.rb
+                          lib/active_support/testing/declarative.rb lib/active_support/testing/setup_and_teardown.rb],
+    "actionpack" => %w[lib/action_dispatch/testing/integration.rb]
+  }.freeze
+
+  def self.sources(lock, cache)
+    packages = Inventory.packages(lock, cache)
+    result = {}
+    FILES.each do |name, paths|
+      gem = packages.find { _1[:name] == name }
+      raise "Missing verified archive for #{name}" unless gem && gem[:sha256]
+      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
+        result[path] = entry.read if paths.include?(path)
+      end
+    end
+    raise unless result.keys.sort == FILES.values.flatten.sort
+    result
+  end
+
+  def self.assertions(source, known = {})
+    parsed = Prism.parse(source)
+    raise unless parsed.success?
+    definitions = []
+    parsed.value.breadth_first_search do |node|
+      definitions << node if node.is_a?(Prism::DefNode) && !node.receiver
+      false
+    end
+    results = {}
+    pending = definitions.group_by(&:name).values.select(&:one?).map(&:first)
+    loop do
+      size = results.size
+      pending.each do |node|
+        next if results.key?(node.name) || !node.name.match?(/\A(?:assert|refute)(?:_equal|_nil|_not)?\z/)
+        next unless node.body.is_a?(Prism::StatementsNode)
+        params = node.parameters
+        next unless params && params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) } &&
+                    params.optionals.one? && params.optionals.first.value.is_a?(Prism::NilNode) &&
+                    params.compact_child_nodes.size == params.requireds.size + 1
+        next if node.breadth_first_search { _1.is_a?(Prism::ReturnNode) }
+        last = node.body.body.last
+        if last.is_a?(Prism::TrueNode)
+          via = "true"
+        elsif last.is_a?(Prism::CallNode) && !last.receiver && !last.block &&
+              (known.key?(last.name) || results.key?(last.name))
+          via = last.name.to_s
+        else
+          next
+        end
+        results[node.name] = { line: node.location.start_line, arity: params.requireds.size, via: }
+      end
+      break if results.size == size
+    end
+    results
+  end
+
+  def self.members(rows)
+    rows.map do |name, row|
+      args = Array.new(row[:arity], "top") + ["?::String?"]
+      "  def #{name}: (#{args.join(', ')}) -> true"
+    end.join("\n")
+  end
+
+  def self.generate(files, lock, cache)
+    sources = sources(lock, cache)
+    mt = assertions(sources.fetch("lib/minitest/assertions.rb"))
+    rails = assertions(sources.fetch("lib/active_support/testing/assertions.rb"), mt)
+    raise unless mt.key?(:assert_equal) && rails.key?(:assert_not)
+    test_case = sources.fetch("lib/active_support/test_case.rb")
+    raise unless test_case.include?("class TestCase < ::Minitest::Test") &&
+                 test_case.include?("extend ActiveSupport::Testing::Declarative") &&
+                 test_case.include?("include ActiveSupport::Testing::Assertions")
+    raise unless sources.fetch("lib/minitest/test.rb").include?("include Minitest::Assertions")
+    raise unless sources.fetch("lib/action_dispatch/testing/integration.rb").include?("class IntegrationTest < ActiveSupport::TestCase")
+    raise unless sources.fetch("lib/active_support/testing/declarative.rb").include?("define_method(test_name, &block)")
+    raise unless sources.fetch("lib/active_support/testing/setup_and_teardown.rb").include?("set_callback(:setup, :before, *args, &block)")
+    classes = PortableSchema.model_nodes(files).filter_map do |name, defs|
+      next unless defs.one?
+      path, node = defs.first
+      parent = node.superclass&.slice
+      next unless %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].include?(parent)
+      { name:, parent:, path:, line: node.location.start_line }
+    end
+    text = <<~RBS
+      module ::Minitest
+      end
+      module ::Minitest::Assertions
+      #{members(mt)}
+      end
+      class ::Minitest::Runnable
+      end
+      class ::Minitest::Test < ::Minitest::Runnable
+        include ::Minitest::Assertions
+      end
+      module ::ActiveSupport
+      end
+      class ::ActiveSupport::TestCase < ::Minitest::Test
+        def self.setup: () { () [self: instance] -> void } -> void
+        def self.test: (::String) { () [self: instance] -> void } -> void
+      #{members(rails)}
+      end
+      module ::ActionDispatch
+      end
+      class ::ActionDispatch::IntegrationTest < ::ActiveSupport::TestCase
+      end
+    RBS
+    classes.each { text << "class ::#{_1[:name]} < ::#{_1[:parent]}\nend\n" }
+    evidence = { files: sources.transform_values { Digest::SHA256.hexdigest(_1) }, minitest: mt, rails:, classes:,
+                 assumptions: ["Standard Rails testing mixins and callbacks", "Spec guard permits test registration",
+                               "No assertion overrides or nonlocal exits", "Only normal return values"] }
+    [text, evidence]
+  end
+end

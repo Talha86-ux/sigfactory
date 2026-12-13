@@ -1,0 +1,511 @@
+# frozen_string_literal: true
+
+require_relative "../web/portable_parameters"
+require_relative "../models/portable_enum"
+require_relative "../models/portable_money"
+require_relative "../models/portable_attribute_aliases"
+require_relative "../models/portable_nested_attributes"
+require_relative "portable_temporal"
+require_relative "../models/portable_validations"
+require_relative "portable_record_factories"
+require_relative "portable_string_builders"
+require_relative "portable_ordered_finders"
+
+module PortableModelQueries
+  MARKERS = { "activerecord" => {
+    "lib/active_record/associations.rb" => [
+      "def has_many(name, scope = nil, **options, &extension)", "def belongs_to(name, scope = nil, **options)",
+      "Reflection.add_reflection(self, name, reflection)"
+    ],
+    "lib/active_record/enum.rb" => PortableEnum::MARKERS,
+    "lib/active_record/relation/calculations.rb" => ["def pluck(*column_names)", "type_cast_pluck_values(result, columns)", "value.to_i"],
+    "lib/active_record/scoping/named.rb" => ["extension = Module.new(&block) if block",
+      "scope = all._exec_scope(*args, &body)", "scope = scope.extending(extension) if extension"],
+    "lib/active_record/relation/spawn_methods.rb" => ["already_in_scope?(model.scope_registry) ? model.all : clone"],
+    "lib/active_record/associations/builder/has_many.rb" => ["valid = super + [:counter_cache, :join_table, :index_errors, :as, :through]"],
+    "lib/active_record/associations/builder/collection_association.rb" => [
+      "def self.define_extensions(model, name, &block)", "extension = Module.new(&block)",
+      "model.const_set(extension_module_name, extension)"
+    ],
+    "lib/active_record/reflection.rb" => ["Array(options[:extend])"],
+    "lib/active_record/associations/association_scope.rb" => ["scope.extending! reflection.extensions"],
+    "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
+    "lib/active_record/associations/collection_proxy.rb" => ["def create!(attributes = {}, &block)", "@association.create!(attributes, &block)", "delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
+    "lib/active_record/associations/collection_association.rb" => [
+      "record = build_record(attributes, &block)", "attributes.collect { |attr| _create_record(attr, raise, &block) }", "record"
+    ],
+    "lib/active_record/associations/has_many_association.rb" => ["update_counter_if_success(super, 1)", "saved_successfully"],
+    "lib/active_record/persistence.rb" => ["def create!(attributes = nil, &block)", "attributes.collect { |attr| create!(attr, &block) }", "object.save!", "object"],
+    "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", "spawn.where!(*args)", "spawn.order!(*args)",
+      "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "spawn.limit!(value)", "spawn.includes!(*args)",
+      "extend(*extending_values) if extending_values.any?"],
+    "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }", "_scoping(nil, registry) { instance_exec(...) || self }"],
+    "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1']
+  }, "activemodel" => {
+    "lib/active_model/type/integer.rb" => PortableEnum::INTEGER_MARKERS,
+    "lib/active_model/type/helpers/time_value.rb" => ["if value.acts_like?(:time)"]
+  }, "activesupport" => {
+    "lib/active_support/time_with_zone.rb" => ["def acts_like_time?"]
+  } }.freeze
+  CONCERN_MARKERS = {
+    "activemodel" => { "lib/active_model/naming.rb" => [
+      "def human(options = {})",
+      "translation = I18n.translate(key, scope: i18n_scope, count: 1, **options, default: defaults)",
+      "translation = @human if translation == MISSING_TRANSLATION"
+    ] },
+    "activesupport" => { "lib/active_support/concern.rb" => [
+      "base.extend const_get(:ClassMethods) if const_defined?(:ClassMethods)",
+      "base.class_eval(&@_included_block) if instance_variable_defined?(:@_included_block)",
+      "mod.module_eval(&class_methods_module_definition)"
+    ] },
+    "i18n" => { "lib/i18n/backend/base.rb" => ["def translate(locale, key, options = EMPTY_HASH)",
+      "entry = lookup(locale, key, options[:scope], options) unless key.nil?"] }
+  }.freeze
+  STI_MARKERS = { "activerecord" => {
+    "lib/active_record/core.rb" => ["if finder_needs_type_condition? && !ignore_default_scope?", "relation.where!(type_condition)"],
+    "lib/active_record/inheritance.rb" => ["sti_names  = ([self] + descendants).map(&:sti_name)",
+      "predicate_builder.build(sti_column, sti_names)", "if using_single_table_inheritance?(record)",
+      "unless subclass == self || descendants.include?(subclass)"],
+    "lib/active_record/persistence.rb" => ["klass = discriminate_class_for_record(attributes)"]
+  } }.freeze
+  PRIMARY_ABSTRACT_MARKERS = { "activerecord" => {
+    "lib/active_record/inheritance.rb" => ["def primary_abstract_class", "self.abstract_class = true",
+      "ActiveRecord.application_record_class = self",
+      "if ActiveRecord.application_record_class && ActiveRecord.application_record_class.name != name"]
+  } }.freeze
+  ITERATION_MARKERS = { "activerecord" => {
+    "lib/active_record/relation/delegation.rb" => ["delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,",
+      ":shuffle, :split, :slice, :index, :rindex, to: :records"],
+    "lib/active_record/relation.rb" => ["def records # :nodoc:", "@records"],
+    "lib/active_record/associations/collection_proxy.rb" => ["class CollectionProxy < Relation", "def records # :nodoc:", "load_target"]
+  } }.freeze
+  SINGULAR_ASSOCIATION_MARKERS = { "activerecord" => {
+    "lib/active_record/associations.rb" => ["def has_one(name, scope = nil, **options)"],
+    "lib/active_record/reflection.rb" => ["class HasOneReflection < AssociationReflection # :nodoc:",
+      "Associations::HasOneAssociation"],
+    "lib/active_record/associations/singular_association.rb" => ["def reader", "super.then(&:first)"],
+    "lib/active_record/associations/has_one_association.rb" => ["class HasOneAssociation < SingularAssociation # :nodoc:"]
+  } }.freeze
+  THROUGH_ASSOCIATION_MARKERS = { "activerecord" => {
+    "lib/active_record/reflection.rb" => ["active_record._reflect_on_association(options[:through])",
+      "through_reflection.klass._reflect_on_association(source_reflection_name)",
+      "names = [name.to_s.singularize, name].collect(&:to_sym).uniq"],
+    "lib/active_record/associations/through_association.rb" => ["unless source_reflection.belongs_to?",
+      "raise HasManyThroughCantAssociateThroughHasOneOrManyReflection.new(owner, reflection)"],
+    "lib/active_record/associations/has_many_through_association.rb" => ["class HasManyThroughAssociation < HasManyAssociation # :nodoc:",
+      "save_through_record(record)"]
+  } }.freeze
+  POLYMORPHIC_MARKERS = { "activerecord" => {
+    "lib/active_record/associations/belongs_to_polymorphic_association.rb" => [
+      "type = owner[reflection.foreign_type]", "type.presence && owner.class.polymorphic_class_for(type)",
+      "target_type = record ? record.class.polymorphic_name : nil"
+    ],
+    "lib/active_record/associations/association_scope.rb" => ["polymorphic_type = transform_value(owner.class.polymorphic_name)"],
+    "lib/active_record/inheritance.rb" => ["store_full_class_name ? base_class.name : base_class.name.demodulize",
+      "def polymorphic_class_for(name)"]
+  } }.freeze
+  MISSING_DELEGATION_MARKERS = { "activesupport" => {
+    "lib/active_support/core_ext/module/delegation.rb" => ["def delegate_missing_to(target, allow_nil: nil)"],
+    "lib/active_support/delegation.rb" => ["def generate_method_missing(owner, target, allow_nil: nil)",
+      "if __target.nil? && !nil.respond_to?(method)", "elsif __target.respond_to?(method)",
+      "__target.public_send(method, ...)", "nil_behavior = if allow_nil",
+      "return false if name == :marshal_dump || name == :_dump"]
+  } }.freeze
+  ATTRIBUTE_ALIAS_MARKERS = {
+    "activerecord" => {
+      "lib/active_record/attribute_methods.rb" => [
+        "def alias_attribute(new_name, old_name)",
+        "define_attribute_method_pattern(pattern, old_name, owner: code_generator, as: new_name, override: true)"
+      ],
+      "lib/active_record/relation/query_methods.rb" => ["model.attribute_aliases[key] || key", "field = model.attribute_aliases[field] || field"]
+    },
+    "activemodel" => {
+      "lib/active_model/attribute_methods.rb" => ["self.attribute_aliases = attribute_aliases.merge(new_name => old_name)"],
+      "lib/active_model/attribute_assignment.rb" => ["public_send(setter, v)"]
+    }
+  }.freeze
+  NESTED_ATTRIBUTE_MARKERS = { "activerecord" => {
+    "lib/active_record/nested_attributes.rb" => [
+      "def accepts_nested_attributes_for(*attr_names)", "reflection.autosave = true",
+      "def assign_nested_attributes_for_collection_association(association_name, attributes_collection)",
+      "association.reader.build(attributes.except(*UNASSIGNABLE_KEYS))",
+      "assign_to_or_mark_for_destruction(existing_record, attributes, options[:allow_destroy])",
+      'raise_nested_attributes_record_not_found!(association_name, attributes["id"])'
+    ],
+    "lib/active_record/autosave_association.rb" => ["def save_collection_association(reflection)"]
+  } }.freeze
+  TIME_FIELDS = %i[datetime timestamp].freeze
+
+  def self.plan(lock, cache)
+    sources = PortableParameters.sources(lock, cache, files: MARKERS)
+    return { unresolved: "missing matching Active Record query sources" } unless sources
+    optional_markers = [CONCERN_MARKERS, STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
+      THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS, MISSING_DELEGATION_MARKERS,
+      ATTRIBUTE_ALIAS_MARKERS, NESTED_ATTRIBUTE_MARKERS]
+    optional_markers.each do |markers|
+      sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})
+    end
+    primary_sources = PortableParameters.sources(lock, cache, files: PRIMARY_ABSTRACT_MARKERS)
+    iteration_sources = PortableParameters.sources(lock, cache, files: ITERATION_MARKERS)
+    ordered_sources = PortableParameters.sources(lock, cache, files: PortableOrderedFinders::MARKERS)
+    temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
+    validation_sources = PortableParameters.sources(lock, cache, files: PortableValidations::MARKERS)
+    [primary_sources, iteration_sources, ordered_sources, temporal_sources, validation_sources].compact.each do |extra|
+      sources.merge!(extra) do |_path, original, added|
+        original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
+      end
+    end
+    { lock: Digest::SHA256.hexdigest(lock), sources:, primary_abstract_class: !!primary_sources,
+      relation_iteration: !!iteration_sources, ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
+      validation: !!validation_sources }
+  end
+
+  def self.attributes(model)
+    columns = model.fetch(:columns).filter_map do |column|
+      type = column.fetch(:input_type, column[:type])
+      if TIME_FIELDS.include?(column[:kind]) && (column[:reason] == "unsupported storage" || column[:codec] == :datetime)
+        type = "::Time | ::ActiveSupport::TimeWithZone | ::String | nil"
+      end
+      [column.fetch(:name), type] if type
+    end
+    associations = model.fetch(:associations).filter_map do |edge|
+      [edge.fetch(:name), edge.fetch(:type)] if edge[:type] && edge[:kind] == :belongs_to && !edge[:polymorphic]
+    end
+    (columns + associations).to_h
+  end
+
+  def self.order_columns(lambda)
+    return unless lambda.is_a?(Prism::LambdaNode) && !lambda.parameters
+    body = lambda.body
+    return unless body.is_a?(Prism::StatementsNode) && body.body.one?
+    order = body.body.first
+    return unless order.is_a?(Prism::CallNode) && order.name == :order && !order.receiver && !order.block
+    args = order.arguments&.arguments
+    args.map(&:unescaped) if args&.any? && args.all? { _1.is_a?(Prism::SymbolNode) }
+  end
+
+  def self.association_contract(edge, call, fields)
+    args = call.arguments.arguments.drop(1)
+    scope = args.shift if args.first.is_a?(Prism::LambdaNode)
+    order = scope && (edge[:kind] == :has_one ? edge[:order] : order_columns(scope))
+    keys = order.is_a?(Hash) ? order.keys : order
+    return if scope && (!keys || !(keys - fields).empty?)
+    return if args.size > 1
+    recognized = PortableSchema.association_options(args.first, extension: edge[:extension], class_name: edge[:class_name],
+      polymorphic: edge[:polymorphic]) or return
+    options = recognized.map { |key, type| "#{key}: #{type}" }.join(", ") unless recognized.empty?
+    edge.slice(:kind, :name, :target, :line, :block_extension).merge(order:, options:)
+  end
+
+  def self.association_declaration(call)
+    return unless call.name == :has_many && !call.receiver && !call.block
+    args = call.arguments&.arguments
+    return unless args&.size == 2 && args.first.is_a?(Prism::SymbolNode) && args.last.is_a?(Prism::KeywordHashNode)
+    name = PortableSchema.literal(args.first)
+    return unless name && args.last.elements.one?
+    option = args.last.elements.first
+    return unless option.is_a?(Prism::AssocNode) && %w[through: as:].include?(option.key.slice) && option.value.is_a?(Prism::SymbolNode)
+    value = PortableSchema.literal(option.value)
+    return unless value
+    { kind: :has_many, name:, line: call.location.start_line, options: "#{option.key.slice} :#{value}", declaration_only: true }
+  end
+
+  def self.add_methods(text, name, methods)
+    boundary = "#{name}\n"
+    text.sub!(boundary, boundary + methods) or raise "Missing generated declaration #{name}"
+  end
+
+  def self.probe(signature, report)
+    model = report.fetch(:models, []).find { _1[:class_where] && _1[:class_create] && _1.fetch(:fields)["id"] == "::Integer?" }
+    return { accepted: 0, rejected: 0 } unless model
+    owner = "::#{model.fetch(:name)}"
+    ruby = <<~RUBY
+      class RailscanModelQueryProbe
+        def single = #{owner}.create!(id: 1)
+        def batch = #{owner}.create!([{ id: 2 }, { id: 3 }])
+        def boolean = #{owner}.where(id: 1).exists?
+        def removed = #{owner}.where(id: 1).destroy_all
+        def bad_field = #{owner}.where(unknown_railscan_field: 1)
+        def bad_return = #{owner}.create!([{ id: 1 }])
+      end
+    RUBY
+    rbs = <<~RBS
+      class RailscanModelQueryProbe
+        def single: () -> #{owner}
+        def batch: () -> ::Array[#{owner}]
+        def boolean: () -> bool
+        def removed: () -> ::Array[#{owner}]
+        def bad_field: () -> #{owner}::_Query
+        def bad_return: () -> #{owner}
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/model_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    expected = [[6, "Ruby::ArgumentTypeMismatch"], [7, "Ruby::MethodBodyTypeMismatch"]]
+    raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 4, rejected: expected.size }
+  end
+
+  def self.probe_enum(signature, report)
+    candidates = report.fetch(:models, []).select { _1[:class_create] && _1[:class_where] }.flat_map do |model|
+      model.fetch(:enums).map { [model, _1] }
+    end
+    selected = candidates.uniq { |_, enum| enum.fetch(:storage) }
+    results = selected.map { |model, enum| probe_enum_storage(signature, model, enum) }
+    { accepted: results.sum { _1.fetch(:accepted) }, rejected: results.sum { _1.fetch(:rejected) } }
+  end
+
+  def self.probe_enum_storage(signature, model, enum)
+    owner = "::#{model.fetch(:name)}"
+    field = enum.fetch(:name)
+    label = enum.fetch(:mapping).keys.first.to_sym.inspect
+    storage = enum.fetch(:mapping).values
+    unknown = if enum.fetch(:storage) == :integer
+                (0..storage.size).find { !storage.include?(_1) }.to_s
+              else
+                '"not a registered value"'
+              end
+    ruby = <<~RUBY
+      class RailscanEnumProbe
+        def from_label = #{owner}.create!(#{field}: #{label})
+        def raw_filter = #{owner}.where(#{field}: #{unknown}).pluck(:#{field})
+        def wrong_assignment = #{owner}.create!(#{field}: #{unknown})
+      end
+    RUBY
+    rbs = <<~RBS
+      class RailscanEnumProbe
+        def from_label: () -> #{owner}
+        def raw_filter: () -> ::Array[#{enum.fetch(:read)}]
+        def wrong_assignment: () -> #{owner}
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/enum_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    expected = [[4, "Ruby::UnresolvedOverloading"]]
+    raise "Unexpected enum diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 2, rejected: expected.size }
+  end
+
+  def self.observation(path, lock, cache)
+    return { "unresolved" => "missing query replay" } unless File.file?(path)
+    result = JSON.parse(File.read(path))
+    return result if result["unresolved"]
+    expected = JSON.parse(JSON.generate(plan(lock, cache)))
+    flags = %w[lock sources primary_abstract_class relation_iteration ordered_finders datetime validation]
+    raise "Different Active Record sources" unless result.slice(*flags) == expected
+    result
+  end
+
+  def self.render(text, files, report, replay_path, lock, cache)
+    observation = observation(replay_path, lock, cache)
+    return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
+    models = report.fetch(:models).to_h { [_1[:owner], _1] }
+    return [text, { observation:, models: [] }] if models.empty?
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    edges = models.values.flat_map do |model|
+      model.fetch(:associations).select { PortableSchema.direct_collection?(_1) }
+    end
+    attributes = models.transform_values { attributes(_1) }
+    contracts = {}
+    enums = {}
+    models.each do |name, model|
+      klass = groups.fetch(name).first.last
+      calls = (klass.body&.body || []).grep(Prism::CallNode)
+      enums[name] = PortableEnum.contracts(klass, model)
+      contracts[name] = model.fetch(:associations).filter_map do |edge|
+        next unless edge[:type] && !edge[:through] && !edge[:polymorphic_as]
+        call = calls.find { _1.location.start_line == edge.fetch(:line) && _1.name == edge[:kind] }
+        fields = edge[:polymorphic] ? [] : attributes.fetch(edge.fetch(:target)).keys
+        association_contract(edge, call, fields) if call
+      end
+      declarations = calls.filter_map { association_declaration(_1) }
+      contracts[name].concat(declarations)
+    end
+    safe_collections = edges.group_by { _1.fetch(:target) }.select do |target, all|
+      all.size == contracts.values.flatten.count { _1[:kind] == :has_many && _1[:target] == target }
+    end
+    emitted = []
+    rbs = text.dup
+    primary_abstract_class = observation["primary_abstract_class"] &&
+      observation["primary_abstract_observation"] == { "same_class" => true, "abstract" => true,
+        "registered" => true, "repeat" => true, "conflict_preserved" => true }
+    if primary_abstract_class
+      add_methods(rbs, "class ::ActiveRecord::Base", "  def self.primary_abstract_class: () -> self\n")
+    end
+    iteration = observation["relation_iteration"] && observation["relation_iteration_observation"] ==
+      { "relation" => true, "collection" => true, "empty" => true, "extra_argument_rejected" => true }
+    ordered_finders = observation["ordered_finders"] && observation["ordered_finder_observation"] ==
+      PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
+    validates = observation["validation"] && observation["validation_observation"] == PortableValidations::OBSERVATIONS.to_h { [_1, true] }
+    regexps = validates ? RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Constant)
+      .select { _1.type.to_s == "::Regexp" }.map { _1.name.to_s } : []
+    models.each do |name, model|
+      klass = groups.fetch(name).first.last
+      overridden = (klass.body&.body || []).grep(Prism::DefNode).select(&:receiver).map(&:name)
+      enumerations = enums.fetch(name)
+      fields = attributes.fetch(name).merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:write)] })
+      next if fields.empty?
+      query_types = fields.merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:query)] })
+      pluck_types = model.fetch(:columns).filter_map { |col| [col[:name], col[:type]] if col[:type] }.to_h
+      pluck_types.merge!(enumerations.to_h { [_1.fetch(:name), _1.fetch(:read)] })
+      aliases = PortableAttributeAliases.scan(model, klass, observation)
+      aliases.each do |row|
+        name_alias, underlying = row.values_at(:name, :column)
+        fields[name_alias] = fields.fetch(underlying)
+        query_types[name_alias] = query_types.fetch(underlying)
+        pluck_types[name_alias] = pluck_types.fetch(underlying)
+      end
+      nested_attributes = PortableNestedAttributes.scan(model, klass, models, contracts.fetch(name), observation)
+      nested_attributes.reject! { fields.key?(_1.fetch(:field)) }
+      nested_attributes.each { fields[_1.fetch(:field)] = _1.fetch(:input) }
+      target = "::#{name}"
+      fields_type = fields.map { |key, type| "?#{key}: #{type}" }.join(", ")
+      query_fields = query_types.map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
+      query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
+        "           | () -> #{target}::_WhereChain\n"
+      create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
+        "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
+      macros = contracts.fetch(name).group_by { _1[:kind] }.map do |kind, associations|
+        signatures = associations.map do |edge|
+          arguments = [":#{edge.fetch(:name)}"]
+          if edge[:order]
+            scope = "::#{edge.fetch(:target)}::_Query"
+            arguments << "^() [self: #{scope}] -> #{scope}"
+          end
+          arguments << edge[:options] if edge[:options]
+          block = " { () [self: singleton(::#{edge[:block_extension]})] -> void }" if edge[:block_extension]
+          "(#{arguments.join(', ')})#{block} -> void"
+        end
+        "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
+      end.join
+      association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }
+      pluck_arms = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }.join("\n    | ")
+      pluck = pluck_arms.empty? ? "" : "  def pluck: #{pluck_arms}\n"
+      money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
+      aggregate_signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
+        next if money_fields.empty?
+        keys = money_fields.map { ":#{_1}" }.join(" | ")
+        [operation, "  def #{operation}: ((#{keys})) -> #{type}\n"]
+      end
+      aggregate_methods = aggregate_signatures.map(&:last).join
+      each = iteration ? "  def each: () { (#{target}) -> void } -> ::Array[#{target}]\n" \
+        "          | () -> ::Enumerator[#{target}, ::Array[#{target}]]\n" : ""
+      enum_members = enumerations.flat_map { PortableEnum.members(_1) }
+      macro_overloads = enum_members.grep(/def self\.enum:/).map { _1.delete_prefix("  def self.enum: ") }
+      enum_members.reject! { _1.include?("def self.enum:") }
+      enum_members << "  def self.enum: #{macro_overloads.join("\n    | ")}" unless macro_overloads.empty?
+      class_members = "  type create_attributes = { #{fields_type} }\n  type query_attributes = { #{query_fields} }\n" + macros
+      class_members << PortableAttributeAliases.members(aliases)
+      class_members << PortableNestedAttributes.members(nested_attributes)
+      validations = []
+      if validates && !overridden.include?(:validates)
+        strings = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:type] == "::String?" }
+        local_regexps = regexps.filter_map { _1.delete_prefix("#{target}::") if _1.start_with?("#{target}::") }
+        validations = PortableValidations.scan(klass, strings, local_regexps)
+        class_members << PortableValidations.members(validations)
+      end
+      class_members << enum_members.join("\n") + "\n" if enum_members.any?
+      class_aggregates = aggregate_signatures.reject { |name, _| overridden.include?(name.to_sym) }
+      class_aggregates.each { |_, signature| class_members << signature.sub("def ", "def self.") }
+      class_members << pluck.sub("def pluck", "def self.pluck") unless overridden.include?(:pluck)
+      class_members << query.sub("def where", "def self.where") unless overridden.include?(:where)
+      class_members << create.sub("def create!", "def self.create!") unless overridden.include?(:create!)
+      columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
+      order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target)
+      last = ordered_finders ? PortableOrderedFinders.last(target) : ""
+      class_order = ordered_finders && columns.any? && !overridden.include?(:order)
+      class_last = ordered_finders && !overridden.include?(:last)
+      class_members << order.sub("def order", "def self.order") if class_order
+      class_members << last.sub("def last", "def self.last") if class_last
+      factories = []
+      if observation["factory_observation"] == PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
+        collections = contracts.fetch(name).select { _1.fetch(:kind) == :has_many && safe_collections.key?(_1[:target]) }
+        child_fields = collections.to_h { [_1.fetch(:name), attributes.fetch(_1.fetch(:target)).keys] }
+        factories = PortableRecordFactories.scan(klass, name, fields.keys, child_fields)
+        factories.each { |factory| class_members << "  def self.#{factory.fetch(:name)}: () -> #{target}\n" }
+      end
+      string_builders = []
+      if observation["string_builder_observation"] == PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
+        string_builders = PortableStringBuilders.scan(klass)
+        string_builders.each { |builder| class_members << "  def self.#{builder.fetch(:name)}: () -> ::String\n" }
+      end
+      add_methods(rbs, "class #{target} < ::ApplicationRecord", class_members)
+      if safe_collections.key?(name)
+        add_methods(rbs, "interface #{target}::_Rows", query + create + pluck + aggregate_methods + each +
+          (ordered_finders ? order + last : ""))
+      end
+      rbs << "interface #{target}::_WhereChain\n  def not: (#{target}::query_attributes) -> #{target}::_Query\nend\n"
+      rbs << "interface #{target}::_Query\n#{query}" \
+        "  def exists?: () -> bool\n  def count: () -> ::Integer\n  def limit: (::Integer?) -> #{target}::_Query\n" \
+        "  def destroy_all: () -> ::Array[#{target}]\n" \
+        "  def first!: () -> #{target}\n#{pluck}#{aggregate_methods}#{each}"
+      unless association_names.empty?
+        rbs << "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n"
+      end
+      rbs << order << last
+      rbs << "end\n"
+      emitted << { name:, fields:, query_types:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
+        collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
+        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), order_columns: columns, class_order:, class_last:,
+        money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
+        sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
+    end
+    [rbs, { observation:, models: emitted, primary_abstract_class:, iteration:, ordered_finders:, temporal: report[:temporal],
+      assumptions: ["ordinary schema decoding, association scopes and model construction",
+        "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
+  end
+
+  def self.probe_primary_abstract(signature, report)
+    return { accepted: 0, rejected: 0 } unless report[:primary_abstract_class]
+    source = <<~RUBY
+      class RailscanAbstractRecordProbe < ActiveRecord::Base
+        def self.valid = primary_abstract_class
+        def self.wrong_result = primary_abstract_class
+        def self.wrong_argument = primary_abstract_class(:extra)
+      end
+    RUBY
+    types = <<~RBS
+      class ::RailscanAbstractRecordProbe < ::ActiveRecord::Base
+        def self.valid: () -> singleton(::RailscanAbstractRecordProbe)
+        def self.wrong_result: () -> ::Integer
+        def self.wrong_argument: () -> singleton(::RailscanAbstractRecordProbe)
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/primary_abstract_probe.rb" => source }, signature + types).fetch(:diagnostics)
+    expected = [[3, "Ruby::MethodBodyTypeMismatch"], [4, "Ruby::UnexpectedPositionalArgument"]]
+    raise "Unexpected primary abstract class diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 1, rejected: expected.size }
+  end
+
+  def self.probe_iteration(signature, report)
+    return { accepted: 0, rejected: 0 } unless report[:iteration]
+    model = report.fetch(:models).find { _1.fetch(:collection) } || report.fetch(:models).first
+    target = "::#{model.fetch(:name)}"
+    rows = "#{target}::#{model.fetch(:collection) ? '_Rows' : '_Query'}"
+    source = <<~RUBY
+      class RailscanIterationProbe
+        def materialized(rows) = rows.each { |row| record(row) }
+        def deferred(rows) = rows.each
+        def wrong_element(rows) = rows.each { |row| integer(row) }
+        def record(value) = nil
+        def integer(value) = nil
+      end
+    RUBY
+    types = <<~RBS
+      class ::RailscanIterationProbe
+        def materialized: (#{rows}) -> ::Array[#{target}]
+        def deferred: (#{rows}) -> ::Enumerator[#{target}, ::Array[#{target}]]
+        def wrong_element: (#{rows}) -> void
+        def record: (#{target}) -> void
+        def integer: (::Integer) -> void
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/iteration_probe.rb" => source }, signature + types).fetch(:diagnostics)
+    expected = [[4, "Ruby::ArgumentTypeMismatch"]]
+    raise "Unexpected Active Record iteration diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 2, rejected: expected.size }
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  lock, cache = ARGV
+  puts JSON.pretty_generate(PortableModelQueries.plan(File.binread(lock), cache))
+end

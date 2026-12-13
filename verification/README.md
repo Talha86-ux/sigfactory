@@ -1,22 +1,47 @@
-# Checking positional calls
+# Verification
 
+Lean models, Ruby replays, and the pipelines that join them. None of it ships in the gem.
 See [the research goals](../docs/goals.md), [the current plan](PLAN.md), and [the project skill](../.agents/skills/railscan-lean-verification/SKILL.md) for the workflow and a first fixture run.
+
+## Layout
+
+A file goes in the directory of the Ruby or Rails behavior its contract describes, not by the code under study (gem or app) and not by the pipeline that runs it.
+A generator, its replay, its certificate writer, and its test sit together. Every Lean model sits in `lean/`, and generated certificates import it by its bare module name.
+`check.sh` fails when a `.rb` or `.lean` file sits directly in `verification/`.
+
+| Directory | What its contracts describe |
+| --- | --- |
+| [dependencies/](dependencies) | How locked gem code is fetched, verified, booted, observed, and counted |
+| [returns/](returns) | What a method body returns: readers, projections, literals, branches, constructors, delegates |
+| [models/](models) | What a model class declares: schema, enums, DSL commands, associations, concerns, typed ids, money |
+| [queries/](queries) | What a relation or a record call returns: scopes, finders, selections, joins, aggregates, updates |
+| [web/](web) | Controllers, actions, parameters, routes, cookies, redirects, responses, broadcasts |
+| [testing/](testing) | The test environment and its assertions |
+| [values/](values) | Plain value expressions: scalars, constants, objects, numerics, formats, durations |
+| [signatures/](signatures) | Whether an app's own signatures agree with the booted app |
+| [application/](application) | The static check of another Rails application and its core analysis |
+| [shop/](shop) | The booted shop fixture run |
+| [lean/](lean) | Every Lean model |
+
+Entry points stay here: `check.sh` runs the core Lean models and replays, and `lean_smoke.sh` runs the shop smoke plan.
+
+## Checking positional calls
 
 Run `bash verification/check.sh` from the project root with Lean 4.24.0
 and Ruby 3.4 with RBS installed. The check uses Lean's standard library.
 It runs independently of a Rails boot and the gem's runtime.
 
-[Positionals.lean](Positionals.lean) defines a call by how many optional
+[Positionals.lean](lean/Positionals.lean) defines a call by how many optional
 and rest arguments it supplies in addition to the required arguments.
 For one overload and one method, `correct` proves that the checker returns
 no witness exactly when the method takes every permitted argument count.
 `minimal` proves that a returned count is the smallest counterexample.
 The proofs quantify over arbitrary natural numbers.
 
-[Replay.lean](Replay.lean) enumerates 48 shapes on each side. Each group
+[Replay.lean](lean/Replay.lean) enumerates 48 shapes on each side. Each group
 of required, optional and trailing arguments ranges from zero to two,
 with and without a rest parameter. Trailing arguments need an optional
-or rest parameter. [replay.rb](replay.rb) builds ordinary Ruby methods
+or rest parameter. [replay.rb](signatures/replay.rb) builds ordinary Ruby methods
 for both sides, compares dispatch with the witness, and checks the verdict
 against `FalseSignatures.refusals` using the target's actual parameters.
 The source shape is constructed directly. This tests the Ruby implementation
@@ -36,9 +61,9 @@ The archives stay outside the repository.
 
 ```sh
 cache=$(mktemp -d)
-ruby verification/cache_shop.rb "$cache"
-ruby verification/inventory_test.rb
-ruby verification/shop.rb "$cache" > "$cache/shop.json"
+ruby verification/dependencies/cache_shop.rb "$cache"
+ruby verification/dependencies/inventory_test.rb
+ruby verification/shop/shop.rb "$cache" > "$cache/shop.json"
 ```
 
 The report lists every locked gem name once, its platform variants, direct
@@ -46,7 +71,7 @@ dependency status, selected archive and SHA-256. The scanner reads Ruby
 files under lib/ from verified archives. It retains missing archives,
 ambiguous selections, parse failures, native file paths and gems with zero
 candidates. For the inventory alone run
-`ruby verification/inventory.rb test/fixture/shop/Gemfile.lock "$cache"`.
+`ruby verification/dependencies/inventory.rb test/fixture/shop/Gemfile.lock "$cache"`.
 This experiment assumes a RubyGems lockfile with checksums.
 
 The unit of measurement is a public method candidate reported by Outline
@@ -71,7 +96,7 @@ native sources or binaries. Three had no public candidates under lib/
 | Unresolved return types | 27,263 |
 | Parameter slots with inferred value types | 0 of 24,159 |
 
-The first version of [Readers](readers.rb) handled zero-argument singleton methods in a
+The first version of [Readers](returns/readers.rb) handled zero-argument singleton methods in a
 top-level module with a single literal or a read of a directly assigned
 literal constant. It records the file, source lines and assumptions beside
 each generated RBS fragment. The shop replay executes only the reviewed,
@@ -81,7 +106,7 @@ the declaration to Integer fails, and an extra argument fails in both
 Ruby and the checker. This is a method-level replay. The app has not been
 type checked with the generated fragments alone.
 
-[Readers.lean](Readers.lean) proves the return type under stability of the
+[Readers.lean](lean/Readers.lean) proves the return type under stability of the
 referenced binding in a small expression language. The Ruby AST translation,
 constant resolution, active definition and correspondence between model
 types and RBS are trusted. Both Lean and Ruby reproduce the counterexample
@@ -93,18 +118,18 @@ Install the root and shop bundles from their lockfiles. From the repository
 root, with the absolute cache path from the previous section, run
 
 ```sh
-bundle exec ruby verification/shop.rb "$cache" > "$cache/shop.json"
-bundle exec ruby verification/static.rb "$cache/shop.json"
-(cd test/fixture/shop && bundle exec ruby ../../../verification/runtime.rb "$cache/shop.json") > "$cache/runtime.json"
+bundle exec ruby verification/shop/shop.rb "$cache" > "$cache/shop.json"
+bundle exec ruby verification/shop/static.rb "$cache/shop.json"
+(cd test/fixture/shop && bundle exec ruby ../../../verification/shop/runtime.rb "$cache/shop.json") > "$cache/runtime.json"
 ```
 
 The locked versions (Prism 1.9.0, RBS 4.2.0, Bundler 4.0.18) reproduced the
-initial counts before extending inference. [Static callers](static.rb) uses Railscan's in-process
+initial counts before extending inference. [Static callers](shop/static.rb) uses Railscan's in-process
 Steep 2.1.0 project with collection loading disabled and only the generated
 Rack fragment. It accepts `Rack.release.upcase` and requires exact diagnostics
 for an extra argument, an integer operation on the result and a misspelling.
 
-[Runtime comparison](runtime.rb) boots Rails 8.1.4.1 with in-memory SQLite.
+[Runtime comparison](shop/runtime.rb) boots Rails 8.1.4.1 with in-memory SQLite.
 It checks the lock digest and activated gem versions. Source attribution
 uses installed paths. Reader matches also require the installed file digest
 to match the archived Ruby source.
@@ -126,12 +151,12 @@ singleton flag and name. Parameter names and kinds are compared separately.
 Sixteen differences add an anonymous keyword rest parameter at runtime,
 including middleware methods marked with `ruby2_keywords`. The other is
 `Rails::Engine#isolated?`, whose delegate takes only a block at runtime.
-[Forwarding probes](forwarding.rb) check the keyword flag in all sixteen
+[Forwarding probes](returns/forwarding.rb) check the keyword flag in all sixteen
 methods at entry, using a positional hash with the same contents as a
 control. A middleware with a required keyword also receives the value
 through the full stack. The delegate accepts no arguments and rejects one.
 
-[Forwarding.lean](Forwarding.lean) covers the ambiguity of a positional
+[Forwarding.lean](lean/Forwarding.lean) covers the ambiguity of a positional
 rest with an anonymous keyword rest, without trailing or named keyword
 parameters. Ruby can give identical parameter lists for a method tagged
 with `ruby2_keywords` and one declaring `**`. A keyword-only call can fill
@@ -143,7 +168,7 @@ The models assume ordinary argument binding and exclude the method body.
 
 ## Required associations
 
-[Association.lean](Association.lean) models a fresh lookup in one snapshot.
+[Association.lean](lean/Association.lean) models a fresh lookup in one snapshot.
 For a key matching the stored key, a result exists exactly when the key is
 present, its target exists and the target passes the scope. The theorem
 covers a single ordinary lookup. Caching, custom readers, concurrent changes
@@ -193,8 +218,8 @@ Install both bundles, populate the archive cache as above, and choose a
 new output directory. Run the shell script outside Bundler.
 
 ```sh
-bash verification/shop_check.sh "$cache" tmp/shop-readers
-bundle exec ruby verification/environment_test.rb
+bash verification/shop/shop_check.sh "$cache" tmp/shop-readers
+bundle exec ruby verification/dependencies/environment_test.rb
 ```
 
 The script writes source.json and runtime.json, then builds sig/readers.rbs
@@ -203,7 +228,7 @@ Evidence includes both input digests, the signature digest, counts for
 every gem, source lines, assumptions, widening decisions and exclusions.
 The inventory retains candidates without type evidence.
 
-[Assembly](environment.rb) follows actual namespace and superclass paths,
+[Assembly](dependencies/environment.rb) follows actual namespace and superclass paths,
 stopping at Ruby core declarations. It avoids autoloads and checks the
 constant still refers to the sampled module or class. The runtime audit
 compares dispatch on named classes and modules, including mixins. Private
@@ -225,7 +250,7 @@ known.
 On the shop, two fresh boots produced byte-identical RBS with 332 class
 and module declarations and 518 methods from 16 gems. Prism accounts
 for 303 methods. The file contains no untyped placeholders. RBS validation
-passed. [Steep callers](callers.rb) loads all declarations together with
+passed. [Steep callers](returns/callers.rb) loads all declarations together with
 collection loading disabled. Each reader has a caller returning its
 declared type, a call with one extra argument, and a caller claiming an
 array of strings. The last claim conflicts with every zero-argument reader.
@@ -238,12 +263,12 @@ Run the same shop check with a new output directory. The second command
 uses Lean 4.24.0. Neither command changes the app signatures.
 
 ```sh
-bash verification/shop_check.sh "$cache" tmp/shop-projections
-bash verification/projections.sh tmp/shop-projections
-bundle exec ruby verification/projection_test.rb
+bash verification/shop/shop_check.sh "$cache" tmp/shop-projections
+bash verification/shop/projections.sh tmp/shop-projections
+bundle exec ruby verification/returns/projection_test.rb
 ```
 
-[Inference](readers.rb) admits a single local read, including an explicit
+[Inference](returns/readers.rb) admits a single local read, including an explicit
 return, with distinct required positional parameters. It skips destructuring,
 optional arguments, keywords, rest arguments, blocks, assignments and
 calls. For example, the SQLite adapter can use a method from
@@ -269,7 +294,7 @@ class was guessed from its name or from a few concrete executions.
 | Positive Steep cases | 572 |
 | Negative Steep cases | 1,110 |
 
-[Replay](projection_replay.rb) reads the installed source again at the
+[Replay](returns/projection_replay.rb) reads the installed source again at the
 live method location and checks the formal parameter names. It binds
 the direct implementation to the class, an allocated instance, or an
 object for a module method. Each of nil, false, an integer, a string
@@ -278,10 +303,10 @@ keeps successful replays even when an override or private constant blocks
 the signature. For example, a direct call to FunctionalVisitor#terminal
 returns its second argument, but a descendant has an unresolved override.
 
-[Projection.lean](Projection.lean) proves the check equivalent to matching
+[Projection.lean](lean/Projection.lean) proves the check equivalent to matching
 arity, valid indices and preservation of every possible membership predicate.
 If two positions differ, distinct argument indices witness the error.
-[The certificate writer](projection_certificates.rb) parses the emitted
+[The certificate writer](returns/projection_certificates.rb) parses the emitted
 RBS again, extracts its arity and type variable position and pairs them
 with the independent replay data. Each theorem in Certificates.lean
 uses the zero-based index of its method in the emitted list of
@@ -304,7 +329,7 @@ declarations. The tests above check isolated uses of the recovered methods.
 ## Stored constructor arguments
 
 The same two scripts produce app/constructors.rbs, app/constructors.json
-and app/Stored.lean. [Constructors](constructors.rb) looks for a plain
+and app/Stored.lean. [Constructors](returns/constructors.rb) looks for a plain
 class with one literal attr_reader and direct assignments from positional
 parameters. It records the assignment, constructor and reader lines,
 source digest, selected position and assumptions. A direct later write,
@@ -320,13 +345,13 @@ constraints on Money and TypedId are intentional API choices. These generic
 declarations would conflict with the existing class arities and must stay
 separate from the app signatures.
 
-[Replay](constructor_replay.rb) checks live owners and source locations,
+[Replay](returns/constructor_replay.rb) checks live owners and source locations,
 the absence of an ordinary writer, and the observed subclass readers.
 All 15 explicit values preserved identity. A reflective write and a singleton
 override each broke the claim on every class. The scanner cannot exclude
 arbitrary metaprogramming or changes after boot.
 
-[Constructor.lean](Constructor.lean) proves preservation across any sequence
+[Constructor.lean](lean/Constructor.lean) proves preservation across any sequence
 of modeled writes to other fields while the reader stays unchanged.
 The three generated proofs compare the stored position with the type
 variable in each reparsed constructor declaration. The Ruby adapter checks
@@ -334,13 +359,13 @@ the private initializer, the reader and the default overload. Parsing,
 field identification and the translation to slots are trusted. Swapping
 both constructor signatures in a two-slot example failed the Lean check.
 
-[Constructor callers](constructor_callers.rb) tests all three interfaces
+[Constructor callers](returns/constructor_callers.rb) tests all three interfaces
 together with the gem signatures. Six positive cases and seven negative
 cases matched expectations, including a call through Rack, Mail and TypedId.
 
 ## Measuring the whole shop
 
-[Shop diagnostics](shop_diagnostics.rb) copies only the Ruby sources under
+[Shop diagnostics](shop/shop_diagnostics.rb) copies only the Ruby sources under
 app/ and test/ into an isolated project with collection loading disabled.
 It checks that Steep visits the expected list of 33 application files and
 three test files. The same files are measured ten times. diagnostics.json
@@ -372,7 +397,7 @@ lacks declarations for Rails macros such as belongs_to and attribute.
 
 ## Query paths and two ways to lose a non-nil value
 
-[Model replay](models.rb) boots the shop on in-memory SQLite and inventories
+[Model replay](models/models.rb) boots the shop on in-memory SQLite and inventories
 attributes and associations. It writes app/models.json with input digests,
 source locations, assumptions and counterexamples, plus app/models.rbs.
 The 20 signatures are fixture-specific templates for exercised calls.
@@ -382,23 +407,23 @@ a subset of query chains. In particular, rejecting an unknown status in a
 query enforces the declared vocabulary. Rails can still query a raw value
 outside that vocabulary. The typed id payload assumes ordinary database
 decoding. Direct construction with arbitrary values is outside this contract.
-[Callers](model_callers.rb) checks eight valid paths and ten negative cases.
+[Callers](models/model_callers.rb) checks eight valid paths and ten negative cases.
 
-[Enum](Enum.lean) proves that ordered inverse lookup returns nil exactly
+[Enum](lean/Enum.lean) proves that ordered inverse lookup returns nil exactly
 when no entry matches, and all labels round-trip exactly when distinct
 labels have distinct codes. The model starts after adapter decoding and
 uses string equality. SQLite accepts an unknown string in a NOT NULL
 column. Both reload and pluck then give nil. With two labels for the
 same code, assigning b and reloading gives a.
 
-[Pluck](Pluck.lean) characterizes the absence of nil in a projected SQL
+[Pluck](lean/Pluck.lean) characterizes the absence of nil in a projected SQL
 result and proves what happens when an unsaved target with a missing
 attribute is appended. In the shop, loading line_items and then calling
 build changes pluck(:sku) from ["sample"] to ["sample", nil].
 The SQL relation case assumes freshly decoded rows. Mutating a cached
 record or using a custom projection needs separate analysis.
 
-After generation, [the certificate checker](model_certificates.rb)
+After generation, [the certificate checker](models/model_certificates.rb)
 reparses the experimental RBS and the production fixture, checks their
 reader and pluck types, and emits app/Status.lean. The theorem covers
 every decoded string for this mapping, conditional on the Rails lookup
@@ -408,10 +433,10 @@ signatures never enter the isolated Steep projects.
 
 ## Model declaration commands
 
-[DSL tracing](dsl_trace.rb) observes the shop boot in a separate process.
+[DSL tracing](models/dsl_trace.rb) observes the shop boot in a separate process.
 It records calls directly from app/models to six selected macro names.
 It checks the resulting attribute type, alias, association kind or primary
-abstract class. [The generator](dsl.rb) checks the caller with Prism,
+abstract class. [The generator](models/dsl.rb) checks the caller with Prism,
 the loaded method's owner and parameters against the source inventory,
 and the implementation file against the checksummed gem archive.
 It writes dsl_trace.json, app/dsl.json and app/dsl.rbs.
@@ -425,14 +450,14 @@ The typed id factory rule is specific to the shop's storage pattern and
 assumes an unchanged class cache. Its type argument distinguishes
 Order::Id from Customer::Id. Other type objects use nominal identity.
 
-[Command checks](dsl_callers.rb) accept the 17 original calls and reject
+[Command checks](models/dsl_callers.rb) accept the 17 original calls and reject
 14 mutations. These check the recorded contract. Rails itself accepts
 some mutations. For example, using Order::Id.type for customer_id makes
 an integer read as an Order::Id and raises TypeError on reading an assigned
 Customer::Id. The tracing script replays this on a separate subclass.
 
-[Commands](Commands.lean) proves that a finite two-way membership check
-is equivalent to equality of accepted patterns. The [translator](dsl_certificates.rb)
+[Commands](lean/Commands.lean) proves that a finite two-way membership check
+is equivalent to equality of accepted patterns. The [translator](models/dsl_certificates.rb)
 encodes the trace and independently reparsed command overloads with a shared
 token table. CommandsShop.lean proves equality for the supported patterns
 and exhibits the swapped key as a combination admitted by independent
@@ -443,7 +468,7 @@ as the missing class method K.[] in the typed id implementation.
 
 ## Scope receivers and extension methods
 
-[Scope replay](scope_trace.rb) boots a fresh in-memory shop, creates orders
+[Scope replay](queries/scope_trace.rb) boots a fresh in-memory shop, creates orders
 in reverse timestamp order and checks both association results. The lambda
 runs on an Order relation. Coupon's block defines a method on an extension
 module. The method itself runs on a collection proxy. Customer and Coupon
@@ -451,9 +476,9 @@ both have orders, yet only the latter proxy answers paid_total. A pending
 order and an unrelated paid order test both filters. The saved-owner empty and nonempty
 sums return Money with 0 and 30 integer cents respectively.
 
-[Ordering rules](scope_rules.rb) accept a parameterless lambda with a
+[Ordering rules](queries/scope_rules.rb) accept a parameterless lambda with a
 single literal order call and check the column against its reflected target.
-[The shop adapter](scopes.rb) adds these two overloads and one guarded
+[The shop adapter](queries/scopes.rb) adds these two overloads and one guarded
 extension template to scoped.rbs. The scope measurement replaces app/dsl.rbs
 with this file. The project uses the existing Implements annotations for
 the definition module and the proxy self. No Ruby file is removed.
@@ -461,23 +486,23 @@ The extension result, readers and supported order expressions remain
 shop-specific. In particular the experiment does not type arbitrary SQL
 aggregates or other query methods on those proxies.
 
-[Call checks](scope_callers.rb) cover three original declarations, three
+[Call checks](queries/scope_callers.rb) cover three original declarations, three
 consumers, both falsy returns and eleven mutations. Returning nil or false
 uses the original relation. An integer, true and an object with order but
 no relation API fail at runtime. SQLite rejects an unknown ordering column.
 These failures are replayed in isolation. The accepted callback return type
 is deliberately limited to the observed capability and the two fallbacks.
 
-[Scopes](Scopes.lean) proves the fallback rule for five abstract result
+[Scopes](lean/Scopes.lean) proves the fallback rule for five abstract result
 kinds and explains why a target alone cannot classify association-specific
-extensions. [The bridge](scope_certificates.rb) independently parses the
+extensions. [The bridge](queries/scope_certificates.rb) independently parses the
 two RBS callback receivers and unions for ShopScopes.lean. The mapping to
 abstract kinds assumes a relation with the required capabilities. The proof
 does not establish SQL validity, model identity or Rails dispatch.
 
 ## The two zeros of an ungrouped sum
 
-[Aggregate replay](aggregate_trace.rb) found a counterexample to a
+[Aggregate replay](queries/aggregate_trace.rb) found a counterexample to a
 Money-only result for paid_total. Two owners with no orders yield different
 values. For a saved coupon, SQL NULL goes through the decoder as zero and
 produces Money.new(0). For Coupon.new, the association uses a relation
@@ -486,7 +511,7 @@ cents on this result raises NoMethodError. An empty IN list still goes
 through the decoder. Loading an association and building an unsaved
 item does not add the item to the SQL sum.
 
-[The rule](aggregates.rb) checks the pinned Active Record calculations
+[The rule](queries/aggregates.rb) checks the pinned Active Record calculations
 source against the gem archive and the loaded methods. It matches four
 conversion bodies structurally with Prism and checks the verified stored
 argument of the wrapper constructor. Money.new("17") keeps its string
@@ -499,13 +524,13 @@ For a synchronous ungrouped column sum without a block, the rule emits
 Money[Integer] | 0 for the shop extension and its sum. Grouping returns
 a hash and is outside this contract. The replay, method locations and
 assumptions are in aggregates.json and aggregate_rule.json. The converter
-signatures are in conversions.rbs. [Caller checks](aggregate_callers.rb)
+signatures are in conversions.rbs. [Caller checks](queries/aggregate_callers.rb)
 exercise five valid and five invalid return contracts, including a claim
 that paid_total always returns Money.
 
-[Aggregate](Aggregate.lean) proves coverage and the exact range of the
+[Aggregate](lean/Aggregate.lean) proves coverage and the exact range of the
 abstract result for arbitrary integer inputs or a missing SQL result,
-including the separate bypass path. [Certificates](aggregate_certificates.rb)
+including the separate bypass path. [Certificates](queries/aggregate_certificates.rb)
 reparse both RBS return unions and check them against this range. The
 integers of this model are unbounded. The proof assumes successful SQL,
 the reviewed Rails branch selection, and the Ruby conversion model. It
@@ -513,7 +538,7 @@ does not guarantee that each integer can be stored by a particular adapter.
 
 ## Table identity and payload types
 
-[Key replay](id_trace.rb) checks each active subclass of TypedId against
+[Key replay](models/id_trace.rb) checks each active subclass of TypedId against
 the constructor inventory. Its inherited square-bracket factory calls new
 without changing the argument. Both direct construction and casting an
 existing key of the right class preserve the payload. A key of another
@@ -521,32 +546,32 @@ table raises TypeError. A Customer::Id constructed with "017" keeps the
 string in memory. After an SQLite save and reload the payload is 17.
 The experiment leaves the fixture's code and signatures untouched.
 
-[Key signatures](id_signatures.rb) specialize the two class factories
+[Key signatures](models/id_signatures.rb) specialize the two class factories
 and converters. The final measurement uses key_models.rbs and key_scopes.rbs
 in place of app/models.rbs and scoped.rbs. Ordinary database key usages
 specialize the payload to Integer. A directly constructed Order::Id[T]
 preserves T, including a string or nil. The generic converter describes
 only primitive inputs. The per-key interface adds the matching wrapped
 input and specializes the result. Steep's choice of method in an
-intersection depends on ordering, so [the caller check](id_callers.rb)
+intersection depends on ordering, so [the caller check](models/id_callers.rb)
 exercises both the generic and specific paths. This is a limited domain
 for a reviewed converter source digest, not a rule for all key classes.
 It assumes no later subclasses or factory replacements.
 
-[Keys](Keys.lean) proves preservation and rejection for abstract tagged
+[Keys](lean/Keys.lean) proves preservation and rejection for abstract tagged
 keys and compares two parser models on three-digit ASCII strings starting
 with zero. The string cast uses decimal parsing. Deserialization calls
 Integer without an explicit base. The smallest successful disagreement
 in that domain is "010", yielding 10 and 8. Of 100 inputs per class, 8
 agree, 56 yield different values, and 36 raise ArgumentError on decode.
-[Replay comparison](id_replay.rb) matches all 200 results against Lean.
+[Replay comparison](models/id_replay.rb) matches all 200 results against Lean.
 These are direct conversion calls. The corpus does not establish that a
 database adapter feeds those strings to the decoder. The normal database
 round trip above uses integer storage.
 
 ## Shared model concerns
 
-[Concern replay](concern_trace.rb) distinguishes the module that defines
+[Concern replay](models/concern_trace.rb) distinguishes the module that defines
 the class methods, direct hosts where included executes, records where
 instance methods run, and relations where scopes run. Coupon and Customer
 directly include Labelled. GiftCoupon inherits it and runs newest_first on
@@ -554,7 +579,7 @@ its own relation. Order alone includes Order::Printable. The probe checks
 a nil note, two range endpoints and a note outside the printable interval.
 It also replays an email read that succeeds only on Customer.
 
-[Concern extraction](concerns.rb) checks the implementation of the three
+[Concern extraction](models/concerns.rb) checks the implementation of the three
 Active Support hooks against the archive inventory. It collects the bare
 reader calls in string interpolations. Every host must supply the reader.
 The resulting type includes each host's result and nil for these readers.
@@ -566,7 +591,7 @@ block of Labelled. Its endless method has no separate line for a self
 annotation. The module's self interface supplies that information.
 The original fixture and all source line numbers are preserved.
 
-[Callers](concern_callers.rb) check the concern bodies, six uses, four
+[Callers](models/concern_callers.rb) check the concern bodies, six uses, four
 invalid consumers and four mutations inside the concerns. An additional
 consumer exercises the localized model name. The replay installs an array
 translation through the standard I18n backend and records the Active Model
@@ -575,16 +600,16 @@ name returns the array, and interpolation still produces a String. The RBS uses 
 `label_prefix`, and Steep rejects a consumer that promises String for it.
 The experiment assumes the observed hosts, model attributes and standard
 model name dispatch.
-[Concern](Concern.lean) proves a coverage test for optional reader
+[Concern](lean/Concern.lean) proves a coverage test for optional reader
 definitions and the need to include each host's possible return tags.
-[The bridge](concern_certificates.rb) checks the shared id, note and
+[The bridge](models/concern_certificates.rb) checks the shared id, note and
 status signatures, the missing email reader on two hosts and the
 counterexample to a String-only translated result. It abstracts enum
 labels to strings and uses the observed attribute set.
 
 ## The test environment
 
-[Test replay](test_trace.rb) runs both original OrderTest cases through
+[Test replay](testing/test_trace.rb) runs both original OrderTest cases through
 Rails and Minitest autorun on an in-memory copy of the schema. The test
 process loads the schema before rails/test_help and disables automatic
 schema maintenance for this process. The after-run hook requires both
@@ -592,7 +617,7 @@ setups, two successful test bodies and three total assertions. The
 registered blocks execute on OrderTest instances. The test helper returns
 a Customer. Time.current is exercised with and without a default zone.
 
-[Contracts](test_contracts.rb) check the active methods against the gem
+[Contracts](testing/test_contracts.rb) check the active methods against the gem
 archives. Nine appear directly in the static inventory. Active Support
 defines test under an unless defined?(Spec) guard. The additional
 declaration requires a matching owner, parameter list, live source line,
@@ -603,7 +628,7 @@ interface combines its original listing extension with the exercised
 creation call. The last measurement uses test_scopes.rbs in place of
 key_scopes.rbs and adds testing.rbs.
 
-[Caller checks](test_callers.rb) reject nine mutations while retaining
+[Caller checks](testing/test_callers.rb) reject nine mutations while retaining
 the original tests and helper. Equality arguments are independent. In
 this Minitest version 1 equals 1.0 but expecting nil fails even for nil.
 An empty array passes assert_empty and accounts for two assertions.
@@ -613,8 +638,8 @@ domain includes block-based registrations and optional string messages.
 It does not cover method-name setup hooks, deferred messages or all
 ways a Ruby test can be registered.
 
-[Assertions](Assertions.lean) models normal returns and assertion failures
-for observed predicate inputs. [The certificate bridge](test_certificates.rb)
+[Assertions](lean/Assertions.lean) models normal returns and assertion failures
+for observed predicate inputs. [The certificate bridge](testing/test_certificates.rb)
 checks the generated true result types and the outcomes and assertion
 counts of seven live probes. The proof assumes Ruby's reported equality,
 nil and emptiness inputs. It makes no claim that well-typed assertions
@@ -622,14 +647,14 @@ will pass, or that arbitrary user predicates terminate.
 
 ## Branch-dependent gem declarations
 
-[Guarded extraction](guarded.rb) scans the same 2,630 library files in
+[Guarded extraction](returns/guarded.rb) scans the same 2,630 library files in
 all 66 archives during the ordinary inventory pass. It follows named
 classes and modules, singleton class bodies and nested if, unless and
 case branches. It records lexical guards and source locations without
 evaluating predicates. It skips dynamic module bodies, methods nested
 inside methods and definitions with arbitrary receivers.
 
-[Selection](guard_selection.rb) requires a single active public observation,
+[Selection](returns/guard_selection.rb) requires a single active public observation,
 one source definition of that name on the line, a matching file digest
 and matching parameters. It keeps the ordinary inventory separate. The
 guarded section of runtime.json records each decision and all gem totals.
@@ -661,8 +686,8 @@ also preserves its argument, but its owner is a private constant. The
 generator retains that rejection. Run the checks again on a changed
 Ruby version, feature set or boot configuration.
 
-[Guard](Guard.lean) proves the eligibility decision and uniqueness of
-the matched stamp. [The certificate generator](guard_certificates.rb)
+[Guard](lean/Guard.lean) proves the eligibility decision and uniqueness of
+the matched stamp. [The certificate generator](returns/guard_certificates.rb)
 checks each of the 305 decisions using tokens for digests and parameter
 lists. Ruby supplies the method keys, line uniqueness, grouped observations
 and ordinary inventory. Neither Lean nor the scanner predicts which
@@ -670,10 +695,10 @@ predicate a future application will take.
 
 ## Dynamic methods in the shop
 
-[A separate boot](dynamic_trace.rb) records calls to Active Support's
+[A separate boot](shop/dynamic_trace.rb) records calls to Active Support's
 delegation and callback generators. It matches a live method back to
 the reference observation by owner, visibility, source location, digest
-and parameters. [The audit](delegates.rb) checks file digests against
+and parameters. [The audit](returns/delegates.rb) checks file digests against
 the locked archives. See `dynamic_trace.json` for each wrapper, target
 or override, and `delegates.json` for the positional decisions.
 
@@ -691,10 +716,10 @@ without yielding. A trace describes the callback state at observation time.
 
 On Order, find, find_by and find_by! have overriding implementations.
 Of 253 remaining targets, 13 have keywords outside this experiment.
-For 213 open forwarders and 27 single-argument setters, [Lean](Delegates.lean)
+For 213 open forwarders and 27 single-argument setters, [Lean](lean/Delegates.lean)
 checks inclusion through both positional parameter lists. For 140 of
 these 240 pairs, the wrapper alone accepts more argument counts.
-[Certificates](delegate_certificates.rb) check the smallest rejected
+[Certificates](returns/delegate_certificates.rb) check the smallest rejected
 count for each such pair and compatibility for the rest.
 
 Seven replayed calls fail with the predicted arity error, including
@@ -706,11 +731,11 @@ body preconditions. No new RBS is emitted from this evidence alone.
 
 ## A guard inside the delegated body
 
-[QueryBodies](query_bodies.rb) matches the active source line and original
+[QueryBodies](queries/query_bodies.rb) matches the active source line and original
 method name against the archived QueryMethods file. It looks for a named
 rest parameter, a leading argument check, a final call on spawn and a
 unique bang definition ending in self. The check happens before blank
-elements are removed. The [shop replay](query_replay.rb) exercises
+elements are removed. The [shop replay](queries/query_replay.rb) exercises
 32 paths on Order and Customer#orders, including the left_joins alias.
 All reject zero arguments. Order.reorder(nil) succeeds.
 
@@ -721,9 +746,9 @@ returned relation. An absent association passed to joins can survive
 construction and fail on load. The other ten paths retain a reason for
 missing argument evidence. See `query_bodies.json` and `query_replay.json`.
 
-[QueryContracts](query_contracts.rb) emits 22 partial declarations in
+[QueryContracts](queries/query_contracts.rb) emits 22 partial declarations in
 `queries.rbs`. The shop adapter adds the proxy interface in
-`query_scopes.rbs`. The [consumer test](query_callers.rb) accepts all
+`query_scopes.rbs`. The [consumer test](queries/query_callers.rb) accepts all
 126 single-symbol cases and rejects 66 mutations. The 36-file diagnostic
 set is unchanged. These contracts describe a finite subset of valid
 calls. They omit other valid forms including multiple arguments, nil,
@@ -731,9 +756,9 @@ hashes and SQL expressions. They assume the same schema, dispatch,
 SQLite configuration and model associations. A relation result alone
 does not certify the selected attributes or the effect of grouping.
 
-[QueryBody](QueryBody.lean) models the guard before normalization,
+[QueryBody](lean/QueryBody.lean) models the guard before normalization,
 preservation of the model on a successful bang operation, and failure
-after the guard. [Certificates](query_certificates.rb) reparse each RBS
+after the guard. [Certificates](queries/query_certificates.rb) reparse each RBS
 argument union and check that every emitted symbol has a replay on the
 corresponding receiver. They assume Ruby supplies truthful observations.
 The body recognizer is syntactic. Lean does not verify arbitrary Ruby
@@ -741,12 +766,12 @@ control flow, clone semantics, SQL validity or future query success.
 
 ## Selected columns on a named scope
 
-[The SQL replay](selection_trace.rb) seeds placed and unplaced orders.
+[The SQL replay](queries/selection_trace.rb) seeds placed and unplaced orders.
 It records the anonymous owner of newest_first and checks that neither
 Order instances nor Order.all expose it. A checker-only module called
 Order::PlacedExtension gives the block an implementation target in the
 temporary copy. It introduces no constant in the running application.
-[The generator](selections.rb) matches the exact shop definition and
+[The generator](queries/selections.rb) matches the exact shop definition and
 checks the installed query and named scope files against the archives.
 
 Starting from Order.placed, a single status or total symbol passed to
@@ -759,16 +784,16 @@ unselected id returns nil while reading an omitted total or status raises
 ActiveModel::MissingAttributeError. Select with a block yields an array
 and is outside the generated signatures.
 
-[The caller checks](selection_callers.rb) agree with 48 reads after
+[The caller checks](queries/selection_callers.rb) agree with 48 reads after
 24 transitions, including 16 missing attributes. They also reject
 newest_first on an ordinary record and two more invalid chains. Checking
 the original scope body removes two errors and one warning across the
 same 36 files. The remaining 39 errors and 118 warnings include 62
 untyped calls. The selected stage adds no new diagnostics.
 
-[Selection](Selection.lean) proves that the finite state transition
+[Selection](lean/Selection.lean) proves that the finite state transition
 agrees with a list of selected columns for arbitrary sequences of the
-six modeled operations. [Certificates](selection_certificates.rb)
+six modeled operations. [Certificates](queries/selection_certificates.rb)
 compare all 24 generated RBS transitions and their reader sets with the
 model and SQL observations. The theorem assumes a fresh base relation,
 stable extension dispatch, ordinary join semantics and simple column
@@ -779,14 +804,14 @@ Reader result types use the shop enum and integer-backed Money decoder.
 
 ## Joined projections and later association reads
 
-[The join replay](join_trace.rb) creates orders with matched and missing
+[The join replay](queries/join_trace.rb) creates orders with matched and missing
 targets. It exercises two direct belongs_to associations, three join
 methods and five qualified pluck calls per combination. It compares
 fresh and loaded relations, checks both positions of the returned tuples
 and records the actual decoders. The output includes the emitted SQL,
 the join target source, the schema digest and the pluck implementation.
 
-[The generator](joins.rb) refines the Order class calls in `joined.rbs`.
+[The generator](queries/joins.rb) refines the Order class calls in `joined.rbs`.
 It keeps the existing union overload for callers without a single known
 association. For example, the following two queries have distinct types.
 
@@ -797,7 +822,7 @@ association. For example, the following two queries have distinct types.
 
 The target's own nullable email column stays optional even on an inner
 join. A base column gains no extra nullability on a left join. The
-[caller checks](join_callers.rb) accept 33 uses and reject 16 incorrect
+[caller checks](queries/join_callers.rb) accept 33 uses and reject 16 incorrect
 types. The scope of these overloads is the shop SQLite schema, the
 observed decoders, unmodified queries, qualified column strings, and
 ordinary synchronous SQL. Changes to joins, scopes, aliases, decoding
@@ -811,26 +836,26 @@ returns nil, and reloading the association clears the cached customer.
 Omitting the foreign key in a partial select can raise a missing
 attribute error before any lookup.
 
-[Joins](Joins.lean) proves the exact possibility of NULL when column
+[Joins](lean/Joins.lean) proves the exact possibility of NULL when column
 nullability and join matching are the only constraints. The cache model
 assumes an unchanged in-memory key and separates a match at query time
-from visibility at read time. [Certificates](join_certificates.rb)
+from visibility at read time. [Certificates](queries/join_certificates.rb)
 reparse each qualified return type and check the 42 positions against
 the model and 12 deletion traces against the cache rule. Ruby supplies
 the dispatch, schema flags, decoder identities and observations.
 
 ## Candidate model receivers in the shop
 
-[The consumer trace](consumer_trace.rb) records public methods on seven
-loaded models, including a model without a table. [The scanner](consumers.rb)
+[The consumer trace](queries/consumer_trace.rb) records public methods on seven
+loaded models, including a model without a table. [The scanner](queries/consumers.rb)
 collects direct calls on required arguments and a simple constructor
 store in Checkout, Restock and ReceiptPrinter. It stops attributing
 calls to a local after its first simple reassignment. The scanner is
 limited to these bodies. It does not analyze arbitrary control flow,
 dynamic delegation or callers outside the observed model set.
 
-[Receivers](Receivers.lean) proves exact filtering within that inventory
-and monotonicity under new requirements. [Certificates](receiver_certificates.rb)
+[Receivers](lean/Receivers.lean) proves exact filtering within that inventory
+and monotonicity under new requirements. [Certificates](returns/receiver_certificates.rb)
 check all six candidate lists. These are necessary name constraints for
 explicit methods. Neither uniqueness nor membership proves the semantic
 type of a Ruby argument. The signatures for the three services are
@@ -842,7 +867,7 @@ orders method on Coupon is insufficient for Checkout.place. Creating an
 order there fails validation for the missing customer. ReceiptPrinter.lines
 uses a separate interface requiring a Money total with an integer payload.
 
-The [consumer check](consumer_callers.rb) rejects six bad calls and
+The [consumer check](queries/consumer_callers.rb) rejects six bad calls and
 identifies a failure in the original ReceiptPrinter.latest. Deleting the
 customer after the inner join makes last_order a call on nil. A guarded
 copy using safe navigation passes and restores the next two checks.
@@ -856,7 +881,7 @@ Run from this repository with a trusted application checkout, a directory
 of pinned gem archives and a new output directory.
 
 ```sh
-bash verification/portable_check.sh /path/to/app /path/to/cache tmp/static
+bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
 ```
 
 The lock must have checksums and the cache must select one variant per
@@ -866,7 +891,7 @@ inventory counts candidates, not confirmed public runtime APIs. It does
 not add those candidates to the static checker. Keep reports local since
 they contain paths, method names, code locations and diagnostics.
 
-[The static adapter](portable.rb) reads Ruby files under app, test and
+[The static adapter](application/portable.rb) reads Ruby files under app, test and
 lib, a literal db/schema.rb and Gemfile.lock. It does not boot the app,
 load its Gemfile, read its RBS or Steepfile, or use the shop templates.
 It checks the identical Ruby file list at each stage. It records both raw
@@ -878,7 +903,7 @@ Pass an isolated archive-check output as a fourth argument to typecheck
 the same files with both generated environments.
 
 ```sh
-bash verification/portable_check.sh /path/to/app /path/to/cache tmp/combined tmp/archive-checked
+bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/combined tmp/archive-checked
 ```
 
 The linkage checks the application lock, archive identities and replay
@@ -913,7 +938,7 @@ that name. An already declared class can also receive signatures for
 singleton methods that directly return a known config reader or pass one
 positional argument unchanged to a known route helper.
 
-[Schema readers](portable_schema.rb) require a conventional top-level
+[Schema readers](models/portable_schema.rb) require a conventional top-level
 ApplicationRecord hierarchy, matching snake-case stems with a simple
 plural s, and visible keys for direct associations. They rely on ordinary
 Rails dispatch, no later redefinitions and standard column codecs.
@@ -922,17 +947,17 @@ Even a required column can be nil on an unsaved record. A collection
 interface only models the listed overloads. Missing calls can be coverage
 gaps. Conditional readers are not certified facts about a running app.
 
-[Test contracts](portable_tests.rb) inspect locked Minitest and Rails
+[Test contracts](testing/portable_tests.rb) inspect locked Minitest and Rails
 sources and direct subclasses. The top type on assertion inputs permits
 arbitrary observed values, without supplying a type for their own calls.
-The return true describes normal completion only. [AssertionPath](AssertionPath.lean)
+The return true describes normal completion only. [AssertionPath](lean/AssertionPath.lean)
 proves propagation through finite tail-call chains, assuming no early
-normal return. [Certificates](portable_certificates.rb) compare these
+normal return. [Certificates](application/portable_certificates.rb) compare these
 results with the emitted assertion types. Guard selection, test loading,
 method lookup and syntax extraction remain assumptions. The test adapter
 requires minitest, activesupport and actionpack.
 
-[Coverage probes](portable_probes.rb) introduce a deliberate error inside
+[Coverage probes](application/portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that
 Steep checked those calls. They do not establish the runtime truth of
@@ -952,11 +977,11 @@ Compare these stages separately from the booted shop benchmark.
 
 ### Finder returns and setup state
 
-[The flow adapter](portable_flow.rb) emits a separate `flow.rbs` containing
+[The flow adapter](application/portable_flow.rb) emits a separate `flow.rbs` containing
 the previous stages plus single-column find_by and find_by! overloads
 on classes and collection interfaces. String columns can retain their
 type through simple strip and case conversions under standard String
-dispatch. [Direct returns](portable_returns.rb) recognize association
+dispatch. [Direct returns](application/portable_returns.rb) recognize association
 lookups by a column of matching type and block filters with no explicit
 break or return. The result describes successful execution. It does not
 guarantee that a row is present or that a predicate can never fail.
@@ -970,11 +995,11 @@ writes do not establish a binding. The test-class declarations assume
 successful setup, no reads before it, and no indirect changes. Controller
 callback ordering is outside this rule.
 
-[Finder](Finder.lean) separates a nil result from a missing row that
-raises and proves that filtering cannot add an element. [The checker](finder_certificates.rb)
+[Finder](lean/Finder.lean) separates a nil result from a missing row that
+raises and proves that filtering cannot add an element. [The checker](queries/finder_certificates.rb)
 reparses both finder overload sets and confirms the owner, required
 keyword names and nilability decisions. Ruby supplies dispatch and column
-evidence. The controlled [Rails replay](finder_replay.rb) in shop_check
+evidence. The controlled [Rails replay](queries/finder_replay.rb) in shop_check
 checks a missing row and a matching row on both receivers, normalization,
 reload identity and collection filters. The portable run itself stays
 static and checks each setup binding and each model's finder distinction
@@ -982,14 +1007,14 @@ with positive and negative Steep probes.
 
 ### Transaction status and model commands
 
-[Update](Update.lean) models six paths for one save without an enclosing
+[Update](lean/Update.lean) models six paths for one save without an enclosing
 transaction. It proves the exact set of normal return values for these
 paths and identifies when a true status can coincide with a rollback.
 The model distinguishes a callback throwing :abort from a callback
 raising ActiveRecord::Rollback. It assumes the usual Active Record
 transaction wrapper and no application replacement of the write method.
 
-The [shop replay](update_replay.rb) receives 24 cases from Lean through
+The [shop replay](queries/update_replay.rb) receives 24 cases from Lean through
 projections.sh. On each path it checks the result or exception and
 reloads a stored marker to detect whether the save persisted. It also
 compares observed values with every generated overload in the shop
@@ -997,7 +1022,7 @@ record interface. A rollback during the update can return nil. Rolling
 back at before_commit can return true while leaving the old row in place.
 A rollback raised after the commit cannot undo the write.
 
-[The static adapter](portable_updates.rb) collects nonempty sets of
+[The static adapter](queries/portable_updates.rb) collects nonempty sets of
 keyword names used at update sites. It intersects each set with the
 model's supported columns and standard writer domains. It assumes
 ordinary Rails coercions and emits a subset of valid calls. A matching
@@ -1005,7 +1030,7 @@ set of names is not evidence that the original receiver was that model.
 The update and predicate reports use updates.rbs and predicates.rbs independently
 of any generated fixture signatures.
 
-[Association predicates](portable_predicates.rb) recognize a direct find
+[Association predicates](application/portable_predicates.rb) recognize a direct find
 with a safe column read, or an any? block comparing a foreign key with
 the argument's id. The declared belongs_to supplies a candidate input
 class. Other objects may also answer id. This rule cannot prove argument
@@ -1015,13 +1040,13 @@ and reject each update result used as a non-nil status.
 
 ### Controller entry conditions
 
-[The dispatch model](Action.lean) proves when every reachable action
+[The dispatch model](lean/Action.lean) proves when every reachable action
 entry has a record on a fresh controller. A skipped filter leaves the
 variable nil. A missing record in a bang lookup raises, and a performed
 response stops the chain. Neither outcome enters the action. Run
 projections.sh to compare all 48 combinations with Rails and SQLite.
 
-[The portable adapter](portable_actions.rb) recognizes one before_action
+[The portable adapter](web/portable_actions.rb) recognizes one before_action
 with literal only/except selectors and a private, single-assignment
 finder. It records source locations, action names and conditional types.
 The dispatched stage adds method-local ivar annotations to temporary
@@ -1036,7 +1061,7 @@ source markers in the locked archive are evidence, not a semantics proof.
 
 ### Values returned by broadcast commands
 
-[The portable effect experiment](portable_effects.rb) follows calls in
+[The portable effect experiment](application/portable_effects.rb) follows calls in
 tail position to a fixed point. It keeps explicit early nil returns and
 separately recognizes true tails with false exits. The commands stage
 uses effects.rbs in a **test environment only**. It requires a literal
@@ -1047,7 +1072,7 @@ test source. Missing or conflicting arguments leave the result in the
 report without emitting a method. Private helpers can propagate return
 information without becoming public declarations.
 
-[Broadcast.lean](Broadcast.lean) proves the condition for an array
+[Broadcast.lean](lean/Broadcast.lean) proves the condition for an array
 result in a chain of guards ending in a subscriber lookup. The replay
 in projections.sh uses synthetic guards and real inline, async and test
 servers. It waits for subscription acknowledgement before publishing.
@@ -1067,7 +1092,7 @@ calls. The probes require an offset past the end of a string to remain
 nullable and a floating-point clamp bound to retain its possible float
 result.
 
-[Scalar.lean](Scalar.lean) proves the zero-offset rule for all modeled
+[Scalar.lean](lean/Scalar.lean) proves the zero-offset rule for all modeled
 string lengths and shows how an intervening write can invalidate a
 guard on an attribute. The replay covers empty strings, multibyte
 characters, out-of-range and negative offsets, unbounded clamps and
@@ -1087,7 +1112,7 @@ qualified writes or reflective calls could refer to the same constant.
 The rule assumes the ordinary implementation of freeze and stable
 bindings outside those sources.
 
-[Constant.lean](Constant.lean) models a frozen array of strings and
+[Constant.lean](lean/Constant.lean) models a frozen array of strings and
 integers. It proves that appending to the frozen array or editing a
 string in place preserves the sequence of element classes. The CRuby
 replay also demonstrates how rebinding the constant changes those
@@ -1104,7 +1129,7 @@ and the literal constructor arguments that suggest an input type.
 It assumes normal Ruby dispatch and stable instance variables.
 Any helper body outside the recognized return patterns stays unresolved.
 
-[ObjectTuple.lean](ObjectTuple.lean) specifies the positional mapping
+[ObjectTuple.lean](lean/ObjectTuple.lean) specifies the positional mapping
 and the nil padding of short tuples. The generated checks compare
 each reader in the RBS with the element at its slot on each recorded
 exit. The CRuby replay covers short, matching, long and differently
@@ -1121,7 +1146,7 @@ whose conditions only read the collection sizes. It records the
 guard and selection locations and adds the tuple type to the checker
 copy. The target file retains its original contents.
 
-[Tally.lean](Tally.lean) proves that tallying a nonempty input supplies
+[Tally.lean](lean/Tally.lean) proves that tallying a nonempty input supplies
 a pair for selection and models the nil result after clearing the
 counts. The CRuby replay also covers ties and an Array subclass that
 overrides empty?. The inference relies on ordinary dispatch and stable
@@ -1139,7 +1164,7 @@ under a recognized nonempty guard. These annotations stay in the
 checker copy. The input domain still depends on the constructor
 hypothesis.
 
-[Numeric.lean](Numeric.lean) distinguishes absent values from finite and
+[Numeric.lean](lean/Numeric.lean) distinguishes absent values from finite and
 infinite floats. Its classification of token cases is an assumption
 checked by the CRuby replay. A long decimal can overflow to infinity,
 compact retains infinity, and rounding infinity to an Integer raises.
@@ -1154,7 +1179,7 @@ argument locations and checks normal returns for a restricted set of
 numeric expressions and conversions. The signature describes Float
 arguments and String results on normal return.
 
-[Format.lean](Format.lean) models rounding for a bounded replay domain
+[Format.lean](lean/Format.lean) models rounding for a bounded replay domain
 of exactly representable quarter increments. The CRuby replay checks
 ties in both directions, a literal alias, and rounding failures. It
 also reproduces a finite Float overflowing during scaling. The Lean
@@ -1175,7 +1200,7 @@ The shop runtime check reopens the installed source at the matched
 method location and replays the direct method with five classes of
 inputs, plus calls with too many and too few arguments. Steep checks
 each emitted method against calls with matching and mismatched arity
-and result use. [LiteralMethod.lean](LiteralMethod.lean) proves the
+and result use. [LiteralMethod.lean](lean/LiteralMethod.lean) proves the
 result is unchanged when the argument count stays fixed and checks
 whether a literal result fits the declared type. The certificate
 compares the live observations with the emitted RBS. Source
@@ -1191,7 +1216,7 @@ implementation. For classes with disabled allocators it uses core
 singleton values or existing instances. A missing replay receiver
 leaves the signature unresolved.
 
-[ReturningSelf.lean](ReturningSelf.lean) models a direct receiver
+[ReturningSelf.lean](lean/ReturningSelf.lean) models a direct receiver
 return and shows that returning a fixed object fails for a distinct
 receiver. The CRuby and Steep tests cover an inherited instance
 method, an inherited class method and chaining into methods on the
@@ -1311,7 +1336,7 @@ The shop replay varies the guard values and checks the result
 against the selected leaf. A replay that would need to modify live
 class state stays unresolved. The dispatch check accepts a narrower
 literal return from an override when the parameter shapes still
-match. [BranchReturn.lean](BranchReturn.lean) proves that every
+match. [BranchReturn.lean](lean/BranchReturn.lean) proves that every
 execution of the modeled tree returns one of its leaves. Generated
 certificates check that the RBS covers them all.
 
@@ -1330,7 +1355,7 @@ The shop replay checks the installed method, varies one argument at
 a time and checks identity for the projected values. It also checks
 array length and that repeated calls return distinct arrays. The
 Steep probes use the declared tuple and reject a wrong result type.
-[DependencyTuple.lean](DependencyTuple.lean) proves that the model
+[DependencyTuple.lean](lean/DependencyTuple.lean) proves that the model
 preserves the tuple when the recorded slots and literal classes
 match the generated RBS. A swapped slot supplies a counterexample.
 
@@ -1345,7 +1370,7 @@ keys and splats stay outside this rule.
 
 The Ruby replay checks the exact key set and the identity of values
 derived from arguments. The report records a separate replay and
-certificate for each emitted record. [DependencyRecord.lean](DependencyRecord.lean)
+certificate for each emitted record. [DependencyRecord.lean](lean/DependencyRecord.lean)
 checks that the declared keys and values agree with the replayed
 shape and rejects duplicate keys and renamed keys.
 
@@ -1359,7 +1384,7 @@ changing previously copied values. The inventory records the
 assignments and the returned name alongside their source locations.
 
 The replay checks positional identity or the literal return type
-against the installed method. [LocalReturn.lean](LocalReturn.lean)
+against the installed method. [LocalReturn.lean](lean/LocalReturn.lean)
 evaluates the recorded assignments in order and compares the final
 binding with the generated RBS. A test covers the case where a name
 is assigned twice and a first-write analysis would select the wrong
@@ -1379,7 +1404,7 @@ nested lookups stay outside the rule.
 The signature describes calls that use ordinary Array indexing.
 An Array subclass can override the lookup and change the result.
 The Ruby replay checks empty, short and long arrays, nil and false
-elements, and identity for present values. [IndexedReturn.lean](IndexedReturn.lean)
+elements, and identity for present values. [IndexedReturn.lean](lean/IndexedReturn.lean)
 checks how the source selects an argument and models the nil result
 on an empty array. The RBS certificate checks the array parameter
 and nullable result independently of the emitter.
@@ -1411,7 +1436,7 @@ For example, the parser version in an inventory can be exercised
 using these entry points when they exist in the verifier's bundle.
 
 ```sh
-bash verification/isolated_dependency_check.sh "$inventory" tmp/parser-grammars parser \
+bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/parser-grammars parser \
   parser/ruby{18,19,20,21,22,23,24,25,26,27,30,31,32,33,34}
 ```
 
@@ -1432,7 +1457,7 @@ still include at least one file in another entry list.
 ```
 
 ```sh
-bash verification/isolated_dependency_check.sh "$inventory" tmp/parser-dependencies --plan plan.json
+bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/parser-dependencies --plan plan.json
 ```
 
 The denominator includes all public source candidates in the selected
@@ -1489,7 +1514,7 @@ Pass an archive cache before the plan to prepare the selected
 dependency closure from the inventory.
 
 ```sh
-bash verification/isolated_dependency_check.sh "$inventory" tmp/archive-checked \
+bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/archive-checked \
   --archive "$cache" --plan plan.json
 ```
 
@@ -1671,7 +1696,7 @@ retaining false.
 
 The runtime replay checks the scalar table against Rails and
 confirms the wrapping of hashes and nested array values.
-[Parameters.lean](Parameters.lean) proves that a successful modeled
+[Parameters.lean](lean/Parameters.lean) proves that a successful modeled
 expect call returns a scalar other than nil. The certificate reads
 back the scalar alternatives and the expect signature. The rule
 assumes standard HTTP values and ordinary Rails dispatch, including
@@ -1688,7 +1713,7 @@ version. It observes required path keys and the optional format
 segment and exercises positional and named path arguments, `format`,
 `anchor`, missing arguments and a parameter with a nil `to_param`.
 
-[Routes.lean](Routes.lean) models the route names, required path keys
+[Routes.lean](lean/Routes.lean) models the route names, required path keys
 and allowed call shapes. The certificate compares the model with the
 Rails observations and checks the overloads parsed from the emitted
 RBS. Ordinary positional format arguments are modeled when the path
@@ -1703,7 +1728,7 @@ non-string query values and app-specific route changes remain outside
 the model. The controller types assume
 standard helper inclusion and dispatch.
 
-Run `bundle exec ruby ../../../verification/route_query_cases.rb` from
+Run `bundle exec ruby ../../../verification/web/route_query_cases.rb` from
 `test/fixture/shop` to replay the query, required path key and reserved
 option cases.
 
@@ -1720,7 +1745,7 @@ included on the integration test class.
 The selector result is nullable. A regular empty selection returns an
 empty Nokogiri node set. The special assertion that the document has no
 body returns nil when asked for a count of zero.
-[Integration.lean](Integration.lean) models those return paths and
+[Integration.lean](lean/Integration.lean) models those return paths and
 checks the alternatives from the emitted RBS.
 
 To reproduce the runtime observations in a fresh process, use the
@@ -1728,7 +1753,7 @@ lockfile, the archive cache for the current platform and the inventory
 from a portable run.
 
 ```sh
-bash verification/integration_check.sh "$app/Gemfile.lock" "$cache" \
+bash verification/testing/integration_check.sh "$app/Gemfile.lock" "$cache" \
   "$output/gems.json" "$output/integration-observations.json"
 ```
 
@@ -1756,7 +1781,7 @@ each jar in the chain. Reads from those jars use `top` until a
 serializer and the relevant writes are established. In Steep, a
 caller must refine those values before using them as strings.
 
-[Cookie.lean](Cookie.lean) models parsed header values and values after
+[Cookie.lean](lean/Cookie.lean) models parsed header values and values after
 a write. The certificate checks the generated declarations and the
 observed types. The replay exercises a signed false, a signed integer,
 an encrypted array and invalid cookies using the fixture configuration.
@@ -1773,7 +1798,7 @@ single-writer result.
 The formatter signature comes from the locked `securerandom` gem and the
 running Ruby's `Random::Formatter` source. The replay checks the active
 method and observes representative hexadecimal lengths.
-[CookieWriter.lean](CookieWriter.lean) proves that the hexadecimal model
+[CookieWriter.lean](lean/CookieWriter.lean) proves that the hexadecimal model
 produces two digits per byte and that the modeled issuer returns a
 string when the cached value is absent or a string. The same replay
 preserves a previously signed integer that the blank-value guard
@@ -1790,7 +1815,7 @@ response. An already-performed response raises on a second redirect.
 destination. Its default status check uses the 300 through 399 range.
 An explicit status can also match a response outside that range.
 
-[Redirect.lean](Redirect.lean) models status assignment and the default
+[Redirect.lean](lean/Redirect.lean) models status assignment and the default
 and explicit assertion checks. The replay exercises the redirect
 controller and integration assertions with a local in-memory endpoint.
 It also runs with a notification subscriber to check the instrumented
@@ -1798,7 +1823,7 @@ return path. The report records which Minitest source ran and whether it
 matches the locked assertion source. To replay with the full locked
 closure, prepare an activation file as in the archive replay section
 using the `actionpack`, `rack-test` and `minitest` roots, then run
-`ruby verification/redirect_replay.rb "$output/redirect_plan.json" "$state/activation.tsv"`.
+`ruby verification/web/redirect_replay.rb "$output/redirect_plan.json" "$state/activation.tsv"`.
 
 ## Controller response blocks
 
@@ -1816,7 +1841,7 @@ return-type assertion for the `respond_to` expression. The original
 application is read only. Variant blocks, implicit responses, unrecognized
 formats and arbitrary block bodies stay unresolved.
 
-[ControllerResponse.lean](ControllerResponse.lean) proves that a selected
+[ControllerResponse.lean](lean/ControllerResponse.lean) proves that a selected
 return kind comes from a registered arm. Its generated certificate checks
 that the wrapper's union includes every modeled arm. Runtime replay also
 covers an unsupported format, a registration without a block and the
@@ -1902,7 +1927,7 @@ letters and joins. Sampling requires a known nonempty source array.
 Ruby replay checks ordinary sampling and the empty-array cases, and
 Lean checks the inferred expression tree before the result enters the RBS.
 
-[ModelQuery.lean](ModelQuery.lean) models the nominal record type across
+[ModelQuery.lean](lean/ModelQuery.lean) models the nominal record type across
 filtering and the result shape for single and batch construction. The
 certificate checks the schema-derived fields and return types parsed
 back from the RBS. Custom SQL, arbitrary scope expressions and
@@ -1941,7 +1966,7 @@ storage types, repeated labels and custom decoders remain unresolved.
 The query interface also covers single-column `pluck` for recognized
 columns, `first!` on an ungrouped model relation and `includes` for a
 recognized association. Collection `pluck` allows nil for unsaved
-records in a loaded association. [Enum.lean](Enum.lean) proves that
+records in a loaded association. [Enum.lean](lean/Enum.lean) proves that
 every decoded result is a declared label or nil and that the first
 matching code determines the decoded label. The certificate checks the
 canonical label for each storage code and the emitted enum declaration.
@@ -1958,7 +1983,7 @@ by the codec. A tagged identifier from a different model is excluded.
 The replay uses in-memory SQLite and checks scalar casts, typed query
 results and both direct and query-time rejection of another model's ID.
 Association ID arrays retain nil because a loaded collection can hold
-an unsaved record. [TypedIdentifier.lean](TypedIdentifier.lean) models
+an unsaved record. [TypedIdentifier.lean](lean/TypedIdentifier.lean) models
 the tag check, serialization and nullable decoding. Its certificate
 checks the declared brand through the reader, query record and finder
 signatures. Arbitrary custom codecs and nonconventional association
@@ -1977,7 +2002,7 @@ decoding. It returns a money value even when there are no matches.
 An explicit `.none` relation bypasses that operation and returns the
 integer zero. These branches give the portable `sum` its
 `Money | 0` return type. Empty `minimum` and `maximum` return nil.
-[MoneyAggregate.lean](MoneyAggregate.lean) models both sum branches,
+[MoneyAggregate.lean](lean/MoneyAggregate.lean) models both sum branches,
 the nullable extremes, and addition on integer-cent amounts. Grouped
 aggregate results and block-form sums are outside this rule.
 
@@ -1993,7 +2018,7 @@ methods and the extension's methods. In ordinary relation dispatch,
 `where`, `where.not`, `order`, `limit` and `includes` keep the
 extension on the returned relation. The replay checks those steps and
 also checks an independent model query and array conversion.
-[AssociationExtension.lean](AssociationExtension.lean) models attachment
+[AssociationExtension.lean](lean/AssociationExtension.lean) models attachment
 and retention. The certificate verifies the specialized RBS results
 and checks that creation and projection retain their original types.
 
@@ -2012,7 +2037,7 @@ through ordinary query steps. A checker annotation connects the
 anonymous declaration block to a synthetic module so its body is
 still type checked.
 
-[NamedScope.lean](NamedScope.lean) models the selected relation, the
+[NamedScope.lean](lean/NamedScope.lean) models the selected relation, the
 fallback for a nil scope body and the addition of scope methods.
 The replay also compares filtered results with an independent
 relation. The RBS certificate checks the generated scope reader,

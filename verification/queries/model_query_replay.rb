@@ -1,0 +1,684 @@
+# frozen_string_literal: true
+
+require "digest"
+require "json"
+require_relative "../../test/fixture/shop/config/environment"
+
+module ModelQueryReplay
+  def self.string_builder
+    letters = ("a".."z").to_a
+    random = Random.new(17)
+    results = (1..12).map do
+      (1..3).map { (1..3).map { letters.sample(random:) }.join }.join("-")
+    end
+    empty = ("z".."a").to_a
+    evidence = { letters: letters.size == 26 && letters.all? { _1.instance_of?(String) },
+      sample: results.all? { _1.delete("-").chars.all? { |letter| letters.include?(letter) } },
+      joined: results.all? { _1.instance_of?(String) && _1.match?(/\A[a-z]{3}(?:-[a-z]{3}){2}\z/) },
+      empty_sample: empty.sample.nil?, empty_join: empty.join == "" }
+    raise "Unexpected string-building behavior" unless evidence.values.all?
+    evidence
+  end
+
+  def self.validation
+    sample = const_set(:ReplayValidation, Class.new(ActiveRecord::Base))
+    sample.table_name = "replay_validations"
+    sample.validates(:label, presence: true, length: { maximum: 4 })
+    sample.validates(:code, presence: true, uniqueness: true, format: { with: /\A[a-z]+\z/ })
+    sample.create!(label: "good", code: "used")
+    probes = { presence: [nil, "free", :label, :blank], length: ["large", "free", :label, :too_long],
+      format: ["good", "1", :code, :invalid], uniqueness: ["good", "used", :code, :taken] }
+    evidence = probes.transform_values do |label, code, field, reason|
+      record = sample.new(label:, code:)
+      !record.valid? && record.errors.of_kind?(field, reason)
+    end
+    evidence[:valid] = sample.new(label: "good", code: "free").valid?
+    raise "Unexpected built-in validation behavior" unless evidence.values.all?
+    evidence
+  end
+
+  def self.datetime
+    plain = const_set(:ReplayPlainDate, Class.new(ActiveRecord::Base))
+    zoned = const_set(:ReplayZonedDate, Class.new(ActiveRecord::Base))
+    plain.table_name = zoned.table_name = "replay_datetime_records"
+    plain.time_zone_aware_attributes = false
+    zoned.time_zone_aware_attributes = true
+    zoned.time_zone_aware_types = [:datetime]
+    stamp = Time.utc(2022, 7, 8, 9, 10, 11)
+    Time.use_zone("Tokyo") do
+      saved = plain.create!(observed_at: stamp, required_at: stamp)
+      absent = plain.create!(required_at: stamp)
+      without_zone = plain.find(saved.id).observed_at
+      with_zone = zoned.find(saved.id).observed_at
+      evidence = { plain: without_zone.instance_of?(Time), zoned: with_zone.instance_of?(ActiveSupport::TimeWithZone),
+        stored_nil: plain.find(absent.id).observed_at.nil? && zoned.find(absent.id).observed_at.nil?,
+        unset_required: plain.new.required_at.nil? && zoned.new.required_at.nil?,
+        same_epoch: without_zone.to_i == stamp.to_i && with_zone.to_i == stamp.to_i }
+      raise "Unexpected datetime values" unless evidence.values.all?
+      evidence
+    end
+  end
+
+  def self.iterates_records?(relation)
+    records = relation.records
+    yielded = []
+    result = relation.each { |record| yielded << record; :ignored }
+    enumerator = relation.each
+    result.equal?(records) && yielded == records && yielded.all? { _1.is_a?(relation.model) } &&
+      enumerator.is_a?(Enumerator) && enumerator.to_a == records && enumerator.each { :ignored }.equal?(records)
+  end
+
+  def self.iteration(relation, collection)
+    empty = relation.where(label: "missing")
+    rejected = begin
+      relation.each(:extra)
+      false
+    rescue ArgumentError
+      true
+    end
+    evidence = { relation: relation.records.any? && iterates_records?(relation),
+      collection: collection.records.any? && iterates_records?(collection),
+      empty: empty.records.empty? && iterates_records?(empty), extra_argument_rejected: rejected }
+    raise "Unexpected Active Record iteration" unless evidence.values.all?
+    evidence
+  end
+
+  def self.ordered_finders(records, collection)
+    model = records.first.class
+    ids = records.map(&:id).sort
+    asc = model.order(:id, :label).where(id: ids)
+    desc = model.order(id: :desc).where(id: ids)
+    before = model.where(id: ids)
+    ordered = before.order(:id)
+    missing = model.order(:id).where(id: [])
+    proxy = collection.order(:id).where(id: ids)
+    associated_ids = records.sort_by { [_1.label, _1.id] }.map(&:id)
+    active_record = Gem.loaded_specs.fetch("activerecord").full_gem_path
+    active = [[model.method(:order), "lib/active_record/querying.rb"],
+      [asc.method(:order), "lib/active_record/relation/query_methods.rb"],
+      [asc.method(:last), "lib/active_record/relation/finder_methods.rb"],
+      [collection.method(:last), "lib/active_record/associations/collection_proxy.rb"]]
+    raise "Unexpected ordered finder dispatch" unless active.all? do |method, path|
+      method.source_location&.first == File.join(active_record, path)
+    end
+    invalid_direction = begin
+      model.order(id: :down)
+      false
+    rescue ArgumentError
+      true
+    end
+    evidence = {
+      model_identity: [asc, desc, ordered, proxy].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == model },
+      fresh_relation: !before.equal?(ordered) && before.order_values.empty? && ordered.order_values.any?,
+      sorted_symbols: asc.last.id == ids.last && asc.last.instance_of?(model),
+      sorted_directions: desc.last.id == ids.first,
+      counted: asc.last(2).map(&:id) == ids.last(2) && desc.last(2).map(&:id) == ids.reverse.last(2),
+      loaded: asc.load.last.id == ids.last && asc.last(2).map(&:id) == ids.last(2),
+      limited: desc.limit(2).last.id == ids.reverse.first(2).last,
+      empty: missing.last.nil? && missing.last(2).empty?,
+      zero: desc.last(0).empty?,
+      nil_argument: desc.last(nil).id == ids.first,
+      collection: proxy.last(2).map(&:id) == associated_ids.last(2) && collection.last.instance_of?(model),
+      invalid_direction:
+    }
+    raise "Unexpected ordered finder behavior #{evidence}" unless evidence.values.all?
+    evidence
+  end
+
+  def self.primary_abstract_class
+    old = ActiveRecord.application_record_class
+    source = ActiveRecord::Base.method(:primary_abstract_class).source_location&.first
+    expected = File.join(Gem.loaded_specs.fetch("activerecord").full_gem_path, "lib/active_record/inheritance.rb")
+    raise "Unexpected primary abstract class implementation" unless source == expected
+    first = const_set(:PrimaryAbstractRecord, Class.new(ActiveRecord::Base))
+    other = const_set(:CompetingAbstractRecord, Class.new(ActiveRecord::Base))
+    ActiveRecord.application_record_class = nil
+    result = first.primary_abstract_class
+    evidence = { same_class: result.equal?(first), abstract: first.abstract_class?,
+      registered: ActiveRecord.application_record_class.equal?(first), repeat: first.primary_abstract_class.equal?(first) }
+    evidence[:conflict_preserved] = begin
+      other.primary_abstract_class
+      false
+    rescue ArgumentError
+      ActiveRecord.application_record_class.equal?(first) && !other.abstract_class?
+    end
+    raise "Unexpected primary abstract class result" unless evidence.values.all?
+    evidence
+  ensure
+    ActiveRecord.application_record_class = old
+  end
+
+  class DelegationTarget
+    def name = "forwarded"
+    def local = "target"
+    def render(value, prefix:) = "#{prefix}#{value}"
+
+    private
+
+    def secret = "private"
+  end
+
+  class StrictForwarder
+    def initialize(record)
+      @record = record
+    end
+
+    attr_reader :record
+    delegate_missing_to :record
+
+    def local = "owner"
+  end
+
+  class OptionalForwarder < StrictForwarder
+    delegate_missing_to :record, allow_nil: true
+  end
+
+  def self.missing_delegation
+    strict = StrictForwarder.new(DelegationTarget.new)
+    optional = OptionalForwarder.new(nil)
+    absent_raises = begin
+      StrictForwarder.new(nil).name
+      false
+    rescue ActiveSupport::DelegationError
+      true
+    end
+    private_raises = begin
+      strict.secret
+      false
+    rescue NoMethodError => error
+      error.name == :secret
+    end
+    actual = { public_reader: strict.respond_to?(:name) && strict.name == "forwarded",
+      keyword_forwarding: strict.render("end", prefix: "start") == "startend",
+      local_precedence: strict.local == "owner", absent_raises:, optional_returns_nil: optional.name.nil?,
+      private_raises: private_raises && !strict.respond_to?(:secret, true),
+      serialization_excluded: !strict.respond_to?(:marshal_dump) && !strict.respond_to?(:_dump) }
+    raise "Unexpected missing method delegation results" unless actual.values.all?
+    reserved = [ActiveRecord::Base, ApplicationRecord, NilClass].flat_map do |klass|
+      klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
+    end.map(&:to_s).uniq.sort
+    actual.merge(reserved:)
+  end
+
+  module Taggable
+    extend ActiveSupport::Concern
+
+    included do
+      scope :by_latest, -> { order(id: :desc) }
+    end
+
+    class_methods do
+      def prefix = model_name.human
+    end
+
+    def tag = "#{self.class.prefix} #{id}"
+  end
+
+  module ShelfListing
+    def heading = "Shelf parcels"
+  end
+
+  class Shelf < ActiveRecord::Base
+    include Taggable
+    self.table_name = "replay_shelves"
+    has_many :parcels, -> { order(:label, :id) }, class_name: "ModelQueryReplay::Parcel", dependent: :destroy, extend: ShelfListing
+    has_many :tags, through: :parcels
+    has_many :notes, as: :subject, class_name: "ModelQueryReplay::Note"
+    accepts_nested_attributes_for :parcels
+    has_many :priced_parcels, class_name: "ModelQueryReplay::Parcel", foreign_key: :shelf_id do
+      def packed_total = where(phase: "packed").sum(:amount)
+    end
+
+    def self.create_factory_sample
+      shelf = Shelf.create!
+      shelf.parcels.create!(keeper_id: 1, label: "factory")
+      shelf
+    end
+
+    def self.create_invalid_factory_sample
+      shelf = Shelf.create!
+      shelf.parcels.create!(keeper_id: 1, label: nil)
+      shelf
+    end
+  end
+
+  def self.factory
+    record = Shelf.create_factory_sample
+    child = record.parcels.first!
+    rejected = begin
+      Shelf.create_invalid_factory_sample
+      false
+    rescue ActiveRecord::NotNullViolation
+      true
+    end
+    evidence = { record_kept: record.instance_of?(Shelf), association_created: child.instance_of?(Parcel) && child.shelf_id == record.id,
+      failure_raises: rejected }
+    raise "Unexpected model factory behavior" unless evidence.values.all?
+    evidence
+  end
+
+  def self.nested_attributes(keeper)
+    parent = Shelf.new
+    parent.parcels_attributes = [{ keeper_id: keeper.id, label: "unsaved" }]
+    child = parent.parcels.first
+    built_only = child.instance_of?(Parcel) && child.new_record? && !Parcel.exists?(label: "unsaved")
+    parent.save!
+    saved_together = parent.persisted? && child.persisted? && child.shelf_id == parent.id
+    parent.parcels_attributes = [{ id: child.id.to_s, label: "updated" }]
+    update_staged = Parcel.find(child.id).label == "unsaved"
+    parent.save!
+    updated = child.reload.label == "updated"
+    other = Shelf.create!(parcels_attributes: [{ keeper_id: keeper.id, label: "other" }])
+    outside = other.parcels.first!
+    unrelated_raises = begin
+      parent.parcels_attributes = [{ id: outside.id, label: "wrong owner" }]
+      false
+    rescue ActiveRecord::RecordNotFound
+      outside.reload.label == "other"
+    end
+    result = { built_only:, saved_together:, update_staged:, updated:, constructor: outside.shelf_id == other.id,
+      unrelated_raises: }
+    raise "Unexpected nested attribute results" unless result.values.all?
+    result
+  end
+
+  class Keeper < ActiveRecord::Base
+    include Taggable
+    self.table_name = "replay_keepers"
+    has_one :latest_parcel, -> { order(seen_at: :desc) }, class_name: "ModelQueryReplay::Parcel"
+  end
+
+  def self.singular_association(shelf)
+    keeper = Keeper.create!
+    other = Keeper.create!
+    empty = keeper.latest_parcel
+    best = Parcel.create!(keeper:, shelf:, label: "best", seen_at: Time.utc(2025, 1, 2))
+    older = Parcel.create!(keeper:, shelf:, label: "older", seen_at: Time.utc(2025, 1, 1))
+    other_best = Parcel.create!(keeper: other, shelf:, label: "other", seen_at: Time.utc(2025, 1, 3))
+    result = {
+      absent: empty.nil?,
+      selected: keeper.reload.latest_parcel == best,
+      owner_filter: other.latest_parcel == other_best && keeper.latest_parcel.keeper_id == keeper.id,
+      singular: keeper.latest_parcel.instance_of?(Parcel),
+      not_last_inserted: keeper.latest_parcel.id < older.id
+    }
+    raise "Unexpected has_one reader results" unless result.values.all?
+    result
+  end
+
+  class SpecialShelf < Shelf
+  end
+
+  class SpecializedShelf < SpecialShelf
+  end
+
+  class ReserveShelf < Shelf
+  end
+
+  def self.inherited_scope(shelf)
+    child = SpecialShelf.create!
+    descendant = SpecializedShelf.create!
+    sibling = ReserveShelf.create!
+    scoped = SpecialShelf.by_latest
+    chained = scoped.where.not(id: descendant.id).order(:id).limit(1)
+    decoder_rejects_sibling = begin
+      SpecialShelf.instantiate(sibling.attributes)
+      false
+    rescue ActiveRecord::SubclassNotFound
+      true
+    end
+    evidence = {
+      filtered: scoped.ids.sort == [child.id, descendant.id].sort,
+      parent_excluded: !scoped.where(id: shelf.id).exists?,
+      sibling_excluded: !scoped.where(id: sibling.id).exists?,
+      descendant_loaded: scoped.where(id: descendant.id).first!.instance_of?(SpecializedShelf),
+      direct_loaded: scoped.where(id: child.id).first!.instance_of?(SpecialShelf),
+      decoder_rejects_sibling:,
+      chained: chained.model == SpecialShelf && chained.first! == child
+    }
+    raise "Unexpected inherited scope results" unless evidence.values.all?
+    evidence
+  end
+
+  def self.concern(shelf, keeper)
+    hosts = [Shelf, Keeper, SpecialShelf]
+    ordinary = I18n.backend
+    backend = I18n::Backend::Simple.new
+    backend.store_translations(:en, activerecord: { models: { "model_query_replay/shelf" => ["shelf", "rack"] } })
+    translated = I18n.with_locale(:en) do
+      I18n.backend = backend
+      [shelf.class.prefix, shelf.tag]
+    ensure
+      I18n.backend = ordinary
+    end
+    result = {
+      class_methods: hosts.all? { _1.method(:prefix).owner == Taggable::ClassMethods },
+      instance_methods: hosts.all? { _1.instance_method(:tag).owner == Taggable },
+      scopes: hosts.all? { _1.by_latest.model == _1 && _1.by_latest.ids == _1.ids.sort.reverse },
+      unrelated: Parcel.respond_to?(:by_latest) || Parcel.new.respond_to?(:tag),
+      translation: translated.first.class.name,
+      interpolation: translated.last.class.name
+    }
+    raise "Unexpected Concern replay" unless result == {
+      class_methods: true, instance_methods: true, scopes: true, unrelated: false, translation: "Array", interpolation: "String"
+    } && translated.last == "#{translated.first} #{shelf.id}" && keeper.tag.end_with?(" #{keeper.id}")
+    result.merge(reserved_scope_names: ActiveRecord::Base.methods.map(&:to_s).uniq.sort)
+  end
+
+  class Parcel < ActiveRecord::Base
+    self.table_name = "replay_parcels"
+    belongs_to :shelf, class_name: "ModelQueryReplay::Shelf"
+    belongs_to :keeper, class_name: "ModelQueryReplay::Keeper"
+    has_many :tags, class_name: "ModelQueryReplay::Tag", foreign_key: :parcel_id
+    enum :phase, { ready: "r", packed: "p" }, default: "ready"
+    enum :stage, %i[queued dispatched], default: :queued
+    enum :delivery, { first_stop: 20, final_stop: 20, recalled: -4 }
+    attribute :amount, Money::Type.new
+    alias_attribute :remarks, :description
+    scope :observed, -> { where.not(seen_at: nil) } do
+      def newest_first = order(seen_at: :desc)
+    end
+    scope :fallback, -> { nil }
+    before_create { raise ActiveRecord::Rollback if label == "rollback" }
+    before_destroy { throw :abort if label == "blocked" }
+  end
+
+  def self.attribute_alias(shelf, keeper)
+    fresh = Parcel.create!(shelf:, keeper:, label: "annotated", remarks: "initial")
+    read = [fresh.description, fresh.remarks] == ["initial", "initial"]
+    fresh.remarks = "changed"
+    fresh.save!
+    setter = fresh.reload.description == "changed" && fresh.remarks == "changed"
+    scope = Parcel.where(remarks: "changed")
+    sql_pluck = scope.pluck(:remarks) == ["changed"]
+    loaded_pluck = scope.load.pluck(:remarks) == ["changed"]
+    fresh.remarks = nil
+    fresh.save!
+    actual = { read:, setter: setter && fresh.reload.description.nil?,
+      query: Parcel.where(id: fresh.id, remarks: nil).exists?,
+      sql_pluck:, loaded_pluck:, nullable: fresh.remarks.nil? }
+    raise "Unexpected attribute alias results" unless actual.values.all?
+    reserved = [ActiveRecord::Base, ApplicationRecord].flat_map do |klass|
+      klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
+    end.map(&:to_s).uniq.sort
+    actual.merge(reserved:)
+  end
+
+  class Tag < ActiveRecord::Base
+    self.table_name = "replay_tags"
+    belongs_to :parcel, class_name: "ModelQueryReplay::Parcel"
+  end
+
+  class Note < ActiveRecord::Base
+    self.table_name = "replay_notes"
+    belongs_to :subject, polymorphic: true
+  end
+
+  class TypedOwner < ActiveRecord::Base
+    self.table_name = "replay_typed_owners"
+    Id = Class.new(TypedId)
+    attribute :id, Id.type
+    has_many :notes, as: :subject, class_name: "ModelQueryReplay::Note"
+  end
+
+  def self.polymorphic_association(shelf, keeper)
+    direct = Note.create!(subject: shelf)
+    unrelated = Note.create!(subject: keeper)
+    specialized = SpecialShelf.create!
+    sti = Note.create!(subject: specialized)
+    missing = Note.new(subject_type: keeper.class.polymorphic_name, subject_id: Keeper.maximum(:id) + 1)
+    typed = TypedOwner.create!
+    raw = Note.create!(subject_type: TypedOwner.polymorphic_name, subject_id: typed.id.value)
+    unknown_tag_raises = begin
+      Note.new(subject_type: "MissingPolymorphicModel", subject_id: 1).subject
+      false
+    rescue NameError => error
+      error.name == :MissingPolymorphicModel
+    end
+    actual = {
+      same_numeric_key: direct.subject_id == unrelated.subject_id,
+      inverse_separates_tags: shelf.notes.map(&:id) == [direct.id],
+      target_without_inverse: unrelated.reload.subject == keeper,
+      sti_stores_base_tag: sti.subject_type == Shelf.polymorphic_name && sti.reload.subject.instance_of?(SpecialShelf),
+      missing_target: Note.new.subject.nil? && missing.subject.nil?,
+      unknown_tag_raises:,
+      typed_key_forward: raw.reload.subject == typed,
+      typed_key_inverse_misses: typed.notes.empty?,
+      typed_key_assignment_missing: Note.new(subject: typed).subject_id.nil?
+    }
+    raise "Unexpected polymorphic association results" unless actual.values.all?
+    actual
+  end
+
+  def self.through_association(shelf, keeper)
+    selected = shelf.parcels.create!(keeper:, label: "selected")
+    direct = selected.tags.create!(description: "chosen")
+    other_parcel = Shelf.create!.parcels.create!(keeper:, label: "other")
+    other_parcel.tags.create!(description: "chosen")
+    empty = Shelf.create!.tags.empty?
+    result = shelf.tags.where(description: "chosen").where.not(id: 0).limit(1)
+    before = Tag.count
+    write_blocked = begin
+      shelf.tags.create!(description: "unsupported", parcel: selected)
+      false
+    rescue ActiveRecord::HasManyThroughCantAssociateThroughHasOneOrManyReflection
+      Tag.count == before
+    end
+    actual = { empty:, direct: shelf.tags.first! == direct, filtered: result.first! == direct && result.model == Tag,
+      owner_filter: shelf.tags.pluck(:id) == [direct.id], write_blocked: }
+    raise "Unexpected has_many through results" unless actual.values.all?
+    actual
+  end
+
+  def self.association_block(shelf, nested)
+    nested.update!(amount: Money.new(19))
+    proxy = shelf.priced_parcels
+    evidence = {
+      owner: proxy.method(:packed_total).owner == Shelf::PricedParcelsAssociationExtension,
+      proxy: proxy.packed_total,
+      filtered: proxy.where(id: nested.id).packed_total,
+      empty: Shelf.create!.priced_parcels.packed_total,
+      none: proxy.none.packed_total,
+      independent: Parcel.where(id: nested.id).respond_to?(:packed_total)
+    }
+    raise "Unexpected association block results" unless evidence == {
+      owner: true, proxy: Money.new(19), filtered: Money.new(19), empty: Money.new(0), none: 0, independent: false
+    }
+    evidence.transform_values { _1.is_a?(Money) ? ["Money", _1.cents] : _1 }
+  end
+
+  def self.integer_enums(nested, single, shelf)
+    raise "Unexpected integer enum default" unless nested.stage == "queued"
+    nested.update!(stage: :dispatched)
+    encoded = nested.read_attribute_before_type_cast("stage")
+    raise "Unexpected integer enum query" unless encoded == 1 && nested.reload.stage == "dispatched" &&
+      Parcel.where(id: nested.id, stage: [0, :dispatched]).pluck(:stage) == ["dispatched"]
+
+    Parcel.where(id: single.id).update_all(stage: 99)
+    unknown = Parcel.where(id: single.id, stage: 99).pluck(:stage)
+    raise "Unexpected legacy integer decode" unless unknown == [nil] && single.reload.stage.nil?
+
+    nested.delivery = :final_stop
+    assigned = nested.delivery
+    nested.save!
+    stored = nested.read_attribute_before_type_cast("delivery")
+    reloaded = nested.reload.delivery
+    selected = Parcel.where(id: nested.id, delivery: :final_stop).pluck(:delivery)
+    raise "Unexpected shared code result" unless assigned == "final_stop" && stored == 20 &&
+      reloaded == "first_stop" && selected == ["first_stop"]
+
+    loaded = shelf.parcels.reload
+    member = loaded.to_a.find { _1.id == nested.id }
+    member.delivery = :final_stop
+    raise "Loaded enum pluck did not retain the assigned label" unless loaded.pluck(:delivery).include?("final_stop")
+    nested.update!(delivery: :recalled)
+    negative = nested.read_attribute_before_type_cast("delivery")
+    raise "Unexpected negative integer code" unless negative == -4 && nested.reload.delivery == "recalled"
+    { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative: }
+  end
+
+  def self.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:, delegation_sources:,
+    alias_sources:, nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:)
+    ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
+    ActiveRecord::Schema.verbose = false
+    ActiveRecord::Schema.define do
+      if validation_sources
+        create_table :replay_validations do |table|
+          table.string :label
+          table.string :code
+        end
+      end
+      if datetime_sources
+        create_table :replay_datetime_records do |table|
+          table.datetime :observed_at
+          table.datetime :required_at, null: false
+        end
+      end
+      create_table :replay_shelves do |table|
+        table.string :type
+      end
+      create_table :replay_keepers
+      create_table :replay_parcels do |table|
+        table.integer :shelf_id, null: false
+        table.integer :keeper_id, null: false
+        table.string :label, null: false
+        table.text :description
+        table.string :phase, null: false, default: "r"
+        table.integer :stage, null: false, default: 0
+        table.integer :delivery
+        table.integer :amount
+        table.datetime :seen_at
+      end
+      create_table :replay_tags do |table|
+        table.integer :parcel_id, null: false
+        table.string :description
+      end
+      create_table :replay_notes do |table|
+        table.string :subject_type, null: false
+        table.integer :subject_id, null: false
+      end
+      create_table :replay_typed_owners
+    end
+    shelf = Shelf.create!
+    keeper = Keeper.create!
+    concern = concern(shelf, keeper) if concern_sources
+    inherited_scope = inherited_scope(shelf) if concern_sources && sti_sources
+    single = Parcel.create!(shelf:, keeper:, label: "base")
+    batch = Parcel.create!([{ shelf:, keeper:, label: "first" }, { shelf:, keeper:, label: "second" }])
+    zoned = Time.find_zone!("UTC").at(0)
+    nested = shelf.parcels.create!(keeper:, label: "nested", seen_at: zoned)
+    raise "Zoned timestamp did not round-trip" unless nested.reload.seen_at.to_i.zero?
+    nested_batch = shelf.parcels.create!([{ keeper:, label: "blocked" }, { keeper:, label: "ordinary" }])
+    raise "Wrong construction result" unless [single, nested, *batch, *nested_batch].all? { _1.instance_of?(Parcel) && _1.persisted? } &&
+      batch.size == 2 && nested_batch.size == 2 && nested.shelf == shelf
+    observed = Parcel.observed
+    filtered = observed.where(keeper:).newest_first
+    scope = {
+      scoped: observed.model == Parcel && observed.count == 1,
+      filtered: filtered.model == Parcel && filtered.count == 1 && filtered.first! == nested,
+      method_owner_anonymous: observed.method(:newest_first).owner.name.nil?,
+      independent: Parcel.where(keeper:).respond_to?(:newest_first),
+      fallback: Parcel.fallback.count == Parcel.count
+    }
+    raise "Unexpected named scope results" unless scope == {
+      scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true
+    }
+    scoped = shelf.parcels.where(keeper:, label: "nested")
+    negated = shelf.parcels.where.not(label: "missing")
+    followup = negated.order(label: :desc).limit(1).includes(:keeper)
+    extension = {
+      chained: followup.heading,
+      proxy: shelf.parcels.heading, filtered: scoped.heading, negated: negated.heading,
+      independent: Parcel.where(label: "nested").respond_to?(:heading), array: shelf.parcels.to_a.respond_to?(:heading)
+    }
+    raise "Unexpected association extension" unless extension == {
+      chained: "Shelf parcels", proxy: "Shelf parcels", filtered: "Shelf parcels", negated: "Shelf parcels", independent: false, array: false
+    }
+    base_query = Parcel.where(shelf_id: shelf.id, keeper_id: keeper.id)
+    iteration = iteration(base_query, shelf.parcels) if iteration_sources
+    ordered = ordered_finders([single, nested, *batch], shelf.parcels) if ordered_sources
+    unfiltered = shelf.parcels.where({})
+    raise "Wrong relation result" unless [scoped, base_query, unfiltered].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == Parcel }
+    raise "Unexpected empty-argument where" unless shelf.parcels.where.is_a?(ActiveRecord::QueryMethods::WhereChain)
+    complement = shelf.parcels.where.not(label: ["missing", "rollback"]).order(label: :desc).limit(1)
+    raise "Unexpected negated query result" unless complement.model == Parcel && complement.exists? &&
+      complement.to_a.size == 1 && !shelf.parcels.where.not(label: "nested").where(label: "nested").exists?
+    raise "Wrong predicate result" unless scoped.exists? == true && base_query.where(label: "missing").exists? == false
+
+    ready = nested.reload.phase
+    nested.update!(phase: :packed)
+    encoded = nested.read_attribute_before_type_cast("phase")
+    selected = shelf.parcels.where(phase: ["packed", :ready]).includes(:keeper)
+    raise "Unexpected pluck or included model" unless selected.model == Parcel && selected.where(label: "nested").first! == nested &&
+      selected.where(label: "nested").pluck(:phase) == ["packed"] && selected.where(label: "missing").pluck(:phase) == []
+    raise "Unexpected enum round trip" unless ready == "ready" && encoded == "p" && nested.reload.phase == "packed"
+    block_extension = association_block(shelf, nested)
+    Parcel.where(id: single.id).update_all(phase: "legacy")
+    legacy = Parcel.where(phase: :legacy).pluck(:phase)
+    raise "Unexpected legacy decode" unless legacy == [nil] && single.reload.phase.nil?
+    integer = integer_enums(nested, single, shelf)
+    collection = shelf.parcels.load
+    collection.build
+    missing_label = collection.pluck(:label).include?(nil)
+    raise "Unsaved collection value did not appear in pluck" unless missing_label
+
+    destroyed = scoped.destroy_all
+    retained = base_query.where(label: "blocked").destroy_all
+    raise "Unexpected destruction results" unless destroyed == [nested] && destroyed.first.destroyed? &&
+      retained == [nested_batch.first] && !retained.first.destroyed? && Parcel.exists?(retained.first.id)
+    rollback = shelf.parcels.create!(keeper:, label: "rollback")
+    raise "Expected unpersisted record after rollback" unless rollback.instance_of?(Parcel) && !rollback.persisted? &&
+      !Parcel.where(label: "rollback").exists?
+    singular = singular_association(shelf) if singular_sources
+    through = through_association(shelf, keeper) if through_sources
+    polymorphic = polymorphic_association(shelf, keeper) if polymorphic_sources
+    delegation = missing_delegation if delegation_sources
+    attribute_alias = attribute_alias(shelf, keeper) if alias_sources
+    nested_observation = nested_attributes(keeper) if nested_sources
+    reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
+      klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
+    end.map(&:to_s).uniq.sort
+    { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
+      association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
+      exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
+      inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
+      reserved_relation_methods:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      datetime_observation: (datetime if datetime_sources),
+      validation_observation: (validation if validation_sources), factory_observation: factory,
+      string_builder_observation: string_builder,
+      destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
+      rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,
+      enum: { ready:, encoded:, legacy:, missing_label:, integer: } }
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  plan = JSON.parse(File.read(ARGV.fetch(0)))
+  if plan["unresolved"]
+    puts JSON.pretty_generate(plan)
+  else
+    matched = plan.fetch("sources").all? do |path, row|
+      gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }
+      gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == row.fetch("sha256")
+    end
+    concern_sources = plan.fetch("sources").key?("lib/active_support/concern.rb")
+    sti_sources = %w[lib/active_record/inheritance.rb lib/active_record/core.rb].all? { plan.fetch("sources").key?(_1) }
+    singular_sources = plan.fetch("sources").key?("lib/active_record/associations/singular_association.rb")
+    through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
+    polymorphic_sources = plan.fetch("sources").key?("lib/active_record/associations/belongs_to_polymorphic_association.rb")
+    delegation_sources = plan.fetch("sources").key?("lib/active_support/delegation.rb")
+    alias_sources = plan.fetch("sources").key?("lib/active_record/attribute_methods.rb")
+    nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
+    result = if matched
+               ModelQueryReplay.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
+                 delegation_sources:, alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
+                 ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
+                 validation_sources: plan["validation"]).merge(plan).tap do |observed|
+                   observed[:primary_abstract_observation] = ModelQueryReplay.primary_abstract_class if plan["primary_abstract_class"]
+                 end
+             else
+               { unresolved: "Active Record query replay source mismatch" }
+             end
+    puts JSON.pretty_generate(result)
+  end
+end

@@ -8,12 +8,12 @@ output=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
 
 printf 'Writing Lean verification output to %s\n' "$output"
-bundle exec ruby verification/inventory.rb test/fixture/shop/Gemfile.lock "$cache" > "$output/inventory.json"
+bundle exec ruby verification/dependencies/inventory.rb test/fixture/shop/Gemfile.lock "$cache" > "$output/inventory.json"
 cat > "$output/plan.json" <<'JSON'
 {"rack":["rack","rack/null_logger","rack/events"],"rake":["rake"]}
 JSON
 
-if ! bash verification/isolated_dependency_check.sh "$output/inventory.json" "$output/dependencies" \
+if ! bash verification/dependencies/isolated_dependency_check.sh "$output/inventory.json" "$output/dependencies" \
   --archive "$cache" --plan "$output/plan.json" > "$output/dependencies.log" 2>&1; then
   tail -n 25 "$output/dependencies.log" >&2
   exit 1
@@ -24,7 +24,7 @@ bundle exec ruby -rjson -e '
   puts "Verified #{count} dependency method declarations"
 ' "$output/dependencies/coverage.json"
 
-if ! bash verification/portable_check.sh test/fixture/shop "$cache" "$output/portable" \
+if ! bash verification/application/portable_check.sh test/fixture/shop "$cache" "$output/portable" \
   "$output/dependencies" > "$output/portable.log" 2>&1; then
   tail -n 25 "$output/portable.log" >&2
   exit 1

@@ -1,56 +1,63 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# A new experiment goes into the directory of the behavior it describes;
+# README.md lists the directories and the placement rule.
+flat=$(find . -maxdepth 1 -type f \( -name '*.rb' -o -name '*.lean' \) | sort)
+if [[ -n $flat ]]; then
+  printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
+  exit 1
+fi
 build=$(mktemp -d)
 trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
-lean Association.lean
-lean -o "$build/LiteralMethod.olean" LiteralMethod.lean
-LEAN_PATH="$build" lean BranchReturn.lean
-LEAN_PATH="$build" lean -o "$build/DependencyTuple.olean" DependencyTuple.lean
-LEAN_PATH="$build" lean DependencyRecord.lean
-LEAN_PATH="$build" lean -o "$build/LocalReturn.olean" LocalReturn.lean
-LEAN_PATH="$build" lean IndexedReturn.lean
-lean ReturningSelf.lean
-lean Enum.lean
-lean Commands.lean
-lean Scopes.lean
-lean Aggregate.lean
-lean Keys.lean
-lean Concern.lean
-lean Assertions.lean
-lean AssertionPath.lean
-lean Finder.lean
-lean Update.lean
-lean Action.lean
-lean Parameters.lean
-lean Routes.lean
-lean Integration.lean
-lean Cookie.lean
-lean CookieWriter.lean
-lean Redirect.lean
-lean ControllerResponse.lean
-lean ModelQuery.lean
-lean TypedIdentifier.lean
-lean MoneyAggregate.lean
-lean -o "$build/AssociationExtension.olean" AssociationExtension.lean
-LEAN_PATH="$build" lean NamedScope.lean
-lean Broadcast.lean
-lean Scalar.lean
-lean --run Constant.lean | bundle exec ruby constant_replay.rb
-lean --run ObjectTuple.lean | bundle exec ruby object_tuple_replay.rb
-lean --run Numeric.lean | bundle exec ruby numeric_replay.rb
-lean --run Format.lean | bundle exec ruby format_replay.rb
-lean --run Tally.lean | bundle exec ruby tally_replay.rb
-lean Guard.lean
-lean QueryBody.lean
-lean Selection.lean
-lean Joins.lean
-lean Receivers.lean
-lean Pluck.lean
-lean Forwarding.lean
-lean -o "$build/Projection.olean" Projection.lean
-LEAN_PATH="$build" lean Constructor.lean
-lean Readers.lean
-lean -o "$build/Positionals.olean" Positionals.lean
-LEAN_PATH="$build" lean Delegates.lean
-LEAN_PATH="$build" lean --run Replay.lean | ruby replay.rb
+lean lean/Association.lean
+lean -o "$build/LiteralMethod.olean" lean/LiteralMethod.lean
+LEAN_PATH="$build" lean lean/BranchReturn.lean
+LEAN_PATH="$build" lean -o "$build/DependencyTuple.olean" lean/DependencyTuple.lean
+LEAN_PATH="$build" lean lean/DependencyRecord.lean
+LEAN_PATH="$build" lean -o "$build/LocalReturn.olean" lean/LocalReturn.lean
+LEAN_PATH="$build" lean lean/IndexedReturn.lean
+lean lean/ReturningSelf.lean
+lean lean/Enum.lean
+lean lean/Commands.lean
+lean lean/Scopes.lean
+lean lean/Aggregate.lean
+lean lean/Keys.lean
+lean lean/Concern.lean
+lean lean/Assertions.lean
+lean lean/AssertionPath.lean
+lean lean/Finder.lean
+lean lean/Update.lean
+lean lean/Action.lean
+lean lean/Parameters.lean
+lean lean/Routes.lean
+lean lean/Integration.lean
+lean lean/Cookie.lean
+lean lean/CookieWriter.lean
+lean lean/Redirect.lean
+lean lean/ControllerResponse.lean
+lean lean/ModelQuery.lean
+lean lean/TypedIdentifier.lean
+lean lean/MoneyAggregate.lean
+lean -o "$build/AssociationExtension.olean" lean/AssociationExtension.lean
+LEAN_PATH="$build" lean lean/NamedScope.lean
+lean lean/Broadcast.lean
+lean lean/Scalar.lean
+lean --run lean/Constant.lean | bundle exec ruby values/constant_replay.rb
+lean --run lean/ObjectTuple.lean | bundle exec ruby values/object_tuple_replay.rb
+lean --run lean/Numeric.lean | bundle exec ruby values/numeric_replay.rb
+lean --run lean/Format.lean | bundle exec ruby values/format_replay.rb
+lean --run lean/Tally.lean | bundle exec ruby values/tally_replay.rb
+lean lean/Guard.lean
+lean lean/QueryBody.lean
+lean lean/Selection.lean
+lean lean/Joins.lean
+lean lean/Receivers.lean
+lean lean/Pluck.lean
+lean lean/Forwarding.lean
+lean -o "$build/Projection.olean" lean/Projection.lean
+LEAN_PATH="$build" lean lean/Constructor.lean
+lean lean/Readers.lean
+lean -o "$build/Positionals.olean" lean/Positionals.lean
+LEAN_PATH="$build" lean lean/Delegates.lean
+LEAN_PATH="$build" lean --run lean/Replay.lean | ruby signatures/replay.rb

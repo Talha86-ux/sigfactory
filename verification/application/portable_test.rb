@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+# Exercise the static adapter on invented names without loading Rails.
+require "minitest/autorun"
+require_relative "../models/portable_schema"
+require_relative "../testing/portable_tests"
+require_relative "portable_probes"
+require_relative "portable_certificates"
+
+class PortableTest < Minitest::Test
+  SCHEMA = <<~RUBY
+    ActiveRecord::Schema[8.1].define do
+      create_table "books" do |t|
+        t.string "title", null: false
+        t.integer "shelf_id"
+        t.datetime "published_at"
+        t.string "labels", array: true
+      end
+      create_table "shelves" do |t|
+        t.string "name"
+      end
+    end
+  RUBY
+
+  def scan(body, schema = SCHEMA)
+    PortableSchema.scan({ "app/model.rb" => <<~RUBY }, schema)
+      class ApplicationRecord < ActiveRecord::Base
+      end
+      class Book < ApplicationRecord
+        #{body}
+      end
+      class Shelf < ApplicationRecord
+        has_many :books
+      end
+    RUBY
+  end
+
+  def test_irregular_names_are_unresolved
+    report = scan("belongs_to :shelf")
+    assert_equal ["shelves"], report[:unmatched_tables]
+    assert_equal 0, report.dig(:summary, :associations)
+    text = PortableSchema.render(report)
+    assert_includes text, "def title: () -> ::String?"
+    refute_includes text, "def published_at:"
+    refute_includes text, "def labels:"
+  end
+
+  def test_associations_need_both_models_and_keys
+    schema = SCHEMA.sub("shelves", "shelfs")
+    assert_equal 2, scan("belongs_to :shelf", schema).dig(:summary, :associations)
+    assert_equal 0, scan("belongs_to :shelf", schema.sub("shelf_id", "other")).dig(:summary, :associations)
+    assert_equal 1, scan("belongs_to :shelf, polymorphic: true", schema).dig(:summary, :associations)
+  end
+
+  def test_string_normalization
+    expr = "normalizes :title, with: ->(x) { x.strip.downcase }"
+    assert_includes PortableSchema.render(scan(expr)), "def title: () -> ::String?"
+    [expr.sub("downcase", "size"), expr.sub("x.strip", "other.strip"),
+     expr.sub("x.strip", "return 1; x.strip"), expr + "\nattribute :title, SomeType.new"].each do |unsafe|
+      refute_includes PortableSchema.render(scan(unsafe)), "def title:"
+    end
+  end
+
+  def test_custom_decoder_and_replacement
+    ["attribute :title, SomeType.new", "def title = nil", "enum :title, { a: 1 }"].each do |body|
+      refute_includes PortableSchema.render(scan(body)), "def title:"
+    end
+  end
+
+  def test_assertion_chain_rejects_early_return
+    rows = PortableTests.assertions(<<~RUBY)
+      def assert_equal(a, b, msg = nil) = assert(a == b)
+      def assert(a, msg = nil) = true
+      def refute(a, msg = nil)
+        return false if a
+        assert(!a)
+      end
+    RUBY
+    assert_equal %i[assert assert_equal], rows.keys
+    assert_equal "assert", rows[:assert_equal][:via]
+    assert_raises(RuntimeError) { PortableCertificates.chain("a", { "a" => { "via" => "a" } }) }
+  end
+
+  def test_injection_preserves_non_ascii_source
+    code = "test '雪' do\n  assert true\nend\n"
+    result, n = PortableProbes.inject(code)
+    assert_equal 1, n
+    assert_equal code.b, result.sub("nil.__railscan_probe__; ", "")
+  end
+end

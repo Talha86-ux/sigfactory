@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+# Replay locked assertions on a private Action Cable test server.
+require "digest"
+require "json"
+
+module CableAssertionReplay
+  def self.replay(plan, turbo_root)
+    minitest_id = plan.fetch("sources").fetch("lib/minitest/assertions.rb").fetch("gem")
+    cable_id = plan.fetch("sources").fetch("lib/action_cable/test_helper.rb").fetch("gem")
+    gem "minitest", "= #{minitest_id.delete_prefix('minitest-')}"
+    gem "actioncable", "= #{cable_id.delete_prefix('actioncable-')}"
+    require "active_support/all"
+    require "action_cable"
+    require "action_cable/subscription_adapter/test"
+    require "action_cable/test_helper"
+    require "action_cable/test_case"
+    unless plan.fetch("sources").all? { |path, entry| matches?(path, entry) }
+      return { unresolved: "loaded cable assertion sources differ from locked archives" }
+    end
+    %i[assert_broadcasts assert_no_broadcasts assert_broadcast_on].each do |name|
+      method = ActionCable::TestCase.instance_method(name)
+      raise "Unexpected cable assertion dispatch" unless method.owner == ActionCable::TestHelper &&
+        method.source_location&.first == File.join(Gem.loaded_specs.fetch("actioncable").full_gem_path, "lib/action_cable/test_helper.rb")
+    end
+    cases = exercise(ActionCable::TestCase)
+    if (turbo = plan["turbo"])
+      unless turbo.all? { |path, entry| Digest::SHA256.file(File.join(turbo_root, path)).hexdigest == entry.fetch("sha256") }
+        return { unresolved: "different Turbo helper sources" }
+      end
+      Object.const_set(:Turbo, Module.new)
+      Turbo.const_set(:Streams, Module.new)
+      load File.join(turbo_root, "app/channels/turbo/streams/stream_name.rb")
+      load File.join(turbo_root, "lib/turbo/broadcastable/test_helper.rb")
+      receiver = Class.new(ActiveSupport::TestCase) { include Turbo::Broadcastable::TestHelper }
+      raise "Unexpected Turbo assertion mixin" unless receiver.instance_method(:assert_broadcasts).owner == ActionCable::TestHelper &&
+        exercise(receiver) == cases
+    end
+    plan.merge(cases:, turbo_mixin: !!turbo)
+  end
+
+  def self.matches?(path, entry)
+    gem = Gem.loaded_specs.values.find { _1.full_name == entry.fetch("gem") }
+    gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == entry.fetch("sha256")
+  end
+
+  def self.exercise(klass)
+    server = ActionCable.server
+    server.config.logger = Logger.new(nil)
+    server.config.cable = { "adapter" => "test" }
+    test = klass.new("railscan_cable_assertion_probe")
+    test.before_setup
+    stream = "railscan-probe"
+    other = "railscan-other"
+    rows = {}
+    rows[:empty] = passed(test.assert_no_broadcasts(stream))
+    server.broadcast(stream, { value: 1 })
+    rows[:total] = passed(test.assert_broadcasts(stream, 1))
+    rows[:delta] = passed(test.assert_broadcasts(stream, 2) do
+      server.broadcast(stream, { value: 2 })
+      server.broadcast(stream, { value: 3 })
+      :ignored
+    end)
+    rows[:unrelated] = passed(test.assert_no_broadcasts(stream) { server.broadcast(other, { value: 4 }) })
+    rows[:restored] = passed(test.assert_broadcasts(stream, 3))
+    rows[:payload] = passed(test.assert_broadcast_on(stream, { value: 1 }))
+    rows[:block_payload] = passed(test.assert_broadcast_on(stream, { value: 4 }) { server.broadcast(stream, { value: 4 }) })
+    rows[:wrong_total] = fails { test.assert_broadcasts(stream, 1) }
+    rows[:wrong_delta] = fails { test.assert_no_broadcasts(stream) { server.broadcast(stream, { value: 5 }) } }
+    rows[:wrong_payload] = fails { test.assert_broadcast_on(stream, { value: 9 }) }
+    rows
+  ensure
+    test&.after_teardown
+  end
+
+  def self.passed(value)
+    raise "Expected true from the cable assertion" unless value.equal?(true)
+    "passed"
+  end
+
+  def self.fails
+    yield
+    raise "Unexpected cable assertion success"
+  rescue Minitest::Assertion
+    "failed"
+  end
+
+  def self.run(lock_file, cache)
+    require "fileutils"
+    require "open3"
+    require "tmpdir"
+    require "rubygems/installer"
+    require_relative "../dependencies/inventory"
+    require_relative "portable_cable_assertions"
+    plan = PortableCableAssertions.plan(File.binread(lock_file), cache)
+    return plan if plan[:unresolved]
+    id = plan.fetch(:sources).fetch(PortableCableAssertions::MINITEST).fetch(:gem)
+    Dir.mktmpdir("railscan-cable-") do |root|
+      Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
+      turbo_root = File.join(root, "turbo")
+      if (turbo = plan[:turbo])
+        package = turbo.fetch(PortableCableAssertions::ENGINE).fetch(:gem)
+        Gem::Package.new(File.join(cache, "#{package}.gem")).extract_files(turbo_root)
+      end
+      output, status = Bundler.with_unbundled_env do
+        Open3.capture2({ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
+          RbConfig.ruby, __FILE__, "--replay", turbo_root, stdin_data: JSON.generate(plan))
+      end
+      raise "Locked cable assertion replay failed" unless status.success?
+      JSON.parse(output)
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  result = if ARGV.first == "--replay"
+    CableAssertionReplay.replay(JSON.parse($stdin.read), ARGV.fetch(1))
+  else
+    CableAssertionReplay.run(*ARGV)
+  end
+  puts JSON.pretty_generate(result)
+end

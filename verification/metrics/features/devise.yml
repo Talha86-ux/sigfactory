@@ -1,0 +1,4 @@
+feature: Devise and Warden helpers
+calls: [current_user, user_signed_in?, authenticate_user!, sign_in, login_as]
+lean: [Devise]
+checked_on: [codetriage]

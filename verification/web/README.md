@@ -239,3 +239,13 @@ On Writebook at `45422f2`, 2026-12-13:
 
 A widened RBS (`:nope` added, digest updated) fails `status_literals`.
 The `status:` option of `render` stays unchecked: the collection takes the options of `render` as `untyped`.
+
+## Devise and Warden helpers
+
+`devise_for :users` defines `current_user`, `user_signed_in?`, `authenticate_user!`, and `user_session` on `ActionController::Base`. The names come from `Devise::Mapping` for that literal call. A `devise_for` inside `namespace`, or inside a condition, is not read: the model is not settled by the file alone.
+
+The replay checks that `current_user` is the mapping's class, and nil when nobody is signed in. The signature leaves it untyped. `::User?` refuses `present?`, `try`, and every call that sits behind `authenticate_user!`, because that filter is not a type. `user_signed_in?` is bool. `authenticate_user!` stays untyped, because a failed authentication throws. `user_session` stays untyped.
+
+`sign_in` is declared where a test class includes `Devise::Test::ControllerHelpers` in its class body. The record is required and `scope:` is an optional keyword. `login_as` is declared where a test class includes `Warden::Test::Helpers` the same way. CodeTriage includes that module on `ActionDispatch::IntegrationTest` itself. A missing record is refused. An include written inside a method is not.
+
+[Devise.lean](../lean/Devise.lean) says `current_<scope>` is the model or nil and `<scope>_signed_in?` is bool. The certificate reads those returns back from the RBS.

@@ -33,6 +33,7 @@ lean lean/Parameters.lean
 lean lean/Routes.lean
 lean lean/Integration.lean
 lean lean/Capybara.lean
+lean lean/Devise.lean
 lean lean/Cookie.lean
 lean lean/CookieWriter.lean
 lean lean/Redirect.lean

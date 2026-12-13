@@ -105,6 +105,13 @@ bundle exec ruby -e \
   target_bundle
   bundle exec ruby "$root"/verification/testing/capybara_replay.rb "$output/capybara_plan.json"
 ) > "$output/capybara_observations.json"
+bundle exec ruby -e \
+  'require_relative "verification/web/portable_devise"; plan = PortableDevise.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)); plan[:requests] = PortableDevise.mappings(File.binread(ARGV.fetch(2))) unless plan[:unresolved]; puts JSON.pretty_generate(plan)' \
+  "$app/Gemfile.lock" "$cache" "$app/config/routes.rb" > "$output/devise_plan.json"
+(
+  target_bundle
+  bundle exec ruby "$root"/verification/web/devise_replay.rb "$output/devise_plan.json"
+) > "$output/devise_observations.json"
 bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
 (
   target_bundle
@@ -168,6 +175,14 @@ if [[ -f "$output/CapybaraChecks.lean" ]]; then
     trap 'rm -f "$capybara_build/Capybara.olean"; rmdir "$capybara_build"' EXIT
     lean -o "$capybara_build/Capybara.olean" verification/lean/Capybara.lean
     LEAN_PATH="$capybara_build" lean "$output/CapybaraChecks.lean"
+  )
+fi
+if [[ -f "$output/DeviseChecks.lean" ]]; then
+  devise_build=$(mktemp -d)
+  (
+    trap 'rm -f "$devise_build/Devise.olean"; rmdir "$devise_build"' EXIT
+    lean -o "$devise_build/Devise.olean" verification/lean/Devise.lean
+    LEAN_PATH="$devise_build" lean "$output/DeviseChecks.lean"
   )
 fi
 if [[ -f "$output/DurationChecks.lean" ]]; then

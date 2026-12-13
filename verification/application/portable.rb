@@ -24,6 +24,7 @@ require_relative "../web/portable_parameters"
 require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
 require_relative "../testing/portable_capybara"
+require_relative "../web/portable_devise"
 require_relative "../testing/portable_controller_tests"
 require_relative "portable_skeletons"
 require_relative "../web/portable_cookies"
@@ -250,6 +251,10 @@ module Portable
     if (certificate = report[:capybara].delete(:certificate))
       File.write("#{output}/CapybaraChecks.lean", certificate)
     end
+    application, report[:devise] = PortableDevise.render(application, files, root, output, File.binread("#{root}/Gemfile.lock"), cache)
+    if (certificate = report[:devise].delete(:certificate))
+      File.write("#{output}/DeviseChecks.lean", certificate)
+    end
     application, report[:gem_constants] = PortableGemConstants.render(application, "#{output}/gem_constant_observations.json",
       root, File.binread("#{root}/Gemfile.lock"))
     if (certificate = report[:gem_constants].delete(:certificate))
@@ -274,6 +279,7 @@ module Portable
       routes: PortableRoutes.probe(routed, report[:routes]),
       integration: PortableIntegration.probe(integrated, report[:integration]),
       capybara: PortableCapybara.probe(application, report[:capybara]),
+      devise: PortableDevise.probe(application, report[:devise]),
       controller_tests: PortableControllerTests.probe(integrated, report[:controller_tests]),
       cookies: PortableCookies.probe(cookies, report[:cookies]),
       formatter: PortableCookieWriters.probe(formatter, report[:cookie_writers]),

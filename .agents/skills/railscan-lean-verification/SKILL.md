@@ -5,9 +5,9 @@ description: Recover and verify Ruby and Rails types in railscan. Use when choos
 
 # Verify type recovery in railscan
 
-Work from the railscan root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. Use the shop fixture for shared reproductions. Use a trusted application checkout as read-only input for static evaluation, and run executable reproducers in the shop or a synthetic application.
+Work from the railscan root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The main target is Campfire at its pinned commit (see [the target](../../../docs/goals.md#target-application)); choose each contract from what Campfire calls, and report progress on Campfire. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its replays passing. Read Campfire as static input. Run executable reproducers in the shop or a synthetic application until [the plan](../../../verification/PLAN.md#campfire) says that Campfire may be booted.
 
-## Reproduce an existing result
+## Reproduce an existing result on the shop
 
 Run the commands from the repository root. Use Ruby 3.4, the Bundler versions from the two lockfiles, and Lean 4.24.0 on `PATH`. Install the verifier and fixture bundles separately. For a separate checkout, give the receiving agent the matching `verification/` sources, including any uncommitted experiments it needs to reproduce. Keep run output under `tmp/`.
 
@@ -57,6 +57,24 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 )
 ~~~
 
+## Set up Campfire
+
+Clone Campfire at the pinned commit outside this repository, and leave the clone unchanged. Make changes for a run, such as the Ruby version, in a copy.
+
+~~~sh
+git clone https://github.com/basecamp/once-campfire.git /tmp/oss/campfire
+git -C /tmp/oss/campfire checkout --detach 8a58768
+cp -r /tmp/oss/campfire /tmp/oss/campfire-run
+cd /tmp/oss/campfire-run
+echo 3.4.10 > .ruby-version
+gem install bundler -v 4.0.13
+BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle install
+~~~
+
+The lock has no checksums and takes five gems from git. [The plan](../../../verification/PLAN.md#campfire) lists what this changes for the inventory. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
+
+Record each Campfire result as one record per unit, one item per line, so the counts in [the goals](../../../docs/goals.md#target-application) can be made from it.
+
 ## Run one iteration
 
 1. **Choose a concrete gap.** Start from a missing call, an unexpected diagnostic, or an unresolved entry in `coverage.json`. Find the nearest generator, replay, and certificate in [the verification notes](../../../verification/README.md). Record the baseline, including the checked file set and tool versions.
@@ -85,4 +103,4 @@ Keep declarations grounded in evidence. Record unknowns and excluded cases with 
 - Include the source revision, locked gem and platform, method owner and instance or singleton kind, source span or digest, relevant Ruby and emitted RBS, and the replay command.
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
-- Report coverage before and after, along with checks that still need evidence. Keep target-specific reports local and use the shop fixture for shared examples.
+- Report coverage before and after, along with checks that still need evidence. Share Campfire results with the pinned commit. Keep reports on other applications local.

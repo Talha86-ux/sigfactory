@@ -4,9 +4,19 @@ Read [the research goals](../docs/goals.md) for the destination and [the reposit
 
 ## Current decision
 
-Use the shop smoke run as the first handoff. It inventories the entire locked cache and generates contracts from the selected Rack and Rake entry points. The Rake argument projection connects an observed method, an emitted signature, and an independently replayable Lean certificate. Keep full application diagnostics available through the portable run.
+Move the main target to Campfire at commit `8a58768` (see [the research goals](../docs/goals.md#target-application)). Keep the shop smoke run as the regression fixture, and keep every shop replay passing.
 
-Grow the dependency contracts one uninferred method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): pin the archived method by digest, observe its outcomes in the shop bundle, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract.
+Grow the contracts one method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): pin the archived method by digest, observe its outcomes, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract. Choose each method from what Campfire calls.
+
+## Campfire
+
+Read on 2026-12-13 from a fresh clone at `8a58768`, without a boot:
+
+- `.ruby-version` says 4.0.10. The bundle installs on Ruby 3.4.10 with Bundler 4.0.13, the version the lock names.
+- The lock has no `CHECKSUMS` section, and five sources are git revisions: rails `439aad5`, turbo-rails, importmap-rails, propshaft, and surfguard. The inventory and `application/portable_check.sh` refuse a lock without checksums, so Campfire needs another trust anchor: the SHA-256 that RubyGems publishes for each gem, and the commit of each git source.
+- The RBS collection needs `ractor-dispatch` 0.3.0 ignored in `rbs_collection.yaml`.
+- Campfire's controllers pass a status Symbol to `head` or `status:` on 34 lines. `app/controllers/users/push_subscriptions_controller.rb:15` passes `:unprocessable_entity`, which `Rack::Utils.status_code` takes with a warning. Rails at `439aad5` maps it to `:unprocessable_content` in `ActionDispatch::Response.rack_status_code` first when rack is 3.1 or later, so that call does not warn (read from the source, not yet observed). The Rails layer admits one more name than the Rack contract.
+- Booting Campfire to observe it runs the application. Until that is agreed, Campfire is read as static input only, and executable replays stay on the shop or a synthetic application.
 
 ## Last run
 
@@ -29,8 +39,9 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 
 ## Next exit test
 
-1. Pick the next uninferred dependency method whose result type depends on a table or a branch, as `status_code` does. Write the claim, the input that breaks it, and the done criteria before any code.
-2. Pass the same five checks as `status_code_check.sh`: the archive digest, the observation, the Lean model and certificate, a stale or widened copy that fails, and the Steep diagnostic diff on the same callers.
-3. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
+1. Inventory Campfire's locked graph against the published RubyGems digests and the git commits, and record each package that cannot be anchored.
+2. Run the static portable check on Campfire with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver.
+3. Write the Rails layer contract of a status Symbol: `ActionDispatch::Response.rack_status_code`, which `head` and `status=` call. Check the Campfire call sites with the contract.
+4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
 
 Keep absent, rejected, or unsupported entries visible, and update this plan when a new rule has an exit test. Put detailed results in [the experiment notes](README.md).

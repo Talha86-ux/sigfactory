@@ -1,5 +1,11 @@
 # railscan (Rails Code Analyzer)
 
+[![Writebook calls typed](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-types.json)](https://meganemura.github.io/railscan/)
+[![Rails features checked in Lean on Writebook](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-features.json)](https://meganemura.github.io/railscan/)
+[![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-theorems.json)](https://meganemura.github.io/railscan/)
+
+The badges come from [a daily run on Writebook](https://meganemura.github.io/railscan/) at a pinned commit. [verification/metrics](verification/metrics/README.md) says what each one counts.
+
 Generate RBS signatures and JSON facts from Rails models. Steep checks your app against the signatures. Lean 4 experiments use both outputs to check enum types.
 
 railscan reads the models of a booted Rails app and generates signatures for their columns and associations.

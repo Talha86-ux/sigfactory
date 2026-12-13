@@ -1,5 +1,12 @@
 # railscan (Rails Code Analyzer)
 
+[![Writebook calls typed](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-types.json)](https://meganemura.github.io/railscan/)
+[![Rails features checked in Lean on Writebook](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-features.json)](https://meganemura.github.io/railscan/)
+[![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-theorems.json)](https://meganemura.github.io/railscan/)
+
+バッジの数字は、コミットを固定した Writebook で[毎日測った結果](https://meganemura.github.io/railscan/)です。
+それぞれが何を数えているかは [verification/metrics](verification/metrics/README.md) にあります。
+
 railscan は Rails のモデルから RBS のシグネチャと JSON 形式の属性情報を生成します。
 Steep は生成したシグネチャを使ってアプリを型検査します。
 Lean 4 を使った実験では、この 2 つの出力を使って enum の型を検証します。

@@ -42,6 +42,7 @@ require_relative "../queries/portable_missing_delegation"
 require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_application"
 require_relative "../values/portable_duration"
+require_relative "../values/portable_core_ext"
 require_relative "../testing/portable_assertion_calls"
 require_relative "../queries/portable_transaction"
 require_relative "../testing/portable_cable_assertions"
@@ -218,6 +219,11 @@ module Portable
       File.binread("#{root}/Gemfile.lock"), cache)
     if (duration = report[:duration][:observations])
       File.write("#{output}/DurationChecks.lean", PortableDuration.certificate(duration))
+    end
+    application, report[:core_ext] = PortableCoreExt.render(application, "#{output}/core_ext_observations.json",
+      File.binread("#{root}/Gemfile.lock"), cache)
+    if (certificate = report[:core_ext].delete(:certificate))
+      File.write("#{output}/CoreExtChecks.lean", certificate)
     end
     application, report[:transaction] = PortableTransaction.render(application, "#{output}/transaction_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)

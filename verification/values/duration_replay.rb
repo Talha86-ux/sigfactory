@@ -18,11 +18,12 @@ module DurationReplay
     numeric, duration, time, zone = %w[core_ext/numeric/time.rb duration.rb core_ext/time/calculations.rb time_with_zone.rb]
       .map { File.join(gem.full_gem_path, "lib/active_support", _1) }
     active = [[1.method(:minute), numeric], [1.method(:minutes), numeric], [1.method(:hour), numeric],
-      [1.method(:hours), numeric], [ActiveSupport::Duration.instance_method(:ago), duration],
+      [1.method(:hours), numeric], [1.method(:day), numeric], [1.method(:days), numeric],
+      [ActiveSupport::Duration.instance_method(:ago), duration],
       [Time.method(:current), time], [Time.instance_method(:since), time],
       [ActiveSupport::TimeWithZone.instance_method(:since), zone]]
     raise "Different active duration methods" unless active.all? { |method, path| method.source_location&.first == path }
-    units = %w[minute minutes hour hours].to_h do |name|
+    units = %w[minute minutes hour hours day days].to_h do |name|
       one = 1.public_send(name)
       two = 2.public_send(name)
       raise "Unexpected duration constructor" unless [one, two].all? { _1.instance_of?(ActiveSupport::Duration) } &&

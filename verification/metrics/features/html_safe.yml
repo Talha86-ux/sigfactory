@@ -1,0 +1,4 @@
+feature: String#html_safe
+calls: ["html_safe"]
+lean: [Blank]
+checked_on: [codetriage]

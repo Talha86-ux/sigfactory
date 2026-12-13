@@ -10,13 +10,18 @@ module PortableDuration
   ZONE = "lib/active_support/time_with_zone.rb"
   SOURCES = { "activesupport" => {
     NUMERIC => ["def minutes", "ActiveSupport::Duration.minutes(self)", "alias :minute :minutes",
-      "def hours", "ActiveSupport::Duration.hours(self)", "alias :hour :hours"],
+      "def hours", "ActiveSupport::Duration.hours(self)", "alias :hour :hours",
+      "def days", "ActiveSupport::Duration.days(self)", "alias :day :days"],
     DURATION => ["def ago(time = ::Time.current)", "sum(-1, time)",
       "t.since(sign * number * 60)", "t.since(sign * number * 3600)"],
     TIME => ["def current", "::Time.zone ? ::Time.zone.now : ::Time.now", "def since(seconds)"],
     ZONE => ["alias_method :since, :+"]
   } }.freeze
-  UNITS = { "minute" => 60, "minutes" => 60, "hour" => 3600, "hours" => 3600 }.freeze
+  # A day is a fixed 86400 seconds in this constructor, the same shape as
+  # hours. Months and years stay out: they are defined on Integer, and a
+  # calendar month is not that fixed length.
+  UNITS = { "minute" => 60, "minutes" => 60, "hour" => 3600, "hours" => 3600,
+    "day" => 86_400, "days" => 86_400 }.freeze
 
   def self.plan(lock, cache)
     sources = PortableParameters.sources(lock, cache, files: SOURCES)
@@ -56,8 +61,10 @@ module PortableDuration
         def plain(time) = 2.minutes.ago(time)
         def zoned(time) = 1.hour.ago(time)
         def either = 1.minute.ago
+        def by_day(time) = 2.days.ago(time)
         def wrong_input = 1.hours.ago("today")
         def wrong_result = 1.hour.ago
+        def wrong_unit = 1.dayz
       end
     RUBY
     rbs = <<~RBS
@@ -65,21 +72,24 @@ module PortableDuration
         def plain: (::Time) -> ::Time
         def zoned: (::ActiveSupport::TimeWithZone) -> ::ActiveSupport::TimeWithZone
         def either: () -> (::Time | ::ActiveSupport::TimeWithZone)
+        def by_day: (::Time) -> ::Time
         def wrong_input: () -> void
         def wrong_result: () -> ::Integer
+        def wrong_unit: () -> ::ActiveSupport::Duration
       end
     RBS
     diagnostics = Portable.measure({ "app/duration_probe.rb" => ruby }, signatures + rbs).fetch(:diagnostics)
-    expected = [[5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
+    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::NoMethod"]]
     raise "Unexpected duration diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 3, rejected: expected.size }
+    { accepted: 4, rejected: expected.size }
   end
 
   def self.certificate(replay)
     explicit = replay.fetch("explicit").map { ".#{_1}" }.join(", ")
     implicit = replay.fetch("implicit").map { ".#{_1}" }.join(", ")
     units = replay.fetch("units").map do |unit, seconds|
-      kind = %w[minute minutes].include?(unit) ? "minute" : "hour"
+      kind = { "minute" => "minute", "minutes" => "minute", "hour" => "hour", "hours" => "hour",
+        "day" => "day", "days" => "day" }.fetch(unit)
       "(.#{kind}, #{seconds})"
     end.join(", ")
     <<~LEAN

@@ -37,10 +37,11 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | skeletons of jobs and mailers on `ActiveJob::Base` and `ActionMailer::Base` | 554 | 1581 |
 | a test class written in two files with the same superclass | 530 | 1577 |
 | the other Rails classes and modules the app names, untyped, and mailer actions on the class | 502 | 1558 |
+| `blank?`, `present?`, `html_safe`, and integer `day`/`days` | 479 | 1550 |
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 
-28 datetime columns now read as `(::Time | ::ActiveSupport::TimeWithZone | ::Float | nil)`. The 9 diagnostics they add are honest gaps: `blank?` from Active Support's core extensions is not declared, `<` is called after a `blank?` guard that Steep cannot narrow, and `Time#-` does not accept a `TimeWithZone`. The extra untyped receiver is the result of that `-`. The next contract is Active Support's `Object#blank?`.
+28 datetime columns now read as `(::Time | ::ActiveSupport::TimeWithZone | ::Float | nil)`. `blank?` on that union is bool. A guard drops nil and keeps the float, so `last_sent_at < 8.hours.ago` stays refused: the float is not ordered with a time, and `Time#<` does not accept a `TimeWithZone`. `Time.now - last_clicked_at` stays unresolved for the same reason. `Time.zone` stays untyped, because `zone_default` is an open accessor.
 
 The skeletons found two methods that CodeTriage calls and never defines: `EmailRateLimit#frequency` in the error branch of `now?`, and `DocsDoctor::Loader#extension` in `dot_extension`. Each raises NameError when it runs. The redirect contract found a third: `IssueAssignmentsController#click_issue_redirect` passes `message:`, which is neither a flash type nor a response option, so Rails drops the text without a word.
 

@@ -1,0 +1,4 @@
+feature: Active Support blank? and present?
+calls: ["blank?", "present?"]
+lean: [Blank]
+checked_on: [codetriage]

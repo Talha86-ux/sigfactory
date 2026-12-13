@@ -1,0 +1,160 @@
+# frozen_string_literal: true
+
+# Active Support methods mixed into core classes: blank? and present? return
+# bool, html_safe returns a SafeBuffer, and the zero-argument to_sentence
+# returns a String. Time.zone stays untyped: its reader returns whatever
+# zone_default holds, and that accessor is open.
+require_relative "../dependencies/dependency_composition"
+require_relative "../web/portable_parameters"
+
+module PortableCoreExt
+  SOURCES = { "activesupport" => {
+    "lib/active_support/all.rb" => ['require "active_support/core_ext"'],
+    "lib/active_support/rails.rb" => ['require "active_support/core_ext/object/blank"'],
+    "lib/active_support/core_ext/object/blank.rb" => [
+      "respond_to?(:empty?) ? !!empty? : false", "def present?", "!blank?"
+    ],
+    "lib/active_support/core_ext/string/output_safety.rb" => [
+      "class SafeBuffer < String", "def html_safe", "ActiveSupport::SafeBuffer.new(self)"
+    ],
+    "lib/active_support/core_ext/array/conversions.rb" => ["def to_sentence(options = {})"],
+    "lib/active_support/core_ext/time/zones.rb" => [
+      "def zone", "::ActiveSupport::IsolatedExecutionState[:time_zone] || zone_default"
+    ],
+    "lib/active_support/time_with_zone.rb" => [
+      "# An instance of ActiveSupport::TimeWithZone is never blank", "def blank?"
+    ]
+  } }.freeze
+  BLANK = { "nil" => true, "false" => true, "true" => false, "empty_string" => true, "spaces" => true,
+    "text" => false, "zero" => false, "time" => false, "zoned" => false, "empty_array" => true,
+    "filled_array" => false }.freeze
+  SENTENCE = { "empty" => "", "one" => "a", "two" => "a and b" }.freeze
+
+  def self.plan(lock, cache)
+    sources = PortableParameters.sources(lock, cache, files: SOURCES)
+    return { unresolved: "missing matching Active Support core extensions" } unless sources
+    { lock: Digest::SHA256.hexdigest(lock), sources: }
+  end
+
+  def self.render(signature, replay_path, lock, cache)
+    return [signature, { unresolved: "no core extension replay" }] unless File.file?(replay_path)
+    replay = JSON.parse(File.binread(replay_path))
+    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+    expected = JSON.parse(JSON.generate(plan(lock, cache)))
+    raise "Different core extension sources" unless replay.slice("lock", "sources") == expected
+    raise "Different blank observations" unless replay.fetch("blank") == BLANK && replay.fetch("present_negates") == true &&
+      replay.fetch("zoned_blank_owner") == "ActiveSupport::TimeWithZone"
+    raise "Different html_safe observations" unless replay.fetch("html_safe") == "ActiveSupport::SafeBuffer" &&
+      replay.fetch("html_safe_argument") == true
+    raise "Different to_sentence observations" unless replay.fetch("sentence") == SENTENCE && replay.fetch("sentence_argument") == true
+    raise "Different Time.zone observations" unless replay.fetch("zone_unset") == "nil" &&
+      replay.fetch("zone_set") == "ActiveSupport::TimeZone" && replay.fetch("zone_argument") == true
+    extension = declare(signature)
+    [extension, { observations: replay, probes: probe(extension), certificate: certificate(replay.fetch("blank")) }]
+  end
+
+  def self.declare(signature)
+    methods = DependencyComposition.methods(DependencyComposition.declarations(signature))
+    text = relations(signature)
+    # Builtins inherit Object, so one declaration covers String, Integer,
+    # Float, Time, and nil. TimeWithZone is declared here without that
+    # superclass, and a relation interface is not an Object either.
+    text << reopen(methods, "::Object", ["def blank?: () -> bool"])
+    text << reopen(methods, "::Object", ["def present?: () -> bool"])
+    text << reopen(methods, "::ActiveSupport::TimeWithZone", ["def blank?: () -> bool"])
+    text << reopen(methods, "::ActiveSupport::TimeWithZone", ["def present?: () -> bool"])
+    text << "module ::ActiveRecord\nend\n" unless signature.include?("module ::ActiveRecord")
+    text << reopen(methods, "::ActiveRecord::Base", ["def blank?: () -> bool"])
+    text << reopen(methods, "::ActiveRecord::Base", ["def present?: () -> bool"])
+    unless signature.include?("class ::ActiveSupport::SafeBuffer")
+      text << "module ::ActiveSupport\nend\n" unless signature.include?("module ::ActiveSupport")
+      text << "class ::ActiveSupport::SafeBuffer < ::String\nend\n"
+    end
+    text << reopen(methods, "::String", ["def html_safe: () -> ::ActiveSupport::SafeBuffer"])
+    text << reopen(methods, "::Array", ["def to_sentence: (?::Hash[::Symbol, untyped]) -> ::String"],
+      header: "class ::Array[unchecked out E]")
+    text << singleton(methods, "::Time", "zone", "() -> untyped")
+    text
+  end
+
+  def self.reopen(methods, owner, lines, header: nil)
+    name = lines.first[/def (\w+\??):/, 1]
+    return "" if name && methods.key?([owner, :instance, name])
+    "#{header || "class #{owner}"}\n#{lines.map { "  #{_1}\n" }.join}end\n"
+  end
+
+  def self.singleton(methods, owner, name, type)
+    return "" if methods.key?([owner, :singleton, name])
+    "class #{owner}\n  def self.#{name}: #{type}\nend\n"
+  end
+
+  # A query interface stands for a relation. blank? is Object's, so the
+  # relation list that drops Object's methods never receives it.
+  def self.relations(signature)
+    signature.gsub(/^interface (::.+)\n/) do
+      header = Regexp.last_match(0)
+      name = Regexp.last_match(1)
+      next header if signature.include?("interface #{name}\n  def blank?:")
+      "#{header}  def blank?: () -> bool\n  def present?: () -> bool\n"
+    end
+  end
+
+  def self.probe(signature)
+    ruby = <<~RUBY
+      class CoreExtProbe
+        def blank_text(value) = value.blank?
+        def blank_nil(value) = value.blank?
+        def blank_time(value) = value.blank?
+        def blank_zoned(value) = value.blank?
+        def present_zero(value) = value.present?
+        def safe(value) = value.html_safe
+        def sentence(value) = value.to_sentence
+        def zone = Time.zone
+        def bad_blank(value) = value.blank?(1)
+        def bad_html(value) = value.html_safe(1)
+        def bad_zone = Time.zone(1)
+      end
+    RUBY
+    rbs = <<~RBS
+      class CoreExtProbe
+        def blank_text: (::String) -> bool
+        def blank_nil: (::String?) -> bool
+        def blank_time: (::Time) -> bool
+        def blank_zoned: (::ActiveSupport::TimeWithZone) -> bool
+        def present_zero: (::Integer) -> bool
+        def safe: (::String) -> ::ActiveSupport::SafeBuffer
+        def sentence: (::Array[::String]) -> ::String
+        def zone: () -> untyped
+        def bad_blank: (::String) -> bool
+        def bad_html: (::String) -> ::ActiveSupport::SafeBuffer
+        def bad_zone: () -> untyped
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/core_ext_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
+    expected = [[10, "Ruby::UnexpectedPositionalArgument"], [11, "Ruby::UnexpectedPositionalArgument"],
+      [12, "Ruby::UnexpectedPositionalArgument"]]
+    raise "Unexpected core extension diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 8, rejected: expected.size }
+  end
+
+  def self.certificate(blank)
+    names = { "nil" => "nil", "false" => "falseValue", "true" => "trueValue", "empty_string" => "emptyString",
+      "spaces" => "spaces", "text" => "text", "zero" => "zero", "time" => "time", "zoned" => "zoned",
+      "empty_array" => "emptyArray", "filled_array" => "filledArray" }
+    rows = blank.map { |name, value| "(.#{names.fetch(name)}, #{value})" }.join(", ")
+    <<~LEAN
+      import Blank
+      open Railscan.Blank
+      example : checkTable [#{rows}] = true := by decide
+      example : afterBlankGuard .nil = none := guard_drops_nil
+      example : afterBlankGuard .float = some .float := guard_keeps_float
+      example : afterBlankGuard .zoned = some .zoned := guard_keeps_zoned
+      example : htmlSafe .raw = .safe := html_safe_is_safe .raw
+    LEAN
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  require_relative "../dependencies/inventory"
+  puts JSON.pretty_generate(PortableCoreExt.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))
+end

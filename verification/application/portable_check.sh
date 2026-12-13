@@ -94,6 +94,11 @@ bundle exec ruby -e \
   replay_bundle
   bundle exec ruby "$root"/verification/values/duration_replay.rb "$output/duration_plan.json"
 ) > "$output/duration_observations.json"
+bundle exec ruby verification/values/portable_core_ext.rb "$app/Gemfile.lock" "$cache" > "$output/core_ext_plan.json"
+(
+  replay_bundle
+  bundle exec ruby "$root"/verification/values/core_ext_replay.rb "$output/core_ext_plan.json"
+) > "$output/core_ext_observations.json"
 bundle exec ruby verification/testing/assertion_calls_replay.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
 bundle exec ruby verification/testing/cable_assertion_replay.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
 bundle exec ruby verification/models/global_id_replay.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
@@ -131,6 +136,14 @@ if [[ -f "$output/DurationChecks.lean" ]]; then
     trap 'rm -f "$duration_build/Duration.olean"; rmdir "$duration_build"' EXIT
     lean -o "$duration_build/Duration.olean" verification/lean/Duration.lean
     LEAN_PATH="$duration_build" lean "$output/DurationChecks.lean"
+  )
+fi
+if [[ -f "$output/CoreExtChecks.lean" ]]; then
+  core_ext_build=$(mktemp -d)
+  (
+    trap 'rm -f "$core_ext_build/Blank.olean"; rmdir "$core_ext_build"' EXIT
+    lean -o "$core_ext_build/Blank.olean" verification/lean/Blank.lean
+    LEAN_PATH="$core_ext_build" lean "$output/CoreExtChecks.lean"
   )
 fi
 build=$(mktemp -d)

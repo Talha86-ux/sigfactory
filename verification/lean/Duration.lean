@@ -1,14 +1,15 @@
 namespace Railscan.Duration
 
 inductive Unit where
-  | minute | hour
+  | minute | hour | day
 
 def seconds : Unit → Nat
   | .minute => 60
   | .hour => 3600
+  | .day => 86400
 
 def checkUnits (units : List (Unit × Nat)) : Bool :=
-  units.length == 4 && units.all (fun (unit, measured) => seconds unit == measured)
+  units.length == 6 && units.all (fun (unit, measured) => seconds unit == measured)
 
 inductive Origin where
   | time | zoned

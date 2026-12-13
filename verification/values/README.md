@@ -16,3 +16,16 @@ references. Lean checks the observed unit conversions and result cases.
 Steep checks callers with both reference types and rejects a string
 reference and an incorrect result type. The scope leaves calendar dates,
 other duration units, and custom time-like objects unresolved.
+`day` and `days` use the same constructor, at 86400 seconds.
+Months and years stay unresolved: a calendar month is not a fixed length.
+
+## Core extensions
+
+`blank?` and `present?` return bool. The archived `Object#blank?` is false
+for a value that does not answer `empty?`, and nil, false, and an empty
+string or array are blank. A Postgres datetime is nil, a time, a zoned
+time, or the float that infinity becomes, so a `blank?` guard drops nil
+and keeps the float. The comparison after that guard stays unresolved.
+`html_safe` returns `ActiveSupport::SafeBuffer`. A zero-argument
+`to_sentence` returns a String. `Time.zone` stays untyped, because
+`zone_default` is an open accessor.

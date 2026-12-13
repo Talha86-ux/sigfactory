@@ -300,6 +300,7 @@ A gem from git has no published archive. The script checks out the locked revisi
 
 On Campfire at `8a58768` (x86_64-linux), 127 packages are anchored by RubyGems and 17 by git: the 13 Rails gems at `439aad5`, importmap-rails, propshaft, surfguard, and turbo-rails.
 The inventory then reads all 144 packages, with `unavailable: 0` and 61957 public candidates.
-It still exits 1 for two `parse_errors` in jbuilder, which are ERB templates under `lib/generators/`.
+A file under a generator's `lib/generators/*/templates/` is a template, not Ruby: it is often ERB.
+The inventory lists such a file under `generator_templates` and does not count it as a parse error, so jbuilder's two templates no longer stop it.
 
 This anchor is weaker than a lock's own checksums: it trusts what RubyGems serves now and what the git remote holds at the commit, not what the author resolved.

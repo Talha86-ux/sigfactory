@@ -87,4 +87,11 @@ class PortableTest < Minitest::Test
     assert_equal 1, n
     assert_equal code.b, result.sub("nil.__railscan_probe__; ", "")
   end
+
+  def test_injection_reaches_a_body_with_ensure
+    code = "test 'x' do\n  assert true\nensure\n  cleanup\nend\n"
+    result, n = PortableProbes.inject(code)
+    assert_equal 1, n
+    assert_includes result, "nil.__railscan_probe__; assert true"
+  end
 end

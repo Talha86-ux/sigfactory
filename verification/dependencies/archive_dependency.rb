@@ -42,6 +42,25 @@ module ArchiveDependency
     staged
   end
 
+  # Install the locked closure of names into root from the verified archives,
+  # skipping each one already installed at the same version and platform.
+  # A replay that activates a library with `gem` then finds the locked one,
+  # also when the lock takes it from git and no installed copy has that version.
+  def self.install_closure(lock, cache, names, root)
+    require_relative "inventory"
+    rows = JSON.parse(JSON.generate(Inventory.packages(lock, cache))).to_h { [_1.fetch("name"), _1] }
+    installed = Gem::Specification.to_a.map(&:full_name)
+    # The replays print their result as JSON on standard output, so the
+    # installer's progress lines go to standard error.
+    Gem::DefaultUserInteraction.use_ui(Gem::StreamUI.new($stdin, $stderr, $stderr, false)) do
+      closure(names, rows, cache).each_value do |spec, file|
+        next if installed.include?(spec.full_name)
+
+        Gem::Installer.at(file, install_dir: root, ignore_dependencies: true, document: [], wrappers: false).install
+      end
+    end
+  end
+
   def self.prepare(input, cache, directory, names)
     inventory = JSON.parse(File.read(input))
     rows = inventory.fetch("gems").to_h { [_1.fetch("name"), _1] }

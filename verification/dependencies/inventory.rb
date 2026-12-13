@@ -68,6 +68,7 @@ module Inventory
     namespaces = Hash.new(0)
     native = []
     errors = []
+    templates = []
     files = 0
     archive = File.join(cache, "#{row.fetch(:id)}.gem")
     sources(archive) do |path, entry|
@@ -78,7 +79,11 @@ module Inventory
       source = entry.read
       result = Prism.parse(source)
       unless result.success?
-        errors << path
+        # A generator copies its templates into an app and runs ERB on them
+        # first; Ruby never loads them from the gem. One that is not Ruby
+        # until ERB runs (jbuilder's controller templates) is kept apart
+        # from a real parse failure.
+        (path.match?(%r{\Alib/generators/.*/templates/}) ? templates : errors) << path
         next
       end
       guarded.concat(Guarded.find(result.value, path, source))
@@ -114,6 +119,7 @@ module Inventory
         candidate.delete(:evidence)
       end
     end
+    row = row.merge(generator_templates: templates.sort) unless templates.empty?
     row.merge(files:, guarded:, stored:, namespaces:, native: native.sort, parse_errors: errors.sort,
               methods: methods.sort_by { |m| [m[:path], m[:owner], m[:singleton].to_s, m[:name]] })
   end
@@ -155,6 +161,7 @@ module Inventory
       without_candidates: gems.count { _1[:methods] == [] },
       native_candidates: gems.count { _1[:native]&.any? },
       parse_errors: gems.sum { _1.fetch(:parse_errors, []).size },
+      generator_templates: gems.sum { _1.fetch(:generator_templates, []).size },
       public_candidates: methods.size, parameter_slots: methods.sum { _1[:parameters].size }
     }
     { ruby: RUBY_VERSION, prism: Prism::VERSION, rbs: RBS::VERSION, lock: Digest::SHA256.hexdigest(lock), summary:, gems: }

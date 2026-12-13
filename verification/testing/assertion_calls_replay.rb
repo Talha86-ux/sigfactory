@@ -67,6 +67,7 @@ module AssertionCallsReplay
     require "tmpdir"
     require "rubygems/installer"
     require_relative "../dependencies/inventory"
+    require_relative "../dependencies/archive_dependency"
     require_relative "portable_assertion_calls"
     lock = File.binread(lock_file)
     plan = PortableAssertionCalls.plan(lock, cache)
@@ -74,6 +75,7 @@ module AssertionCallsReplay
     id = plan.fetch(:sources).fetch(PortableAssertionCalls::MINITEST).fetch(:gem)
     Dir.mktmpdir("railscan-minitest-") do |root|
       spec = Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
+      ArchiveDependency.install_closure(lock, cache, ["activesupport"], root)
       output, status = Bundler.with_unbundled_env do
         Open3.capture2({ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
           RbConfig.ruby, __FILE__, "--replay", spec.full_gem_path, stdin_data: JSON.generate(plan))

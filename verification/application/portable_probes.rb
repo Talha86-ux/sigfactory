@@ -11,8 +11,12 @@ module PortableProbes
     offsets = []
     parsed.value.breadth_first_search do |node|
       if node.is_a?(Prism::CallNode) && node.name == :test && !node.receiver && node.block.is_a?(Prism::BlockNode)
-        raise "Unsupported test body" unless node.block.body.is_a?(Prism::StatementsNode)
-        offsets << node.block.body.location.start_offset
+        body = node.block.body
+        # A test body with rescue or ensure is a BeginNode around the
+        # statements; the probe goes before its first statement.
+        body = body.statements if body.is_a?(Prism::BeginNode)
+        raise "Unsupported test body" unless body.is_a?(Prism::StatementsNode)
+        offsets << body.location.start_offset
       end
       false
     end
@@ -30,7 +34,9 @@ module PortableProbes
       [path, changed]
     end
     result = Portable.measure(copies, sig)
-    actual = result.fetch(:diagnostics).select { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("__railscan_probe__") }
+    # Steep checks the block of a call it cannot resolve more than once, so
+    # one probe can be reported twice at the same place.
+    actual = result.fetch(:diagnostics).select { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("__railscan_probe__") }.uniq { _1.values_at(:path, :line, :column) }
     raise "Unchecked tests" unless actual.map { _1[:path] }.tally == counts.reject { |_, v| v.zero? }
     counts
   end

@@ -167,6 +167,11 @@ signature declares the module and no nesting could name another.
 A class a contract writes inside a module, such as `class Request` in
 `module ::ActionDispatch`, is found by its full name, so it takes the
 methods it leaves out too.
+A helper module under `app/helpers/` is declared with its methods even
+though they are instance methods: Rails mixes it only into views and into
+the `ActionView::TestCase` its name gives, so it hides no typed method.
+Such a test class includes that helper, found as Active Support finds it,
+unless its body names another with `tests` or `helper_class=`.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

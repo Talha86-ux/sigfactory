@@ -78,4 +78,17 @@ class PortableSkeletonsTest < Minitest::Test
     assert_equal 1, report[:added]
     assert_includes rbs, "class ::Item\n  def label: () ?{ (?) -> untyped } -> untyped\nend\n"
   end
+  def test_a_helper_test_includes_the_helper_its_name_gives
+    files = {
+      "app/helpers/shelf_helper.rb" => "module ShelfHelper\n  def label(item) = item.to_s\nend\n",
+      "app/models/shelving.rb" => "module Shelving\n  def stack = 1\nend\n",
+      "test/helpers/shelf_helper_test.rb" => "class ShelfHelperTest < ActionView::TestCase\nend\n",
+      "test/helpers/other_test.rb" => "class OtherTest < ActionView::TestCase\n  tests ShelfHelper\nend\n"
+    }
+    rbs, report = render(files, "class ::ShelfHelperTest\nend\nclass ::OtherTest\nend\n")
+    assert_includes rbs, "module ::ShelfHelper\n  def label: (untyped item) ?{ (?) -> untyped } -> untyped\nend\n"
+    assert_includes rbs, "class ::ShelfHelperTest\n  include ::ShelfHelper\nend\n"
+    refute_includes rbs, "class ::OtherTest\n  include"
+    assert_equal "instance methods of a module", report[:left]["Shelving"]
+  end
 end

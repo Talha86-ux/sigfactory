@@ -152,6 +152,7 @@ module PortableSkeletons
       end
     end
     decls.each { walk.(_1, "") }
+    renamed = helper_overrides(readable)
     rows = []
     rbs = +""
     outlines.sort.each do |name, parts|
@@ -165,7 +166,11 @@ module PortableSkeletons
         path = ref.path.delete_prefix("::")
         nested = ref.nesting.each_index.map { |index| "#{ref.nesting[0..index].join("::")}::#{path}" }
         path if kinds[path] == "module" && !outlines.key?(path) && nested.none? { kinds.key?(_1) } && !included[name].include?(path)
-      end.uniq
+      end
+      # The helper an ActionView::TestCase includes by its name.
+      helper = tested_helper(name, parts, kinds, renamed)
+      mixins << helper if helper && !included[name].include?(helper)
+      mixins.uniq!
       next if methods.empty? && mixins.empty?
       rbs << "#{kinds[name]} ::#{name}\n"
       mixins.each { rbs << "  include ::#{_1}\n" }
@@ -176,6 +181,49 @@ module PortableSkeletons
       rbs << "end\n"
     end
     [rbs, rows]
+  end
+
+  # ActionView::TestCase includes the helper module its name gives,
+  # dropping Test and then each last name segment until a module answers
+  # (ActiveSupport::Testing::ConstantLookup). A class that names its helper
+  # with tests, or sets helper_class, is left alone; helper only adds.
+  def self.tested_helper(name, parts, kinds, renamed)
+    return if renamed.include?(name)
+    return unless parts.any? { _1.superclass&.path&.delete_prefix("::") == "ActionView::TestCase" }
+    names = name.split("::")
+    until names.empty?
+      names[-1] = names[-1].sub(/Test\z/, "")
+      candidate = names.join("::")
+      return candidate if kinds[candidate] == "module"
+      # A class is passed over, as Ruby does; a name the signature does not
+      # declare may still be a module, so the search stops there.
+      return unless kinds[candidate] == "class"
+      names.pop
+    end
+  end
+
+  def self.helper_overrides(files)
+    found = Set.new
+    files.each do |_, text|
+      result = Prism.parse(text)
+      next unless result.success?
+      walk = lambda do |node, nesting|
+        next unless node
+        if node.is_a?(Prism::ClassNode)
+          name = [nesting, node.constant_path.slice.delete_prefix("::")].reject(&:empty?).join("::")
+          calls = node.body ? node.body.breadth_first_search { _1.is_a?(Prism::CallNode) && %i[tests helper_class=].include?(_1.name) } : nil
+          found << name if calls
+          node.body&.compact_child_nodes&.each { walk.(_1, name) }
+        elsif node.is_a?(Prism::ModuleNode)
+          name = [nesting, node.constant_path.slice.delete_prefix("::")].reject(&:empty?).join("::")
+          node.body&.compact_child_nodes&.each { walk.(_1, name) }
+        else
+          node.compact_child_nodes.each { walk.(_1, nesting) }
+        end
+      end
+      walk.(result.value, "")
+    end
+    found
   end
 
   def self.line(method)
@@ -208,6 +256,11 @@ module PortableSkeletons
     # the Rails surface lists with every method untyped.
     library = text.scan(/^module ::([\w:]+)$/).flatten.to_set - names
     shapes = {}
+    # A helper module's methods run in a view, or in the ActionView::TestCase
+    # named after it, which include it; no model or controller does, so its
+    # untyped methods hide no typed one.
+    helpers = own.select { |path, _| path.start_with?("app/helpers/") }
+      .flat_map { |_, source| Sigfactory::Outline.of(source) }.select { _1.kind == "module" }.map(&:name).to_set
     outlines.each do |name, parts|
       kinds = parts.map(&:kind).uniq
       supers = parts.filter_map { resolve(_1.superclass, names) }.uniq
@@ -217,7 +270,7 @@ module PortableSkeletons
       next shapes[name] = { reason: "more than one superclass" } if supers.size > 1
       # A module method runs on whatever includes the module, which its
       # source does not name.
-      if kinds.first == "module" && parts.flat_map(&:defined_methods).any? { !_1.singleton }
+      if kinds.first == "module" && !helpers.include?(name) && parts.flat_map(&:defined_methods).any? { !_1.singleton }
         next shapes[name] = { reason: "instance methods of a module" }
       end
       mixins = parts.flat_map { |part| part.includes.map { [:include, resolve(_1, names)] } + part.extends.map { [:extend, resolve(_1, names)] } }.uniq

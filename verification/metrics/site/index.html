@@ -127,7 +127,10 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
   const rows = text.split('\n').filter(Boolean).map(line => JSON.parse(line)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const latest = key => [...rows].reverse().find(row => row[key]);
   const types = latest('types'), features = latest('features'), lean = rows[rows.length - 1].lean;
+  const calls = features?.features.calls, all = calls && calls.open + calls.shop + calls.target;
+  const share = n => `${Math.floor(100 * n / all)}%`;
   document.getElementById('tiles').innerHTML =
+    (calls ? tile(share(calls.shop + calls.target), `of ${all.toLocaleString()} Writebook calls to the Rails features below go to one with a Lean model. ${share(calls.target)} are checked in Lean on Writebook itself`) : '') +
     (types ? tile(`${Math.floor(100 * types.types.typed / types.types.all)}%`, `of ${types.types.all.toLocaleString()} Writebook calls typed`) : '') +
     (features ? tile(`${features.features.used}`, `Rails features Writebook uses: ${features.features.stages.target} checked in Lean on Writebook, ${features.features.stages.shop} checked on the shop fixture only, ${features.features.stages.open} with no Lean model yet`) : '') +
     tile(lean.theorems, `Lean theorems, sorry ${lean.sorry}`);

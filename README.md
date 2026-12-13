@@ -1,7 +1,7 @@
 # railscan (Rails Code Analyzer)
 
 [![Writebook calls typed](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-types.json)](https://meganemura.github.io/railscan/)
-[![Rails features checked in Lean on Writebook](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-features.json)](https://meganemura.github.io/railscan/)
+[![Writebook calls with a Lean model](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-features.json)](https://meganemura.github.io/railscan/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-theorems.json)](https://meganemura.github.io/railscan/)
 
 The badges come from [a daily run on Writebook](https://meganemura.github.io/railscan/) at a pinned commit. [verification/metrics](verification/metrics/README.md) says what each one counts.

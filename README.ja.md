@@ -1,7 +1,7 @@
 # railscan (Rails Code Analyzer)
 
 [![Writebook calls typed](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-types.json)](https://meganemura.github.io/railscan/)
-[![Rails features checked in Lean on Writebook](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-features.json)](https://meganemura.github.io/railscan/)
+[![Writebook calls with a Lean model](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-features.json)](https://meganemura.github.io/railscan/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/railscan/badge-theorems.json)](https://meganemura.github.io/railscan/)
 
 バッジの数字は、コミットを固定した Writebook で[毎日測った結果](https://meganemura.github.io/railscan/)です。

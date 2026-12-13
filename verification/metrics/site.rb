@@ -24,6 +24,10 @@ features = lines.reverse.find { _1["features"] }
 lean = lines.last&.fetch("lean")
 badge.("badge-types", "Writebook calls typed",
   typed ? "#{(100.0 * typed["types"]["typed"] / typed["types"]["all"]).floor}%" : "no run")
-badge.("badge-features", "Rails features checked in Lean on Writebook",
-  features ? "#{features["features"]["stages"]["target"]} of #{features["features"]["used"]}" : "no run")
+# Each feature weighs as much as Writebook calls it, so the share follows the
+# code that runs. A model checked on the shop only counts as modeled.
+calls = features&.dig("features", "calls")
+share = ->(n) { "#{(100.0 * n / calls.values.sum).floor}%" }
+badge.("badge-features", "Writebook calls with a Lean model",
+  calls ? "#{share.(calls["shop"] + calls["target"])}, checked on Writebook #{share.(calls["target"])}" : "no run")
 badge.("badge-theorems", "Lean theorems", lean ? "#{lean["theorems"]}, sorry #{lean["sorry"]}" : "no run")

@@ -2,7 +2,7 @@
   "railscan": 17,
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "b8fbb0780e3ad0996614afd84c9288a801d58d20b9c935df37bb8f4465d1dfd5",
+    "digest": "bdd0470664a74a9906339484157607589a286f5cd66ada55542a85dde7fe7f26",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -63,7 +63,7 @@
       "app/services/receipt_link.rb": "7cefe030765411d325c1f4a030c3209a9ac8651b60194285d10383a724a0456a",
       "app/services/restock.rb": "2b34d0603b5c12255925f6bc8559f85574a270d6dda25d4c616082a92fa90253",
       "app/services/rounded_price.rb": "49b987f7fbbe518ebc7e5b0e07cf5953d6e0bae006c94a2c4378192c2aba42c5",
-      "app/services/shipping_quote.rb": "4d4ab0bbe07950bdd67406e2da59aec014b476eaa6bc765893dd123ab9d993cc",
+      "app/services/shipping_quote.rb": "c9f4dfdcdb567d8fe3e844772ae61539bc519ae8c28af3263895fbe557d9e89c",
       "app/services/tracking/route.rb": "311122d148775bf1b050f0c89f6acab51d1c4582ca98269b1bae4d79b7d28ae2",
       "config/application.rb": "ab28ca0f898c941586c61e7d093d5387814a53748a4bba5e3e255c0e32c23a8d",
       "config/railscan.rb": "0903d45c2499a41f25ce287f2b080ba25429b883a7e5d3e7ec222b3f1e9f99a3",

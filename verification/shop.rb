@@ -22,7 +22,8 @@ report = Inventory.report(lock, cache)
 warn report[:summary].inspect
 puts JSON.generate(report)
 summary = report.fetch(:summary)
-abort "Incomplete inventory" unless summary.values_at(:gems, :direct, :unavailable, :parse_errors) == [66, 2, 0, 0]
+# The Bundler that BUNDLED WITH names counts as a toolchain row beside the 66 locked gems.
+abort "Incomplete inventory" unless [summary[:gems] - summary[:toolchain], summary[:direct], summary[:unavailable], summary[:parse_errors]] == [66, 2, 0, 0]
 rack = report[:gems].find { _1[:name] == "rack" }
 reader = rack[:methods].find { _1[:owner] == "Rack" && _1[:singleton] && _1[:name] == "release" }
 text = reader.fetch(:rbs)

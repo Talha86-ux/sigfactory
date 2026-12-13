@@ -72,6 +72,18 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
   replay_bundle
   bundle exec ruby "$root"/verification/queries/model_query_replay.rb "$output/model_query_plan.json"
 ) > "$output/model_query_observations.json"
+# The writers a model's own class and mixins define above Active Record, read
+# from a booted copy of the target; without one, no column writer is typed
+# on a model whose Model.new is not.
+(
+  if [[ -n $target_gemfile ]]; then
+    target_bundle
+    bundle exec ruby "$root"/verification/models/writer_replay.rb "${target_gemfile%/*}" 2>/dev/null ||
+      echo '{"unresolved": "the copy of the target did not boot"}'
+  else
+    echo '{"unresolved": "no booted copy of the target"}'
+  fi
+) > "$output/writer_observations.json"
 bundle exec ruby verification/models/portable_typed_ids.rb "$app" "$cache" > "$output/typed_id_plan.json"
 (
   replay_bundle

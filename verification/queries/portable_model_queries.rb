@@ -343,6 +343,9 @@ module PortableModelQueries
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
     return [text, { observation:, models: [] }] if models.empty?
     groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    writer_path = File.join(File.dirname(replay_path), "writer_observations.json")
+    booted_writers = File.file?(writer_path) ? JSON.parse(File.read(writer_path)) : {}
+    booted_writers = {} if booted_writers["unresolved"]
     edges = models.values.flat_map do |model|
       model.fetch(:associations).select { PortableSchema.direct_collection?(_1) }
     end
@@ -468,9 +471,15 @@ module PortableModelQueries
       # Model.new hands each key of its hash to that key's writer
       # (public_send("#{key}=")), so a column's writer takes what the hash
       # field takes. Ruby gives the right side back from an assignment.
+      # Where new is not typed, a booted copy of the target says which
+      # writers the model's class and mixins define above Active Record,
+      # such as Devise's; the other column writers are Active Record's.
       writers = []
-      if class_construct
-        own = defs.reject(&:receiver).map { _1.name.to_s }
+      booted = booted_writers.dig("models", name)
+      booted = nil unless booted && !booted.fetch("missing") && files[booted.fetch("path")] &&
+        Digest::SHA256.hexdigest(files.fetch(booted.fetch("path"))) == booted.fetch("digest")
+      if class_construct || booted
+        own = defs.reject(&:receiver).map { _1.name.to_s } + (booted ? booted.fetch("writers") : [])
         skipped = enumerations.map { _1.fetch(:name) } + aliases.map { _1.fetch(:name) }
         writers = (model.fetch(:columns).map { _1.fetch(:name) } & attributes.fetch(name).keys)
           .reject { skipped.include?(_1) || own.include?("#{_1}=") }
@@ -512,7 +521,7 @@ module PortableModelQueries
       rbs << "end\n"
       emitted << { name:, fields:, query_types:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
-        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, order_columns: columns, class_order:, class_last:,
+        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
         sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
     end

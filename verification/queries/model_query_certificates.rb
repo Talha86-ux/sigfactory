@@ -36,10 +36,11 @@ module ModelQueryCertificates
   end
 
   # A column writer takes and gives back the type of its create_attributes
-  # field, and exists only where Model.new is typed.
+  # field, and exists only where Model.new is typed or a booted copy of the
+  # target shows no writer of its own above Active Record.
   def self.verify_writers(members, row)
     writers = row.fetch("writers", [])
-    raise "Writers without a typed new" if writers.any? && !row["class_construct"]
+    raise "Writers without a typed new or a booted copy" if writers.any? && !row["class_construct"] && !row["writers_booted"]
     writers.each do |column|
       type = row.fetch("fields").fetch(column)
       raise "Changed writer #{column}" unless definition(members, :"#{column}=", :instance).map(&:to_s) == [RBS::Parser.parse_method_type("(#{type}) -> (#{type})").to_s]

@@ -265,6 +265,13 @@ field's type, since Active Model assigns a hash through
 its value and leaves the record as `new` with that key does, and
 `assign_one` proves a one-key hash is that writer's call. Enum and alias
 writers keep their own contracts, and a model's own `def x=` stays.
+Where `new` is not typed, such as a model with Devise's `devise` macro,
+[the writer replay](../models/writer_replay.rb) boots a copy of the target
+in its test environment and lists the writers the model's class and the
+modules it mixes in define above Active Record, leaving out the generated
+attribute and association methods. The other column writers are Active
+Record's and get the same types, when the model's file has the digest the
+checked tree has and nothing above Active Record defines `method_missing`.
 Recognized association declarations keep their literal
 name and options. Simple scope lambdas use the target model's query
 interface as their receiver.

@@ -175,6 +175,9 @@ unless its body names another with `tests` or `helper_class=`.
 A def written outside any class or module, such as a helper at the end of
 `test/test_helper.rb`, is declared as a private method of `Object`, unless
 Ruby itself already answers that name.
+A column whose storage the schema step does not type, such as a Postgres
+array or a `time` column, still has Active Record's reader and writer;
+those are declared untyped on the model.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

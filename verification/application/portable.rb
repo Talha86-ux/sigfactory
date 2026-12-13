@@ -246,7 +246,7 @@ module Portable
     application, report[:library_references] = PortableLibrarySurface.declare(application, output)
     application, report[:skeletons] = PortableSkeletons.render(files, application)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
-    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models).map { _1[:owner] })
+    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models))
     application, report[:capybara] = PortableCapybara.render(application, files, output, File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:capybara].delete(:certificate))
       File.write("#{output}/CapybaraChecks.lean", certificate)

@@ -183,15 +183,22 @@ def self.referenced(decls, observed, counts)
   # A model's declaration is closed too: a reader its contract leaves out,
   # such as an association with options the contract does not read, would be
   # refused. This declares, untyped, each method a macro in the model's own
-  # body defines that the model and its ancestors do not declare.
-  def self.models(signature, files, names)
+  # body defines that the model and its ancestors do not declare, and the
+  # reader and writer of each column whose storage the schema step does not
+  # type, such as a Postgres array or a time of day.
+  def self.models(signature, files, rows)
+    names = rows.map { _1[:owner] }
+    untyped_columns = rows.to_h do |row|
+      columns = row[:columns].select { _1[:reason] == "unsupported storage" && _1[:name].to_s.match?(PortableSchema::IDENT) }
+      [row[:owner], columns.flat_map { [_1[:name], "#{_1[:name]}="] }]
+    end
     decls = RBS::Parser.parse_signature(signature).last
     groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
     added = +""
     counts = {}
     names.each do |name|
       next unless decls.any? { _1.is_a?(RBS::AST::Declarations::Class) && _1.name.to_s == "::#{name}" }
-      generated = groups.fetch(name, []).flat_map { |_, klass| PortableModelWriters.generated(klass) }
+      generated = groups.fetch(name, []).flat_map { |_, klass| PortableModelWriters.generated(klass) } + untyped_columns.fetch(name, [])
       body = PortableApplication.untyped(generated, answered(decls, "::#{name}").fetch(:instance, []))
       next if body.empty?
       counts[name] = body.lines.size

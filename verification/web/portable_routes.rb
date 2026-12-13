@@ -160,6 +160,24 @@ module PortableRoutes
     ] }
   }.freeze
 
+  # A system test answers a named route through its url_helpers, a module
+  # holding the routes of ActionDispatch.test_app, which the Action Dispatch
+  # railtie sets to the app.
+  SYSTEM_TEST_ROUTES = {
+    "actionpack" => {
+      "lib/action_dispatch/system_test_case.rb" => [
+        "include ActionDispatch.test_app.routes.url_helpers", "def method_missing(name, ...)",
+        "if url_helpers.respond_to?(name)", "url_helpers.public_send(name, ...)"
+      ],
+      "lib/action_dispatch/railtie.rb" => ["ActionDispatch.test_app = app"]
+    }
+  }.freeze
+
+  def self.system_test_routes?(files, lock, cache)
+    cache && files.any? { |path, text| path.start_with?("test/") && text.match?(/<\s*(?:::)?ActionDispatch::SystemTestCase\b/) } &&
+      PortableParameters.sources(lock, cache, files: SYSTEM_TEST_ROUTES)
+  end
+
   def self.test_case_routes?(files, lock, cache)
     helper = files["test/test_helper.rb"]
     cache && helper&.match?(/^require ["']rails\/test_help["']$/) &&
@@ -206,7 +224,9 @@ module PortableRoutes
     controller_roots = controllers.select { PortableParameters::BASES.include?(_1[:parent]) }
     untyped = untyped_helpers(observation, helpers) - controller_defs(files, controllers)
     test_case = test_case_routes?(files, File.binread(File.join(root, "Gemfile.lock")), cache)
-    owners = controller_roots.map { _1[:owner] } + (test_case ? ["ActionController::TestCase"] : [])
+    system_test = system_test_routes?(files, File.binread(File.join(root, "Gemfile.lock")), cache)
+    owners = controller_roots.map { _1[:owner] } + (test_case ? ["ActionController::TestCase"] : []) +
+      (system_test ? ["ActionDispatch::SystemTestCase"] : [])
     owners.each do |owner|
       rbs << "class ::#{owner}\n"
       helpers.each do |helper|
@@ -217,12 +237,13 @@ module PortableRoutes
       rbs << PortableApplication.untyped(untyped, [])
       rbs << "end\n"
     end
-    result = { roots: controller_roots.map { _1[:owner] }, helpers:, untyped_helpers: untyped, test_case: !!test_case,
+    result = { roots: controller_roots.map { _1[:owner] }, helpers:, untyped_helpers: untyped, test_case: !!test_case, system_test: !!system_test,
       models:, default_parameters: defaults, observation:,
       assumptions: ["standard Rails inflector and draw context", "controller receives the app's routes",
         "standard path helper options on normal return", "no custom helper replacement",
         *("no gem replaces Active Record's to_param" if defaults.any?),
-        *("a controller test names the controller it tests" if test_case)] }
+        *("a controller test names the controller it tests" if test_case),
+        *("a system test's routes are the app's" if system_test)] }
     [text + rbs, result]
   end
 end

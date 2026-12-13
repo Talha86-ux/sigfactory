@@ -81,6 +81,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | a booted copy's table names and the methods its models answer (Writebook 1032 to 849) | 101 | 1349 |
 | namespaced models under an app module, untyped model constants, scope and where-chain gaps, time ranges in where (Writebook 849 to 673) | 101 | 1349 |
 | namespaced controllers, API controllers with params and routes, controller macro lambdas on the controller (Writebook 673 to 581) | 100 | 1349 |
+| system tests and tests that inherit an app test case, with the route helpers a system test forwards (Writebook 581 to 487) | 100 | 1349 |
 
 A scalar column's `where` value also takes a set of that type and a range whose ends are bound as the column, including a nil end. A `belongs_to` name takes the record, nil, or a list or set of records. The result stays the model's query. The replay, on the shop's Rails and on Writebook's Rails, checks a finite range, an endless range, a set, an empty set, `where(shelf: shelf)`, and that a string range on an integer column is cast. On this tree the distinct errors stay 154 and the untyped receivers stay 1367. The step adds no diagnostic.
 

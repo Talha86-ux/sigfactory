@@ -20,7 +20,8 @@ module PortableTests
     "ActionController::TestCase" => ["actionpack", "lib/action_controller/test_case.rb"],
     "ActiveJob::TestCase" => ["activejob", "lib/active_job/test_case.rb"],
     "ActionMailer::TestCase" => ["actionmailer", "lib/action_mailer/test_case.rb"],
-    "ActionView::TestCase" => ["actionview", "lib/action_view/test_case.rb"]
+    "ActionView::TestCase" => ["actionview", "lib/action_view/test_case.rb"],
+    "ActionDispatch::SystemTestCase" => ["actionpack", "lib/action_dispatch/system_test_case.rb"]
   }.freeze
 
   # The base test cases the app's test classes use, each checked in its
@@ -33,7 +34,7 @@ module PortableTests
       source = nil
       Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) { |path, entry| source = entry.read if path == file }
       module_name = name.split("::").first
-      raise "Changed #{name}" unless source&.include?("module #{module_name}") && source.include?("  class TestCase < ActiveSupport::TestCase")
+      raise "Changed #{name}" unless source&.include?("module #{module_name}") && source.include?("  class #{name.split('::').last} < ActiveSupport::TestCase")
       [name, { gem: gem.fetch(:id), path: file, sha256: Digest::SHA256.hexdigest(source) }]
     end
   end
@@ -165,15 +166,21 @@ files.each do |path, text|
     nodes[name] << [path, node] if name.match?(/\A[A-Z]\w*::[A-Z]\w*\z/) && modules.include?(name.split("::").first)
   end
 end
-classes = nodes.filter_map do |name, defs|
+candidates = nodes.filter_map do |name, defs|
       # A class written in several files is one class when every file
       # names the same superclass; Ruby refuses a reopening with another.
       written = defs.map { _2.superclass&.slice }.uniq
       next unless written.one?
       path, node = defs.first
-      parent = written.first
-      next unless parents.include?(parent)
-      { name:, parent:, path:, line: node.location.start_line }
+      { name:, parent: written.first, path:, line: node.location.start_line }
+    end
+    # A test may inherit an app test case, such as ApplicationSystemTestCase,
+    # which is kept when it reaches a Rails base the same way.
+    classes = []
+    loop do
+      more = candidates.select { |row| !classes.include?(row) && (parents.include?(row[:parent]) || classes.any? { _1[:name] == row[:parent] }) }
+      break if more.empty?
+      classes.concat(more)
     end
     bases = bases(classes.map { _1[:parent] }.uniq, lock, cache)
     text = <<~RBS

@@ -147,3 +147,5 @@ the DSL is declared untyped.
 the DSL answers none of these names, and that `visitt` is not one of them.
 The probe accepts the calls the replay ran and rejects `visitt`, a
 `fill_in` without `with:`, and a `visit` with two arguments.
+
+`ActionDispatch::SystemTestCase` is one of the checked bases, and a test that inherits an app test case, such as `ApplicationSystemTestCase`, is declared when that case reaches a checked base. A system test answers the app's route helpers, as its `method_missing` forwards a name its `url_helpers` answer; the archive markers say so.

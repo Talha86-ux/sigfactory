@@ -2,8 +2,8 @@
 
 Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
 
-Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of Writebook railscan can type.
-It appends one JSON line to `history.jsonl` on the `metrics` branch and publishes a chart and three badges to GitHub Pages.
+Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of each target application railscan can type, in the order of [the research goals](../../docs/goals.md#target-applications): CodeTriage, then Writebook. Lobsters and Campfire join when their turn comes. Fizzy is tried on a local copy only, and its numbers are not published.
+It appends one JSON line per target to `history.jsonl` on the `metrics` branch and publishes a chart and three badges to GitHub Pages.
 No number is committed to `main`, so a change to `main` never has to update one.
 
 ## What one line holds
@@ -32,15 +32,15 @@ checked_on: [writebook]
 
 `calls` names the methods to count by name; `call_suffixes` counts every method that ends with a suffix, such as `_path`.
 `lean` names the models in `lean/` that the contract rests on. `checked_on` names the targets whose own calls the contract was checked on.
-When a contract is checked on Writebook, add `writebook` to `checked_on` in the same commit.
+When a contract is checked on a target, add its name (`codetriage`, `writebook`) to `checked_on` in the same commit.
 A name is not a receiver: `find` on an Array counts as a finder call, and ERB is not read.
 
 ## Run it by hand
 
 ```sh
-ruby verification/metrics/measure.rb --target writebook verification/targets/writebook --detail
-bash verification/metrics/types.sh verification/targets/writebook "$run" "$run/stats.csv"
-ruby verification/metrics/measure.rb --target writebook verification/targets/writebook --stats "$run/stats.csv" > line.json
+ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --detail
+bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
+ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --stats "$run/stats.csv" > line.json
 ruby verification/metrics/site.rb history.jsonl site
 ```
 
@@ -54,3 +54,10 @@ On 2026-12-13, at railscan `ce581a6` with Ruby 3.4.10 and scarp 0.1.0, on Writeb
 - Lean: 58 models, 226 theorems, 0 `sorry`, 0 `axiom`. 46 models are certified, 5 replayed, 7 modeled.
 - Features: Writebook calls 34 of the 36 features. 1 is checked on Writebook (status codes through `head`, 27 calls), 21 on the shop only, and 12 have no Lean model yet.
 - Types: 2,360 typed and 888 untyped of 3,322 calls in 117 files, the same as the baseline in [the plan](../PLAN.md#writebook).
+
+## CodeTriage
+
+On 2026-12-13, at CodeTriage `b1041cb` with Ruby 3.4.10 and scarp 0.1.0: 2,114 calls in 70 files, 1,279 typed and 752 untyped (60% typed).
+CodeTriage uses 28 of the 36 features. None is checked on CodeTriage yet, 18 are checked on the shop only, and 10 have no Lean model.
+`types.sh` copies `config/database.ci.yml` to `config/database.yml`, and the workflow gives it Postgres 16 with the user and password that file names.
+It loads the schema rather than running `db:prepare`, because CodeTriage's seeds enqueue jobs into Redis.

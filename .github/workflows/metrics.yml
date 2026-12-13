@@ -1,11 +1,12 @@
 name: Metrics
 
-# Once a day, measures how far the Lean models reach and how much of
-# Writebook railscan can type, appends one line to history.jsonl on the
-# metrics branch, and publishes the chart and the badges to Pages. The
-# numbers live on that branch and on Pages, never in a commit to main, so no
-# change to main has to update them. verification/metrics/README.md has the
-# fields.
+# Once a day, measures how far the Lean models reach and how much of each
+# target application railscan can type, appends one line per target to
+# history.jsonl on the metrics branch, and publishes the chart and the
+# badges to Pages. The numbers live on that branch and on Pages, never in a
+# commit to main, so no change to main has to update them.
+# verification/metrics/README.md has the fields, and docs/goals.md the
+# targets and their order.
 on:
   schedule:
     - cron: "17 18 * * *"
@@ -25,10 +26,21 @@ jobs:
     permissions:
       # Appends to the metrics branch.
       contents: write
+    # CodeTriage keeps its data in Postgres, with the user and password of
+    # its own CI (config/database.ci.yml).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check out Writebook at its pinned commit
-        run: git submodule update --init --depth 1 verification/targets/writebook
+      - name: Check out the targets at their pinned commits
+        run: git submodule update --init --depth 1 verification/targets/codetriage verification/targets/writebook
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
         with:
           ruby-version: "3.4"
@@ -44,6 +56,22 @@ jobs:
         id: lean
         run: |
           if bash verification/check.sh; then echo "result=pass" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/codetriage-bundle
+          key: codetriage-bundle-${{ hashFiles('verification/targets/codetriage/Gemfile.lock', 'railscan.gemspec') }}
+          restore-keys: codetriage-bundle-
+      # Without signatures Steep reads nothing, so a failed init is no
+      # count: the line keeps types null rather than a wrong number.
+      - name: Count CodeTriage's typed and untyped calls
+        id: codetriage
+        continue-on-error: true
+        env:
+          BUNDLE_PATH: /home/runner/codetriage-bundle
+        run: |
+          bash verification/metrics/types.sh verification/targets/codetriage "$RUNNER_TEMP/codetriage" "$RUNNER_TEMP/codetriage.csv"
+          revision=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("gems").filter_map { _1.dig("source", "revision") }.uniq.join(" ")' "$RUNNER_TEMP/codetriage/app/rbs_collection.lock.yaml")
+          echo "collection=$revision" >> "$GITHUB_OUTPUT"
       # Writebook loads ruby-vips when it boots, and ruby-vips needs libvips.
       - name: Install libvips
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
@@ -52,27 +80,32 @@ jobs:
           path: /home/runner/writebook-bundle
           key: writebook-bundle-${{ hashFiles('verification/targets/writebook/Gemfile.lock', 'railscan.gemspec') }}
           restore-keys: writebook-bundle-
-      # Without signatures Steep reads nothing, so a failed init is no
-      # count: the line keeps types null rather than a wrong number.
       - name: Count Writebook's typed and untyped calls
-        id: types
+        id: writebook
         continue-on-error: true
         env:
           BUNDLE_PATH: /home/runner/writebook-bundle
         run: |
-          bash verification/metrics/types.sh verification/targets/writebook "$RUNNER_TEMP/writebook" "$RUNNER_TEMP/stats.csv"
+          bash verification/metrics/types.sh verification/targets/writebook "$RUNNER_TEMP/writebook" "$RUNNER_TEMP/writebook.csv"
           revision=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("gems").filter_map { _1.dig("source", "revision") }.uniq.join(" ")' "$RUNNER_TEMP/writebook/app/rbs_collection.lock.yaml")
           echo "collection=$revision" >> "$GITHUB_OUTPUT"
+      # One line per target, in the order of docs/goals.md.
       - name: Measure
         run: |
-          stats=()
-          if [ -s "$RUNNER_TEMP/stats.csv" ] && [ "${{ steps.types.outcome }}" = success ]; then stats=(--stats "$RUNNER_TEMP/stats.csv"); fi
-          ruby verification/metrics/measure.rb --target writebook verification/targets/writebook \
-            --commit "$GITHUB_SHA" "${stats[@]}" --lean-build "${{ steps.lean.outputs.result }}" \
-            --version "ruby=$(ruby -e 'print RUBY_VERSION')" \
-            --version "lean=$(lean --version | awk '{print $3}' | tr -d ',')" \
-            --version "scarp=0.1.0" \
-            --version "collection=${{ steps.types.outputs.collection }}" > "$RUNNER_TEMP/line.json"
+          measure() {
+            local target=$1 outcome=$2 collection=$3 stats=()
+            if [ -s "$RUNNER_TEMP/$target.csv" ] && [ "$outcome" = success ]; then stats=(--stats "$RUNNER_TEMP/$target.csv"); fi
+            ruby verification/metrics/measure.rb --target "$target" "verification/targets/$target" \
+              --commit "$GITHUB_SHA" "${stats[@]}" --lean-build "${{ steps.lean.outputs.result }}" \
+              --version "ruby=$(ruby -e 'print RUBY_VERSION')" \
+              --version "lean=$(lean --version | awk '{print $3}' | tr -d ',')" \
+              --version "scarp=0.1.0" \
+              --version "collection=$collection"
+          }
+          {
+            measure codetriage "${{ steps.codetriage.outcome }}" "${{ steps.codetriage.outputs.collection }}"
+            measure writebook "${{ steps.writebook.outcome }}" "${{ steps.writebook.outputs.collection }}"
+          } > "$RUNNER_TEMP/line.json"
           cat "$RUNNER_TEMP/line.json"
       - name: Append the line to the metrics branch
         run: |

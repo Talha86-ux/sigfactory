@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>railscan: Lean and type coverage on Writebook</title>
+<title>railscan: Lean and type coverage on real Rails apps</title>
 <style>
   :root {
     color-scheme: light;
@@ -21,6 +21,9 @@
     font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 32px 0 4px; }
+  h3 { font-size: 15px; margin: 24px 0 4px; }
+  table.targets { margin-top: 8px; }
+  table.targets th, table.targets td { text-align: left; }
   p.note { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 20px 0; }
   .tile { border: 1px solid var(--grid); border-radius: 8px; padding: 12px 14px; }
@@ -41,24 +44,26 @@
 </style>
 </head>
 <body>
-<h1>railscan on Writebook</h1>
+<h1>railscan on real Rails apps</h1>
 <p class="note"><a href="https://github.com/meganemura/railscan">github.com/meganemura/railscan</a></p>
-<p class="note">How much of a real Rails app railscan can type check, and how much of it rests on contracts checked in Lean.
-Writebook is pinned at one commit, so a change in these numbers comes from railscan or its tools.
+<p class="note">How much of real Rails apps railscan can type check, and how much of it rests on contracts checked in Lean.
+Each app is pinned at one commit, so a change in these numbers comes from railscan or its tools.
 Each point is one daily run; <a href="history.jsonl">history.jsonl</a> holds every run.</p>
 
-<div class="tiles" id="tiles"></div>
+<h2>The apps, in order</h2>
+<p class="note">The work takes one app at a time, from the smallest and most ordinary to the largest, and runs the same commands on each.
+CodeTriage comes first: it runs on released Rails, and its lock has a checksum for every gem.
+The list and its reasons are in <a href="https://github.com/meganemura/railscan/blob/main/docs/goals.md#target-applications">docs/goals.md</a>.</p>
+<table class="targets">
+<tr><th>Order</th><th>App</th><th>License</th><th>Ruby in app/</th><th>Here</th></tr>
+<tr><td>1</td><td><a href="https://github.com/codetriage/CodeTriage">CodeTriage</a></td><td>MIT</td><td>about 3,000 lines</td><td>measured daily</td></tr>
+<tr><td>2</td><td><a href="https://github.com/basecamp/writebook">Writebook</a></td><td>MIT</td><td>about 4,700 lines</td><td>measured daily</td></tr>
+<tr><td>3</td><td><a href="https://github.com/lobsters/lobsters">Lobsters</a></td><td>BSD-3-Clause</td><td>about 11,600 lines</td><td>later</td></tr>
+<tr><td>4</td><td><a href="https://github.com/basecamp/fizzy">Fizzy</a></td><td>O'Saasy</td><td>about 16,800 lines</td><td>local copy only, not published</td></tr>
+<tr><td>5</td><td><a href="https://github.com/basecamp/once-campfire">Campfire</a></td><td>MIT</td><td>about 6,400 lines</td><td>later</td></tr>
+</table>
 
-<h2>Writebook calls the checker can type</h2>
-<p class="note">Calls in <code>app/</code> and <code>lib/</code> after <code>railscan init</code>, counted by <code>scarp stats</code>.</p>
-<div class="legend" id="legend-types"></div>
-<div id="chart-types"></div>
-
-<h2>Rails features Writebook uses, by evidence</h2>
-<p class="note">A feature is checked on Writebook when its Lean model was certified against Writebook's own calls.
-Shop only means a Lean model exists and was certified on the test fixture alone. Open means no Lean model yet: a good place to help.</p>
-<div class="legend" id="legend-features"></div>
-<div id="chart-features"></div>
+<div id="targets"></div>
 
 <h2>Lean theorems</h2>
 <p class="note">Theorems and lemmas in <code>verification/lean/</code>.</p>
@@ -123,40 +128,68 @@ function tile(value, label) {
   return `<div class="tile"><div class="value">${value}</div><div class="label">${label}</div></div>`;
 }
 
-fetch('history.jsonl').then(r => r.text()).then(text => {
-  const rows = text.split('\n').filter(Boolean).map(line => JSON.parse(line)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+// The order of docs/goals.md. A target with no line yet is not drawn.
+const TARGETS = [
+  { id: 'codetriage', title: 'CodeTriage' },
+  { id: 'writebook', title: 'Writebook' },
+  { id: 'lobsters', title: 'Lobsters' },
+  { id: 'campfire', title: 'Campfire' }
+];
+
+function section(t, rows) {
   const latest = key => [...rows].reverse().find(row => row[key]);
-  const types = latest('types'), features = latest('features'), lean = rows[rows.length - 1].lean;
+  const types = latest('types'), features = latest('features');
   const calls = features?.features.calls, all = calls && calls.open + calls.shop + calls.target;
   const share = n => `${Math.floor(100 * n / all)}%`;
-  document.getElementById('tiles').innerHTML =
-    (calls ? tile(share(calls.shop + calls.target), `of ${all.toLocaleString()} Writebook calls to the Rails features below go to one with a Lean model. ${share(calls.target)} are checked in Lean on Writebook itself`) : '') +
-    (types ? tile(`${Math.floor(100 * types.types.typed / types.types.all)}%`, `of ${types.types.all.toLocaleString()} Writebook calls typed`) : '') +
-    (features ? tile(`${features.features.used}`, `Rails features Writebook uses: ${features.features.stages.target} checked in Lean on Writebook, ${features.features.stages.shop} checked on the shop fixture only, ${features.features.stages.open} with no Lean model yet`) : '') +
-    tile(lean.theorems, `Lean theorems, sorry ${lean.sorry}`);
+  const host = document.createElement('section');
+  host.innerHTML = `<h2>${t.title}</h2>` +
+    `<p class="note">At commit <code>${(rows[rows.length - 1].target.commit || '').slice(0, 7)}</code>.</p>` +
+    '<div class="tiles">' +
+    (calls ? tile(share(calls.shop + calls.target), `of ${all.toLocaleString()} ${t.title} calls to the Rails features below go to one with a Lean model. ${share(calls.target)} are checked in Lean on ${t.title} itself`) : '') +
+    (types ? tile(`${Math.floor(100 * types.types.typed / types.types.all)}%`, `of ${types.types.all.toLocaleString()} ${t.title} calls typed`) : '') +
+    (features ? tile(`${features.features.used}`, `Rails features ${t.title} uses: ${features.features.stages.target} checked in Lean on ${t.title}, ${features.features.stages.shop} checked on the shop fixture only, ${features.features.stages.open} with no Lean model yet`) : '') +
+    '</div>' +
+    `<h3>${t.title} calls the checker can type</h3>` +
+    '<p class="note">Calls in <code>app/</code> and <code>lib/</code> after <code>railscan init</code>, counted by <code>scarp stats</code>.</p>' +
+    `<div class="legend" id="legend-types-${t.id}"></div><div id="chart-types-${t.id}"></div>` +
+    `<h3>Rails features ${t.title} uses, by evidence</h3>` +
+    `<p class="note">A feature is checked on ${t.title} when its Lean model was certified against ${t.title}'s own calls. ` +
+    'Shop only means a Lean model exists and was certified on the test fixture alone. Open means no Lean model yet: a good place to help.</p>' +
+    `<div class="legend" id="legend-features-${t.id}"></div><div id="chart-features-${t.id}"></div>`;
+  document.getElementById('targets').appendChild(host);
 
   const typeSeries = [
     { name: 'Typed', color: '--s1', value: row => row.types?.typed },
     { name: 'Untyped', color: '--s2', value: row => row.types?.untyped }
   ];
-  legend('legend-types', typeSeries);
-  chart('chart-types', rows, typeSeries);
-
+  legend(`legend-types-${t.id}`, typeSeries);
+  chart(`chart-types-${t.id}`, rows, typeSeries);
   const featureSeries = [
-    { name: 'Checked on Writebook', color: '--s1', value: row => row.features?.stages.target },
+    { name: `Checked on ${t.title}`, color: '--s1', value: row => row.features?.stages.target },
     { name: 'Shop only', color: '--s2', value: row => row.features?.stages.shop },
     { name: 'Open', color: '--s3', value: row => row.features?.stages.open }
   ];
-  legend('legend-features', featureSeries);
-  chart('chart-features', rows, featureSeries);
+  legend(`legend-features-${t.id}`, featureSeries);
+  chart(`chart-features-${t.id}`, rows, featureSeries);
+}
 
-  chart('chart-theorems', rows, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
+fetch('history.jsonl').then(r => r.text()).then(text => {
+  const rows = text.split('\n').filter(Boolean).map(line => JSON.parse(line)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  for (const t of TARGETS) {
+    const own = rows.filter(row => row.target?.name === t.id);
+    if (own.length) section(t, own);
+  }
 
-  const head = ['Run', 'railscan', 'Theorems', 'sorry', 'Typed', 'Untyped', 'Checked on Writebook', 'Shop only', 'Open'];
+  // A run writes one line per target with the same Lean counts, so the
+  // chart takes one line per run.
+  const runs = rows.filter((row, i) => i === 0 || row.at !== rows[i - 1].at);
+  chart('chart-theorems', runs, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
+
+  const head = ['Run', 'railscan', 'App', 'Theorems', 'sorry', 'Typed', 'Untyped', 'Checked on the app', 'Shop only', 'Open'];
   const cell = v => v == null ? '' : v.toLocaleString();
   document.getElementById('table').innerHTML =
     `<tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>` +
-    [...rows].reverse().map(row => `<tr><td>${row.at.slice(0, 16).replace('T', ' ')}</td><td>${(row.railscan || '').slice(0, 7)}</td>` +
+    [...rows].reverse().map(row => `<tr><td>${row.at.slice(0, 16).replace('T', ' ')}</td><td>${(row.railscan || '').slice(0, 7)}</td><td>${row.target?.name || ''}</td>` +
       [row.lean?.theorems, row.lean?.sorry, row.types?.typed, row.types?.untyped,
         row.features?.stages.target, row.features?.stages.shop, row.features?.stages.open].map(v => `<td>${cell(v)}</td>`).join('') + '</tr>').join('');
 });

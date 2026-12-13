@@ -4,3 +4,6 @@
 [submodule "verification/targets/campfire"]
 	path = verification/targets/campfire
 	url = https://github.com/basecamp/once-campfire.git
+[submodule "verification/targets/codetriage"]
+	path = verification/targets/codetriage
+	url = https://github.com/codetriage/CodeTriage.git

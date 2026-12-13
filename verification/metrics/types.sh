@@ -34,7 +34,14 @@ GEMFILE
 # neither Steep nor scarp can load, so the collection leaves it out.
 ruby -I"$checkout/lib" -rrailscan/init -e 'print Railscan::Init::COLLECTION_TEXT' > rbs_collection.yaml
 printf 'gems:\n  - name: ractor-dispatch\n    ignore: true\n' >> rbs_collection.yaml
+# CodeTriage commits no database.yml, only the one its CI uses (Postgres on
+# localhost, user postgres), which the metrics workflow gives it.
+if [ ! -e config/database.yml ] && [ -e config/database.ci.yml ]; then
+  cp config/database.ci.yml config/database.yml
+fi
 bundle "_${bundler}_" install --quiet
-bundle "_${bundler}_" exec bin/rails db:prepare > /dev/null
+# db:prepare would also run the seeds, and CodeTriage's seeds enqueue jobs
+# into Redis, so only the schema is loaded.
+bundle "_${bundler}_" exec bin/rails db:create db:schema:load > /dev/null
 bundle "_${bundler}_" exec railscan init
 bundle "_${bundler}_" exec scarp stats --format=csv > "$out"

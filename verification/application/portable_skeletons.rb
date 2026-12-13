@@ -180,7 +180,29 @@ module PortableSkeletons
       end
       rbs << "end\n"
     end
+    # A def outside any class or module is a private method of Object. One
+    # Ruby itself already answers keeps its core type.
+    top = readable.flat_map { |_, source| top_level_defs(source) }
+    unless top.empty?
+      methods = Sigfactory::Outline.of("class Object\n  private\n#{top.join("\n")}\nend\n").flat_map(&:defined_methods)
+        .reverse.uniq(&:name).reverse
+        .reject { taken["Object"].include?(_1.name) || Object.method_defined?(_1.name) || Object.private_method_defined?(_1.name) }
+      unless methods.empty?
+        rbs << "class ::Object\n"
+        methods.each do |method|
+          rbs << "  #{line(method)}\n"
+          rows << { owner: "Object", name: method.name, singleton: false, parameters: method.parameters.map(&:kind) }
+        end
+        rbs << "end\n"
+      end
+    end
     [rbs, rows]
+  end
+
+  def self.top_level_defs(source)
+    result = Prism.parse(source)
+    return [] unless result.success?
+    result.value.statements.body.grep(Prism::DefNode).reject(&:receiver).map(&:slice)
   end
 
   # ActionView::TestCase includes the helper module its name gives,

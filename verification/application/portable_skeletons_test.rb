@@ -91,4 +91,10 @@ class PortableSkeletonsTest < Minitest::Test
     refute_includes rbs, "class ::OtherTest\n  include"
     assert_equal "instance methods of a module", report[:left]["Shelving"]
   end
+  def test_a_top_level_def_is_a_private_method_of_object
+    files = { "test/test_helper.rb" => "require \"x\"\ndef shelf_path(name, root: nil) = name\ndef puts(x) = x\nclass Shelf\nend\n" }
+    rbs, = render(files, "")
+    assert_includes rbs, "class ::Object\n  private def shelf_path: (untyped name, ?root: untyped) ?{ (?) -> untyped } -> untyped\nend\n"
+    refute_includes rbs, "def puts"
+  end
 end

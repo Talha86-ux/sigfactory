@@ -60,6 +60,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | a range or a set for a scalar `where`, and a record, nil, or a set for a `belongs_to` name | 154 | 1367 |
 | a symbol destination that is a named route with no required parts | 159 | 1368 |
 | helper modules, and the helper an `ActionView::TestCase` includes by its name | 149 | 1367 |
+| a def outside any class or module, as a private method of `Object` | 143 | 1367 |
 
 A scalar column's `where` value also takes a set of that type and a range whose ends are bound as the column, including a nil end. A `belongs_to` name takes the record, nil, or a list or set of records. The result stays the model's query. The replay, on the shop's Rails and on Writebook's Rails, checks a finite range, an endless range, a set, an empty set, `where(shelf: shelf)`, and that a string range on an integer column is cast. On this tree the distinct errors stay 154 and the untyped receivers stay 1367. The step adds no diagnostic.
 

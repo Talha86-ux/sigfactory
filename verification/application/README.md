@@ -172,6 +172,9 @@ though they are instance methods: Rails mixes it only into views and into
 the `ActionView::TestCase` its name gives, so it hides no typed method.
 Such a test class includes that helper, found as Active Support finds it,
 unless its body names another with `tests` or `helper_class=`.
+A def written outside any class or module, such as a helper at the end of
+`test/test_helper.rb`, is declared as a private method of `Object`, unless
+Ruby itself already answers that name.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

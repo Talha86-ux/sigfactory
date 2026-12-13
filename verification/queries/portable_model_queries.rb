@@ -43,7 +43,23 @@ module PortableModelQueries
       "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)", ["spawn.includes!(*args)", "spawn._includes!(args)"],
       "extend(*extending_values) if extending_values.any?"],
     "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }", "_scoping(nil, registry) { instance_exec(...) || self }"],
-    "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1']
+    "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1'],
+    "lib/active_record/relation/predicate_builder.rb" => [
+      "register_handler(Range, RangeHandler.new(self))",
+      "register_handler(Set, ArrayHandler.new(self))",
+      "# Post.where(author: author)"
+    ],
+    "lib/active_record/relation/predicate_builder/range_handler.rb" => [
+      "def call(attribute, value)",
+      ["begin_bind = predicate_builder.build_bind_attribute(attribute.name, value.begin)",
+        "begin_bind = predicate_builder.build_bind_attribute(attribute, value.begin)"],
+      "attribute.between(RangeWithBinds.new(begin_bind, end_bind, value.exclude_end?))"
+    ],
+    "lib/active_record/relation/predicate_builder/array_handler.rb" => [
+      ["values = value.map { |x| x.is_a?(Base) ? x.id : x }",
+        "values = value.map { |x| x.respond_to?(:id) ? x.id : x }"],
+      "return attribute.in([]) if value.empty?"
+    ]
   }, "activemodel" => {
     "lib/active_model/type/integer.rb" => PortableEnum::INTEGER_MARKERS,
     "lib/active_model/type/helpers/time_value.rb" => ["if value.acts_like?(:time)"]
@@ -177,6 +193,24 @@ module PortableModelQueries
       validation: !!validation_sources, construction: !!construction_sources }
   end
 
+  # A range's endpoints are bound as the column, including a nil end.
+  # A set is read by the array handler. A belongs_to value is the record,
+  # or nil, or a list of them, not a range of records.
+  def self.simple_optional?(type) = type.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)*\?\z/)
+
+  def self.where_column(type, values)
+    listed = "#{type} | ::Array[#{type}]"
+    return listed unless values && simple_optional?(type)
+    inner = type.delete_suffix("?")
+    "#{listed} | ::Set[#{type}] | ::Range[(#{inner} | nil)]"
+  end
+
+  def self.where_association(type, values)
+    listed = "#{type} | ::Array[#{type}]"
+    return listed unless values && simple_optional?(type)
+    "#{listed} | ::Set[#{type}]"
+  end
+
   def self.attributes(model)
     columns = model.fetch(:columns).filter_map do |column|
       type = column.fetch(:input_type, column[:type])
@@ -245,6 +279,8 @@ module PortableModelQueries
         def bad_field = #{owner}.where(unknown_sigfactory_field: 1)
         def bad_return = #{owner}.create!([{ id: 1 }])
         def fragment = #{owner}.where("id = ?", 1).where.not("id = 2")
+        def span = #{owner}.where(id: 1..2)
+        def bad_span = #{owner}.where(id: "a".."z")
       end
     RUBY
     rbs = <<~RBS
@@ -256,14 +292,18 @@ module PortableModelQueries
         def bad_field: () -> #{owner}::_Query
         def bad_return: () -> #{owner}
         def fragment: () -> #{owner}::_Query
+        def span: () -> #{owner}::_Query
+        def bad_span: () -> #{owner}::_Query
       end
     RBS
     diagnostics = Portable.measure({ "app/model_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     # With the SQL fragment overload, an unknown key no longer matches any overload.
-    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"]]
+    # A string range is not a range of the integer column.
+    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"],
+      [10, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" && _1[:writers].include?("id") }
-    return { accepted: 5, rejected: expected.size } unless built
+    return { accepted: 6, rejected: expected.size } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
       class SigfactoryModelConstructionProbe
@@ -402,6 +442,11 @@ module PortableModelQueries
       next if fields.empty?
       query_types = fields.merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:query)] })
       keyed = observation.fetch("keyed_queries", {})
+      where_values = observation["where_values"]
+      if observation["sources"]&.key?("lib/active_record/relation/predicate_builder.rb")
+        expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range]
+        raise "Unexpected where values #{where_values}" unless where_values&.slice(*expected) == expected.to_h { [_1, true] }
+      end
       # A query serializes a Symbol as its name for a string column.
       if keyed["symbol"]
         model.fetch(:columns).each do |column|
@@ -426,7 +471,12 @@ module PortableModelQueries
       class_construct &&= complete
       target = "::#{name}"
       fields_type = fields.map { |key, type| "?#{key}: #{type}" }.join(", ")
-      query_fields = query_types.map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
+      values = observation["where_values"]
+      associations = model.fetch(:associations).filter_map { _1[:name] if _1[:kind] == :belongs_to && _1[:type] }
+      query_fields = query_types.map { |key, type|
+        arms = associations.include?(key) ? where_association(type, values) : where_column(type, values)
+        "?#{key}: #{arms}"
+      }.join(", ")
       # A hash under the model's own table name holds that table's columns.
       table_key = model[:table] if keyed["table"] && keyed["negated_table"] && model[:table].to_s.match?(PortableSchema::IDENT) &&
         !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
@@ -575,7 +625,7 @@ module PortableModelQueries
         rbs << delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join
       end
       rbs << "end\n"
-      emitted << { name:, fields:, query_types:, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
+      emitted << { name:, fields:, query_types:, where_associations: associations, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
         class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,

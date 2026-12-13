@@ -4,6 +4,16 @@ require "minitest/autorun"
 require_relative "portable_model_queries"
 
 class PortableModelQueriesTest < Minitest::Test
+  def test_where_adds_a_range_and_a_set_for_a_scalar_and_not_for_an_association
+    assert_equal "::Integer? | ::Array[::Integer?] | ::Set[::Integer?] | ::Range[(::Integer | nil)]",
+      PortableModelQueries.where_column("::Integer?", true)
+    assert_equal "::Keeper? | ::Array[::Keeper?]", PortableModelQueries.where_column("::Keeper?", false)
+    assert_equal "::Keeper? | ::Array[::Keeper?] | ::Set[::Keeper?]",
+      PortableModelQueries.where_association("::Keeper?", true)
+    assert_equal "::String | ::Integer | nil | ::Array[::String | ::Integer | nil]",
+      PortableModelQueries.where_column("::String | ::Integer | nil", true)
+  end
+
   def test_uses_supported_columns_and_only_resolved_belongs_to_targets
     model = {
       columns: [{ name: "id", type: "::Integer?" }, { name: "seen_at", kind: :datetime, reason: "unsupported storage" },

@@ -7,6 +7,7 @@ require_relative "../models/portable_validations"
 require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
+require_relative "portable_model_queries"
 require_relative "../models/model_certificates"
 
 module ModelQueryCertificates
@@ -249,7 +250,11 @@ module ModelQueryCertificates
       actual = record.optional_fields.transform_keys(&:to_s).transform_values(&:to_s)
       raise "Changed create fields" unless record.fields.empty? && actual == row.fetch("fields")
       query_aliases = model.grep(RBS::AST::Declarations::TypeAlias).select { _1.name.to_s == "query_attributes" }
-      expected_query = row.fetch("query_types").map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
+      values = source["where_values"]
+      expected_query = row.fetch("query_types").map { |key, type|
+        arms = row.fetch("where_associations").include?(key) ? PortableModelQueries.where_association(type, values) : PortableModelQueries.where_column(type, values)
+        "?#{key}: #{arms}"
+      }.join(", ")
       raise "Changed symbol query types" unless
         (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
       if (table = row["table_key"])

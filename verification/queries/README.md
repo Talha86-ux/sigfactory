@@ -258,6 +258,13 @@ any other name untyped. A column whose reader the model replaces keeps
 Active Record's writer and `[]` of the stored value. The replay checks
 both, with an enum and an alias.
 Query values may include arrays of the corresponding field type.
+A scalar column also takes a set of that type, which uses the array
+handler, and a range, whose ends are bound as the column, including a
+nil end. A `belongs_to` name takes the record, nil, or a list or set of
+records. The search result stays the model's query. A string range on
+an integer column is cast, so it does not select by that text. The
+replay checks a finite range, an endless range, a set, an empty set,
+`where(shelf: shelf)`, and that cast.
 A zero-argument `where` yields a `where.not` receiver. Filtering,
 negating, ordering and limiting retain the model.
 A String passed to `where` or `where.not` is a SQL fragment, with its

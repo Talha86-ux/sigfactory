@@ -21,6 +21,20 @@ def whereText (relation : Relation) (sql : String) : Relation :=
 theorem where_text_keeps_model (relation : Relation) (sql : String) :
     (whereText relation sql).model = relation.model := rfl
 
+/-- A where value is cast into the predicate. The search result is still
+the model's relation, whether the value is one element, a list, a range,
+or the records of an association. -/
+inductive WhereValue where
+  | one
+  | list
+  | range
+  | records
+
+def searched (model : String) (_value : WhereValue) : String := model
+
+theorem where_value_is_not_the_rows (model : String) (value : WhereValue) :
+    searched model value = model := rfl
+
 inductive Arguments where
   | one
   | many (size : Nat)

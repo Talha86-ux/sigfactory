@@ -2,6 +2,7 @@
 
 require "digest"
 require "json"
+require "set"
 require_relative "../../test/fixture/shop/config/environment"
 
 module ModelQueryReplay
@@ -677,6 +678,23 @@ module ModelQueryReplay
     keyed[:index] = nested[:label] == nested.label && nested[:remarks] == nested.description && nested[:phase] == nested.phase &&
       nested[:label].is_a?(String) && board[:marks_count] == 3 && board.marks_count == -1
     raise "Unexpected keyed query results" unless keyed.values.all?
+    # A finite range binds its ends, an endless range leaves one end nil,
+    # and a set is the array handler. where(shelf: shelf) is the parent's
+    # id. A string range on an integer column is cast, so it is not the text.
+    other_shelf = ModelQueryReplay::Shelf.create!
+    where_values = {
+      range: Parcel.where(id: nested.id..nested.id).ids == [nested.id],
+      outside: Parcel.where(id: (Parcel.maximum(:id) + 1)..(Parcel.maximum(:id) + 1)).none?,
+      endless: Parcel.where(id: nested.id..).ids.include?(nested.id),
+      set: Parcel.where(id: Set[nested.id]).ids == [nested.id],
+      empty_set: Parcel.where(id: Set.new).none?,
+      association: Parcel.where(shelf: shelf).ids.sort == Parcel.where(shelf_id: shelf.id).ids.sort,
+      association_set: Parcel.where(shelf: Set[shelf]).ids.sort == Parcel.where(shelf_id: shelf.id).ids.sort,
+      other_association: !Parcel.where(shelf: other_shelf).ids.include?(nested.id),
+      nil_association: Parcel.where(shelf: nil).none?,
+      cast_range: !Parcel.where(id: "a".."z").ids.include?(nested.id)
+    }
+    raise "Unexpected where values #{where_values}" unless where_values.values.all?
     # A collection answers any? without a block from the rows, and select
     # with columns as a query, not an Array.
     raise "Unexpected collection any? or select" unless shelf.parcels.any? == true && Shelf.create!.parcels.any? == false &&
@@ -744,7 +762,7 @@ module ModelQueryReplay
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
       inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
-      reserved_relation_methods:, keyed_queries: keyed, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      reserved_relation_methods:, keyed_queries: keyed, where_values:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,

@@ -292,7 +292,7 @@ Campfire's lock has no `CHECKSUMS` section, and the inventory refuses an archive
 It leaves the original lock unchanged, and writes `anchors.yml`, one package per line, with the anchor of each: `rubygems` with its digest, or `git` with its remote and revision.
 
 ```sh
-bundle exec ruby verification/dependencies/anchor_lock.rb /tmp/oss/campfire/Gemfile.lock "$run/campfire" "$run/campfire-cache"
+bundle exec ruby verification/dependencies/anchor_lock.rb verification/targets/campfire/Gemfile.lock "$run/campfire" "$run/campfire-cache"
 bundle exec ruby verification/dependencies/inventory.rb "$run/campfire/Gemfile.lock" "$run/campfire-cache" > "$run/campfire/inventory.json"
 ```
 

@@ -59,12 +59,12 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 
 ## Set up a target application
 
-Clone the target at its pinned commit outside this repository, and leave the clone unchanged. Make changes for a run, such as the Ruby version, in a copy. For Writebook:
+Each target is a submodule under `verification/targets/`, at its pinned commit. Leave the submodule unchanged, and make changes for a run, such as the Ruby version, in a copy outside this repository. For Writebook:
 
 ~~~sh
-git clone https://github.com/basecamp/writebook.git /tmp/oss/writebook
-git -C /tmp/oss/writebook checkout --detach 45422f2
-cp -r /tmp/oss/writebook /tmp/oss/writebook-run
+git submodule update --init verification/targets/writebook
+cp -r verification/targets/writebook /tmp/oss/writebook-run
+rm /tmp/oss/writebook-run/.git
 cd /tmp/oss/writebook-run
 echo 3.4.10 > .ruby-version
 gem install bundler -v 2.5.18
@@ -72,7 +72,7 @@ BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle _2.5.18_ install
 BUNDLE_PATH=/tmp/oss/bundle RAILS_ENV=test bin/rails db:prepare
 ~~~
 
-For Campfire, use `https://github.com/basecamp/once-campfire.git`, commit `8a58768`, and Bundler 4.0.13.
+For Campfire, use `verification/targets/campfire` and Bundler 4.0.13.
 Neither lock has checksums. Anchor it before the inventory, as [the archive notes](../../../verification/dependencies/README.md#anchoring-a-lock-without-checksums) show. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
 
 Record each result as one record per unit, one item per line, so the counts in [the goals](../../../docs/goals.md#target-applications) can be made from it.

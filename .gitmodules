@@ -1,0 +1,6 @@
+[submodule "verification/targets/writebook"]
+	path = verification/targets/writebook
+	url = https://github.com/basecamp/writebook.git
+[submodule "verification/targets/campfire"]
+	path = verification/targets/campfire
+	url = https://github.com/basecamp/once-campfire.git

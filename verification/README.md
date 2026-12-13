@@ -22,6 +22,7 @@ A generator, its replay, its certificate writer, and its test sit together. Ever
 | [application/](application) | The static check of another Rails application and its core analysis |
 | [shop/](shop) | The booted shop fixture run |
 | [lean/](lean) | Every Lean model |
+| [targets/](targets) | The target applications, as submodules at their pinned commits: Writebook and Campfire |
 
 Entry points stay here: `check.sh` runs the core Lean models and replays, and `lean_smoke.sh` runs the shop smoke plan.
 

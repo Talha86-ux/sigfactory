@@ -7,6 +7,8 @@
 # macros, and its superclass and mixins are other such app classes and
 # modules or Ruby's own. Any other class stays undeclared.
 require "prism"
+require "rbs"
+require "set"
 require_relative "../../lib/railscan"
 
 module PortableSkeletons
@@ -84,6 +86,64 @@ module PortableSkeletons
     value.is_a?(Class) && value <= Exception && Object.const_source_location(name) == []
   end
 
+  # The methods the app's source defines on classes other contracts
+  # declare, such as a model's own defs or a test class's helpers, that no
+  # declaration of that class, or of anything nested in its name, already
+  # names. Each such def exists as written; its values stay untyped.
+  def self.additions(files, text)
+    readable = files.select { |path, _| path.start_with?("app/", "lib/", "test/") }
+    outlines = readable.flat_map { |_, source| Railscan::Outline.of(source) }.group_by(&:name)
+    decls = RBS::Parser.parse_signature(text).last
+    kinds = {}
+    taken = Hash.new { _1[_2] = Set.new }
+    walk = lambda do |decl, outer|
+      next unless decl.respond_to?(:members)
+      written = decl.name.to_s
+      owner = written.start_with?("::") || outer.empty? ? written.delete_prefix("::") : "#{outer}::#{written}"
+      # A generic class cannot be reopened without its parameters; leave it.
+      generic = decl.respond_to?(:type_params) && decl.type_params.any?
+      kinds[owner] = generic ? :generic : (kinds[owner] || decl.class.name.split("::").last.downcase)
+      decl.members.each do |member|
+        next walk.(member, owner) if member.respond_to?(:members)
+        names = case member
+                when RBS::AST::Members::MethodDefinition, RBS::AST::Members::AttrReader then [member.name.to_s]
+                when RBS::AST::Members::AttrWriter then ["#{member.name}="]
+                when RBS::AST::Members::AttrAccessor then [member.name.to_s, "#{member.name}="]
+                when RBS::AST::Members::Alias then [member.new_name.to_s]
+                else []
+                end
+        # A name declared on the owner or anything nested in it, such as
+        # its record interface, counts for the owner: its type is closer
+        # than an untyped skeleton.
+        parts = owner.split("::")
+        parts.each_index { taken[parts[0.._1].join("::")].merge(names) }
+      end
+    end
+    decls.each { walk.(_1, "") }
+    rows = []
+    rbs = +""
+    outlines.sort.each do |name, parts|
+      next unless kinds[name] == parts.first.kind && parts.map(&:kind).uniq.one?
+      methods = parts.flat_map(&:defined_methods).reverse.uniq { [_1.singleton, _1.name] }.reverse
+      methods = methods.reject { taken[name].include?(_1.name) }
+      next if methods.empty?
+      rbs << "#{kinds[name]} ::#{name}\n"
+      methods.each do |method|
+        rbs << "  #{line(method)}\n"
+        rows << { owner: name, name: method.name, singleton: method.singleton, parameters: method.parameters.map(&:kind) }
+      end
+      rbs << "end\n"
+    end
+    [rbs, rows]
+  end
+
+  def self.line(method)
+    initialize = method.name == "initialize" && !method.singleton
+    visibility = method.visibility == "private" && !initialize ? "private " : ""
+    "#{visibility}def #{'self.' if method.singleton}#{Railscan::Signatures.method_name(method.name)}: " \
+      "#{Railscan::Signatures.parameters(method.parameters)} #{Railscan::Signatures::BLOCK} -> #{initialize ? 'void' : 'untyped'}"
+  end
+
   def self.render(files, text)
     own = files.select { |path, _| path.start_with?("app/", "lib/") }
     outlines = own.flat_map { |_, source| Railscan::Outline.of(source) }.group_by(&:name)
@@ -145,7 +205,8 @@ module PortableSkeletons
       rbs << "end\n"
     end
     left = shapes.select { _2[:reason] }.transform_values { _1[:reason] }
-    [text + rbs, { declared: kept.size, methods: rows, left:,
+    added, more = additions(files, text + rbs)
+    [text + rbs + added, { declared: kept.size, added: more.size, methods: rows + more, left:,
       assumptions: ["The app's files under app/ and lib/ are what defines these classes and modules",
                     "No other file reopens them, and no code outside them defines methods on them"] }]
   end

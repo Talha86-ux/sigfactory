@@ -39,4 +39,11 @@ class PortableSkeletonsTest < Minitest::Test
                    "Helper" => "instance methods of a module" }, report[:left])
     assert_equal 1, report[:declared]
   end
+  def test_defs_added_to_classes_other_contracts_declare
+    rbs, report = render({ "app/models/item.rb" => "class Item < ApplicationRecord\n  def label = name\n  def name = super\nend\n",
+                           "app/models/tag.rb" => "class Tag\n  def name = 1\nend\n" },
+      "class ::Item\nend\ninterface ::Item::_Record\n  def name: () -> ::String\nend\nclass ::Tag[T]\nend\n")
+    assert_equal 1, report[:added]
+    assert_includes rbs, "class ::Item\n  def label: () ?{ (?) -> untyped } -> untyped\nend\n"
+  end
 end

@@ -28,6 +28,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | every tail-call assertion and its aliases | 1235 | 1788 |
 | request helpers of controller tests | 1207 | 1788 |
 | skeletons of the app's plain Ruby classes | 1086 | 1589 |
+| own defs on models, controllers and test classes | 895 | 1589 |
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 

@@ -121,6 +121,11 @@ class the source does not name. [Skeleton](../lean/Skeleton.lean) proves
 that the RBS slots accept the same positional counts as the Ruby
 parameters, and [the certificates](skeleton_certificates.rb) carry each
 method's counts from both sides into that theorem.
+The same step adds the defs that the source under `app/`, `lib/` and
+`test/` writes on a class another contract declares, such as a model's own
+methods or a test class's helpers, where no declaration of that class or
+of anything nested in its name already names the method. A generic class
+is left as it is.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

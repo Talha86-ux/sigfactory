@@ -284,3 +284,21 @@ selected gems against their active Ruby definitions. The runner emits
 `sig/dependency_storage.rbs`, keeps accepted and rejected candidates in
 `sig/dependency_storage.json`, and validates the generic readers with
 Steep and Lean alongside the ordinary reader signatures.
+
+## Anchoring a lock without checksums
+
+Campfire's lock has no `CHECKSUMS` section, and the inventory refuses an archive it cannot check.
+`anchor_lock.rb` writes a copy of such a lock with the SHA-256 that RubyGems publishes for each version and platform this machine resolves, and downloads each archive only when it matches.
+It leaves the original lock unchanged, and writes `anchors.yml`, one package per line, with the anchor of each: `rubygems` with its digest, or `git` with its remote and revision.
+
+```sh
+bundle exec ruby verification/dependencies/anchor_lock.rb /tmp/oss/campfire/Gemfile.lock "$run/campfire" "$run/campfire-cache"
+bundle exec ruby verification/dependencies/inventory.rb "$run/campfire/Gemfile.lock" "$run/campfire-cache" > "$run/campfire/inventory.json"
+```
+
+On Campfire at `8a58768` (x86_64-linux), 127 packages are anchored by RubyGems and 17 by git: the 13 Rails gems at `439aad5`, importmap-rails, propshaft, surfguard, and turbo-rails.
+The inventory then exits 1 with `unavailable: 17`, one for each git package, because it reads gem archives only.
+Rails itself is among them, so reading git sources at the locked revision is the next step.
+It also reports two `parse_errors` in jbuilder, which are ERB templates under `lib/generators/`.
+
+This anchor is weaker than a lock's own checksums: it trusts what RubyGems serves now, not what the author resolved.

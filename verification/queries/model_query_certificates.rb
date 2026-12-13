@@ -35,6 +35,17 @@ module ModelQueryCertificates
     raise "Changed new contract" unless methods == expected
   end
 
+  # A column writer takes and gives back the type of its create_attributes
+  # field, and exists only where Model.new is typed.
+  def self.verify_writers(members, row)
+    writers = row.fetch("writers", [])
+    raise "Writers without a typed new" if writers.any? && !row["class_construct"]
+    writers.each do |column|
+      type = row.fetch("fields").fetch(column)
+      raise "Changed writer #{column}" unless definition(members, :"#{column}=", :instance).map(&:to_s) == [RBS::Parser.parse_method_type("(#{type}) -> (#{type})").to_s]
+    end
+  end
+
   def self.verify_where(members, name, kind)
     methods = definition(members, :where, kind).map(&:to_s)
     expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain"]
@@ -197,8 +208,9 @@ module ModelQueryCertificates
       end
     end
     if report.fetch("models").any? { _1["class_construct"] }
-      expected = %w[record block subclass unknown_rejected unpermitted_rejected permitted].to_h { [_1, true] }
+      expected = %w[record block subclass unknown_rejected unpermitted_rejected permitted writer].to_h { [_1, true] }
       raise "Changed construction replay" unless source.fetch("construction") && source.fetch("construction_observation") == expected
+      observations << "theorem observed_writer_takes_the_field (write : Nat → String → String → Nat) (r : Nat) (k v : String) : assign write r [(k, v)] = write r k v := assign_one write r k v"
       observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
     end
     if report.fetch("models").any? { _1.fetch("validations", []).any? }
@@ -255,6 +267,7 @@ module ModelQueryCertificates
       verify_where(model, name, :singleton) if row.fetch("class_where")
       verify_create(model, name, :singleton) if row.fetch("class_create")
       verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
+      verify_writers(model, row)
       verify_where(relation, name, :instance)
       pluck = row.fetch("pluck_types")
       verify_pluck(relation, pluck, :instance)

@@ -55,10 +55,15 @@ module ModelQueryReplay
       true
     end
     permitted = Parcel.new(raw.permit(:label))
+    # Each key of the hash goes through its writer, and the writer gives
+    # back what it was handed.
+    written = Parcel.new
+    returned = (written.label = "built")
     evidence = { record: record.instance_of?(Parcel) && record.new_record? && record.label == "built",
       block: yielded.equal?(record), subclass: special.instance_of?(SpecialShelf) && special.is_a?(Shelf),
       unknown_rejected: unknown, unpermitted_rejected: unpermitted,
-      permitted: permitted.instance_of?(Parcel) && permitted.label == "raw" }
+      permitted: permitted.instance_of?(Parcel) && permitted.label == "raw",
+      writer: returned == "built" && written.attributes == Parcel.new(label: "built").attributes }
     raise "Unexpected model construction #{evidence}" unless evidence.values.all?
     evidence
   end

@@ -55,11 +55,12 @@ module PortableModelQueries
     "lib/active_record/core.rb" => ["def initialize(attributes = nil)", "yield self if block_given?", "_run_initialize_callbacks"]
   }, "activemodel" => {
     "lib/active_model/api.rb" => ["def initialize(attributes = {})", "assign_attributes(attributes) if attributes"],
-    "lib/active_model/attribute_assignment.rb" => ["def assign_attributes(new_attributes)", "unless new_attributes.respond_to?(:each_pair)"],
+    "lib/active_model/attribute_assignment.rb" => ["def assign_attributes(new_attributes)", "unless new_attributes.respond_to?(:each_pair)",
+      'setter = :"#{k}="', "public_send(setter, v)"],
     "lib/active_model/forbidden_attributes_protection.rb" => ["if attributes.respond_to?(:permitted?)",
       "raise ActiveModel::ForbiddenAttributesError if !attributes.permitted?"]
   } }.freeze
-  CONSTRUCTION_OBSERVATIONS = %i[record block subclass unknown_rejected unpermitted_rejected permitted].freeze
+  CONSTRUCTION_OBSERVATIONS = %i[record block subclass unknown_rejected unpermitted_rejected permitted writer].freeze
   CONCERN_MARKERS = {
     "activemodel" => { "lib/active_model/naming.rb" => [
       "def human(options = {})",
@@ -256,7 +257,7 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     expected = [[6, "Ruby::ArgumentTypeMismatch"], [7, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" }
+    built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" && _1[:writers].include?("id") }
     return { accepted: 4, rejected: expected.size } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
@@ -266,6 +267,8 @@ module PortableModelQueries
         def bad_field = #{owner}.new(unknown_railscan_field: 1)
         def bad_batch = #{owner}.new([{ id: 1 }])
         def bad_return = #{owner}.new(id: 1)
+        def written = #{owner}.new.tap { _1.id = 1 }
+        def bad_write = #{owner}.new.tap { _1.id = "one" }
       end
     RUBY
     rbs = <<~RBS
@@ -275,12 +278,14 @@ module PortableModelQueries
         def bad_field: () -> #{owner}
         def bad_batch: () -> #{owner}
         def bad_return: () -> ::String
+        def written: () -> #{owner}
+        def bad_write: () -> #{owner}
       end
     RBS
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
+    built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::ArgumentTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 6, rejected: expected.size + built_expected.size }
+    { accepted: 7, rejected: expected.size + built_expected.size }
   end
 
   def self.probe_enum(signature, report)
@@ -460,6 +465,17 @@ module PortableModelQueries
         class_members << "  def initialize: (?#{target}::create_attributes) #{block} -> void\n"
         class_members << "                | (::ActionController::Parameters) #{block} -> void\n" if parameters
       end
+      # Model.new hands each key of its hash to that key's writer
+      # (public_send("#{key}=")), so a column's writer takes what the hash
+      # field takes. Ruby gives the right side back from an assignment.
+      writers = []
+      if class_construct
+        own = defs.reject(&:receiver).map { _1.name.to_s }
+        skipped = enumerations.map { _1.fetch(:name) } + aliases.map { _1.fetch(:name) }
+        writers = (model.fetch(:columns).map { _1.fetch(:name) } & attributes.fetch(name).keys)
+          .reject { skipped.include?(_1) || own.include?("#{_1}=") }
+        writers.each { |column| class_members << "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n" }
+      end
       columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
       order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target)
       last = ordered_finders ? PortableOrderedFinders.last(target) : ""
@@ -496,7 +512,7 @@ module PortableModelQueries
       rbs << "end\n"
       emitted << { name:, fields:, query_types:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
-        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, order_columns: columns, class_order:, class_last:,
+        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
         sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
     end

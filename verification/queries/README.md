@@ -258,7 +258,14 @@ no included module, no macro outside the known list, a direct
 The replay checks that `new` returns the class, yields the record,
 builds the STI subclass, and refuses an unknown key and unpermitted
 parameters; [ModelQuery.lean](../lean/ModelQuery.lean) proves `new`
-builds one record where `create!` does and refuses an array. Recognized association declarations keep their literal
+builds one record where `create!` does and refuses an array.
+Where `new` is typed, each column's writer takes and gives back its
+field's type, since Active Model assigns a hash through
+`public_send("#{key}=")`: the replay checks that a writer gives back
+its value and leaves the record as `new` with that key does, and
+`assign_one` proves a one-key hash is that writer's call. Enum and alias
+writers keep their own contracts, and a model's own `def x=` stays.
+Recognized association declarations keep their literal
 name and options. Simple scope lambdas use the target model's query
 interface as their receiver.
 

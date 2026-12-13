@@ -94,6 +94,9 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | a module some code mixes in where Outline does not see it (a call with a receiver, or one in a block) gets no self from its app includers (Writebook 260, one error moves to the helper TurboStreamActionsHelper, which Turbo's tag builder also prepends) | 97 | 1349 |
 | `joins`, `left_joins`, and `left_outer_joins` by a resolved association; a left join's pluck of the other table's id is optional | 97 | 1340 |
 | two-column `pluck` as a pair in the asked order, including a repeated column and a nil | 85 | 1359 |
+| an enum label string, its symbol, and its stored code read back as the label; nil clears a nullable enum | 94 | 1335 |
+
+A label string, the same label as a symbol, and the stored code are different inputs and the same label on the way out. Nil clears a nullable enum. A symbol that is not a label, and a decimal string in place of an integer code, are refused. The signature is the one already generated for literal enums. On this tree the distinct errors are 94 and the untyped receivers are 1335.
 
 Two columns of `pluck`, including the same column twice, return a pair in the order asked for. A column with no stored value is nil in that pair. Three or more columns stay an untyped row. The replay checks the order, the opposite order, the repeated column, and a nil time beside a string. The probe accepts the pair and rejects the swapped tuple. On this tree the distinct errors go from 94 to 85 and the untyped receivers are 1359. No diagnostic names `pluck`.
 

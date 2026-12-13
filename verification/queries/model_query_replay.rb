@@ -595,7 +595,36 @@ module ModelQueryReplay
     nested.update!(delivery: :recalled)
     negative = nested.read_attribute_before_type_cast("delivery")
     raise "Unexpected negative integer code" unless negative == -4 && nested.reload.delivery == "recalled"
-    { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative: }
+    # A label string, its symbol, and the stored code are different inputs
+    # and the same label on the way out. Nil clears a nullable enum. A
+    # symbol or a decimal string that is not a label is refused.
+    nested.phase = "packed"
+    nested.save!
+    label_string = nested.reload.phase == "packed" && nested.read_attribute_before_type_cast("phase") == "p"
+    nested.phase = :ready
+    nested.save!
+    label_symbol = nested.reload.phase == "ready" && nested.read_attribute_before_type_cast("phase") == "r"
+    nested.phase = "r"
+    nested.save!
+    stored_code = nested.reload.phase == "ready" && nested.read_attribute_before_type_cast("phase") == "r"
+    nested.delivery = nil
+    nested.save!
+    cleared = nested.reload.delivery.nil?
+    refused_symbol = begin
+      nested.phase = :missing_label
+      false
+    rescue ArgumentError
+      true
+    end
+    refused_code = begin
+      nested.stage = "1"
+      false
+    rescue ArgumentError
+      true
+    end
+    forms = { label_string:, label_symbol:, stored_code:, cleared:, refused_symbol:, refused_code: }
+    raise "Enum forms were not distinct #{forms}" unless forms.values.all?
+    { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative:, forms: }
   end
 
   def self.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:, delegation_sources:,

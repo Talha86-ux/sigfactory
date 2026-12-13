@@ -416,7 +416,11 @@ outside this signature.
 Literal string-backed and integer-backed enums provide nullable unions
 of decoded labels for readers and `pluck`. Integer-backed declarations
 can use a positional array of labels or an explicit map. Assignments and
-creation use declared labels and known storage codes. Query filters
+creation use declared labels, as strings or symbols, and known storage
+codes. The replay checks those three inputs apart: each stores its code
+and reads back the label. Nil clears a nullable enum. A symbol that is
+not a label, and a decimal string in place of an integer code, are
+refused. Query filters
 also admit raw strings, symbols and integer codes for integer-backed
 columns. An unrecognized stored value can be selected while decoding
 to nil.

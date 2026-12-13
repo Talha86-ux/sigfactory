@@ -86,6 +86,11 @@ theorem attached_label_retained {α : Type} (label : String) (mapping : MappingO
     (code : α) (defined : codeFor label mapping = some code) : assignedLabel label mapping = some label := by
   simp [assignedLabel, defined]
 
+theorem stored_reads_its_label {α : Type} [DecidableEq α] (m : MappingOf α)
+    (label : String) (code : α) (mem : (label, code) ∈ m) (unique : Unique m) :
+    read code m = some label :=
+  (roundTrip m).2 unique label code mem
+
 example : read "unknown" [("pending", "pending"), ("paid", "paid"), ("shipped", "shipped")] = none := by decide
 example : read "same" [("a", "same"), ("b", "same")] ≠ some "b" := by decide
 

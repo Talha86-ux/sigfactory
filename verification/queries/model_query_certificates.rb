@@ -170,13 +170,16 @@ module ModelQueryCertificates
     integer = enum_replay.fetch("integer")
     raise "Changed integer enum replay" unless integer == { "encoded" => 1, "unknown" => [nil],
       "assigned" => "final_stop", "stored" => 20, "reloaded" => "first_stop", "selected" => ["first_stop"],
-      "loaded_label" => "final_stop", "negative" => -4 }
+      "loaded_label" => "final_stop", "negative" => -4,
+      "forms" => { "label_string" => true, "label_symbol" => true, "stored_code" => true,
+        "cleared" => true, "refused_symbol" => true, "refused_code" => true } }
     observations = [
       "theorem observed_enum_encode : Sigfactory.Enum.queryValue \"packed\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = \"p\" := by decide",
       "theorem observed_enum_legacy : Sigfactory.Enum.read \"legacy\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = none := by decide",
       'theorem observed_integer_unknown : Sigfactory.Enum.read (99 : Int) [("queued", 0), ("dispatched", 1)] = none := by decide',
       'theorem observed_integer_assigned : Sigfactory.Enum.assignedLabel "final_stop" ([("first_stop", 20), ("final_stop", 20)] : Sigfactory.Enum.MappingOf Int) = some "final_stop" := by decide',
       'theorem observed_integer_reloaded : Sigfactory.Enum.read (20 : Int) [("first_stop", 20), ("final_stop", 20)] = some "first_stop" := by decide',
+      'theorem observed_stored_code : Sigfactory.Enum.read "r" [("ready", "r"), ("packed", "p")] = some "ready" := by decide',
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]

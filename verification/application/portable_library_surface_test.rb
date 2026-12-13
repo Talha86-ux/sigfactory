@@ -93,4 +93,24 @@ class PortableLibrarySurfaceTest < Minitest::Test
     assert_equal SIGNATURE, text
     assert_equal "Rails surface replay version mismatch", report[:unresolved]
   end
+  def test_fills_a_class_a_contract_writes_inside_a_module
+    signature = <<~RBS
+      module ::ActionDispatch
+        class Request
+          def cookies: () -> ::Hash[::String, ::String?]
+          include Mixed
+        end
+        module Mixed
+          def path: () -> ::String
+        end
+      end
+    RBS
+    text, report = Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(versions: {}, interfaces: { query: [], rows: [] },
+        classes: { "ActionDispatch::Request" => { instance: %w[cookies path headers], private_instance: [], singleton: [] } }))
+      PortableLibrarySurface.render(signature, dir)
+    end
+    assert_includes text, "class ::ActionDispatch::Request\n  def headers: "
+    assert_equal({ "ActionDispatch::Request" => 1 }, report[:added])
+  end
 end

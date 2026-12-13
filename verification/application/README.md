@@ -164,6 +164,9 @@ typed `initialize` still comes first.
 A class another contract declares also takes each library module its body
 includes, such as `ActionMailer::TestHelper` in a job test, where the
 signature declares the module and no nesting could name another.
+A class a contract writes inside a module, such as `class Request` in
+`module ::ActionDispatch`, is found by its full name, so it takes the
+methods it leaves out too.
 
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with

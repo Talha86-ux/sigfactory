@@ -19,6 +19,29 @@ module PortableLibrarySurface
   # the replay says so and the signature takes any arguments.
   INITIALIZE = "  def initialize: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> void\n"
 
+# A contract may write a class inside a module (module ::ActionDispatch,
+# class Request). This lists every class, module, and interface with its
+# absolute name, so a nested one is found like a top-level one.
+def self.flatten(decls, outer = nil)
+  decls.flat_map do |decl|
+    next [] unless decl.respond_to?(:members) && decl.respond_to?(:name)
+    name = decl.name.to_s
+    name = "#{outer}::#{name}" if outer && !name.start_with?("::")
+    name = "::#{name}" unless name.start_with?("::")
+    copy = decl.dup
+    copy.instance_variable_set(:@name, RBS::TypeName.parse(name))
+    [copy] + flatten(decl.members, name)
+  end
+end
+
+# A relative name in a nested declaration, looked up from the innermost
+# namespace out, as Ruby does.
+def self.resolve(by_name, owner, name)
+  return name if name.start_with?("::")
+  parts = owner.delete_prefix("::").split("::")
+  parts.size.downto(0).map { "::" + (parts.first(_1) + [name]).join("::") }.find { by_name.key?(_1) } || "::#{name}"
+end
+
   def self.declared(decls)
     decls.flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)
       .group_by(&:kind).transform_values { |defs| defs.map { _1.name.to_s } }
@@ -39,12 +62,12 @@ module PortableLibrarySurface
       owned = by_name.fetch(current, [])
       declared(owned).each { |kind, list| names[kind].concat(list) }
       owned.each do |decl|
-        queue << decl.super_class.name.to_s if decl.respond_to?(:super_class) && decl.super_class
+        queue << resolve(by_name, current, decl.super_class.name.to_s) if decl.respond_to?(:super_class) && decl.super_class
         decl.members.each do |member|
           case member
-          when RBS::AST::Members::Include then queue << member.name.to_s
+          when RBS::AST::Members::Include then queue << resolve(by_name, current, member.name.to_s)
           when RBS::AST::Members::Extend
-            declared(by_name.fetch(member.name.to_s, [])).fetch(:instance, []).each { names[:singleton] << _1 }
+            declared(by_name.fetch(resolve(by_name, current, member.name.to_s), [])).fetch(:instance, []).each { names[:singleton] << _1 }
           end
         end
       end
@@ -61,7 +84,8 @@ module PortableLibrarySurface
     return [signature, { unresolved: "no Rails surface replay" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
     return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
-    decls = RBS::Parser.parse_signature(signature).last
+    top = RBS::Parser.parse_signature(signature).last
+    decls = flatten(top)
     text = signature.dup
     added = +""
     counts = {}
@@ -77,7 +101,7 @@ module PortableLibrarySurface
       counts[name] = body.lines.size
       added << "class ::#{name}\n#{body}end\n" unless body.empty?
     end
-    decls.grep(RBS::AST::Declarations::Interface).group_by { _1.name.to_s }.each do |name, owned|
+    top.grep(RBS::AST::Declarations::Interface).group_by { _1.name.to_s }.each do |name, owned|
       key = INTERFACES[name.split("::").last]
       next unless key
       body = PortableApplication.untyped(observation.fetch("interfaces").fetch(key), declared(owned).fetch(:instance, []))
@@ -110,7 +134,7 @@ def self.declare(signature, output)
   observation = JSON.parse(File.read(path))
   return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
   counts = {}
-  added = referenced(RBS::Parser.parse_signature(signature).last, observation.fetch("referenced", {}), counts)
+  added = referenced(flatten(RBS::Parser.parse_signature(signature).last), observation.fetch("referenced", {}), counts)
   [signature + added, { added: counts }]
 end
 

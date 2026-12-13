@@ -110,6 +110,18 @@ locked archive shows that base descending from `ActiveSupport::TestCase`.
 They get its assertions and test blocks, and none of the helpers each base
 adds.
 
+[Skeletons](portable_skeletons.rb) declare the app's own plain Ruby
+classes under `app/` and `lib/` that no other contract declares, with the
+methods [Outline](../../lib/railscan/outline.rb) reads from their source
+and untyped values. A class is declared only when every body of it holds
+defs, constants, nested classes, and the macros Outline reads, and when
+its superclass and mixins are such classes and modules or Ruby's own. A
+module with instance methods stays out, because its methods run on a
+class the source does not name. [Skeleton](../lean/Skeleton.lean) proves
+that the RBS slots accept the same positional counts as the Ruby
+parameters, and [the certificates](skeleton_certificates.rb) carry each
+method's counts from both sides into that theorem.
+
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that

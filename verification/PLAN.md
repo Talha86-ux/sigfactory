@@ -27,10 +27,13 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | test classes on the controller, job, mailer and view test cases | 1252 | 1788 |
 | every tail-call assertion and its aliases | 1235 | 1788 |
 | request helpers of controller tests | 1207 | 1788 |
+| skeletons of the app's plain Ruby classes | 1086 | 1589 |
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 
 28 datetime columns now read as `(::Time | ::ActiveSupport::TimeWithZone | ::Float | nil)`. The 9 diagnostics they add are honest gaps: `blank?` from Active Support's core extensions is not declared, `<` is called after a `blank?` guard that Steep cannot narrow, and `Time#-` does not accept a `TimeWithZone`. The extra untyped receiver is the result of that `-`. The next contract is Active Support's `Object#blank?`.
+
+The skeletons found two methods that CodeTriage calls and never defines: `EmailRateLimit#frequency` in the error branch of `now?`, and `DocsDoctor::Loader#extension` in `dot_extension`. Each raises NameError when it runs.
 
 ## Writebook
 

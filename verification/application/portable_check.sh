@@ -130,7 +130,7 @@ if [[ -f "$output/DurationChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Redirect.olean" "$build/CookieWriter.olean" "$build/Cookie.olean" "$build/Integration.olean" "$build/ControllerTest.olean" "$build/Routes.olean" "$build/Parameters.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Redirect.olean" "$build/CookieWriter.olean" "$build/Cookie.olean" "$build/Integration.olean" "$build/ControllerTest.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Parameters.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -208,6 +208,9 @@ LEAN_PATH="$build" lean "$output/IntegrationChecks.lean"
 bundle exec ruby verification/testing/controller_test_certificates.rb "$output"
 lean -o "$build/ControllerTest.olean" verification/lean/ControllerTest.lean
 LEAN_PATH="$build" lean "$output/ControllerTestChecks.lean"
+bundle exec ruby verification/application/skeleton_certificates.rb "$output"
+lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
+LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"
 bundle exec ruby verification/web/cookie_certificates.rb "$output"
 lean -o "$build/Cookie.olean" verification/lean/Cookie.lean
 LEAN_PATH="$build" lean "$output/CookieChecks.lean"

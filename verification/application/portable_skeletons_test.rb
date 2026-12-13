@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+# Declare a plain class only where its source settles every method it has.
+require "minitest/autorun"
+require_relative "portable_skeletons"
+
+class PortableSkeletonsTest < Minitest::Test
+  def render(files, text = "")
+    PortableSkeletons.render(files, text)
+  end
+
+  def test_plain_classes_and_their_nested_constants
+    rbs, report = render({ "app/models/box.rb" => <<~RUBY })
+      module Shelf
+        class Box
+          KINDS = [SMALL = "small"]
+          attr_reader :size
+          def initialize(size, label: nil) = @size = size
+          def self.open(*names) = names
+        end
+      end
+    RUBY
+    assert_equal 2, report[:declared]
+    assert_includes rbs, "class ::Shelf::Box\n  KINDS: untyped\n  SMALL: untyped\n"
+    assert_includes rbs, "def initialize: (untyped size, ?label: untyped) ?{ (?) -> untyped } -> void"
+    assert_includes rbs, "def self.open: (*untyped names) ?{ (?) -> untyped } -> untyped"
+  end
+
+  def test_what_the_source_does_not_settle_stays_out
+    _, report = render({
+      "app/models/a.rb" => "class Dynamic\n  define_method(:x) { 1 }\nend\n",
+      "app/models/b.rb" => "class Missing\n  def method_missing(name) = name\nend\n",
+      "app/models/c.rb" => "class Library < Gem::Thing\nend\nclass Child < Library\nend\n",
+      "app/models/d.rb" => "module Helper\n  def help = request\nend\n",
+      "app/models/e.rb" => "class Failure < StandardError\nend\n"
+    }, "class ::Declared\nend\n")
+    assert_equal({ "Dynamic" => "a body Outline does not settle", "Missing" => "a body Outline does not settle",
+                   "Library" => "superclass Gem::Thing", "Child" => "superclass Library",
+                   "Helper" => "instance methods of a module" }, report[:left])
+    assert_equal 1, report[:declared]
+  end
+end

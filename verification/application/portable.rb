@@ -23,6 +23,7 @@ require_relative "../values/portable_format"
 require_relative "../web/portable_parameters"
 require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
+require_relative "../testing/portable_capybara"
 require_relative "../testing/portable_controller_tests"
 require_relative "portable_skeletons"
 require_relative "../web/portable_cookies"
@@ -244,6 +245,10 @@ module Portable
     application, report[:skeletons] = PortableSkeletons.render(files, application)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models).map { _1[:owner] })
+    application, report[:capybara] = PortableCapybara.render(application, files, output, File.binread("#{root}/Gemfile.lock"), cache)
+    if (certificate = report[:capybara].delete(:certificate))
+      File.write("#{output}/CapybaraChecks.lean", certificate)
+    end
     RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
@@ -262,6 +267,7 @@ module Portable
       parameters: PortableParameters.probe(parameters, report[:parameters]),
       routes: PortableRoutes.probe(routed, report[:routes]),
       integration: PortableIntegration.probe(integrated, report[:integration]),
+      capybara: PortableCapybara.probe(application, report[:capybara]),
       controller_tests: PortableControllerTests.probe(integrated, report[:controller_tests]),
       cookies: PortableCookies.probe(cookies, report[:cookies]),
       formatter: PortableCookieWriters.probe(formatter, report[:cookie_writers]),

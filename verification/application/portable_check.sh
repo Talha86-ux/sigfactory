@@ -78,6 +78,13 @@ bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$outpu
   target_bundle
   bundle exec ruby "$root"/verification/testing/nokogiri_replay.rb "$app/Gemfile.lock"
 ) > "$output/nokogiri_observations.json"
+bundle exec ruby -e \
+  'require_relative "verification/testing/portable_capybara"; puts JSON.pretty_generate(PortableCapybara.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
+  "$app/Gemfile.lock" "$cache" > "$output/capybara_plan.json"
+(
+  target_bundle
+  bundle exec ruby "$root"/verification/testing/capybara_replay.rb "$output/capybara_plan.json"
+) > "$output/capybara_observations.json"
 (
   target_bundle
   bundle exec ruby "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app"
@@ -130,6 +137,14 @@ fi
 bundle exec rbs --no-collection -I "$output/application_surface.rbs" validate
 bundle exec rbs -I "$output/portable.rbs" -I "$output/tests.rbs" validate
 bundle exec ruby verification/application/portable_certificates.rb "$output"
+if [[ -f "$output/CapybaraChecks.lean" ]]; then
+  capybara_build=$(mktemp -d)
+  (
+    trap 'rm -f "$capybara_build/Capybara.olean"; rmdir "$capybara_build"' EXIT
+    lean -o "$capybara_build/Capybara.olean" verification/lean/Capybara.lean
+    LEAN_PATH="$capybara_build" lean "$output/CapybaraChecks.lean"
+  )
+fi
 if [[ -f "$output/DurationChecks.lean" ]]; then
   duration_build=$(mktemp -d)
   (

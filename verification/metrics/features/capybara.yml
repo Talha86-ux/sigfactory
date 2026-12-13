@@ -1,0 +1,4 @@
+feature: Capybara DSL in integration tests
+calls: [visit, click_button, click_link, click_on, fill_in, has_content?, has_select?]
+lean: [Capybara]
+checked_on: [codetriage]

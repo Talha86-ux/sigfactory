@@ -39,6 +39,9 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | the other Rails classes and modules the app names, untyped, and mailer actions on the class | 502 | 1558 |
 | `blank?`, `present?`, `html_safe`, and integer `day`/`days` | 479 | 1550 |
 | column writers typed as `Model.new` takes them | 472 | 1550 |
+| Capybara's DSL, where the test helper includes it in `ActionDispatch::IntegrationTest` | 398 | 1639 |
+
+On one run of this tree the count before the Capybara step is 475 errors and 1662 untyped receivers, and after it 398 and 1639. The step adds no diagnostic. It types the integration tests' `visit`, `page`, `click_button`, `fill_in`, and the other DSL methods, and it declares the rest of those classes untyped. `select` in those tests was read as `Kernel#select`, so the `Array[IO]` mismatches go away with Capybara's method. `visit` stays untyped: the locked method returns whatever the driver returns.
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 

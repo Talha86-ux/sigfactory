@@ -51,8 +51,31 @@ def association_observations
   raise unless fresh.persisted? && !fresh.changed? && fresh.customer_id && fresh.customer.nil?
 
   raise unless accepts.call(:customer, fresh.customer)
+  # A required belongs_to is nil before the first save, and saving without
+  # it fails. The reader was already nil. optional: false does not change that.
+  built = Order.new
+  raise unless !built.persisted? && built.customer.nil? && built.coupon.nil?
+  raise if built.save
+  raise unless built.customer.nil?
+  draft = Order.new(customer:, total: Money.new(100))
+  raise unless !draft.persisted? && draft.customer == customer
+  # coupon_id may be null. Deleting the coupon leaves the id and a nil reader
+  # on a fresh find. customer_id is NOT NULL and still holds the id after the
+  # customer row is gone, and the reader is nil just the same.
+  coupon = Coupon.create!(code: "SAVE10", percent: 10)
+  order.update!(coupon:)
+  raise unless order.reload.coupon == coupon && order.coupon_id
+  coupon.delete
+  raise unless order.coupon == coupon
+  reread = Order.find(order.id)
+  raise unless reread.coupon_id && reread.coupon.nil?
+  order.update!(coupon: nil)
+  raise unless order.reload.coupon_id.nil? && order.coupon.nil?
+  raise unless Order.columns_hash["customer_id"].null == false && fresh.customer_id
+  raise unless Order.columns_hash["coupon_id"].null == true
   { assigned_nil: true, reload_restored: true, hidden_by_scope: true, cached_target_after_delete: true,
-    missing_target_after_fresh_find: true, verified_nilable_reader: "Order#customer" }
+    missing_target_after_fresh_find: true, unsaved: true, save_refused: true,
+    optional_null: true, verified_nilable_reader: "Order#customer" }
 end
 
 def check_override(readers, source)

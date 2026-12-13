@@ -52,6 +52,13 @@ example :
       Visible orphan saved ∧ read orphan saved = none := by
   exact ⟨rfl, rfl, ⟨2, rfl⟩, fun _ _ => rfl, rfl⟩
 
+-- A record that has not been saved has no key. Refusing that save does not
+-- make the reader present. optional: false is not a premise of read.
+example :
+    let unsaved : Record := ⟨1, none, false⟩
+    unsaved.persisted = false ∧ read shop unsaved = none := by
+  exact ⟨rfl, rfl⟩
+
 -- An unsaved assignment changes the in-memory key without changing the database.
 example :
     let dirty := { saved with currentKey := none }

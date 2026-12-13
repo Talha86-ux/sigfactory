@@ -12,6 +12,10 @@ and translation from Rails metadata are outside the model.
 
 The shop replay parses the committed Order signature and checks concrete
 values with RBS::Test. A customer passes and a missing optional coupon passes.
+An order that has not been saved has no customer, and saving it without one
+is refused, so `optional: false` does not make the reader present. `customer_id`
+is NOT NULL and still holds the id after the customer row is deleted, while
+`coupon_id` may be null. In both cases a fresh find reads nil.
 Assigning nil leaves the order persisted. Reload restores the customer.
 A restricted association hides the existing customer. Deleting the target
 leaves the cached association populated, but a fresh find on the unchanged

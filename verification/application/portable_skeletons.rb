@@ -19,16 +19,29 @@ module PortableSkeletons
   # Ruby's own modules an app class may mix in, declared by RBS core.
   CORE_MODULES = { "Comparable" => "::Comparable", "Enumerable" => "::Enumerable[untyped]", "Kernel" => "::Kernel" }.freeze
   DYNAMIC = %i[method_missing respond_to_missing? inherited included extended method_added].freeze
+  # Library classes an app class may inherit from, which the Rails surface
+  # declares, with the class macros of each that define no method on the
+  # class. A block they take runs later on an instance, and defines nothing
+  # unless it holds a def.
+  LIBRARY_BASES = {
+    "ActiveJob::Base" => %i[queue_as queue_with_priority retry_on discard_on rescue_from before_perform after_perform
+      around_perform before_enqueue after_enqueue around_enqueue],
+    "ActionMailer::Base" => %i[default layout rescue_from before_action after_action around_action before_deliver
+      after_deliver around_deliver]
+  }.freeze
 
   # Whether a class or module body holds only what Outline settles.
   def self.settled?(node)
+    library = node.is_a?(Prism::ClassNode) && LIBRARY_BASES[node.superclass&.slice&.delete_prefix("::")] || []
     (node.body&.body || []).all? do |statement|
       case statement
       when Prism::DefNode then !DYNAMIC.include?(statement.name)
       when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode, Prism::ConstantOperatorWriteNode,
            Prism::ConstantOrWriteNode, Prism::StringNode, Prism::SymbolNode then true
       when Prism::CallNode
-        if statement.receiver.nil? || statement.receiver.is_a?(Prism::SelfNode)
+        if statement.receiver.nil? && library.include?(statement.name)
+          !statement.block || !statement.block.breadth_first_search { _1.is_a?(Prism::DefNode) }
+        elsif statement.receiver.nil? || statement.receiver.is_a?(Prism::SelfNode)
           MACROS.include?(statement.name) && !statement.block
         else
           # A call on another object, such as RATES[:x] = 1, defines no
@@ -176,7 +189,8 @@ module PortableSkeletons
         reasons = []
         reasons << "its namespace is not declared" unless parent.empty? || declared.include?(parent) || kept.(parent) || core?(parent)
         superclass = shape[:superclass]
-        reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass)
+        reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass) &&
+          !LIBRARY_BASES.key?(superclass)
         shape[:mixins].each do |_, mixin|
           reasons << "mixin #{mixin}" unless kept.(mixin) == "module" || CORE_MODULES.key?(mixin)
         end
@@ -188,6 +202,13 @@ module PortableSkeletons
     kept = shapes.reject { _2[:reason] }
     rbs = +""
     rows = []
+    # The library bases the kept classes inherit, declared empty where no
+    # contract declares them; the Rails surface adds their methods.
+    kept.values.filter_map { _1[:superclass] }.uniq.select { LIBRARY_BASES.key?(_1) && !declared.include?(_1) }.sort.each do |base|
+      namespace = base.rpartition("::").first
+      rbs << "module ::#{namespace}\nend\n" unless declared.include?(namespace)
+      rbs << "class ::#{base}\nend\n"
+    end
     kept.keys.sort_by { [_1.count(":"), _1] }.each do |name|
       shape = kept.fetch(name)
       head = shape[:kind] == "class" && shape[:superclass] ? "class ::#{name} < ::#{shape[:superclass]}" : "#{shape[:kind]} ::#{name}"

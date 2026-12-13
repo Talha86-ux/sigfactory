@@ -1,0 +1,88 @@
+# frozen_string_literal: true
+
+# Type literal uses of Rails' built-in validators on known string columns.
+module PortableValidations
+  MARKERS = {
+    "activemodel" => {
+      "lib/active_model/validations/validates.rb" => ["def validates(*attributes)",
+        "validates_with(validator, defaults.merge(_parse_validates_options(options)))"],
+      "lib/active_model/validations/length.rb" => ["def validate_each(record, attribute, value)"],
+      "lib/active_model/validations/format.rb" => ["regexp = resolve_value(record, options[:with])"],
+      "lib/active_model/validations/presence.rb" => ["record.errors.add(attr_name, :blank, **options) if value.blank?"]
+    },
+    "activerecord" => { "lib/active_record/validations/uniqueness.rb" => ["if relation.exists?"] }
+  }.freeze
+  OBSERVATIONS = %w[valid presence length format uniqueness].freeze
+
+  def self.option(node, regexps)
+    return unless node.is_a?(Prism::AssocNode)
+    key = PortableSchema.literal(node.key)
+    value = node.value
+    return key if %w[presence uniqueness].include?(key) && value.is_a?(Prism::TrueNode)
+    return unless value.is_a?(Prism::HashNode) && value.elements.one?
+    entry = value.elements.first
+    return unless entry.is_a?(Prism::AssocNode)
+    selector = PortableSchema.literal(entry.key)
+    argument = entry.value
+    case [key, selector]
+    when ["length", "maximum"]
+      key if argument.is_a?(Prism::IntegerNode) && argument.value >= 0
+    when ["format", "with"]
+      key if argument.is_a?(Prism::RegularExpressionNode) ||
+        (argument.is_a?(Prism::ConstantReadNode) && regexps.include?(argument.name.to_s))
+    end
+  end
+
+  def self.scan(klass, fields, regexps)
+    calls = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :validates && !_1.receiver }
+    rows = calls.filter_map do |call|
+      args = call.arguments&.arguments
+      next unless args&.size == 2 && !call.block && args.first.is_a?(Prism::SymbolNode) && args.last.is_a?(Prism::KeywordHashNode)
+      field = PortableSchema.literal(args.first)
+      next unless fields.include?(field)
+      options = args.last.elements.map { option(_1, regexps) }
+      next unless options.any? && options.none?(&:nil?) && options.uniq == options
+      { field:, options:, line: call.location.start_line }
+    end
+    rows.size == calls.size ? rows : []
+  end
+
+  def self.method_type(row)
+    options = row.fetch("options").map do |option|
+      case option
+      when "presence", "uniqueness" then "#{option}: true"
+      when "length" then "length: { maximum: ::Integer }"
+      when "format" then "format: { with: ::Regexp }"
+      else raise "Unsupported validator #{option}"
+      end
+    end
+    "(:#{row.fetch('field')}, #{options.join(', ')}) -> void"
+  end
+
+  def self.members(rows)
+    return "" if rows.empty?
+    types = rows.map { method_type(_1.transform_keys(&:to_s)) }.uniq
+    "  def self.validates: #{types.join("\n    | ")}\n"
+  end
+
+  def self.probe(signature, report)
+    model = report.fetch(:models, []).find { _1.fetch(:validations, []).any? }
+    return { accepted: 0, rejected: 0 } unless model
+    owner = "::#{model.fetch(:name)}"
+    row = model.fetch(:validations).first
+    samples = { "presence" => "true", "uniqueness" => "true", "length" => "{ maximum: 4 }", "format" => "{ with: /a/ }" }
+    args = row.fetch(:options).map { "#{_1}: #{samples.fetch(_1)}" }.join(", ")
+    ruby = <<~RUBY
+      class RailscanValidationProbe
+        def valid = #{owner}.validates(:#{row.fetch(:field)}, #{args})
+        def unknown = #{owner}.validates(:railscan_unknown_field, #{args})
+      end
+    RUBY
+    rbs = "class ::RailscanValidationProbe\n  def valid: () -> void\n  def unknown: () -> void\nend\n"
+    errors = Portable.measure({ "app/validation_probe.rb" => ruby }, signature + rbs).fetch(:diagnostics)
+    valid_failure = errors.one? && errors.first.fetch(:line) == 3 &&
+      %w[Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading].include?(errors.first.fetch(:id))
+    raise "Unexpected built-in validation diagnostics #{errors}" unless valid_failure
+    { accepted: 1, rejected: 1 }
+  end
+end

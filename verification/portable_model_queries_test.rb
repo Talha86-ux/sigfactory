@@ -1,0 +1,69 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require_relative "portable_model_queries"
+
+class PortableModelQueriesTest < Minitest::Test
+  def test_uses_supported_columns_and_only_resolved_belongs_to_targets
+    model = {
+      columns: [{ name: "id", type: "::Integer?" }, { name: "seen_at", kind: :datetime, reason: "unsupported storage" },
+                { name: "custom", kind: :datetime, reason: "explicit model definition" }],
+      associations: [{ kind: :belongs_to, name: "keeper", type: "::Keeper?" }, { kind: :has_many, name: "items", type: "::Item::_Rows" }]
+    }
+    assert_equal({ "id" => "::Integer?", "seen_at" => "::Time | ::ActiveSupport::TimeWithZone | ::String | nil", "keeper" => "::Keeper?" },
+      PortableModelQueries.attributes(model))
+  end
+
+  def test_limits_scope_lambdas_to_literal_target_columns
+    edge = { kind: :has_many, name: "parcels", target: "Parcel", line: 1 }
+    call = PortableSchema.parse("has_many :parcels, -> { order(:label) }, dependent: :destroy").first
+    assert_equal ["label"], PortableModelQueries.association_contract(edge, call, ["label"]).fetch(:order)
+    assert_nil PortableModelQueries.association_contract(edge, call, ["id"])
+    dynamic = PortableSchema.parse("has_many :parcels, -> { order(pref) }").first
+    assert_nil PortableModelQueries.association_contract(edge, dynamic, ["label"])
+  end
+
+  def test_records_literal_through_and_polymorphic_declaration_shapes
+    through = PortableSchema.parse("has_many :parcels, through: :orders").first
+    polymorphic = PortableSchema.parse("has_many :comments, as: :commentable").first
+    dynamic = PortableSchema.parse("has_many :parcels, through: other_scope").first
+    assert_equal [:has_many, "parcels", "through: :orders", true],
+      PortableModelQueries.association_declaration(through).values_at(:kind, :name, :options, :declaration_only)
+    assert_equal "as: :commentable", PortableModelQueries.association_declaration(polymorphic).fetch(:options)
+    assert_nil PortableModelQueries.association_declaration(dynamic)
+  end
+
+  def test_factory_requires_the_same_local_record_and_a_known_child_collection
+    source = <<~RUBY
+      class Room < ApplicationRecord
+        def self.open
+          room = Room.create!(slug: next_slug)
+          room.rounds.create!(number: 1)
+          room
+        end
+      end
+    RUBY
+    scan = ->(ruby, children) { PortableRecordFactories.scan(PortableSchema.parse(ruby).first, "Room", ["slug"], children) }
+    child = { "rounds" => ["number"] }
+    assert_equal ["open"], scan.call(source, child).map { _1.fetch(:name) }
+    assert_empty scan.call(source.sub("    room\n", "    room.rounds\n"), child)
+    assert_empty scan.call(source, {})
+  end
+
+  def test_string_builder_rejects_sampling_an_empty_range
+    source = <<~RUBY
+      class Room < ApplicationRecord
+        def self.new_slug
+          letters = ("a".."z").to_a
+          groups = (1..3).map { (1..3).map { letters.sample }.join }
+          groups.join("-")
+        end
+      end
+    RUBY
+    model = PortableSchema.parse(source).first
+    assert_equal ["new_slug"], PortableStringBuilders.scan(model).map { _1.fetch(:name) }
+    changed = PortableSchema.parse(source.sub('"a".."z"', '"z".."a"')).first
+    assert_empty PortableStringBuilders.scan(changed)
+  end
+
+end

@@ -2,6 +2,12 @@
 
 Context for agents that work in this repository.
 
+## Lean verification
+
+Read [the research goals](docs/goals.md) and [the verification plan](verification/PLAN.md) before choosing a research task.
+Use the [repo-local railscan-lean-verification skill](.agents/skills/railscan-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, replaying a counterexample, or measuring generated RBS.
+The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
+
 ## What this is
 
 railscan reads the models of a booted Rails app and writes RBS that names every column and association, so plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table.

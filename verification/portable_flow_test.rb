@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+# Reject paths where an assignment may be skipped or where the lookup
+# result cannot be attributed to the selected fixture.
+require "minitest/autorun"
+require_relative "portable_flow"
+
+class PortableFlowTest < Minitest::Test
+  def setup_rows(body)
+    node = PortableSchema.parse("class Sample\n setup do\n#{body}\nend\nend").first
+    fixtures = { "boxes" => { labels: ["small"], owner: "Box" } }
+    models = {
+      "Box" => { associations: [{ kind: :has_many, name: "items", type: "Rows", target: "Item" }] },
+      "Item" => { owner: "Item", columns: [{ name: "code", type: "::String?" }] }
+    }
+    PortableFlow.setup(node, fixtures, models)
+  end
+
+  def test_labels_are_syntax_only
+    assert_equal %w[small big], PortableFlow.labels("small:\n  at: <%= Time.now %>\nbig:\n  count: 2\n")
+    assert_empty PortableFlow.labels("<%= name %>:\n  count: 2\n")
+    assert_empty PortableFlow.labels("small: {}\nsmall: {}\n")
+    assert_empty PortableFlow.labels("_fixture: {}\nsmall: {}\n")
+  end
+
+  def test_lookup_result
+    rows = setup_rows(<<~RUBY)
+      @box = boxes(:small)
+      @item = @box.items.find_by!(code: "a")
+      @maybe = Item.find_by(code: "a")
+      @unknown = @box.items.find_by!(missing: 1)
+    RUBY
+    assert_equal "Box", rows.fetch(:@box)[:owner]
+    assert_equal "Item", rows.fetch(:@item)[:owner]
+    refute rows.fetch(:@item)[:optional]
+    assert rows.fetch(:@maybe)[:optional]
+    refute rows.key?(:@unknown)
+  end
+
+  def test_skip_ambiguous_setup
+    ["@box = boxes(:missing)", "@box = boxes(:small, :small)", "@box = boxes(:small) if cond",
+     "@box = boxes(:small); @box = nil", "next if cond; @box = boxes(:small)",
+     "@box = boxes(:small); @box ||= other"].each { assert_empty setup_rows(_1) }
+  end
+
+  def test_filter_requires_a_block_and_no_early_exit
+    model = { associations: [{ name: "items", kind: :has_many, target: "Item", type: "Rows" }] }
+    examples = ["items.select", "items.select(&nil)", "items.select { break 1 }", "items.reject { return 2 }"]
+    examples.each do |expr|
+      node = PortableSchema.parse("def chosen = #{expr}").first
+      assert_nil PortableReturns.extract(node, model, { "Item" => {} })
+    end
+    node = PortableSchema.parse("def chosen = items.select(&:active)").first
+    assert_equal "::Array[::Item]", PortableReturns.extract(node, model, { "Item" => {} })[:type]
+  end
+end

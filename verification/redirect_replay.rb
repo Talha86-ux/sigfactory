@@ -1,0 +1,96 @@
+# frozen_string_literal: true
+
+if $PROGRAM_NAME == __FILE__ && ARGV[1]
+  require_relative "archive_activation"
+  ArchiveActivation.activate(ARGV.fetch(1))
+else
+  require_relative "../test/fixture/shop/config/environment"
+end
+
+require "digest"
+require "json"
+require "active_support"
+require "active_support/test_case"
+require "action_controller"
+require "action_dispatch/testing/integration"
+require "action_dispatch/testing/test_request"
+
+module RedirectReplay
+  TARGET = "/records".freeze
+
+  def self.controller
+    instance = ActionController::Base.new
+    instance.set_request!(ActionDispatch::TestRequest.create)
+    instance.set_response!(ActionDispatch::Response.new)
+    instance
+  end
+
+  def self.raises?(klass)
+    yield
+    false
+  rescue klass
+    true
+  end
+
+  def self.probe(status, expected)
+    instance = controller
+    result = status.nil? ? instance.redirect_to(TARGET) : instance.redirect_to(TARGET, status:)
+    response = instance.response
+    raise "Unexpected redirect return" unless result.is_a?(Integer) && result == expected && response.status == expected
+    raise "Unexpected redirect payload" unless response.location == "http://test.host#{TARGET}" && response.body == ""
+    repeated = raises?(AbstractController::DoubleRenderError) { instance.redirect_to("/other") }
+    raise "Repeated redirect did not preserve response" unless repeated && response.location == "http://test.host#{TARGET}" && response.status == expected
+    session = Class.new(ActionDispatch::IntegrationTest)
+    session.app = ->(_) { [response.status, { "location" => response.location }, [""]] }
+    test = session.new("synthetic_redirect")
+    test.host! "test.host"
+    test.get("/")
+    status_options = status.nil? ? {} : { status: }
+    confirmations = [
+      test.assert_redirected_to(TARGET, **status_options),
+      test.assert_redirected_to(/records\z/, **status_options),
+      test.assert_redirected_to(TARGET, status_options, "redirect must match")
+    ]
+    raise "Changed assertions" unless confirmations.all? { _1.equal?(true) }
+    mismatch = raises?(Minitest::Assertion) { test.assert_redirected_to("/different", **status_options) }
+    raise "Different target accepted" unless mismatch
+    default_assertion = !raises?(Minitest::Assertion) { test.assert_redirected_to(TARGET) }
+    { result:, status: response.status, location: response.location, double_render: repeated, confirmations:, default_assertion: }
+  end
+
+  def self.run
+    rows = [[nil, 302], [:see_other, 303], [307, 307], [304, 304], [:ok, 200]].map { probe(*_1) }
+    raise "Unexpected default status acceptance" unless rows.map { _1.fetch(:default_assertion) } == [true, true, true, true, false]
+    subscription = ActiveSupport::Notifications.subscribe("redirect_to.action_controller") { |*| }
+    begin
+      instrumented = probe(:found, 302)
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
+    end
+    unknown = raises?(ArgumentError) { controller.redirect_to(TARGET, status: :unknown_status) }
+    raise "Unknown status accepted" unless unknown
+    { redirects: rows, instrumented:, unknown_status_rejected: unknown }
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  plan = JSON.parse(File.read(ARGV.fetch(0)))
+  if plan["unresolved"]
+    puts JSON.pretty_generate(plan)
+  else
+    matched = plan.fetch("sources").all? do |path, row|
+      gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }
+      gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == row.fetch("sha256")
+    end
+    result = if matched
+               minitest = Gem.loaded_specs.fetch("minitest")
+               assertions = plan.dig("assertion_sources", "lib/minitest/assertions.rb")
+               exact_assertions = assertions && assertions.fetch("gem") == minitest.full_name &&
+                 Digest::SHA256.file(File.join(minitest.full_gem_path, "lib/minitest/assertions.rb")).hexdigest == assertions.fetch("sha256")
+               RedirectReplay.run.merge(plan, minitest: minitest.full_name, exact_assertion_source: !!exact_assertions)
+             else
+               { unresolved: "redirect replay requires matching locked sources" }
+             end
+    puts JSON.pretty_generate(result)
+  end
+end

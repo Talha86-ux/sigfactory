@@ -1,0 +1,41 @@
+import Std
+
+namespace Railscan.Redirect
+
+structure Response where
+  status : Nat
+  location : String
+  body : String
+  deriving DecidableEq
+
+def redirect (performed : Bool) (target : String) (status : Nat) : Option (Nat × Response) :=
+  if performed then none else some (status, ⟨status, target, ""⟩)
+
+def statusMatches (actual : Nat) (expected : Option Nat) : Bool :=
+  match expected with
+  | none => decide (300 ≤ actual ∧ actual < 400)
+  | some code => actual == code
+
+def assertion (status : Nat) (expected : Option Nat) (locationMatches : Bool) : Bool :=
+  locationMatches && statusMatches status expected
+
+theorem normal_return_sets_status (performed : Bool) (location : String) (status : Nat)
+    (code : Nat) (response : Response)
+    (outcome : redirect performed location status = some (code, response)) :
+    code = response.status ∧ response.location = location ∧ response.body = "" := by
+  cases performed <;> simp [redirect] at outcome
+  rcases outcome with ⟨rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl⟩
+
+theorem no_second_redirect (location : String) (status : Nat) :
+    redirect true location status = none := rfl
+
+theorem default_assertion_requires_redirection (status : Nat) (matched : Bool)
+    (success : assertion status none matched = true) : 300 ≤ status ∧ status < 400 := by
+  simp [assertion, statusMatches] at success
+  exact success.2
+
+theorem successful_assignment_need_not_pass_default_assertion :
+    (redirect false "/records" 200).isSome = true ∧ assertion 200 none true = false := by decide
+
+end Railscan.Redirect

@@ -1,0 +1,37 @@
+-- Normal returns on a single record query, distinct from a miss that
+-- raises. Neither this model nor the checker guarantees that a row exists.
+import Std
+
+namespace Railscan.Finder
+
+inductive Outcome (α : Type) where
+  | missing
+  | record (a : α)
+  | raised
+  deriving DecidableEq
+
+def run (bang : Bool) (rows : List α) : Outcome α :=
+  match rows with
+  | [] => if bang then .raised else .missing
+  | x :: _ => .record x
+
+theorem miss (bang : Bool) (rows : List α) :
+    run bang rows = .missing ↔ bang = false ∧ rows = [] := by
+  cases rows <;> cases bang <;> simp [run]
+
+theorem normal (rows : List α) (h : run true rows ≠ .raised) :
+    ∃ a, a ∈ rows ∧ run true rows = .record a := by
+  cases rows with
+  | nil => contradiction
+  | cons a rest => exact ⟨a, List.mem_cons_self, rfl⟩
+
+def nullable (bang : Bool) := !bang
+
+theorem exactNullable (bang : Bool) :
+    nullable bang = true ↔ ∃ rows : List Nat, run bang rows = .missing := by
+  simp [miss, nullable]
+
+theorem filterPreserves (rows : List α) (p : α → Bool) (x : α)
+    (h : x ∈ rows.filter p) : x ∈ rows := (List.mem_filter.mp h).1
+
+end Railscan.Finder

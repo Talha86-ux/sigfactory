@@ -1,0 +1,238 @@
+# frozen_string_literal: true
+
+# Infer conditional readers from conventional model names and a literal
+# schema dump. Neither the target's bundle nor its Ruby code is loaded.
+require "prism"
+require "digest"
+
+module PortableSchema
+  TYPES = { integer: "::Integer?", bigint: "::Integer?", string: "::String?", text: "::String?", boolean: "bool?" }.freeze
+  IDENT = /\A[a-z_][a-z_0-9]*\z/
+  ASSOC = %i[belongs_to has_many has_one].freeze
+
+  def self.parse(text)
+    result = Prism.parse(text)
+    raise "Unparseable Ruby input" unless result.success?
+    result.value.statements.body
+  end
+
+  def self.literal(node)
+    node.unescaped if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && IDENT.match?(node.unescaped)
+  end
+
+  def self.tables(source)
+    root = parse(source).first
+    raise "Expected schema dump" unless root.is_a?(Prism::CallNode) && root.name == :define &&
+      root.receiver&.slice&.match?(/\AActiveRecord::Schema(?:\[[\d.]+\])?\z/)
+    tables = {}
+    root.block.body.body.each do |call|
+      next unless call.is_a?(Prism::CallNode) && call.name == :create_table && !call.receiver
+      name = literal(call.arguments.arguments.first) or next
+      raise "Duplicate table" if tables.key?(name)
+      block = call.block
+      next unless block.is_a?(Prism::BlockNode) && block.parameters&.slice == "|t|"
+      columns = {}
+      args = call.arguments.arguments.drop(1)
+      if args.empty? || args.map(&:slice) == ["force: :cascade"]
+        columns["id"] = { line: call.location.start_line, kind: :bigint, implicit: true, required: true }
+      end
+      (block.body&.body || []).each do |column|
+        next unless column.is_a?(Prism::CallNode) && column.receiver&.slice == "t"
+        next if %i[index foreign_key check_constraint].include?(column.name)
+        names = if column.name == :timestamps
+                  %w[created_at updated_at]
+                else
+                  (column.arguments&.arguments || []).filter_map { literal(_1) }
+                end
+        names.each do |field|
+          raise "Duplicate column" if columns.key?(field)
+          kind = column.slice.match?(/\barray:\s*true/) ? :array : column.name
+          opts = column.arguments&.arguments&.last
+          required = opts.is_a?(Prism::KeywordHashNode) && opts.elements.any? do |kv|
+            kv.is_a?(Prism::AssocNode) && kv.key.slice == "null:" && kv.value.is_a?(Prism::FalseNode)
+          end
+          columns[field] = { kind:, line: column.location.start_line, required: }
+          columns[field][:datetime_literal] = true if kind == :datetime && datetime_literal?(column)
+        end
+      end
+      tables[name] = columns
+    end
+    tables
+  end
+
+  def self.datetime_literal?(column)
+    field, options, extra = column.arguments&.arguments || []
+    return false if extra || !field.is_a?(Prism::StringNode) || !literal(field)
+    return true unless options
+    options.is_a?(Prism::KeywordHashNode) && options.elements.all? do |option|
+      next false unless option.is_a?(Prism::AssocNode)
+      case option.key.slice
+      when "null:" then option.value.is_a?(Prism::TrueNode) || option.value.is_a?(Prism::FalseNode)
+      when "precision:" then option.value.is_a?(Prism::IntegerNode) || option.value.is_a?(Prism::NilNode)
+      else false
+      end
+    end
+  end
+
+  def self.model_nodes(files)
+    groups = Hash.new { |h, k| h[k] = [] }
+    files.each do |path, text|
+      parse(text).grep(Prism::ClassNode).each do |node|
+        name = node.constant_path.slice
+        next unless name.match?(/\A[A-Z][a-zA-Z0-9]*\z/)
+        groups[name] << [path, node]
+      end
+    end
+    groups
+  end
+
+  # Restrict the exception to a single string argument and a pure
+  # chain of ordinary String calls. A custom codec remains unresolved.
+  def self.string_normalizer?(call)
+    return false unless call.name == :normalizes && !call.receiver && !call.block
+    fields = call.arguments&.arguments
+    return false unless fields&.size == 2 && fields.first.is_a?(Prism::SymbolNode)
+    opts = fields.last
+    return false unless opts.is_a?(Prism::KeywordHashNode) && opts.elements.one?
+    key = opts.elements.first
+    return false unless key.is_a?(Prism::AssocNode) && key.key.slice == "with:"
+    fn = key.value
+    return false unless fn.is_a?(Prism::LambdaNode) && fn.body.is_a?(Prism::StatementsNode) && fn.body.body.one?
+    params = fn.parameters&.parameters
+    return false unless params && params.compact_child_nodes.one? && params.requireds.first.is_a?(Prism::RequiredParameterNode)
+    value = fn.body.body.first
+    while value.is_a?(Prism::CallNode)
+      return false unless %i[strip downcase upcase lstrip rstrip].include?(value.name) && !value.arguments && !value.block
+      value = value.receiver
+    end
+    value.is_a?(Prism::LocalVariableReadNode) && value.name == params.requireds.first.name
+  end
+
+  def self.model(name, path, node, tables)
+    return unless node.superclass&.slice == "ApplicationRecord"
+    stem = name.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
+    table = "#{stem}s"
+    return unless tables.key?(table)
+    statements = node.body&.body || []
+    calls = statements.grep(Prism::CallNode)
+    return if calls.any? { %i[table_name= primary_key= abstract_class= ignored_columns=].include?(_1.name) }
+    blocked = statements.grep(Prism::DefNode).reject(&:receiver).map { _1.name.to_s }
+    normalizers = {}
+    calls.each do |call|
+      next unless %i[attribute enum serialize store normalizes encrypts attr_reader attr_accessor].include?(call.name)
+      names = (call.arguments&.arguments || []).filter_map { literal(_1) }
+      return if names.empty?
+      if string_normalizer?(call) && %i[string text].include?(tables[table].dig(names.first, :kind))
+        normalizers[names.first] = call.location.start_line
+      else
+        blocked.concat(names)
+      end
+    end
+    cols = tables.fetch(table).map do |field, evidence|
+      reason = if blocked.include?(field)
+                 "explicit model definition"
+               elsif !TYPES.key?(evidence[:kind])
+                 "unsupported storage"
+               end
+      evidence.merge(name: field, normalization: normalizers[field], type: reason ? nil : TYPES.fetch(evidence[:kind]), reason:)
+    end
+    { owner: name, table:, stem:, path:, line: node.location.start_line, columns: cols, blocked:,
+      calls: calls.select { ASSOC.include?(_1.name) && !_1.receiver } }
+  end
+
+  def self.association_options(node, extension: nil, class_name: nil, polymorphic: false)
+    return {} unless node
+    return unless node.is_a?(Prism::KeywordHashNode)
+    options = {}
+    node.elements.each do |entry|
+      return unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode)
+      key = entry.key.unescaped
+      return if options.key?(key)
+      options[key] = case key
+                     when "dependent" then ":destroy" if entry.value.slice == ":destroy"
+                     when "optional" then "true" if entry.value.is_a?(Prism::TrueNode)
+                     when "extend" then "singleton(::#{extension})" if extension && entry.value.slice == extension
+                     when "polymorphic" then "true" if polymorphic && entry.value.is_a?(Prism::TrueNode)
+                     when "class_name"
+                       class_name.dump if class_name && entry.value.is_a?(Prism::StringNode) && entry.value.unescaped == class_name
+                     end
+      return unless options[key]
+    end
+    options
+  end
+
+  def self.edge(row, call, models, tables, extension: nil, block_extension: false, singular: nil)
+    name = literal(call.arguments&.arguments&.first)
+    result = { kind: call.name, name:, line: call.location.start_line }
+    return result.merge(reason: "dynamic or overridden") unless name && !row[:blocked].include?(name)
+    return result.merge(reason: "unsupported options") if call.name == :has_one && !singular
+    args = call.arguments.arguments.drop(1)
+    args.shift if args.first.is_a?(Prism::LambdaNode)
+    return result.merge(reason: "unsupported options") if (call.block && !block_extension) || args.size > 1 ||
+      !association_options(args.first, extension:, class_name: singular && singular[:class_name])
+    many = call.name == :has_many
+    class_name = singular && singular[:class_name]
+    matches = models.select do |model|
+      class_name ? model[:owner] == class_name : (many ? model[:table] : model[:stem]) == name
+    end
+    return result.merge(reason: "no unique model") unless matches.one?
+    target = matches.first
+    from, to = call.name == :belongs_to ? [row, target] : [target, row]
+    fk = "#{to[:stem]}_id"
+    return result.merge(reason: "no matching keys") unless tables[from[:table]][fk] && tables[to[:table]]["id"]
+    result.merge(target: target[:owner], foreign_key: fk, key_table: from[:table],
+                 type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?")
+  end
+
+  def self.scan(files, schema)
+    tables = tables(schema)
+    groups = model_nodes(files)
+    base = groups.fetch("ApplicationRecord", [])
+    raise "No conventional base" unless base.one? && base.first.last.superclass&.slice == "ActiveRecord::Base"
+    models = groups.filter_map { |name, defs| model(name, *defs.first, tables) if defs.one? }
+    models.each do |row|
+      calls = row.delete(:calls)
+      row[:associations] = calls.map { edge(row, _1, models, tables) }
+      duplicates = (row[:columns] + row[:associations]).group_by { _1[:name] }.values.select { _1.size > 1 }
+      duplicates.flatten.each { _1.merge!(reason: "name collision", type: nil) }
+    end
+    rows = models.flat_map { _1[:columns] + _1[:associations] }
+    { models:, unmatched_tables: tables.keys - models.map { _1[:table] },
+      summary: { models: models.size, columns: models.sum { _1[:columns].count { |c| c[:type] } },
+                 associations: models.sum { _1[:associations].count { |c| c[:type] } },
+                 unresolved: rows.filter_map { _1[:reason] }.tally },
+      assumptions: ["Conventional inflection and primary keys", "Standard Rails decoders and collection dispatch",
+                    "No later overrides, extensions changing dispatch or schema drift", "Complete model records"] }
+  end
+
+  def self.render(report)
+    text = +"module ::ActiveRecord\nend\nclass ::ActiveRecord::Base\nend\nclass ::ApplicationRecord < ::ActiveRecord::Base\nend\n"
+    targets = []
+    report[:models].each do |row|
+      text << "class ::#{row[:owner]} < ::ApplicationRecord\n"
+      (row[:columns] + row[:associations]).each do |reader|
+        next unless reader[:type]
+        text << "  def #{reader[:name]}: () -> #{reader[:type]}\n"
+        targets << reader[:target] if direct_collection?(reader)
+      end
+      text << "end\n"
+    end
+    targets.uniq.each do |target|
+      text << "interface ::#{target}::_Rows\n#{collection_readers(target)}end\n"
+    end
+    text
+  end
+
+  def self.direct_collection?(edge)
+    edge[:type] && edge[:kind].to_s == "has_many" && !edge[:through] && !edge[:polymorphic_as]
+  end
+
+  def self.collection_readers(target)
+    <<~RBS.lines.map { "  #{_1}" }.join
+      def find: () { (::#{target}) -> boolish } -> ::#{target}?
+      def any?: () { (::#{target}) -> boolish } -> bool
+      def map: [A] () { (::#{target}) -> A } -> ::Array[A]
+      def count: () -> ::Integer
+    RBS
+  end
+end

@@ -523,3 +523,5 @@ query results and ordering-method return. Dynamically computed scope
 bodies and extensions with arbitrary method bodies remain unresolved.
 
 A datetime column also takes a `DateTime` in `create`, `new`, and `update`, where the replay writes one and reads the same instant back.
+
+Active Record runs the scope lambda of an association, such as `has_many :votes, -> { where(comment_id: nil) }`, on the target's relation, not on the declaring class. Where no row types the association and the call names one model plainly (by `class_name`, by the `source` of a through, or by its own name matched to one table), the declaration takes `^() [self: ::Target::_Query] -> untyped` before the untyped one, so the lambda's queries check against the target's columns.

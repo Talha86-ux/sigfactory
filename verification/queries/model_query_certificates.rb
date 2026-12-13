@@ -82,8 +82,12 @@ module ModelQueryCertificates
   def self.verify_macros(model, declarations)
     declarations.group_by { _1.fetch("kind") }.each do |kind, rows|
       signatures = definition(model, kind.to_sym, :singleton)
-      # The untyped overloads keep the library call for declarations no row types.
-      loose, typed = signatures.map(&:to_s).partition { _1.match?(/\A\(:\w+, \*untyped, \*\*untyped\) \?\{ \(\*untyped\) -> untyped \} -> void\z/) }
+      # The untyped overloads keep the library call for declarations no row
+      # types; a scope lambda among them may read its target's query.
+      loose, typed = signatures.map(&:to_s).partition do
+        _1.match?(/\A\(:\w+, \*untyped, \*\*untyped\) \?\{ \(\*untyped\) -> untyped \} -> void\z/) ||
+          _1.match?(/\A\(:\w+, \^\(\) \[self: (?:::[A-Z]\w*)+::_Query\] -> untyped, \*\*untyped\) \?\{ \(\*untyped\) -> untyped \} -> void\z/)
+      end
       actual = typed.sort
       raise "Untyped declaration hides a typed one" unless (loose.map { _1[/\A\(:(\w+)/, 1] } & rows.map { _1.fetch("name") }).empty?
       expected = rows.map do |row|

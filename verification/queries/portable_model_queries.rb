@@ -283,6 +283,40 @@ module PortableModelQueries
     edge.slice(:kind, :name, :target, :line, :block_extension).merge(order:, options:)
   end
 
+  # The model a declaration's scope lambda runs on: the class_name it
+  # names, else the source of a through, else the declared name, matched to
+  # one model by its table for a collection and by its stem otherwise. Nil
+  # when the second argument is not a lambda with no parameters, or when no
+  # one model matches.
+  def self.scope_target(call, models)
+    arguments = call.arguments&.arguments || []
+    lambda = arguments[1]
+    return unless lambda.is_a?(Prism::LambdaNode) && lambda.parameters.nil?
+    options = arguments[2].is_a?(Prism::KeywordHashNode) ? arguments[2].elements : []
+    option = ->(key) do
+      element = options.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == key }
+      element&.value
+    end
+    return if options.any? { !_1.is_a?(Prism::AssocNode) }
+    class_name = option.("class_name")
+    if class_name
+      return unless class_name.is_a?(Prism::StringNode)
+      return models.key?(class_name.unescaped) ? class_name.unescaped : nil
+    end
+    return if option.("polymorphic")
+    name = PortableSchema.literal(arguments.first)
+    if option.("through")
+      source = option.("source")
+      return if source && !source.is_a?(Prism::SymbolNode)
+      name = source ? source.unescaped : name
+      matches = models.select { |_, model| model[:table] == name || model[:stem] == name }
+    else
+      collection = %i[has_many has_and_belongs_to_many].include?(call.name)
+      matches = models.select { |_, model| (collection ? model[:table] : model[:stem]) == name }
+    end
+    matches.size == 1 ? matches.keys.first : nil
+  end
+
   def self.association_declaration(call)
     return unless call.name == :has_many && !call.receiver && !call.block
     args = call.arguments&.arguments
@@ -481,6 +515,8 @@ module PortableModelQueries
       all.size == contracts.values.flatten.count { _1[:kind] == :has_many && _1[:target] == target }
     end
     emitted = []
+    # The models that get a query interface below.
+    queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
     rbs = text.dup
     primary_abstract_class = observation["primary_abstract_class"] &&
       observation["primary_abstract_observation"] == { "same_class" => true, "abstract" => true,
@@ -570,7 +606,18 @@ module PortableModelQueries
         "           | (::String, *untyped) -> #{target}::_Query\n"
       create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
         "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
-      macros = contracts.fetch(name).group_by { _1[:kind] }.map do |kind, associations|
+      grouped = contracts.fetch(name).group_by { _1[:kind] }
+      # A kind no row types still gets the scope lambdas read, where every
+      # declaration of that kind names itself with a literal.
+      body_calls = (klass.body&.body || []).grep(Prism::CallNode).reject(&:receiver)
+      %i[has_many has_one belongs_to has_and_belongs_to_many].each do |kind|
+        next if grouped.key?(kind)
+        calls_of_kind = body_calls.select { _1.name == kind }
+        next unless calls_of_kind.any? && calls_of_kind.all? { PortableSchema.literal(_1.arguments&.arguments&.first) }
+        next unless calls_of_kind.any? { (scope = scope_target(_1, models)) && queried.include?(scope) }
+        grouped[kind] = []
+      end
+      macros = grouped.map do |kind, associations|
         signatures = associations.map do |edge|
           arguments = [":#{edge.fetch(:name)}"]
           if edge[:order]
@@ -588,6 +635,21 @@ module PortableModelQueries
           literal = PortableSchema.literal(call.arguments&.arguments&.first)
           ":#{literal}" if literal && associations.none? { _1[:name] == literal }
         end.uniq
+        # Active Record runs a scope lambda on the target's relation, not on
+        # the declaring class. Where the call names its target plainly and
+        # the target has a query interface, the lambda reads that interface.
+        scoped = (klass.body&.body || []).grep(Prism::CallNode).filter_map do |call|
+          next unless call.name == kind && !call.receiver
+          literal = PortableSchema.literal(call.arguments&.arguments&.first)
+          next unless literal && loose.include?(":#{literal}")
+          scope = scope_target(call, models)
+          ":#{literal}" if scope && queried.include?(scope)
+        end.uniq
+        scoped.each do |key|
+          call = (klass.body&.body || []).grep(Prism::CallNode).find { _1.name == kind && ":#{PortableSchema.literal(_1.arguments&.arguments&.first)}" == key }
+          scope = scope_target(call, models)
+          signatures << "(#{key}, ^() [self: ::#{scope}::_Query] -> untyped, **untyped) ?{ (*untyped) -> untyped } -> void"
+        end
         signatures.concat(loose.map { "(#{_1}, *untyped, **untyped) ?{ (*untyped) -> untyped } -> void" })
         "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
       end.join

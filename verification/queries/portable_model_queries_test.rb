@@ -87,4 +87,19 @@ class PortableModelQueriesTest < Minitest::Test
     assert_empty PortableStringBuilders.scan(changed)
   end
 
+  def test_a_scope_lambda_runs_on_the_model_the_declaration_names
+    models = { "Vote" => { table: "votes", stem: "vote" }, "Story" => { table: "stories", stem: "story" },
+               "Hat" => { table: "hats", stem: "hat" } }
+    target = lambda do |line|
+      call = Prism.parse(line).value.statements.body.first
+      PortableModelQueries.scope_target(call, models)
+    end
+    assert_equal "Vote", target.('has_many :votes, -> { where(comment_id: nil) }, dependent: :destroy')
+    assert_equal "Story", target.('has_many :voted_stories, -> { where(x: 1) }, through: :votes, source: :story')
+    assert_equal "Hat", target.('has_many :wearable_hats, -> { where(doffed_at: nil) }, class_name: "Hat"')
+    assert_nil target.('has_many :votes, ->(user) { where(user:) }')
+    assert_nil target.('has_many :votes')
+    assert_nil target.('has_many :ballots, -> { where(x: 1) }')
+    assert_nil target.('belongs_to :item, -> { where(x: 1) }, polymorphic: true')
+  end
 end

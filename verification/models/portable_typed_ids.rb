@@ -144,7 +144,8 @@ module PortableTypedIds
       end
     RBS
     diagnostics = Portable.measure({ "app/typed_id_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected_errors = [4, 5].map { [_1, "Ruby::ArgumentTypeMismatch"] }
+    # where also takes a SQL fragment, so a wrong id matches no overload.
+    expected_errors = [4, 5].map { [_1, "Ruby::UnresolvedOverloading"] }
     raise "Unexpected identifier diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected_errors
     { accepted: 2, rejected: expected_errors.size }
   end

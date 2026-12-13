@@ -81,7 +81,8 @@ module PortableNestedAttributes
       end
     RBS
     actual = Portable.measure({ "app/nested_attributes_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::ArgumentTypeMismatch"]]
+    # where also takes a SQL fragment, so a wrong key matches no overload.
+    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected nested attribute diagnostics #{actual}" unless actual.map { _1.values_at(:line, :id) }.sort == expected
     { accepted: 2, rejected: expected.size }
   end

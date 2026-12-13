@@ -38,7 +38,7 @@ module PortableModelQueries
     "lib/active_record/associations/has_many_association.rb" => ["update_counter_if_success(super, 1)", "saved_successfully"],
     "lib/active_record/persistence.rb" => ["def create!(attributes = nil, &block)", "attributes.collect { |attr| create!(attr, &block) }", "object.save!", "object"],
     "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"], ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"],
-      "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "spawn.limit!(value)", ["spawn.includes!(*args)", "spawn._includes!(args)"],
+      "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)", ["spawn.includes!(*args)", "spawn._includes!(args)"],
       "extend(*extending_values) if extending_values.any?"],
     "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }", "_scoping(nil, registry) { instance_exec(...) || self }"],
     "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1']
@@ -242,6 +242,7 @@ module PortableModelQueries
         def removed = #{owner}.where(id: 1).destroy_all
         def bad_field = #{owner}.where(unknown_railscan_field: 1)
         def bad_return = #{owner}.create!([{ id: 1 }])
+        def fragment = #{owner}.where("id = ?", 1).where.not("id = 2")
       end
     RUBY
     rbs = <<~RBS
@@ -252,13 +253,15 @@ module PortableModelQueries
         def removed: () -> ::Array[#{owner}]
         def bad_field: () -> #{owner}::_Query
         def bad_return: () -> #{owner}
+        def fragment: () -> #{owner}::_Query
       end
     RBS
     diagnostics = Portable.measure({ "app/model_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected = [[6, "Ruby::ArgumentTypeMismatch"], [7, "Ruby::MethodBodyTypeMismatch"]]
+    # With the SQL fragment overload, an unknown key no longer matches any overload.
+    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" && _1[:writers].include?("id") }
-    return { accepted: 4, rejected: expected.size } unless built
+    return { accepted: 5, rejected: expected.size } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
       class RailscanModelConstructionProbe
@@ -285,7 +288,7 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::ArgumentTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 7, rejected: expected.size + built_expected.size }
+    { accepted: 8, rejected: expected.size + built_expected.size }
   end
 
   def self.probe_enum(signature, report)
@@ -414,8 +417,11 @@ module PortableModelQueries
       target = "::#{name}"
       fields_type = fields.map { |key, type| "?#{key}: #{type}" }.join(", ")
       query_fields = query_types.map { |key, type| "?#{key}: #{type} | ::Array[#{type}]" }.join(", ")
+      # A String is a SQL fragment, with its binds after it; the rows it
+      # selects are not typed, only that the result is the model's query.
       query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
-        "           | () -> #{target}::_WhereChain\n"
+        "           | () -> #{target}::_WhereChain\n" \
+        "           | (::String, *untyped) -> #{target}::_Query\n"
       create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
         "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
       macros = contracts.fetch(name).group_by { _1[:kind] }.map do |kind, associations|
@@ -509,7 +515,8 @@ module PortableModelQueries
         add_methods(rbs, "interface #{target}::_Rows", query + create + pluck + aggregate_methods + each +
           (ordered_finders ? order + last : ""))
       end
-      rbs << "interface #{target}::_WhereChain\n  def not: (#{target}::query_attributes) -> #{target}::_Query\nend\n"
+      rbs << "interface #{target}::_WhereChain\n  def not: (#{target}::query_attributes) -> #{target}::_Query\n" \
+        "         | (::String, *untyped) -> #{target}::_Query\nend\n"
       rbs << "interface #{target}::_Query\n#{query}" \
         "  def exists?: () -> bool\n  def count: () -> ::Integer\n  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \

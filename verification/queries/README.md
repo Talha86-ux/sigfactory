@@ -244,6 +244,10 @@ that record to type ordinary hash-form `where` and `create!` calls.
 Query values may include arrays of the corresponding field type.
 A zero-argument `where` yields a `where.not` receiver. Filtering,
 negating, ordering and limiting retain the model.
+A String passed to `where` or `where.not` is a SQL fragment, with its
+binds after it (`where("id = ?", 1)`): the rows it selects are untyped,
+but the result is still the model's query, as `_where!` wraps the text in
+`Arel.sql`. The replay checks a plain, a positional and a named fragment.
 The query interface retains the model through filtering and exposes
 `exists?` and `destroy_all`. Constructor signatures cover a single
 record and an array of attributes, including ordinary has-many

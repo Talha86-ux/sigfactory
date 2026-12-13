@@ -24,11 +24,11 @@ module NamedScopeCertificates
       query = row.fetch("interface")
       raw = methods(declarations, owner, row.fetch("name").to_sym, :singleton).map(&:to_s)
       raise "Changed named scope return" unless raw == ["() -> #{query}"]
-      expected_where = [query, "#{query}WhereChain"].map { RBS::Parser.parse_type(_1) }
+      expected_where = [query, "#{query}WhereChain", query].map { RBS::Parser.parse_type(_1) }
       typed_where = methods(declarations, query, :where, :instance).map { _1.type.return_type }
       raise "Where lost the named scope" unless typed_where == expected_where
       negation = methods(declarations, "#{query}WhereChain", :not, :instance)
-      raise "Negation lost the named scope" unless negation.map { _1.type.return_type.to_s } == [query]
+      raise "Negation lost the named scope" unless negation.map { _1.type.return_type.to_s } == [query, query]
       row.fetch("methods").each do |method|
         decoded = methods(declarations, query, method.fetch("name").to_sym, :instance).map(&:to_s)
         raise "Scope method lost its receiver" unless decoded == ["() -> #{query}"]

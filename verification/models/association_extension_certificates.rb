@@ -50,12 +50,13 @@ module AssociationExtensionCertificates
         typed = ModelQueryCertificates.definition(extended_collection, method, :instance).map(&:to_s)
         raise "Changed underlying collection contract" unless plain == typed
       end
-      expected_where = [result, RBS::Parser.parse_type(chain)]
+      expected_where = [result, RBS::Parser.parse_type(chain), result]
       [collection, query].each do |receiver|
         actual = method_types(declarations, receiver, :where).map { _1.type.return_type }
         raise "Where lost the extension" unless actual == expected_where
       end
-      raise "Negation lost the extension" unless read_type(declarations, chain, :not) == result
+      negation = method_types(declarations, chain, :not).map { _1.type.return_type }
+      raise "Negation lost the extension" unless negation == [result, result]
       %w[order limit includes].each do |step|
         members = ModelQueryCertificates.members(declarations, query)
         next unless members.grep(RBS::AST::Members::MethodDefinition).any? { _1.name.to_s == step }

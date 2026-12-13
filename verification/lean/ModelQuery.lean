@@ -13,6 +13,14 @@ def whereFields (relation : Relation) (keys : List String) : Relation :=
 theorem where_keeps_model (relation : Relation) (keys : List String) :
     (whereFields relation keys).model = relation.model := rfl
 
+/-- `where("sql", *binds)` adds a fragment Lean does not read; the result is
+still the model's relation. -/
+def whereText (relation : Relation) (sql : String) : Relation :=
+  { relation with predicates := relation.predicates ++ [sql] }
+
+theorem where_text_keeps_model (relation : Relation) (sql : String) :
+    (whereText relation sql).model = relation.model := rfl
+
 inductive Arguments where
   | one
   | many (size : Nat)

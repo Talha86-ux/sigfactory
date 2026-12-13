@@ -650,6 +650,11 @@ module ModelQueryReplay
     unfiltered = shelf.parcels.where({})
     raise "Wrong relation result" unless [scoped, base_query, unfiltered].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == Parcel }
     raise "Unexpected empty-argument where" unless shelf.parcels.where.is_a?(ActiveRecord::QueryMethods::WhereChain)
+    # A String is a SQL fragment, alone or with positional or named binds,
+    # on a model, an association and after where.not.
+    fragments = [Parcel.where("label = 'nested'"), Parcel.where("label = ?", "nested"), Parcel.where("label = :label", label: "nested"),
+      shelf.parcels.where("label = ?", "nested"), Parcel.where.not("label = ?", "missing").where(label: "nested")]
+    raise "Unexpected SQL fragment where" unless fragments.all? { _1.is_a?(ActiveRecord::Relation) && _1.model == Parcel && _1.map(&:label).uniq == ["nested"] }
     complement = shelf.parcels.where.not(label: ["missing", "rollback"]).order(label: :desc).limit(1)
     raise "Unexpected negated query result" unless complement.model == Parcel && complement.exists? &&
       complement.to_a.size == 1 && !shelf.parcels.where.not(label: "nested").where(label: "nested").exists?

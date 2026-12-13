@@ -49,7 +49,8 @@ module ModelQueryCertificates
 
   def self.verify_where(members, name, kind)
     methods = definition(members, :where, kind).map(&:to_s)
-    expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain"]
+    expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain",
+      "(::String, *untyped) -> ::#{name}::_Query"]
     raise "Changed where contract" unless methods.sort == expected.sort
   end
 
@@ -291,7 +292,7 @@ module ModelQueryCertificates
       end
       chain = members(declarations, "::#{name}::_WhereChain")
       negation = definition(chain, :not, :instance).map(&:to_s)
-      raise "Changed where.not contract" unless negation == ["(::#{name}::query_attributes) -> ::#{name}::_Query"]
+      raise "Changed where.not contract" unless negation == ["(::#{name}::query_attributes) -> ::#{name}::_Query", "(::String, *untyped) -> ::#{name}::_Query"]
       if row.fetch("collection")
         collection = members(declarations, "::#{name}::_Rows")
         verify_where(collection, name, :instance)
@@ -303,7 +304,8 @@ module ModelQueryCertificates
       returned = definition(relation, :destroy_all, :instance).map { _1.type.return_type.to_s }
       raise "Changed query destruction result" unless returned == ["::Array[::#{name}]"]
       enum_proofs = verify_enums(row, model, relation, index)
-      ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{actual.keys.to_s}).model = #{name.dump} := rfl"] +
+      ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{actual.keys.to_s}).model = #{name.dump} := rfl",
+       "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
         enum_proofs + singular_proofs + alias_proofs + nested_proofs + builders +
         (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])
     end
@@ -428,10 +430,10 @@ module ModelQueryCertificates
           where = definition(methods, :where, :instance).map(&:to_s)
           first = definition(methods, :first!, :instance).map(&:to_s)
           raise "Changed through query contract" unless first == ["() -> ::#{target}"] &&
-            where == ["(::#{target}::query_attributes) -> #{query}", "() -> #{chain}"]
+            where == ["(::#{target}::query_attributes) -> #{query}", "() -> #{chain}", "(::String, *untyped) -> #{query}"]
         end
         negation = definition(members(declarations, chain), :not, :instance).map(&:to_s)
-        raise "Changed through negation" unless negation == ["(::#{target}::query_attributes) -> #{query}"]
+        raise "Changed through negation" unless negation == ["(::#{target}::query_attributes) -> #{query}", "(::String, *untyped) -> #{query}"]
       end
       "theorem through_row_#{index} (owner : Nat) (bridges : List BridgeRow) (sources : List ThroughRow) (row : ThroughRow) " \
         "(typed : ∀ source ∈ sources, source.model = #{target.dump}) (selected : row ∈ throughRows owner bridges sources) : " \

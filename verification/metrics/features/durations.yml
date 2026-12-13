@@ -1,0 +1,4 @@
+feature: Duration helpers
+calls: [ago, from_now, second, seconds, minute, minutes, hour, hours, day, days, week, weeks]
+lean: [Duration]
+checked_on: []

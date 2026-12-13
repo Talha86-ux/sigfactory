@@ -22,6 +22,7 @@ A generator, its replay, its certificate writer, and its test sit together. Ever
 | [application/](application) | The static check of another Rails application and its core analysis |
 | [shop/](shop) | The booted shop fixture run |
 | [lean/](lean) | Every Lean model |
+| [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
 | [targets/](targets) | The target applications, as submodules at their pinned commits: Writebook and Campfire |
 
 Entry points stay here: `check.sh` runs the core Lean models and replays, and `lean_smoke.sh` runs the shop smoke plan.
@@ -39,4 +40,5 @@ Each directory keeps the notes of its experiments in its own README.
 - [Values](values/README.md): [Integer duration helpers](values/README.md#integer-duration-helpers)
 - [Signatures](signatures/README.md): [Checking positional calls](signatures/README.md#checking-positional-calls)
 - [Another Rails application](application/README.md): [Static evaluation on another Rails application](application/README.md#static-evaluation-on-another-rails-application)
+- [Daily metrics](metrics/README.md): [What one line holds](metrics/README.md#what-one-line-holds), [Add a feature or move it forward](metrics/README.md#add-a-feature-or-move-it-forward)
 - [The shop fixture](shop/README.md): [Static callers and the booted shop](shop/README.md#static-callers-and-the-booted-shop), [Measuring the whole shop](shop/README.md#measuring-the-whole-shop)

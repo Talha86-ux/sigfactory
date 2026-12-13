@@ -1,0 +1,4 @@
+feature: Column aggregates
+calls: [sum, count, maximum, minimum, average]
+lean: [Aggregate]
+checked_on: []

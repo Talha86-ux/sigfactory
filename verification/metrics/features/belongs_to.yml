@@ -1,0 +1,4 @@
+feature: belongs_to associations
+calls: [belongs_to]
+lean: [Association]
+checked_on: []

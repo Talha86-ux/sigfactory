@@ -1,0 +1,4 @@
+feature: Concerns
+calls: [included, class_methods]
+lean: [Concern]
+checked_on: []

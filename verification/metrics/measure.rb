@@ -1,0 +1,147 @@
+# frozen_string_literal: true
+
+# Counts how far the Lean models reach and what a target application calls,
+# and prints one JSON line for the history on the metrics branch.
+# It reads files only: it builds no Lean, boots no application, and runs no
+# checker. The type counts come in as the CSV that `scarp stats` wrote.
+require "json"
+require "yaml"
+require "csv"
+require "prism"
+require "time"
+
+module Metrics
+  VERIFICATION = File.expand_path("..", __dir__)
+  FEATURES = File.join(__dir__, "features")
+  # Steps a Lean model has reached, weakest first. A certificate is a Lean
+  # file that a Ruby script writes from an observed run and that imports the
+  # model, so the model is checked against real inputs, not only proved.
+  STAGES = %w[modeled replayed certified].freeze
+  # Steps a Rails feature has reached on one target, weakest first.
+  FEATURE_STAGES = %w[open shop target].freeze
+
+  def self.lean(root = VERIFICATION)
+    # Before the area layout every model sat directly in verification/.
+    models = Dir[File.join(root, "lean", "*.lean")].sort
+    models = Dir[File.join(root, "*.lean")].sort if models.empty?
+    sources = Dir[File.join(root, "**", "*.{rb,sh}")].reject { _1.include?("/targets/") || _1.end_with?("_test.rb") }
+    texts = sources.to_h { [_1, File.read(_1, encoding: "UTF-8")] }
+    stages = models.to_h do |path|
+      name = File.basename(path, ".lean")
+      [name, stage_of(name, texts)]
+    end
+    bodies = models.map { File.read(_1, encoding: "UTF-8") }
+    {
+      models: models.size,
+      theorems: bodies.sum { _1.scan(/^\s*(?:private\s+)?(?:theorem|lemma)\s/).size },
+      sorry: bodies.sum { _1.scan(/\bsorry\b/).size },
+      axioms: bodies.sum { _1.scan(/^\s*axiom\s/).size },
+      stages: STAGES.to_h { |stage| [stage, stages.count { _2 == stage }] },
+      by_model: stages
+    }
+  end
+
+  def self.stage_of(name, texts)
+    certified = texts.any? { |path, text| path.end_with?(".rb") && text.match?(/\bimport #{name}\b/) }
+    return "certified" if certified
+    replayed = texts.any? do |path, text|
+      (path.end_with?(".rb") && text.match?(/\b#{name}\.o?lean\b/)) ||
+        text.match?(%r{lean --run (?:lean/)?#{name}\.lean\s*\|})
+    end
+    replayed ? "replayed" : "modeled"
+  end
+
+  def self.features(target_name, target_dir, lean_stages)
+    counts = call_counts(target_dir)
+    rows = Dir[File.join(FEATURES, "*.yml")].sort.map do |path|
+      spec = YAML.safe_load_file(path)
+      calls = Array(spec["calls"]).sum { counts.fetch(_1, 0) } +
+        Array(spec["call_suffixes"]).sum { |suffix| counts.sum { |name, n| name.end_with?(suffix) ? n : 0 } }
+      models = Array(spec["lean"])
+      missing = models - lean_stages.keys
+      raise "#{path}: no lean/#{missing.first}.lean" unless missing.empty?
+      stage = if models.empty? then "open"
+              elsif Array(spec["checked_on"]).include?(target_name) then "target"
+              else "shop"
+              end
+      { id: File.basename(path, ".yml"), feature: spec.fetch("feature"), calls:, stage: }
+    end
+    used = rows.select { _1[:calls].positive? }
+    {
+      catalog: rows.size,
+      used: used.size,
+      stages: FEATURE_STAGES.to_h { |stage| [stage, used.count { _1[:stage] == stage }] },
+      calls: FEATURE_STAGES.to_h { |stage| [stage, used.select { _1[:stage] == stage }.sum { _1[:calls] }] },
+      by_feature: rows.to_h { [_1[:id], { calls: _1[:calls], stage: _1[:stage] }] }
+    }
+  end
+
+  # Calls by method name in the target's Ruby under app/ and lib/. A name is
+  # not a receiver: `find` on an Array counts as well. ERB is not read.
+  def self.call_counts(target_dir)
+    counts = Hash.new(0)
+    Dir[File.join(target_dir, "{app,lib}", "**", "*.rb")].each do |path|
+      queue = [Prism.parse_file(path).value]
+      while (node = queue.shift)
+        counts[node.name.to_s] += 1 if node.is_a?(Prism::CallNode)
+        queue.concat(node.compact_child_nodes)
+      end
+    end
+    counts
+  end
+
+  # `scarp stats --format=csv` has one row per file. Only files under app/
+  # and lib/ count, so that a change in the checked test files does not move
+  # the numbers.
+  def self.types(csv_path)
+    rows = CSV.read(csv_path, headers: true).select { _1["File"].to_s.match?(%r{\A(?:\./)?(?:app|lib)/}) }
+    sum = ->(column) { rows.sum { _1[column].to_i } }
+    # A file the checker could not read has no calls in the counts, so the
+    # number of such files goes beside them.
+    { files: rows.size, unread: rows.count { _1["Status"] != "success" },
+      typed: sum.("Typed calls"), untyped: sum.("Untyped calls"), all: sum.("All calls") }
+  end
+
+  def self.line(target_name:, target_dir:, stats: nil, versions: {}, commit: nil, at: Time.now.utc, root: VERIFICATION, lean_build: nil)
+    lean = lean(root)
+    {
+      at: at.iso8601,
+      railscan: commit,
+      target: target_dir && { name: target_name, commit: git_head(target_dir) },
+      versions:,
+      # Whether check.sh built the models and ran their replays on this run.
+      lean: lean.except(:by_model).merge(build: lean_build),
+      features: target_dir && features(target_name, target_dir, lean.fetch(:by_model)).except(:by_feature),
+      types: stats && types(stats)
+    }
+  end
+
+  def self.git_head(dir)
+    head = IO.popen(["git", "-C", dir, "rev-parse", "HEAD"], err: File::NULL, &:read).strip
+    head.empty? ? nil : head
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  require "optparse"
+  options = { versions: {} }
+  parser = OptionParser.new do |o|
+    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--detail]"
+    o.on("--target NAME") { options[:target_name] = _1 }
+    o.on("--stats CSV") { options[:stats] = _1 }
+    o.on("--commit SHA") { options[:commit] = _1 }
+    o.on("--version KEY=VALUE") { |pair| key, value = pair.split("=", 2); options[:versions][key] = value }
+    o.on("--lean-build RESULT", %w[pass fail]) { options[:lean_build] = _1 }
+    o.on("--detail") { options[:detail] = true }
+  end
+  parser.parse!
+  dir = ARGV.shift
+  abort parser.banner unless dir && options[:target_name]
+  if options[:detail]
+    lean = Metrics.lean
+    puts JSON.pretty_generate(lean: lean, features: Metrics.features(options[:target_name], dir, lean.fetch(:by_model)))
+  else
+    puts JSON.generate(Metrics.line(target_name: options[:target_name], target_dir: dir, stats: options[:stats],
+      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build]))
+  end
+end

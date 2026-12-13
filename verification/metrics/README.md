@@ -1,0 +1,56 @@
+# Daily metrics
+
+Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
+
+Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of Writebook railscan can type.
+It appends one JSON line to `history.jsonl` on the `metrics` branch and publishes a chart and three badges to GitHub Pages.
+No number is committed to `main`, so a change to `main` never has to update one.
+
+## What one line holds
+
+| Field | Meaning |
+| --- | --- |
+| `at`, `railscan` | When the run measured, and the railscan commit it measured |
+| `target` | The target application and its pinned commit |
+| `versions` | Ruby, Lean, scarp, and the gem_rbs_collection revision the run used. A number that moves with only these changed comes from a tool, not from railscan |
+| `lean.models`, `lean.theorems`, `lean.sorry`, `lean.axioms` | Files in `lean/`, the theorems and lemmas in them, and the `sorry` and `axiom` declarations among them |
+| `lean.stages` | Each model by the furthest step it reached: `modeled` (only proved), `replayed` (a Ruby script compares its output with CRuby), `certified` (a Ruby script writes a Lean file from an observed run that imports the model). The step is read from the scripts, not written down |
+| `lean.build` | Whether `check.sh` built the models and ran their replays on this run |
+| `features` | The Rails features in [`features/`](features) that the target calls under `app/` and `lib/`, by stage: `open` (no Lean model), `shop` (a model, checked on the shop fixture only), `target` (checked on this target). `calls` sums the call sites of each stage |
+| `types` | The target's calls under `app/` and `lib/` after `railscan init`, from `scarp stats`: `typed`, `untyped`, `all`, and `unread`, the files the checker could not read. `null` when the run could not set up the target |
+
+## Add a feature or move it forward
+
+A feature is one file in [`features/`](features), so two agents that add two features never touch the same file.
+
+```yaml
+feature: Status codes through head
+calls: [head]
+lean: [StatusCode]
+checked_on: [writebook]
+```
+
+`calls` names the methods to count by name; `call_suffixes` counts every method that ends with a suffix, such as `_path`.
+`lean` names the models in `lean/` that the contract rests on. `checked_on` names the targets whose own calls the contract was checked on.
+When a contract is checked on Writebook, add `writebook` to `checked_on` in the same commit.
+A name is not a receiver: `find` on an Array counts as a finder call, and ERB is not read.
+
+## Run it by hand
+
+```sh
+ruby verification/metrics/measure.rb --target writebook verification/targets/writebook --detail
+bash verification/metrics/types.sh verification/targets/writebook "$run" "$run/stats.csv"
+ruby verification/metrics/measure.rb --target writebook verification/targets/writebook --stats "$run/stats.csv" > line.json
+ruby verification/metrics/site.rb history.jsonl site
+```
+
+`--detail` prints the stage of every model and every feature. `types.sh` boots a copy of the submodule with a database of its own and needs Ruby 3.4.
+`backfill.rb` writes a line for each past commit that changed `verification/`, with the Lean counts only.
+
+## First measurement
+
+On 2026-12-13, at railscan `ce581a6` with Ruby 3.4.10 and scarp 0.1.0, on Writebook `45422f2`:
+
+- Lean: 58 models, 226 theorems, 0 `sorry`, 0 `axiom`. 46 models are certified, 5 replayed, 7 modeled.
+- Features: Writebook calls 34 of the 36 features. 1 is checked on Writebook (status codes through `head`, 27 calls), 21 on the shop only, and 12 have no Lean model yet.
+- Types: 2,360 typed and 888 untyped of 3,322 calls in 117 files, the same as the baseline in [the plan](../PLAN.md#writebook).

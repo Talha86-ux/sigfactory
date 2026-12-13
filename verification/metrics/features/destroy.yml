@@ -1,0 +1,4 @@
+feature: Record removal
+calls: [destroy, destroy!]
+lean: []
+checked_on: []

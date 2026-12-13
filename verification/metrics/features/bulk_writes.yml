@@ -1,0 +1,4 @@
+feature: Bulk writes
+calls: [update_all, delete_all, insert_all, upsert_all]
+lean: []
+checked_on: []

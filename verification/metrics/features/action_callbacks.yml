@@ -1,0 +1,4 @@
+feature: Controller callbacks
+calls: [before_action, after_action, around_action, skip_before_action]
+lean: [Action]
+checked_on: []

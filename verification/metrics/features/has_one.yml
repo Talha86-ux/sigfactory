@@ -1,0 +1,4 @@
+feature: has_one associations
+calls: [has_one]
+lean: []
+checked_on: []

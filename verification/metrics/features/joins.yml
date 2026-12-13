@@ -1,0 +1,4 @@
+feature: joins and selected columns
+calls: [joins, select]
+lean: [Joins, Selection]
+checked_on: []

@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "tmpdir"
+require "fileutils"
+require_relative "measure"
+
+class MeasureTest < Minitest::Test
+  def tree(files)
+    Dir.mktmpdir do |dir|
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      yield dir
+    end
+  end
+
+  def test_a_model_is_certified_when_a_script_writes_a_lean_file_that_imports_it
+    files = {
+      "lean/Kept.lean" => "theorem a : 1 = 1 := rfl\nlemma b : 2 = 2 := rfl\n",
+      "lean/Run.lean" => "def main : IO Unit := pure ()\n",
+      "lean/Alone.lean" => "theorem c : True := trivial -- sorry is a word here\n",
+      "web/kept_certificates.rb" => %(lines = ["import Kept"]\n),
+      "check.sh" => "lean lean/Alone.lean\nlean --run lean/Run.lean | ruby web/run_replay.rb\n",
+      "web/kept_certificates_test.rb" => %(# import Alone\n)
+    }
+    tree(files) do |dir|
+      lean = Metrics.lean(dir)
+      assert_equal({ "Alone" => "modeled", "Kept" => "certified", "Run" => "replayed" }, lean[:by_model])
+      assert_equal 3, lean[:theorems]
+      assert_equal 1, lean[:sorry]
+      assert_equal({ "modeled" => 1, "replayed" => 1, "certified" => 1 }, lean[:stages])
+    end
+  end
+
+  def test_the_flat_layout_before_the_areas_still_counts
+    tree("Old.lean" => "theorem a : True := trivial\n", "old_certificates.rb" => "import Old\n") do |dir|
+      assert_equal({ "Old" => "certified" }, Metrics.lean(dir)[:by_model])
+    end
+  end
+
+  def test_a_feature_counts_its_calls_in_app_and_lib_by_name
+    app = {
+      "app/controllers/a.rb" => "class A\n  def show = head(:ok)\n  def back = redirect_to(root_path)\nend\n",
+      "lib/b.rb" => "head :no_content\nfoo_url\n",
+      "test/c.rb" => "head :ok\n"
+    }
+    tree(app) do |target|
+      rows = Metrics.features("writebook", target, Metrics.lean[:by_model])
+      by = rows[:by_feature]
+      assert_equal({ calls: 2, stage: "target" }, by.fetch("status_codes"))
+      assert_equal({ calls: 2, stage: "shop" }, by.fetch("route_helpers"))
+      assert_equal 0, by.fetch("render")[:calls]
+      assert_equal rows[:stages].values.sum, rows[:used]
+    end
+  end
+
+  def test_a_feature_that_names_a_missing_model_is_refused
+    tree("app/a.rb" => "head :ok\n") do |target|
+      error = assert_raises(RuntimeError) { Metrics.features("writebook", target, {}) }
+      assert_match(/no lean\//, error.message)
+    end
+  end
+
+  def test_type_counts_read_only_app_and_lib
+    tree("stats.csv" => "Target,File,Status,Typed calls,Untyped calls,All calls,Typed %\napp,app/a.rb,success,3,1,4,75\napp,lib/b.rb,error,2,2,5,40\ntest,test/c.rb,success,9,9,18,50\n") do |dir|
+      assert_equal({ files: 2, unread: 1, typed: 5, untyped: 3, all: 9 }, Metrics.types(File.join(dir, "stats.csv")))
+    end
+  end
+end

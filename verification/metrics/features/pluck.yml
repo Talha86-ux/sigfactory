@@ -1,0 +1,4 @@
+feature: pluck
+calls: [pluck]
+lean: [Pluck]
+checked_on: []

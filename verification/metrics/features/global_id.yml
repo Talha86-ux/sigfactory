@@ -1,0 +1,4 @@
+feature: GlobalID
+calls: [to_global_id, to_gid, to_sgid, to_signed_global_id, locate_signed, locate]
+lean: [GlobalIDEncoding]
+checked_on: []

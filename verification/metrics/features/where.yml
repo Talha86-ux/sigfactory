@@ -1,0 +1,4 @@
+feature: where conditions
+calls: [where]
+lean: [ModelQuery, QueryBody]
+checked_on: []

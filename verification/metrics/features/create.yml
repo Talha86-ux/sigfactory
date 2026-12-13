@@ -1,0 +1,4 @@
+feature: Record creation
+calls: [create, create!]
+lean: []
+checked_on: []

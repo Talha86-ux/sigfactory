@@ -1,0 +1,4 @@
+feature: Active Storage attachments
+calls: [has_one_attached, has_many_attached]
+lean: []
+checked_on: []

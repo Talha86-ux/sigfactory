@@ -1,0 +1,4 @@
+feature: delegate
+calls: [delegate]
+lean: [Delegates]
+checked_on: []

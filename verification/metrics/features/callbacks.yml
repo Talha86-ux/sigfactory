@@ -1,0 +1,4 @@
+feature: Model callbacks
+calls: [before_save, before_create, before_validation, after_create, after_save, after_update, after_destroy, after_create_commit, after_update_commit, after_destroy_commit]
+lean: []
+checked_on: []

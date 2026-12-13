@@ -1,0 +1,4 @@
+feature: Cookies
+calls: [cookies]
+lean: [Cookie, CookieWriter]
+checked_on: []

@@ -1,0 +1,4 @@
+feature: Response formats
+calls: [respond_to]
+lean: [ControllerResponse]
+checked_on: []

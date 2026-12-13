@@ -35,7 +35,7 @@ Read and booted on 2026-12-13 from a fresh clone at `45422f2d243e364d9ec69baae28
 
   The counts are distinct diagnostics. None of the shop's call contracts (routes, cookies, redirects, controller responses, model queries) accepts a Writebook call yet: each observation of the locked sources stops as unresolved, for example on a different loaded Active Record or a missing local identifier codec. The probes check 41 readers, 13 writes and 9 flow bindings, and every one of the 584 test bodies.
 
-  With scarp (`Railscan::Project.open`) the same run takes 2 minutes instead of 25, with the same counts but for three places. Steep stopped with an internal error on 5 places in three helpers and reports them as `Railscan::NotChecked`; scarp checks them and reports nothing there. scarp numbers one type variable differently (`T(5)` for `T(14)`), and puts the untyped receiver of `@id_counts[base_id] += 1` in `lib/markdown_renderer.rb:30` at column 8, where Steep puts it at column 18.
+  With scarp (`Railscan::Project.open`) the same run takes 2 minutes instead of 25, with the same counts but for three places. Steep stopped with an internal error on 5 places in three helpers and reports them as `Railscan::NotChecked`; scarp checks them and reports nothing there. scarp numbers one type variable differently (`T(5)` for `T(14)`). The third place, the writer of `@id_counts[base_id] += 1` in `lib/markdown_renderer.rb:30`, was railscan's reading of scarp's document, and now sits at column 18 with either checker.
 
 ## Campfire
 

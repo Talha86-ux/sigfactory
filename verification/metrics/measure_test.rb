@@ -50,7 +50,7 @@ class MeasureTest < Minitest::Test
       rows = Metrics.features("writebook", target, Metrics.lean[:by_model])
       by = rows[:by_feature]
       assert_equal({ calls: 2, stage: "target" }, by.fetch("status_codes"))
-      assert_equal({ calls: 2, stage: "shop" }, by.fetch("route_helpers"))
+      assert_equal({ calls: 2, stage: "target" }, by.fetch("route_helpers"))
       assert_equal 0, by.fetch("render")[:calls]
       assert_equal rows[:stages].values.sum, rows[:used]
     end

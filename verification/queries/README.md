@@ -241,6 +241,11 @@ adapters are outside the replay.
 The model query stage derives a record of accepted field names from the
 schema-backed columns and recognized `belongs_to` declarations. It uses
 that record to type ordinary hash-form `where` and `create!` calls.
+A `belongs_to` may also take `counter_cache:` and `touch:`, as `true` or a
+symbol: they write the parent when the record changes, and the replay
+checks that the reader still returns the parent. A declaration that no
+contract types keeps an untyped overload beside the typed ones of its
+kind, so the typed overloads do not refuse it.
 Query values may include arrays of the corresponding field type.
 A zero-argument `where` yields a `where.not` receiver. Filtering,
 negating, ordering and limiting retain the model.

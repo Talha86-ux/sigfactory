@@ -23,6 +23,8 @@ module PortableModelQueries
     "lib/active_record/scoping/named.rb" => [["extension = Module.new(&block) if block", "extension = Module.new(&block).freeze if block"],
       ["scope = all._exec_scope(*args, &body)", "scope = all._exec_scope(*args, **kwargs, &scope_body)"], "scope = scope.extending(extension) if extension"],
     "lib/active_record/relation/spawn_methods.rb" => ["already_in_scope?(model.scope_registry) ? model.all : clone"],
+    "lib/active_record/associations/builder/belongs_to.rb" => ["valid = super + [:polymorphic, :counter_cache, :optional, :default]"],
+    "lib/active_record/associations/builder/singular_association.rb" => ["super + [:required, :touch]"],
     "lib/active_record/associations/builder/has_many.rb" => [["valid = super + [:counter_cache, :join_table, :index_errors, :as, :through]", "valid = super + [:counter_cache, :join_table, :index_errors, :fallback_order, :as, :through]"]],
     "lib/active_record/associations/builder/collection_association.rb" => [
       "def self.define_extensions(model, name, &block)", "extension = Module.new(&block)",
@@ -207,7 +209,7 @@ module PortableModelQueries
     return if scope && (!keys || !(keys - fields).empty?)
     return if args.size > 1
     recognized = PortableSchema.association_options(args.first, extension: edge[:extension], class_name: edge[:class_name],
-      polymorphic: edge[:polymorphic]) or return
+      polymorphic: edge[:polymorphic], belongs_to: edge[:kind] == :belongs_to) or return
     options = recognized.map { |key, type| "#{key}: #{type}" }.join(", ") unless recognized.empty?
     edge.slice(:kind, :name, :target, :line, :block_extension).merge(order:, options:)
   end
@@ -435,6 +437,14 @@ module PortableModelQueries
           block = " { () [self: singleton(::#{edge[:block_extension]})] -> void }" if edge[:block_extension]
           "(#{arguments.join(', ')})#{block} -> void"
         end
+        # A declaration of the same kind that no contract types keeps the
+        # library's untyped call, so the typed overloads do not refuse it.
+        loose = (klass.body&.body || []).grep(Prism::CallNode).filter_map do |call|
+          next unless call.name == kind && !call.receiver
+          literal = PortableSchema.literal(call.arguments&.arguments&.first)
+          ":#{literal}" if literal && associations.none? { _1[:name] == literal }
+        end.uniq
+        signatures.concat(loose.map { "(#{_1}, *untyped, **untyped) ?{ (*untyped) -> untyped } -> void" })
         "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
       end.join
       association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }

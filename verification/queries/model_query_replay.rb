@@ -462,6 +462,16 @@ module ModelQueryReplay
     belongs_to :subject, polymorphic: true
   end
 
+  class Tally < ActiveRecord::Base
+    self.table_name = "replay_tallies"
+  end
+
+  # counter_cache: and touch: write the parent; the reader still gives the parent.
+  class Mark < ActiveRecord::Base
+    self.table_name = "replay_marks"
+    belongs_to :tally, class_name: "ModelQueryReplay::Tally", counter_cache: :marks_count, touch: true
+  end
+
   class TypedOwner < ActiveRecord::Base
     self.table_name = "replay_typed_owners"
     Id = Class.new(TypedId)
@@ -607,9 +617,20 @@ module ModelQueryReplay
         table.integer :subject_id, null: false
       end
       create_table :replay_typed_owners
+      create_table :replay_tallies do |table|
+        table.integer :marks_count, null: false, default: 0
+        table.datetime :updated_at
+      end
+      create_table :replay_marks do |table|
+        table.integer :tally_id, null: false
+      end
     end
     shelf = Shelf.create!
     keeper = Keeper.create!
+    tally = Tally.create!(updated_at: Time.at(0))
+    mark = Mark.create!(tally:)
+    raise "Counter or touch changed the reader" unless Mark.find(mark.id).tally.instance_of?(Tally) &&
+      tally.reload.marks_count == 1 && tally.updated_at > Time.at(0)
     construction = construction(shelf, keeper) if construction_sources
     concern = concern(shelf, keeper) if concern_sources
     inherited_scope = inherited_scope(shelf) if concern_sources && sti_sources

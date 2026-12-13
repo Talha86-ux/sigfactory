@@ -140,7 +140,7 @@ module PortableSchema
       calls: calls.select { ASSOC.include?(_1.name) && !_1.receiver } }
   end
 
-  def self.association_options(node, extension: nil, class_name: nil, polymorphic: false)
+  def self.association_options(node, extension: nil, class_name: nil, polymorphic: false, belongs_to: false)
     return {} unless node
     return unless node.is_a?(Prism::KeywordHashNode)
     options = {}
@@ -151,6 +151,12 @@ module PortableSchema
       options[key] = case key
                      when "dependent" then ":destroy" if entry.value.slice == ":destroy"
                      when "optional" then "true" if entry.value.is_a?(Prism::TrueNode)
+                     # A counter or a touch writes the parent when the record changes;
+                     # neither changes what the reader returns.
+                     when "counter_cache", "touch"
+                       if belongs_to && entry.value.is_a?(Prism::TrueNode) then "true"
+                       elsif belongs_to && entry.value.is_a?(Prism::SymbolNode) && literal(entry.value) then ":#{literal(entry.value)}"
+                       end
                      when "extend" then "singleton(::#{extension})" if extension && entry.value.slice == extension
                      when "polymorphic" then "true" if polymorphic && entry.value.is_a?(Prism::TrueNode)
                      when "class_name"
@@ -169,7 +175,7 @@ module PortableSchema
     args = call.arguments.arguments.drop(1)
     args.shift if args.first.is_a?(Prism::LambdaNode)
     return result.merge(reason: "unsupported options") if (call.block && !block_extension) || args.size > 1 ||
-      !association_options(args.first, extension:, class_name: singular && singular[:class_name])
+      !association_options(args.first, extension:, class_name: singular && singular[:class_name], belongs_to: call.name == :belongs_to)
     many = call.name == :has_many
     class_name = singular && singular[:class_name]
     matches = models.select do |model|

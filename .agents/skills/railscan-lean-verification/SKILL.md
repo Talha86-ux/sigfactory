@@ -5,7 +5,7 @@ description: Recover and verify Ruby and Rails types in railscan. Use when choos
 
 # Verify type recovery in railscan
 
-Work from the railscan root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The main target is Campfire at its pinned commit (see [the target](../../../docs/goals.md#target-application)); choose each contract from what Campfire calls, and report progress on Campfire. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its replays passing. Boot Campfire only in a copy of the pinned commit, in the test environment, as [the plan](../../../verification/PLAN.md#campfire) says. Read any other application as static input only, and run executable reproducers for it in the shop or a synthetic application.
+Work from the railscan root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The targets are Writebook and Campfire at their pinned commits (see [the targets](../../../docs/goals.md#target-applications)); choose each contract from what Writebook calls, check it on Campfire, and report progress on both. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its replays passing. Boot a target only in a copy of its pinned commit, in the test environment, as [the plan](../../../verification/PLAN.md#writebook) says. Read any other application as static input only, and run executable reproducers for it in the shop or a synthetic application.
 
 ## Reproduce an existing result on the shop
 
@@ -57,24 +57,25 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 )
 ~~~
 
-## Set up Campfire
+## Set up a target application
 
-Clone Campfire at the pinned commit outside this repository, and leave the clone unchanged. Make changes for a run, such as the Ruby version, in a copy.
+Clone the target at its pinned commit outside this repository, and leave the clone unchanged. Make changes for a run, such as the Ruby version, in a copy. For Writebook:
 
 ~~~sh
-git clone https://github.com/basecamp/once-campfire.git /tmp/oss/campfire
-git -C /tmp/oss/campfire checkout --detach 8a58768
-cp -r /tmp/oss/campfire /tmp/oss/campfire-run
-cd /tmp/oss/campfire-run
+git clone https://github.com/basecamp/writebook.git /tmp/oss/writebook
+git -C /tmp/oss/writebook checkout --detach 45422f2
+cp -r /tmp/oss/writebook /tmp/oss/writebook-run
+cd /tmp/oss/writebook-run
 echo 3.4.10 > .ruby-version
-gem install bundler -v 4.0.13
-BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle install
+gem install bundler -v 2.5.18
+BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle _2.5.18_ install
 BUNDLE_PATH=/tmp/oss/bundle RAILS_ENV=test bin/rails db:prepare
 ~~~
 
-The lock has no checksums and takes five gems from git. [The plan](../../../verification/PLAN.md#campfire) lists what this changes for the inventory. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
+For Campfire, use `https://github.com/basecamp/once-campfire.git`, commit `8a58768`, and Bundler 4.0.13.
+Neither lock has checksums. Anchor it before the inventory, as [the archive notes](../../../verification/dependencies/README.md#anchoring-a-lock-without-checksums) show. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
 
-Record each Campfire result as one record per unit, one item per line, so the counts in [the goals](../../../docs/goals.md#target-application) can be made from it.
+Record each result as one record per unit, one item per line, so the counts in [the goals](../../../docs/goals.md#target-applications) can be made from it.
 
 ## Run one iteration
 
@@ -104,4 +105,4 @@ Keep declarations grounded in evidence. Record unknowns and excluded cases with 
 - Include the source revision, locked gem and platform, method owner and instance or singleton kind, source span or digest, relevant Ruby and emitted RBS, and the replay command.
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
-- Report coverage before and after, along with checks that still need evidence. Share Campfire results with the pinned commit. Keep reports on other applications local.
+- Report coverage before and after, along with checks that still need evidence. Share Writebook and Campfire results with the pinned commit. Keep reports on other applications local.

@@ -4,9 +4,18 @@ Read [the research goals](../docs/goals.md) for the destination and [the reposit
 
 ## Current decision
 
-Move the main target to Campfire at commit `8a58768` (see [the research goals](../docs/goals.md#target-application)). Keep the shop smoke run as the regression fixture, and keep every shop replay passing.
+Move the targets to Writebook at `45422f2` and Campfire at `8a58768` (see [the research goals](../docs/goals.md#target-applications)). The first milestone is on Writebook. Keep the shop smoke run as the regression fixture, and keep every shop replay passing.
 
-Grow the contracts one method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): pin the archived method by digest, observe its outcomes, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract. Choose each method from what Campfire calls.
+Grow the contracts one method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): pin the archived method by digest, observe its outcomes, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract. Choose each method from what Writebook calls, then check it on Campfire.
+
+## Writebook
+
+Read and booted on 2026-12-13 from a fresh clone at `45422f2d243e364d9ec69baae28eafca5f330164`:
+
+- `.ruby-version` says 3.4.13; the bundle installs and boots on Ruby 3.4.10 with Bundler 2.5.18, the version the lock names. A copy in the test environment boots with 27 Active Record classes.
+- The lock has no `CHECKSUMS` section. `anchor_lock.rb` anchors 118 packages by RubyGems and 14 by git: the 13 Rails gems at `439aad5` and useragent. The inventory reads all 132, with 59523 public candidates, and stops only on the two jbuilder ERB templates.
+- The controllers pass a status Symbol to `head` or `status:` on 41 lines, 6 of them `:unprocessable_entity`.
+- The same boot rule holds as for Campfire: a copy of the pinned commit, in the test environment, with its own database.
 
 ## Campfire
 
@@ -39,9 +48,11 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 
 ## Next exit test
 
-1. Let the inventory pass on Campfire: it reads all 144 anchored packages and stops only on two ERB templates in jbuilder ([notes](dependencies/README.md#anchoring-a-lock-without-checksums)).
-2. Run the static portable check on Campfire with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver.
-3. Write the Rails layer contract of a status Symbol: `ActionDispatch::Response.rack_status_code`, which `head` and `status=` call. Check the Campfire call sites with the contract.
+The first milestone, on Writebook:
+
+1. Let the inventory pass: it reads all 132 anchored packages and stops only on two ERB templates in jbuilder ([notes](dependencies/README.md#anchoring-a-lock-without-checksums)).
+2. Run the static portable check on Writebook with the generated dependency RBS, and record the diagnostics and the calls with an `untyped` receiver.
+3. Write the Rails layer contract of a status Symbol: `ActionDispatch::Response.rack_status_code`, which `head` and `status=` call. Check Writebook's 41 call sites with the contract, then Campfire's 34.
 4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
 
 Keep absent, rejected, or unsupported entries visible, and update this plan when a new rule has an exit test. Put detailed results in [the experiment notes](README.md).

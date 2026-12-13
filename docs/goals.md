@@ -4,18 +4,25 @@ The goal is to take a large Ruby or Rails application with no type definitions, 
 The inputs are the application's source, Ruby and Rails runtime, `Gemfile.lock`, the selected gem archives, and the database schema.
 The resulting RBS environment should let a checker run on the application without an external RBS collection.
 
-## Target application
+## Target applications
 
-The main target is [Campfire](https://github.com/basecamp/once-campfire), a public Rails chat application under the MIT license, pinned at commit `8a58768`.
-Its lock takes Rails from GitHub at `439aad5` (8.2.0.alpha), rack 3.2.9, and four more gems from git revisions.
-A result on Campfire can be checked by anyone with the same commit, so progress is reported on Campfire.
+The targets are two public Rails applications from 37signals under the MIT license, each pinned at a commit:
+
+| Application | Commit | Ruby files (app, lib, config, test) | Locked packages, with Bundler | Gems from git |
+| --- | --- | --- | --- | --- |
+| [Writebook](https://github.com/basecamp/writebook) | `45422f2` | 227 | 132 | 2 sources (Rails, useragent) |
+| [Campfire](https://github.com/basecamp/once-campfire) | `8a58768` | 385 | 144 | 5 sources (Rails, and four more) |
+
+Both take Rails from GitHub at `439aad5` (8.2.0.alpha) with rack 3.2.9.
+The first milestone is on Writebook, the smaller one. Campfire follows with the same commands.
+A result on either can be checked by anyone with the same commit, so progress is reported on them.
 The invented shop under `test/fixture/shop` stays as the regression fixture: the smoke run and the existing replays keep passing on it.
 
-Progress on Campfire is reported as three numbers:
+Progress on each application is reported as three numbers:
 
-1. the contracts with evidence, as a count and as a share of the calls Campfire makes;
+1. the contracts with evidence, as a count and as a share of the calls the application makes;
 2. the calls whose receiver is still `untyped`;
-3. the empty cells of a table of the Rails features Campfire uses against three stages: replayed in Ruby, modeled in Lean, and checked in Lean on certificates from Campfire's own inputs.
+3. the empty cells of a table of the Rails features the application uses against three stages: replayed in Ruby, modeled in Lean, and checked in Lean on certificates from the application's own inputs.
 
 Write each result so these can be counted from it: one record per unit, one item per line.
 
@@ -35,7 +42,7 @@ A recovered signature can establish a type fact about a particular method or cal
 
 ## Milestones
 
-1. Make Campfire at its pinned commit a repeatable benchmark, with the shop as the regression fixture. Inventory the entire locked dependency graph and track which packages and API entries have generated declarations.
+1. Make Writebook at its pinned commit a repeatable benchmark, with the shop as the regression fixture. Inventory the entire locked dependency graph and track which packages and API entries have generated declarations.
 2. Extend recovery to direct and transitive dependencies, including methods provided by Rails DSLs, mixins, dynamic definitions, and native extensions. Generate signatures from the verified environment and record the gaps that still block callers.
 3. Run the same workflow against different application structures. Measure the effect of the recovered signatures on the application's own methods and queries, and keep reproductions of discovered counterexamples.
 4. Demonstrate a refactoring on a previously untyped application. Give the checker enough evidence to check the affected call sites and show how it rejects an incompatible change.

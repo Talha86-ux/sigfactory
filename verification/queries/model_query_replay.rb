@@ -711,7 +711,10 @@ module ModelQueryReplay
       association_set: Parcel.where(shelf: Set[shelf]).ids.sort == Parcel.where(shelf_id: shelf.id).ids.sort,
       other_association: !Parcel.where(shelf: other_shelf).ids.include?(nested.id),
       nil_association: Parcel.where(shelf: nil).none?,
-      cast_range: !Parcel.where(id: "a".."z").ids.include?(nested.id)
+      cast_range: !Parcel.where(id: "a".."z").ids.include?(nested.id),
+      # Any value that answers id is replaced by its id first, so a record
+      # matches its own id in an integer column.
+      record_id: Parcel.where(id: nested).ids == [nested.id] && Parcel.where(shelf_id: nested.shelf).ids.include?(nested.id)
     }
     raise "Unexpected where values #{where_values}" unless where_values.values.all?
     # A collection answers any? without a block from the rows, and select

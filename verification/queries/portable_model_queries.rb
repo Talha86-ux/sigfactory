@@ -202,7 +202,10 @@ module PortableModelQueries
     listed = "#{type} | ::Array[#{type}]"
     return listed unless values && simple_optional?(type)
     inner = type.delete_suffix("?")
-    "#{listed} | ::Set[#{type}] | ::Range[(#{inner} | nil)]"
+    # A record stands for its id (PredicateBuilder#build calls id on any
+    # value that answers it).
+    record = inner == "::Integer" && values.is_a?(Hash) && values["record_id"] ? " | ::ActiveRecord::Base" : ""
+    "#{listed} | ::Set[#{type}] | ::Range[(#{inner} | nil)]#{record}"
   end
 
   def self.where_association(type, values)
@@ -444,7 +447,7 @@ module PortableModelQueries
       keyed = observation.fetch("keyed_queries", {})
       where_values = observation["where_values"]
       if observation["sources"]&.key?("lib/active_record/relation/predicate_builder.rb")
-        expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range]
+        expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range record_id]
         raise "Unexpected where values #{where_values}" unless where_values&.slice(*expected) == expected.to_h { [_1, true] }
       end
       # A query serializes a Symbol as its name for a string column.

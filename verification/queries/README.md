@@ -270,6 +270,10 @@ records. The search result stays the model's query. A string range on
 an integer column is cast, so it does not select by that text. The
 replay checks a finite range, an endless range, a set, an empty set,
 `where(shelf: shelf)`, and that cast.
+An integer column also takes a record, which stands for its id
+(`where(shelf_id: shelf)`): the predicate builder replaces any value that
+answers `id` by its id. The replay checks it on the primary key and on a
+foreign key.
 A zero-argument `where` yields a `where.not` receiver. Filtering,
 negating, ordering and limiting retain the model.
 A String passed to `where` or `where.not` is a SQL fragment, with its

@@ -433,3 +433,5 @@ A module that one declared class alone includes, directly or through another suc
 With `fixtures :all`, every other file under `test/fixtures` gives the test case an accessor named by its path, with `/` as `_`. Its model is not settled, so it takes the set's labels or any String and returns untyped records.
 
 The class that includes such a module includes the declared module too, so it answers the module's methods, such as the sign-in helpers a test helper module adds to the test case.
+
+`ActionDispatch::IntegrationTest` also lists the public methods of `ActionDispatch::Integration::Session`, such as `response`, which its `method_missing` hands to the session.

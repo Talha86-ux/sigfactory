@@ -74,6 +74,14 @@ surface = lambda do |value|
     initializes: klass && ![Object, BasicObject].include?(value.instance_method(:initialize).owner) }
 end
 classes = CLASSES.transform_values(&surface)
+# An integration test hands a message it does not answer to its session
+# when the session answers it (Integration::Runner#method_missing), so it
+# answers the session's public methods too, such as response.
+if ActionDispatch::Integration::Runner.private_instance_methods(false).include?(:method_missing)
+  session = ActionDispatch::Integration::Session
+  forwarded = names.(session.public_instance_methods - Object.public_instance_methods)
+  classes["ActionDispatch::IntegrationTest"][:instance] = (classes["ActionDispatch::IntegrationTest"][:instance] | forwarded).sort
+end
 # Each other framework class or module the app's sources name, such as a
 # test case, a helper module or a mailer preview, that the frameworks
 # loaded above define. It lists every method the value answers, its

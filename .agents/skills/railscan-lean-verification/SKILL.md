@@ -76,6 +76,7 @@ Keep declarations grounded in evidence. Record unknowns and excluded cases with 
 | Ruby tests for verification | `bundle exec ruby -e 'Dir["verification/*/*_test.rb"].sort.each { |file| require_relative file }'` |
 | Dependencies from a locked archive closure | See [the archive replay recipe](../../../verification/dependencies/README.md#replaying-a-locked-archive-closure) for the inventory, JSON entry-point plan, and command. |
 | Static check of another Rails application | See [the portable check recipe](../../../verification/application/README.md#static-evaluation-on-another-rails-application) for the required cache and optional dependency bundle. |
+| One dependency method, end to end | `bash verification/web/status_code_check.sh <cache> <new output directory>` checks `Rack::Utils.status_code`: archive digest, observation, Lean certificate, and the Steep diff on the same callers. See [the notes](../../../verification/web/README.md#status-codes-from-rack-symbols). |
 | Model-reader inference example | [The generator](../../../verification/models/portable_reader_expressions.rb), [Ruby replay](../../../verification/models/reader_expression_replay.rb), and [Lean model](../../../verification/lean/ReaderExpression.lean) show how to keep a nullable failure visible while recovering the normal result. |
 
 ## Share evidence with an oracle or a refactoring validator

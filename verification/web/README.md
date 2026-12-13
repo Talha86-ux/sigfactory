@@ -133,3 +133,34 @@ return kind comes from a registered arm. Its generated certificate checks
 that the wrapper's union includes every modeled arm. Runtime replay also
 covers an unsupported format, a registration without a block and the
 first block winning when a format is registered twice.
+
+## Status codes from Rack symbols
+
+`Rack::Utils.status_code` in rack 3.2.9 is observed in the shop smoke run but left uninferred.
+Its body looks up a Symbol in `SYMBOL_TO_STATUS_CODE`, then in the private obsolete table, which warns, and raises `ArgumentError` for any other Symbol.
+Every other argument answers `to_i`.
+So `(Symbol) -> Integer` is wrong: `status_code(:nope)` raises.
+
+The contract is `def self.status_code: (::_ToI | :continue | ... ) -> ::Integer`, with one literal for each of the 60 names of the live table.
+The four obsolete names are left out on purpose: they return an Integer but warn that a future Rack removes them.
+
+```sh
+bash verification/web/status_code_check.sh /tmp/shopcache "$run/status_code"
+```
+
+- `status_code_observation.rb` runs in the shop bundle. It compares `lib/rack/utils.rb` with the file in the checksum-verified archive, pins the method's 15 lines by digest, and records the tables and the outcome of each table name, each obsolete name, two unknown names, six convertible values, and an object without `to_i`.
+- `status_code_contract.rb write` checks the archive digest against the shop lockfile and writes the RBS and its evidence. `certify` refuses a stale observation or RBS, parses the RBS again, and writes `StatusCodeCertificate.lean`.
+- `lean/StatusCode.lean` models the body. `sound` proves that every argument the signature admits returns an Integer without a warning when each literal is a table key. `complete` proves that the signature admits every table name. `symbol_too_wide` and `obsolete_warns` prove the other two outcomes.
+- The certificate proves by `decide` that the literals parsed from the RBS equal the table keys, that the model predicts all 72 observed outcomes, and that `:nope` and `:not_a_status` raise.
+- `status_code_callers.rb` runs Steep on `status_code_probe/` twice. With `(untyped) -> untyped`, Steep refuses nothing and cannot check the 7 calls on the result. With the contract, it accepts the 6 positive calls and refuses the 5 negative ones: an unknown name, an obsolete name, a `Symbol` from `to_sym`, an object without `to_i`, and `upcase` on the Integer result. `diagnostics.json` keeps both lists.
+
+A widened RBS (`:nope` added, digest updated) fails `literals_are_keys`, and an observation whose code differs from the table (digest updated) fails `replayed`.
+
+The proof rests on these premises, which the run checks only as far as stated:
+
+- `to_i` returns an Integer, as `_ToI` says. Ruby does not check it.
+- `is_a?(Symbol)` is not redefined, and no code defines `Symbol#to_i`.
+- The table does not change after load. It is not frozen; the observation reads it once.
+- The method's lines match the pinned digest. A rack upgrade needs a new review of the model.
+
+The instance method that `module_function` also defines is not declared. Rails callers such as `head :not_found` reach the method through Action Dispatch, which this run does not replay.

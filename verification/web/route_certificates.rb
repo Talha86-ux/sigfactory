@@ -44,7 +44,7 @@ module RouteCertificates
     end
   end
 
-  def self.shape(annotation, query_keys)
+  def self.shape(annotation, query_keys, order = [])
     fn = annotation.type
     raise "Changed route return" unless fn.return_type.to_s == "::String"
     raise "Unsupported route parameter shape" if annotation.block || annotation.type_params.any? ||
@@ -54,7 +54,9 @@ module RouteCertificates
       fn.required_keywords.all? { |key, param| param.type.to_s == (key == :format ? FORMAT : PATH_PARAMETER) } &&
       fn.optional_keywords.all? { |key, param| { anchor: "::String?", format: FORMAT }.fetch(key) { "::String" if query_keys.include?(key.to_s) } == param.type.to_s }
     raise "Changed route parameter types" unless valid
-    needed = names(fn.required_keywords.keys.map(&:to_s).sort)
+    # A keyword set has no order; list it in the route's key order, which the
+    # model keeps, so a nested route compares key for key.
+    needed = names(fn.required_keywords.keys.map(&:to_s).sort_by { [order.index(_1) || order.size, _1] })
     keys = fn.optional_keywords.keys.map(&:to_s)
     optional = names((%w[anchor format] & keys) + (keys - %w[anchor format]).sort)
     "(#{fn.required_positionals.length}, #{fn.optional_positionals.any?}, #{needed}, #{optional})"
@@ -70,7 +72,7 @@ module RouteCertificates
         declarations = methods.fetch(row.fetch("name").to_sym)
         raise "Duplicate route declarations" unless declarations.one?
         query = row.fetch("query_keys")
-        actual = declarations.first.overloads.map { shape(_1.method_type, query) }
+        actual = declarations.first.overloads.map { shape(_1.method_type, query, row.fetch("required")) }
         "theorem verified_signature_#{index}_#{route_index} : sameCases (shapes #{helper(row)} #{names(query)}) [#{actual.join(', ')}] = true := by decide"
       end
     end
@@ -78,6 +80,9 @@ module RouteCertificates
   end
 
   def self.verify_observation(observation)
+    # Helpers drawn from the app's own block have no rules to derive them
+    # from; only their signatures are checked against the model.
+    return [] unless observation["rows"]
     source = rules(observation.fetch("rows"))
     observed = observation.fetch("paths").map { helper(_1) }
     ["theorem verified_routes : sameCases (#{source.join(' ++ ')}) [#{observed.join(', ')}] = true := by decide"]

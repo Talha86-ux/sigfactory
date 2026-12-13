@@ -49,8 +49,9 @@ The shop's call contracts now reach Writebook. Rails 8.2 writes 17 of the source
 | controller responses | 5184 | 3709 |
 | model queries | 5189 | 3661 |
 | application surface | 5147 | 3653 |
+| routes, in the application surface | 5147 | 3587 |
 
-A step can add errors where it declares a class only in part: once `SecureRandom` is declared with the methods the formatter contract needs, 6 calls to its other methods (`uuid`, `alphanumeric`, `base58`, `random_number`) become `Ruby::NoMethod` instead of untyped. The finders return `Book?`, so 5 test lines that call a method on `Book.last` are refused. Still unresolved on Writebook: routes (an unsupported route declaration), transactions, cable assertions, typed ids and money (no local codec), and the markers whose code changed in Rails 8.2: polymorphic `belongs_to`, the uniqueness validation, and the integration test `process`, which takes `query:` and `body:` now.
+A step can add errors where it declares a class only in part: once `SecureRandom` is declared with the methods the formatter contract needs, 6 calls to its other methods (`uuid`, `alphanumeric`, `base58`, `random_number`) become `Ruby::NoMethod` instead of untyped. The finders return `Book?`, so 5 test lines that call a method on `Book.last` are refused. Writebook draws its routes with declarations outside the literal subset (`direct` and a path segment constraint), so the route replay now draws the app's own block, as written, with its gems, and checks the signatures of the 61 observed helpers against the model; 6 helpers (4 `direct`, 2 with a constraint) and every `_url` form stay untyped. Declaring `Rails.application.routes.url_helpers` made `Rails`, the application, and its route set closed types, which refused 41 calls to their other methods (`Rails.root`, `Rails.logger`, `config`); the application replay now lists every public method they answer, and the surface declares the others untyped, so the routes remove 66 untyped receivers and add no error. Still unresolved on Writebook: transactions, cable assertions, typed ids and money (no local codec), and the markers whose code changed in Rails 8.2: polymorphic `belongs_to`, the uniqueness validation, and the integration test `process`, which takes `query:` and `body:` now.
 
 ## Campfire
 
@@ -86,7 +87,7 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 The first milestone, on Writebook:
 
 1. Done: the inventory reads all 132 anchored packages. The two ERB templates in jbuilder's generators are listed as `generator_templates`, not as parse errors.
-2. Done: the static portable check passes on Writebook ([numbers](#writebook)), and the call contracts for parameters, cookies, redirects, controller responses and model queries now apply to Writebook's calls on its own Rails. Next, the unresolved ones: routes first (57 calls), then the Rails 8.2 changes in polymorphic associations, uniqueness, and integration tests.
+2. Done: the static portable check passes on Writebook ([numbers](#writebook)), and the call contracts for parameters, cookies, redirects, controller responses and model queries now apply to Writebook's calls on its own Rails. The route helpers followed. Next, the Rails 8.2 changes in polymorphic associations, uniqueness, and integration tests.
 3. Done on Writebook: [the Rails layer contract of a status Symbol](web/README.md#status-codes-through-rails) for `rack_status_code` and `head`. Writebook's 27 `head` calls pass and its own diagnostics do not change. Run the same check on Campfire. The `status:` option of `render` stays unchecked, because the collection types `render`'s options as `untyped`.
 4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
 

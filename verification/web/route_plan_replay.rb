@@ -120,27 +120,49 @@ module RoutePlanReplay
       bytes = File.binread(File.join(gem.full_gem_path, path))
       raise "Changed Action Pack source" unless Digest::SHA256.hexdigest(bytes) == row.fetch("sha256")
     end
-    irregular = plan.fetch("rows").any? do |row|
+    body = plan["body"]
+    rows = plan.fetch("rows")
+    irregular = rows&.any? do |row|
       row.fetch("operation") == "resources" && row.fetch("name").singularize != row.fetch("name").delete_suffix("s")
     end
     return { unresolved: "resource name uses an irregular singular" } if irregular
 
     routes = ActionDispatch::Routing::RouteSet.new
-    routes.draw do
-      mapper = self
-      plan.fetch("rows").each { RoutePlanReplay.apply(mapper, _1) }
+    if rows
+      routes.draw do
+        mapper = self
+        rows.each { RoutePlanReplay.apply(mapper, _1) }
+      end
+    else
+      # The app's own draw block, run in a fresh route set: the helpers come
+      # from Rails itself, not from rules that derive them.
+      routes.draw { instance_eval(body.fetch("text"), "config/routes.rb", body.fetch("line")) }
     end
     helpers = routes.url_helpers
     included = Class.new { include helpers }.new
     candidates = plan.fetch("query_candidates").group_by { _1.fetch("helper") }
-    rows = routes.named_routes.sort_by { |name, _| name }.map do |name, route|
+    unresolved = {}
+    paths = routes.named_routes.sort_by { |name, _| name }.filter_map do |name, route|
       method = "#{name}_path"
+      # A segment constraint rejects the probe values, and the model has no
+      # constraints, so such a helper stays untyped with its reason.
+      if (route.requirements.keys - %i[controller action]).any?
+        unresolved[method] = "path segment constraint"
+        next
+      end
       row = observe_helper(helpers, method, route.required_parts, route.segment_keys.include?(:format))
       keys = candidates.fetch(method, []).map { _1.fetch("key") }.uniq
       result = row.merge(query_options(helpers, row, keys))
       result.merge(included: included_helper?(included, result, keys))
     end
-    plan.merge("paths" => rows)
+    # A direct route is a block the app writes, outside the model.
+    routes.named_routes.helper_names.each do |helper|
+      name = helper.to_s
+      next unless name.end_with?("_path") && !routes.named_routes.key?(name.delete_suffix("_path"))
+      unresolved[name] = "direct route"
+    end
+    result = plan.merge("paths" => paths)
+    rows ? result : result.merge("unresolved_helpers" => unresolved.sort.to_h)
   end
 
   def self.included_helper?(included, expected, keys)

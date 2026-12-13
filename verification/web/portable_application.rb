@@ -144,6 +144,15 @@ module PortableApplication
     end
   end
 
+  UNTYPED = "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped"
+
+  # Declares each listed method untyped, so a closed declaration refuses
+  # nothing the booted object answers. Operators and other names RBS cannot
+  # spell without quoting are left out; a call to one stays refused.
+  def self.untyped(names, declared, prefix = "")
+    (names.uniq - declared).grep(/\A[a-z_]\w*[?!=]?\z/).sort.map { "  def #{prefix}#{_1}: #{UNTYPED}\n" }.join
+  end
+
   def self.render(root, files, report, output, text, cache)
     path = File.join(output, "application_observations.json")
     return [text, { unresolved: "no Rails application replay" }] unless File.file?(path)
@@ -163,10 +172,14 @@ module PortableApplication
     paths = report.dig(:routes, :observation, "paths") || []
     return [text, { unresolved: "no backed Rails application readers" }] if options.empty? && paths.empty?
     signature = text.dup
-    signature << "module ::Rails\n  def self.application: () -> ::Rails::Application\nend\n"
+    library = observation.fetch("library_methods")
+    signature << "module ::Rails\n  def self.application: () -> ::Rails::Application\n"
+    signature << untyped(library.fetch("rails"), %w[application], "self.")
+    signature << "end\n"
     signature << "class ::Rails::Application\n"
     signature << "  def routes: () -> ::Rails::_ApplicationRoutes\n" if paths.any?
     signature << "  def config: () -> ::Rails::_ApplicationConfig\n" if options.any?
+    signature << untyped(library.fetch("application"), [*("routes" if paths.any?), *("config" if options.any?)])
     signature << "end\n"
     if paths.any?
       unless report.dig(:routes, :helpers)
@@ -180,13 +193,18 @@ module PortableApplication
           end
         RBS
       end
-      signature << <<~RBS
-        interface ::Rails::_ApplicationRoutes
-          def url_helpers: () -> (::Module & ::Rails::_ApplicationUrlHelpers)
-        end
-        interface ::Rails::_ApplicationUrlHelpers
-      RBS
+      signature << "interface ::Rails::_ApplicationRoutes\n"
+      signature << "  def url_helpers: () -> (::Module & ::Rails::_ApplicationUrlHelpers)\n"
+      signature << untyped(library.fetch("routes"), %w[url_helpers])
+      signature << "end\n"
+      signature << "interface ::Rails::_ApplicationUrlHelpers\n"
       paths.each { |helper| signature << "  def #{helper.fetch('name')}: #{PortableRoutes.overloads(helper).join("\n    | ")}\n" }
+      # The app's own helpers the contract does not type: each URL form, and
+      # the routes the replay could not observe.
+      names = paths.map { _1.fetch("name") }
+      own = names.map { _1.sub(/_path\z/, "_url") } +
+        (report.dig(:routes, :observation, "unresolved_helpers") || {}).keys.flat_map { [_1, _1.sub(/_path\z/, "_url")] }
+      signature << untyped(library.fetch("url_helpers") + own, names)
       signature << "end\n"
     end
     if options.any?

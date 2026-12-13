@@ -91,14 +91,26 @@ module PortableRoutePlan
     end
   end
 
-  def self.scan(source)
+  def self.draw(source)
     statements = PortableSchema.parse(source)
     return unless statements.one?
     draw = statements.first
-    return unless draw.is_a?(Prism::CallNode) && draw.name == :draw && !draw.safe_navigation? &&
-                  draw.receiver&.slice == "Rails.application.routes" && !draw.arguments && draw.block
+    draw if draw.is_a?(Prism::CallNode) && draw.name == :draw && !draw.safe_navigation? &&
+            draw.receiver&.slice == "Rails.application.routes" && !draw.arguments && draw.block.is_a?(Prism::BlockNode) &&
+            !draw.block.parameters && draw.block.body.is_a?(Prism::StatementsNode)
+  end
+
+  def self.scan(source)
+    draw = draw(source) or return
     rows = children(draw, :root)
     rows unless rows&.empty?
+  end
+
+  # The body of the draw block, for a replay that draws the app's own routes
+  # where the rules above do not derive them.
+  def self.body(source)
+    statements = draw(source)&.block&.body or return
+    { text: statements.slice, line: statements.location.start_line }
   end
 
   def self.build(root, cache)
@@ -106,7 +118,8 @@ module PortableRoutePlan
     return { unresolved: "missing routes" } unless File.file?(path) && File.realpath(path).start_with?(root + "/")
     source = File.binread(path)
     rows = scan(source)
-    return { unresolved: "unsupported route declaration" } unless rows
+    body = body(source) unless rows
+    return { unresolved: "unsupported route declaration" } unless rows || body
     lock = File.binread(File.join(root, "Gemfile.lock"))
     gem = Inventory.packages(lock, cache).find { _1[:name] == "actionpack" }
     return { unresolved: "missing Action Pack archive" } unless gem && gem[:sha256]
@@ -118,7 +131,7 @@ module PortableRoutePlan
     return { unresolved: "changed mapper or route helper implementation" } unless SOURCE_MARKERS.keys.all? { evidence[_1] }
     query_candidates = PortableRouteQueries.call_sites(PortableRouteQueries.files(root))
     { gem: gem[:id], lock: Digest::SHA256.hexdigest(lock), digest: Digest::SHA256.hexdigest(source),
-      rows:, evidence:, query_candidates: }
+      rows:, evidence:, query_candidates:, **(body ? { body: } : {}) }
   end
 end
 

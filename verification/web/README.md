@@ -47,6 +47,15 @@ non-string query values and app-specific route changes remain outside
 the model. The controller types assume
 standard helper inclusion and dispatch.
 
+When `config/routes.rb` uses a declaration outside that subset, as
+Writebook does, the replay draws the app's own block, as written, in
+a fresh route set inside the shop, with the app's gems. There is then no
+rule set to compare the observation with, so only the signatures are
+checked against the model, helper by helper. A helper whose route has a
+path segment constraint, or that `direct` defines, stays untyped. A
+keyword overload lists its required keys in the route's key order, which
+the model keeps.
+
 Run `bundle exec ruby ../../../verification/web/route_query_cases.rb` from
 `test/fixture/shop` to replay the query, required path key and reserved
 option cases.

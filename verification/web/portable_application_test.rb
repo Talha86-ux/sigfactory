@@ -10,6 +10,11 @@ class PortableApplicationTest < Minitest::Test
     PortableApplication.boot("config/application.rb" => application, "config/environment.rb" => BOOT)
   end
 
+  def test_declares_the_other_methods_untyped_and_skips_operators
+    lines = PortableApplication.untyped(%w[root logger == [] application logger], %w[application], "self.").lines
+    assert_equal ["  def self.logger: #{PortableApplication::UNTYPED}\n", "  def self.root: #{PortableApplication::UNTYPED}\n"], lines
+  end
+
   def test_requires_an_unmodified_application_registration
     assert boot("module Shop; class Application < Rails::Application; end; end")
     refute boot("class Application < Rails::Application; def self.instance; end; end")

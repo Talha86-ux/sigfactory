@@ -1,10 +1,20 @@
 name: CI
 
+# A change to the docs or to verification/ alone does not change what the
+# tests run. Metrics measures verification/ once a day.
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "verification/**"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "verification/**"
   # release.yml runs the same jobs on the commit it releases, and with Steep
   # too. scarp checks what Steep checks, sooner, so every other run uses
   # scarp alone, and the release keeps the two in agreement.
@@ -16,6 +26,13 @@ on:
 
 permissions:
   contents: read
+
+# Agents push to main many times an hour. A newer push tests every change of
+# an older one, so the older run stops. In a call from release.yml,
+# github.workflow names the caller, so a release is never stopped here.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'CI' }}
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:

@@ -813,6 +813,20 @@ module ModelQueryReplay
     collection.build
     missing_label = collection.pluck(:label).include?(nil)
     raise "Unsaved collection value did not appear in pluck" unless missing_label
+    # Two columns come back in the order asked for. A repeated column is
+    # present twice. A column with no value is nil inside the pair.
+    ordered = Parcel.where(id: nested.id).pluck(:label, :description)
+    flipped = Parcel.where(id: nested.id).pluck(:description, :label)
+    duplicate = Parcel.where(id: nested.id).pluck(:label, :label)
+    blank_row = Parcel.create!(shelf:, keeper:, label: "blank")
+    blank = Parcel.where(id: blank_row.id).pluck(:seen_at, :label)
+    pluck_rows = {
+      ordered: ordered == [[nested.label, nil]],
+      flipped: flipped == [[nil, nested.label]],
+      duplicate: duplicate == [[nested.label, nested.label]],
+      nil_kept: blank == [[nil, "blank"]]
+    }
+    raise "Unexpected pluck rows #{pluck_rows}" unless pluck_rows.values.all?
 
     destroyed = scoped.destroy_all
     retained = base_query.where(label: "blocked").destroy_all
@@ -834,7 +848,7 @@ module ModelQueryReplay
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
       inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
-      reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,

@@ -107,11 +107,7 @@ module ModelQueryCertificates
   def self.verify_pluck(members, types, kind)
     return if types.empty?
     actual = definition(members, :pluck, kind).map(&:to_s).sort
-    expected = types.map do |field, type|
-      RBS::Parser.parse_method_type("(:#{field}) -> ::Array[#{type}]").to_s
-    end
-    columns = types.keys.map { ":#{_1}" }.join(" | ")
-    expected = (expected << RBS::Parser.parse_method_type("((#{columns}), (#{columns}), *(#{columns})) -> ::Array[::Array[untyped]]").to_s).sort
+    expected = PortableModelQueries.pluck_arms(types).map { RBS::Parser.parse_method_type(_1).to_s }.sort
     raise "Changed pluck result" unless actual == expected
   end
 

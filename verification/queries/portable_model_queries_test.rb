@@ -4,6 +4,17 @@ require "minitest/autorun"
 require_relative "portable_model_queries"
 
 class PortableModelQueriesTest < Minitest::Test
+  def test_two_column_pluck_keeps_order_and_a_repeated_column
+    types = { "label" => "::String", "note" => "::String?" }
+    arms = PortableModelQueries.pluck_arms(types)
+    assert_includes arms, "(:label) -> ::Array[::String]"
+    assert_includes arms, "(:label, :note) -> ::Array[[(::String), (::String?)]]"
+    assert_includes arms, "(:note, :label) -> ::Array[[(::String?), (::String)]]"
+    assert_includes arms, "(:label, :label) -> ::Array[[(::String), (::String)]]"
+    assert_includes arms, "((:label | :note), (:label | :note), (:label | :note), *(:label | :note)) -> ::Array[::Array[untyped]]"
+    assert_equal [types.keys.first, "note"], PortableModelQueries.pluck_pair(types)
+  end
+
   def test_left_join_pluck_of_the_other_table_is_optional
     model = { associations: [{ name: "shelf", target: "Shelf" }], columns: [] }
     models = { "Shelf" => { table: "replay_shelves", columns: [{ name: "id", type: "::Integer?" }] } }

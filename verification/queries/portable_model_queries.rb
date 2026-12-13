@@ -215,6 +215,23 @@ module PortableModelQueries
     end.uniq
   end
 
+  # Two columns come back as a pair in the order asked for, including a
+  # column asked for twice. A column stays nil when the row has no value
+  # there. Three or more stay an untyped row: every ordered triple would
+  # grow with the cube of the columns.
+  def self.pluck_arms(types)
+    return [] if types.empty?
+    names = types.keys.map { ":#{_1}" }.join(" | ")
+    single = types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }
+    pair = types.flat_map do |left, left_type|
+      types.map do |right, right_type|
+        "(:#{left}, :#{right}) -> ::Array[[(#{left_type}), (#{right_type})]]"
+      end
+    end
+    rest = "((#{names}), (#{names}), (#{names}), *(#{names})) -> ::Array[::Array[untyped]]"
+    single + pair + [rest]
+  end
+
   # others are the model's other associations, which the contract did not
   # resolve. An inner join on any association keeps the model's rows and
   # their types; a left join on one the contract did not resolve may leave
@@ -397,7 +414,7 @@ module PortableModelQueries
       [10, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" && _1[:writers].include?("id") }
-    extra = probe_joins(signature, report)
+    extra = probe_extra(signature, report)
     return { accepted: 6 + extra[:accepted], rejected: expected.size + extra[:rejected] } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
@@ -425,8 +442,53 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::ArgumentTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    extra = probe_joins(signature, report)
     { accepted: 8 + extra[:accepted], rejected: expected.size + built_expected.size + extra[:rejected] }
+  end
+
+  def self.probe_extra(signature, report)
+    [probe_joins(signature, report), probe_pluck(signature, report)].reduce({ accepted: 0, rejected: 0 }) do |sum, part|
+      { accepted: sum[:accepted] + part[:accepted], rejected: sum[:rejected] + part[:rejected] }
+    end
+  end
+
+  # A swapped pair is a different tuple. The probe asks for the columns in
+  # one order and declares the other, which the two types do not share.
+  def self.probe_pluck(signature, report)
+    model = report.fetch(:models, []).find do |row|
+      pluck_pair(row[:pluck_types] || {})
+    end
+    return { accepted: 0, rejected: 0 } unless model
+    left, right = pluck_pair(model.fetch(:pluck_types))
+    left_type = model.fetch(:pluck_types).fetch(left)
+    right_type = model.fetch(:pluck_types).fetch(right)
+    owner = "::#{model.fetch(:name)}"
+    ruby = <<~RUBY
+      class SigfactoryPluckProbe
+        def one = #{owner}.pluck(:#{left})
+        def pair = #{owner}.pluck(:#{left}, :#{right})
+        def same = #{owner}.pluck(:#{left}, :#{left})
+        def swapped = #{owner}.pluck(:#{left}, :#{right})
+        def triple = #{owner}.pluck(:#{left}, :#{right}, :#{left})
+      end
+    RUBY
+    rbs = <<~RBS
+      class SigfactoryPluckProbe
+        def one: () -> ::Array[#{left_type}]
+        def pair: () -> ::Array[[(#{left_type}), (#{right_type})]]
+        def same: () -> ::Array[[(#{left_type}), (#{left_type})]]
+        def swapped: () -> ::Array[[(#{right_type}), (#{left_type})]]
+        def triple: () -> ::Array[::Array[untyped]]
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/pluck_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    expected = [[5, "Ruby::MethodBodyTypeMismatch"]]
+    raise "Unexpected pluck diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 4, rejected: expected.size }
+  end
+
+  def self.pluck_pair(types)
+    types.to_a.combination(2).find { |(_, left), (_, right)| left != right && left.match?(/\A::/) && right.match?(/\A::/) }
+      &.map(&:first)
   end
 
   def self.probe_joins(signature, report)
@@ -579,6 +641,10 @@ module PortableModelQueries
         expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
         raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
       end
+      if observation["sources"]&.key?("lib/active_record/relation/calculations.rb")
+        expected = %w[ordered flipped duplicate nil_kept]
+        raise "Unexpected pluck rows #{observation["pluck_rows"]}" unless observation["pluck_rows"]&.slice(*expected) == expected.to_h { [_1, true] }
+      end
       # A query serializes a Symbol as its name for a string column.
       if keyed["symbol"]
         model.fetch(:columns).each do |column|
@@ -696,10 +762,8 @@ module PortableModelQueries
       left_arms = observation["joins"] ? left_pluck_arms(model, models) : []
       join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
       join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
-      pluck_arms = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }.join("\n    | ")
-      # Several columns give a row array per record; its elements stay untyped.
-      columns = pluck_types.keys.map { ":#{_1}" }.join(" | ")
-      pluck = pluck_arms.empty? ? "" : "  def pluck: #{pluck_arms}\n    | ((#{columns}), (#{columns}), *(#{columns})) -> ::Array[::Array[untyped]]\n"
+      arms = pluck_arms(pluck_types)
+      pluck = arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
       money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
       aggregate_signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
         next if money_fields.empty?
@@ -851,7 +915,7 @@ module PortableModelQueries
       end
       rbs << "end\n"
       if left_arms.any?
-        own = pluck_types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }
+        own = pluck_arms(pluck_types)
         rbs << "interface #{target}::_Left\n#{query}" \
           "  def distinct: (?bool) -> self\n" \
           "  def pluck: #{(left_arms.map(&:last) + own).join("\n    | ")}\nend\n"

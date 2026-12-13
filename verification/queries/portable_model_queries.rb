@@ -620,6 +620,13 @@ module PortableModelQueries
         arms = associations.include?(key) ? where_association(type, values) : where_column(type, values)
         "?#{key}: #{arms}"
       }.join(", ")
+      # A column no type is read for, such as a float, and a belongs_to the
+      # contract did not resolve still name a condition Active Record reads:
+      # the key stays checked, the value untyped.
+      loose_keys = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] } +
+        model.fetch(:associations).filter_map { _1[:name].to_s if _1[:kind] == :belongs_to && !_1[:type] }
+      loose_keys = loose_keys.uniq.select { _1.match?(PortableSchema::IDENT) && !query_types.key?(_1) }
+      query_fields = [query_fields, *loose_keys.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
       # A hash under the model's own table name holds that table's columns.
       table_key = model[:table] if keyed["table"] && keyed["negated_table"] && model[:table].to_s.match?(PortableSchema::IDENT) &&
         !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
@@ -847,7 +854,7 @@ module PortableModelQueries
           "  def distinct: (?bool) -> self\n" \
           "  def pluck: #{(left_arms.map(&:last) + own).join("\n    | ")}\nend\n"
       end
-      emitted << { name:, fields:, query_types:, where_associations: associations, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
+      emitted << { name:, fields:, query_types:, where_associations: associations, loose_query_keys: loose_keys, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
         collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
         class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
         money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,

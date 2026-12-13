@@ -533,3 +533,5 @@ Active Record runs the scope lambda of an association, such as `has_many :votes,
 Each column also has its dirty predicates, `name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, and `will_save_change_to_name?`, each with optional `from:` and `to:` and a bool result. The replay checks them on the locked Rails before and after a save. A def of the model's own keeps its body.
 
 `find_by` and `find_by!` also take the conditions `where` takes, after the single-column arms: Active Record runs them as `where(...).take`, which the flow contract anchors in the locked source. So several keys, and an association's key, are checked as `where` checks them.
+
+A column no type is read for, such as a float, and a belongs_to the contract did not resolve are keys of the conditions too, with an untyped value: Active Record reads them as conditions, so the key is checked and the value is not.

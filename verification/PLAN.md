@@ -180,6 +180,7 @@ Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobs
 | each column has its dirty predicates (_changed?, _previously_changed?, saved_change_to_?, will_save_change_to_?) with from: and to:, answering a bool | 325 | 4091 |
 | a model no other contract declares (a table the schema contract leaves out) is a skeleton under ApplicationRecord, with its validations and callbacks | 320 | 4070 |
 | find_by and find_by! take several keys, or an association's, as where does (find_by is where(...).take) | 317 | 4064 |
+| where takes a column no type is read for (a float) and a belongs_to the contract did not resolve, with an untyped value | 311 | 4052 |
 
 ## Campfire
 

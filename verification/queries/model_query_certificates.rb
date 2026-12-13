@@ -265,6 +265,11 @@ module ModelQueryCertificates
         arms = row.fetch("where_associations").include?(key) ? PortableModelQueries.where_association(type, values) : PortableModelQueries.where_column(type, values)
         "?#{key}: #{arms}"
       }.join(", ")
+      # A column with no type, or a belongs_to with no target, names a
+      # condition whose value stays untyped.
+      loose = row.fetch("loose_query_keys", [])
+      raise "Changed loose query keys" if loose.any? { row.fetch("query_types").key?(_1) || !_1.match?(/\A[a-z_]\w*\z/) }
+      expected_query = [expected_query, *loose.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
       raise "Changed symbol create fields" unless
         row.fetch("fields").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol_write")
       raise "Changed symbol query types" unless

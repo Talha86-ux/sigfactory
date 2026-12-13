@@ -83,6 +83,11 @@ module PortableSkeletons
           !statement.block || !statement.block.breadth_first_search { _1.is_a?(Prism::DefNode) }
         elsif ATTRIBUTES.key?(statement.name)
           !attribute_methods(statement).nil?
+        elsif statement.receiver.is_a?(Prism::SelfNode) && statement.name.end_with?("=") && !statement.block
+          # An attribute write on the class, such as
+          # self.enqueue_after_transaction_commit = true, calls a writer and
+          # defines nothing.
+          true
         elsif statement.receiver.nil? || statement.receiver.is_a?(Prism::SelfNode)
           MACROS.include?(statement.name) && !statement.block
         else

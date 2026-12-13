@@ -68,6 +68,7 @@ block in a fresh route set. Each URL form and each helper the replay
 could not type is declared untyped on the controllers and on the
 integration and controller tests, so a misspelled helper is still
 refused.
+
 Lobsters names a model constant in a constraint (`Category::CATEGORY_FORMAT`). Drawn inside the shop, such a block raises `NameError`, and the replay leaves the routes unresolved with the name it missed; the booted copy draws it.
 
 A controller test reaches a named route through its controller:
@@ -255,3 +256,5 @@ The replay checks that `current_user` is the mapping's class, and nil when nobod
 [Devise.lean](../lean/Devise.lean) says `current_<scope>` is the model or nil and `<scope>_signed_in?` is bool. The certificate reads those returns back from the RBS.
 
 A controller written as `Oauth::BaseController` is declared where each outer name is a module, or a directory with no class file, which Zeitwerk makes a module. A controller that inherits `ActionController::API` reads `params` and the route helpers as one that inherits `ActionController::Base` does, since Rails gives both bases the same modules. Each declared controller takes the lambdas of `rate_limit`, `protect_from_forgery`, `content_security_policy`, and `allow_browser` with the controller as self, as Rails runs them.
+
+Lobsters defines methods on the application object itself, in `class << Rails.application`. The signature adds them as untyped methods of an interface, `Rails::_ApplicationObject`, and `Rails.application` returns the application intersected with it. The certificate accepts that result. A job class whose body only writes attributes on itself, such as `self.enqueue_after_transaction_commit = true`, is settled, so it keeps its own skeleton.

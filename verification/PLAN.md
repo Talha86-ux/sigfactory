@@ -168,6 +168,7 @@ Pinned on 2026-12-14 at `264d5897`, a submodule under `verification/targets/lobs
 | Step | Lobsters errors | Lobsters untyped |
 | --- | --- | --- |
 | baseline, with the booted copy | 559 | 4172 |
+| attribute writes on a job class settle it, and methods the app defines in `class << Rails.application` are typed untyped on the application object | 489 | 4165 |
 
 ## Campfire
 

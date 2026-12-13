@@ -15,6 +15,25 @@ class PortableApplicationTest < Minitest::Test
     assert_equal ["  def self.logger: #{PortableApplication::UNTYPED}\n", "  def self.root: #{PortableApplication::UNTYPED}\n"], lines
   end
 
+  def test_methods_on_the_application_object_itself
+    files = { "config/application.rb" => <<~RUBY }
+      module Shop
+        class Application < Rails::Application
+        end
+      end
+
+      class << Rails.application
+        def domain = "example.com"
+        def open?(at) = true
+
+        private
+
+        def secret = nil
+      end
+    RUBY
+    assert_equal %w[domain open?], PortableApplication.singleton_methods(files)
+  end
+
   def test_requires_an_unmodified_application_registration
     assert boot("module Shop; class Application < Rails::Application; end; end")
     refute boot("class Application < Rails::Application; def self.instance; end; end")

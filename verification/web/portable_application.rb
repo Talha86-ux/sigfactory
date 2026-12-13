@@ -91,6 +91,16 @@ module PortableApplication
     end
   end
 
+  # The public methods `class << Rails.application` bodies define.
+  def self.singleton_methods(files)
+    files.values.flat_map do |text|
+      PortableSchema.parse(text).grep(Prism::SingletonClassNode).select { _1.expression.slice == "Rails.application" }.flat_map do |node|
+        Sigfactory::Outline.of("module M\n#{node.body&.slice}\nend\n").flat_map(&:defined_methods)
+          .reject(&:singleton).select { _1.visibility == "public" }.map(&:name)
+      end
+    end.uniq.grep(/\A[a-z_]\w*[?!=]?\z/).sort
+  end
+
   def self.read_config(root)
     Dir.glob("config/**/*.rb", base: root).sort.to_h do |name|
       path = File.realpath(File.join(root, name))
@@ -173,7 +183,16 @@ module PortableApplication
     return [text, { unresolved: "no backed Rails application readers" }] if options.empty? && paths.empty?
     signature = text.dup
     library = observation.fetch("library_methods")
-    signature << "module ::Rails\n  def self.application: () -> ::Rails::Application\n"
+    # Methods the app defines on the application object itself, in
+    # `class << Rails.application`, belong to that one object: Rails.application
+    # answers them, and other instances of the class do not.
+    own = singleton_methods(files.merge(config))
+    unless own.empty?
+      signature << "module ::Rails\n  interface _ApplicationObject\n" \
+                   "#{own.map { "    def #{_1}: #{UNTYPED}\n" }.join}  end\nend\n"
+    end
+    application_type = own.empty? ? "::Rails::Application" : "(::Rails::Application & ::Rails::_ApplicationObject)"
+    signature << "module ::Rails\n  def self.application: () -> #{application_type}\n"
     signature << untyped(library.fetch("rails"), %w[application], "self.")
     signature << "end\n"
     signature << "class ::Rails::Application\n"

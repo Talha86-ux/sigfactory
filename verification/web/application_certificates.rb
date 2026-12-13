@@ -18,7 +18,10 @@ module ApplicationCertificates
     sources = report.fetch("config_hashes")
     raise "Missing Rails boot sources" unless sources.keys.sort == %w[config/application.rb config/environment.rb]
     declarations = RBS::Parser.parse_signature(signature).last
-    unless method_types(declarations, "::Rails", :application, :singleton) == ["() -> ::Rails::Application"]
+    # The application object may carry methods the app defines on it in
+    # class << Rails.application, which the signature adds as an interface.
+    results = ["() -> ::Rails::Application", "() -> (::Rails::Application & ::Rails::_ApplicationObject)"]
+    unless results.include?(method_types(declarations, "::Rails", :application, :singleton).join)
       raise "Changed boot-context application result"
     end
     paths = report.fetch("paths")

@@ -47,7 +47,7 @@ module PortableAssociationExtensions
     return [] unless observation["extension"]
     extensions = modules(files, observation.fetch("reserved_relation_methods"))
     return [] if extensions.empty?
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     tables = PortableSchema.tables(schema)
     models.flat_map do |owner|
       name = owner.fetch(:owner)

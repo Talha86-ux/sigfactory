@@ -80,6 +80,16 @@ class PortableTest < Minitest::Test
     assert_equal "class ::Book < ::ActiveRecord::Base", PortableSchema.header(text, "::Book")
   end
 
+  def test_a_namespaced_model_needs_its_booted_table_and_a_module_around_it
+    files = { "app/models/shop.rb" => "module Shop\nend\n", "app/models/shop/book.rb" => "class Shop::Book < ApplicationRecord\nend\n",
+              "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\nend\n" }
+    assert_empty PortableSchema.scan(files, SCHEMA)[:models]
+    report = PortableSchema.scan(files, SCHEMA, "Shop::Book" => "books")
+    assert_equal ["Shop::Book"], report[:models].map { _1[:owner] }
+    assert_includes PortableSchema.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
+    refute PortableSchema.string_normalizer?(Prism.parse("normalizes :title, with: -> { it.strip }").value.statements.body.first)
+  end
+
   def test_irregular_names_are_unresolved
     report = scan("belongs_to :shelf")
     assert_equal ["shelves"], report[:unmatched_tables]

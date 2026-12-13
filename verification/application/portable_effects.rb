@@ -149,7 +149,7 @@ module PortableEffects
   end
 
   def self.render(files, report, text, source)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
     sites = inputs(files, report)
     rows = []
     report[:models].each do |model|

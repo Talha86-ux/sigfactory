@@ -23,7 +23,7 @@ module PortablePolymorphicAssociations
 
   def self.enrich(files, models, observation)
     return [] unless observation["polymorphic"]
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     statements = groups.transform_values { |definitions| definitions.first.last.body&.body || [] }
     rows = models.flat_map do |model|
       owner = model.fetch(:owner)

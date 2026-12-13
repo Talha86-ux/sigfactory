@@ -66,7 +66,7 @@ module PortableConstants
 
   def self.render(files, models, text)
     names, unknown = changes(files)
-    groups = PortableSchema.model_nodes(files)
+    groups = PortableSchema.model_nodes(files, true)
     rows = []
     models.each do |model|
       owner = model.fetch(:owner)
@@ -86,7 +86,9 @@ module PortableConstants
         row = { owner:, name:, path:, line: stmt.location.start_line, type: reason ? nil : type,
                 initializer: value.type, reason: }
         rows << row
-        text += "::#{owner}::#{name}: #{type}\n" unless reason
+        # A value no rule types, such as `10.minutes`, still names a
+        # constant others read; it is declared untyped.
+        text += "::#{owner}::#{name}: #{reason ? 'untyped' : type}\n" unless reason && reason != "unsupported initializer"
       end
     end
     [text, { rows:, assumptions: ["ordinary literal and freeze behavior", "no dynamic namespace writes or monkey patches",

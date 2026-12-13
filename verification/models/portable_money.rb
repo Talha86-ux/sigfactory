@@ -34,7 +34,7 @@ module PortableMoney
   end
 
   def self.bindings(files, models)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     models.flat_map do |model|
       owner = model.fetch(:owner)
       node = groups.fetch(owner).first.last

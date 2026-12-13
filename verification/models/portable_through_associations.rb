@@ -17,7 +17,7 @@ module PortableThroughAssociations
 
   def self.enrich(files, models, observation)
     return [] unless observation["through"]
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     models = models.to_h { [_1.fetch(:owner), _1] }
     models.values.flat_map do |owner|
       owner_name = owner.fetch(:owner)

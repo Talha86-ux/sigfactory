@@ -88,7 +88,7 @@ module PortableNamedScopes
 
   def self.scan(files, models, evidence)
     return [] unless evidence["scope"]
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     reserved = evidence.fetch("reserved_relation_methods")
     models.flat_map do |model|
       owner = model.fetch(:name)

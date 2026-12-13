@@ -113,7 +113,7 @@ module PortableReaderExpressions
         returns[[owner, method.name]] = overload.type.return_type if overload.to_s.start_with?("() -> ")
       end
     end
-    groups = PortableSchema.model_nodes(files.select { |file, _| file.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |file, _| file.start_with?("app/models/") }, true)
     rows = models.flat_map do |model|
       owner = "::#{model.fetch(:owner)}"
       entries = groups.fetch(model.fetch(:owner))

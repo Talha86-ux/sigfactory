@@ -41,7 +41,7 @@ module PortableTypedIds
   end
 
   def self.bindings(files, models)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     classes = models.to_h { [_1.fetch(:owner), groups.fetch(_1.fetch(:owner)).first.last] }
     owners = classes.filter_map do |owner, klass|
       writes = (klass.body&.body || []).grep(Prism::ConstantWriteNode).select { _1.name == :Id }
@@ -67,7 +67,7 @@ module PortableTypedIds
 
   def self.collection_readers(files, models, fields)
     tables = models.to_h { [_1.fetch(:table), _1] }
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     models.flat_map do |model|
       name = model.fetch(:owner)
       node = groups.fetch(name).first.last

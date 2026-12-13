@@ -59,7 +59,7 @@ module PortablePredicates
   end
 
   def self.render(files, report, text)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
     models = report[:models].to_h { [_1[:owner], _1] }
     rows = []
     models.each do |name, model|

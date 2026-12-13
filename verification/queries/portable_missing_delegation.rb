@@ -44,7 +44,7 @@ module PortableMissingDelegation
   def self.render(text, files, schema, model_report)
     evidence = model_report.dig(:observation, "delegation")
     return [text, []] unless evidence
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     models = model_report.fetch(:models).to_h { [_1.fetch(:name), _1] }
     declarations = schema.fetch(:models).filter_map do |model|
       owner = model.fetch(:owner)

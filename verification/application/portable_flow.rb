@@ -157,7 +157,7 @@ module PortableFlow
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
     fixtures = fixtures(root, files, models.values)
     returns = {}
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
     targets = models.values.flat_map do |model|
       model[:associations].filter_map { _1[:target] if PortableSchema.direct_collection?(_1) }
     end

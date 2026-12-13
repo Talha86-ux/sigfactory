@@ -128,7 +128,7 @@ module PortableConcerns
     evidence = model_report.dig(:observation, "concern")
     return [] unless evidence
     files = files.select { |path, _| path.start_with?("app/models/") }
-    groups = PortableSchema.model_nodes(files)
+    groups = PortableSchema.model_nodes(files, true)
     models = model_report.fetch(:models).to_h { [_1.fetch(:name), _1] }
     definitions = files.flat_map do |path, source|
       PortableSchema.parse(source).grep(Prism::ModuleNode).filter_map do |node|

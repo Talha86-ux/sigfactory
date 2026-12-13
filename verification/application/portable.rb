@@ -209,6 +209,14 @@ module Portable
         next if (signatures + forms).include?("class ::#{owner}[")
         concern_text << "class ::#{owner}\n  include ::#{mod}\n  extend ::#{mod}::ClassMethods\nend\n"
       end
+      # self.class in such a module's defs is the including class: Steep
+      # reads it from the module, the last part of the self type.
+      sole.each do |mod, owner|
+        next unless declared.include?(["module", mod]) || concerns.include?(mod)
+        next if (signatures + forms).include?("class ::#{owner}[")
+        klass = concerns.include?(mod) ? "singleton(::#{owner}) & ::#{mod}::ClassMethods" : "singleton(::#{owner})"
+        concern_text << "module ::#{mod}\n  def class: () -> (#{klass})\nend\n"
+      end
       checked = included_blocks(files, sole.slice(*concerns))
       checked.merge("sig/models.rbs" => signatures + forms + concern_text).each do |path, text|
         file = File.join(dir, path)

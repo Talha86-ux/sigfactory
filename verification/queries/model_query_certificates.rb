@@ -245,7 +245,7 @@ module ModelQueryCertificates
     end
     observations + report.fetch("models").each_with_index.flat_map do |row, index|
       name = row.fetch("name")
-      raise "Invalid model name" unless name.match?(/\A[A-Z]\w*\z/)
+      raise "Invalid model name" unless name.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
       model = members(declarations, "::#{name}")
       relation = members(declarations, "::#{name}::_Query")
       aliases = model.grep(RBS::AST::Declarations::TypeAlias).select { _1.name.to_s == "create_attributes" }

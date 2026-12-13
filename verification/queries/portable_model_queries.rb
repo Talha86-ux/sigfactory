@@ -201,6 +201,9 @@ module PortableModelQueries
 
   def self.where_column(type, values)
     listed = "#{type} | ::Array[#{type}]"
+    if type == TIME_INPUT && values.is_a?(Hash) && values["time_range"]
+      return "#{listed} | ::Range[(::Time | ::ActiveSupport::TimeWithZone | nil)]"
+    end
     return listed unless values && simple_optional?(type)
     inner = type.delete_suffix("?")
     # A record stands for its id (PredicateBuilder#build calls id on any
@@ -391,7 +394,7 @@ module PortableModelQueries
     return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
     return [text, { observation:, models: [] }] if models.empty?
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     writer_path = File.join(File.dirname(replay_path), "writer_observations.json")
     booted_writers = File.file?(writer_path) ? JSON.parse(File.read(writer_path)) : {}
     booted_writers = {} if booted_writers["unresolved"]
@@ -629,8 +632,11 @@ module PortableModelQueries
         add_methods(rbs, "interface #{target}::_Rows", query + create + pluck + aggregate_methods + each +
           (ordered_finders ? order + last : ""))
       end
+      # missing and associated take association names and give the relation
+      # back joined on them; the names stay unchecked.
       rbs << "interface #{target}::_WhereChain\n  def not: (#{target}::query_attributes) -> #{target}::_Query\n" \
-        "         | (::String, *untyped) -> #{target}::_Query\nend\n"
+        "         | (::String, *untyped) -> #{target}::_Query\n" \
+        "  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\nend\n"
       rbs << "interface #{target}::_Query\n#{query}" \
         "  def exists?: () -> bool\n  def count: () -> ::Integer\n  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \

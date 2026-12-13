@@ -110,7 +110,9 @@ end
       added << "class ::#{name}\n#{body}end\n" unless body.empty?
     end
     top.grep(RBS::AST::Declarations::Interface).group_by { _1.name.to_s }.each do |name, owned|
-      key = INTERFACES[name.split("::").last]
+      # A named scope's own query interface answers what the query does.
+      last = name.split("::").last
+      key = INTERFACES[last] || ("query" if last.match?(/\A_[A-Z]\w*Scope\z/))
       next unless key
       body = PortableApplication.untyped(observation.fetch("interfaces").fetch(key), declared(owned).fetch(:instance, []))
       counts[key] = (counts[key] || 0) + body.lines.size
@@ -200,11 +202,13 @@ def self.referenced(decls, observed, counts)
   def self.models(signature, files, rows, booted = {})
     names = rows.map { _1[:owner] }
     untyped_columns = rows.to_h do |row|
-      columns = row[:columns].select { _1[:reason] == "unsupported storage" && _1[:name].to_s.match?(PortableSchema::IDENT) }
+      # A column the model also declares itself, such as one an enum or a
+      # normalizes with a codec of its own reads, still answers its reader.
+      columns = row[:columns].select { ["unsupported storage", "explicit model definition"].include?(_1[:reason]) && _1[:name].to_s.match?(PortableSchema::IDENT) }
       [row[:owner], columns.flat_map { [_1[:name], "#{_1[:name]}="] }]
     end
     decls = RBS::Parser.parse_signature(signature).last
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     added = +""
     counts = {}
     names.each do |name|
@@ -226,7 +230,8 @@ def self.referenced(decls, observed, counts)
     booted.each do |name, seen|
       singleton = seen.fetch("singleton", [])
       next if singleton.empty?
-      %w[_Query _Rows].each do |kind|
+      kinds = %w[_Query _Rows] + signature.scan(/^interface ::#{Regexp.escape(name)}::(_[A-Z]\w*Scope)$/).flatten
+      kinds.each do |kind|
         head = "interface ::#{name}::#{kind}\n"
         next unless signature.include?(head)
         have = answered(decls, "::#{name}::#{kind}").fetch(:instance, [])

@@ -32,7 +32,7 @@ module PortableSingularAssociations
   def self.enrich(files, models, schema, observation)
     return [] unless observation["singular"]
     model_files = files.select { |path, _| path.start_with?("app/models/") }
-    groups = PortableSchema.model_nodes(model_files)
+    groups = PortableSchema.model_nodes(model_files, true)
     tables = PortableSchema.tables(schema)
     models.flat_map do |owner|
       path, klass = groups.fetch(owner.fetch(:owner)).first

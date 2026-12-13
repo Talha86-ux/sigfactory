@@ -74,12 +74,15 @@ module PortableSchema
     end
   end
 
-  def self.model_nodes(files)
+  # namespaced also keeps a class written as `Outer::Name`, for callers that
+  # look up the models scan found. scan
+  # keeps such a class only where a booted copy reported its table.
+  def self.model_nodes(files, namespaced = false)
     groups = Hash.new { |h, k| h[k] = [] }
     files.each do |path, text|
       parse(text).grep(Prism::ClassNode).each do |node|
         name = node.constant_path.slice
-        next unless name.match?(/\A[A-Z][a-zA-Z0-9]*\z/)
+        next unless name.match?(namespaced ? /\A[A-Z][a-zA-Z0-9]*(::[A-Z][a-zA-Z0-9]*)*\z/ : /\A[A-Z][a-zA-Z0-9]*\z/)
         groups[name] << [path, node]
       end
     end
@@ -98,7 +101,9 @@ module PortableSchema
     return false unless key.is_a?(Prism::AssocNode) && key.key.slice == "with:"
     fn = key.value
     return false unless fn.is_a?(Prism::LambdaNode) && fn.body.is_a?(Prism::StatementsNode) && fn.body.body.one?
-    params = fn.parameters&.parameters
+    # A lambda that reads `it` has no parameter list; it stays unresolved.
+    return false unless fn.parameters.is_a?(Prism::BlockParametersNode)
+    params = fn.parameters.parameters
     return false unless params && params.compact_child_nodes.one? && params.requireds.first.is_a?(Prism::RequiredParameterNode)
     value = fn.body.body.first
     while value.is_a?(Prism::CallNode)
@@ -209,7 +214,13 @@ module PortableSchema
 
   def self.scan(files, schema, booted = {})
     tables = tables(schema)
-    groups = model_nodes(files)
+    # A namespaced model counts when the booted copy named its table and the
+    # app writes each outer name as a module, which render then declares.
+    modules = files.flat_map { |_, text| parse(text).grep(Prism::ModuleNode).map { _1.constant_path.slice } }
+    groups = model_nodes(files, true).select do |name, _|
+      outer = name.split("::")[0...-1]
+      outer.empty? || (booted.key?(name) && (1..outer.size).all? { modules.include?(outer.first(_1).join("::")) })
+    end
     base = base_class(groups)
     raise "No conventional base" unless base
     models = groups.filter_map { |name, defs| model(name, *defs.first, tables, base, booted[name]) if defs.one? }
@@ -233,6 +244,8 @@ module PortableSchema
     text = +"module ::ActiveRecord\nend\nclass ::ActiveRecord::Base\nend\n"
     text << "class ::ApplicationRecord < ::ActiveRecord::Base\nend\n" if base == "ApplicationRecord"
     targets = []
+    namespaces = report[:models].flat_map { |row| parts = row[:owner].split("::"); (1...parts.size).map { parts.first(_1).join("::") } }
+    namespaces.uniq.each { text << "module ::#{_1}\nend\n" }
     report[:models].each do |row|
       text << "class ::#{row[:owner]} < ::#{base}\n"
       (row[:columns] + row[:associations]).each do |reader|

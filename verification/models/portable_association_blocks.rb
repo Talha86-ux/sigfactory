@@ -31,7 +31,7 @@ module PortableAssociationBlocks
 
   def self.enrich(files, models, schema, observation)
     return [] unless observation["block_extension"]
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") })
+    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     tables = PortableSchema.tables(schema)
     models.flat_map do |owner|
       name = owner.fetch(:owner)

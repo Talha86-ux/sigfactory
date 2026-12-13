@@ -164,3 +164,5 @@ exercises both failure paths, and Lean proves that the successful
 arithmetic respects the selected floor.
 
 The writer replay also reports each model's table name and the methods it answers above `ActiveRecord::Base`, from the booted copy. Where the copy's model file is the checked one, the schema scan takes that table name, so a model such as `Leaf` (table `leaves`) or `Oauth::Client` (table `oauth_clients`) is a model, and the model, its query, and its rows answer each listed method no contract types, untyped.
+
+A model written as `Oauth::Client` counts only where the booted copy reported its table and the app writes each outer name as a module; the signature then declares those modules. A model's constant whose value no rule types, such as `10.minutes`, is declared untyped. A named scope's own query interface also answers the query's other methods and the model's class methods, `where.missing` and `where.associated` give the query back, and a datetime column takes a range of times in `where`, which the replay checks with closed and open ends.

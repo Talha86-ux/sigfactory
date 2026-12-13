@@ -708,6 +708,7 @@ module ModelQueryReplay
     # and a set is the array handler. where(shelf: shelf) is the parent's
     # id. A string range on an integer column is cast, so it is not the text.
     other_shelf = ModelQueryReplay::Shelf.create!
+    timed = Parcel.create!(keeper: nested.keeper, shelf: nested.shelf, label: "timed", seen_at: Time.utc(2025, 2, 1))
     where_values = {
       range: Parcel.where(id: nested.id..nested.id).ids == [nested.id],
       outside: Parcel.where(id: (Parcel.maximum(:id) + 1)..(Parcel.maximum(:id) + 1)).none?,
@@ -719,6 +720,12 @@ module ModelQueryReplay
       other_association: !Parcel.where(shelf: other_shelf).ids.include?(nested.id),
       nil_association: Parcel.where(shelf: nil).none?,
       cast_range: !Parcel.where(id: "a".."z").ids.include?(nested.id),
+      # A range of times on a datetime column binds its ends the same way,
+      # with either end left open.
+      time_range: Parcel.where(seen_at: Time.utc(2025, 1, 31)..Time.utc(2025, 2, 2)).ids.include?(timed.id) &&
+        !Parcel.where(seen_at: ...Time.utc(2025, 2, 1)).ids.include?(timed.id) &&
+        Parcel.where(seen_at: Time.utc(2025, 1, 31)..).ids.include?(timed.id) &&
+        Parcel.where(seen_at: ..Time.utc(2025, 2, 1).in_time_zone("Tokyo")).ids.include?(timed.id),
       # Any value that answers id is replaced by its id first, so a record
       # matches its own id in an integer column.
       record_id: Parcel.where(id: nested).ids == [nested.id] && Parcel.where(shelf_id: nested.shelf).ids.include?(nested.id)

@@ -7,7 +7,7 @@ require "json"
 require_relative "../models/portable_schema"
 
 module FinderCertificates
-  def self.render(text, models)
+  def self.render(text, models, fixtures = {})
     decls = RBS::Parser.parse_signature(text).last
     targets = models.flat_map do |model|
       model.fetch("associations").filter_map { _1["target"] if PortableSchema.direct_collection?(_1.transform_keys(&:to_sym)) }
@@ -36,12 +36,31 @@ module FinderCertificates
         end
       end
     end
+    fixture_lines(decls, fixtures, lines)
     lines.join("\n") + "\n"
+  end
+
+  # Each fixture accessor has exactly the three arms that Finder.access
+  # proves: one label, no label, and two or more labels.
+  def self.fixture_lines(decls, fixtures, lines)
+    return if fixtures.empty?
+    members = decls.select { _1.name.to_s == "::ActiveSupport::TestCase" }.flat_map(&:members)
+    fixtures.each do |name, set|
+      member = members.find { _1.respond_to?(:name) && _1.name == name.to_sym && _1.kind == :instance }
+      label = "(#{set.fetch('labels').map { ":#{_1}" }.join(' | ')} | ::String)"
+      owner = "::#{set.fetch('owner')}"
+      expected = ["(#{label}) -> #{owner}", "() -> ::Array[#{owner}]", "(#{label}, #{label}, *#{label}) -> ::Array[#{owner}]"]
+      expected = expected.map { RBS::Parser.parse_method_type(_1).to_s }
+      raise "Changed fixture accessor #{name}" unless member && member.overloads.map { _1.method_type.to_s } == expected
+      lines << "theorem fixture_#{name}_one (all : List String) (label : String) : access all [label] = .single label := accessOne all label"
+      lines << "theorem fixture_#{name}_none (all : List String) : access all [] = .many all := accessNone all"
+      lines << "theorem fixture_#{name}_many (all : List String) (a b : String) (rest : List String) : access all (a :: b :: rest) = .many (a :: b :: rest) := accessMany all a b rest"
+    end
   end
 end
 
 if $PROGRAM_NAME == __FILE__
   root = ARGV.fetch(0)
   report = JSON.parse(File.read("#{root}/portable.json"))
-  File.write("#{root}/FinderChecks.lean", FinderCertificates.render(File.read("#{root}/flow.rbs"), report.fetch("models")))
+  File.write("#{root}/FinderChecks.lean", FinderCertificates.render(File.read("#{root}/flow.rbs"), report.fetch("models"), report.dig("flow", "fixtures") || {}))
 end

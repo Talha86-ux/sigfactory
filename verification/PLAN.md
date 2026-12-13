@@ -23,6 +23,7 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | application surface | 1434 | 1992 |
 | integration tests, with Nokogiri from CodeTriage's bundle | 1421 | 1992 |
 | Postgres datetime readers, replayed on Postgres 16 | 1417 | 1993 |
+| fixture accessors on `class ActiveSupport::TestCase`, with String labels and arrays | 1386 | 1843 |
 
 Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 

@@ -34,4 +34,25 @@ theorem exactNullable (bang : Bool) :
 theorem filterPreserves (rows : List α) (p : α → Bool) (x : α)
     (h : x ∈ rows.filter p) : x ∈ rows := (List.mem_filter.mp h).1
 
+-- A fixture accessor of Active Record's test fixtures, on labels that exist:
+-- one label gives its record, none gives every record of the set, and two or
+-- more give theirs in order.
+inductive Access (α : Type) where
+  | single (a : α)
+  | many (as : List α)
+  deriving DecidableEq
+
+def access (all names : List α) : Access α :=
+  match names with
+  | [name] => .single name
+  | [] => .many all
+  | names => .many names
+
+theorem accessOne (all : List α) (name : α) : access all [name] = .single name := rfl
+
+theorem accessNone (all : List α) : access all [] = .many all := rfl
+
+theorem accessMany (all : List α) (a b : α) (rest : List α) :
+    access all (a :: b :: rest) = .many (a :: b :: rest) := rfl
+
 end Railscan.Finder

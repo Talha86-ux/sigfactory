@@ -130,10 +130,13 @@ lookups by a column of matching type and block filters with no explicit
 break or return. The result describes successful execution. It does not
 guarantee that a row is present or that a predicate can never fail.
 
-With a direct fixtures :all in the conventional test helper, the adapter
+With a direct fixtures :all on `ActiveSupport::TestCase` in the
+conventional test helper, nested in `module ActiveSupport` or not, the adapter
 reads literal top-level fixture labels as YAML syntax. It never evaluates
 ERB. It assumes inline ERB values do not change the document structure.
-Only single-label calls are typed. In a single setup block, direct stores
+A call with one label, a known Symbol or a String, returns the record;
+a call with none or with two or more returns an array of records, as
+`Finder.access` in Lean proves. A label the set lacks raises. In a single setup block, direct stores
 can feed subsequent collection lookups. Conditional stores and repeated
 writes do not establish a binding. The test-class declarations assume
 successful setup, no reads before it, and no indirect changes. Controller

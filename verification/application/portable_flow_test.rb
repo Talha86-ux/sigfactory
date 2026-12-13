@@ -23,6 +23,13 @@ class PortableFlowTest < Minitest::Test
     assert_empty PortableFlow.labels("_fixture: {}\nsmall: {}\n")
   end
 
+  def test_all_fixtures_in_either_spelling_of_the_test_case
+    assert PortableFlow.all_fixtures?("module ActiveSupport\n  class TestCase\n    fixtures :all\n  end\nend\n")
+    assert PortableFlow.all_fixtures?("class ActiveSupport::TestCase\n  fixtures :all\nend\n")
+    refute PortableFlow.all_fixtures?("class ActiveSupport::TestCase\n  fixtures :boxes\nend\n")
+    refute PortableFlow.all_fixtures?("class TestCase\n  fixtures :all\nend\n")
+  end
+
   def test_lookup_result
     rows = setup_rows(<<~RUBY)
       @box = boxes(:small)

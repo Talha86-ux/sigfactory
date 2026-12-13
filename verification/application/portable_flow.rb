@@ -13,6 +13,7 @@ module PortableFlow
     raise unless gem && gem[:sha256]
     expected = {
       "lib/active_record/test_fixtures.rb" => ["return_single_record = fixture_names.size == 1",
+                                               "fixture_names = @loaded_fixtures[fs_name].fixtures.keys if fixture_names.empty?",
                                                "return_single_record ? instances.first : instances"],
       "lib/active_record/persistence.rb" => ["def reload(options = nil)", "@attributes = fresh_object.instance_variable_get(:@attributes)"],
       "lib/active_record/core.rb" => ["cached_find_by(hash.keys, hash.values)",
@@ -47,13 +48,17 @@ module PortableFlow
     []
   end
 
+  # Either spelling of the test case class: nested in `module ActiveSupport`,
+  # or `class ActiveSupport::TestCase` at the top (CodeTriage).
   def self.all_fixtures?(text)
+    declares = lambda do |klass, name|
+      klass.is_a?(Prism::ClassNode) && klass.constant_path.slice == name &&
+        klass.body&.body&.any? { _1.is_a?(Prism::CallNode) && _1.slice == "fixtures :all" }
+    end
     PortableSchema.parse(text).any? do |node|
+      next true if declares.(node, "ActiveSupport::TestCase")
       next false unless node.is_a?(Prism::ModuleNode) && node.constant_path.slice == "ActiveSupport"
-      node.body&.body&.any? do |klass|
-        klass.is_a?(Prism::ClassNode) && klass.constant_path.slice == "TestCase" &&
-          klass.body&.body&.any? { _1.is_a?(Prism::CallNode) && _1.slice == "fixtures :all" }
-      end
+      node.body&.body&.any? { declares.(_1, "TestCase") }
     end
   end
 
@@ -161,7 +166,14 @@ module PortableFlow
     unless fixtures.empty?
       text << "class ::ActiveSupport::TestCase\n"
       fixtures.each do |name, set|
-        text << "  def #{name}: (#{set[:labels].map { ":#{_1}" }.join(' | ')}) -> ::#{set[:owner]}\n"
+        label = "(#{set[:labels].map { ":#{_1}" }.join(' | ')} | ::String)"
+        # A label is one of the set's or any String: Rails reads a String
+        # label the same way, and raises on any label the set lacks.
+        # One label gives its record; none gives every record of the set,
+        # and two or more give theirs in order.
+        text << "  def #{name}: (#{label}) -> ::#{set[:owner]}\n" \
+                "    | () -> ::Array[::#{set[:owner]}]\n" \
+                "    | (#{label}, #{label}, *#{label}) -> ::Array[::#{set[:owner]}]\n"
       end
       text << "end\n"
     end

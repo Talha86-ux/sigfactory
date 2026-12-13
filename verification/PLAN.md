@@ -10,7 +10,7 @@ Grow the contracts one method at a time, in the shape of [the status code contra
 
 ## CodeTriage
 
-The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp, in 2 minutes, on a copy of the submodule (its lock has checksums) and an archive cache that `dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock` fills. CodeTriage locks Rails 8.1.4.1, the shop's version, so the replays observe its Rails without its own bundle. Two changes were needed: its models inherit `ActiveRecord::Base` directly, with no `ApplicationRecord`, and the inventory reads Devise's generator templates (`lib/generators/templates/`) as templates.
+The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp, in 2 minutes, on a copy of the submodule (its lock has checksums) and an archive cache that `dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock` fills. CodeTriage locks Rails 8.1.4.1, the shop's version, so the replays observe its Rails without its own bundle. The shop cannot boot on CodeTriage's gems (they have no sqlite3), so `RAILSCAN_TARGET_GEMFILE=<prepared copy>/Gemfile` gives CodeTriage's bundle only to the replays that load gems and not the shop, such as Nokogiri's. Two changes were needed: its models inherit `ActiveRecord::Base` directly, with no `ApplicationRecord`, and the inventory reads Devise's generator templates (`lib/generators/templates/`) as templates.
 
 | Step | Errors | Calls with an `untyped` receiver |
 | --- | --- | --- |
@@ -21,8 +21,9 @@ The static portable check passes on CodeTriage `b1041cb`, 2026-12-13, with scarp
 | cookies, formatters, redirects, controller responses | 1486 | 2065 |
 | model queries | 1444 | 1996 |
 | application surface | 1434 | 1992 |
+| integration tests, with Nokogiri from CodeTriage's bundle | 1421 | 1992 |
 
-Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), integration tests (the Nokogiri replay needs CodeTriage's bundle), 30 columns of an unsupported storage type (Postgres), typed ids and money (no local codec), and the temporal contract (no database configuration).
+Still unresolved on CodeTriage: routes (a declaration outside the literal subset, and no CodeTriage bundle for the replay to draw its own block with), 30 columns of an unsupported storage type (Postgres), typed ids and money (no local codec), and the temporal contract (no database configuration).
 
 ## Writebook
 

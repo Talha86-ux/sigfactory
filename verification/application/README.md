@@ -35,6 +35,10 @@ instead, so they observe the versions the target locks.
 RAILSCAN_REPLAY_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
 ```
 
+When the shop cannot boot on the target's gems, such as a target without
+sqlite3, set `RAILSCAN_TARGET_GEMFILE` instead. Only the replays that load
+gems and not the shop, such as Nokogiri's, then use the target's bundle.
+
 A source marker is one line, or a list of the lines that different versions
 write for the same behavior. Add a version's line to the list only after
 reading that the behavior around it is the same.

@@ -16,6 +16,20 @@ replay_gemfile=
 if [[ -n ${RAILSCAN_REPLAY_GEMFILE:-} ]]; then
   replay_gemfile=$(cd "$(dirname "$RAILSCAN_REPLAY_GEMFILE")" && pwd)/$(basename "$RAILSCAN_REPLAY_GEMFILE")
 fi
+# The replays that load gems and not the shop, such as Nokogiri's, need only
+# the target's bundle: RAILSCAN_TARGET_GEMFILE names it where the shop cannot
+# boot on the target's gems (CodeTriage has no sqlite3), and falls back to
+# RAILSCAN_REPLAY_GEMFILE.
+target_gemfile=$replay_gemfile
+if [[ -n ${RAILSCAN_TARGET_GEMFILE:-} ]]; then
+  target_gemfile=$(cd "$(dirname "$RAILSCAN_TARGET_GEMFILE")" && pwd)/$(basename "$RAILSCAN_TARGET_GEMFILE")
+fi
+target_bundle() {
+  replay_bundle
+  if [[ -n $target_gemfile ]]; then
+    export BUNDLE_GEMFILE=$target_gemfile
+  fi
+}
 replay_bundle() {
   cd "$root/test/fixture/shop"
   if [[ -n $replay_gemfile ]]; then
@@ -61,7 +75,7 @@ bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$outpu
   bundle exec ruby "$root"/verification/models/money_replay.rb "$output/money_plan.json"
 ) > "$output/money_observations.json"
 (
-  replay_bundle
+  target_bundle
   bundle exec ruby "$root"/verification/testing/nokogiri_replay.rb "$app/Gemfile.lock"
 ) > "$output/nokogiri_observations.json"
 bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$cache" > "$output/application_plan.json"

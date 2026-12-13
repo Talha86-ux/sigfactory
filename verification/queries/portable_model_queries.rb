@@ -550,7 +550,7 @@ module PortableModelQueries
       if validates && !overridden.include?(:validates)
         strings = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:type] == "::String?" }
         local_regexps = regexps.filter_map { _1.delete_prefix("#{target}::") if _1.start_with?("#{target}::") }
-        validations = PortableValidations.scan(klass, strings, local_regexps)
+        validations = PortableValidations.scan(klass, strings, local_regexps, PortableValidations.included_calls(files, name, klass))
         class_members << PortableValidations.members(validations)
       end
       class_members << enum_members.join("\n") + "\n" if enum_members.any?

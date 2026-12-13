@@ -95,6 +95,20 @@ module Portable
     sole
   end
 
+  # Each app module two or more declared classes include directly, and no
+  # module does, with those classes.
+  def self.shared_includers(files, classes)
+    outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
+    names = outlines.map(&:name).to_set
+    includers = {}
+    outlines.each do |outline|
+      outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
+    end
+    includers.filter_map do |mod, owners|
+      [mod, owners.to_a.sort] if names.include?(mod) && owners.size > 1 && owners.all? { classes.include?(_1) }
+    end.to_h
+  end
+
   # The app modules each module's source includes, by name.
   def self.module_includes(files, name)
     outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
@@ -108,11 +122,13 @@ module Portable
   def self.concern_signature(files, name, extendable, included)
     instance = []
     singleton = []
+    constants = []
     files.each do |path, text|
       next unless path.end_with?(".rb")
       outlines = Sigfactory::Outline.of(text).select { _1.name == name }
       next if outlines.empty?
       instance.concat(outlines.flat_map(&:defined_methods).reject(&:singleton))
+      constants.concat(outlines.flat_map(&:constants))
       Prism.parse(text).value.breadth_first_search do |node|
         next false unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :class_methods && node.block.is_a?(Prism::BlockNode)
         body = node.block.body&.slice.to_s
@@ -129,8 +145,12 @@ module Portable
     end
     concern = extendable && files.any? { |path, text| path.end_with?(".rb") && text.include?("extend ActiveSupport::Concern") &&
       Sigfactory::Outline.of(text).any? { _1.name == name } }
+    # A constant is declared untyped: the concern's own text settles no type
+    # the checker would trust, and a class it names is declared elsewhere.
+    classes = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text).map(&:name) : [] }
+    consts = constants.uniq.reject { classes.include?("#{name}::#{_1}") }.map { "  #{_1}: untyped\n" }.join
     mixins = module_includes(files, name).select { included.include?(_1) }.map { "  include ::#{_1}\n" }.join
-    "module ::#{name}\n#{"  extend ::ActiveSupport::Concern\n" if concern}#{mixins}#{render.(instance)}end\n" \
+    "module ::#{name}\n#{"  extend ::ActiveSupport::Concern\n" if concern}#{mixins}#{consts}#{render.(instance)}end\n" \
       "module ::#{name}::ClassMethods\n#{render.(singleton)}end\n"
   end
 
@@ -144,7 +164,7 @@ module Portable
       names = Sigfactory::Outline.of(text).map(&:name) & owners.keys
       opening = /^([ \t]*included do[ \t]*)$/
       next [path, text] unless names.one? && text.scan(opening).one?
-      [path, text.sub(opening) { "#{Regexp.last_match(1)} # @type self: singleton(::#{owners.fetch(names.first)})" }]
+      [path, text.sub(opening) { "#{Regexp.last_match(1)} # @type self: #{owners.fetch(names.first)}" }]
     end
   end
 
@@ -188,10 +208,15 @@ module Portable
       # ClassMethods, so the checker reads its bodies with that self; it
       # claims no method.
       sole = sole_includers(files, classes)
+      # One that several declared classes include runs on any of them: its
+      # self is their union, so a call checks only where every one answers.
+      # It goes in annotations, which take a union only without parentheses.
+      common = shared_includers(files, classes).reject { |mod, owners| sole.key?(mod) || owners.any? { (signatures + forms).include?("class ::#{_1}[") } }
+      union = ->(owners, single) { owners.map { single ? "singleton(::#{_1})" : "::#{_1}" }.join(" | ") }
       # The app modules these include are declared the same way, with no
       # self where more than one class or module includes them.
       concerns = []
-      queue = sole.keys.sort_by { _1.count(":") }
+      queue = (sole.keys + common.keys).sort_by { _1.count(":") }
       until queue.empty?
         name = queue.shift
         next if names.include?(name) || (name.include?("::") && !names.include?(name.rpartition("::").first))
@@ -208,6 +233,9 @@ module Portable
       sole.slice(*concerns).each do |mod, owner|
         next if (signatures + forms).include?("class ::#{owner}[")
         concern_text << "class ::#{owner}\n  include ::#{mod}\n  extend ::#{mod}::ClassMethods\nend\n"
+      end
+      common.slice(*concerns).each do |mod, owners|
+        owners.each { concern_text << "class ::#{_1}\n  include ::#{mod}\n  extend ::#{mod}::ClassMethods\nend\n" }
       end
       # self.class in such a module's defs is the including class: Steep
       # reads it from the module, the last part of the self type.
@@ -259,7 +287,8 @@ module Portable
         concern_text << "class ::ActionView::Base\n#{helpers.map { "  include ::#{_1}\n" }.join}" \
           "#{shared.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join}end\n"
       end
-      checked = included_blocks(files, sole.slice(*concerns))
+      checked = included_blocks(files, sole.slice(*concerns).transform_values { "singleton(::#{_1})" }
+        .merge(common.slice(*concerns).transform_values { union.(_1, true) }))
       checked.merge("sig/models.rbs" => "#{signatures}\n#{forms}#{concern_text}").each do |path, text|
         file = File.join(dir, path)
         FileUtils.mkdir_p(File.dirname(file))
@@ -271,12 +300,15 @@ module Portable
           "::ActionView::Base & ::#{name}"
         elsif name.end_with?("::ClassMethods")
           owner = sole[name.delete_suffix("::ClassMethods")]
-          "singleton(::#{owner}) & ::#{name}" if owner
+          shared_owners = common[name.delete_suffix("::ClassMethods")]
+          if owner then "singleton(::#{owner}) & ::#{name}"
+          elsif shared_owners then union.(shared_owners, true)
+          end
         else
-          sole[name]&.then { "::#{_1} & ::#{name}" }
+          sole[name]&.then { "::#{_1} & ::#{name}" } || common[name]&.then { union.(_1, false) }
         end
       end
-      instance_of = ->(name) { classes.include?(name) ? "::#{name}" : sole[name]&.then { "::#{_1} & ::#{name}" } }
+      instance_of = ->(name) { classes.include?(name) ? "::#{name}" : self_of.(name) }
       project.implementing(->(name) { names.include?(name) }, self_of, instance_of)
       raise "Incomplete file set" unless project.checked_files.sort == files.keys.sort
       ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }

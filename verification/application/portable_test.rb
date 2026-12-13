@@ -66,9 +66,34 @@ class PortableTest < Minitest::Test
     assert_includes text, "  def label: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes text, "  private def tidy: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes text, "module ::Labeled::ClassMethods\n  def labeled: () ?{ (?) -> untyped } -> untyped\nend\n"
-    checked = Portable.included_blocks(files, sole)
+    checked = Portable.included_blocks(files, sole.transform_values { "singleton(::#{_1})" })
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Shelf)\n"
     assert_equal files.fetch("app/models/shelf.rb"), checked.fetch("app/models/shelf.rb")
+  end
+
+  def test_a_concern_several_classes_include_reads_as_their_union
+    files = {
+      "app/models/shelf.rb" => "class Shelf < ApplicationRecord\n  include Labeled\nend\n",
+      "app/models/crate.rb" => "class Crate < ApplicationRecord\n  include Labeled\nend\n",
+      "app/models/concerns/labeled.rb" => <<~RUBY
+        module Labeled
+          extend ActiveSupport::Concern
+          KINDS = %w[ a b ]
+
+          included do
+            validates :label, inclusion: { in: KINDS }
+          end
+        end
+      RUBY
+    }
+    shared = Portable.shared_includers(files, Set["Shelf", "Crate"])
+    assert_equal({ "Labeled" => %w[Crate Shelf] }, shared)
+    assert_empty Portable.shared_includers(files, Set["Shelf"])
+    assert_includes Portable.concern_signature(files, "Labeled", true, Set[]), "  KINDS: untyped\n"
+    checked = Portable.included_blocks(files, { "Labeled" => "singleton(::Crate) | singleton(::Shelf)" })
+    assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Crate) | singleton(::Shelf)\n"
+    shelf = Prism.parse(files.fetch("app/models/shelf.rb")).value.statements.body.first
+    assert_equal ["validates :label, inclusion: { in: KINDS }"], PortableValidations.included_calls(files, "Shelf", shelf).map(&:slice)
   end
 
   def test_models_on_active_record_itself_where_the_app_has_no_application_record

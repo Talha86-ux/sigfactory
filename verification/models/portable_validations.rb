@@ -39,8 +39,37 @@ module PortableValidations
     end
   end
 
-  def self.scan(klass, fields, regexps)
-    calls = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :validates && !_1.receiver }
+  # The validates calls in the `included do` blocks of the modules a class
+  # includes by name: Active Support runs those on the class, so they are
+  # the class's calls too.
+  def self.included_calls(files, name, klass)
+    outer = name.split("::")[0...-1]
+    included = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :include && !_1.receiver }
+      .flat_map { (_1.arguments&.arguments || []).select { |arg| arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode) } }
+      .flat_map { |arg| outer.size.downto(0).map { [*outer.first(_1), arg.slice.delete_prefix("::")].join("::") } }
+    calls = []
+    files.each do |path, text|
+      next unless path.end_with?(".rb")
+      walk = lambda do |node, nesting|
+        case node
+        when Prism::ModuleNode, Prism::ClassNode
+          inner = [*nesting, node.constant_path.slice]
+          if node.is_a?(Prism::ModuleNode) && included.include?(inner.join("::"))
+            (node.body&.body || []).grep(Prism::CallNode).select { _1.name == :included && !_1.receiver && _1.block.is_a?(Prism::BlockNode) }
+              .each { |hook| calls.concat((hook.block.body&.body || []).grep(Prism::CallNode).select { _1.name == :validates && !_1.receiver }) }
+          end
+          node.body&.compact_child_nodes&.each { walk.(_1, inner) }
+        else
+          node.compact_child_nodes.each { walk.(_1, nesting) }
+        end
+      end
+      walk.(Prism.parse(text).value, [])
+    end
+    calls
+  end
+
+  def self.scan(klass, fields, regexps, extra = [])
+    calls = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :validates && !_1.receiver } + extra
     rows = calls.filter_map do |call|
       args = call.arguments&.arguments
       next unless args&.size == 2 && !call.block && args.first.is_a?(Prism::SymbolNode) && args.last.is_a?(Prism::KeywordHashNode)

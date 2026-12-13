@@ -26,6 +26,19 @@ diagnostics and distinct entries after comparing path, line, column,
 severity, diagnostic code and message. A failed overload may report
 the same nested error repeatedly. Use distinct counts for comparisons.
 
+The replays boot the shop with the shop's own gems. When the target locks
+other versions, set `RAILSCAN_REPLAY_GEMFILE` to the Gemfile of a copy of
+the target whose bundle is installed, and the replays load those gems
+instead, so they observe the versions the target locks.
+
+```sh
+RAILSCAN_REPLAY_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+```
+
+A source marker is one line, or a list of the lines that different versions
+write for the same behavior. Add a version's line to the list only after
+reading that the behavior around it is the same.
+
 Pass an isolated archive-check output as a fourth argument to typecheck
 the same files with both generated environments.
 

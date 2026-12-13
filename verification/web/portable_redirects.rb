@@ -24,7 +24,7 @@ module PortableRedirects
       ]
     },
     "activesupport" => {
-      "lib/active_support/notifications.rb" => ["instrumenter.instrument(name, payload) { yield payload if block_given? }"],
+      "lib/active_support/notifications.rb" => [["instrumenter.instrument(name, payload) { yield payload if block_given? }", "instrumenter.instrument(name, payload, &block)"]],
       "lib/active_support/notifications/instrumenter.rb" => ["def instrument(name, payload = {})", "yield payload if block_given?"]
     },
     "rack" => {

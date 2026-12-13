@@ -9,7 +9,7 @@ module PortableControllerResponses
     "lib/action_controller/metal/head.rb" => ["def head(status, options = nil)", "raise ::AbstractController::DoubleRenderError if response_body",
       "self.status = status", 'self.response_body = ""', "true"],
     "lib/action_controller/metal/mime_responds.rb" => [
-      "def respond_to(*mimes)", "if format = collector.negotiate_format(request)", "response = collector.response",
+      ["def respond_to(*mimes)", "def respond_to(*mimes, &block)"], "if format = collector.negotiate_format(request)", "response = collector.response",
       "response.call if response", "raise ActionController::UnknownFormat", "@responses[mime_type] ||= if block_given?",
       "elsif response.nil? || response.arity == 0 # `format.html` - just a format, call its block"
     ],

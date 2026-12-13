@@ -75,6 +75,8 @@ RAILS_ENV=test bin/rails db:prepare
 
 To measure railscan on the copy, add `gem "railscan", path: "<this checkout>"` and `gem "scarp", "0.1.0"` to its development group, write an `rbs_collection.yaml` that ignores `ractor-dispatch`, and run `bin/rails db:prepare` and `bundle exec railscan init` there. `bundle exec scarp stats --format=csv` then counts the typed and untyped calls of each checked file.
 
+To run the static portable check on the target, use a second copy of the submodule whose `Gemfile.lock` is the anchored lock that `dependencies/anchor_lock.rb` writes, and point the replays at the prepared copy: `RAILSCAN_REPLAY_GEMFILE=<prepared copy>/Gemfile bash verification/application/portable_check.sh <anchored copy> <cache> <new output directory>`. On Writebook it takes about 2.5 minutes with scarp.
+
 For Campfire, use `verification/targets/campfire` and Bundler 4.0.13.
 Neither lock has checksums. Anchor it before the inventory, as [the archive notes](../../../verification/dependencies/README.md#anchoring-a-lock-without-checksums) show. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
 

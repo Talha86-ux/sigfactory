@@ -9,54 +9,68 @@ dependency_bundle=
 if [[ -n ${4:-} ]]; then
   dependency_bundle=$(cd "$4" && pwd)
 fi
+# The replays boot the shop. By default they load the shop's own gems; with
+# RAILSCAN_REPLAY_GEMFILE they load the gems of that Gemfile instead, such as a
+# prepared copy of the target, so they observe the target's locked versions.
+replay_gemfile=
+if [[ -n ${RAILSCAN_REPLAY_GEMFILE:-} ]]; then
+  replay_gemfile=$(cd "$(dirname "$RAILSCAN_REPLAY_GEMFILE")" && pwd)/$(basename "$RAILSCAN_REPLAY_GEMFILE")
+fi
+replay_bundle() {
+  cd "$root/test/fixture/shop"
+  if [[ -n $replay_gemfile ]]; then
+    export BUNDLE_GEMFILE=$replay_gemfile
+  fi
+}
 cd "$(dirname "$0")/../.."
+root=$(pwd)
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
 bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$output/route_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/route_plan_replay.rb "$output/route_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/web/route_plan_replay.rb "$output/route_plan.json"
 ) > "$output/route_observations.json"
 bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/cookie_replay.rb "$output/cookie_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/web/cookie_replay.rb "$output/cookie_plan.json"
 ) > "$output/cookie_observations.json"
 bundle exec ruby verification/web/portable_redirects.rb "$app/Gemfile.lock" "$cache" > "$output/redirect_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/redirect_replay.rb "$output/redirect_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/web/redirect_replay.rb "$output/redirect_plan.json"
 ) > "$output/redirect_observations.json"
 bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile.lock" "$cache" > "$output/controller_response_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/controller_response_replay.rb "$output/controller_response_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/web/controller_response_replay.rb "$output/controller_response_plan.json"
 ) > "$output/controller_response_observations.json"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/queries/model_query_replay.rb "$output/model_query_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/queries/model_query_replay.rb "$output/model_query_plan.json"
 ) > "$output/model_query_observations.json"
 bundle exec ruby verification/models/portable_typed_ids.rb "$app" "$cache" > "$output/typed_id_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/models/typed_id_replay.rb "$output/typed_id_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/models/typed_id_replay.rb "$output/typed_id_plan.json"
 ) > "$output/typed_id_observations.json"
 bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$output/money_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/models/money_replay.rb "$output/money_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/models/money_replay.rb "$output/money_plan.json"
 ) > "$output/money_observations.json"
 bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$cache" > "$output/application_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/application_replay.rb "$output/application_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/web/application_replay.rb "$output/application_plan.json"
 ) > "$output/application_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/values/portable_duration"; puts JSON.pretty_generate(PortableDuration.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/duration_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/values/duration_replay.rb "$output/duration_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/values/duration_replay.rb "$output/duration_plan.json"
 ) > "$output/duration_observations.json"
 bundle exec ruby verification/testing/assertion_calls_replay.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
 bundle exec ruby verification/testing/cable_assertion_replay.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
@@ -65,15 +79,15 @@ bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/queries/portable_transaction"; puts JSON.pretty_generate(PortableTransaction.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/transaction_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/queries/transaction_replay.rb "$output/transaction_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/queries/transaction_replay.rb "$output/transaction_plan.json"
 ) > "$output/transaction_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/models/portable_reader_expressions"; puts JSON.pretty_generate(PortableReaderExpressions.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/reader_expression_plan.json"
 (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/models/reader_expression_replay.rb "$output/reader_expression_plan.json"
+  replay_bundle
+  bundle exec ruby "$root"/verification/models/reader_expression_replay.rb "$output/reader_expression_plan.json"
 ) > "$output/reader_expression_observations.json"
 if [[ -n $dependency_bundle ]]; then
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache" "$dependency_bundle"

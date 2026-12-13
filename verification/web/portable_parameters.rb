@@ -12,7 +12,10 @@ module PortableParameters
         "convert_hashes_to_parameters(key, @parameters[key])", "def expect(*filters)",
         "params = permit_filters(filters)", "values = params.require(keys)", "values.size == 1 ? values.first : values",
         "if value.present? || value == false", "PERMITTED_SCALAR_TYPES.any? { |type| value.is_a?(type) }",
-        "when Symbol, String", "permitted_scalar_filter(params, filter)"
+        "when Symbol, String",
+        # Rails 8.2 passes the multi-parameter keys too; the scalar check on
+        # the permitted key is the same.
+        ["permitted_scalar_filter(params, filter)", "permitted_scalar_filter(params, filter, multi_parameter_keys)"]
       ],
       "lib/action_dispatch/http/upload.rb" => ["class UploadedFile"]
     },
@@ -38,7 +41,8 @@ module PortableParameters
 
   def self.source_evidence(path, source, markers, gem)
     lines = source.lines.map(&:strip)
-    found = markers.map { lines.index(_1) }
+    # A marker is one line, or the lines one Rails version or another writes.
+    found = markers.map { |marker| Array(marker).filter_map { lines.index(_1) }.first }
     return if found.include?(nil)
     if path.end_with?("/strong_parameters.rb")
       table = source[/PERMITTED_SCALAR_TYPES = \[\n(.*?)^\s*\]/m, 1]

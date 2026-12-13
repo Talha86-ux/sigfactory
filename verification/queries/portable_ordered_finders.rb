@@ -4,7 +4,7 @@
 module PortableOrderedFinders
   MARKERS = { "activerecord" => {
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
-    "lib/active_record/relation/query_methods.rb" => ["def order(*args)", "spawn.order!(*args)"],
+    "lib/active_record/relation/query_methods.rb" => ["def order(*args)", ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"]],
     "lib/active_record/relation/finder_methods.rb" => ["def last(limit = nil)",
       "return find_last(limit) if loaded? || has_limit_or_offset?", "limit ? result.reverse : result.first",
       "limit ? records.last(limit) : records.last"],

@@ -1,4 +1,4 @@
 feature: Redirects
 calls: [redirect_to, redirect_back, redirect_back_or_to]
 lean: [Redirect]
-checked_on: []
+checked_on: [writebook]

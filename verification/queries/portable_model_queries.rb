@@ -19,16 +19,16 @@ module PortableModelQueries
     ],
     "lib/active_record/enum.rb" => PortableEnum::MARKERS,
     "lib/active_record/relation/calculations.rb" => ["def pluck(*column_names)", "type_cast_pluck_values(result, columns)", "value.to_i"],
-    "lib/active_record/scoping/named.rb" => ["extension = Module.new(&block) if block",
-      "scope = all._exec_scope(*args, &body)", "scope = scope.extending(extension) if extension"],
+    "lib/active_record/scoping/named.rb" => [["extension = Module.new(&block) if block", "extension = Module.new(&block).freeze if block"],
+      ["scope = all._exec_scope(*args, &body)", "scope = all._exec_scope(*args, **kwargs, &scope_body)"], "scope = scope.extending(extension) if extension"],
     "lib/active_record/relation/spawn_methods.rb" => ["already_in_scope?(model.scope_registry) ? model.all : clone"],
-    "lib/active_record/associations/builder/has_many.rb" => ["valid = super + [:counter_cache, :join_table, :index_errors, :as, :through]"],
+    "lib/active_record/associations/builder/has_many.rb" => [["valid = super + [:counter_cache, :join_table, :index_errors, :as, :through]", "valid = super + [:counter_cache, :join_table, :index_errors, :fallback_order, :as, :through]"]],
     "lib/active_record/associations/builder/collection_association.rb" => [
       "def self.define_extensions(model, name, &block)", "extension = Module.new(&block)",
       "model.const_set(extension_module_name, extension)"
     ],
-    "lib/active_record/reflection.rb" => ["Array(options[:extend])"],
-    "lib/active_record/associations/association_scope.rb" => ["scope.extending! reflection.extensions"],
+    "lib/active_record/reflection.rb" => [["Array(options[:extend])", "@extensions = options[:extend] ? Array(options[:extend]) : FROZEN_EMPTY_ARRAY"]],
+    "lib/active_record/associations/association_scope.rb" => [["scope.extending! reflection.extensions", "scope.extending!(extensions) unless extensions.empty?"]],
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
     "lib/active_record/associations/collection_proxy.rb" => ["def create!(attributes = {}, &block)", "@association.create!(attributes, &block)", "delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
     "lib/active_record/associations/collection_association.rb" => [
@@ -36,8 +36,8 @@ module PortableModelQueries
     ],
     "lib/active_record/associations/has_many_association.rb" => ["update_counter_if_success(super, 1)", "saved_successfully"],
     "lib/active_record/persistence.rb" => ["def create!(attributes = nil, &block)", "attributes.collect { |attr| create!(attr, &block) }", "object.save!", "object"],
-    "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", "spawn.where!(*args)", "spawn.order!(*args)",
-      "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "spawn.limit!(value)", "spawn.includes!(*args)",
+    "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"], ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"],
+      "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "spawn.limit!(value)", ["spawn.includes!(*args)", "spawn._includes!(args)"],
       "extend(*extending_values) if extending_values.any?"],
     "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }", "_scoping(nil, registry) { instance_exec(...) || self }"],
     "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1']
@@ -62,10 +62,10 @@ module PortableModelQueries
       "entry = lookup(locale, key, options[:scope], options) unless key.nil?"] }
   }.freeze
   STI_MARKERS = { "activerecord" => {
-    "lib/active_record/core.rb" => ["if finder_needs_type_condition? && !ignore_default_scope?", "relation.where!(type_condition)"],
+    "lib/active_record/core.rb" => ["if finder_needs_type_condition? && !ignore_default_scope?", ["relation.where!(type_condition)", "relation._where!(type_condition)"]],
     "lib/active_record/inheritance.rb" => ["sti_names  = ([self] + descendants).map(&:sti_name)",
       "predicate_builder.build(sti_column, sti_names)", "if using_single_table_inheritance?(record)",
-      "unless subclass == self || descendants.include?(subclass)"],
+      ["unless subclass == self || descendants.include?(subclass)", "unless subclass <= self"]],
     "lib/active_record/persistence.rb" => ["klass = discriminate_class_for_record(attributes)"]
   } }.freeze
   PRIMARY_ABSTRACT_MARKERS = { "activerecord" => {
@@ -117,10 +117,10 @@ module PortableModelQueries
         "def alias_attribute(new_name, old_name)",
         "define_attribute_method_pattern(pattern, old_name, owner: code_generator, as: new_name, override: true)"
       ],
-      "lib/active_record/relation/query_methods.rb" => ["model.attribute_aliases[key] || key", "field = model.attribute_aliases[field] || field"]
+      "lib/active_record/relation/query_methods.rb" => [["model.attribute_aliases[key] || key", "attribute_aliases[key] || key"], "field = model.attribute_aliases[field] || field"]
     },
     "activemodel" => {
-      "lib/active_model/attribute_methods.rb" => ["self.attribute_aliases = attribute_aliases.merge(new_name => old_name)"],
+      "lib/active_model/attribute_methods.rb" => [["self.attribute_aliases = attribute_aliases.merge(new_name => old_name)", "self.attribute_aliases = attribute_aliases.merge(new_name => old_name).freeze"]],
       "lib/active_model/attribute_assignment.rb" => ["public_send(setter, v)"]
     }
   }.freeze

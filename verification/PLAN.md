@@ -37,6 +37,21 @@ Read and booted on 2026-12-13 from a fresh clone at `45422f2d243e364d9ec69baae28
 
   With scarp (`Railscan::Project.open`) the same run takes 2 minutes instead of 25, with the same counts but for three places. Steep stopped with an internal error on 5 places in three helpers and reports them as `Railscan::NotChecked`; scarp checks them and reports nothing there. scarp numbers one type variable differently (`T(5)` for `T(14)`). The third place, the writer of `@id_counts[base_id] += 1` in `lib/markdown_renderer.rb:30`, was railscan's reading of scarp's document, and now sits at column 18 with either checker.
 
+The shop's call contracts now reach Writebook. Rails 8.2 writes 17 of the source lines the contracts point at differently, with the same behavior (for example `spawn._where!(args.shift, args)` for `spawn.where!(*args)`, and a third argument to `permitted_scalar_filter`); each such marker now names both lines. The replays boot the shop with Writebook's gems (`RAILSCAN_REPLAY_GEMFILE=<prepared copy>/Gemfile`), so they observe Rails 8.2 and not the shop's 8.1. Run on 2026-12-13 with scarp, in 2.5 minutes, every Lean certificate checks:
+
+| Step | Errors | Calls with an `untyped` receiver |
+| --- | --- | --- |
+| before the call contracts | 5255 | 3858 |
+| parameters | 5215 | 3759 |
+| cookies | 5215 | 3756 |
+| formatters | 5221 | 3747 |
+| redirects | 5196 | 3747 |
+| controller responses | 5184 | 3709 |
+| model queries | 5189 | 3661 |
+| application surface | 5147 | 3653 |
+
+A step can add errors where it declares a class only in part: once `SecureRandom` is declared with the methods the formatter contract needs, 6 calls to its other methods (`uuid`, `alphanumeric`, `base58`, `random_number`) become `Ruby::NoMethod` instead of untyped. The finders return `Book?`, so 5 test lines that call a method on `Book.last` are refused. Still unresolved on Writebook: routes (an unsupported route declaration), transactions, cable assertions, typed ids and money (no local codec), and the markers whose code changed in Rails 8.2: polymorphic `belongs_to`, the uniqueness validation, and the integration test `process`, which takes `query:` and `body:` now.
+
 ## Campfire
 
 Read on 2026-12-13 from a fresh clone at `8a58768`, without a boot:
@@ -71,7 +86,7 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 The first milestone, on Writebook:
 
 1. Done: the inventory reads all 132 anchored packages. The two ERB templates in jbuilder's generators are listed as `generator_templates`, not as parse errors.
-2. Done: the static portable check passes on Writebook ([numbers](#writebook)). Next, make the shop's call contracts accept Writebook's own calls, starting with the unresolved observations.
+2. Done: the static portable check passes on Writebook ([numbers](#writebook)), and the call contracts for parameters, cookies, redirects, controller responses and model queries now apply to Writebook's calls on its own Rails. Next, the unresolved ones: routes first (57 calls), then the Rails 8.2 changes in polymorphic associations, uniqueness, and integration tests.
 3. Done on Writebook: [the Rails layer contract of a status Symbol](web/README.md#status-codes-through-rails) for `rack_status_code` and `head`. Writebook's 27 `head` calls pass and its own diagnostics do not change. Run the same check on Campfire. The `status:` option of `render` stays unchecked, because the collection types `render`'s options as `untyped`.
 4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
 

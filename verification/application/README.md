@@ -263,6 +263,7 @@ keyword names used at update sites. It intersects each set with the
 model's supported columns and standard writer domains. It assumes
 ordinary Rails coercions and emits a subset of valid calls. A matching
 set of names is not evidence that the original receiver was that model.
+A key whose column type the schema reader leaves unread still names the key, with an untyped value. A model whose own file, or a module its class includes by name, calls update or update! on self with a hash or a splat gets no keyword sets: they do not cover that call.
 The update and predicate reports use updates.rbs and predicates.rbs independently
 of any generated fixture signatures.
 

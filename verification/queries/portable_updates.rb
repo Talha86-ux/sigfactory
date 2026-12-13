@@ -4,6 +4,7 @@
 # and supported by one model. Never infer an input type from its value.
 require_relative "../models/portable_schema"
 require_relative "../dependencies/inventory"
+require_relative "../models/portable_validations"
 
 module PortableUpdates
   def self.sources(lock, cache)
@@ -50,6 +51,32 @@ module PortableUpdates
     rows
   end
 
+  # The files with a call to update or update! on self whose arguments are
+  # not literal keywords, such as a hash or a splat: the keyword sets do not
+  # cover it, so the model that runs it keeps those methods untyped.
+  def self.open_paths(files)
+    files.filter_map do |path, source|
+      next unless path.end_with?(".rb")
+      open = Prism.parse(source).value.breadth_first_search do |node|
+        next false unless node.is_a?(Prism::CallNode) && %i[update update!].include?(node.name) &&
+          (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        args = node.arguments&.arguments
+        !(args&.one? && args.first.is_a?(Prism::KeywordHashNode) && !node.block &&
+          args.first.elements.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) })
+      end
+      path if open
+    end
+  end
+
+  # The files a model's code runs from: its own, and those of the modules
+  # its class body includes by name.
+  def self.model_paths(files, model)
+    path = model[:path]
+    klass = files[path] && Prism.parse(files[path]).value.breadth_first_search { _1.is_a?(Prism::ClassNode) }
+    return [path] unless klass
+    PortableValidations.included_paths(files, model[:owner], klass) + [path]
+  end
+
   def self.arguments(model, keys, datetime = false)
     fields = model[:columns].to_h { [_1[:name], _1] }
     keys.map do |key|
@@ -59,7 +86,9 @@ module PortableUpdates
       if col[:kind] == :datetime && (col[:reason] == "unsupported storage" || col[:codec] == :datetime)
         type = datetime ? "(::Time | ::ActiveSupport::TimeWithZone | ::DateTime)" : "(::Time | ::ActiveSupport::TimeWithZone)"
       end
-      return unless type
+      # A column the schema reader leaves untyped (an enum whose values it
+      # cannot read) still names the key; its value stays untyped.
+      next "#{key}: untyped" unless type
       "#{key}: #{type}#{'?' unless col[:required]}"
     end
   end
@@ -68,6 +97,7 @@ module PortableUpdates
   # wrote one and read the same instant back.
   def self.render(files, report, flow, datetime: false)
     rows = calls(files)
+    open = open_paths(files)
     evidence = []
     flow += <<~RBS
       class ::ActiveSupport::TimeWithZone
@@ -79,6 +109,7 @@ module PortableUpdates
     flow += "class ::Date\nend\nclass ::DateTime < ::Date\nend\n" if datetime
     report[:models].each do |model|
       owner = model[:owner]
+      next if model_paths(files, model).intersect?(open)
       methods = []
       rows.group_by { _1[:name] }.each do |name, sites|
         next if model[:blocked].include?(name)

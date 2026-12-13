@@ -39,14 +39,41 @@ module PortableValidations
     end
   end
 
+  # The files that define the modules a class includes by name.
+  def self.included_paths(files, name, klass)
+    included = included_names(name, klass)
+    files.filter_map do |path, text|
+      next unless path.end_with?(".rb")
+      found = false
+      walk = lambda do |node, nesting|
+        case node
+        when Prism::ModuleNode, Prism::ClassNode
+          inner = [*nesting, node.constant_path.slice]
+          found ||= node.is_a?(Prism::ModuleNode) && included.include?(inner.join("::"))
+          node.body&.compact_child_nodes&.each { walk.(_1, inner) }
+        else
+          node.compact_child_nodes.each { walk.(_1, nesting) }
+        end
+      end
+      walk.(Prism.parse(text).value, [])
+      path if found
+    end
+  end
+
+  # Each name an `include` in the class body may mean, from the class's
+  # own name outward, as Ruby looks a constant up in the class body.
+  def self.included_names(name, klass)
+    outer = name.split("::")
+    (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :include && !_1.receiver }
+      .flat_map { (_1.arguments&.arguments || []).select { |arg| arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode) } }
+      .flat_map { |arg| outer.size.downto(0).map { [*outer.first(_1), arg.slice.delete_prefix("::")].join("::") } }
+  end
+
   # The validates calls in the `included do` blocks of the modules a class
   # includes by name: Active Support runs those on the class, so they are
   # the class's calls too.
   def self.included_calls(files, name, klass)
-    outer = name.split("::")[0...-1]
-    included = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :include && !_1.receiver }
-      .flat_map { (_1.arguments&.arguments || []).select { |arg| arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode) } }
-      .flat_map { |arg| outer.size.downto(0).map { [*outer.first(_1), arg.slice.delete_prefix("::")].join("::") } }
+    included = included_names(name, klass)
     calls = []
     files.each do |path, text|
       next unless path.end_with?(".rb")

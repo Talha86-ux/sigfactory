@@ -20,6 +20,24 @@ class PortableUpdatesTest < Minitest::Test
     assert_equal ["count: ::Integer?", "name: ::String"], PortableUpdates.arguments(model, %w[count name])
     assert_nil PortableUpdates.arguments(model, %w[other])
     assert_nil PortableUpdates.arguments(model.merge(blocked: ["name="]), %w[name])
+    assert_equal ["mode: untyped"], PortableUpdates.arguments(model.merge(columns: [{ name: "mode", type: nil, required: true }]), %w[mode])
+  end
+
+  def test_a_model_that_updates_itself_from_a_hash_keeps_update_untyped
+    files = {
+      "app/models/leaf.rb" => "class Leaf < ApplicationRecord\n  include Editable\nend\n",
+      "app/models/leaf/editable.rb" => "module Leaf::Editable\n  def edit(params) = update!(params)\nend\n",
+      "app/models/book.rb" => "class Book < ApplicationRecord\n  def rename = update!(title: \"x\")\nend\n"
+    }
+    assert_equal ["app/models/leaf/editable.rb"], PortableUpdates.open_paths(files)
+    leaf = { owner: "Leaf", path: "app/models/leaf.rb" }
+    assert_equal %w[app/models/leaf/editable.rb app/models/leaf.rb], PortableUpdates.model_paths(files, leaf)
+    models = [leaf, { owner: "Book", path: "app/models/book.rb" }].map do
+      _1.merge(blocked: [], columns: [{ name: "title", type: "::String?", required: true }])
+    end
+    flow, = PortableUpdates.render(files, { models: }, "")
+    assert_includes flow, "class ::Book\n  def update!: (title: ::String) -> true?"
+    refute_includes flow, "class ::Leaf\n"
   end
 
   def infer(expr)

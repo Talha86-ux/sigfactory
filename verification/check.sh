@@ -60,6 +60,7 @@ lean lean/Joins.lean
 lean lean/Receivers.lean
 lean lean/Pluck.lean
 lean lean/Forwarding.lean
+lean lean/KeywordHash.lean
 lean -o "$build/Projection.olean" lean/Projection.lean
 LEAN_PATH="$build" lean lean/Constructor.lean
 lean lean/Readers.lean

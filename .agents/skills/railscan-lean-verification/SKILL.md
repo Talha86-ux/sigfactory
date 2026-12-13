@@ -5,7 +5,7 @@ description: Recover and verify Ruby and Rails types in railscan. Use when choos
 
 # Verify type recovery in railscan
 
-Work from the railscan root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The main target is Campfire at its pinned commit (see [the target](../../../docs/goals.md#target-application)); choose each contract from what Campfire calls, and report progress on Campfire. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its replays passing. Read Campfire as static input. Run executable reproducers in the shop or a synthetic application until [the plan](../../../verification/PLAN.md#campfire) says that Campfire may be booted.
+Work from the railscan root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The main target is Campfire at its pinned commit (see [the target](../../../docs/goals.md#target-application)); choose each contract from what Campfire calls, and report progress on Campfire. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its replays passing. Boot Campfire only in a copy of the pinned commit, in the test environment, as [the plan](../../../verification/PLAN.md#campfire) says. Read any other application as static input only, and run executable reproducers for it in the shop or a synthetic application.
 
 ## Reproduce an existing result on the shop
 
@@ -69,6 +69,7 @@ cd /tmp/oss/campfire-run
 echo 3.4.10 > .ruby-version
 gem install bundler -v 4.0.13
 BUNDLE_PATH=/tmp/oss/bundle BUNDLE_FROZEN=true bundle install
+BUNDLE_PATH=/tmp/oss/bundle RAILS_ENV=test bin/rails db:prepare
 ~~~
 
 The lock has no checksums and takes five gems from git. [The plan](../../../verification/PLAN.md#campfire) lists what this changes for the inventory. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.

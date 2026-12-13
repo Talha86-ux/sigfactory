@@ -15,8 +15,8 @@ Read on 2026-12-13 from a fresh clone at `8a58768`, without a boot:
 - `.ruby-version` says 4.0.10. The bundle installs on Ruby 3.4.10 with Bundler 4.0.13, the version the lock names.
 - The lock has no `CHECKSUMS` section, and five sources are git revisions: rails `439aad5`, turbo-rails, importmap-rails, propshaft, and surfguard. The inventory and `application/portable_check.sh` refuse a lock without checksums, so Campfire needs another trust anchor: the SHA-256 that RubyGems publishes for each gem, and the commit of each git source.
 - The RBS collection needs `ractor-dispatch` 0.3.0 ignored in `rbs_collection.yaml`.
-- Campfire's controllers pass a status Symbol to `head` or `status:` on 34 lines. `app/controllers/users/push_subscriptions_controller.rb:15` passes `:unprocessable_entity`, which `Rack::Utils.status_code` takes with a warning. Rails at `439aad5` maps it to `:unprocessable_content` in `ActionDispatch::Response.rack_status_code` first when rack is 3.1 or later, so that call does not warn (read from the source, not yet observed). The Rails layer admits one more name than the Rack contract.
-- Booting Campfire to observe it runs the application. Until that is agreed, Campfire is read as static input only, and executable replays stay on the shop or a synthetic application.
+- Campfire's controllers pass a status Symbol to `head` or `status:` on 34 lines. `app/controllers/users/push_subscriptions_controller.rb:15` passes `:unprocessable_entity`, which `Rack::Utils.status_code` takes with a warning. Rails at `439aad5` maps it to `:unprocessable_content` in `ActionDispatch::Response.rack_status_code` first when rack is 3.1 or later, so that call does not warn. A boot of a copy in the test environment returns 422 for it with no warning. The Rails layer admits one more name than the Rack contract.
+- The owner agreed on 2026-12-13 that Campfire may be booted to observe it: a copy of the pinned commit, in the test environment, with its own database (`bin/rails db:prepare`). The clone itself stays unchanged. Other real applications stay static input only.
 
 ## Last run
 

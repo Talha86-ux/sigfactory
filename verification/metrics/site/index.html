@@ -42,6 +42,7 @@
 </head>
 <body>
 <h1>railscan on Writebook</h1>
+<p class="note"><a href="https://github.com/meganemura/railscan">github.com/meganemura/railscan</a></p>
 <p class="note">How much of a real Rails app railscan can type check, and how much of it rests on contracts checked in Lean.
 Writebook is pinned at one commit, so a change in these numbers comes from railscan or its tools.
 Each point is one daily run; <a href="history.jsonl">history.jsonl</a> holds every run.</p>
@@ -128,8 +129,7 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
   const types = latest('types'), features = latest('features'), lean = rows[rows.length - 1].lean;
   document.getElementById('tiles').innerHTML =
     (types ? tile(`${Math.floor(100 * types.types.typed / types.types.all)}%`, `of ${types.types.all.toLocaleString()} Writebook calls typed`) : '') +
-    (features ? tile(`${features.features.stages.target} of ${features.features.used}`, 'Rails features Writebook uses, checked in Lean on Writebook') : '') +
-    (features ? tile(features.features.stages.open, 'Rails features Writebook uses with no Lean model yet') : '') +
+    (features ? tile(`${features.features.used}`, `Rails features Writebook uses: ${features.features.stages.target} checked in Lean on Writebook, ${features.features.stages.shop} checked on the shop fixture only, ${features.features.stages.open} with no Lean model yet`) : '') +
     tile(lean.theorems, `Lean theorems, sorry ${lean.sorry}`);
 
   const typeSeries = [

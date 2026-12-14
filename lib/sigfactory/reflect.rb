@@ -1162,11 +1162,13 @@ module Sigfactory
       end
 
       # The value when it is a class or module whose name is the path: not an
-      # alias of one named elsewhere.
+      # alias of one named elsewhere. A constant can hold any object, one
+      # that answers neither is_a? nor name among them, so the value is
+      # asked nothing itself.
       # @rbs value: untyped
       # @rbs path: String
       #: (untyped, String) -> untyped
-      def named(value, path) = value.is_a?(Module) && value.name == path ? value : nil
+      def named(value, path) = Module === value && MODULE_NAME.bind_call(value) == path ? value : nil
 
       # @rbs path: String
       #: (String) -> bool
@@ -1192,13 +1194,16 @@ module Sigfactory
       # @rbs outside: bool
       #: (untyped, ?outside: bool) -> Hash[Symbol, untyped]
       def namespace(mod, outside: false)
-        klass = mod.is_a?(Class)
+        klass = Class === mod
+        # A library module can define a name method of its own, so the name
+        # is the one Ruby gave it.
+        name = MODULE_NAME.bind_call(mod) #: String
         # An anonymous superclass, such as the one Data.define returns, has
         # no name RBS can write, so the class stands on the nearest named one
         # and takes the anonymous ones' members as its own.
         chain = [mod] #: Array[untyped]
         stop = klass ? mod.superclass : nil #: untyped
-        while stop && stop.name.nil?
+        while stop && MODULE_NAME.bind_call(stop).nil?
           chain << stop
           stop = stop.superclass
         end
@@ -1213,16 +1218,16 @@ module Sigfactory
                  @url_helpers.find { |_, helpers| holders.all? { _1.include?(helpers) } }&.first
                end
         {
-          name: mod.name,
+          name: name,
           kind: klass ? "class" : "module",
-          superclass: stop.nil? || stop.equal?(Object) ? nil : stop.name,
+          superclass: stop.nil? || stop.equal?(Object) ? nil : MODULE_NAME.bind_call(stop),
           includes: direct(mod.ancestors.drop_while { !_1.equal?(mod) }.drop(1) - (stop&.ancestors || [])),
           extends: direct(mod.singleton_class.ancestors - [mod.singleton_class] - (klass ? stop.singleton_class : Module).ancestors),
           self_type: self_type,
-          constants: loadable(mod).reject { |name, value| named(value, "#{mod.name}::#{name}") }.map { _1.first.to_s },
+          constants: loadable(mod).reject { |constant, value| named(value, "#{name}::#{constant}") }.map { _1.first.to_s },
           # A gem's module that the app opens too keeps the gem's methods,
           # as one read from outside does.
-          defined_methods: defined_methods(chain, anywhere: outside || library_module?(mod.name)),
+          defined_methods: defined_methods(chain, anywhere: outside || library_module?(name)),
           record: record(mod),
           url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),

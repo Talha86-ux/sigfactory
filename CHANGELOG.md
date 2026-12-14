@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `sigfactory init`, `facts`, and `rbs` no longer stop on an app whose libraries keep an object in a constant that answers neither `is_a?` nor `name`, such as one that descends from `BasicObject`. sigfactory reads the classes of more libraries where the signatures the app reads declare few of them, as with no RBS collection, and it stopped there.
+
 - `sigfactory init`, `facts`, and `rbs` no longer stop on an app that loads a module with a `name` method of its own that raises, such as `REXML::Functions`. sigfactory asked such a module for its name through that method.
 
 - A `belongs_to` reader returns its record or nil, whether or not the association is required. A present foreign key can point at a missing row, a scope can hide the target, and assigning nil returns nil before the record is saved. `optional:` still says whether that key may be null.

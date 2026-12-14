@@ -525,7 +525,9 @@ module Sigfactory
       def loadable: (untyped) -> Array[[ Symbol, untyped ]]
 
       # The value when it is a class or module whose name is the path: not an
-      # alias of one named elsewhere.
+      # alias of one named elsewhere. A constant can hold any object, one
+      # that answers neither is_a? nor name among them, so the value is
+      # asked nothing itself.
       # @rbs value: untyped
       # @rbs path: String
       # : (untyped, String) -> untyped

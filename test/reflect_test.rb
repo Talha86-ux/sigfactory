@@ -28,6 +28,22 @@ class ReflectTest < Minitest::Test
     assert_equal ["Comparable", "ReflectTest::Lookup"], reader.send(:direct, Catalog.ancestors - Object.ancestors - [Catalog]).sort
   end
 
+  # A library can keep any object in a constant: a proxy that descends
+  # from BasicObject answers neither is_a? nor name.
+  module Shelf
+    BLANK = BasicObject.new
+    ALIAS = Product
+    class Label; end
+  end
+
+  def test_a_constant_is_told_from_a_class_without_asking_the_value
+    reader = Sigfactory::Reflect::Namespaces.allocate
+    assert_nil reader.send(:named, Shelf::BLANK, "ReflectTest::Shelf::BLANK")
+    assert_nil reader.send(:named, Shelf::ALIAS, "ReflectTest::Shelf::ALIAS")
+    assert_same Shelf::Label, reader.send(:named, Shelf::Label, "ReflectTest::Shelf::Label")
+    assert_same Lookup, reader.send(:named, Lookup, "ReflectTest::Lookup")
+  end
+
   def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read

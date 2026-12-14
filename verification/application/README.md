@@ -320,24 +320,11 @@ portable probes reject each update result used as a non-nil status.
 
 ### Controller entry conditions
 
-[The dispatch model](../lean/Action.lean) proves when every reachable action
-entry has a record on a fresh controller. A skipped filter leaves the
-variable nil. A missing record in a bang lookup raises, and a performed
-response stops the chain. Neither outcome enters the action. Run
-projections.sh to compare all 48 combinations with Rails and SQLite.
-
-[The portable adapter](../web/portable_actions.rb) recognizes one before_action
-with literal only/except selectors and a private, single-assignment
-finder. It records source locations, action names and conditional types.
-The dispatched stage adds method-local ivar annotations to temporary
-copies using the signatures after the contracts of the `updates` place. Excluded actions retain a nullable type.
-The probes check the receiver Steep reports in every supported action.
-ActionChecks.lean checks each reported selector and nullability decision.
-
-The proof assumes the extracted policy, standard lookup behavior and
-framework dispatch. It does not cover manual calls, inherited filter
-changes, dynamic mutation, or the correctness of the parser. Callback
-source markers in the locked archive are evidence, not a semantics proof.
+The instance variable that a controller's before_action sets from a finder
+is a contract of its own:
+[contracts/gems/actionpack/actions](../contracts/gems/actionpack/actions/).
+The stages after it check the files with its notes, and the portable probes
+check the receiver Steep reports in every annotated action.
 
 ### Values returned by broadcast commands
 

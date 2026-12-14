@@ -1,34 +1,17 @@
 # frozen_string_literal: true
 
 require_relative "../application/portable_flow"
-require_relative "../dependencies/inventory"
-require_relative "../dependencies/method_digests"
 
-# Entry facts apply to framework dispatch only. Leave the original file
-# untouched and preserve source coordinates in the checker copy.
+# The shared part of the controller action contract
+# (contracts/gems/actionpack/actions): the read of one controller's
+# before_action and finder, and the probe that the chain runs on the
+# checked files with the contract's notes. A probe of a contract puts
+# its uses in a class of its own and cannot reach into the application's
+# files, so this one stays a function of the chain.
+#
+# Boundary: this file reads source text and the measure of the chain. It
+# writes no signature and no note.
 module PortableActions
-  # action_conformance dispatches each Lean case through the callbacks.
-  OBSERVED_BY = %w[action_conformance].freeze
-
-  def self.sources(lock, cache)
-    gem = Inventory.packages(lock, cache).find { _1[:name] == "actionpack" }
-    return unless gem && gem[:sha256]
-    Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
-      next unless path == "lib/abstract_controller/callbacks.rb"
-      source = entry.read
-      markers = ["define_callbacks :process_action,",
-                 "terminator: ->(controller, result_lambda) { result_lambda.call; controller.performed? },",
-                 "_normalize_callback_option(options, :only, :if)",
-                 "_normalize_callback_option(options, :except, :unless)",
-                 "run_callbacks(:process_action) do"]
-      offsets = markers.map { MethodDigests.find(source, _1) }
-      return if offsets.include?(nil)
-      return unless MethodDigests.reviewed?(gem.fetch(:id), path, source, markers, offsets.map(&:succ))
-      return { path:, digest: Digest::SHA256.hexdigest(source), lines: offsets.map(&:succ) }
-    end
-    nil
-  end
-
   def self.policy(call)
     return unless call.name == :before_action && !call.receiver && !call.block
     args = call.arguments&.arguments
@@ -81,33 +64,10 @@ module PortableActions
       callback: calls.first.location.start_line, entries: }
   end
 
-  def self.annotate(files, models, source)
-    copies = files.dup
-    facts = []
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") })
-    base = groups["ApplicationController"]
-    if source && base.one? && base.first.last.superclass&.slice == "ActionController::Base"
-      groups.each do |owner, nodes|
-        next unless nodes.one?
-        path, node = nodes.first
-        next unless path.start_with?("app/controllers/") && node.superclass&.slice == "ApplicationController"
-        lines = copies.fetch(path).lines
-        fact = infer(node, models, lines) or next
-        fact[:entries].each do |action|
-          lines.fetch(action[:line] - 1).sub!(/(?=\r?\n|\z)/, " # @type ivar #{fact[:variable]}: #{action[:type]}")
-        end
-        copies[path] = lines.join
-        facts << fact.merge(owner:, path:)
-      end
-    end
-    [copies, { source:, controllers: facts, assumptions: ["fresh Rails dispatch, no direct action calls",
-      "no overrides, inherited or dynamic writes or filter changes", "standard finder and callback semantics"] }]
-  end
-
-  def self.probe(files, sig, report)
+  def self.probe(files, sig, controllers)
     copies = files.dup
     expected = []
-    report[:controllers].each do |fact|
+    controllers.each do |fact|
       lines = copies.fetch(fact[:path]).lines
       fact[:entries].each do |entry|
         sentinel = "__action_probe_#{expected.size}__"

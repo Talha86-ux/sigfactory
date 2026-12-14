@@ -49,7 +49,6 @@ lean lean/Assertions.lean
 lean lean/AssertionPath.lean
 lean lean/Finder.lean
 lean lean/Update.lean
-lean lean/Action.lean
 # The contracts that live in folders of their own (contracts/README.md):
 # each Lean model, then each test of the folder. A certificate must fail
 # when its subject is taken away, and such a test runs Lean on made-up

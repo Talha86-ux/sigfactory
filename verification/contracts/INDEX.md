@@ -82,7 +82,18 @@ A one-line model method that compares a foreign key of a has_many item with the 
 - Takes for true: a foreign-key comparison gives a candidate parameter class, not the one class a caller passes at run time
 - Lean model: none
 
-## After the stage `actions`
+### actions
+
+In an action that a before_action with literal only or except selectors runs before, the instance variable that its private finder sets holds the model; where the callback does not run, or the finder may give nil, it may be nil.
+
+- Folder: [gems/actionpack/actions](gems/actionpack/actions/)
+- Reads the signatures after: `predicates`
+- Stands on actionpack: 5 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: fresh Rails dispatch, no direct action calls
+- Takes for true: no overrides, inherited or dynamic writes or filter changes
+- Takes for true: standard finder and callback semantics
+- Lean model: [Actions.lean](gems/actionpack/actions/Actions.lean)
 
 ### effects
 

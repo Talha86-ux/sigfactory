@@ -42,10 +42,6 @@ lean --run verification/contracts/gems/actionpack/strong_parameters/StrongParame
   cd test/fixture/shop
   bundle exec ruby ../../../verification/contracts/gems/actionpack/strong_parameters/strong_parameters_conformance.rb
 )
-lean --run verification/lean/Action.lean | (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/action_conformance.rb
-)
 lean --run verification/lean/Update.lean | (
   cd test/fixture/shop
   bundle exec ruby ../../../verification/queries/update_conformance.rb

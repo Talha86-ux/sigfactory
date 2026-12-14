@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.Action
+namespace Sigfactory.Actions
 
 inductive Filter where
   | all
@@ -40,9 +40,9 @@ def label : Outcome → String
   | .empty => "empty"
   | .found => "found"
 
-end Sigfactory.Action
+end Sigfactory.Actions
 
-open Sigfactory.Action
+open Sigfactory.Actions
 
 def main : IO Unit := do
   for (mode, filter) in [("all", Filter.all), ("only", .only ["show"]), ("except", .except ["show"])] do

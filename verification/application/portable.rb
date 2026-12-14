@@ -441,29 +441,22 @@ module Portable
     # The measure before any contract of the place, as a value of its own;
     # the flow contract (contracts/gems/activerecord/flow) runs there.
     report[:testing] = measure(files, text + test_rbs)
-    # The flow, update, and predicate contracts follow one another at this
-    # place; the chain keeps the measure after each under its old name.
-    predicates, = contracts.stage("testing", text + test_rbs, report[:testing]) { measure(files, _1) }
+    # The flow, update, predicate, action, effect, and value contracts
+    # follow one another at this place; the chain keeps the measure after
+    # each under its old name. The action contract puts notes in the
+    # checked files, and from there the measure reads the files with them
+    # (`checked`).
+    objects, report[:constructed], checked = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
     report[:propagated] = contracts.measured("flow") || report[:testing]
     report[:updated] = contracts.measured("updates") || report[:propagated]
     report[:linked] = contracts.measured("predicates") || report[:updated]
-    source = PortableActions.sources(File.read("#{root}/Gemfile.lock"), cache)
-    checked, report[:actions] = PortableActions.annotate(files, report[:models].to_h { |m| [m[:owner], m] }, source)
-    report[:dispatched] = checked == files ? report[:linked] : measure(checked, predicates)
-    # From here the measure reads the files with the actions' notes, so a
-    # contract that follows the predicates and is measured with those
-    # files runs at this place.
-    # The effect contract (contracts/shapes/effects) runs here, and the
-    # value contracts after it. A contract at a place adds to the
-    # signatures and to the measure that the stage before it left, under
-    # that stage's names; the chain asks for the measures in the middle.
-    objects, report[:constructed] = contracts.stage("actions", predicates, report[:dispatched]) { measure(checked, _1) }
+    report[:dispatched] = contracts.measured("actions") || report[:linked]
     report[:commands] = contracts.measured("effects") || report[:dispatched]
     report[:refined] = contracts.measured("scalars") || report[:commands]
     report[:declared] = contracts.measured("constants") || report[:refined]
     # The action probe at the end reads the signatures as they stood after
     # the scalar contract, as it read them after the scalar stage.
-    effects = contracts.signatures("effects") || predicates
+    effects = contracts.signatures("effects") || contracts.signatures("predicates")
     scalars = contracts.signatures("scalars") || effects
     # The object contract (contracts/shapes/objects) notes its rows, an
     # empty list where it typed no class; the stages up to `formatted` read them.
@@ -575,7 +568,7 @@ module Portable
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       effects: PortableProbes.effects(report, effects),
-      actions: PortableActions.probe(checked, scalars, report[:actions]),
+      actions: PortableActions.probe(checked, scalars, report.dig(:contracts, :actions, :controllers) || []),
       writes: PortableProbes.writes(report, effects),
       tests: PortableProbes.test_bodies(response_files, queries), readers: PortableProbes.readers(report, effects)
     }

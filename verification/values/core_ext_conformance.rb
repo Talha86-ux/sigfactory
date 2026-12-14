@@ -36,6 +36,10 @@ module CoreExtConformance
               end
       value.present? == !value.blank?
     end
+    # A plain object has no empty?, so it is never blank: Object's own
+    # blank? and present? run, as they do for an app's own classes.
+    plain = Object.new
+    raise "A plain object was blank" unless plain.blank? == false && plain.present? == true
     zoned = Time.utc(2025, 1, 1).in_time_zone("UTC")
     safe = "<b>".html_safe
     html_safe_argument = raises?(ArgumentError) { "<b>".html_safe(1) }

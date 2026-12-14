@@ -11,14 +11,13 @@ require "test_helper"
 class NoCollectionTest < Minitest::Test
   COLLECTION = ["rbs_collection.yaml", "rbs_collection.lock.yaml", ".gem_rbs_collection"].freeze
 
-  # The shop's own Steepfile checks the tests too. Without the collection
-  # nothing declares the test case class they stand on, so this one leaves
-  # them out until sigfactory asks the booted app for that class as well.
+  # The shop's own Steepfile, with the standard libraries its collection
+  # named. The tests stand on Minitest, whose signatures RBS ships.
   STEEPFILE = <<~RUBY
     target :app do
       signature "sig"
-      library "date", "json"
-      check "app"
+      library "date", "json", "minitest"
+      check "app", "test"
     end
   RUBY
 
@@ -73,12 +72,29 @@ class NoCollectionTest < Minitest::Test
     app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
   TEXT
 
-  # Wrong errors that are left, each on right code: a module the app
-  # prepends to the singleton of a class of Rails. This list may only get
-  # shorter.
-  WRONG = <<~TEXT
-    app/services/overrides/blank_errors_override.rb:7:4: [error] Type `(::Object & ::BlankErrors)` does not have method `new`
-    app/services/overrides/support_note_override.rb:7:27: [error] Type `(::Object & ::SupportNote)` does not have method `message`
+  # A test of the shop's with two mistakes. Nothing but the helper names
+  # the test case class, which the helper reopens, so the booted app is
+  # asked for it: the test answers what Rails and the helper give it, and
+  # its blocks run on the test.
+  TEST = <<~RUBY
+    require "test_helper"
+
+    class ProbeTest < ActiveSupport::TestCase
+      setup { @customer = regular("emi") }
+
+      test "a customer has orders" do
+        assert_equal 1, @customer.orders.count
+        assert_difference -> { Order.count }, 1 do
+          regulr
+        end
+        travel_too 1.day
+      end
+    end
+  RUBY
+
+  TEST_MISTAKES = <<~TEXT
+    test/models/probe_test.rb:9:6: [error] Type `::ProbeTest` does not have method `regulr`
+    test/models/probe_test.rb:11:4: [error] Type `::ProbeTest` does not have method `travel_too`
   TEXT
 
   # The copy starts with the facts and signatures the shop committed with
@@ -93,8 +109,9 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "Steepfile", STEEPFILE)
       Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\nend\n")
       Probe.write(dir, "app/probe.rb", PROBE)
+      Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISTAKES + KNOWN + WRONG).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = (MISTAKES + KNOWN + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
 
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
@@ -213,7 +230,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "config/application.rb", application)
       INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISSPELLED + KNOWN + WRONG).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = (MISSPELLED + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
@@ -257,7 +274,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "Steepfile", STEEPFILE)
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISSPELLED_HELPERS + KNOWN + WRONG).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = (MISSPELLED_HELPERS + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end

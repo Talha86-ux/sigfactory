@@ -378,6 +378,9 @@ module Sigfactory
     # several Active Storage controllers: the nearest superclass they share
     # that a signature declares. Reflect gives the self type of a module the
     # app loads, but never sees one the source alone defines.
+    # Where no signature declares the library classes, as with no RBS
+    # collection, they are among the classes outside the app's code, and
+    # the superclass they share may be one of those.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs read: Facts::Namespace
@@ -385,11 +388,29 @@ module Sigfactory
     def self.patched_base(facts, declared, read)
       return nil unless read.kind == "module" && facts.namespaces.none? { _1.mixes_in?(read.name) }
 
-      classes = facts.patches.select { (_1.includes + _1.prepends).include?(read.name) }
-      first, *rest = classes.map(&:superclasses)
+      outside = (facts.outside || []).map(&:namespace).reject { declared.declared?(_1.name) }.to_h { [_1.name, _1] }
+      chains = facts.patches.select { (_1.includes + _1.prepends).include?(read.name) }.map(&:superclasses)
+      chains += outside.each_value.select { _1.kind == "class" && _1.mixes_in?(read.name) }.map { superclasses(_1, outside) }
+      first, *rest = chains
       return nil if first.nil? || rest.empty?
 
-      first.find { |name| rest.all? { _1.include?(name) } && declared.declared?(name) && !%w[Object BasicObject].include?(name) }
+      first.find { |name| rest.all? { _1.include?(name) } && (declared.declared?(name) || outside.key?(name)) && !%w[Object BasicObject].include?(name) }
+    end
+
+    # The class and its superclasses, nearest first, as far as the classes
+    # outside the app's code say: the last name is the first one that a
+    # signature declares or nothing describes.
+    # @rbs namespace: Facts::Namespace
+    # @rbs outside: Hash[String, Facts::Namespace]
+    #: (Facts::Namespace, Hash[String, Facts::Namespace]) -> Array[String]
+    def self.superclasses(namespace, outside)
+      names = [namespace.name]
+      current = namespace #: Facts::Namespace?
+      while current && (parent = current.superclass) && !names.include?(parent)
+        names << parent
+        current = outside.fetch(parent, nil)
+      end
+      names
     end
 
     # The class or module a written name means, tried through the names
@@ -763,18 +784,27 @@ module Sigfactory
       # @rbs mixin: :includes | :extends
       #: (String, ?(:includes | :extends)) -> String?
       def patched_into(name, mixin = :includes)
-        return nil if @facts.namespaces.any? { _1.mixes_in?(name) }
+        # A library class that no signature declares is one of the classes
+        # outside the app's code, and not among the patches. Only a module
+        # of the app's own is looked for there: a library's module that its
+        # own class includes is the library's business. A module that
+        # includes it is no class to run on, such as the one Rails makes
+        # for a controller's helpers.
+        library = @outside.include?(name)
+        return nil if @facts.namespaces.any? { (library || !@outside.include?(_1.name)) && _1.mixes_in?(name) }
 
-        classes = @facts.patches.select { (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }
-        classes.size == 1 ? classes.first&.name : nil
+        patched = @facts.patches.select { (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }.map(&:name)
+        outside = @facts.namespaces.select { !library && _1.kind == "class" && @outside.include?(_1.name) && (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }.map(&:name)
+        classes = patched | outside
+        classes.size == 1 ? classes.first : nil
       end
 
       # Whether to say how Rails runs a test's blocks: when the libraries
-      # declare the test case class and the app's code reopens it or
-      # subclasses it.
+      # declare the test case class, or the booted app described it where
+      # no signature does, and the app's code reopens it or subclasses it.
       #: () -> bool
       def test_blocks?
-        @declared.declared?(TEST_CASE) && @facts.namespaces.any? { _1.name == TEST_CASE || _1.superclass == TEST_CASE }
+        (@declared.declared?(TEST_CASE) || outside?(TEST_CASE)) && @facts.namespaces.any? { _1.name == TEST_CASE || _1.superclass == TEST_CASE }
       end
 
       # @rbs name: String

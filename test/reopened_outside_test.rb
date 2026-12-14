@@ -5,7 +5,8 @@ require "test_helper"
 # Plain Steep on a class or module of a library that no signature declares
 # and a checked file reopens, as a file under lib/ does to add a method to
 # a form builder: it keeps the mixins and methods the booted app reported
-# and gains what the file writes.
+# and gains what the file writes. A module that the app mixes into such
+# classes runs on them.
 class ReopenedOutsideTest < Minitest::Test
   Facts = Sigfactory::Facts
 
@@ -13,8 +14,8 @@ class ReopenedOutsideTest < Minitest::Test
     Facts::Method.new(name: name, singleton: false, visibility: "public", parameters: parameters.map { Facts::Parameter.new(kind: "req", name: _1) })
   end
 
-  def namespace(name, kind, includes: [], methods: [])
-    Facts::Namespace.new(name: name, kind: kind, superclass: nil, includes: includes, extends: [], self_type: nil, constants: [], record: nil,
+  def namespace(name, kind, includes: [], extends: [], superclass: nil, methods: [])
+    Facts::Namespace.new(name: name, kind: kind, superclass: superclass, includes: includes, extends: extends, self_type: nil, constants: [], record: nil,
                          url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], defined_methods: methods)
   end
 
@@ -79,6 +80,49 @@ class ReopenedOutsideTest < Minitest::Test
     assert_includes builder, "  def area: (untyped name) ?{ (?) -> untyped } -> untyped\n"
     assert_includes builder, "  def field: (untyped name) ?{ (?) -> untyped } -> untyped\n"
     assert_includes written.fetch("kit/page.rbs"), "  include ::Kit::Helpers\n  include ::Notes\n"
+  end
+
+  # The errors of the library as Reflect reports them once the app has
+  # mixed a module into two of them, its registry, whose singleton the
+  # app prepended one to, and a module of its own that includes one.
+  def patched
+    outside = [
+      namespace("Kit", "module"),
+      namespace("Kit::Error", "class", superclass: "StandardError"),
+      namespace("Kit::Missing", "class", superclass: "Kit::Error", includes: ["Hint"]),
+      namespace("Kit::Invalid", "class", superclass: "Kit::Error", includes: ["Hint"]),
+      namespace("Kit::Registry", "class", extends: ["Fresh"], methods: [method_fact("size")]),
+      namespace("Kit::Shelf", "module", includes: ["Tips"])
+    ].map { Facts::Outside.new(library: "kit", namespace: _1) }
+    Shop.facts.with(outside: Shop.facts.outside + outside)
+  end
+
+  MIXED = <<~RUBY
+    module Hint
+      def hint = message + hnt
+    end
+
+    module Fresh
+      def fresh
+        new.size + nw
+      end
+    end
+
+    module Tips
+      def tip
+        tp
+      end
+    end
+  RUBY
+
+  # The self of a module mixed into several classes is the superclass they
+  # share, and the self of one that extends one class is that class. A
+  # module that includes one is no class for it to run on.
+  def test_a_module_mixed_into_classes_of_a_library_runs_on_them
+    assert_equal ["app/probe.rb:2:23: [error] Type `(::Object & ::Kit::Error & ::Hint)` does not have method `hnt`",
+                  "app/probe.rb:7:15: [error] Type `singleton(::Kit::Registry)` does not have method `nw`",
+                  "app/probe.rb:13:4: [error] Type `(::Object & ::Tips)` does not have method `tp`"],
+                 Probe.check(MIXED, facts: patched, outlined: true).map(&:to_s)
   end
 
   # A module that no library defines is the app's own, loaded from a file

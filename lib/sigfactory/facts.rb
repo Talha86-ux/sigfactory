@@ -203,6 +203,9 @@ module Sigfactory
     # defines, as written, with the names of the classes and modules
     # lexically around it, innermost first. sigfactory asked the booted app
     # what each means, and the outside ones it means are described.
+    # A class or module that the checked code defines and no signature
+    # declares is asked about too, from the top (`::Name`): the code may
+    # reopen one of a library.
     Reference = Data.define(
       :path, #: String
       :nesting #: Array[String]

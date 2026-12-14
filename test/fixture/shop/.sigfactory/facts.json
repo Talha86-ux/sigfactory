@@ -5077,6 +5077,158 @@
   ],
   "referenced": [
     {
+      "path": "::Address",
+      "nesting": []
+    },
+    {
+      "path": "::ApplicationCable",
+      "nesting": []
+    },
+    {
+      "path": "::ApplicationCable::Channel",
+      "nesting": []
+    },
+    {
+      "path": "::ApplicationCable::Connection",
+      "nesting": []
+    },
+    {
+      "path": "::ApplicationRecord",
+      "nesting": []
+    },
+    {
+      "path": "::BlankErrors",
+      "nesting": []
+    },
+    {
+      "path": "::Comment",
+      "nesting": []
+    },
+    {
+      "path": "::Coupon",
+      "nesting": []
+    },
+    {
+      "path": "::Current",
+      "nesting": []
+    },
+    {
+      "path": "::Customer",
+      "nesting": []
+    },
+    {
+      "path": "::Dimensions",
+      "nesting": []
+    },
+    {
+      "path": "::DistinctMessages",
+      "nesting": []
+    },
+    {
+      "path": "::ErrorSummary",
+      "nesting": []
+    },
+    {
+      "path": "::GiftCoupon",
+      "nesting": []
+    },
+    {
+      "path": "::Labelled",
+      "nesting": []
+    },
+    {
+      "path": "::LineItem",
+      "nesting": []
+    },
+    {
+      "path": "::ListSentence",
+      "nesting": []
+    },
+    {
+      "path": "::MoneyHelper",
+      "nesting": []
+    },
+    {
+      "path": "::Order::Printable",
+      "nesting": []
+    },
+    {
+      "path": "::OrderChannel",
+      "nesting": []
+    },
+    {
+      "path": "::OrderListing",
+      "nesting": []
+    },
+    {
+      "path": "::OrderMention",
+      "nesting": []
+    },
+    {
+      "path": "::OrderTest",
+      "nesting": []
+    },
+    {
+      "path": "::Parcel",
+      "nesting": []
+    },
+    {
+      "path": "::ParcelLabel",
+      "nesting": []
+    },
+    {
+      "path": "::Payments::CardCharge",
+      "nesting": []
+    },
+    {
+      "path": "::Payments::Declined",
+      "nesting": []
+    },
+    {
+      "path": "::ReceiptFooter",
+      "nesting": []
+    },
+    {
+      "path": "::ReceiptLink",
+      "nesting": []
+    },
+    {
+      "path": "::ReceiptMailer",
+      "nesting": []
+    },
+    {
+      "path": "::ReceiptPrinter",
+      "nesting": []
+    },
+    {
+      "path": "::ReceiptStamp",
+      "nesting": []
+    },
+    {
+      "path": "::ReceiptsHelper",
+      "nesting": []
+    },
+    {
+      "path": "::Restock",
+      "nesting": []
+    },
+    {
+      "path": "::RoundedPrice",
+      "nesting": []
+    },
+    {
+      "path": "::SupportNote",
+      "nesting": []
+    },
+    {
+      "path": "::Tracking",
+      "nesting": []
+    },
+    {
+      "path": "::Tracking::Route",
+      "nesting": []
+    },
+    {
       "path": "ENV",
       "nesting": []
     },

@@ -41,6 +41,26 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # The text does not say whether a class the checked code defines is a
+  # new one or one of a library that the code reopens, so the booted app
+  # is asked about each that no signature declares, from the top. The
+  # request is the same whether or not facts were read before.
+  def test_the_booted_app_is_asked_about_each_class_the_checked_code_defines
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      workspace = Sigfactory::Workspace.new(dir)
+      checked = Sigfactory::Project.open(dir).checked_files
+      read = -> { Sigfactory::Declarations.read(dir, Sigfactory::Project.open(dir).libraries("sig/sigfactory/x.rbs")) }
+      asked = ->(facts) { workspace.unknown_references(checked, read.call, facts).select { _1.path.start_with?("::") } }
+      assert_equal asked.call(nil), asked.call(Shop.facts)
+      assert_equal [[]], asked.call(nil).map(&:nesting).uniq
+      assert_equal %w[::Customer ::OrderTest ::SupportNote], asked.call(nil).map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
+
+      Probe.write(dir, "sig/order_test.rbs", "class OrderTest\nend\n")
+      assert_equal %w[::Customer ::SupportNote], asked.call(nil).map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
+    end
+  end
+
   # The shop's Steepfile checks its tests, which the autoloaders never
   # load, and its overrides, which they ignore, so sigfactory reads them from
   # source on every run, and a changed test makes its signature stale

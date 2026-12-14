@@ -103,7 +103,8 @@ module Sigfactory
     # declare; with it, the facts describe the ones the app's code leans on
     # that none of them declares. nil leaves those out.
     # referenced lists the constants the app's checked code names that
-    # nothing sigfactory read defines, which the app is asked about too.
+    # nothing sigfactory read defines, and the classes and modules it
+    # defines that no signature declares, which the app is asked about too.
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
@@ -187,13 +188,20 @@ module Sigfactory
     # The classes of Rails that a model's signature names are asked about
     # in the same way where no signature declares them, as in an app with
     # no RBS collection.
+    # So is every class and module the source defines that no signature
+    # declares: the text does not say whether `class ActiveSupport::TestCase`
+    # in a test helper opens a class of a library or makes a new one, and
+    # the booted app does. All of them are asked, and not only the ones the
+    # facts do not hold, so the request is the same on a first read and on
+    # a later one.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
     # @rbs facts: Facts?
     #: (Array[String], Declarations, Facts?) -> Array[Facts::Reference]
     def unknown_references(checked, declared, facts)
       sources = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
-      defined = Set.new(sources.flat_map { Outline.of(_1, hooks: HOOKS).map(&:name) })
+      outlined = sources.flat_map { Outline.of(_1, hooks: HOOKS).map(&:name) }.uniq
+      defined = Set.new(outlined)
       if facts
         defined.merge(facts.namespaces.map(&:name))
         defined.merge(facts.models.map(&:name))
@@ -206,7 +214,8 @@ module Sigfactory
       end
       none = [] #: Array[String]
       named = Signatures::LIBRARY_CLASSES.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
-      (written + named).uniq.sort_by { [_1.path, _1.nesting] }
+      opened = outlined.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      (written + named + opened).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
     # The calls whose block Rails runs once the framework it names loads,

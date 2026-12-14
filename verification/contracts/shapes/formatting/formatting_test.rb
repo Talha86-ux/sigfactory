@@ -79,7 +79,7 @@ class FormattingTest < Minitest::Test
   # stages give them.
   def report(source)
     helper = PortableSchema.parse(source).grep(Prism::ClassNode).first.body.body.grep(Prism::DefNode).find { _1.name == :describe }
-    { objects: [{ owner: "Parcel", path: PATH, helper: "describe" }],
+    { contracts: { objects: { rows: [{ owner: "Parcel", path: PATH, helper: "describe" }] } },
       numeric: { parsers: [{ owner: "Parcel", uses: PortableNumeric.map_sites(helper) }] } }
   end
 

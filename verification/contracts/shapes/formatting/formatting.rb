@@ -12,6 +12,7 @@
 
 require "prism"
 require_relative "../../contract"
+require_relative "../../../values/portable_constants"
 require_relative "../../../values/portable_numeric"
 
 module Contracts
@@ -29,7 +30,9 @@ module Contracts
     NUMERIC = %w[::Float ::Integer].freeze
 
     def self.write(page)
-      rows, added = formatters(page.files, page.report.fetch(:objects), page.report.fetch(:numeric))
+      # The object contract notes its rows, an empty list where it typed no class.
+      objects = page.report.dig(:contracts, :objects, :rows) || []
+      rows, added = formatters(page.files, objects, page.report.fetch(:numeric))
       page.note(formatters: rows)
       page.add(added)
     end

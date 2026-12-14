@@ -41,6 +41,19 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Lean model: none
 
+## After the stage `constants`
+
+### objects
+
+A plain class whose constructor sets its instance variables at once from a private helper's tuple: the constructor takes an array, and each reader gives its slot's type.
+
+- Folder: [shapes/objects](shapes/objects/), a rule about the shape of any application's code
+- Reads the signatures after: `constants`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ruby's parallel assignment and method dispatch work as CRuby's do
+- Takes for true: no code outside the class sets the instance variables that its readers read
+- Lean model: [Objects.lean](shapes/objects/Objects.lean)
+
 ## After the stage `numeric`
 
 ### formatting

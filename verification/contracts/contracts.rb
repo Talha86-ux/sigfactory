@@ -33,7 +33,6 @@ module Contracts
     effects
     scalars
     constants
-    objects
     numeric
     formatted
     routes

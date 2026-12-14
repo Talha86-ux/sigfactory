@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.ObjectTuple
+namespace Sigfactory.Objects
 
 inductive Tag where
   | string | integer | bool | nil | float | regexp | symbol
@@ -22,6 +22,19 @@ theorem checked_read (expected returned : List Tag) (i : Nat)
   rw [read_slot _ _ _ h]
   simp [List.getElem?_eq_getElem h]
 
+-- The checker of one reader on one exit of the helper. `exit` is what the
+-- read of the helper found that exit returns, `helper` the tuple that the
+-- written RBS declares the helper returns, and `declared` the type that
+-- the written RBS gives the reader of the slot at `index`.
+def checkReader (exit helper : List Tag) (index : Nat) (declared : Tag) : Bool :=
+  exit == helper && (stored helper.length exit)[index]? == some declared
+
+theorem checkReader_sound (exit helper : List Tag) (index : Nat) (declared : Tag)
+    (h : checkReader exit helper index declared = true) :
+    (stored helper.length exit)[index]? = some declared := by
+  simp [checkReader] at h
+  exact h.2
+
 theorem short_counterexample :
     stored 3 [.string, .string] = [.string, .string, .nil] := by decide
 
@@ -34,9 +47,9 @@ def label : Tag → String
   | .regexp => "Regexp"
   | .symbol => "Symbol"
 
-end Sigfactory.ObjectTuple
+end Sigfactory.Objects
 
-open Sigfactory.ObjectTuple
+open Sigfactory.Objects
 
 def main : IO Unit := do
   for (name, result) in [("short", [.string, .string]), ("normal", [.string, .string, .bool]),

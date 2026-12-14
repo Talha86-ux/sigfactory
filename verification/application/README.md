@@ -404,19 +404,8 @@ element classes and allows the values to vary.
 
 ### Readers initialized by parallel assignment
 
-The constructed stage recovers constructors and readers of ordinary
-Ruby classes with a single parallel assignment from a private helper.
-The helper must return tuples of matching length and element types
-along the recognized normal exits. The adapter records those exits
-and the literal constructor arguments that suggest an input type.
-It assumes normal Ruby dispatch and stable instance variables.
-Any helper body outside the recognized return patterns stays unresolved.
-
-[ObjectTuple.lean](../lean/ObjectTuple.lean) specifies the positional mapping
-and the nil padding of short tuples. The generated checks compare
-each reader in the RBS with the element at its slot on each recorded
-exit. The CRuby conformance covers short, matching, long and differently
-typed tuples. A separate Rails conformance shows that an association
+The constructed stage is a folder contract: [contracts/shapes/objects](../contracts/shapes/objects/README.md).
+A separate Rails conformance shows that an association
 projection can still include nil from an unsaved record even when the
 database column has a NOT NULL constraint.
 

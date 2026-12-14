@@ -16,7 +16,6 @@ require_relative "../web/portable_actions"
 require_relative "portable_effects"
 require_relative "../values/portable_scalars"
 require_relative "../values/portable_constants"
-require_relative "../values/portable_objects"
 require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
@@ -479,19 +478,17 @@ module Portable
     RBS::Parser.parse_signature(constants)
     File.write("#{output}/constants.rbs", constants)
     report[:declared] = constants == scalars ? report[:refined] : measure(checked, constants)
-    constants, report[:declared] = contracts.stage("constants", constants, report[:declared]) { measure(checked, _1) }
-    objects, report[:objects] = PortableObjects.render(files, constants)
-    RBS::Parser.parse_signature(objects)
-    File.write("#{output}/objects.rbs", objects)
-    report[:constructed] = objects == constants ? report[:declared] : measure(checked, objects)
-    objects, report[:constructed] = contracts.stage("objects", objects, report[:constructed]) { measure(checked, _1) }
-    narrowed, report[:tallies] = PortableTally.annotate(checked, report[:objects])
+    objects, report[:constructed] = contracts.stage("constants", constants, report[:declared]) { measure(checked, _1) }
+    # The object contract (contracts/shapes/objects) notes its rows, an
+    # empty list where it typed no class; the stages up to `formatted` read them.
+    rows = report.dig(:contracts, :objects, :rows) || []
+    narrowed, report[:tallies] = PortableTally.annotate(checked, rows)
     report[:tallied] = narrowed == checked ? report[:constructed] : measure(narrowed, objects)
-    numeric, report[:numeric] = PortableNumeric.render(files, report[:objects], objects)
+    numeric, report[:numeric] = PortableNumeric.render(files, rows, objects)
     RBS::Parser.parse_signature(numeric)
     File.write("#{output}/numeric.rbs", numeric)
     report[:parsed] = numeric == objects ? report[:tallied] : measure(narrowed, numeric)
-    summarized, report[:numeric][:collections] = PortableNumeric.annotate(narrowed, report[:objects], report[:numeric])
+    summarized, report[:numeric][:collections] = PortableNumeric.annotate(narrowed, rows, report[:numeric])
     report[:aggregated] = summarized == narrowed ? report[:parsed] : measure(summarized, numeric)
     formatted, report[:formatted] = contracts.stage("numeric", numeric, report[:aggregated]) { measure(summarized, _1) }
     # From here to the application's surface, each stage reads the
@@ -598,7 +595,6 @@ module Portable
       missing_delegation: PortableMissingDelegation.probe(queries, report.fetch(:missing_delegation)),
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-      objects: PortableObjects.probe(objects, report[:objects]),
       constants: PortableConstants.probe(constants, report[:constants]),
       scalars: PortableScalars.probe(scalars, report[:scalars]),
       effects: PortableProbes.effects(report, effects),

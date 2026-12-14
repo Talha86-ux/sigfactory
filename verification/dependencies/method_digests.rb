@@ -24,6 +24,10 @@ module MethodDigests
   # Set to a file to append each method a lookup reaches instead of
   # stopping; method_review.rb absorbs the file into the lock.
   RECORD = "SIGFACTORY_METHOD_RECORD"
+  # Set to a file to append each stop as one JSON line, in the form of a
+  # record line, so a run leaves its stops as a list a tool can read. The
+  # line on stderr is for a person.
+  STOPS = "SIGFACTORY_PREMISE_STOPS"
   SKIPPED = %i[COMMENT EMBDOC_BEGIN EMBDOC_LINE EMBDOC_END NEWLINE IGNORED_NEWLINE EOF __END__].freeze
 
   Method = Struct.new(:key, :digest, :first, :last, :range, keyword_init: true)
@@ -79,27 +83,39 @@ module MethodDigests
     @lock ||= File.exist?(LOCK) ? JSON.parse(File.read(LOCK)) : {}
   end
 
-  # True when every def that a found marker sits in has a reviewed body.
+  # The defs that found markers sit in, each with the texts of its markers.
   # markers and lines run in step: lines are the 1-based lines each marker
-  # was found on. A stop names the method on stderr with the command that
-  # shows its diff, so the stop is a work item.
-  def self.reviewed?(gem, path, source, markers, lines)
+  # was found on. A marker in a class body names no def and is left out.
+  def self.reached(source, markers, lines)
     by_method = {}
     markers.zip(lines).each do |marker, line|
       method = around(source, line) or next
       (by_method[method] ||= []).concat(Array(marker))
     end
-    record = ENV[RECORD]
-    by_method.all? do |method, texts|
+    by_method.transform_values(&:uniq)
+  end
+
+  def self.append(file, key, method, gem, markers)
+    File.open(file, "a") { _1.puts(JSON.generate({ key:, digest: method.digest, gem:, markers: })) }
+  end
+
+  # True when every def that a found marker sits in has a reviewed body. A
+  # stop names the method on stderr with the command that shows its diff,
+  # so the stop is a work item.
+  def self.reviewed?(gem, path, source, markers, lines)
+    record = ENV[RECORD].to_s
+    stops = ENV[STOPS].to_s
+    reached(source, markers, lines).map do |method, texts|
       name = key(gem, path, method)
-      if record && !record.empty?
-        File.open(record, "a") { _1.puts(JSON.generate({ key: name, digest: method.digest, gem:, markers: texts.uniq })) }
+      unless record.empty?
+        append(record, name, method, gem, texts)
         next true
       end
       next true if lock.dig(name, "reviewed")&.key?(method.digest)
+      append(stops, name, method, gem, texts) unless stops.empty?
       warn "premise stopped: #{name} has the unreviewed body #{method.digest[0, 12]} in #{gem}. " \
            "Read it with: ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache> [<cache with the reviewed gem>...]"
       false
-    end
+    end.all?
   end
 end

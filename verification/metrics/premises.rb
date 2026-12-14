@@ -25,7 +25,9 @@ module Premises
   HOLDER = /(?:MARKERS|SOURCES)\z/
   LOCAL = /(?:markers|patterns|requirements)\z/
 
-  Premise = Struct.new(:file, :line, :kind, :key, :values, keyword_init: true)
+  # computed marks a marker the contract builds with code: its text here is
+  # that code, not a line of the library.
+  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, keyword_init: true)
 
   def self.files(root = ROOT)
     Dir[File.join(root, "**", "*.rb")].sort.reject do |path|
@@ -91,8 +93,9 @@ module Premises
       found << Premise.new(file:, line: array.location.start_line, kind: "digest", key:, values: digests.map(&:unescaped))
     end
     markers.each do |element|
-      values = element.is_a?(Prism::ArrayNode) ? element.elements.map { text(_1) } : [text(element)]
-      found << Premise.new(file:, line: element.location.start_line, kind: "marker", key:, values:)
+      parts = element.is_a?(Prism::ArrayNode) ? element.elements : [element]
+      computed = true unless parts.all?(Prism::StringNode)
+      found << Premise.new(file:, line: element.location.start_line, kind: "marker", key:, values: parts.map { text(_1) }, computed:)
     end
   end
 
@@ -123,7 +126,7 @@ if $PROGRAM_NAME == __FILE__
     (ok ? $stdout : $stderr).puts(message)
     exit(ok ? 0 : 1)
   when "--json"
-    puts JSON.pretty_generate(Premises.list.map(&:to_h))
+    puts JSON.pretty_generate(Premises.list.map { _1.to_h.compact })
   else
     by_file = Premises.list.group_by(&:file)
     by_file.each do |file, premises|

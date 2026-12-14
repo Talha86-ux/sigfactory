@@ -127,6 +127,18 @@ class PremisesTest < Minitest::Test
       ["derived", ["the default kind"]]], Premises.of("contracts/stamp_kinds.rb", source).map { [_1.kind, _1.values] }
   end
 
+def test_a_conformance_on_the_target_still_observes_the_contract
+  source = <<~RUBY
+    module Contracts
+      class StampKinds < Contract
+        stands_on "parcel_post", "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#kind: KINDS.fetch(code)"]
+        observed_by "stamp_kinds_conformance", on: :target
+      end
+    end
+  RUBY
+  assert_equal [%w[stamp_kinds_conformance]], Premises.of("contracts/stamp_kinds.rb", source).map(&:observers)
+end
+
   def test_a_contract_names_what_its_methods_read_at_run_time
     contract = <<~RUBY
       module Contract

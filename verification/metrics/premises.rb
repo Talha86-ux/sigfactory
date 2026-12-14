@@ -137,7 +137,8 @@ module Premises
   # The conformance names in a contract's OBSERVED_BY or after its
   # `observed_by`, or nil when it has none.
   def self.observed_by(tree)
-    named = words(tree, :observed_by).flat_map { _1.arguments.arguments }
+    # `on: :target` says where a conformance runs, not which one.
+    named = words(tree, :observed_by).flat_map { _1.arguments.arguments }.grep_v(Prism::KeywordHashNode)
     return named.map(&:unescaped) if named.any? && named.all?(Prism::StringNode)
     node = tree.breadth_first_search { _1.is_a?(Prism::ConstantWriteNode) && _1.name == :OBSERVED_BY } or return
     value = node.value

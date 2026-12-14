@@ -18,7 +18,7 @@ module Metrics
   # Steps a Lean model has reached, weakest first. A certificate is a Lean
   # file that a Ruby script writes from an observed run and that imports the
   # model, so the model is checked against real inputs, not only proved.
-  STAGES = %w[modeled replayed certified].freeze
+  STAGES = %w[modeled conformed certified].freeze
   # Steps a Rails feature has reached on one target, weakest first.
   FEATURE_STAGES = %w[open shop target].freeze
 
@@ -46,11 +46,11 @@ module Metrics
   def self.stage_of(name, texts)
     certified = texts.any? { |path, text| path.end_with?(".rb") && text.match?(/\bimport #{name}\b/) }
     return "certified" if certified
-    replayed = texts.any? do |path, text|
+    conformed = texts.any? do |path, text|
       (path.end_with?(".rb") && text.match?(/\b#{name}\.o?lean\b/)) ||
         text.match?(%r{lean --run (?:lean/)?#{name}\.lean\s*\|})
     end
-    replayed ? "replayed" : "modeled"
+    checked ? "conformed" : "modeled"
   end
 
   def self.features(target_name, target_dir, lean_stages)
@@ -104,19 +104,19 @@ module Metrics
       typed: sum.("Typed calls"), untyped: sum.("Untyped calls"), all: sum.("All calls") }
   end
 
-  # What the replays of one portable check stood on (evidence_check.rb):
-  # the states summed over the replays, how many methods stood on a replay
+  # What the conformances of one portable check stood on (evidence_check.rb):
+  # the states summed over the conformances, how many methods stood on a conformance
   # alone, with a body that nobody read, and how many findings stopped it.
   def self.evidence(folder)
     summary = EvidenceCheck.of(folder)
-    { replays: summary["replays"], reused: summary["reused"], states: summary["states"], largest_closure: summary["largest_closure"],
+    { conformances: summary["conformances"], reused: summary["reused"], states: summary["states"], largest_closure: summary["largest_closure"],
       observed: summary["observed"].size, stops: summary["stops"].size }
   end
 
   # Grades of a contract on one lock, weakest first: its plan is unresolved
-  # or a body it reads stands on nothing; a body it reads stands on a replay
+  # or a body it reads stands on nothing; a body it reads stands on a conformance
   # alone; every body it reads is reviewed.
-  GRADES = %w[stopped replay reviewed].freeze
+  GRADES = %w[stopped conformance reviewed].freeze
   PORTABLE_CHECK = File.join(VERIFICATION, "application", "portable_check.sh")
   # A contract writes its plan in portable_check.sh as
   # `bundle exec ruby verification/<contract> ... > "$output/<plan>"`,
@@ -132,7 +132,7 @@ module Metrics
 
   # One row a contract whose markers reach a method on the lock: its grade,
   # the reason when it stopped, the methods its markers reach, how many of
-  # them a replay it names ran, and those replays (method_review.rb
+  # them a conformance it names ran, and those conformances (method_review.rb
   # observed, evidence_check.rb). folder is the evidence folder of a
   # portable check; the plans are beside it. The sums count each method
   # once, as `method_review.rb observed` does.
@@ -153,22 +153,22 @@ module Metrics
   # list, summary EvidenceCheck.of the evidence folder, and reasons the
   # unresolved reason of each contract's plan.
   def self.graded(observed, digests, lock, summary, reasons)
-    # A body stands on a replay alone for the contracts whose question the
-    # replay answered, not for every contract that reads it.
+    # A body stands on a conformance alone for the contracts whose question the
+    # conformance answered, not for every contract that reads it.
     alone = summary["observed"].to_h { [[_1["key"], _1["digest"]], _1["observers"].keys] }
     contracts = observed.map do |row|
       reviewed = row.methods.select { lock.dig(_1, "reviewed")&.key?(digests.fetch(_1)) }
       reason = reasons[row.contract]
       standing = row.methods.all? { reviewed.include?(_1) || alone.fetch([_1, digests.fetch(_1)], []).include?(row.contract) }
-      reason ||= "a body it reads was not read and stands on no replay" unless standing
-      grade = if reason then "stopped" elsif reviewed.size == row.methods.size then "reviewed" else "replay" end
-      { contract: row.contract, grade:, reason:, reached: row.methods.size, run_by_replay: row.ran.size, replays: row.replays || [] }
+      reason ||= "a body it reads was not read and stands on no conformance" unless standing
+      grade = if reason then "stopped" elsif reviewed.size == row.methods.size then "reviewed" else "conformance" end
+      { contract: row.contract, grade:, reason:, reached: row.methods.size, run_by_conformance: row.ran.size, conformances: row.conformances || [] }
     end
     contracts.sort_by! { [GRADES.index(_1[:grade]), _1[:contract]] }
-    named = observed.select(&:replays)
+    named = observed.select(&:conformances)
     ran = named.flat_map(&:ran).uniq - observed.flat_map { _1.methods - _1.ran }
     { contracts:, grades: GRADES.to_h { |grade| [grade, contracts.count { _1[:grade] == grade }] },
-      reached: observed.flat_map(&:methods).uniq.size, run_by_replay: ran.size }
+      reached: observed.flat_map(&:methods).uniq.size, run_by_conformance: ran.size }
   end
 
   # The last stage line that portable_check.sh prints, such as
@@ -208,7 +208,7 @@ module Metrics
       sigfactory: commit,
       target: target_dir && { name: target_name, commit: git_head(target_dir) },
       versions:,
-      # Whether check.sh built the models and ran their replays on this run.
+      # Whether check.sh built the models and ran their conformances on this run.
       lean: lean.except(:by_model).merge(build: lean_build),
       # How the contracts tie their Lean models to the locked code, by kind
       # (premises.rb): marker lines are the weakest and should fall.

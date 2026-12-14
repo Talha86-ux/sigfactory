@@ -3,7 +3,7 @@
 require_relative "portable_cookie_writers"
 
 module PortableCookies
-  OBSERVED_BY = %w[cookie_replay].freeze
+  OBSERVED_BY = %w[cookie_conformance].freeze
   MARKERS = {
     "actionpack" => {
       "lib/action_controller/base.rb" => ["include Cookies"],
@@ -62,12 +62,12 @@ module PortableCookies
 
   def self.render(lock, cache, text, output, report)
     return [text, { unresolved: "no verified controller ancestry" }] unless report[:parameters][:sources]
-    replay = File.join(output, "cookie_observations.json")
-    return [text, { unresolved: "no cookie replay" }] unless File.file?(replay)
-    observation = JSON.parse(File.read(replay))
+    conformance = File.join(output, "cookie_observations.json")
+    return [text, { unresolved: "no cookie conformance" }] unless File.file?(conformance)
+    observation = JSON.parse(File.read(conformance))
     return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different cookie replay sources" unless observation.slice("lock", "sources", "hex_sources") == expected
+    raise "Different cookie conformance sources" unless observation.slice("lock", "sources", "hex_sources") == expected
     rbs = <<~RBS
       module ::ActionDispatch
         class Request

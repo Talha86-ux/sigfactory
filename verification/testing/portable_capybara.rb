@@ -157,7 +157,7 @@ module PortableCapybara
 
   def self.members(names, exact)
     missing = exact.keys - names
-    raise "Capybara replay is missing #{missing}" unless missing.empty?
+    raise "Capybara conformance is missing #{missing}" unless missing.empty?
     declared = exact.keys
     index = names.include?("[]") ? "  def []: (*untyped) -> untyped\n" : ""
     declared += ["[]"] if names.include?("[]")
@@ -185,8 +185,8 @@ module PortableCapybara
   end
 
   def self.certificate(extension, dsl_methods)
-    raise "Capybara DSL replay has no visit" unless dsl_methods.include?("visit")
-    raise "Capybara DSL replay has visitt" if dsl_methods.include?("visitt")
+    raise "Capybara DSL conformance has no visit" unless dsl_methods.include?("visit")
+    raise "Capybara DSL conformance has visitt" if dsl_methods.include?("visitt")
     decls = RBS::Parser.parse_signature(extension).last
     test = decls.find { _1.is_a?(RBS::AST::Declarations::Class) && _1.name.to_s == "::ActionDispatch::IntegrationTest" }
     included = test.members.grep(RBS::AST::Members::Include).map { _1.name.to_s }
@@ -208,7 +208,7 @@ module PortableCapybara
   def self.render(signature, files, output, lock, cache)
     return [signature, { unresolved: "test helper does not include Capybara::DSL" }] unless included?(files["test/test_helper.rb"].to_s)
     path = File.join(output, "capybara_observations.json")
-    return [signature, { unresolved: "no Capybara replay" }] unless File.file?(path)
+    return [signature, { unresolved: "no Capybara conformance" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
     return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))

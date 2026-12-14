@@ -19,7 +19,7 @@ Do not paste your app's code, schema, or names.
 
 ## 2. Add a Lean contract for a Rails feature
 
-Each generated signature should rest on evidence: a Lean model of the Rails behavior, a Ruby replay that compares the model with CRuby, and a check on a public target application.
+Each generated signature should rest on evidence: a Lean model of the Rails behavior, a Ruby conformance that compares the model with CRuby, and a check on a public target application.
 [`verification/metrics/features/`](verification/metrics/features) lists the Rails features, one file each.
 A file with `lean: []` has no model yet, and a file with an empty `checked_on` is not checked on a target yet.
 [The daily metrics page](https://meganemura.github.io/sigfactory/) shows these cells for each target.
@@ -27,14 +27,14 @@ A file with `lean: []` has no model yet, and a file with an empty `checked_on` i
 To fill one cell:
 
 1. Take an issue with the `lean-contract` label, or open one with the "Lean contract for a Rails feature" form.
-2. Give your agent [the repository skill](.agents/skills/sigfactory-lean-verification/SKILL.md) and the feature file. The skill says how to set up Ruby, Lean, and the targets, and how to write a model, a replay, and a certificate.
-3. Open a pull request that changes the feature file, the model in `verification/lean/`, and the replay in the same commit.
+2. Give your agent [the repository skill](.agents/skills/sigfactory-lean-verification/SKILL.md) and the feature file. The skill says how to set up Ruby, Lean, and the targets, and how to write a model, a conformance, and a certificate.
+3. Open a pull request that changes the feature file, the model in `verification/lean/`, and the conformance in the same commit.
 
 You do not need to know Lean before you start. The checks decide:
 
-- `verification/check.sh` builds every model and runs the replays.
+- `verification/check.sh` builds every model and runs the conformances.
 - A model has no `sorry` and no `axiom`. The daily metrics count both, and they stay at 0.
-- The replay must agree with CRuby on the cases it lists, and refuse the bad inputs it lists.
+- The conformance must agree with CRuby on the cases it lists, and refuse the bad inputs it lists.
 
 Where the question is what RBS itself means, such as how a constant is looked up through mixins, [rbs-lean](https://github.com/meganemura/rbs-lean) holds the shared model.
 

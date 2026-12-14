@@ -25,10 +25,10 @@ module AssociationExtensionCertificates
     observed = queries.fetch("observation")
     expected = { "proxy" => "Shelf parcels", "filtered" => "Shelf parcels", "negated" => "Shelf parcels",
       "chained" => "Shelf parcels", "independent" => false, "array" => false }
-    raise "Changed extension replay" if named.any? && observed["extension"] != expected
+    raise "Changed extension conformance" if named.any? && observed["extension"] != expected
     expected_block = { "owner" => true, "proxy" => ["Money", 19], "filtered" => ["Money", 19],
       "empty" => ["Money", 0], "none" => 0, "independent" => false }
-    raise "Changed association block replay" if blocks.any? && observed["block_extension"] != expected_block
+    raise "Changed association block conformance" if blocks.any? && observed["block_extension"] != expected_block
     declarations = RBS::Parser.parse_signature(signature).last
     rows.each_with_index.flat_map do |row, index|
       owner, name, mod, collection, target = row.values_at("owner", "association", "module", "interface", "target")

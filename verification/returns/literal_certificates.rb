@@ -19,10 +19,10 @@ lean = ["import LiteralMethod", "open Sigfactory.LiteralMethod"]
 environment.fetch("emitted").each do |row|
   evidence = row.fetch("evidence")
   next if evidence["receiver"] || evidence["branches"] || evidence["tuple"] || evidence["record"] || evidence["indexed"] || evidence.key?("projection")
-  next unless evidence["formals"] || evidence["empty_body"] || evidence["flow"] || evidence["isolated_replay"] == "literals"
+  next unless evidence["formals"] || evidence["empty_body"] || evidence["flow"] || evidence["isolated_conformance"] == "literals"
   key = row.fetch("key")
   observed = witnesses.fetch(key)
-  raise "Missing literal replay" unless observed.fetch("cases").positive?
+  raise "Missing literal conformance" unless observed.fetch("cases").positive?
   method = methods.fetch(key.last(3)).overloads.fetch(0).method_type
   fn = method.type
   closed = method.type_params.empty? && method.block.nil? && fn.trailing_positionals.empty? &&

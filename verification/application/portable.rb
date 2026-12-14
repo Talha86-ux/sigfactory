@@ -78,17 +78,17 @@ module Portable
   ].freeze
 
   # The standard libraries a process with the app's gems has once the
-  # frameworks are loaded, by the require names the surface replay saw.
+  # frameworks are loaded, by the require names the surface conformance saw.
   # The app's files name their constants, such as URI, with no require of
   # their own, so the signatures the rbs gem ships for them are read too.
   # A folder of the rbs gem is named after the require, with a dash where
   # the require has a slash (net-http).
   def self.loaded_libraries(output)
     path = File.join(output, "library_surface_observations.json")
-    return [[], { unresolved: "no Rails surface replay" }] unless File.file?(path)
+    return [[], { unresolved: "no Rails surface conformance" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
     return [[], { unresolved: observation["unresolved"] }] if observation["unresolved"]
-    features = observation["features"] or return [[], { unresolved: "the surface replay lists no loaded files" }]
+    features = observation["features"] or return [[], { unresolved: "the surface conformance lists no loaded files" }]
     libraries = shipped_libraries.select { features.include?(_1) || features.include?(_1.tr("-", "/")) }
     [libraries, { libraries: libraries, assumptions: LOADED_LIBRARY_ASSUMPTIONS }]
   end
@@ -241,9 +241,9 @@ module Portable
   def self.booted_models(output, files)
     path = "#{output}/writer_observations.json"
     return {} unless File.file?(path)
-    replay = JSON.parse(File.binread(path))
-    return {} if replay["unresolved"]
-    replay.fetch("models").filter_map do |name, row|
+    conformance = JSON.parse(File.binread(path))
+    return {} if conformance["unresolved"]
+    conformance.fetch("models").filter_map do |name, row|
       source = files[row.fetch("path")]
       [name, row] if source && Digest::SHA256.hexdigest(source) == row.fetch("digest")
     end.to_h

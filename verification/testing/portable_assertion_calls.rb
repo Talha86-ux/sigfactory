@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Extend the assertion declarations only when the locked methods replay.
+# Extend the assertion declarations only when the locked methods conformance.
 require_relative "../web/portable_parameters"
 
 module PortableAssertionCalls
@@ -24,13 +24,13 @@ module PortableAssertionCalls
   end
 
   def self.render(signature, path, lock, cache)
-    return [signature, { unresolved: "no assertion replay" }] unless File.file?(path)
-    replay = JSON.parse(File.binread(path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+    return [signature, { unresolved: "no assertion conformance" }] unless File.file?(path)
+    conformance = JSON.parse(File.binread(path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different assertion sources" unless replay.slice("lock", "sources") == expected
-    raise "Different assertion replay outcomes" unless replay.fetch("passed") == RESULTS &&
-      replay.fetch("failed") == RESULTS.keys.to_h { [_1, "raised"] }
+    raise "Different assertion sources" unless conformance.slice("lock", "sources") == expected
+    raise "Different assertion conformance outcomes" unless conformance.fetch("passed") == RESULTS &&
+      conformance.fetch("failed") == RESULTS.keys.to_h { [_1, "raised"] }
     extension = <<~RBS
       module ::Minitest::Assertions
         interface _AssertionIncludes[A]
@@ -46,7 +46,7 @@ module PortableAssertionCalls
       end
     RBS
     probes = probe(signature + extension)
-    [signature + extension, { observations: replay, probes:, certificate: certificate(extension, replay) }]
+    [signature + extension, { observations: conformance, probes:, certificate: certificate(extension, conformance) }]
   end
 
   def self.probe(signature)
@@ -77,14 +77,14 @@ module PortableAssertionCalls
     { accepted: 4, rejected: expected.size }
   end
 
-  def self.certificate(extension, replay)
+  def self.certificate(extension, conformance)
     signatures = RBS::Parser.parse_signature(extension).last.flat_map do |declaration|
       declaration.members.grep(RBS::AST::Members::MethodDefinition)
     end.to_h do |member|
       [member.name.to_s, { "::MatchData" => "matchData", "true" => "passed" }.fetch(member.overloads.first.method_type.type.return_type.to_s)]
     end
     rows = RESULTS.keys.map do |name|
-      "(.#{replay.fetch('passed').fetch(name)}, .#{replay.fetch('failed').fetch(name)}, .#{signatures.fetch(name)})"
+      "(.#{conformance.fetch('passed').fetch(name)}, .#{conformance.fetch('failed').fetch(name)}, .#{signatures.fetch(name)})"
     end.join(", ")
     <<~LEAN
       import AssertionPath

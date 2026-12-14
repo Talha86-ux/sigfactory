@@ -9,7 +9,7 @@
 #   reviewed  each body digest that may stand, with the gem it was read in
 #   notes     for a digest accepted from a diff, why the claim holds for
 #             that body. A digest with no note came from a run whose
-#             replays passed.
+#             conformances passed.
 #   refused   each body that was read and found not to keep the claim, or
 #             to be the wrong method for the marker, with the reason. The
 #             contracts stop on it, on purpose, until a contract changes.
@@ -33,14 +33,14 @@
 #       write or correct the claim of a method on the list
 #   reached LOCKFILE CACHE
 #       print each method of the lock's gems that a marker premise sits in,
-#       with the digest of its body in the archive, one a line. A replay
+#       with the digest of its body in the archive, one a line. A conformance
 #       takes the file as SIGFACTORY_REACHED (see run_evidence.rb), so the
 #       check at its end is about the methods this lock reaches
 #   check
 #       fail when an entry of the list is not sound as a record
 #   absorb RECORD...
 #       add the methods that runs with SIGFACTORY_METHOD_RECORD reached and
-#       that are not on the list; only for locks whose replays pass
+#       that are not on the list; only for locks whose conformances pass
 #   baseline LOCKFILE CACHE
 #       the same from the contracts' sources, with no run
 #   unclaimed LOCKFILE CACHE [CONTRACT...]
@@ -56,9 +56,9 @@
 #       the contract's RUN_TIME_VALUES (see metrics/premises.rb)
 #   observed LOCKFILE CACHE EVIDENCE
 #       for each contract, the methods its markers sit in on the lock and
-#       how many of them a replay it names ran, from the run evidence of a
+#       how many of them a conformance it names ran, from the run evidence of a
 #       pipeline on that lock (see run_evidence.rb). A method that such a
-#       replay ran needs no reader when its body changes; the others do.
+#       conformance ran needs no reader when its body changes; the others do.
 #
 # The list grows with changed bodies, not with releases: a release that
 # leaves a method alone adds nothing.
@@ -105,7 +105,7 @@ module MethodReview
   end
 
   # Adds each reached method of a lock that is not on the list, for a lock
-  # whose replays pass, and the new marker texts of a method whose body is
+  # whose conformances pass, and the new marker texts of a method whose body is
   # reviewed. Bodies that differ from a reviewed one stay for diff.
   def self.baseline(lockfile, cache)
     lock = read
@@ -188,10 +188,10 @@ module MethodReview
     [rows, lost]
   end
 
-  Observed = Struct.new(:contract, :replays, :methods, :ran, keyword_init: true)
+  Observed = Struct.new(:contract, :conformances, :methods, :ran, keyword_init: true)
 
   # For each contract whose markers sit in a method of the lock's gems: the
-  # replays it names, those methods, and the ones a named replay ran with
+  # conformances it names, those methods, and the ones a named conformance ran with
   # the archive's body, from the run evidence in folder.
   # rows is reached(lockfile, cache).first when the caller has it already.
   def self.observed(lockfile, cache, folder, rows: nil)
@@ -202,9 +202,9 @@ module MethodReview
       row.contracts.map { _1.split(":").first }.uniq.each { by_contract[_1] << row }
     end
     by_contract.sort.map do |contract, rows|
-      replays = names[contract]
-      ran = rows.select { |row| replays&.any? { closures.dig(_1, row.key) == row.digest } }
-      Observed.new(contract:, replays:, methods: rows.map(&:key).sort, ran: ran.map(&:key).sort)
+      conformances = names[contract]
+      ran = rows.select { |row| conformances&.any? { closures.dig(_1, row.key) == row.digest } }
+      Observed.new(contract:, conformances:, methods: rows.map(&:key).sort, ran: ran.map(&:key).sort)
     end
   end
 
@@ -448,13 +448,13 @@ if $PROGRAM_NAME == __FILE__
     abort "usage: method_review.rb observed LOCKFILE CACHE EVIDENCE" unless rest.size == 3
     contracts = MethodReview.observed(*rest)
     contracts.each do |row|
-      puts(row.replays ? "#{row.contract}: #{row.ran.size} of #{row.methods.size} methods run by #{row.replays.join(', ')}" : "#{row.contract}: #{row.methods.size} methods, and the contract names no replay")
+      puts(row.conformances ? "#{row.contract}: #{row.ran.size} of #{row.methods.size} methods run by #{row.conformances.join(', ')}" : "#{row.contract}: #{row.methods.size} methods, and the contract names no conformance")
       (row.methods - row.ran).each { puts "   needs a reader when it changes: #{_1.split(' ', 3).last}" }
     end
-    named = contracts.select(&:replays)
+    named = contracts.select(&:conformances)
     methods = contracts.flat_map(&:methods).uniq
     ran = named.flat_map(&:ran).uniq - contracts.flat_map { _1.methods - _1.ran }
-    puts "#{ran.size} of #{methods.size} methods need no reader when their body changes; #{contracts.size - named.size} of #{contracts.size} contracts name no replay"
+    puts "#{ran.size} of #{methods.size} methods need no reader when their body changes; #{contracts.size - named.size} of #{contracts.size} contracts name no conformance"
   when "unclaimed"
     abort "usage: method_review.rb unclaimed LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
     rows = MethodReview.unclaimed(rest[0], rest[1], rest.drop(2))

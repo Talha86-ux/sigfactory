@@ -5,9 +5,9 @@ require "fileutils"
 require "tmpdir"
 require "rubygems/installer"
 
-# Gives a replay a folder where some gem archives are installed, for a child
+# Gives a conformance a folder where some gem archives are installed, for a child
 # Ruby to run on (GEM_PATH). Installing the archives of a lock takes seconds
-# (13.5 s for the Active Support closure of the assertion replay), so a
+# (13.5 s for the Active Support closure of the assertion conformance), so a
 # folder can be kept for the next run: SIGFACTORY_INSTALL_CACHE names the
 # root where kept folders live. With no root, the folder is temporary and
 # goes when the block ends, as before.
@@ -59,7 +59,7 @@ module InstalledArchives
   end
 
   def self.install(archives, folder)
-    # The replays print their result as JSON on standard output, so the
+    # The conformances print their result as JSON on standard output, so the
     # installer's progress lines go to standard error.
     Gem::DefaultUserInteraction.use_ui(Gem::StreamUI.new($stdin, $stderr, $stderr, false)) do
       archives.each do |file|

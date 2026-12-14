@@ -27,7 +27,7 @@ end
 
 if $PROGRAM_NAME == __FILE__
   root = ARGV.fetch(0)
-  rows = JSON.parse(File.read("#{root}/query_replay.json")).fetch("rows")
+  rows = JSON.parse(File.read("#{root}/query_conformance.json")).fetch("rows")
   scopes = File.read("#{root}/test_scopes.rbs")
   marker = "::OrderListing & ::Customer::_OrderCreation"
   raise unless scopes.scan(marker).one?

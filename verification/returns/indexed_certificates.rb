@@ -35,20 +35,20 @@ module IndexedCertificates
     ".tuple [#{row.fetch('tuple').map { atom(_1) }.join(', ')}]"
   end
 
-  def self.render(entries, replay, text)
+  def self.render(entries, conformance, text)
     methods = RBS::Parser.parse_signature(text).last.flat_map do |decl|
       decl.members.grep(RBS::AST::Members::MethodDefinition).map do |method|
         [[decl.name.to_s.delete_prefix("::"), method.kind == :singleton, method.name.to_s], method]
       end
     end.to_h
-    witnesses = replay.to_h { [_1.fetch("key"), _1] }
+    witnesses = conformance.to_h { [_1.fetch("key"), _1] }
     lines = ["import IndexedReturn", "open Sigfactory.IndexedReturn"]
     entries.each do |entry|
       next unless entry.fetch("evidence")["indexed"]
       key = entry.fetch("key")
       observed = witnesses.fetch(key)
       member = methods.fetch(key.last(3))
-      raise "Missing array replay" unless observed.fetch("cases").positive? && member.overloads.one?
+      raise "Missing array conformance" unless observed.fetch("cases").positive? && member.overloads.one?
       arity, slot, width = extract(member.overloads.first.method_type)
       formals = observed.fetch("formals")
       raise "Different arity" unless arity == formals.size
@@ -75,8 +75,8 @@ if $PROGRAM_NAME == __FILE__
   output = ARGV.fetch(0)
   sig = File.join(output, "sig")
   entries = JSON.parse(File.read(File.join(sig, "evidence.json"))).fetch("emitted")
-  replay = JSON.parse(File.read(File.join(output, "runtime.json"))).fetch("indices")
+  conformance = JSON.parse(File.read(File.join(output, "runtime.json"))).fetch("indices")
   text = File.read(File.join(sig, "readers.rbs"))
-  proof = IndexedCertificates.render(entries, replay, text)
+  proof = IndexedCertificates.render(entries, conformance, text)
   File.write(File.join(output, "IndexedChecks.lean"), proof)
 end

@@ -4,7 +4,7 @@ require "digest"
 require "json"
 require_relative "dependency_prism_nodes"
 
-# Replay the locked parser's C entry points and the Ruby methods on its result.
+# Check the locked parser's C entry points and the Ruby methods on its result.
 module DependencyNativePrism
   SOURCES = {
     "ext/prism/extension.c" => "af733e9b7d389c84faaf8759ef29a3ca7b599bc3f6b271a6f04455c094e6dc2f",
@@ -50,12 +50,12 @@ module DependencyNativePrism
         Digest::SHA256.file(ruby_path).hexdigest == SOURCES.fetch("lib/prism/parse_result.rb")
       return { unresolved: "Prism parser dispatch differs from archive" }
     end
-    result = { binary: path, sha256: digest, flags: replay }
+    result = { binary: path, sha256: digest, flags: conformance }
     result[:nodes] = DependencyPrismNodes.observe(root, plan.fetch("nodes")) if plan["nodes"]
     result
   end
 
-  def self.replay
+  def self.conformance
     source = "amount = 1"
     invalid = "def"
     result = Prism.parse(source, filepath: "sample.rb", line: 7)

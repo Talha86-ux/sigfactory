@@ -10,13 +10,13 @@ require_relative "portable_skeletons"
 # The contracts declare Rails classes, and model relations as interfaces,
 # with only the methods they type. Those declarations are closed, so every
 # other method the class answers would be refused. This adds each method the
-# replay saw on the locked Rails, untyped, to each of those declarations that
+# conformance saw on the locked Rails, untyped, to each of those declarations that
 # does not declare it. It adds no class the signature does not declare.
 module PortableLibrarySurface
   INTERFACES = { "_Query" => "query", "_Rows" => "rows" }.freeze
 
   # new passes its arguments to initialize; where the class has its own,
-  # the replay says so and the signature takes any arguments.
+  # the conformance says so and the signature takes any arguments.
   INITIALIZE = "  def initialize: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> void\n"
 
 # A contract may write a class inside a module (module ::ActionDispatch,
@@ -89,7 +89,7 @@ end
 
   def self.render(signature, output)
     path = File.join(output, "library_surface_observations.json")
-    return [signature, { unresolved: "no Rails surface replay" }] unless File.file?(path)
+    return [signature, { unresolved: "no Rails surface conformance" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
     return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     top = RBS::Parser.parse_signature(signature).last
@@ -140,7 +140,7 @@ end
 # can be declared.
 def self.declare(signature, output)
   path = File.join(output, "library_surface_observations.json")
-  return [signature, { unresolved: "no Rails surface replay" }] unless File.file?(path)
+  return [signature, { unresolved: "no Rails surface conformance" }] unless File.file?(path)
   observation = JSON.parse(File.read(path))
   return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
   counts = {}
@@ -150,7 +150,7 @@ end
 
 def self.referenced(decls, observed, counts)
     # A superclass with type parameters, such as KeyError, would need its
-    # arguments, which the replay does not know.
+    # arguments, which the conformance does not know.
     generic = decls.select { _1.respond_to?(:type_params) && _1.type_params.any? }.map { _1.name.to_s.delete_prefix("::") } + core_generics
     kinds = decls.select { _1.respond_to?(:members) }.to_h { [_1.name.to_s.delete_prefix("::"), _1.class.name.split("::").last.downcase] }
     added = +""

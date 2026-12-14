@@ -74,11 +74,11 @@ module Delegates
     verify(sites, inventory.fetch("gems"), cache)
     delegates, callbacks = rows.partition { _1.fetch("kind") == "delegate" }
     results = delegates.map { |row| { key: row.fetch("key"), via: row.fetch("via"), **analyze(row) } }
-    replays = trace.fetch("replays")
-    raise unless replays.size == 9 && replays.uniq.size == 9
-    replays.each do |replay|
-      result = results.find { _1[:via] == replay["via"] && _1[:key].last == replay["name"] }
-      raise unless result.fetch(:first_rejected) == (replay["name"] == "reorder" ? nil : replay.fetch("count"))
+    conformances = trace.fetch("conformances")
+    raise unless conformances.size == 9 && conformances.uniq.size == 9
+    conformances.each do |conformance|
+      result = results.find { _1[:via] == conformance["via"] && _1[:key].last == conformance["name"] }
+      raise unless result.fetch(:first_rejected) == (conformance["name"] == "reorder" ? nil : conformance.fetch("count"))
     end
     summary = { pending: trace.fetch("pending"), delegates: results.size, callbacks: callbacks.size,
                 aliases: callbacks.count { _1.fetch("aliased") }, shapes: results.count { _1[:shape] },

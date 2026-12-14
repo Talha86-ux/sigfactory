@@ -42,12 +42,12 @@ module PortableCableAssertions
   end
 
   def self.render(signature, path, lock, cache)
-    return [signature, { unresolved: "no cable assertion replay" }] unless File.file?(path)
-    replay = JSON.parse(File.binread(path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+    return [signature, { unresolved: "no cable assertion conformance" }] unless File.file?(path)
+    conformance = JSON.parse(File.binread(path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different cable assertion sources" unless replay.slice("lock", "sources", "turbo") == expected
-    unless replay.fetch("cases") == CASES && replay.fetch("turbo_mixin") == !!expected.fetch("turbo")
+    raise "Different cable assertion sources" unless conformance.slice("lock", "sources", "turbo") == expected
+    unless conformance.fetch("cases") == CASES && conformance.fetch("turbo_mixin") == !!expected.fetch("turbo")
       raise "Different cable assertion observations"
     end
     extension = +<<~RBS
@@ -62,14 +62,14 @@ module PortableCableAssertions
         include ::ActionCable::TestHelper
       end
     RBS
-    if replay.fetch("turbo_mixin")
+    if conformance.fetch("turbo_mixin")
       extension << <<~RBS
         class ::ActiveSupport::TestCase
           include ::ActionCable::TestHelper
         end
       RBS
     end
-    [signature + extension, { observations: replay, probes: probe(signature + extension, replay.fetch("turbo_mixin")),
+    [signature + extension, { observations: conformance, probes: probe(signature + extension, conformance.fetch("turbo_mixin")),
       certificate: certificate(extension) }]
   end
 

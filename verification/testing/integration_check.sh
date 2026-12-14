@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Replay the integration contracts with an archived dependency closure.
+# Check the integration contracts with an archived dependency closure.
 set -euo pipefail
 lock=$(realpath "${1:?lockfile}")
 cache=$(realpath "${2:?locked archive cache}")
@@ -19,5 +19,5 @@ bundle exec ruby -e '
 ' "$lock" "$cache" "$inventory" > "$state/evidence.json"
 printf '%s\n' '{"actionpack":[],"rack-test":[],"minitest":[]}' > "$state/plan.json"
 ruby verification/dependencies/archive_dependency.rb "$inventory" "$cache" "$state" --plan "$state/plan.json"
-ruby verification/testing/integration_replay.rb "$state/activation.tsv" "$state/evidence.json" > "$state/observations.json"
+ruby verification/testing/integration_conformance.rb "$state/activation.tsv" "$state/evidence.json" > "$state/observations.json"
 (set -o noclobber; cat "$state/observations.json" > "$report")

@@ -11,7 +11,7 @@ raise unless ActiveRecord::Base.connection_db_config.database == ":memory:"
 ActiveRecord::Schema.verbose = false
 load Rails.root.join("db/schema.rb")
 Rails.application.eager_load!
-queries = JSON.parse(File.read("#{root}/query_replay.json"))
+queries = JSON.parse(File.read("#{root}/query_conformance.json"))
 raise unless queries.fetch("schema_sha256") == Digest::SHA256.file(Rails.root.join("db/schema.rb")).hexdigest
 customer = Customer.create!(name: "Scope")
 Order.create!(customer:, total: Money.new(10))
@@ -58,7 +58,7 @@ rows = paths.flat_map do |state, path|
     { state:, path:, op:, before:, after: }
   end
 end
-# Replay the reverse ordering as a separate check of the join assumption.
+# Check the reverse ordering as a separate check of the join assumption.
 raise unless observe(base.joins(:customer).select(:status), extension.owner) ==
              observe(base.select(:status).joins(:customer), extension.owner)
 sites = %i[select reselect joins].to_h do |name|

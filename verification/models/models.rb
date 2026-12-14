@@ -150,4 +150,4 @@ report = { files: paths.to_h { [_1, Digest::SHA256.file(Rails.root.join(_1)).hex
                          "Only the exercised query shapes, no grouping or custom projections"],
            counterexamples: { unmapped: ["unknown", nil], duplicate: ["b", "a"], loaded_proxy: ["sample", nil] } }
 File.write(File.join(output, "models.json"), JSON.pretty_generate(report))
-puts "Replayed #{entries.size} model contracts and three counterexamples."
+puts "Checked #{entries.size} model contracts and three counterexamples."

@@ -15,7 +15,7 @@
 # them is not the archive that was installed.
 #
 # It reads text only and requires nothing when it loads, so run_evidence.rb
-# can load it before the replay starts without choosing a gem version.
+# can load it before the conformance starts without choosing a gem version.
 
 module LoadedGems
   # The lock that BUNDLE_LOCKFILE names, else the lock of the Gemfile that

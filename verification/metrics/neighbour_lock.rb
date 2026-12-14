@@ -14,7 +14,7 @@
 #
 # Only the family's gems are updated, conservatively, so another gem moves
 # only when Bundler must move it. The copy runs on the Ruby that runs this
-# script, as the replays do, so .ruby-version is set to it.
+# script, as the conformances do, so .ruby-version is set to it.
 require "bundler"
 require "fileutils"
 require "json"

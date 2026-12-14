@@ -21,7 +21,7 @@ module PortableStandardLibraries
   def self.root = File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "stdlib")
 
   # Every class and module the rbs gem declares for a standard library,
-  # with the library, for the surface replay: it has no rbs of its own.
+  # with the library, for the surface conformance: it has no rbs of its own.
   # A library's signature also reopens classes of Ruby's core, as json does
   # for Array. Those are left out: what a gem adds to a core class is the
   # work of the contracts on core extensions, and is not decided here.
@@ -58,10 +58,10 @@ module PortableStandardLibraries
   # a method a contract declared is not declared again.
   def self.render(signature, output, libraries)
     path = File.join(output, "library_surface_observations.json")
-    return [signature, { unresolved: "no Rails surface replay" }] unless File.file?(path)
+    return [signature, { unresolved: "no Rails surface conformance" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
     return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
-    observed = observation["standard_libraries"] or return [signature, { unresolved: "the surface replay lists no class of a standard library" }]
+    observed = observation["standard_libraries"] or return [signature, { unresolved: "the surface conformance lists no class of a standard library" }]
     loader = RBS::EnvironmentLoader.new
     libraries.each { loader.add(library: _1) }
     added, report = surface(loader, signature, observed.select { |_, seen| libraries.include?(seen.fetch("library")) },
@@ -71,7 +71,7 @@ module PortableStandardLibraries
     [text, report]
   end
 
-  # observed is what the replay listed of each loaded class or module;
+  # observed is what the conformance listed of each loaded class or module;
   # shipped is the folder whose signatures are the libraries' own.
   def self.surface(loader, signature, observed, shipped)
     environment = RBS::Environment.from_loader(loader)

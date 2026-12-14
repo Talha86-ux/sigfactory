@@ -67,12 +67,12 @@ class was guessed from its name or from a few concrete executions.
 | Positive Steep cases | 572 |
 | Negative Steep cases | 1,110 |
 
-[Replay](projection_replay.rb) reads the installed source again at the
+[The conformance](projection_conformance.rb) reads the installed source again at the
 live method location and checks the formal parameter names. It binds
 the direct implementation to the class, an allocated instance, or an
 object for a module method. Each of nil, false, an integer, a string
 and an object must come back with the same identity. The runtime report
-keeps successful replays even when an override or private constant blocks
+keeps successful conformances even when an override or private constant blocks
 the signature. For example, a direct call to FunctionalVisitor#terminal
 returns its second argument, but a descendant has an unresolved override.
 
@@ -81,7 +81,7 @@ arity, valid indices and preservation of every possible membership predicate.
 If two positions differ, distinct argument indices witness the error.
 [The certificate writer](projection_certificates.rb) parses the emitted
 RBS again, extracts its arity and type variable position and pairs them
-with the independent replay data. Each theorem in Certificates.lean
+with the independent conformance data. Each theorem in Certificates.lean
 uses the zero-based index of its method in the emitted list of
 sig/evidence.json. The kernel checks the resulting selection model.
 Ruby and RBS parsing, installed source attribution and the translation
@@ -118,7 +118,7 @@ constraints on Money and TypedId are intentional API choices. These generic
 declarations would conflict with the existing class arities and must stay
 separate from the app signatures.
 
-[Replay](constructor_replay.rb) checks live owners and source locations,
+[The conformance](constructor_conformance.rb) checks live owners and source locations,
 the absence of an ordinary writer, and the observed subclass readers.
 All 15 explicit values preserved identity. A reflective write and a singleton
 override each broke the claim on every class. The scanner cannot exclude
@@ -200,7 +200,7 @@ or override, and `delegates.json` for the positional decisions.
 | Other origins still to investigate | 2,034 |
 
 The 160 include 26 aliases. Installing a callback can redirect the
-runner to the bang method, even on a descendant. The replay first
+runner to the bang method, even on a descendant. The conformance first
 observes a block result and nil without a block. After installing a
 before callback that throws `:abort`, the same receiver returns false
 without yielding. A trace describes the callback state at observation time.
@@ -213,7 +213,7 @@ these 240 pairs, the wrapper alone accepts more argument counts.
 [Certificates](delegate_certificates.rb) check the smallest rejected
 count for each such pair and compatibility for the rest.
 
-Seven replayed calls fail with the predicted arity error, including
+Seven checked calls fail with the predicted arity error, including
 limit with zero arguments and first with two. Two more calls to reorder
 with no arguments fail inside the body despite passing both binders.
 The model assumes unchanged forwarding and stable dispatch on the
@@ -226,16 +226,16 @@ body preconditions. No new RBS is emitted from this evidence alone.
 method name against the archived QueryMethods file. It looks for a named
 rest parameter, a leading argument check, a final call on spawn and a
 unique bang definition ending in self. The check happens before blank
-elements are removed. The [shop replay](../queries/query_replay.rb) exercises
+elements are removed. The [shop conformance](../queries/query_conformance.rb) exercises
 32 paths on Order and Customer#orders, including the left_joins alias.
 All reject zero arguments. Order.reorder(nil) succeeds.
 
 For five column methods and six association methods on each receiver,
-the replay supplies each candidate symbol separately and loads the SQL
+the conformance supplies each candidate symbol separately and loads the SQL
 result. It checks the guard and bang calls and the identity of the
 returned relation. An absent association passed to joins can survive
 construction and fail on load. The other ten paths retain a reason for
-missing argument evidence. See `query_bodies.json` and `query_replay.json`.
+missing argument evidence. See `query_bodies.json` and `query_conformance.json`.
 
 [QueryContracts](../queries/query_contracts.rb) emits 22 partial declarations in
 `queries.rbs`. The shop adapter adds the proxy interface in
@@ -250,7 +250,7 @@ does not certify the selected attributes or the effect of grouping.
 [QueryBody](../lean/QueryBody.lean) models the guard before normalization,
 preservation of the model on a successful bang operation, and failure
 after the guard. [Certificates](../queries/query_certificates.rb) reparse each RBS
-argument union and check that every emitted symbol has a replay on the
+argument union and check that every emitted symbol has a conformance on the
 corresponding receiver. They assume Ruby supplies truthful observations.
 The body recognizer is syntactic. Lean does not verify arbitrary Ruby
 control flow, clone semantics, SQL validity or future query success.
@@ -266,7 +266,7 @@ destructuring and effectful expressions stay outside this rule. A runtime overri
 when its result would fit the same boolean type.
 
 The shop runtime check reopens the installed source at the matched
-method location and replays the direct method with five classes of
+method location and conformances the direct method with five classes of
 inputs, plus calls with too many and too few arguments. Steep checks
 each emitted method against calls with matching and mismatched arity
 and result use. [LiteralMethod.lean](../lean/LiteralMethod.lean) proves the
@@ -280,9 +280,9 @@ assumptions.
 
 The inventory recognizes a direct self expression or an explicit
 return self. It retains the declared positional arity and emits the
-RBS self type. Runtime replay checks object identity using the bound
+RBS self type. Runtime conformance checks object identity using the bound
 implementation. For classes with disabled allocators it uses core
-singleton values or existing instances. A missing replay receiver
+singleton values or existing instances. A missing conformance receiver
 leaves the signature unresolved.
 
 [ReturningSelf.lean](../lean/ReturningSelf.lean) models a direct receiver
@@ -290,7 +290,7 @@ return and shows that returning a fixed object fails for a distinct
 receiver. The CRuby and Steep tests cover an inherited instance
 method, an inherited class method and chaining into methods on the
 subclass. The generated certificates check the declared arity and
-self return against the replay evidence. They rely on the installed
+self return against the conformance evidence. They rely on the installed
 source and on observed dispatch continuing to hold after boot.
 
 ## Empty method bodies
@@ -298,7 +298,7 @@ source and on observed dispatch continuing to hold after boot.
 A method with no body returns nil when execution reaches the empty
 body. The inventory recognizes this shape for zero arguments and for
 required positional arguments. The same analysis extends to literal
-optional arguments as described below. At runtime, replay
+optional arguments as described below. At runtime, conformance
 locates the installed empty definition and tests matching and
 mismatched arities. The literal certificates include the emitted
 nil results and check them against the observed arity.
@@ -314,13 +314,13 @@ For a fixed literal result, a trailing optional positional argument
 with a scalar literal default becomes ?top in the generated signature.
 The inventory records the location and type of the default expression.
 Calls with nonliteral defaults and other parameter forms remain
-unresolved. Runtime replay checks every accepted arity and rejects one
+unresolved. Runtime conformance checks every accepted arity and rejects one
 above the maximum and one below the minimum when that count exists.
 The Steep probes check both full and omitted arguments.
 
 The literal certificates read the required and optional parameter
 lists back from RBS and compare the resulting arity range with the
-replay evidence. Lean checks the result contract across the range and
+conformance evidence. Lean checks the result contract across the range and
 shows how changing an optional slot to required rejects an earlier
 valid call. The dispatch audit compares parameter kinds as well as
 counts because overrides with the same number of written parameters
@@ -334,7 +334,7 @@ keeps the names and omission rules. The dispatch audit compares names
 and parameter kinds to catch overrides that change the accepted calls.
 Keyword rest arguments and nonliteral defaults stay outside this rule.
 
-The Ruby replay covers the required keys alone, all keys and each
+The Ruby conformance covers the required keys alone, all keys and each
 optional key with the required ones. It also rejects calls that leave
 out a required key or add an unknown key. Steep checks analogous calls
 using the emitted RBS. The literal certificate compares the RBS keys
@@ -351,7 +351,7 @@ file digest, constructor and reader positions, selected argument
 slot, and multiple lexical definitions.
 
 The shop checks the already loaded constructor and reader against
-the archive locations and replays identity with five different
+the archive locations and conformances identity with five different
 values. Known subclasses, changed dispatch, private namespaces and
 owners already declared in the generated RBS can block emission.
 The dependency storage file adds a type parameter for the value and
@@ -369,7 +369,7 @@ Multiple literal attr_reader declarations can share a constructor
 signature. For a class with required positional arguments, the
 assembler introduces one type parameter per distinct stored slot.
 Readers of the same slot share a type parameter. Other readers can
-remain unresolved. The replay varies one slot at a time and checks
+remain unresolved. The conformance varies one slot at a time and checks
 all inferred readers against the corresponding objects.
 
 The generated Lean certificate extracts the type variable on each
@@ -382,7 +382,7 @@ an accidental swap of two readers whose types are individually valid.
 A public parameterless method that reads one instance variable can
 serve as a reader even when its name differs from the variable name.
 The signature keeps the method name. The evidence records the field
-and constructor slot separately, and the replay checks for writers
+and constructor slot separately, and the conformance checks for writers
 under both names.
 
 The constructor can initialize other fields with scalar literals or
@@ -401,8 +401,8 @@ The inventory records the guard tree and the source locations of
 each branch. Conditions with method calls, embedded returns and
 assignments stay outside this rule.
 
-The shop replay varies the guard values and checks the result
-against the selected leaf. A replay that would need to modify live
+The shop conformance varies the guard values and checks the result
+against the selected leaf. A conformance that would need to modify live
 class state stays unresolved. The dispatch check accepts a narrower
 literal return from an override when the parameter shapes still
 match. [BranchReturn.lean](../lean/BranchReturn.lean) proves that every
@@ -420,7 +420,7 @@ elements and shares the variable when an argument occurs twice.
 Other positional arguments use top. Splats, calls and default
 expressions stay outside this rule.
 
-The shop replay checks the installed method, varies one argument at
+The shop conformance checks the installed method, varies one argument at
 a time and checks identity for the projected values. It also checks
 array length and that repeated calls return distinct arrays. The
 Steep probes use the declared tuple and reject a wrong result type.
@@ -437,10 +437,10 @@ The report preserves the source locations and the argument slots.
 Key order is irrelevant to the RBS contract. Duplicate keys, computed
 keys and splats stay outside this rule.
 
-The Ruby replay checks the exact key set and the identity of values
-derived from arguments. The report records a separate replay and
+The Ruby conformance checks the exact key set and the identity of values
+derived from arguments. The report records a separate conformance and
 certificate for each emitted record. [DependencyRecord.lean](../lean/DependencyRecord.lean)
-checks that the declared keys and values agree with the replayed
+checks that the declared keys and values agree with the checked
 shape and rejects duplicate keys and renamed keys.
 
 ## Returning a local binding
@@ -452,7 +452,7 @@ A later assignment to a name replaces that name's binding without
 changing previously copied values. The inventory records the
 assignments and the returned name alongside their source locations.
 
-The replay checks positional identity or the literal return type
+The conformance checks positional identity or the literal return type
 against the installed method. [LocalReturn.lean](../lean/LocalReturn.lean)
 evaluates the recorded assignments in order and compares the final
 binding with the generated RBS. A test covers the case where a name
@@ -472,7 +472,7 @@ nested lookups stay outside the rule.
 
 The signature describes calls that use ordinary Array indexing.
 An Array subclass can override the lookup and change the result.
-The Ruby replay checks empty, short and long arrays, nil and false
+The Ruby conformance checks empty, short and long arrays, nil and false
 elements, and identity for present values. [IndexedReturn.lean](../lean/IndexedReturn.lean)
 checks how the source selects an argument and models the nil result
 on an empty array. The RBS certificate checks the array parameter
@@ -487,7 +487,7 @@ lookups refer to a single array argument. For example, reading
 indices zero and two yields [A?, A?], even when both positions are
 out of range. The tuple itself is present.
 
-The replay varies the input length around each index boundary and
+The conformance varies the input length around each index boundary and
 compares the slots in source order. The certificate checks the
 declared array argument and tuple width and requires an optional
 element type at each position. Lean models the individual indices

@@ -3,17 +3,17 @@
 # Observe an explicit set of installed dependencies without booting the app.
 require "json"
 require_relative "dependency_observation"
-require_relative "../returns/projection_replay"
-require_relative "../returns/indexed_replay"
-require_relative "../returns/literal_replay"
-require_relative "../returns/branch_replay"
-require_relative "../returns/dependency_tuple_replay"
-require_relative "../returns/dependency_storage_replay"
+require_relative "../returns/projection_conformance"
+require_relative "../returns/indexed_conformance"
+require_relative "../returns/literal_conformance"
+require_relative "../returns/branch_conformance"
+require_relative "../returns/dependency_tuple_conformance"
+require_relative "../returns/dependency_storage_conformance"
 require_relative "dependency_native_sqlite"
 require_relative "dependency_native_prism"
 
 module IsolatedDependency
-  def self.replay_kind(evidence)
+  def self.conformance_kind(evidence)
     return unless evidence
     return :projections if evidence.key?("projection")
     return :indices if evidence["indexed"]
@@ -71,9 +71,9 @@ module IsolatedDependency
 
   def self.select(gem)
     methods = gem.fetch("methods").map do |method|
-      kind = replay_kind(method["evidence"])
+      kind = conformance_kind(method["evidence"])
       if kind
-        method.merge("evidence" => method.fetch("evidence").merge("isolated_replay" => kind.to_s))
+        method.merge("evidence" => method.fetch("evidence").merge("isolated_conformance" => kind.to_s))
       else
         method.reject { |field, _| %w[evidence rbs].include?(field) }
       end
@@ -81,15 +81,15 @@ module IsolatedDependency
     gem.merge("methods" => methods)
   end
 
-  def self.replay(key, evidence, scopes)
-    case evidence.fetch("isolated_replay")
-    when "projections" then ProjectionReplay.verify(key, evidence, scopes)
-    when "indices" then IndexedReplay.verify(key, evidence, scopes)
-    when "literals" then LiteralReplay.verify(key, evidence, scopes)
-    when "receiver_returns" then ReceiverReplay.verify(key, evidence, scopes)
-    when "branches" then BranchReplay.verify(key, evidence, scopes)
-    when "tuples", "records" then DependencyTupleReplay.verify(key, evidence, scopes)
-    else raise "Unknown isolated replay"
+  def self.conformance(key, evidence, scopes)
+    case evidence.fetch("isolated_conformance")
+    when "projections" then ProjectionConformance.verify(key, evidence, scopes)
+    when "indices" then IndexedConformance.verify(key, evidence, scopes)
+    when "literals" then LiteralConformance.verify(key, evidence, scopes)
+    when "receiver_returns" then ReceiverConformance.verify(key, evidence, scopes)
+    when "branches" then BranchConformance.verify(key, evidence, scopes)
+    when "tuples", "records" then DependencyTupleConformance.verify(key, evidence, scopes)
+    else raise "Unknown isolated conformance"
     end
   end
 
@@ -100,7 +100,7 @@ module IsolatedDependency
     raise "Supply an object mapping gem names to entry points" unless plan.is_a?(Hash) && !plan.empty?
     verified = versions(gems, plan.keys)
     paths = plan.flat_map { |name, entries| entry_files(name, entries) }
-    raise "Supply at least one entry point in the replay plan" if paths.empty?
+    raise "Supply at least one entry point in the conformance plan" if paths.empty?
     before = loaded_features(verified.keys)
     paths.each { require _1 }
     after = loaded_features(verified.keys)
@@ -110,7 +110,7 @@ module IsolatedDependency
       parent_inventory_sha256: Digest::SHA256.hexdigest(bytes) }
     if activation
       scope[:activation] = activation
-      scope[:replay_tools] = { prism: Prism::VERSION, rbs: RBS::VERSION }
+      scope[:conformance_tools] = { prism: Prism::VERSION, rbs: RBS::VERSION }
     end
     source_inventory = inventory.slice("lock", "ruby", "prism", "rbs").merge(
       "gems" => selected, "isolation" => scope
@@ -128,12 +128,12 @@ module IsolatedDependency
     observations = %w[projections indices literals receiver_returns branches tuples records].to_h { [_1, []] }
     readers.fetch(:matched).each do |key|
       evidence = source.fetch(key).first.fetch("evidence")
-      observations.fetch(evidence.fetch("isolated_replay")) << replay(key, evidence, named)
+      observations.fetch(evidence.fetch("isolated_conformance")) << conformance(key, evidence, named)
     end
     summary = { gems: selected.size, candidates: methods.size, inferred: methods.count { _1["evidence"] }, observed: observed.size,
                 matched: readers.fetch(:matched).size, unattributed:,
-                replays: observations.values.flatten.sum { _1.fetch(:cases) } }
-    stored = DependencyStorageReplay.verify(selected, named, scopes)
+                conformances: observations.values.flatten.sum { _1.fetch(:cases) } }
+    stored = DependencyStorageConformance.verify(selected, named, scopes)
     snapshot = { inventory_sha256: Digest::SHA256.hexdigest(source_bytes), lock: inventory.fetch("lock"), scope:,
                  summary:, owners:, readers:, observed:, stored:, **observations }
     if activation && (sqlite = selected.find { _1.fetch("name") == "sqlite3" }) && sqlite["native_sqlite"]

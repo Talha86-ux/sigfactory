@@ -9,7 +9,7 @@ class ArchiveDependencyTest < Minitest::Test
     spec = Gem::Specification.new do |metadata|
       metadata.name = name
       metadata.version = version
-      metadata.summary = "Dependency replay fixture"
+      metadata.summary = "Dependency conformance fixture"
       metadata.authors = ["Rail Fixture"]
       requires.each { |gem, constraint| metadata.add_dependency(gem, constraint) }
     end

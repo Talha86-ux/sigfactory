@@ -5,7 +5,7 @@
 # `devise_for` defines them, and `sign_in` / `login_as` exist on a test
 # only when that test includes the helper module. A namespaced or
 # conditional `devise_for` is left untyped: the file does not settle the
-# model. The replay sees `current_user` return that class or nil. The
+# model. The conformance sees `current_user` return that class or nil. The
 # signature leaves it untyped: `::User?` refuses `present?`, `try`, and
 # every call that sits behind `authenticate_user!`, and that filter is
 # not a type. `authenticate_user!` stays untyped because failure throws.
@@ -268,7 +268,7 @@ module PortableDevise
     planned = plan(lock, cache)
     return [signature, { unresolved: planned[:unresolved] }] if planned[:unresolved]
     path = File.join(output, "devise_observations.json")
-    return [signature, { unresolved: "no Devise replay" }] unless File.file?(path)
+    return [signature, { unresolved: "no Devise conformance" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
     return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     expected = JSON.parse(JSON.generate(planned))
@@ -279,7 +279,7 @@ module PortableDevise
     requests = mappings(routes)
     raise "Different Devise routes #{observation["requests"]}" unless observation["requests"] == requests
     observed = observation.fetch("mappings")
-    raise "Devise replay mappings differ" unless observed.map { _1.slice("resource", "class_name", "singular") } == requests
+    raise "Devise conformance mappings differ" unless observed.map { _1.slice("resource", "class_name", "singular") } == requests
     observed.each do |row|
       raise "Devise current_#{row["name"]} was not #{row["model"]}" unless row["current"] == row["model"] && row["missing"] == "NilClass"
       raise "Devise #{row["name"]}_signed_in? was not bool" unless row["signed_in"] == "TrueClass" && row["signed_out"] == "FalseClass"

@@ -2,7 +2,7 @@
 
 require "minitest/autorun"
 require_relative "../application/portable"
-require_relative "receiver_replay"
+require_relative "receiver_conformance"
 
 class ReturningSelfTest < Minitest::Test
   class Label
@@ -29,9 +29,9 @@ class ReturningSelfTest < Minitest::Test
 
   def test_receiver_for_nonallocatable_core_classes
     key = ["", "", "", false, ""]
-    assert_equal [nil], ReceiverReplay.receivers(key, {}, NilClass)
-    assert_equal [false], ReceiverReplay.receivers(key, {}, FalseClass)
-    assert_equal [true], ReceiverReplay.receivers(key, {}, TrueClass)
+    assert_equal [nil], ReceiverConformance.receivers(key, {}, NilClass)
+    assert_equal [false], ReceiverConformance.receivers(key, {}, FalseClass)
+    assert_equal [true], ReceiverConformance.receivers(key, {}, TrueClass)
   end
 
   def test_steep_preserves_the_callers_type

@@ -98,7 +98,7 @@ module DependencyPrismNodes
     nodes = selected.fetch("gems").find { _1.fetch("name") == "prism" }.fetch("native_prism").fetch("nodes").fetch("nodes")
     unless evidence.values_at("classes", "fields") == [nodes.size, nodes.values.sum(&:size)] &&
         evidence.fetch("sampled_fields").all? { |owner, field| nodes.fetch(owner).key?(field) }
-      raise "Different Prism node replay evidence"
+      raise "Different Prism node conformance evidence"
     end
     base = %w[readers.rbs dependency_storage.rbs].map { File.binread(File.join(directory, "sig", _1)) }.join("\n")
     existing = RBS::Parser.parse_signature(base).last.each_with_object({}) do |declaration, keys|

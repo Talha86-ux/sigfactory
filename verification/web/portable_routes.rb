@@ -199,7 +199,7 @@ module PortableRoutes
   end
 
   # The app's own helpers the contract does not type: each URL form, and the
-  # routes the replay observed and could not type, untyped.
+  # routes the conformance observed and could not type, untyped.
   def self.untyped_helpers(observation, typed)
     names = typed.map { _1.fetch("name") }
     own = observation.fetch("paths").map { _1.fetch("name") } + (observation["unresolved_helpers"] || {}).keys
@@ -208,7 +208,7 @@ module PortableRoutes
 
   def self.render(root, files, report, output, text, cache = nil)
     runtime_path = File.join(output, "route_observations.json")
-    return [text, { unresolved: "no route replay" }] unless File.file?(runtime_path)
+    return [text, { unresolved: "no route conformance" }] unless File.file?(runtime_path)
     observation = JSON.parse(File.read(runtime_path))
     return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     expected = PortableRoutePlan.scan(File.binread(File.join(root, "config/routes.rb")))

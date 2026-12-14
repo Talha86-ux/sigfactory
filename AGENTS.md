@@ -5,7 +5,7 @@ Context for agents that work in this repository.
 ## Lean verification
 
 Read [the research goals](docs/goals.md) and [the verification plan](verification/PLAN.md) before choosing a research task.
-Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactory-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, replaying a counterexample, or measuring generated RBS.
+Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactory-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, checking a counterexample, or measuring generated RBS.
 The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
 
 A contract under `verification/` is keyed on premises about the library's code, never on a gem version, and no list of versions lives in the code.
@@ -13,10 +13,10 @@ The rules, which the skill gives in full:
 
 - A marker line names its method (`"Owner#name: line"`), and that method's body is on the reviewed list, `verification/metrics/premises.lock.json`, with a claim: one sentence on what the contracts take from the method.
 - A changed body gets on the list only after someone read its diff against the claim (`verification/dependencies/method_review.rb`), with a note that says why the claim holds. Never add a body unread.
-- A contract names what its reviewed methods read at run time in `RUN_TIME_VALUES`, and a replay runs with `verification/dependencies/run_evidence.rb` and the methods the markers reach on the app's lock (`SIGFACTORY_REACHED`), which says when another definition displaced a method the contracts read there.
-- A contract names the replays that observe it in `OBSERVED_BY`. In a pipeline, a body that nobody read then stands when one of those replays ran the method with that body, and the run stops when none did. A reviewed body is the stronger grade, not the only gate.
-- A replay writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data.
-- A signature from outside, such as a line of an RBS collection or of a gem's own signature files, is a candidate for the pipeline and never a premise, and `verification/` holds no such file. `verification/signatures/candidates.rb` writes one only when a replay on the app's gems saw it hold, and never makes it wider to fit.
+- A contract names what its reviewed methods read at run time in `RUN_TIME_VALUES`, and a conformance runs with `verification/dependencies/run_evidence.rb` and the methods the markers reach on the app's lock (`SIGFACTORY_REACHED`), which says when another definition displaced a method the contracts read there.
+- A contract names the conformances that observe it in `OBSERVED_BY`. In a pipeline, a body that nobody read then stands when one of those conformances ran the method with that body, and the run stops when none did. A reviewed body is the stronger grade, not the only gate.
+- A conformance writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data.
+- A signature from outside, such as a line of an RBS collection or of a gem's own signature files, is a candidate for the pipeline and never a premise, and `verification/` holds no such file. `verification/signatures/candidates.rb` writes one only when a conformance on the app's gems saw it hold, and never makes it wider to fit.
 - `verification/metrics/premises.rb --check` holds the counts that may only go down: bare markers, methods with no claim, contracts with no `RUN_TIME_VALUES`, and contracts with no `OBSERVED_BY`.
 
 ## What this is

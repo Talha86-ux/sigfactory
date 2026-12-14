@@ -4,7 +4,7 @@ require_relative "../queries/portable_model_queries"
 require_relative "portable_custom_attributes"
 
 module PortableTypedIds
-  OBSERVED_BY = %w[typed_id_replay].freeze
+  OBSERVED_BY = %w[typed_id_conformance].freeze
   CODEC = "app/models/typed_id.rb"
   MARKERS = PortableCustomAttributes::REGISTRATION.merge(
     "activerecord" => {
@@ -97,13 +97,13 @@ module PortableTypedIds
     end
   end
 
-  def self.enrich(root, cache, files, models, replay_path)
-    return { unresolved: "missing identifier codec replay" } unless File.file?(replay_path)
-    replay = JSON.parse(File.read(replay_path))
-    return { unresolved: replay["unresolved"] } if replay["unresolved"]
+  def self.enrich(root, cache, files, models, conformance_path)
+    return { unresolved: "missing identifier codec conformance" } unless File.file?(conformance_path)
+    conformance = JSON.parse(File.read(conformance_path))
+    return { unresolved: conformance["unresolved"] } if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(root, cache)))
-    raise "Different identifier codec evidence" unless replay.slice("lock", "codec", "sources") == expected &&
-      Digest::SHA256.hexdigest(files.fetch(CODEC)) == replay.fetch("codec")
+    raise "Different identifier codec evidence" unless conformance.slice("lock", "codec", "sources") == expected &&
+      Digest::SHA256.hexdigest(files.fetch(CODEC)) == conformance.fetch("codec")
     application = files.select { |path, _| path.start_with?("app/", "lib/") }
     codec_definitions = PortableSchema.model_nodes(application).fetch("TypedId", [])
     return { unresolved: "identifier codec has another class declaration" } unless codec_definitions.map(&:first) == [CODEC]
@@ -115,8 +115,8 @@ module PortableTypedIds
       column = model.fetch(:columns).find { _1[:name] == field.fetch(:field) }
       column.merge!(type: field.fetch(:read), input_type: field.fetch(:input), reason: nil)
     end
-    { observation: replay, fields:, classes:, readers:,
-      assumptions: ["the identifier codec source matches the replayed implementation",
+    { observation: conformance, fields:, classes:, readers:,
+      assumptions: ["the identifier codec source matches the checked implementation",
         "integer storage and conventional association primary keys", "constructed identifier values use integer payloads",
         "no later attribute or association override"] }
   end

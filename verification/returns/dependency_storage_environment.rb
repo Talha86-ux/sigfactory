@@ -10,7 +10,7 @@ module DependencyStorageEnvironment
     stored = File.binread(File.join(directory, "sig/dependency_storage.rbs"))
     evidence = File.binread(File.join(directory, "sig/dependency_storage.json"))
     unless expected == stored && JSON.parse(JSON.generate(report)) == JSON.parse(evidence)
-      raise "Dependency constructor signatures do not match their replay"
+      raise "Dependency constructor signatures do not match their conformance"
     end
     [stored, report, evidence]
   end

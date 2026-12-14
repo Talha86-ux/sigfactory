@@ -14,7 +14,7 @@ module QueryCertificates
       via, kind = { "::Order" => ["all", :singleton], "::Customer::_OrderQueries" => ["scope", :instance] }.fetch(decl.name.to_s)
       decl.members.each do |member|
         raise unless member.kind == kind && member.overloads.one?
-        row = cases.delete([via, member.name.to_s]) or raise "Missing replay"
+        row = cases.delete([via, member.name.to_s]) or raise "Missing conformance"
         type = member.overloads.first.method_type
         fn = type.type
         raise unless !type.block && fn.return_type.to_s == "::ActiveRecord::Relation" && fn.required_positionals.one?
@@ -38,6 +38,6 @@ end
 
 if $PROGRAM_NAME == __FILE__
   root = ARGV.fetch(0)
-  rows = JSON.parse(File.read("#{root}/query_replay.json")).fetch("rows")
+  rows = JSON.parse(File.read("#{root}/query_conformance.json")).fetch("rows")
   File.write("#{root}/QueryChecks.lean", QueryCertificates.render(File.read("#{root}/queries.rbs"), rows))
 end

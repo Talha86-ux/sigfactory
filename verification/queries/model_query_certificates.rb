@@ -162,13 +162,13 @@ module ModelQueryCertificates
     source = report.fetch("observation")
     nominal = source.fetch("single")
     arrays = [source.fetch("array"), source.fetch("association_array")]
-    raise "Changed replayed model" unless source.values_at("association_single", "rollback_class", "model", "negated") == [nominal] * 4 &&
+    raise "Changed checked model" unless source.values_at("association_single", "rollback_class", "model", "negated") == [nominal] * 4 &&
       arrays.all? { _1 == [nominal, nominal] } && source.values_at("exists", "destroyed", "rollback_persisted") == [[true, false], [true, false], false]
-    enum_replay = source.fetch("enum")
-    raise "Changed string enum replay" unless enum_replay.slice("ready", "encoded", "legacy", "missing_label") ==
+    enum_conformance = source.fetch("enum")
+    raise "Changed string enum conformance" unless enum_conformance.slice("ready", "encoded", "legacy", "missing_label") ==
       { "ready" => "ready", "encoded" => "p", "legacy" => [nil], "missing_label" => true }
-    integer = enum_replay.fetch("integer")
-    raise "Changed integer enum replay" unless integer == { "encoded" => 1, "unknown" => [nil],
+    integer = enum_conformance.fetch("integer")
+    raise "Changed integer enum conformance" unless integer == { "encoded" => 1, "unknown" => [nil],
       "assigned" => "final_stop", "stored" => 20, "reloaded" => "first_stop", "selected" => ["first_stop"],
       "loaded_label" => "final_stop", "negative" => -4,
       "forms" => { "label_string" => true, "label_symbol" => true, "stored_code" => true,
@@ -186,7 +186,7 @@ module ModelQueryCertificates
     if report["primary_abstract_class"]
       evidence = source.fetch("primary_abstract_observation")
       flags = %w[same_class abstract registered repeat conflict_preserved]
-      raise "Changed primary record replay" unless source.fetch("primary_abstract_class") && evidence == flags.to_h { [_1, true] }
+      raise "Changed primary record conformance" unless source.fetch("primary_abstract_class") && evidence == flags.to_h { [_1, true] }
       method = definition(members(declarations, "::ActiveRecord::Base"), :primary_abstract_class, :singleton)
       raise "Changed primary abstract class signature" unless method.map(&:to_s) == ["() -> self"]
       observations << 'theorem observed_primary_record : registerPrimary none "ApplicationRecord" = .ok "ApplicationRecord" := rfl'
@@ -194,13 +194,13 @@ module ModelQueryCertificates
     end
     if report["iteration"]
       expected = %w[relation collection empty extra_argument_rejected].to_h { [_1, true] }
-      raise "Changed Active Record iteration replay" unless source.fetch("relation_iteration") && source.fetch("relation_iteration_observation") == expected
+      raise "Changed Active Record iteration conformance" unless source.fetch("relation_iteration") && source.fetch("relation_iteration_observation") == expected
       observations << 'theorem observed_iteration (records : List String) : iterateRows records true = .block records records := row_iteration_yields_and_returns_records records'
       observations << 'theorem observed_deferred_iteration (records : List String) : iterateRows records false = .enumerator records := deferred_iteration_retains_records records'
     end
     if report["ordered_finders"]
       expected = PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed ordered finder replay" unless source.fetch("ordered_finders") && source.fetch("ordered_finder_observation") == expected
+      raise "Changed ordered finder conformance" unless source.fetch("ordered_finders") && source.fetch("ordered_finder_observation") == expected
       observations << "theorem observed_last_empty : selectLast ([] : List Nat) none = .single none := last_on_empty"
       observations << "theorem observed_raw_sql_literal (sql : String) : arelSql (.text sql) 0 = .literal sql := plain_sql_is_literal sql"
       observations << "theorem observed_raw_sql_kept (sql : String) (binds : Nat) : arelSql (.literal sql) binds = .literal sql := literal_sql_is_kept sql binds"
@@ -209,7 +209,7 @@ module ModelQueryCertificates
     temporals = report.dig("temporal", "fields") || []
     unless temporals.empty?
       expected = PortableTemporal::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed datetime replay" unless source.fetch("datetime") && source.fetch("datetime_observation") == expected
+      raise "Changed datetime conformance" unless source.fetch("datetime") && source.fetch("datetime_observation") == expected
       zoned = definition(members(declarations, "::ActiveSupport::TimeWithZone"), :to_i, :instance).map(&:to_s)
       raise "Changed epoch type" unless zoned == ["() -> ::Integer"]
       temporals.each do |field|
@@ -227,25 +227,25 @@ module ModelQueryCertificates
     end
     if report.fetch("models").any? { _1["class_construct"] }
       expected = %w[record block subclass unknown_rejected unpermitted_rejected permitted writer].to_h { [_1, true] }
-      raise "Changed construction replay" unless source.fetch("construction") && source.fetch("construction_observation") == expected
+      raise "Changed construction conformance" unless source.fetch("construction") && source.fetch("construction_observation") == expected
       observations << "theorem observed_writer_takes_the_field (write : Nat → String → String → Nat) (r : Nat) (k v : String) : assign write r [(k, v)] = write r k v := assign_one write r k v"
       observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
     end
     if report.fetch("models").any? { _1.fetch("validations", []).any? }
       expected = PortableValidations::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed built-in validation replay" unless source.fetch("validation") && source.fetch("validation_observation") == expected
+      raise "Changed built-in validation conformance" unless source.fetch("validation") && source.fetch("validation_observation") == expected
       observations << 'theorem observed_valid_record : validationIssues true 4 4 true false = [] := by decide'
       observations << 'theorem observed_rejected_length : .tooLong ∈ validationIssues true 5 4 true false := excessive_length_is_reported 5 4 (by decide)'
     end
     if report.fetch("models").any? { _1.fetch("factories", []).any? }
       expected = PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed record factory replay" unless source.fetch("factory_observation") == expected
+      raise "Changed record factory conformance" unless source.fetch("factory_observation") == expected
       observations << 'theorem observed_factory_result (record : String) : factoryResult (some record) true = some record := factory_keeps_created_record record'
       observations << 'theorem observed_factory_failure (record : String) : factoryResult (some record) false = none := failed_association_has_no_factory_result record'
     end
     if report.fetch("models").any? { _1.fetch("string_builders", []).any? }
       expected = PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed string builder replay" unless source.fetch("string_builder_observation") == expected
+      raise "Changed string builder conformance" unless source.fetch("string_builder_observation") == expected
       observations << "theorem observed_empty_sample : inferStringBuild (.sample (.alphabet 0)) = none := empty_sample_has_no_string_claim"
     end
     observations + report.fetch("models").each_with_index.flat_map do |row, index|
@@ -380,7 +380,7 @@ module ModelQueryCertificates
     nested = row.fetch("nested_attributes")
     return [] if nested.empty?
     facts = %w[built_only saved_together update_staged updated constructor unrelated_raises]
-    raise "Changed nested attribute replay" unless evidence == facts.to_h { [_1, true] }
+    raise "Changed nested attribute conformance" unless evidence == facts.to_h { [_1, true] }
     expected = nested.map { "(:#{_1.fetch('association')}) -> void" }.sort
     actual = definition(members, :accepts_nested_attributes_for, :singleton).map(&:to_s).sort
     raise "Changed nested attribute declaration" unless actual == expected
@@ -403,7 +403,7 @@ module ModelQueryCertificates
     aliases = row.fetch("aliases")
     return [] if aliases.empty?
     facts = %w[read setter query sql_pluck loaded_pluck nullable]
-    raise "Changed attribute alias replay" unless evidence.slice(*facts) == facts.to_h { [_1, true] }
+    raise "Changed attribute alias conformance" unless evidence.slice(*facts) == facts.to_h { [_1, true] }
     expected = aliases.map { "(:#{_1.fetch('name')}, :#{_1.fetch('column')}) -> void" }.sort
     actual = definition(members, :alias_attribute, :singleton).map(&:to_s).sort
     raise "Changed attribute alias declaration" unless actual == expected
@@ -429,7 +429,7 @@ module ModelQueryCertificates
   def self.verify_singular(members, macros, evidence, model_index)
     macros.select { _1.fetch("kind") == "has_one" }.each_with_index.flat_map do |row, index|
       expected = %w[absent selected owner_filter singular not_last_inserted].to_h { [_1, true] }
-      raise "Changed singular association replay" unless evidence == expected
+      raise "Changed singular association conformance" unless evidence == expected
       target = row.fetch("target")
       type = definition(members, row.fetch("name").to_sym, :instance).map(&:to_s)
       raise "Changed singular association result" unless type == ["() -> ::#{target}?"]
@@ -447,7 +447,7 @@ module ModelQueryCertificates
     return [] if rows.empty?
     expected = %w[empty direct filtered owner_filter write_blocked deleted].to_h { [_1, true] }
     actual = report.dig("model_queries", "observation", "through")
-    raise "Changed through association replay" unless actual == expected
+    raise "Changed through association conformance" unless actual == expected
     declarations = RBS::Parser.parse_signature(signature).last
     models = report.fetch("models").to_h { [_1.fetch("owner"), _1] }
     rows.each_with_index.map do |row, index|
@@ -470,7 +470,7 @@ module ModelQueryCertificates
         query_members = members(declarations, query).grep(RBS::AST::Members::MethodDefinition)
         raise "Exposed through write methods" unless ((read_methods + query_members).map(&:name) & %i[create! destroy_all]).empty?
         # A query of the association deletes the rows it selects, as the
-        # replay checks.
+        # conformance checks.
         raise "Changed through delete_all" unless
           definition(query_members, :delete_all, :instance).map(&:to_s) == (row["delete_all"] ? ["() -> ::Integer"] : [])
         [read_methods, query_members].each do |methods|
@@ -495,7 +495,7 @@ module ModelQueryCertificates
     return [] if rows.empty?
     facts = %w[same_numeric_key inverse_separates_tags target_without_inverse sti_stores_base_tag missing_target
       unknown_tag_raises typed_key_forward typed_key_inverse_misses typed_key_assignment_missing]
-    raise "Changed polymorphic replay" unless report.dig("model_queries", "observation", "polymorphic") ==
+    raise "Changed polymorphic conformance" unless report.dig("model_queries", "observation", "polymorphic") ==
       facts.to_h { [_1, true] }
     declarations = RBS::Parser.parse_signature(signature).last
     rows.each_with_index.flat_map do |row, index|
@@ -530,7 +530,7 @@ module ModelQueryCertificates
     return [] if rows.empty?
     evidence = report.dig("model_queries", "observation", "delegation")
     facts = %w[public_reader keyword_forwarding local_precedence absent_raises optional_returns_nil private_raises serialization_excluded]
-    raise "Changed missing delegation replay" unless evidence.slice(*facts) == facts.to_h { [_1, true] }
+    raise "Changed missing delegation conformance" unless evidence.slice(*facts) == facts.to_h { [_1, true] }
     declarations = RBS::Parser.parse_signature(signature).last
     rows.each_with_index.flat_map do |row, index|
       owner = members(declarations, "::#{row.fetch('owner')}")

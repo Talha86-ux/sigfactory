@@ -4,7 +4,7 @@ require_relative "portable_schema"
 
 module PortableEnum
   # The model query plan looks up its markers.
-  OBSERVED_BY = %w[model_query_replay].freeze
+  OBSERVED_BY = %w[model_query_conformance].freeze
   MARKERS = [
     "def enum(name, values = nil, **options)", "enum_values[label] = value",
     "mapping.key(subtype.deserialize(value))", "subtype.serialize(mapping.fetch(value, value))",

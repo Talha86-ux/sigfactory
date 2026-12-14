@@ -5,7 +5,7 @@ require_relative "portable_routes"
 require_relative "portable_included_routes"
 
 module PortableApplication
-  OBSERVED_BY = %w[application_replay].freeze
+  OBSERVED_BY = %w[application_conformance].freeze
   MARKERS = {
     "railties" => {
       "lib/rails.rb" => ["def application", "@application ||= (app_class.instance if app_class)"],
@@ -169,7 +169,7 @@ module PortableApplication
 
   def self.render(root, files, report, output, text, cache)
     path = File.join(output, "application_observations.json")
-    return [text, { unresolved: "no Rails application replay" }] unless File.file?(path)
+    return [text, { unresolved: "no Rails application conformance" }] unless File.file?(path)
     observation = JSON.parse(File.binread(path))
     return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     expected = plan(File.binread(File.join(root, "Gemfile.lock")), cache)
@@ -223,7 +223,7 @@ module PortableApplication
       signature << "interface ::Rails::_ApplicationUrlHelpers\n"
       paths.each { |helper| signature << "  def #{helper.fetch('name')}: #{PortableRoutes.overloads(helper).join("\n    | ")}\n" }
       # The app's own helpers the contract does not type: each URL form, and
-      # the routes the replay could not observe.
+      # the routes the conformance could not observe.
       names = paths.map { _1.fetch("name") }
       own = names.map { _1.sub(/_path\z/, "_url") } +
         (report.dig(:routes, :observation, "unresolved_helpers") || {}).keys.flat_map { [_1, _1.sub(/_path\z/, "_url")] }

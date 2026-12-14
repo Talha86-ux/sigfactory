@@ -6,7 +6,7 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 
 The portable checker reads the locked Active Support numeric extension,
 duration arithmetic and time sources. The fixture bundle checks the active
-definitions and replays `minute`, `minutes`, `hour`, and `hours`.
+definitions and conformances `minute`, `minutes`, `hour`, and `hours`.
 It checks elapsed seconds and the two `Duration#ago` result classes,
 with both explicit references and the default `Time.current` with
 and without a configured zone.
@@ -30,4 +30,4 @@ and keeps the float. The comparison after that guard stays unresolved.
 `to_sentence` returns a String. `Time.zone` stays untyped, because
 `zone_default` is an open accessor.
 
-`Duration#from_now` and `since` return a Time for a Time and a TimeWithZone for a TimeWithZone, like `ago`. `beginning_of_day` and `change` keep the receiver's class. `String#pluralize` returns a String, `Module#delegate` returns the Symbols it defined, and a TimeWithZone compares with a Time or a TimeWithZone through `<=>`. The replay checks each on the locked Active Support.
+`Duration#from_now` and `since` return a Time for a Time and a TimeWithZone for a TimeWithZone, like `ago`. `beginning_of_day` and `change` keep the receiver's class. `String#pluralize` returns a String, `Module#delegate` returns the Symbols it defined, and a TimeWithZone compares with a Time or a TimeWithZone through `<=>`. The conformance checks each on the locked Active Support.

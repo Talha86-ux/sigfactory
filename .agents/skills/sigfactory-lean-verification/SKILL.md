@@ -1,11 +1,11 @@
 ---
 name: sigfactory-lean-verification
-description: Recover and verify Ruby and Rails types in sigfactory. Use when choosing a type recovery experiment, modeling a contract in Lean 4, replaying Ruby or Rails counterexamples, or validating generated RBS and measuring coverage in Steep.
+description: Recover and verify Ruby and Rails types in sigfactory. Use when choosing a type recovery experiment, modeling a contract in Lean 4, checking Ruby or Rails counterexamples, or validating generated RBS and measuring coverage in Steep.
 ---
 
 # Verify type recovery in sigfactory
 
-Work from the sigfactory root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The targets are Writebook and Campfire at their pinned commits (see [the targets](../../../docs/goals.md#target-applications)); choose each contract from what Writebook calls, check it on Campfire, and report progress on both. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its replays passing. Boot a target only in a copy of its pinned commit, in the test environment, as [the plan](../../../verification/PLAN.md#writebook) says. Read any other application as static input only, and run executable reproducers for it in the shop or a synthetic application.
+Work from the sigfactory root. Read [the repository instructions](../../../AGENTS.md), [the research goals](../../../docs/goals.md), and [the current decision](../../../verification/PLAN.md). Check the working tree and preserve existing changes. The targets are Writebook and Campfire at their pinned commits (see [the targets](../../../docs/goals.md#target-applications)); choose each contract from what Writebook calls, check it on Campfire, and report progress on both. The shop fixture is the regression fixture: run the smoke run below after a change, and keep its conformances passing. Boot a target only in a copy of its pinned commit, in the test environment, as [the plan](../../../verification/PLAN.md#writebook) says. Read any other application as static input only, and run executable reproducers for it in the shop or a synthetic application.
 
 ## Reproduce an existing result on the shop
 
@@ -28,7 +28,7 @@ The smoke run inventories the shop lockfile, loads selected Rack and Rake entry 
 
 When adapting the smoke plan, keep a method that returns one of its arguments unchanged. The current isolated runner expects an argument-projection certificate, and the Rake entry supplies that example.
 
-The smoke run writes an argument-projection certificate for the Rake example. Replay it independently against the Lean model using the `run` directory from the commands above.
+The smoke run writes an argument-projection certificate for the Rake example. Check it independently against the Lean model using the `run` directory from the commands above.
 
 ~~~sh
 (
@@ -50,10 +50,10 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
   cp "$deps/runtime.json" "$stale/runtime.json"
   cp "$deps/sig/evidence.json" "$deps/sig/readers.rbs" "$stale/sig/"
   printf '\n' >> "$stale/runtime.json"
-  if bundle exec ruby verification/returns/projection_certificates.rb "$stale" > "$stale/replay.log" 2>&1; then
+  if bundle exec ruby verification/returns/projection_certificates.rb "$stale" > "$stale/conformance.log" 2>&1; then
     exit 1
   fi
-  grep -Fx 'Stale runtime' "$stale/replay.log"
+  grep -Fx 'Stale runtime' "$stale/conformance.log"
 )
 ~~~
 
@@ -61,7 +61,7 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 
 Each target is a submodule under `verification/targets/`, at its pinned commit. Leave the submodule unchanged, and make changes for a run, such as the Ruby version, in a copy outside this repository. Take the targets in the order of the research goals: CodeTriage first.
 
-CodeTriage's lock has checksums, so a plain copy of `verification/targets/codetriage` is the static copy. Fill its archive cache with `ruby verification/dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock`, then run `bash verification/application/portable_check.sh <copy> <cache> <new output directory>` (about 2 minutes with scarp). For the replays that need CodeTriage's own gems, install its bundle in a second copy (set its Ruby version, copy `config/database.ci.yml` to `config/database.yml`) and pass `SIGFACTORY_TARGET_GEMFILE=<that copy>/Gemfile`. For its Postgres datetime columns, start a Postgres server, create an empty database, and pass `SIGFACTORY_POSTGRES_URL=postgres://<user>:<password>@localhost/<database>`; the replay makes and drops a table of its own there.
+CodeTriage's lock has checksums, so a plain copy of `verification/targets/codetriage` is the static copy. Fill its archive cache with `ruby verification/dependencies/cache_shop.rb <cache> <copy>/Gemfile.lock`, then run `bash verification/application/portable_check.sh <copy> <cache> <new output directory>` (about 2 minutes with scarp). For the conformances that need CodeTriage's own gems, install its bundle in a second copy (set its Ruby version, copy `config/database.ci.yml` to `config/database.yml`) and pass `SIGFACTORY_TARGET_GEMFILE=<that copy>/Gemfile`. For its Postgres datetime columns, start a Postgres server, create an empty database, and pass `SIGFACTORY_POSTGRES_URL=postgres://<user>:<password>@localhost/<database>`; the conformance makes and drops a table of its own there.
 
 For Writebook:
 
@@ -79,7 +79,7 @@ RAILS_ENV=test bin/rails db:prepare
 
 To measure sigfactory on the copy, add `gem "sigfactory", path: "<this checkout>"` and `gem "scarp", "0.1.0"` to its development group, write an `rbs_collection.yaml` that ignores `ractor-dispatch`, and run `bin/rails db:prepare` and `bundle exec sigfactory init` there. `bundle exec scarp stats --format=csv` then counts the typed and untyped calls of each checked file.
 
-To run the static portable check on the target, use a second copy of the submodule whose `Gemfile.lock` is the anchored lock that `dependencies/anchor_lock.rb` writes, and point the replays at the prepared copy: `SIGFACTORY_REPLAY_GEMFILE=<prepared copy>/Gemfile bash verification/application/portable_check.sh <anchored copy> <cache> <new output directory>`. On Writebook it takes about 2.5 minutes with scarp.
+To run the static portable check on the target, use a second copy of the submodule whose `Gemfile.lock` is the anchored lock that `dependencies/anchor_lock.rb` writes, and point the conformances at the prepared copy: `SIGFACTORY_CONFORMANCE_GEMFILE=<prepared copy>/Gemfile bash verification/application/portable_check.sh <anchored copy> <cache> <new output directory>`. On Writebook it takes about 2.5 minutes with scarp.
 
 For Campfire, use `verification/targets/campfire` and Bundler 4.0.13.
 Neither lock has checksums. Anchor it before the inventory, as [the archive notes](../../../verification/dependencies/README.md#anchoring-a-lock-without-checksums) show. For an RBS collection, ignore `ractor-dispatch` in `rbs_collection.yaml`.
@@ -88,14 +88,14 @@ Record each result as one record per unit, one item per line, so the counts in [
 
 ## Run one iteration
 
-1. **Choose a concrete gap.** Start from a missing call, an unexpected diagnostic, or an unresolved entry in `coverage.json`. Find the nearest generator, replay, and certificate in [the verification notes](../../../verification/README.md). Record the baseline, including the checked file set and tool versions.
+1. **Choose a concrete gap.** Start from a missing call, an unexpected diagnostic, or an unresolved entry in `coverage.json`. Find the nearest generator, conformance, and certificate in [the verification notes](../../../verification/README.md). Record the baseline, including the checked file set and tool versions.
 2. **State a falsifiable contract.** Name the owner, receiver and argument domain, result on normal completion, failure cases, and relevant version or platform. For a dependency, locate the implementation in the checksum-verified archive. Compare it with the live method's owner, source location, arity, and dispatch where observable. For an application rule, use the parsed body, schema, and already supported signatures.
-3. **Specify and replay independently.** Model the rule in a small `.lean` file. Where the evidence supports an executable check, prove what its acceptance implies for the declarative property. Name the assumptions about Ruby, and add no `sorry`, `admit`, or custom axioms. Replay ordinary calls and a counterexample in Ruby or Rails.
+3. **Specify, and check conformance independently.** Model the rule in a small `.lean` file. Where the evidence supports an executable check, prove what its acceptance implies for the declarative property. Name the assumptions about Ruby, and add no `sorry`, `admit`, or custom axioms. Conformance ordinary calls and a counterexample in Ruby or Rails.
 4. **Validate evidence against the actual inputs.** Check the active method and its source, then reparse the generated RBS and compare actual types with the recorded facts. Exercise a bad declaration and, where the rule depends on coverage or freshness, a missing or stale fact. Preserve the reason for unsupported cases.
-5. **Exercise the checker and measure the complete run.** Run the focused replay and affected pipeline. Test valid and invalid callers with scarp, the checker the scripts use where it is installed. Run Steep (`SIGFACTORY_CHECKER=steep`) only to confirm that the two agree, as a scheduled run does. Add pinned RBS::Test observations when the claim spans that tool. Compare distinct diagnostics by path, line, column, severity, code, and message on the same files with the same inputs. Explain changes and keep raw counts where available.
-6. **Record the result.** Update [the plan](../../../verification/PLAN.md) with the remaining assumptions, next priority, and its exit test. Put substantial findings and replay commands in [the experiment notes](../../../verification/README.md). Record any check that could not run and what blocked it.
+5. **Exercise the checker and measure the complete run.** Run the focused conformance and affected pipeline. Test valid and invalid callers with scarp, the checker the scripts use where it is installed. Run Steep (`SIGFACTORY_CHECKER=steep`) only to confirm that the two agree, as a scheduled run does. Add pinned RBS::Test observations when the claim spans that tool. Compare distinct diagnostics by path, line, column, severity, code, and message on the same files with the same inputs. Explain changes and keep raw counts where available.
+6. **Record the result.** Update [the plan](../../../verification/PLAN.md) with the remaining assumptions, next priority, and its exit test. Put substantial findings and conformance commands in [the experiment notes](../../../verification/README.md). Record any check that could not run and what blocked it.
 
-Keep declarations grounded in evidence. Record unknowns and excluded cases with a reason. Keep Lean and replay tooling under `verification/` unless the task calls for a product change. Use the conventions in [AGENTS.md](../../../AGENTS.md) for changes that reach `lib/`.
+Keep declarations grounded in evidence. Record unknowns and excluded cases with a reason. Keep Lean and conformance tooling under `verification/` unless the task calls for a product change. Use the conventions in [AGENTS.md](../../../AGENTS.md) for changes that reach `lib/`.
 
 ## Tie a contract to the code by premises
 
@@ -107,15 +107,15 @@ When you write or change a contract:
 - **Write each marker with its method**, as `"Owner#name: line"` with the whole nesting as the owner. The lookup then reads that method alone. Without the owner, the first line of the file that is the text wins, and that line can be in another method.
 - **Give each method a claim.** The reviewed list, `verification/metrics/premises.lock.json`, holds one sentence for each method: what the contracts take from it. Write it when the method gets on the list (`method_review.rb claim KEY TEXT`). Say what the contract uses, such as "returns the block's value when the block does not raise", not what the method is for.
 - **Name what the methods read at run time** in the contract's `RUN_TIME_VALUES`: each table in a constant and each option of the library, with how the model holds it (`argument`, `guarded: ...`, `assumed: ...`, `free: ...`). `method_review.rb reads <lock> <cache> <contract>` lists the candidates. Prefer `argument`: a model that takes the table holds for every app.
-- **Name the replays that observe the contract** in `OBSERVED_BY = %w[<name>_replay].freeze`. Each replay must call the public API so that the methods the markers sit in run: `method_review.rb observed <lock> <cache> <evidence folder>` prints the ones that no named replay ran. A contract with this constant does not wait for a reader when a library release changes a body; one without it does.
-- **A replay writes only what it made**: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data, and it calls no network.
-- **A signature from outside is a candidate, never a premise.** A line of an RBS collection or of a gem's own signature files says what its writer saw on some version. Do not copy one into a contract or commit one under `verification/`. Name the file in `SIGFACTORY_CANDIDATES`: the pipeline writes a candidate only when a replay on the app's gems saw it hold, and records the others as dropped with the reason ([how](../../../verification/signatures/README.md#candidates)). A dropped candidate is never made wider to fit.
+- **Name the conformances that observe the contract** in `OBSERVED_BY = %w[<name>_conformance].freeze`. Each conformance must call the public API so that the methods the markers sit in run: `method_review.rb observed <lock> <cache> <evidence folder>` prints the ones that no named conformance ran. A contract with this constant does not wait for a reader when a library release changes a body; one without it does.
+- **A conformance writes only what it made**: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data, and it calls no network.
+- **A signature from outside is a candidate, never a premise.** A line of an RBS collection or of a gem's own signature files says what its writer saw on some version. Do not copy one into a contract or commit one under `verification/`. Name the file in `SIGFACTORY_CANDIDATES`: the pipeline writes a candidate only when a conformance on the app's gems saw it hold, and records the others as dropped with the reason ([how](../../../verification/signatures/README.md#candidates)). A dropped candidate is never made wider to fit.
 - **Prefer a rule for any type to a rule for each type.** Where the code does not look at the element (`first`, `map`, a reader of an instance variable), state the rule with a type variable in the RBS and a variable in the Lean statement, and prove it once.
-- **Run each replay with the run evidence**, `-r verification/dependencies/run_evidence.rb`, `SIGFACTORY_RUN_EVIDENCE=<folder>`, and `SIGFACTORY_REACHED=<file>`. Write the file once for a lock with `method_review.rb reached <lock> <cache>`: the methods the markers reach on that lock. Without it the check judges methods that only another lock's markers sit in, and stops on them for no reason. A `premise stopped` line means that another definition displaced a method the contracts read; the contract does not hold for that app until someone reads the other definition. A replay stands when `definitions.judged` is `reached` and `definitions.displaced` and `closure.ran_unlisted` are empty in its evidence.
+- **Run each conformance with the run evidence**, `-r verification/dependencies/run_evidence.rb`, `SIGFACTORY_RUN_EVIDENCE=<folder>`, and `SIGFACTORY_REACHED=<file>`. Write the file once for a lock with `method_review.rb reached <lock> <cache>`: the methods the markers reach on that lock. Without it the check judges methods that only another lock's markers sit in, and stops on them for no reason. A `premise stopped` line means that another definition displaced a method the contracts read; the contract does not hold for that app until someone reads the other definition. A conformance stands when `definitions.judged` is `reached` and `definitions.displaced` and `closure.ran_unlisted` are empty in its evidence.
 
 When a lock changes (a new Rails, a new target):
 
-Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not stop it: the run prints `observed: <method> ... stands on a replay alone` when a named replay ran the new body, and those types stay. It stops with `nobody read the body ..., and <replay> did not run it` when none did. The steps below are for those stops, for the contracts with no `OBSERVED_BY`, and for moving an observed method to the reviewed grade.
+Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not stop it: the run prints `observed: <method> ... stands on a conformance alone` when a named conformance ran the new body, and those types stay. It stops with `nobody read the body ..., and <conformance> did not run it` when none did. The steps below are for those stops, for the contracts with no `OBSERVED_BY`, and for moving an observed method to the reviewed grade.
 
 1. Run `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache> [<cache of the gems reviewed before> ...]`. It needs no run of the app. It prints each method that a marker sits in and whose body is not on the list, with the claim, the contracts, and the diff from a reviewed body.
 2. For each method, read the diff against the claim, the contract, and the contract's Lean model. The question is only: does the diff touch the claim?
@@ -129,19 +129,19 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 
 | Task | Command or starting point |
 | --- | --- |
-| Core Lean models and Ruby replays | `bash verification/check.sh` |
+| Core Lean models and Ruby conformances | `bash verification/check.sh` |
 | The methods to read after a lock changed | `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache>`. See [the review notes](../../../verification/dependencies/README.md#reviewed-method-bodies). |
 | The premises by kind, and the ratchet | `ruby verification/metrics/premises.rb` and `ruby verification/metrics/premises.rb --check` |
 | Ruby tests for verification | `bundle exec ruby -e 'Dir["verification/*/*_test.rb"].sort.each { |file| require_relative file }'` |
-| Dependencies from a locked archive closure | See [the archive replay recipe](../../../verification/dependencies/README.md#replaying-a-locked-archive-closure) for the inventory, JSON entry-point plan, and command. |
+| Dependencies from a locked archive closure | See [the archive conformance recipe](../../../verification/dependencies/README.md#checking-a-locked-archive-closure) for the inventory, JSON entry-point plan, and command. |
 | Static check of another Rails application | See [the portable check recipe](../../../verification/application/README.md#static-evaluation-on-another-rails-application) for the required cache and optional dependency bundle. |
 | One dependency method, end to end | `bash verification/web/status_code_check.sh <cache> <new output directory>` checks `Rack::Utils.status_code`: archive digest, observation, Lean certificate, and the Steep diff on the same callers. See [the notes](../../../verification/web/README.md#status-codes-from-rack-symbols). |
-| Model-reader inference example | [The generator](../../../verification/models/portable_reader_expressions.rb), [Ruby replay](../../../verification/models/reader_expression_replay.rb), and [Lean model](../../../verification/lean/ReaderExpression.lean) show how to keep a nullable failure visible while recovering the normal result. |
+| Model-reader inference example | [The generator](../../../verification/models/portable_reader_expressions.rb), [Ruby conformance](../../../verification/models/reader_expression_conformance.rb), and [Lean model](../../../verification/lean/ReaderExpression.lean) show how to keep a nullable failure visible while recovering the normal result. |
 
 ## Share evidence with an oracle or a refactoring validator
 
 - Give a one-sentence claim, its prerequisites, and the unresolved cases.
-- Include the source revision, locked gem and platform, method owner and instance or singleton kind, source span or digest, relevant Ruby and emitted RBS, and the replay command.
+- Include the source revision, locked gem and platform, method owner and instance or singleton kind, source span or digest, relevant Ruby and emitted RBS, and the conformance command.
 - Share the Lean theorem and generated certificate, the recorded Ruby behavior, and the checker results as distinct evidence. Include a passing control and a runnable failure or unsupported case.
 - For an edit, include the actual before-and-after Ruby and RBS. Identify which recovered type premises the receiving validator must check and which runtime observations its preservation claim needs.
 - Report coverage before and after, along with checks that still need evidence. Share the targets' results with the pinned commit. Keep reports on other applications local.

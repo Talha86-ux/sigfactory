@@ -4,7 +4,7 @@ require "json"
 require_relative "portable_route_queries"
 
 module PortableRoutePlan
-  OBSERVED_BY = %w[route_plan_replay].freeze
+  OBSERVED_BY = %w[route_plan_conformance].freeze
   IDENT = /\A[a-z_]\w*\z/
   ACTIONS = %w[index create new show edit update destroy].freeze
   SOURCE_MARKERS = {
@@ -95,7 +95,7 @@ module PortableRoutePlan
   APPLICATION_ROUTES = /\A(?:Rails\.application|(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*::Application)\.routes\z/
 
   # A file a routes file loads before it draws, such as a mounted engine's,
-  # named by a plain string. The replay loads the same files.
+  # named by a plain string. The conformance loads the same files.
   def self.required(node)
     return unless node.is_a?(Prism::CallNode) && node.name == :require && !node.receiver && !node.block
     args = node.arguments&.arguments || []
@@ -111,7 +111,7 @@ module PortableRoutePlan
   end
 
   # The application class a draw names, when it does not go through
-  # Rails.application. The replay checks that the booted app is that class.
+  # Rails.application. The conformance checks that the booted app is that class.
   def self.application(source)
     receiver = draw(source)&.receiver&.slice.to_s
     receiver.delete_prefix("::").delete_suffix(".routes") unless receiver.start_with?("Rails.application")
@@ -127,7 +127,7 @@ module PortableRoutePlan
     rows unless rows&.empty?
   end
 
-  # The body of the draw block, for a replay that draws the app's own routes
+  # The body of the draw block, for a conformance that draws the app's own routes
   # where the rules above do not derive them.
   def self.body(source)
     statements = draw(source)&.block&.body or return

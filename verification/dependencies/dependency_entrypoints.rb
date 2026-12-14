@@ -37,7 +37,7 @@ module DependencyEntrypoints
     unresolved = runtime.fetch("stored", []).select { _1["rejection"] == "no active class" }
     eligible = unresolved.filter_map do |row|
       name, path, owner, constructor, sha256 = row.values_at("gem", "path", "owner", "constructor", "sha256")
-      raise "Unknown storage candidate in the replay evidence" unless records[[name, path, owner, constructor, sha256]]
+      raise "Unknown storage candidate in the conformance evidence" unless records[[name, path, owner, constructor, sha256]]
       entry = path[PATH, 1]
       if !entry
         withheld["no Ruby entry path"] += 1
@@ -71,7 +71,7 @@ module DependencyEntrypoints
       next unless row.fetch("reason") == UNMATCHED
       unmatched += 1
       key = row.fetch("key")
-      raise "Unknown source candidate in the replay evidence" unless records[key]
+      raise "Unknown source candidate in the conformance evidence" unless records[key]
       name, path, owner, singleton, method = key
       entry = path[PATH, 1]
       if !entry

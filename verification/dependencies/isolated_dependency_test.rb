@@ -5,13 +5,13 @@ require "tmpdir"
 require_relative "isolated_dependency"
 
 class IsolatedDependencyTest < Minitest::Test
-  def test_only_replayable_evidence_enters_the_isolated_run
-    assert_equal :projections, IsolatedDependency.replay_kind({ "projection" => 0 })
-    assert_equal :indices, IsolatedDependency.replay_kind({ "indexed" => { "slot" => 0 } })
-    assert_equal :literals, IsolatedDependency.replay_kind({ "type" => "::Integer" })
-    assert_nil IsolatedDependency.replay_kind({ "type" => "::Integer", "constant" => "LIMIT" })
-    assert_nil IsolatedDependency.replay_kind({ "type" => "bool" })
-    assert_nil IsolatedDependency.replay_kind(nil)
+  def test_only_conformanceable_evidence_enters_the_isolated_run
+    assert_equal :projections, IsolatedDependency.conformance_kind({ "projection" => 0 })
+    assert_equal :indices, IsolatedDependency.conformance_kind({ "indexed" => { "slot" => 0 } })
+    assert_equal :literals, IsolatedDependency.conformance_kind({ "type" => "::Integer" })
+    assert_nil IsolatedDependency.conformance_kind({ "type" => "::Integer", "constant" => "LIMIT" })
+    assert_nil IsolatedDependency.conformance_kind({ "type" => "bool" })
+    assert_nil IsolatedDependency.conformance_kind(nil)
   end
 
   def test_wrong_locked_version_rejected_before_activation
@@ -52,10 +52,10 @@ class IsolatedDependencyTest < Minitest::Test
     Dir.mktmpdir do |directory|
       path = File.join(directory, "reader.rb")
       File.write(path, "def read = 1\n")
-      digest, names = ProjectionReplay.source_index(path)
+      digest, names = ProjectionConformance.source_index(path)
       assert_equal "def read = 1", names.fetch(["read", 1]).first.slice
       File.write(path, "def read = 100\n")
-      updated, new_names = ProjectionReplay.source_index(path)
+      updated, new_names = ProjectionConformance.source_index(path)
       refute_equal digest, updated
       assert_equal "def read = 100", new_names.fetch(["read", 1]).first.slice
     end

@@ -5,7 +5,7 @@ require_relative "../web/portable_parameters"
 require "prism"
 
 module PortableTransaction
-  OBSERVED_BY = %w[transaction_replay].freeze
+  OBSERVED_BY = %w[transaction_conformance].freeze
   RUN_TIME_VALUES = {
     "ActiveRecord.default_transaction_isolation_level" =>
       "free: the level changes when a transaction raises, not what it returns; the contract types the block's value"
@@ -98,25 +98,25 @@ module PortableTransaction
   end
 
   def self.render(signature, path, lock, cache)
-    return [signature, { unresolved: "no transaction replay" }] unless File.file?(path)
-    replay = JSON.parse(File.binread(path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+    return [signature, { unresolved: "no transaction conformance" }] unless File.file?(path)
+    conformance = JSON.parse(File.binread(path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different transaction sources" unless replay.slice("lock", "sources", "closed_states") == expected
-    raise "Different transaction replay" unless replay.fetch("cases") == CASES &&
-      replay.fetch("handles") == HANDLES
+    raise "Different transaction sources" unless conformance.slice("lock", "sources", "closed_states") == expected
+    raise "Different transaction conformance" unless conformance.fetch("cases") == CASES &&
+      conformance.fetch("handles") == HANDLES
     rbs = <<~RBS
       class ::ActiveRecord::Transaction
         def open?: () -> bool
-        def closed?: () -> (#{(CLOSED_RESULTS.keys & replay.fetch("closed_states")).join(" | ")})
+        def closed?: () -> (#{(CLOSED_RESULTS.keys & conformance.fetch("closed_states")).join(" | ")})
       end
       class ::ActiveRecord::Base
         def self.transaction: [A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?
         def transaction: [A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?
       end
     RBS
-    [signature + rbs, { observations: replay, probes: probe(rbs),
-      certificate: certificate(rbs, replay) }]
+    [signature + rbs, { observations: conformance, probes: probe(rbs),
+      certificate: certificate(rbs, conformance) }]
   end
 
   def self.probe(rbs)
@@ -149,7 +149,7 @@ module PortableTransaction
     { accepted: 2, rejected: expected.size }
   end
 
-  def self.certificate(rbs, replay)
+  def self.certificate(rbs, conformance)
     handle, base = RBS::Parser.parse_signature(rbs).last
     members = base.members
     nullable = members.map do |method|
@@ -157,12 +157,12 @@ module PortableTransaction
       type.block.required && type.block.type.return_type.to_s == "A" && type.type.return_type.to_s == "A?"
     end
     rows = CASES.keys.map do |name|
-      result, persists = replay.fetch("cases").fetch(name)
+      result, persists = conformance.fetch("cases").fetch(name)
       "(.#{name.gsub(/_([a-z])/) { Regexp.last_match(1).upcase }}, .#{result}, #{persists})"
     end.join(", ")
     closed_type = handle.members.find { _1.name == :closed? }.overloads.first.method_type.type.return_type
     states = closed_type.types.map { |type| ".#{CLOSED_RESULTS.fetch(type.to_s)}" }.join(", ")
-    observations = replay.fetch("handles").values.map do |opened, closed|
+    observations = conformance.fetch("handles").values.map do |opened, closed|
       scalar = closed.is_a?(String) ? ":#{closed}" : closed.inspect
       "(.#{CLOSED_RESULTS.fetch(scalar)}, #{opened})"
     end.join(", ")

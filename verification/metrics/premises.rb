@@ -36,17 +36,17 @@
 # RUN_TIME_VALUES than the ratchet holds.
 #
 # A reviewed body ties a contract to one release of the library, so each
-# release with another body needs a reader. A replay does not: it calls the
+# release with another body needs a reader. A conformance does not: it calls the
 # public API on the app's own gems and the result must fit the model. So a
-# contract with marker premises names the replays that observe it:
+# contract with marker premises names the conformances that observe it:
 #
-#   OBSERVED_BY = %w[redirect_replay].freeze
+#   OBSERVED_BY = %w[redirect_conformance].freeze
 #
-# the names of replay scripts, as their run evidence is named. Where a
+# the names of conformance scripts, as their run evidence is named. Where a
 # pipeline checks it (dependencies/method_digests.rb), a body that nobody
-# read does not stop such a contract when one of its replays ran the
+# read does not stop such a contract when one of its conformances ran the
 # method. `--check` fails when more contracts with marker premises name no
-# replay than the ratchet holds.
+# conformance than the ratchet holds.
 require "json"
 require "prism"
 
@@ -121,7 +121,7 @@ module Premises
     found.each { _1.observers = observers }
   end
 
-  # The replay names in a contract's OBSERVED_BY, or nil when it has none.
+  # The conformance names in a contract's OBSERVED_BY, or nil when it has none.
   def self.observed_by(tree)
     node = tree.breadth_first_search { _1.is_a?(Prism::ConstantWriteNode) && _1.name == :OBSERVED_BY } or return
     value = node.value
@@ -132,8 +132,8 @@ module Premises
 
   # Who may stand for the methods that these marker texts sit in, in the
   # locked file at path: each contract that holds one of the texts, with
-  # the replays it names. nil when no contract holds a text or one of the
-  # contracts names no replay, because a body then needs a reader.
+  # the conformances it names. nil when no contract holds a text or one of the
+  # contracts names no conformance, because a body then needs a reader.
   def self.observers(premises, path, texts)
     holders = premises.select do |premise|
       premise.kind == "marker" && premise.values.intersect?(texts) && (!premise.key&.match?(PATH_KEY) || premise.key == path)
@@ -142,7 +142,7 @@ module Premises
     holders.to_h { [_1.file, _1.observers] }.sort.to_h
   end
 
-  # The contracts with marker premises that name no replay.
+  # The contracts with marker premises that name no conformance.
   def self.unobserved(root = ROOT)
     list(root).select { _1.kind == "marker" && _1.observers.nil? }.map(&:file).uniq.sort
   end
@@ -238,7 +238,7 @@ module Premises
     advice = { "marker" => "write the marker as \"Owner#name: line\" and put the method on the list, or derive the premise",
                "unclaimed" => "give each new method a claim with method_review.rb claim",
                "undeclared" => "give each new contract a RUN_TIME_VALUES; method_review.rb reads lists what its methods read",
-               "unobserved" => "give each new contract an OBSERVED_BY that names the replays that run its methods; method_review.rb observed lists them" }
+               "unobserved" => "give each new contract an OBSERVED_BY that names the conformances that run its methods; method_review.rb observed lists them" }
     held.each do |name, limit|
       count = now.fetch(name)
       return [false, "#{name} rose from #{limit} to #{count}: #{advice.fetch(name)}"] if count > limit
@@ -268,6 +268,6 @@ if $PROGRAM_NAME == __FILE__
     values = Premises.run_time
     puts "run-time values: #{values.fetch('held').map { |way, n| "#{way} #{n}" }.join(', ')}; #{values.fetch('undeclared').size} contracts name none yet"
     unobserved = Premises.unobserved
-    puts "replays: #{all.select { _1.kind == 'marker' }.map(&:file).uniq.size - unobserved.size} contracts name the replays that observe them; #{unobserved.size} name none yet"
+    puts "conformances: #{all.select { _1.kind == 'marker' }.map(&:file).uniq.size - unobserved.size} contracts name the conformances that observe them; #{unobserved.size} name none yet"
   end
 end

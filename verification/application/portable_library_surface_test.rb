@@ -67,7 +67,7 @@ class PortableLibrarySurfaceTest < Minitest::Test
     }
     text, report = declare(observation.merge(referenced:))
     assert_includes text, "module ::ActionMailer\nend\nclass ::ActionMailer::TestCase < ::ActiveSupport::TestCase\n  def assert_emails: "
-    # KeyError takes type arguments the replay does not know.
+    # KeyError takes type arguments the conformance does not know.
     assert_includes text, "class ::ActionController::ParameterMissing\n  def param: "
     # Its own initialize takes what new passes it.
     assert_includes text, "class ::ActionController::RoutingError < ::StandardError\n#{PortableLibrarySurface::INITIALIZE}end\n"
@@ -88,10 +88,10 @@ class PortableLibrarySurfaceTest < Minitest::Test
     RBS::Parser.parse_signature(text)
   end
 
-  def test_an_unresolved_replay_adds_nothing
-    text, report = render({ unresolved: "Rails surface replay version mismatch" })
+  def test_an_unresolved_conformance_adds_nothing
+    text, report = render({ unresolved: "Rails surface conformance version mismatch" })
     assert_equal SIGNATURE, text
-    assert_equal "Rails surface replay version mismatch", report[:unresolved]
+    assert_equal "Rails surface conformance version mismatch", report[:unresolved]
   end
   def test_fills_a_class_a_contract_writes_inside_a_module
     signature = <<~RBS

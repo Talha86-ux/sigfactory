@@ -38,7 +38,7 @@ module DependencyRecordCertificates
       next unless row.fetch("evidence")["record"]
       key = row.fetch("key")
       observed = witnesses.fetch(key)
-      raise "Missing record replay" unless observed.fetch("cases").positive?
+      raise "Missing record conformance" unless observed.fetch("cases").positive?
       member = methods.fetch(key.last(3))
       raise "Ambiguous record function" unless member.overloads.one?
       arity, fields = extract(member.overloads.first.method_type)

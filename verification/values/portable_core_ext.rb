@@ -8,7 +8,7 @@ require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_parameters"
 
 module PortableCoreExt
-  OBSERVED_BY = %w[core_ext_replay].freeze
+  OBSERVED_BY = %w[core_ext_conformance].freeze
   SOURCES = { "activesupport" => {
     "lib/active_support/all.rb" => ['require "active_support/core_ext"'],
     "lib/active_support/rails.rb" => ['require "active_support/core_ext/object/blank"'],
@@ -52,27 +52,27 @@ module PortableCoreExt
     { lock: Digest::SHA256.hexdigest(lock), sources: }
   end
 
-  def self.render(signature, replay_path, lock, cache)
-    return [signature, { unresolved: "no core extension replay" }] unless File.file?(replay_path)
-    replay = JSON.parse(File.binread(replay_path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+  def self.render(signature, conformance_path, lock, cache)
+    return [signature, { unresolved: "no core extension conformance" }] unless File.file?(conformance_path)
+    conformance = JSON.parse(File.binread(conformance_path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different core extension sources" unless replay.slice("lock", "sources") == expected
-    raise "Different blank observations" unless replay.fetch("blank") == BLANK && replay.fetch("present_negates") == true &&
-      replay.fetch("zoned_blank_owner") == "ActiveSupport::TimeWithZone"
-    raise "Different html_safe observations" unless replay.fetch("html_safe") == "ActiveSupport::SafeBuffer" &&
-      replay.fetch("html_safe_argument") == true
-    raise "Different to_sentence observations" unless replay.fetch("sentence") == SENTENCE && replay.fetch("sentence_argument") == true
-    raise "Different Time.zone observations" unless replay.fetch("zone_unset") == "nil" &&
-      replay.fetch("zone_set") == "ActiveSupport::TimeZone" && replay.fetch("zone_argument") == true
-    raise "Different calendar observations" unless replay.fetch("calendar") == CALENDAR
-    raise "Different pluralize observations" unless replay.fetch("plural") == PLURAL && replay.fetch("plural_strings") == true
-    raise "Different comparison observations" unless replay.fetch("compare") == { "time" => [true, false], "zoned" => [false, true] } &&
-      replay.fetch("compare_owner") == "Comparable"
-    raise "Different delegate observations" unless replay.fetch("delegate") == %w[Symbol Symbol] &&
-      replay.fetch("delegate_owner") == "Module"
+    raise "Different core extension sources" unless conformance.slice("lock", "sources") == expected
+    raise "Different blank observations" unless conformance.fetch("blank") == BLANK && conformance.fetch("present_negates") == true &&
+      conformance.fetch("zoned_blank_owner") == "ActiveSupport::TimeWithZone"
+    raise "Different html_safe observations" unless conformance.fetch("html_safe") == "ActiveSupport::SafeBuffer" &&
+      conformance.fetch("html_safe_argument") == true
+    raise "Different to_sentence observations" unless conformance.fetch("sentence") == SENTENCE && conformance.fetch("sentence_argument") == true
+    raise "Different Time.zone observations" unless conformance.fetch("zone_unset") == "nil" &&
+      conformance.fetch("zone_set") == "ActiveSupport::TimeZone" && conformance.fetch("zone_argument") == true
+    raise "Different calendar observations" unless conformance.fetch("calendar") == CALENDAR
+    raise "Different pluralize observations" unless conformance.fetch("plural") == PLURAL && conformance.fetch("plural_strings") == true
+    raise "Different comparison observations" unless conformance.fetch("compare") == { "time" => [true, false], "zoned" => [false, true] } &&
+      conformance.fetch("compare_owner") == "Comparable"
+    raise "Different delegate observations" unless conformance.fetch("delegate") == %w[Symbol Symbol] &&
+      conformance.fetch("delegate_owner") == "Module"
     extension = declare(signature)
-    [extension, { observations: replay, probes: probe(extension), certificate: certificate(replay.fetch("blank")) }]
+    [extension, { observations: conformance, probes: probe(extension), certificate: certificate(conformance.fetch("blank")) }]
   end
 
   def self.declare(signature)

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 bundle exec ruby verification/shop/shop.rb "$cache" > "$output/source.json"
 (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/queries/finder_replay.rb >&2
+  bundle exec ruby ../../../verification/queries/finder_conformance.rb >&2
   bundle exec ruby ../../../verification/shop/runtime.rb "$output/source.json"
 ) > "$output/runtime.json"
 (
@@ -23,7 +23,7 @@ bundle exec ruby verification/returns/dependency_storage_callers.rb "$output/sig
 bundle exec ruby verification/returns/callers.rb "$output/sig"
 (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/returns/constructor_replay.rb "$output/app"
+  bundle exec ruby ../../../verification/returns/constructor_conformance.rb "$output/app"
   bundle exec ruby ../../../verification/models/models.rb "$output/app"
   bundle exec ruby ../../../verification/models/dsl_trace.rb > "$output/dsl_trace.json"
 )
@@ -60,7 +60,7 @@ bundle exec ruby verification/testing/test_callers.rb "$output"
 bundle exec ruby verification/queries/query_bodies.rb "$output" "$cache"
 (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/queries/query_replay.rb "$output"
+  bundle exec ruby ../../../verification/queries/query_conformance.rb "$output"
 )
 bundle exec ruby verification/queries/query_contracts.rb "$output"
 bundle exec rbs -I "$output/sig" -I "$output/app/constructors.rbs" -I "$output/key_models.rbs" -I "$output/query_scopes.rbs" -I "$output/conversions.rbs" -I "$output/concerns.rbs" -I "$output/testing.rbs" -I "$output/queries.rbs" validate

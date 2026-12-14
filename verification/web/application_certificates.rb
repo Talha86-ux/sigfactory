@@ -14,7 +14,7 @@ module ApplicationCertificates
     return proof if report["unresolved"]
     observed = report.fetch("observation")
     flags = %w[before_boot after_boot route_module dynamic_option]
-    raise "Changed Rails application replay" unless observed.slice(*flags) == flags.to_h { [_1, true] }
+    raise "Changed Rails application conformance" unless observed.slice(*flags) == flags.to_h { [_1, true] }
     sources = report.fetch("config_hashes")
     raise "Missing Rails boot sources" unless sources.keys.sort == %w[config/application.rb config/environment.rb]
     declarations = RBS::Parser.parse_signature(signature).last
@@ -49,7 +49,7 @@ module ApplicationCertificates
       raise "Different route inclusion source" unless files.fetch(row.fetch("path")) == row.fetch("source_sha256")
       row.fetch("methods").each do |name|
         helper = helpers.fetch(name)
-        raise "Unreplayed route inclusion" unless helper.fetch("included")
+        raise "Unchecked route inclusion" unless helper.fetch("included")
         actual = method_types(declarations, "::#{row.fetch('owner')}", name.to_sym)
         expected = PortableRoutes.overloads(helper).map { RBS::Parser.parse_method_type(_1).to_s }
         raise "Changed included route helper overloads" unless actual == expected

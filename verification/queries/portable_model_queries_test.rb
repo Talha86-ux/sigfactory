@@ -17,8 +17,8 @@ class PortableModelQueriesTest < Minitest::Test
 
   def test_left_join_pluck_of_the_other_table_is_optional
     model = { associations: [{ name: "shelf", target: "Shelf" }], columns: [] }
-    models = { "Shelf" => { table: "replay_shelves", columns: [{ name: "id", type: "::Integer?" }] } }
-    assert_equal [["shelf", "(\"replay_shelves.id\") -> ::Array[::Integer?]"]],
+    models = { "Shelf" => { table: "conformance_shelves", columns: [{ name: "id", type: "::Integer?" }] } }
+    assert_equal [["shelf", "(\"conformance_shelves.id\") -> ::Array[::Integer?]"]],
       PortableModelQueries.left_pluck_arms(model, models)
     text = PortableModelQueries.join_methods(["shelf"], "::Parcel", true)
     assert_includes text, "def joins: (:shelf) -> ::Parcel::_Query"

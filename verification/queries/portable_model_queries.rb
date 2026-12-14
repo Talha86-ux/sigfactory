@@ -13,7 +13,7 @@ require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 
 module PortableModelQueries
-  OBSERVED_BY = %w[model_query_replay].freeze
+  OBSERVED_BY = %w[model_query_conformance].freeze
   MARKERS = { "activerecord" => {
     "lib/active_record/associations.rb" => [
       "def has_many(name, scope = nil, **options, &extension)", "def belongs_to(name, scope = nil, **options)",
@@ -564,7 +564,7 @@ module PortableModelQueries
   end
 
   def self.observation(path, lock, cache)
-    return { "unresolved" => "missing query replay" } unless File.file?(path)
+    return { "unresolved" => "missing query conformance" } unless File.file?(path)
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
@@ -573,13 +573,13 @@ module PortableModelQueries
     result
   end
 
-  def self.render(text, files, report, replay_path, lock, cache)
-    observation = observation(replay_path, lock, cache)
+  def self.render(text, files, report, conformance_path, lock, cache)
+    observation = observation(conformance_path, lock, cache)
     return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
     return [text, { observation:, models: [] }] if models.empty?
     groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
-    writer_path = File.join(File.dirname(replay_path), "writer_observations.json")
+    writer_path = File.join(File.dirname(conformance_path), "writer_observations.json")
     booted_writers = File.file?(writer_path) ? JSON.parse(File.read(writer_path)) : {}
     booted_writers = {} if booted_writers["unresolved"]
     edges = models.values.flat_map do |model|
@@ -655,7 +655,7 @@ module PortableModelQueries
           query_types[column.fetch(:name)] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && name_type == "::String?"
         end
       end
-      # A datetime column also takes a DateTime, as the replay checks.
+      # A datetime column also takes a DateTime, as the conformance checks.
       if keyed["datetime_write"]
         fields.transform_values! { _1 == TIME_INPUT ? "::Time | ::ActiveSupport::TimeWithZone | ::DateTime | ::String | nil" : _1 }
       end
@@ -824,7 +824,7 @@ module PortableModelQueries
       end
       # A record's [] reads an attribute by name as its reader does. A column
       # whose reader the model replaces keeps Active Record's writer and []
-      # of the stored value, which the replay checks.
+      # of the stored value, which the conformance checks.
       instance_defs = defs.reject(&:receiver).map { _1.name.to_s }
       if keyed["index"] && !instance_defs.include?("[]")
         stored = model.fetch(:columns).filter_map do |column|
@@ -840,7 +840,7 @@ module PortableModelQueries
         class_members << "  def []: #{(arms + ['(::Symbol | ::String) -> untyped']).join("\n    | ")}\n"
       end
       # Active Record answers name? for each column with true or false,
-      # which the replay checks. A def of the model's own keeps its body.
+      # which the conformance checks. A def of the model's own keeps its body.
       if keyed["predicate"]
         model.fetch(:columns).each do |column|
           predicate = "#{column.fetch(:name)}?"
@@ -850,7 +850,7 @@ module PortableModelQueries
         end
       end
       # The dirty predicates of each column answer true or false, which the
-      # replay checks with and without from: and to:.
+      # conformance checks with and without from: and to:.
       if keyed["dirty"]
         model.fetch(:columns).each do |column|
           column_name = column.fetch(:name).to_s

@@ -28,7 +28,7 @@ module BranchCertificates
       tree = row.fetch("evidence")["branches"]
       next unless tree
       key = row.fetch("key")
-      raise "Missing branch replay" unless witnesses.fetch(key).positive?
+      raise "Missing branch conformance" unless witnesses.fetch(key).positive?
       function = methods.fetch(key.last(3)).overloads.fetch(0).method_type.type
       result = function.return_type
       alternatives = result.is_a?(RBS::Types::Union) ? result.types : [result]

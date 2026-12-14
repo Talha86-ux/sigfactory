@@ -96,7 +96,7 @@ module PortableUpdates
     end
   end
 
-  # A datetime column also takes a DateTime where the model query replay
+  # A datetime column also takes a DateTime where the model query conformance
   # wrote one and read the same instant back.
   def self.render(files, report, flow, datetime: false)
     rows = calls(files)

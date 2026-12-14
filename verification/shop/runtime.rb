@@ -132,54 +132,54 @@ forwarding.fetch(:keyword_tags).each do |signature|
   tag = ["keyrest", "**"]
   raise "Unexpected keyword metadata on #{signature}" unless reflected.count(tag) == 1 && reflected - [tag] == expected
 end
-require_relative "../returns/projection_replay"
-require_relative "../returns/literal_replay"
-require_relative "../returns/branch_replay"
-require_relative "../returns/indexed_replay"
-require_relative "../returns/dependency_tuple_replay"
-require_relative "../returns/receiver_replay"
-require_relative "../returns/dependency_storage_replay"
+require_relative "../returns/projection_conformance"
+require_relative "../returns/literal_conformance"
+require_relative "../returns/branch_conformance"
+require_relative "../returns/indexed_conformance"
+require_relative "../returns/dependency_tuple_conformance"
+require_relative "../returns/receiver_conformance"
+require_relative "../returns/dependency_storage_conformance"
 named_scopes = scopes.invert
 projections = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
-  ProjectionReplay.verify(k, evidence, named_scopes) if evidence.key?("projection")
+  ProjectionConformance.verify(k, evidence, named_scopes) if evidence.key?("projection")
 end
 literals = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
   next if evidence.key?("projection") || evidence["receiver"] || evidence["branches"] || evidence["tuple"] || evidence["record"] || evidence["indexed"]
-  LiteralReplay.verify(k, evidence, named_scopes) if evidence["formals"] || evidence["empty_body"] || evidence["flow"]
+  LiteralConformance.verify(k, evidence, named_scopes) if evidence["formals"] || evidence["empty_body"] || evidence["flow"]
 end
 receiver_returns = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
-  ReceiverReplay.verify(k, evidence, named_scopes) if evidence["receiver"]
+  ReceiverConformance.verify(k, evidence, named_scopes) if evidence["receiver"]
 end
 branches = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
-  BranchReplay.verify(k, evidence, named_scopes) if evidence["branches"]
+  BranchConformance.verify(k, evidence, named_scopes) if evidence["branches"]
 end
 tuples = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
-  DependencyTupleReplay.verify(k, evidence, named_scopes) if evidence["tuple"]
+  DependencyTupleConformance.verify(k, evidence, named_scopes) if evidence["tuple"]
 end
 records = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
-  DependencyTupleReplay.verify(k, evidence, named_scopes) if evidence["record"]
+  DependencyTupleConformance.verify(k, evidence, named_scopes) if evidence["record"]
 end
 indices = readers[:matched].filter_map do |k|
   evidence = source.fetch(k).first.fetch("evidence")
-  IndexedReplay.verify(k, evidence, named_scopes) if evidence["indexed"]
+  IndexedConformance.verify(k, evidence, named_scopes) if evidence["indexed"]
 end
-summary[:replayed_indexed_returns] = indices.count { _1[:cases].positive? }
-summary[:replayed_record_returns] = records.count { _1.fetch(:cases).positive? }
-summary[:replayed_tuple_returns] = tuples.count { _1.fetch(:cases).positive? }
-summary[:replayed_local_returns] = (literals + projections).count { _1[:flow] && _1[:cases].positive? }
-summary[:replayed_branch_returns] = branches.count { _1.fetch(:cases).positive? }
-stored = DependencyStorageReplay.verify(report.fetch("gems"), named_scopes, scopes)
-summary[:replayed_constructors] = stored.count { !_1["rejection"] }
-summary[:replayed_receiver_returns] = receiver_returns.count { _1.fetch(:cases).positive? }
-summary[:replayed_projections] = projections.size
-summary[:replayed_literals] = literals.count { _1.fetch(:cases).positive? }
-summary[:replayed_empty_bodies] = literals.count { _1[:empty_body] && _1.fetch(:cases).positive? }
+summary[:checked_indexed_returns] = indices.count { _1[:cases].positive? }
+summary[:checked_record_returns] = records.count { _1.fetch(:cases).positive? }
+summary[:checked_tuple_returns] = tuples.count { _1.fetch(:cases).positive? }
+summary[:checked_local_returns] = (literals + projections).count { _1[:flow] && _1[:cases].positive? }
+summary[:checked_branch_returns] = branches.count { _1.fetch(:cases).positive? }
+stored = DependencyStorageConformance.verify(report.fetch("gems"), named_scopes, scopes)
+summary[:checked_constructors] = stored.count { !_1["rejection"] }
+summary[:checked_receiver_returns] = receiver_returns.count { _1.fetch(:cases).positive? }
+summary[:checked_projections] = projections.size
+summary[:checked_literals] = literals.count { _1.fetch(:cases).positive? }
+summary[:checked_empty_bodies] = literals.count { _1[:empty_body] && _1.fetch(:cases).positive? }
 warn summary.inspect
 puts JSON.generate({ inventory_sha256: Digest::SHA256.file(ARGV.fetch(0)).hexdigest, owners:, lock: report.fetch("lock"), summary:, projections:, literals:, receiver_returns:, branches:, tuples:, records:, indices:, stored:, readers:, observed:, ambiguous:, different:,
                      source_only: source.keys - matches - extra.keys, runtime_only: ordinary_only, guarded:,

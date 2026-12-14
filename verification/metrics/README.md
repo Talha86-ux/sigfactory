@@ -14,14 +14,14 @@ No number is committed to `main`, so a change to `main` never has to update one.
 | `target` | The target application and its pinned commit |
 | `versions` | Ruby, Lean, scarp, and the gem_rbs_collection revision the run used. A number that moves with only these changed comes from a tool, not from sigfactory |
 | `lean.models`, `lean.theorems`, `lean.sorry`, `lean.axioms` | Files in `lean/`, the theorems and lemmas in them, and the `sorry` and `axiom` declarations among them |
-| `lean.stages` | Each model by the furthest step it reached: `modeled` (only proved), `replayed` (a Ruby script compares its output with CRuby), `certified` (a Ruby script writes a Lean file from an observed run that imports the model). The step is read from the scripts, not written down |
-| `lean.build` | Whether `check.sh` built the models and ran their replays on this run |
+| `lean.stages` | Each model by the furthest step it reached: `modeled` (only proved), `conformed` (a Ruby script compares its output with CRuby), `certified` (a Ruby script writes a Lean file from an observed run that imports the model). The step is read from the scripts, not written down |
+| `lean.build` | Whether `check.sh` built the models and ran their conformances on this run |
 | `features` | The Rails features in [`features/`](features) that the target calls under `app/` and `lib/`, by stage: `open` (no Lean model), `shop` (a model, checked on the shop fixture only), `target` (checked on this target). `calls` sums the call sites of each stage |
 | `types` | The target's calls under `app/` and `lib/` after `sigfactory init`, from `scarp stats`: `typed`, `untyped`, `all`, and `unread`, the files the checker could not read. `null` when the run could not set up the target |
-| `bump` | Only with `--bump`: the portable check on the pinned lock and on [a neighbour release](#a-neighbour-release), with no contract changed and no body accepted. The two Rails versions, and for each lock the errors and untyped calls of the last stage, the questions, the methods that stood on a replay alone (`observed`), and the stops; then `untyped_added`, `errors_added`, and `stayed_typed`, which is 1.0 when no call became untyped and `null` otherwise, because the check prints no total of calls |
-| `evidence` | Only with `--evidence DIR`, the evidence folder of a portable check: the replays, how many were kept from an earlier run (`reused`), the states of the methods they ran, the largest closure, the methods that stood on a replay alone (`observed`), and the stops ([`evidence_check.rb`](../dependencies/evidence_check.rb)). The daily workflow does not run the portable check yet, so it writes no `evidence` |
-| `evidence.contracts` | Only with `--contracts LOCKFILE,CACHE` beside `--evidence`: one row a contract whose markers reach a method on that lock, weakest grade first. `grade` is `stopped` (its plan in the output folder is unresolved, with the reason, or a body it reads stands on nothing), `replay` (a body it reads stands on a replay alone), or `reviewed` (every body it reads is on the reviewed list); `reached` is the methods its markers reach, `run_by_replay` how many of them a replay it names ran, and `replays` those replays |
-| `evidence.grades`, `evidence.reached`, `evidence.run_by_replay` | The contracts at each grade, and the methods the contracts reach with the ones that need no reader after a release, each counted once: a method needs no reader when a replay of every contract that reads it ran it (`method_review.rb observed`). The page shows the two as one share and the rows as a table |
+| `bump` | Only with `--bump`: the portable check on the pinned lock and on [a neighbour release](#a-neighbour-release), with no contract changed and no body accepted. The two Rails versions, and for each lock the errors and untyped calls of the last stage, the questions, the methods that stood on a conformance alone (`observed`), and the stops; then `untyped_added`, `errors_added`, and `stayed_typed`, which is 1.0 when no call became untyped and `null` otherwise, because the check prints no total of calls |
+| `evidence` | Only with `--evidence DIR`, the evidence folder of a portable check: the conformances, how many were kept from an earlier run (`reused`), the states of the methods they ran, the largest closure, the methods that stood on a conformance alone (`observed`), and the stops ([`evidence_check.rb`](../dependencies/evidence_check.rb)). The daily workflow does not run the portable check yet, so it writes no `evidence` |
+| `evidence.contracts` | Only with `--contracts LOCKFILE,CACHE` beside `--evidence`: one row a contract whose markers reach a method on that lock, weakest grade first. `grade` is `stopped` (its plan in the output folder is unresolved, with the reason, or a body it reads stands on nothing), `conformance` (a body it reads stands on a conformance alone), or `reviewed` (every body it reads is on the reviewed list); `reached` is the methods its markers reach, `run_by_conformance` how many of them a conformance it names ran, and `conformances` those conformances |
+| `evidence.grades`, `evidence.reached`, `evidence.run_by_conformance` | The contracts at each grade, and the methods the contracts reach with the ones that need no reader after a release, each counted once: a method needs no reader when a conformance of every contract that reads it ran it (`method_review.rb observed`). The page shows the two as one share and the rows as a table |
 
 ## Add a feature or move it forward
 
@@ -55,7 +55,7 @@ ruby verification/metrics/site.rb history.jsonl site
 
 On 2026-12-13, at sigfactory `ce581a6` with Ruby 3.4.10 and scarp 0.1.0, on Writebook `45422f2`:
 
-- Lean: 58 models, 226 theorems, 0 `sorry`, 0 `axiom`. 46 models are certified, 5 replayed, 7 modeled.
+- Lean: 58 models, 226 theorems, 0 `sorry`, 0 `axiom`. 46 models are certified, 5 conformed, 7 modeled.
 - Features: Writebook calls 34 of the 36 features. 1 is checked on Writebook (status codes through `head`, 27 calls), 21 on the shop only, and 12 have no Lean model yet.
 - Types: 2,360 typed and 888 untyped of 3,322 calls in 117 files, the same as the baseline in [the plan](../PLAN.md#writebook).
 
@@ -76,7 +76,7 @@ What stays a `marker` is a line in a class body, or a line that no reviewed meth
 A reviewed body can read a value that is set when the app runs, such as a table in a constant or an option of the library, and the types can differ with it.
 So a contract with marker premises names those values in a `RUN_TIME_VALUES` constant, each with how its model holds it: `"argument"` (the model takes the value, read from the app), `"guarded: ..."` (the model takes one value for granted, and a check stops the contract when the app has another), `"assumed: ..."` (one value for granted, unchecked), or `"free: ..."` (no value changes what the contract types, and why).
 An empty hash says that the methods read none. `--check` also fails when more contracts have no `RUN_TIME_VALUES` than the ratchet holds, and on an entry of another form.
-A contract with marker premises also names the replays that observe it, in an `OBSERVED_BY` constant, so that [a replay can stand in place of a reader](../dependencies/README.md#a-replay-in-place-of-a-reader) when a body changes. `--check` fails when more such contracts name no replay than the ratchet holds (`unobserved`). On 2026-12-14, 15 contracts name their replays and 18 name none yet.
+A contract with marker premises also names the conformances that observe it, in an `OBSERVED_BY` constant, so that [a conformance can stand in place of a reader](../dependencies/README.md#a-conformance-in-place-of-a-reader) when a body changes. `--check` fails when more such contracts name no conformance than the ratchet holds (`unobserved`). On 2026-12-14, 15 contracts name their conformances and 18 name none yet.
 On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 bare markers; 288 methods on the list, 235 with no claim yet; 3 contracts name their run-time values (2 guarded, 4 free) and 30 name none yet.
 
 ## With and without the RBS collection
@@ -137,7 +137,7 @@ BUNDLE_PATH=/tmp/oss/bundle ruby verification/metrics/neighbour_lock.rb /tmp/oss
 ```
 
 It copies the target to `OUT/app`, pins the family's first gem to the version, and runs `bundle lock --update` on the family's gems only, with `--conservative`, so another gem moves only when Bundler must move it.
-It writes each gem that moved to `OUT/moved.json`, builds the archive cache of the new lock in `OUT/cache` with `cache_shop.rb`, and bundles the copy so that a replay can load its gems.
+It writes each gem that moved to `OUT/moved.json`, builds the archive cache of the new lock in `OUT/cache` with `cache_shop.rb`, and bundles the copy so that a conformance can load its gems.
 It prints each move, and warns for a gem outside the family with how it changed: `version moved`, `platforms only`, `added`, or `removed`.
 Do not commit what it writes.
 
@@ -146,7 +146,7 @@ On 2026-12-14, CodeTriage `b1041cb` with Rails 8.1.4.1 moved down to 8.1.4 (Ruby
 Two reviewed methods changed: `ActionDispatch::Cookies::CookieJar#[]=` and `ActionDispatch::Cookies::SerializedCookieJars#parse`.
 
 To check the target on the new lock, run `portable_check.sh` on `OUT/app` and `OUT/cache`, with `SIGFACTORY_TARGET_GEMFILE=OUT/app/Gemfile`.
-The replays that boot the shop load the shop's own Rails, so move the shop too and name its bundle: `neighbour_lock.rb test/fixture/shop rails VERSION SHOP_OUT`, then `SIGFACTORY_REPLAY_GEMFILE=SHOP_OUT/app/Gemfile`. With both named, the route replay still boots the target's copy.
-The cable replay installs the locked Action Cable from `OUT/cache` when the Ruby that runs it does not have that version.
+The conformances that boot the shop load the shop's own Rails, so move the shop too and name its bundle: `neighbour_lock.rb test/fixture/shop rails VERSION SHOP_OUT`, then `SIGFACTORY_CONFORMANCE_GEMFILE=SHOP_OUT/app/Gemfile`. With both named, the route conformance still boots the target's copy.
+The cable conformance installs the locked Action Cable from `OUT/cache` when the Ruby that runs it does not have that version.
 Then `measure.rb --bump PINNED_LOG,PINNED_OUT,MOVED_LOG,MOVED_OUT` adds the `bump` field to the line.
-On 2026-12-14, at `531c021` with the route change, CodeTriage on Rails 8.1.4 gave the same 94 errors and 1,335 untyped calls as on 8.1.4.1: every call stayed typed. The two changed cookie methods stood on the cookie replay alone (2 questions, 2 observed), with no stop.
+On 2026-12-14, at `531c021` with the route change, CodeTriage on Rails 8.1.4 gave the same 94 errors and 1,335 untyped calls as on 8.1.4.1: every call stayed typed. The two changed cookie methods stood on the cookie conformance alone (2 questions, 2 observed), with no stop.

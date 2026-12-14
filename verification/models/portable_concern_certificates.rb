@@ -22,7 +22,7 @@ module PortableConcernCertificates
     applications = row.fetch("inherited_queries")
     return [] if applications.empty?
     expected = %w[filtered parent_excluded sibling_excluded descendant_loaded direct_loaded decoder_rejects_sibling chained].to_h { [_1, true] }
-    raise "Changed STI replay" unless observation.fetch("inherited_scope") == expected
+    raise "Changed STI conformance" unless observation.fetch("inherited_scope") == expected
     applications.each_with_index.map do |(child, root), child_index|
       target = "::#{child}"
       scope = method_type(declarations, target, row.fetch("scope"), :singleton)
@@ -49,7 +49,7 @@ module PortableConcernCertificates
     evidence = queries.fetch("observation").fetch("concern")
     expected = { "class_methods" => true, "instance_methods" => true, "scopes" => true,
       "unrelated" => false, "translation" => "Array", "interpolation" => "String" }
-    raise "Changed Concern replay" unless evidence.slice(*expected.keys) == expected
+    raise "Changed Concern conformance" unless evidence.slice(*expected.keys) == expected
     models = queries.fetch("models").to_h { [_1.fetch("name"), _1] }
     declarations = RBS::Parser.parse_signature(signature).last
     rows.each_with_index do |row, index|

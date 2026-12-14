@@ -9,25 +9,25 @@ dependency_bundle=
 if [[ -n ${4:-} ]]; then
   dependency_bundle=$(cd "$4" && pwd)
 fi
-# The replays boot the shop. By default they load the shop's own gems; with
-# SIGFACTORY_REPLAY_GEMFILE they load the gems of that Gemfile instead, such as a
+# The conformances boot the shop. By default they load the shop's own gems; with
+# SIGFACTORY_CONFORMANCE_GEMFILE they load the gems of that Gemfile instead, such as a
 # prepared copy of the target, so they observe the target's locked versions.
-replay_gemfile=
-if [[ -n ${SIGFACTORY_REPLAY_GEMFILE:-} ]]; then
-  replay_gemfile=$(cd "$(dirname "$SIGFACTORY_REPLAY_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_REPLAY_GEMFILE")
+conformance_gemfile=
+if [[ -n ${SIGFACTORY_CONFORMANCE_GEMFILE:-} ]]; then
+  conformance_gemfile=$(cd "$(dirname "$SIGFACTORY_CONFORMANCE_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_CONFORMANCE_GEMFILE")
 fi
-# The replays that load gems and not the shop, such as Nokogiri's, need only
+# The conformances that load gems and not the shop, such as Nokogiri's, need only
 # the target's bundle: SIGFACTORY_TARGET_GEMFILE names it where the shop cannot
 # boot on the target's gems (CodeTriage has no sqlite3), and falls back to
-# SIGFACTORY_REPLAY_GEMFILE.
-target_gemfile=$replay_gemfile
+# SIGFACTORY_CONFORMANCE_GEMFILE.
+target_gemfile=$conformance_gemfile
 if [[ -n ${SIGFACTORY_TARGET_GEMFILE:-} ]]; then
   target_gemfile=$(cd "$(dirname "$SIGFACTORY_TARGET_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_TARGET_GEMFILE")
 fi
 # SIGFACTORY_CANDIDATES names files or folders of signatures that
 # sigfactory did not make, with a colon between two. Each method type in
 # them is a candidate (signatures/candidates.rb): it reaches the last
-# stage only when a replay on the target's gems saw it hold.
+# stage only when a conformance on the target's gems saw it hold.
 candidate_paths=()
 if [[ -n ${SIGFACTORY_CANDIDATES:-} ]]; then
   IFS=: read -r -a named_candidates <<< "$SIGFACTORY_CANDIDATES"
@@ -36,20 +36,20 @@ if [[ -n ${SIGFACTORY_CANDIDATES:-} ]]; then
   done
 fi
 target_bundle() {
-  replay_bundle
+  conformance_bundle
   if [[ -n $target_gemfile ]]; then
     export BUNDLE_GEMFILE=$target_gemfile
   fi
 }
-replay_bundle() {
+conformance_bundle() {
   cd "$root/test/fixture/shop"
-  if [[ -n $replay_gemfile ]]; then
-    export BUNDLE_GEMFILE=$replay_gemfile
+  if [[ -n $conformance_gemfile ]]; then
+    export BUNDLE_GEMFILE=$conformance_gemfile
   fi
 }
 cd "$(dirname "$0")/../.."
 root=$(pwd)
-# The replays that run a child Ruby on gems installed from the archives keep
+# The conformances that run a child Ruby on gems installed from the archives keep
 # each installed folder for the next run (dependencies/installed_archives.rb).
 # A caller names their root with SIGFACTORY_INSTALL_CACHE. Without it they
 # go to .installed/ in the cache argument when that folder can be written:
@@ -58,30 +58,30 @@ root=$(pwd)
 if [[ -z ${SIGFACTORY_INSTALL_CACHE:-} && -w $cache ]]; then
   export SIGFACTORY_INSTALL_CACHE=$cache/.installed
 fi
-# A caller that names SIGFACTORY_REPLAY_CACHE keeps each replay's result
-# there and gets it back while its key is the same (replay_cache.rb). With
-# no variable every replay runs.
-if [[ -n ${SIGFACTORY_REPLAY_CACHE:-} ]]; then
-  mkdir -p "$SIGFACTORY_REPLAY_CACHE"
-  SIGFACTORY_REPLAY_CACHE=$(cd "$SIGFACTORY_REPLAY_CACHE" && pwd)
-  export SIGFACTORY_REPLAY_CACHE
+# A caller that names SIGFACTORY_CONFORMANCE_CACHE keeps each conformance's result
+# there and gets it back while its key is the same (conformance_cache.rb). With
+# no variable every conformance runs.
+if [[ -n ${SIGFACTORY_CONFORMANCE_CACHE:-} ]]; then
+  mkdir -p "$SIGFACTORY_CONFORMANCE_CACHE"
+  SIGFACTORY_CONFORMANCE_CACHE=$(cd "$SIGFACTORY_CONFORMANCE_CACHE" && pwd)
+  export SIGFACTORY_CONFORMANCE_CACHE
 fi
-# Each replay loads the app's gems, so each leaves what it stood on in
+# Each conformance loads the app's gems, so each leaves what it stood on in
 # $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
 # script: the generators load none of the app's gems and need no evidence.
-replay() {
+conformance() {
   local evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json")
-  if [[ -z ${SIGFACTORY_REPLAY_CACHE:-} ]]; then
+  if [[ -z ${SIGFACTORY_CONFORMANCE_CACHE:-} ]]; then
     env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
     return
   fi
-  # With a folder for kept results, a replay whose key is the same as a kept
+  # With a folder for kept results, a conformance whose key is the same as a kept
   # run's prints that run's output and copies its evidence instead of running
-  # (dependencies/replay_cache.rb). Its stderr is held until it ends, so the
+  # (dependencies/conformance_cache.rb). Its stderr is held until it ends, so the
   # cache can refuse a run that printed a premise stop.
   local key out err status=0
   key=$(mktemp) out=$(mktemp) err=$(mktemp)
-  env "${evidence[@]}" ruby "$root/verification/dependencies/replay_cache.rb" fetch "$SIGFACTORY_REPLAY_CACHE" "$key" "$@" || status=$?
+  env "${evidence[@]}" ruby "$root/verification/dependencies/conformance_cache.rb" fetch "$SIGFACTORY_CONFORMANCE_CACHE" "$key" "$@" || status=$?
   if [[ $status == 0 ]]; then
     rm -f "$key" "$out" "$err"
     return 0
@@ -96,12 +96,12 @@ replay() {
   cat "$out"
   cat "$err" >&2
   if [[ $status == 0 && $keep == 3 ]]; then
-    env "${evidence[@]}" ruby "$root/verification/dependencies/replay_cache.rb" store "$SIGFACTORY_REPLAY_CACHE" "$key" "$out" "$err"
+    env "${evidence[@]}" ruby "$root/verification/dependencies/conformance_cache.rb" store "$SIGFACTORY_CONFORMANCE_CACHE" "$key" "$out" "$err"
   fi
   rm -f "$key" "$out" "$err"
   return "$status"
 }
-# A lookup that meets a body nobody read asks here whether a replay will
+# A lookup that meets a body nobody read asks here whether a conformance will
 # observe it (dependencies/method_digests.rb), in place of stopping the
 # contract. evidence_check.rb answers each question from the evidence.
 mkdir "$output/evidence"
@@ -115,36 +115,36 @@ bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$out
 (
   # When the target's bundle is not the one the shop boots on (only it is
   # named, or both are named apart, as for a target moved to another
-  # release), the route replay boots the target's own copy, which holds that
+  # release), the route conformance boots the target's own copy, which holds that
   # Gemfile, in its test environment: its draw block needs the app's gems
   # and models.
-  if [[ -n $target_gemfile && $target_gemfile != "$replay_gemfile" ]]; then
+  if [[ -n $target_gemfile && $target_gemfile != "$conformance_gemfile" ]]; then
     target_bundle
     export SIGFACTORY_ROUTE_APP=${target_gemfile%/*}
   else
-    replay_bundle
+    conformance_bundle
   fi
-  replay "$root"/verification/web/route_plan_replay.rb "$output/route_plan.json"
+  conformance "$root"/verification/web/route_plan_conformance.rb "$output/route_plan.json"
 ) > "$output/route_observations.json"
 bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/web/cookie_replay.rb "$output/cookie_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/web/cookie_conformance.rb "$output/cookie_plan.json"
 ) > "$output/cookie_observations.json"
 bundle exec ruby verification/web/portable_redirects.rb "$app/Gemfile.lock" "$cache" > "$output/redirect_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/web/redirect_replay.rb "$output/redirect_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/web/redirect_conformance.rb "$output/redirect_plan.json"
 ) > "$output/redirect_observations.json"
 bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile.lock" "$cache" > "$output/controller_response_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/web/controller_response_replay.rb "$output/controller_response_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/web/controller_response_conformance.rb "$output/controller_response_plan.json"
 ) > "$output/controller_response_observations.json"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/queries/model_query_replay.rb "$output/model_query_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/queries/model_query_conformance.rb "$output/model_query_plan.json"
 ) > "$output/model_query_observations.json"
 # The writers a model's own class and mixins define above Active Record, read
 # from a booted copy of the target; without one, no column writer is typed
@@ -152,7 +152,7 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
 (
   if [[ -n $target_gemfile ]]; then
     target_bundle
-    replay "$root"/verification/models/writer_replay.rb "${target_gemfile%/*}" 2>/dev/null ||
+    conformance "$root"/verification/models/writer_conformance.rb "${target_gemfile%/*}" 2>/dev/null ||
       echo '{"unresolved": "the copy of the target did not boot"}'
   else
     echo '{"unresolved": "no booted copy of the target"}'
@@ -160,87 +160,87 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
 ) > "$output/writer_observations.json"
 bundle exec ruby verification/models/portable_typed_ids.rb "$app" "$cache" > "$output/typed_id_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/models/typed_id_replay.rb "$output/typed_id_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/models/typed_id_conformance.rb "$output/typed_id_plan.json"
 ) > "$output/typed_id_observations.json"
 bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$output/money_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/models/money_replay.rb "$output/money_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/models/money_conformance.rb "$output/money_plan.json"
 ) > "$output/money_observations.json"
 (
   target_bundle
-  replay "$root"/verification/testing/nokogiri_replay.rb "$app/Gemfile.lock"
+  conformance "$root"/verification/testing/nokogiri_conformance.rb "$app/Gemfile.lock"
 ) > "$output/nokogiri_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/testing/portable_capybara"; puts JSON.pretty_generate(PortableCapybara.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/capybara_plan.json"
 (
   target_bundle
-  replay "$root"/verification/testing/capybara_replay.rb "$output/capybara_plan.json"
+  conformance "$root"/verification/testing/capybara_conformance.rb "$output/capybara_plan.json"
 ) > "$output/capybara_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/web/portable_devise"; plan = PortableDevise.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)); plan[:requests] = PortableDevise.mappings(File.binread(ARGV.fetch(2))) unless plan[:unresolved]; puts JSON.pretty_generate(plan)' \
   "$app/Gemfile.lock" "$cache" "$app/config/routes.rb" > "$output/devise_plan.json"
 (
   target_bundle
-  replay "$root"/verification/web/devise_replay.rb "$output/devise_plan.json"
+  conformance "$root"/verification/web/devise_conformance.rb "$output/devise_plan.json"
 ) > "$output/devise_observations.json"
 bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
 (
   target_bundle
-  replay "$root"/verification/dependencies/gem_constant_replay.rb "$output/gem_constant_plan.json"
+  conformance "$root"/verification/dependencies/gem_constant_conformance.rb "$output/gem_constant_plan.json"
 ) > "$output/gem_constant_observations.json"
 bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
 (
   target_bundle
-  replay "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
+  conformance "$root"/verification/application/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
 ) > "$output/library_surface_observations.json"
 if [[ ${#candidate_paths[@]} -gt 0 ]]; then
   bundle exec ruby verification/signatures/candidates.rb plan "${candidate_paths[@]}" > "$output/candidate_plan.json"
   (
     target_bundle
-    replay "$root"/verification/signatures/candidate_replay.rb "$output/candidate_plan.json" "$app/Gemfile.lock" "$output/library_surface_observations.json"
+    conformance "$root"/verification/signatures/candidate_conformance.rb "$output/candidate_plan.json" "$app/Gemfile.lock" "$output/library_surface_observations.json"
   ) > "$output/candidate_observations.json"
 fi
 bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$cache" > "$output/application_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/web/application_replay.rb "$output/application_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/web/application_conformance.rb "$output/application_plan.json"
 ) > "$output/application_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/values/portable_duration"; puts JSON.pretty_generate(PortableDuration.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/duration_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/values/duration_replay.rb "$output/duration_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/values/duration_conformance.rb "$output/duration_plan.json"
 ) > "$output/duration_observations.json"
 bundle exec ruby verification/values/portable_core_ext.rb "$app/Gemfile.lock" "$cache" > "$output/core_ext_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/values/core_ext_replay.rb "$output/core_ext_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/values/core_ext_conformance.rb "$output/core_ext_plan.json"
 ) > "$output/core_ext_observations.json"
-replay verification/testing/assertion_calls_replay.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
-replay verification/testing/cable_assertion_replay.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
-replay verification/models/global_id_replay.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
+conformance verification/testing/assertion_calls_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
+conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
+conformance verification/models/global_id_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/queries/portable_transaction"; puts JSON.pretty_generate(PortableTransaction.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/transaction_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/queries/transaction_replay.rb "$output/transaction_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/queries/transaction_conformance.rb "$output/transaction_plan.json"
 ) > "$output/transaction_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/models/portable_reader_expressions"; puts JSON.pretty_generate(PortableReaderExpressions.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/reader_expression_plan.json"
 (
-  replay_bundle
-  replay "$root"/verification/models/reader_expression_replay.rb "$output/reader_expression_plan.json"
+  conformance_bundle
+  conformance "$root"/verification/models/reader_expression_conformance.rb "$output/reader_expression_plan.json"
 ) > "$output/reader_expression_observations.json"
 bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
 (
   target_bundle
-  replay "$root"/verification/queries/temporal_postgres_replay.rb "$output/temporal_postgres_plan.json"
+  conformance "$root"/verification/queries/temporal_postgres_conformance.rb "$output/temporal_postgres_plan.json"
 ) > "$output/temporal_postgres_observations.json"
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence"
 if [[ -n $dependency_bundle ]]; then
@@ -416,6 +416,6 @@ LEAN_PATH="$build" lean "$output/PortableConcernChecks.lean"
 bundle exec ruby verification/web/application_certificates.rb "$output"
 lean -o "$build/ApplicationSurface.olean" verification/lean/ApplicationSurface.lean
 LEAN_PATH="$build" lean "$output/ApplicationSurfaceChecks.lean"
-# The generators after the replays read the archives again. A question one
+# The generators after the conformances read the archives again. A question one
 # of them added gets its answer here.
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence" > /dev/null

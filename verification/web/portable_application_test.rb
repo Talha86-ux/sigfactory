@@ -51,7 +51,7 @@ class PortableApplicationTest < Minitest::Test
     assert_empty PortableApplication.config_contract(app, files, config, [])
   end
 
-  def test_projects_only_replayed_helpers_without_local_overrides
+  def test_projects_only_conformanceed_helpers_without_local_overrides
     ruby = <<~RUBY
       class ReceiptLink
         include(::Rails.application.routes.url_helpers)

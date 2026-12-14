@@ -137,13 +137,13 @@ class MethodDigestsTest < Minitest::Test
     assert_equal digests(changed).fetch("Paper::Sheet#fold@0"), stop.fetch("digest")
   end
 
-  def test_a_replay_may_stand_for_a_body_that_nobody_read_where_a_pipeline_asks
+  def test_a_conformance_may_stand_for_a_body_that_nobody_read_where_a_pipeline_asks
     require_relative "method_review"
     marker = "halves = size / 2"
     other = "marks << at"
     MethodReview.premises = Premises.of("paper/folded.rb", <<~RUBY) + Premises.of("paper/creased.rb", %(module Creased\n  LIST_MARKERS = ["#{other}"].freeze\nend\n))
       module Folded
-        OBSERVED_BY = %w[fold_replay].freeze
+        OBSERVED_BY = %w[fold_conformance].freeze
         MARKERS = { "paper" => { "lib/paper/sheet.rb" => ["#{marker}"] } }.freeze
       end
     RUBY
@@ -156,9 +156,9 @@ class MethodDigestsTest < Minitest::Test
     ENV[MethodDigests::OBSERVED] = questions = File.join(@dir, "questions.jsonl")
     assert_silent { assert MethodDigests.reviewed?(*args) }
     assert_equal [{ "key" => key, "digest" => digest, "gem" => "paper-1.0.0", "markers" => [marker],
-                    "observers" => { "paper/folded.rb" => ["fold_replay"] } }], File.readlines(questions).map { JSON.parse(_1) }
+                    "observers" => { "paper/folded.rb" => ["fold_conformance"] } }], File.readlines(questions).map { JSON.parse(_1) }
 
-    # A contract that names no replay stops as before, and asks nothing.
+    # A contract that names no conformance stops as before, and asks nothing.
     capture_io { refute MethodDigests.reviewed?("paper-1.0.0", "lib/paper/sheet.rb", SHEET, [other], [line_of(other)]) }
     assert_equal 1, File.readlines(questions).size
 

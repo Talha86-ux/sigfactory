@@ -56,18 +56,18 @@ module PortableGemConstants
     { lock: Digest::SHA256.hexdigest(lock), names:, versions:, mocha:, minitest_mock: }
   end
 
-  def self.render(signature, replay_path, root, lock)
-    return [signature, { unresolved: "no gem constant replay" }] unless File.file?(replay_path)
-    replay = JSON.parse(File.binread(replay_path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+  def self.render(signature, conformance_path, root, lock)
+    return [signature, { unresolved: "no gem constant conformance" }] unless File.file?(conformance_path)
+    conformance = JSON.parse(File.binread(conformance_path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(root, lock)))
-    raise "Different gem constant plan" unless replay.slice("lock", "names", "versions", "mocha", "minitest_mock") == expected
-    constants = replay.fetch("constants")
-    versions = replay.fetch("loaded")
+    raise "Different gem constant plan" unless conformance.slice("lock", "names", "versions", "mocha", "minitest_mock") == expected
+    constants = conformance.fetch("constants")
+    versions = conformance.fetch("loaded")
     raise "Loaded gem version differs from the lock" unless versions.all? { |gem, version| expected.fetch("versions")[gem] == version }
-    extension = signature + declare(signature, constants) + patches(replay.fetch("patches"))
-    [extension, { constants: constants.keys.sort, patches: replay.fetch("patches"),
-      probes: probe(extension, constants, replay.fetch("patches")), certificate: certificate(constants) }]
+    extension = signature + declare(signature, constants) + patches(conformance.fetch("patches"))
+    [extension, { constants: constants.keys.sort, patches: conformance.fetch("patches"),
+      probes: probe(extension, constants, conformance.fetch("patches")), certificate: certificate(constants) }]
   end
 
   def self.declare(signature, constants)

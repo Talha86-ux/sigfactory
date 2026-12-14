@@ -17,7 +17,7 @@ lean = ["import ReturningSelf", "open Sigfactory.ReturningSelf"]
 emitted.select { _1.fetch("evidence")["receiver"] }.each do |entry|
   key = entry.fetch("key")
   observed = observations.fetch(key)
-  raise "Missing receiver replay" unless observed.fetch("cases").positive?
+  raise "Missing receiver conformance" unless observed.fetch("cases").positive?
   method = methods.fetch(key.last(3))
   raise "Multiple overloads" unless method.overloads.one?
   type = method.overloads.first.method_type

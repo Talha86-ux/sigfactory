@@ -21,16 +21,16 @@ module DependencyComposition
     end
     unless proof.values_at("inventory_sha256", "runtime_sha256", "rbs_sha256") == hashes.values_at(:source, :runtime, :signatures) &&
       boot.fetch("inventory_sha256") == hashes.fetch(:source) && inventory.fetch("isolation") == boot.fetch("scope")
-      raise "Dependency signature evidence does not match its replay"
+      raise "Dependency signature evidence does not match its conformance"
     end
     scope = boot.fetch("scope")
-    raise "Expected an archive-verified dependency replay" unless scope["activation"]
+    raise "Expected an archive-verified dependency conformance" unless scope["activation"]
     packages = Inventory.packages(lock, cache).to_h { [_1.fetch(:name), _1] }
     scope.fetch("versions").each do |name, id|
       recorded = scope.fetch("activation").fetch(name)
       actual = packages.fetch(name)
       unless recorded.fetch("id") == id && actual.values_at(:id, :sha256) == [id, recorded.fetch("digest")]
-        raise "Dependency replay used a different archive for #{name}"
+        raise "Dependency conformance used a different archive for #{name}"
       end
     end
     methods = DependencyCoverage.rbs_members(signatures)

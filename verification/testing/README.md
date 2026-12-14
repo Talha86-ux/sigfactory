@@ -4,7 +4,7 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 
 ## The test environment
 
-[Test replay](test_trace.rb) runs both original OrderTest cases through
+[Test conformance](test_trace.rb) runs both original OrderTest cases through
 Rails and Minitest autorun on an in-memory copy of the schema. The test
 process loads the schema before rails/test_help and disables automatic
 schema maintenance for this process. The after-run hook requires both
@@ -28,7 +28,7 @@ the original tests and helper. Equality arguments are independent. In
 this Minitest version 1 equals 1.0 but expecting nil fails even for nil.
 An empty array passes assert_empty and accounts for two assertions.
 The public empty? interface is conservative. Minitest also accepts a
-private empty? through __send__, as the replay demonstrates. The tested
+private empty? through __send__, as the conformance demonstrates. The tested
 domain includes block-based registrations and optional string messages.
 It does not cover method-name setup hooks, deferred messages or all
 ways a Ruby test can be registered.
@@ -42,7 +42,7 @@ will pass, or that arbitrary user predicates terminate.
 
 ## Test assertions for matches and collections
 
-The portable checker replays the locked Minitest archive in an isolated
+The portable checker conformances the locked Minitest archive in an isolated
 process with the corresponding Rails test case. It verifies the Rails
 alias for `assert_no_match` and tests matching and nonmatching strings,
 empty and nonempty collections, and membership. The match assertion
@@ -51,14 +51,14 @@ pattern. String patterns are escaped before matching.
 
 The membership declaration requires an `include?` method that accepts
 the element type. The empty assertion accepts any test subject and
-reports a failed assertion for a subject without `empty?`. The replay
+reports a failed assertion for a subject without `empty?`. The conformance
 checks failure as well as normal results. Lean checks that the emitted
-result type agrees with the replay, and Steep rejects an incorrect
+result type agrees with the conformance, and Steep rejects an incorrect
 result type and a non-pattern argument.
 
 ### Action Cable broadcasts
 
-The portable checker replays Action Cable's test helper on a private test
+The portable checker conformances Action Cable's test helper on a private test
 adapter with the locked Minitest version. It verifies the count of
 messages already on a stream and the count sent during a block,
 including a block that sends to a different stream. The block form
@@ -67,12 +67,12 @@ messages. Payload matching uses Action Cable's JSON normalization.
 
 The signatures are available to `ActionCable::TestCase`. For a pinned
 Turbo Rails test hook, the checker also records its inclusion of the
-helper in `ActiveSupport::TestCase`. The replay exercises the archived
+helper in `ActiveSupport::TestCase`. The conformance exercises the archived
 Turbo helper inclusion on a synthetic test class. Application suites
 are checked under normal Rails test loading with Active Job present.
 Lean distinguishes total count from block count, and Steep checks
 the stream, count, optional block, and successful result.
-The replay installs minitest and the locked Action Cable closure from
+The conformance installs minitest and the locked Action Cable closure from
 the archive cache when the running Ruby lacks them. A locked version
 that still cannot load leaves the plan unresolved.
 
@@ -87,7 +87,7 @@ positional or as keywords (`text:`, `count:`). `get` and `post` take the
 keywords the locked `Session#process` takes, read from its parameters:
 `query:` and `body:` come with Rails 8.2, and a keyword this contract has
 no type for stays untyped.
-A replay lists the public methods of the locked Nokogiri and its node set;
+A conformance lists the public methods of the locked Nokogiri and its node set;
 the declarations type the ones the contract needs and leave the rest
 untyped.
 When the app's routes are available, the same named path signatures are
@@ -108,7 +108,7 @@ bash verification/testing/integration_check.sh "$app/Gemfile.lock" "$cache" \
   "$output/gems.json" "$output/integration-observations.json"
 ```
 
-The replay activates the locked dependency closure and exercises a
+The conformance activates the locked dependency closure and exercises a
 small in-memory Rack app with route helpers. It verifies status returns,
 response assertions, the selector result and block argument, and
 rejected calls. The modeled request values exclude arbitrary Rack
@@ -137,7 +137,7 @@ An include inside a method or a condition adds nothing: the file does not
 settle whether the methods are there.
 
 The locked Capybara archive supplies the method list and the bodies. A
-replay drives `rack_test` against a one-page Rack app and records what
+conformance drives `rack_test` against a one-page Rack app and records what
 `visit`, `page`, `click_button`, `fill_in`, and the other calls return.
 `page` is a `Capybara::Session`. A click, `fill_in`, and `select` return
 the element they used. `check` and `uncheck` return that element or nil,
@@ -150,11 +150,11 @@ the DSL is declared untyped.
 
 [Capybara.lean](../lean/Capybara.lean) says a class that did not include
 the DSL answers none of these names, and that `visitt` is not one of them.
-The probe accepts the calls the replay ran and rejects `visitt`, a
+The probe accepts the calls the conformance ran and rejects `visitt`, a
 `fill_in` without `with:`, and a `visit` with two arguments.
 
 `ActionDispatch::SystemTestCase` is one of the checked bases, and a test that inherits an app test case, such as `ApplicationSystemTestCase`, is declared when that case reaches a checked base. A system test answers the app's route helpers, as its `method_missing` forwards a name its `url_helpers` answer; the archive markers say so.
 
-`ActionCable::Connection::TestCase` is a checked base too, and a test class may be written inside an app module, such as `module ApplicationCable` around `class ConnectionTest`. Where the app locks Action Cable, the Rails surface replay loads it and lists the Action Cable classes the app names; a skeleton class may inherit `ActionCable::Connection::Base` or `ActionCable::Channel::Base` and call their macros, such as `identified_by`.
+`ActionCable::Connection::TestCase` is a checked base too, and a test class may be written inside an app module, such as `module ApplicationCable` around `class ConnectionTest`. Where the app locks Action Cable, the Rails surface conformance loads it and lists the Action Cable classes the app names; a skeleton class may inherit `ActionCable::Connection::Base` or `ActionCable::Channel::Base` and call their macros, such as `identified_by`.
 
 A test class may be named three or more names deep, such as `Oauth::Client::MetadataDocumentTest`, when its first name is an app module and each middle name is an Active Record model of the app or a directory the autoloader makes a module, such as `Accounts::OutsideApps`. The test signature reopens such a model without its superclass, so the file stands alone in a probe.

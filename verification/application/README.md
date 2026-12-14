@@ -33,17 +33,17 @@ get its calls, such as for
 [a comparison with another set of signatures](../metrics/README.md#with-and-without-the-rbs-collection).
 Keep it local too.
 
-The replays boot the shop with the shop's own gems. When the target locks
-other versions, set `SIGFACTORY_REPLAY_GEMFILE` to the Gemfile of a copy of
-the target whose bundle is installed, and the replays load those gems
+The conformances boot the shop with the shop's own gems. When the target locks
+other versions, set `SIGFACTORY_CONFORMANCE_GEMFILE` to the Gemfile of a copy of
+the target whose bundle is installed, and the conformances load those gems
 instead, so they observe the versions the target locks.
 
 ```sh
-SIGFACTORY_REPLAY_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+SIGFACTORY_CONFORMANCE_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
 ```
 
 When the shop cannot boot on the target's gems, such as a target without
-sqlite3, set `SIGFACTORY_TARGET_GEMFILE` instead. Only the replays that load
+sqlite3, set `SIGFACTORY_TARGET_GEMFILE` instead. Only the conformances that load
 gems and not the shop, such as Nokogiri's, then use the target's bundle.
 
 A source marker is one line, or a list of the lines that different versions
@@ -57,7 +57,7 @@ the same files with both generated environments.
 bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/combined tmp/archive-checked
 ```
 
-The linkage checks the application lock, archive identities and replay
+The linkage checks the application lock, archive identities and conformance
 digests before it imports dependency declarations. Identical method
 declarations are included once. A conflicting declaration stops the
 linkage with its owner and method name. The run emits `combined.rbs`,
@@ -67,16 +67,16 @@ also point to an observed method with no emitted signature. The report
 keeps those diagnostics and records the observed source location.
 Bundles with constructor observations also import their generated generic
 constructors and readers after reproducing both the RBS and its evidence
-from the verified replay. Older bundles without constructor observations
+from the verified conformance. Older bundles without constructor observations
 remain usable. The composition report counts attribute readers and checks
 that reopened classes agree on their type parameters.
 
 The application surface uses the conventional `config/environment.rb`
-bootstrap to type `Rails.application` in application code. The replay
+bootstrap to type `Rails.application` in application code. The conformance
 observes `nil` before registration and the configured application after
 boot. Verified path helpers are attached to the application's own route
 set. A direct `include Rails.application.routes.url_helpers` on a top-level
-class can also receive instance signatures. The replay compares calls on
+class can also receive instance signatures. The conformance compares calls on
 the helper module and an instance that includes it. The projection checks
 the source location and skips visible local overrides and competing mixins.
 A constructor with one required argument and a sole direct assignment of
@@ -84,7 +84,7 @@ that argument receives its exact call shape. The argument accepts any value
 at construction time. Whether the value is suitable for a later route call
 remains a separate condition.
 A custom configuration reader is emitted for a used, unique literal
-assignment when the replayed configuration class has no method with
+assignment when the checked configuration class has no method with
 that name. An already declared class can also receive signatures for
 singleton methods that directly return a known config reader or pass one
 positional argument unchanged to a known route helper.
@@ -144,7 +144,7 @@ is left as it is.
 The contracts declare some Rails classes (`ActiveRecord::Base`, `ActionController::Parameters`,
 `ActionController::Base`, the test cases) and each model's relation and
 association proxy (`_Query`, `_Rows`) with only the methods they type, so
-every other method would be refused. [The surface replay](library_surface_replay.rb)
+every other method would be refused. [The surface conformance](library_surface_conformance.rb)
 loads the locked Rails frameworks, without the app, and lists the public
 and private instance methods and the public class methods of each, and
 [the surface](portable_library_surface.rb) declares, untyped, each one
@@ -155,7 +155,7 @@ A model's declaration also takes, untyped, each method a macro in its own
 body defines (association readers, writers and builders, `attr_*`,
 `has_secure_password`) that no contract types, such as the reader of a
 `belongs_to` with options the association contract does not read.
-The replay also lists each other class and module of those frameworks that
+The conformance also lists each other class and module of those frameworks that
 the app's sources name, such as `ActionMailer::TestCase`,
 `ActiveJob::TestHelper` or `ActionView::Helpers::DateHelper`, with every
 method it answers. One no contract declares is declared with them all,
@@ -165,7 +165,7 @@ name is declared only inside names that are declared or listed, since an
 outer name may be a class. This runs before the skeletons, so an app class
 may mix in such a module. A mailer's skeleton also answers each public
 action on the class, as `ActionMailer::Base` does.
-A class whose own `initialize` is not `Object`'s, as the replay says, also
+A class whose own `initialize` is not `Object`'s, as the conformance says, also
 takes an untyped `initialize`, so `new` passes it any arguments; a model's
 typed `initialize` still comes first.
 A class another contract declares also takes each library module its body
@@ -176,7 +176,7 @@ A class a contract writes inside a module, such as `class Request` in
 methods it leaves out too.
 The index operators `[]` and `[]=` a class answers, such as
 `ActionController::Parameters#[]=`, are added the same way.
-Where a test file requires `rails/test_help`, the replay first includes
+Where a test file requires `rails/test_help`, the conformance first includes
 the Active Record test modules that file adds to `ActiveSupport::TestCase`
 (`TestFixtures`, `TestDatabases`, and the query assertions), so
 `fixtures` and the rest are listed.
@@ -200,7 +200,7 @@ those are declared untyped on the model.
 A Rails app names `URI`, `JSON`, or `Digest` with no `require` of its own,
 because the frameworks loaded them. The rbs gem ships signatures of the
 standard library, and nothing names them for the checker when no RBS
-collection is read. So the surface replay also lists the require name of
+collection is read. So the surface conformance also lists the require name of
 each file loaded once the frameworks are required, before it requires
 the test cases or anything of its own. The last stage,
 `with_standard_libraries`, adds a `library` line for each of those names
@@ -217,7 +217,7 @@ The rbs gem's declaration of a library class is closed, and a gem adds
 methods to such classes: Active Support adds `html_escape_once` to
 `ERB::Util`, and `BigDecimal` answers the `minutes` it adds to `Numeric`.
 So [the generator](portable_standard_libraries.rb) writes a plan of every
-class and module the rbs gem declares for a library, the surface replay
+class and module the rbs gem declares for a library, the surface conformance
 lists what each loaded one answers, and the stage adds each method that
 no signature declares, untyped (`standard_library_surface` in the report,
 `standard_libraries.rbs` in the output). It types nothing. A class of
@@ -246,7 +246,7 @@ else moves: Writebook has 259 errors at this stage and Lobsters 308.
 
 A run that names signatures sigfactory did not make in
 `SIGFACTORY_CANDIDATES` gets one more stage after that one,
-`with_candidates`: each method type in those files that a replay saw hold
+`with_candidates`: each method type in those files that a conformance saw hold
 on the target's gems, on the same signatures and libraries
 ([how](../signatures/README.md#candidates)). `checked/` then keeps that
 stage. No stage before it reads the candidates, so their counts are the
@@ -297,7 +297,7 @@ callback ordering is outside this rule.
 raises and proves that filtering cannot add an element. [The checker](../queries/finder_certificates.rb)
 reparses both finder overload sets and confirms the owner, required
 keyword names and nilability decisions. Ruby supplies dispatch and column
-evidence. The controlled [Rails replay](../queries/finder_replay.rb) in shop_check
+evidence. The controlled [Rails conformance](../queries/finder_conformance.rb) in shop_check
 checks a missing row and a matching row on both receivers, normalization,
 reload identity and collection filters. The portable run itself stays
 static and checks each setup binding and each model's finder distinction
@@ -312,7 +312,7 @@ The model distinguishes a callback throwing :abort from a callback
 raising ActiveRecord::Rollback. It assumes the usual Active Record
 transaction wrapper and no application replacement of the write method.
 
-The [shop replay](../queries/update_replay.rb) receives 24 cases from Lean through
+The [shop conformance](../queries/update_conformance.rb) receives 24 cases from Lean through
 projections.sh. On each path it checks the result or exception and
 reloads a stored marker to detect whether the save persisted. It also
 compares observed values with every generated overload in the shop
@@ -372,7 +372,7 @@ report without emitting a method. Private helpers can propagate return
 information without becoming public declarations.
 
 [Broadcast.lean](../lean/Broadcast.lean) proves the condition for an array
-result in a chain of guards ending in a subscriber lookup. The replay
+result in a chain of guards ending in a subscriber lookup. The conformance
 in projections.sh uses synthetic guards and real inline, async and test
 servers. It waits for subscription acknowledgement before publishing.
 A channel with no subscribers can return nil. With subscribers the
@@ -393,7 +393,7 @@ result.
 
 [Scalar.lean](../lean/Scalar.lean) proves the zero-offset rule for all modeled
 string lengths and shows how an intervening write can invalidate a
-guard on an attribute. The replay covers empty strings, multibyte
+guard on an attribute. The conformance covers empty strings, multibyte
 characters, out-of-range and negative offsets, unbounded clamps and
 inverted bounds. It demonstrates the guard counterexample by clearing a
 nullable attribute on an actual Active Record object during conversion.
@@ -414,7 +414,7 @@ bindings outside those sources.
 [Constant.lean](../lean/Constant.lean) models a frozen array of strings and
 integers. It proves that appending to the frozen array or editing a
 string in place preserves the sequence of element classes. The CRuby
-replay also demonstrates how rebinding the constant changes those
+conformance also demonstrates how rebinding the constant changes those
 classes even when the original array was frozen. RBS tracks the
 element classes and allows the values to vary.
 
@@ -431,8 +431,8 @@ Any helper body outside the recognized return patterns stays unresolved.
 [ObjectTuple.lean](../lean/ObjectTuple.lean) specifies the positional mapping
 and the nil padding of short tuples. The generated checks compare
 each reader in the RBS with the element at its slot on each recorded
-exit. The CRuby replay covers short, matching, long and differently
-typed tuples. A separate Rails replay shows that an association
+exit. The CRuby conformance covers short, matching, long and differently
+typed tuples. A separate Rails conformance shows that an association
 projection can still include nil from an unsaved record even when the
 database column has a NOT NULL constraint.
 
@@ -447,7 +447,7 @@ copy. The target file retains its original contents.
 
 [Tally.lean](../lean/Tally.lean) proves that tallying a nonempty input supplies
 a pair for selection and models the nil result after clearing the
-counts. The CRuby replay also covers ties and an Array subclass that
+counts. The CRuby conformance also covers ties and an Array subclass that
 overrides empty?. The inference relies on ordinary dispatch and stable
 inputs through the guard and tally. It supplies no global max_by
 overload.
@@ -465,7 +465,7 @@ hypothesis.
 
 [Numeric.lean](../lean/Numeric.lean) distinguishes absent values from finite and
 infinite floats. Its classification of token cases is an assumption
-checked by the CRuby replay. A long decimal can overflow to infinity,
+checked by the CRuby conformance. A long decimal can overflow to infinity,
 compact retains infinity, and rounding infinity to an Integer raises.
 The generated RBS covers the class of the normal return values. It
 makes no claim about finiteness or exception freedom.
@@ -478,8 +478,8 @@ argument locations and checks normal returns for a restricted set of
 numeric expressions and conversions. The signature describes Float
 arguments and String results on normal return.
 
-[Format.lean](../lean/Format.lean) models rounding for a bounded replay domain
-of exactly representable quarter increments. The CRuby replay checks
+[Format.lean](../lean/Format.lean) models rounding for a bounded conformance domain
+of exactly representable quarter increments. The CRuby conformance checks
 ties in both directions, a literal alias, and rounding failures. It
 also reproduces a finite Float overflowing during scaling. The Lean
 model describes these cases without modeling the full floating-point
@@ -489,7 +489,7 @@ The Steepfile reads the standard libraries the app requires by a literal `requir
 
 The check hands the checker the classes and modules the signatures declare, so a callback block such as `before_action do` reads as an instance of its class, as Ruby runs it.
 
-Where a test file requires a gem's Minitest integration, such as `webmock/minitest`, the surface replay requires it too, so the test cases list the methods it mixes into `Minitest::Test`.
+Where a test file requires a gem's Minitest integration, such as `webmock/minitest`, the surface conformance requires it too, so the test cases list the methods it mixes into `Minitest::Test`.
 
 A module that one declared class alone includes, directly or through another such module, runs on that class. The check declares it, when no contract does, with the methods its body and its `class_methods do` define, untyped, and the app modules it includes. Its defs read with that class and the module as self, its `class_methods do` with the class's singleton, and its `included do` block with the class's singleton.
 
@@ -501,7 +501,7 @@ The class that includes such a module includes the declared module too, so it an
 
 A plain class body may hold `class << self` with defs and visibility calls, which Outline reads as the class's own methods. A module that extends itself, such as `module Oauth::McpServer; extend self`, is declared with its instance methods, since they run on the module.
 
-An app helper runs in the app's view, which Rails builds from `ActionView::Base` with the routes' `url_helpers` and every app helper included (`ActionView::Rendering.build_view_context_class`; the archive markers say so). So a helper module's self is `ActionView::Base & Helper`, `ActionView::Base` lists what the replay sees it answer, the routes contract gives it the route helpers, and each name a controller passes to `helper_method` is a view method, untyped.
+An app helper runs in the app's view, which Rails builds from `ActionView::Base` with the routes' `url_helpers` and every app helper included (`ActionView::Rendering.build_view_context_class`; the archive markers say so). So a helper module's self is `ActionView::Base & Helper`, `ActionView::Base` lists what the conformance sees it answer, the routes contract gives it the route helpers, and each name a controller passes to `helper_method` is a view method, untyped.
 
 A plain class may call Active Support's class attribute macros (`mattr_accessor`, `cattr_reader`, and the rest) with symbols and the options `default:`, `instance_reader:`, `instance_writer:`, and `instance_accessor:`. Each defines its reader and writer on the class and, unless an option is `false`, on instances, untyped; `Module` takes the macros themselves.
 
@@ -509,8 +509,8 @@ A concern that two or more declared classes include, and no module does, is decl
 
 A module that some code mixes in where Outline does not see it gets no self from these rules: a call with a receiver, such as `ActiveStorage::DiskController.include M`, or one inside a block or a method, such as `class_eval do include M end`. It also runs on what that code names.
 
-Action Mailbox is a library base like Action Cable: `routing` and the processing callbacks settle a mailbox, and the surface replay lists the base's methods where the app locks `actionmailbox`. An untyped surface method takes `(*untyped)` with no `**untyped`, because with a keyword rest Steep reads a braceless hash such as `routing(/x/ => :inbox)` as keywords and refuses the Regexp key. A rest of positionals alone takes keywords as a hash.
+Action Mailbox is a library base like Action Cable: `routing` and the processing callbacks settle a mailbox, and the surface conformance lists the base's methods where the app locks `actionmailbox`. An untyped surface method takes `(*untyped)` with no `**untyped`, because with a keyword rest Steep reads a braceless hash such as `routing(/x/ => :inbox)` as keywords and refuses the Regexp key. A rest of positionals alone takes keywords as a hash.
 
-A plain class may inherit a class from a gem the gem constant contract loads, such as `Parslet::Parser` or `SVG::Graph::TimeSeries`: the gem constant plan names each superclass the app does not define, and the skeleton keeps a class whose superclass the replay found. The gem's private and protected instance methods are declared too, untyped, because a subclass calls them without a receiver. Parslet's `rule(:name) { ... }` defines the instance method `name` and runs its block on the parser, so the skeleton declares each rule untyped and gives `rule` a block whose self is the parser class's instance.
+A plain class may inherit a class from a gem the gem constant contract loads, such as `Parslet::Parser` or `SVG::Graph::TimeSeries`: the gem constant plan names each superclass the app does not define, and the skeleton keeps a class whose superclass the conformance found. The gem's private and protected instance methods are declared too, untyped, because a subclass calls them without a receiver. Parslet's `rule(:name) { ... }` defines the instance method `name` and runs its block on the parser, so the skeleton declares each rule untyped and gives `rule` a block whose self is the parser class's instance.
 
 A model that no other contract declares, such as one whose table the schema contract leaves out, is declared as a skeleton under the superclass another contract declares, such as ApplicationRecord. Its validations and callbacks define no method, so they keep the body settled.

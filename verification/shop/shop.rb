@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Replay the pinned Rack reader in a fresh process with only RBS core types.
+# Check the pinned Rack reader in a fresh process with only RBS core types.
 require_relative "../dependencies/inventory"
 require "rbs/test"
 

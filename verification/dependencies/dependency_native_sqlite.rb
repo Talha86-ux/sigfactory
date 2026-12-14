@@ -98,7 +98,7 @@ module DependencyNativeSQLite
     sha256 = Digest::SHA256.file(loaded.first).hexdigest
     return { unresolved: "loaded SQLite binary differs from archive" } unless sha256 == candidate.fetch("binaries").fetch(binary)
     owners = { "SQLite3" => SQLite3, "SQLite3::Database" => SQLite3::Database, "SQLite3::Statement" => SQLite3::Statement }
-    result = replay(candidate.fetch("methods"), owners).merge(binary:, sha256:)
+    result = conformance(candidate.fetch("methods"), owners).merge(binary:, sha256:)
     result[:prepare] = observe_prepare(root, candidate.fetch("prepare")) if candidate["prepare"]
     if candidate["cursor"] && candidate.fetch("methods").any? { _1.fetch("kind") == "row" }
       result[:cursor] = DependencySQLiteCursor.observe(root, candidate.fetch("cursor"))
@@ -136,7 +136,7 @@ module DependencyNativeSQLite
     db.close if db && !db.closed?
   end
 
-  def self.replay(methods, owners)
+  def self.conformance(methods, owners)
     db = SQLite3::Database.new(":memory:")
     rowid = 1 << 40
     db.execute("CREATE TABLE probe (id INTEGER PRIMARY KEY)")

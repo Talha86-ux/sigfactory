@@ -6,18 +6,18 @@ structure Counts where
   candidates : Nat
   emitted : Nat
   rejected : Nat
-  replayUnsupported : Nat
+  conformanceUnsupported : Nat
   uninferred : Nat
-  outsideReplay : Nat
+  outsideConformance : Nat
   deriving DecidableEq
 
 def accounts (row : Counts) : Bool :=
-  row.candidates == row.emitted + row.rejected + row.replayUnsupported + row.uninferred + row.outsideReplay
+  row.candidates == row.emitted + row.rejected + row.conformanceUnsupported + row.uninferred + row.outsideConformance
 
 def aggregate (rows : List Counts) : Counts :=
   rows.foldl (fun total row => ⟨total.candidates + row.candidates, total.emitted + row.emitted,
-    total.rejected + row.rejected, total.replayUnsupported + row.replayUnsupported,
-    total.uninferred + row.uninferred, total.outsideReplay + row.outsideReplay⟩) ⟨0, 0, 0, 0, 0, 0⟩
+    total.rejected + row.rejected, total.conformanceUnsupported + row.conformanceUnsupported,
+    total.uninferred + row.uninferred, total.outsideConformance + row.outsideConformance⟩) ⟨0, 0, 0, 0, 0, 0⟩
 
 structure StorageCounts where
   candidateClasses : Nat

@@ -52,7 +52,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       # A failed build is a measurement, not a failed run: it goes into the
       # line as lean.build, and the counts stay.
-      - name: Build the Lean models and run their replays
+      - name: Build the Lean models and run their conformances
         id: lean
         run: |
           if bash verification/check.sh; then echo "result=pass" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi

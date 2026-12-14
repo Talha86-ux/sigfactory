@@ -48,7 +48,7 @@ class PortableStandardLibrariesTest < Minitest::Test
     end
   RBS
 
-  # What the replay prints of a loaded class, through JSON as in a run.
+  # What the conformance prints of a loaded class, through JSON as in a run.
   # Psych, which the test runner loads, gives every class a yaml_tag; it is
   # left out so the expected text does not depend on the runner.
   def listed(value, outside = {})

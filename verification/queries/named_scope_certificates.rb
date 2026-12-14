@@ -13,8 +13,8 @@ module NamedScopeCertificates
   def self.render(report, signature)
     scopes = report.fetch("named_scopes")
     return [] if scopes.empty?
-    replay = report.fetch("model_queries").fetch("observation").fetch("scope")
-    raise "Changed scope observation" unless replay == {
+    conformance = report.fetch("model_queries").fetch("observation").fetch("scope")
+    raise "Changed scope observation" unless conformance == {
       "scoped" => true, "filtered" => true, "method_owner_anonymous" => true, "independent" => false, "fallback" => true, "chained" => true, "class_method" => true
     }
     declarations = RBS::Parser.parse_signature(signature).last

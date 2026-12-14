@@ -4,7 +4,7 @@
 require_relative "../web/portable_parameters"
 
 module PortableDuration
-  OBSERVED_BY = %w[duration_replay].freeze
+  OBSERVED_BY = %w[duration_conformance].freeze
   NUMERIC = "lib/active_support/core_ext/numeric/time.rb"
   DURATION = "lib/active_support/duration.rb"
   TIME = "lib/active_support/core_ext/time/calculations.rb"
@@ -31,15 +31,15 @@ module PortableDuration
     { lock: Digest::SHA256.hexdigest(lock), sources: }
   end
 
-  def self.render(signature, replay_path, lock, cache)
-    return [signature, { unresolved: "no duration replay" }] unless File.file?(replay_path)
-    replay = JSON.parse(File.binread(replay_path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+  def self.render(signature, conformance_path, lock, cache)
+    return [signature, { unresolved: "no duration conformance" }] unless File.file?(conformance_path)
+    conformance = JSON.parse(File.binread(conformance_path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different duration sources" unless replay.slice("lock", "sources") == expected
-    rows = replay.fetch("units")
-    raise "Different duration observations" unless rows == UNITS && replay.fetch("explicit") == %w[time zoned] &&
-      replay.fetch("implicit") == %w[time zoned] && replay.fetch("later") == { "explicit" => %w[time zoned], "implicit" => %w[time zoned] }
+    raise "Different duration sources" unless conformance.slice("lock", "sources") == expected
+    rows = conformance.fetch("units")
+    raise "Different duration observations" unless rows == UNITS && conformance.fetch("explicit") == %w[time zoned] &&
+      conformance.fetch("implicit") == %w[time zoned] && conformance.fetch("later") == { "explicit" => %w[time zoned], "implicit" => %w[time zoned] }
     extension = +<<~RBS
       module ::ActiveSupport
       end
@@ -60,7 +60,7 @@ module PortableDuration
     RBS
     UNITS.each_key { |method| extension << "  def #{method}: () -> ::ActiveSupport::Duration\n" }
     extension << "end\n"
-    [signature + extension, { observations: replay, probes: probe(extension) }]
+    [signature + extension, { observations: conformance, probes: probe(extension) }]
   end
 
   def self.probe(signatures)
@@ -98,10 +98,10 @@ module PortableDuration
     { accepted: 6, rejected: expected.size }
   end
 
-  def self.certificate(replay)
-    explicit = replay.fetch("explicit").map { ".#{_1}" }.join(", ")
-    implicit = replay.fetch("implicit").map { ".#{_1}" }.join(", ")
-    units = replay.fetch("units").map do |unit, seconds|
+  def self.certificate(conformance)
+    explicit = conformance.fetch("explicit").map { ".#{_1}" }.join(", ")
+    implicit = conformance.fetch("implicit").map { ".#{_1}" }.join(", ")
+    units = conformance.fetch("units").map do |unit, seconds|
       kind = { "minute" => "minute", "minutes" => "minute", "hour" => "hour", "hours" => "hour",
         "day" => "day", "days" => "day" }.fetch(unit)
       "(.#{kind}, #{seconds})"

@@ -101,7 +101,7 @@ end
 
 # Exercise only side-effect-free calls on this fixture. A body-level
 # precondition can still reject an arity admitted by both parameter lists.
-replays = []
+conformances = []
 receivers.each_value do |obj, via|
   relation = obj.public_send(via)
   raise unless obj.limit(1).limit_value == 1 && obj.offset(2).offset_value == 2
@@ -116,7 +116,7 @@ receivers.each_value do |obj, via|
       end
     end
     raise unless errors.uniq.one?
-    replays << { via:, name:, count: args.size, error: errors.first }
+    conformances << { via:, name:, count: args.size, error: errors.first }
   end
 end
 
@@ -131,5 +131,5 @@ probe.set_callback(:work, :before) { throw :abort }
 after = object.method(:_run_work_callbacks)
 raise unless before.original_name != after.original_name && object._run_work_callbacks { raise "unexpected yield" } == false
 
-puts JSON.generate({ runtime_sha256: Digest::SHA256.hexdigest(bytes), pending: pending.size, rows:, replays:,
-                     abort_replay: [before, after].map { describe_method(roots, _1) } })
+puts JSON.generate({ runtime_sha256: Digest::SHA256.hexdigest(bytes), pending: pending.size, rows:, conformances:,
+                     abort_conformance: [before, after].map { describe_method(roots, _1) } })

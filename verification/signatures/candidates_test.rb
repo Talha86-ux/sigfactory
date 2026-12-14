@@ -3,7 +3,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "candidates"
-require_relative "candidate_replay"
+require_relative "candidate_conformance"
 
 # An invented library: a sheet of paper that folds.
 module Paper
@@ -65,14 +65,14 @@ class CandidatesTest < Minitest::Test
     end
   RBS
 
-  # A run as the pipeline makes it: the plan and what the replay printed,
+  # A run as the pipeline makes it: the plan and what the conformance printed,
   # each through its file.
   def rendered(signature, *texts)
     Dir.mktmpdir do |dir|
       texts.each_with_index { |text, index| File.write("#{dir}/hints#{index}.rbs", text) }
       plan = JSON.parse(JSON.generate(Candidates.plan(texts.each_index.map { "#{dir}/hints#{_1}.rbs" })))
       File.write("#{dir}/#{Candidates::PLAN}", JSON.generate(plan))
-      File.write("#{dir}/#{Candidates::OBSERVATIONS}", JSON.generate(candidates: CandidateReplay.run(plan)))
+      File.write("#{dir}/#{Candidates::OBSERVATIONS}", JSON.generate(candidates: CandidateConformance.run(plan)))
       Candidates.render(signature, dir)
     end
   end
@@ -140,7 +140,7 @@ class CandidatesTest < Minitest::Test
     assert_equal ["unsupported", "it takes a block"], reasons.fetch("each_crease")
     assert_equal ["unsupported", "it is not an instance method"], reasons.fetch("fold")
     assert_equal ["unsupported", "its return type is not one class"], reasons.fetch("creases")
-    assert_equal ["unreached", "the replay could not call it: ArgumentError"], reasons.fetch("seal")
+    assert_equal ["unreached", "the conformance could not call it: ArgumentError"], reasons.fetch("seal")
     assert_equal({ "contradicted" => 2, "observed" => 1, "shape" => 2, "unreached" => 2, "unsupported" => 3 }, report.fetch(:summary))
   end
 

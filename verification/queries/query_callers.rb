@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# Check every replayed call, including the association proxy path.
+# Check every checked call, including the association proxy path.
 require "json"
 require "fileutils"
 require "tmpdir"
 require_relative "../../lib/sigfactory/scarp_project"
 
 root = ARGV.fetch(0)
-rows = JSON.parse(File.read("#{root}/query_replay.json")).fetch("rows")
+rows = JSON.parse(File.read("#{root}/query_conformance.json")).fetch("rows")
 calls = []
 failures = {}
 rows.each do |row|

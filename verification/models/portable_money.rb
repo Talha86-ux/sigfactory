@@ -4,7 +4,7 @@ require_relative "../web/portable_parameters"
 require_relative "portable_custom_attributes"
 
 module PortableMoney
-  OBSERVED_BY = %w[money_replay].freeze
+  OBSERVED_BY = %w[money_conformance].freeze
   CODEC = "app/models/money.rb"
   MARKERS = PortableCustomAttributes::REGISTRATION.merge(
     "activerecord" => {
@@ -56,13 +56,13 @@ module PortableMoney
     end
   end
 
-  def self.enrich(root, cache, files, models, replay_path)
-    return { unresolved: "missing money replay" } unless File.file?(replay_path)
-    replay = JSON.parse(File.read(replay_path))
-    return { unresolved: replay["unresolved"] } if replay["unresolved"]
+  def self.enrich(root, cache, files, models, conformance_path)
+    return { unresolved: "missing money conformance" } unless File.file?(conformance_path)
+    conformance = JSON.parse(File.read(conformance_path))
+    return { unresolved: conformance["unresolved"] } if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(root, cache)))
-    raise "Different money codec evidence" unless replay.slice("lock", "codec", "sources") == expected &&
-      Digest::SHA256.hexdigest(files.fetch(CODEC)) == replay.fetch("codec")
+    raise "Different money codec evidence" unless conformance.slice("lock", "codec", "sources") == expected &&
+      Digest::SHA256.hexdigest(files.fetch(CODEC)) == conformance.fetch("codec")
     application = files.select { |path, _| path.start_with?("app/", "lib/") }
     codecs = PortableSchema.model_nodes(application).fetch("Money", [])
     return { unresolved: "money codec has another class declaration" } unless codecs.map(&:first) == [CODEC]
@@ -72,7 +72,7 @@ module PortableMoney
       column = model.fetch(:columns).find { _1[:name] == field.fetch(:field) }
       column.merge!(type: field.fetch(:read), input_type: field.fetch(:input), reason: nil, codec: :money)
     end
-    { observation: replay, fields:, assumptions: ["replayed money codec with integer payloads",
+    { observation: conformance, fields:, assumptions: ["checked money codec with integer payloads",
       "standard ungrouped calculations and attribute dispatch"] }
   end
 

@@ -123,8 +123,8 @@ module RailsStatusContract
         rw [status_literals]; exact rails_sound covered target
       theorem head_typed : ∀ arg, Declared headLiterals arg → ∃ n, headRun table obsolete arg = .value n := by
         rw [head_literals, status_literals]; exact head_sound covered target ok
-      theorem status_replayed : observedStatus.all (fun (arg, outcome) => railsRun table obsolete arg == outcome) = true := by decide
-      theorem head_replayed : observedHead.all (fun (arg, outcome) => headRun table obsolete arg == outcome) = true := by decide
+      theorem status_conformanceed : observedStatus.all (fun (arg, outcome) => railsRun table obsolete arg == outcome) = true := by decide
+      theorem head_conformanceed : observedHead.all (fun (arg, outcome) => headRun table obsolete arg == outcome) = true := by decide
       #{WITNESSES.map { "theorem head_raises_#{_1} : headRun table obsolete (.sym #{StatusCodeContract.lean_string(_1)}) = .argumentError := by decide" }.join("\n")}
     LEAN
   end

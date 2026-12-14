@@ -36,27 +36,27 @@ fi
 bundle exec ruby verification/returns/guard_certificates.rb "$output"
 (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/queries/unsaved_projection_replay.rb
+  bundle exec ruby ../../../verification/queries/unsaved_projection_conformance.rb
 )
 lean --run verification/lean/Scalar.lean | (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/values/scalar_replay.rb
+  bundle exec ruby ../../../verification/values/scalar_conformance.rb
 )
 lean --run verification/lean/Broadcast.lean | (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/broadcast_replay.rb
+  bundle exec ruby ../../../verification/web/broadcast_conformance.rb
 )
 lean --run verification/lean/Parameters.lean | (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/parameters_replay.rb
+  bundle exec ruby ../../../verification/web/parameters_conformance.rb
 )
 lean --run verification/lean/Action.lean | (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/action_replay.rb
+  bundle exec ruby ../../../verification/web/action_conformance.rb
 )
 lean --run verification/lean/Update.lean | (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/queries/update_replay.rb
+  bundle exec ruby ../../../verification/queries/update_conformance.rb
 )
 cd verification
 build=$(mktemp -d)
@@ -99,7 +99,7 @@ if [[ -f "$output/aggregate_rule.json" ]]; then
   LEAN_PATH="$build" lean "$output/ShopSum.lean"
 fi
 if [[ -f "$output/id_trace.json" ]]; then
-  lean --run lean/Keys.lean | bundle exec ruby models/id_replay.rb "$output"
+  lean --run lean/Keys.lean | bundle exec ruby models/id_conformance.rb "$output"
 fi
 if [[ -f "$output/concerns.json" ]]; then
   lean -o "$build/Concern.olean" lean/Concern.lean
@@ -117,7 +117,7 @@ if [[ -f "$output/dynamic_trace.json" ]]; then
   LEAN_PATH="$build" lean -o "$build/Delegates.olean" lean/Delegates.lean
   LEAN_PATH="$build" lean "$output/DelegateChecks.lean"
 fi
-if [[ -f "$output/query_replay.json" ]]; then
+if [[ -f "$output/query_conformance.json" ]]; then
   bundle exec ruby queries/query_certificates.rb "$output"
   lean -o "$build/QueryBody.olean" lean/QueryBody.lean
   LEAN_PATH="$build" lean "$output/QueryChecks.lean"

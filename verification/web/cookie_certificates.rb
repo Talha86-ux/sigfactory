@@ -66,7 +66,7 @@ module CookieCertificates
       "theorem observed_cookie_contracts :",
       "    headerContract #{kinds[0]} && headerContract #{kinds[1]} && headerContract #{kinds[3]} &&",
       "      !headerContract #{kinds[2]} && jarContract #{kinds[4]} && jarContract #{kinds[5]} && jarContract #{kinds[6]} :=",
-      "  replayed_values _ _ _ _ _ _ _ observed_cookie_kinds"]
+      "  checked_values _ _ _ _ _ _ _ observed_cookie_kinds"]
   end
 end
 

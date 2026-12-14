@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Replay the three deferred declarations only on the shop's known data.
+# Check the three deferred declarations only on the shop's known data.
 # Keep definition time, lambda invocation and proxy dispatch separate.
 ENV["DATABASE_URL"] = "sqlite3::memory:"
 require_relative "../../test/fixture/shop/config/environment"

@@ -10,7 +10,7 @@ present, its target exists and the target passes the scope. The theorem
 covers a single ordinary lookup. Caching, custom readers, concurrent changes
 and translation from Rails metadata are outside the model.
 
-The shop replay parses the committed Order signature and checks concrete
+The shop conformance parses the committed Order signature and checks concrete
 values with RBS::Test. A customer passes and a missing optional coupon passes.
 An order that has not been saved has no customer, and saving it without one
 is refused, so `optional: false` does not make the reader present. `customer_id`
@@ -26,7 +26,7 @@ A required `belongs_to` reads as its record or nil. `optional:` records
 whether the foreign key may be null, and the reader does not follow it:
 the target row can be gone, a scope can hide it, and an assignment of nil
 returns nil before the record is saved. `Order#customer` is
-`() -> ::Customer?`. The replay accepts a customer and nil, and rejects
+`() -> ::Customer?`. The conformance accepts a customer and nil, and rejects
 an order.
 
 ## Record state
@@ -40,7 +40,7 @@ is not what NOT NULL says.
 
 A refused save is the validation `Customer must exist`. No row is written.
 Inserting a null `customer_id` is a different refusal, from the database.
-[record_state_replay.rb](record_state_replay.rb) runs both on the shop.
+[record_state_conformance.rb](record_state_conformance.rb) runs both on the shop.
 `::Order::Id` accepts the id from a saved order and refuses nil.
 `::Order::Id?` accepts nil. One return type for every phase is the
 optional one. `::Order::Id` describes only the phases after a successful
@@ -69,7 +69,7 @@ Order::Id from Customer::Id. Other type objects use nominal identity.
 14 mutations. These check the recorded contract. Rails itself accepts
 some mutations. For example, using Order::Id.type for customer_id makes
 an integer read as an Order::Id and raises TypeError on reading an assigned
-Customer::Id. The tracing script replays this on a separate subclass.
+Customer::Id. The tracing script conformances this on a separate subclass.
 
 [Commands](../lean/Commands.lean) proves that a finite two-way membership check
 is equivalent to equality of accepted patterns. The [translator](dsl_certificates.rb)
@@ -83,7 +83,7 @@ as the missing class method K.[] in the typed id implementation.
 
 ## Table identity and payload types
 
-[Key replay](id_trace.rb) checks each active subclass of TypedId against
+[Key conformance](id_trace.rb) checks each active subclass of TypedId against
 the constructor inventory. Its inherited square-bracket factory calls new
 without changing the argument. Both direct construction and casting an
 existing key of the right class preserve the payload. A key of another
@@ -109,20 +109,20 @@ with zero. The string cast uses decimal parsing. Deserialization calls
 Integer without an explicit base. The smallest successful disagreement
 in that domain is "010", yielding 10 and 8. Of 100 inputs per class, 8
 agree, 56 yield different values, and 36 raise ArgumentError on decode.
-[Replay comparison](id_replay.rb) matches all 200 results against Lean.
+[Conformance comparison](id_conformance.rb) matches all 200 results against Lean.
 These are direct conversion calls. The corpus does not establish that a
 database adapter feeds those strings to the decoder. The normal database
 round trip above uses integer storage.
 
 ## Shared model concerns
 
-[Concern replay](concern_trace.rb) distinguishes the module that defines
+[Concern conformance](concern_trace.rb) distinguishes the module that defines
 the class methods, direct hosts where included executes, records where
 instance methods run, and relations where scopes run. Coupon and Customer
 directly include Labelled. GiftCoupon inherits it and runs newest_first on
 its own relation. Order alone includes Order::Printable. The probe checks
 a nil note, two range endpoints and a note outside the printable interval.
-It also replays an email read that succeeds only on Customer.
+It also conformances an email read that succeeds only on Customer.
 
 [Concern extraction](concerns.rb) checks the implementation of the three
 Active Support hooks against the archive inventory. It collects the bare
@@ -138,7 +138,7 @@ The original fixture and all source line numbers are preserved.
 
 [Callers](concern_callers.rb) check the concern bodies, six uses, four
 invalid consumers and four mutations inside the concerns. An additional
-consumer exercises the localized model name. The replay installs an array
+consumer exercises the localized model name. The conformance installs an array
 translation through the standard I18n backend and records the Active Model
 and I18n method sources for comparison with the locked archives. The model
 name returns the array, and interpolation still produces a String. The RBS uses `top` for
@@ -157,13 +157,13 @@ labels to strings and uses the observed attribute set.
 The checker uses the locked GlobalID, URI, and Base64 archives. A
 synthetic Rails application runs the GlobalID Railtie and creates test
 records in SQLite, including a composite key with an escaped slash.
-The replay checks the default and explicit app names, round trips from
+The conformance checks the default and explicit app names, round trips from
 both URI and URL-safe parameter strings, missing IDs, and parse failures.
 
 The signatures give the ordinary identification mixin to Active Record.
 On successful creation the parameter is a string. Parsing can return
 `nil`, and the decoded model ID can be a string or an array of strings.
-Lean computes the encoded parameters seen in the replay and proves that
+Lean computes the encoded parameters seen in the conformance and proves that
 its encoder emits no padding. Signed Global IDs, custom locators, and
 arbitrary option hashes are outside this contract.
 
@@ -177,7 +177,7 @@ source location and receiver types behind each signature.
 
 The signatures describe normal returns. A nullable reader followed by
 `split` still fails on `nil`, and the checker preserves the diagnostic
-in the method body. Ruby replays the primitive operations without
+in the method body. Ruby conformances the primitive operations without
 loading the target models. Lean checks the result shapes and Steep
 rejects callers that expect a different result.
 
@@ -185,13 +185,13 @@ The checker also recognizes the conditional form that returns `nil`
 when an integer reader is `nil`, then takes the maximum of a
 subtraction result and a literal floor. The normal result is an integer
 or `nil`. The guard cannot establish that a second operand is present
-or that rereading the first operand returns the same value. The replay
+or that rereading the first operand returns the same value. The conformance
 exercises both failure paths, and Lean proves that the successful
 arithmetic respects the selected floor.
 
-The writer replay also reports each model's table name and the methods it answers above `ActiveRecord::Base`, from the booted copy. Where the copy's model file is the checked one, the schema scan takes that table name, so a model such as `Leaf` (table `leaves`) or `Oauth::Client` (table `oauth_clients`) is a model, and the model, its query, and its rows answer each listed method no contract types, untyped.
+The writer conformance also reports each model's table name and the methods it answers above `ActiveRecord::Base`, from the booted copy. Where the copy's model file is the checked one, the schema scan takes that table name, so a model such as `Leaf` (table `leaves`) or `Oauth::Client` (table `oauth_clients`) is a model, and the model, its query, and its rows answer each listed method no contract types, untyped.
 
-A model written as `Oauth::Client` counts only where the booted copy reported its table and the app writes each outer name as a module; the signature then declares those modules. A model's constant whose value no rule types, such as `10.minutes`, is declared untyped. A named scope's own query interface also answers the query's other methods and the model's class methods, `where.missing` and `where.associated` give the query back, and a datetime column takes a range of times in `where`, which the replay checks with closed and open ends.
+A model written as `Oauth::Client` counts only where the booted copy reported its table and the app writes each outer name as a module; the signature then declares those modules. A model's constant whose value no rule types, such as `10.minutes`, is declared untyped. A named scope's own query interface also answers the query's other methods and the model's class methods, `where.missing` and `where.associated` give the query back, and a datetime column takes a range of times in `where`, which the conformance checks with closed and open ends.
 
 ## Migration compatibility
 
@@ -216,11 +216,11 @@ relaxation, column type changes, foreign key removal, association kind and
 target changes, and rejects a tampered certificate that claims a breaking
 migration is compatible.
 
-[migration_replay.rb](migration_replay.rb) replays the same ten scenarios in
+[migration_conformance.rb](migration_conformance.rb) conformances the same ten scenarios in
 Active Record 8.1.4.1 against an in-memory SQLite database:
 
 ~~~sh
-(cd test/fixture/shop && bundle exec ruby ../../../verification/models/migration_replay.rb)
+(cd test/fixture/shop && bundle exec ruby ../../../verification/models/migration_conformance.rb)
 ~~~
 
 Two runtime behaviors differ from a naive static expectation and are kept

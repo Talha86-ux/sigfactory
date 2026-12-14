@@ -1,12 +1,12 @@
 # Verification
 
-Lean models, Ruby replays, and the pipelines that join them. None of it ships in the gem.
+Lean models, Ruby conformances, and the pipelines that join them. None of it ships in the gem.
 See [the research goals](../docs/goals.md), [the current plan](PLAN.md), and [the project skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) for the workflow and a first fixture run.
 
 ## Layout
 
 A file goes in the directory of the Ruby or Rails behavior its contract describes, not by the code under study (gem or app) and not by the pipeline that runs it.
-A generator, its replay, its certificate writer, and its test sit together. Every Lean model sits in `lean/`, and generated certificates import it by its bare module name.
+A generator, its conformance, its certificate writer, and its test sit together. Every Lean model sits in `lean/`, and generated certificates import it by its bare module name.
 `check.sh` fails when a `.rb` or `.lean` file sits directly in `verification/`.
 
 | Directory | What its contracts describe |
@@ -25,7 +25,7 @@ A generator, its replay, its certificate writer, and its test sit together. Ever
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
 | [targets/](targets) | The target applications, as submodules at their pinned commits: Writebook and Campfire |
 
-Entry points stay here: `check.sh` runs the core Lean models and replays, and `lean_smoke.sh` runs the shop smoke plan.
+Entry points stay here: `check.sh` runs the core Lean models and conformances, and `lean_smoke.sh` runs the shop smoke plan.
 
 The scripts type check through `Sigfactory::Project.open`, so they use scarp where its gem and binary are installed, as in the cloud environment.
 scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the same diagnostics.
@@ -35,19 +35,19 @@ scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the 
 
 A contract ties a Lean model to library code by premises about that code, not by a gem version ([the decision](PLAN.md#current-decision)).
 The first premise is the body of each method the contract read: [a marker line in a method whose body is on the reviewed list](dependencies/README.md#reviewed-method-bodies).
-A body that nobody read can stand too, at a lower grade: the contract names the replays that observe it (`OBSERVED_BY`), and in a pipeline [one of them must have run the method with that body](dependencies/README.md#a-replay-in-place-of-a-reader). The replay shows the behavior for the inputs it tried; the reading moves the claim toward every input.
+A body that nobody read can stand too, at a lower grade: the contract names the conformances that observe it (`OBSERVED_BY`), and in a pipeline [one of them must have run the method with that body](dependencies/README.md#a-conformance-in-place-of-a-reader). The conformance shows the behavior for the inputs it tried; the reading moves the claim toward every input.
 In Ruby the same body can still take or return other types, for four reasons. Each has its own check.
 
 | The body is the same, but | The check | Where it is |
 | --- | --- | --- |
-| another definition answers for the name: a prepended module, the class opened again, a later `def` or `define_method` | In a process that loaded the app's gems, the owner answers the name with the listed def of the listed file, and that def's body is on the list and is the one in the gem's archive. | [`dependencies/active_definitions.rb`](dependencies/README.md#what-a-replay-stood-on), for every method the markers reach on the app's lock at once |
-| a method it calls changed, in the same gem or in another | The replay runs on the app's locked gems, so it observes the callees the app has. Its closure, each method that ran with its body digest, says whether two locks ran the same code. | [`dependencies/run_evidence.rb`](dependencies/README.md#what-a-replay-stood-on), for every replay that loads it |
+| another definition answers for the name: a prepended module, the class opened again, a later `def` or `define_method` | In a process that loaded the app's gems, the owner answers the name with the listed def of the listed file, and that def's body is on the list and is the one in the gem's archive. | [`dependencies/active_definitions.rb`](dependencies/README.md#what-a-conformance-stood-on), for every method the markers reach on the app's lock at once |
+| a method it calls changed, in the same gem or in another | The conformance runs on the app's locked gems, so it observes the callees the app has. Its closure, each method that ran with its body digest, says whether two locks ran the same code. | [`dependencies/run_evidence.rb`](dependencies/README.md#what-a-conformance-stood-on), for every conformance that loads it |
 | a value it reads at run time differs: a table in a constant, an option of the library | The contract names each such value in `RUN_TIME_VALUES` and says how its model holds it: as an argument, under a guard, as an assumption, or free of it. | Each contract, counted by [`metrics/premises.rb`](metrics/README.md#premises) |
 | Ruby or a core method differs | The run evidence records the Ruby that ran. A contract that leans on what a core method returns names it in `RUN_TIME_VALUES` as an assumption. | `dependencies/run_evidence.rb`, and each contract |
 
-What stays open: a callee that acts differently only for arguments that no replay passes.
+What stays open: a callee that acts differently only for arguments that no conformance passes.
 The closure holds what ran, not what could run.
-The gap gets smaller as a replay draws its arguments from the signature with a property test in place of fixed examples.
+The gap gets smaller as a conformance draws its arguments from the signature with a property test in place of fixed examples.
 
 The check of the active definition is about the method's owner.
 A class between a receiver and the owner that defines the name again is a question of dispatch for the receiver's class; a contract asks it of the app's facts, which hold where Ruby looks for each public method of a patched library class.
@@ -56,7 +56,7 @@ A class between a receiver and the owner that defines the name again is a questi
 
 Each directory keeps the notes of its experiments in its own README.
 
-- [Dependencies](dependencies/README.md): [Measuring the shop dependencies](dependencies/README.md#measuring-the-shop-dependencies), [One reader environment](dependencies/README.md#one-reader-environment), [Replaying dependencies without an application boot](dependencies/README.md#replaying-dependencies-without-an-application-boot), [Anchoring a lock without checksums](dependencies/README.md#anchoring-a-lock-without-checksums), [Method bodies across Rails versions](dependencies/README.md#method-bodies-across-rails-versions)
+- [Dependencies](dependencies/README.md): [Measuring the shop dependencies](dependencies/README.md#measuring-the-shop-dependencies), [One reader environment](dependencies/README.md#one-reader-environment), [Checking dependencies without an application boot](dependencies/README.md#checking-dependencies-without-an-application-boot), [Anchoring a lock without checksums](dependencies/README.md#anchoring-a-lock-without-checksums), [Method bodies across Rails versions](dependencies/README.md#method-bodies-across-rails-versions)
 - [Method returns](returns/README.md): [Instance readers and overrides](returns/README.md#instance-readers-and-overrides), [Returning an argument](returns/README.md#returning-an-argument), [Stored constructor arguments](returns/README.md#stored-constructor-arguments), [Branch-dependent gem declarations](returns/README.md#branch-dependent-gem-declarations), [Dynamic methods in the shop](returns/README.md#dynamic-methods-in-the-shop), [A guard inside the delegated body](returns/README.md#a-guard-inside-the-delegated-body), [Required arguments with a literal result](returns/README.md#required-arguments-with-a-literal-result), [Returning the receiver](returns/README.md#returning-the-receiver), [Empty method bodies](returns/README.md#empty-method-bodies), [Optional positional arguments](returns/README.md#optional-positional-arguments), [Fixed results with keyword arguments](returns/README.md#fixed-results-with-keyword-arguments), [Stored arguments in dependencies](returns/README.md#stored-arguments-in-dependencies), [Literal returns on several branches](returns/README.md#literal-returns-on-several-branches), [Returning tuple elements](returns/README.md#returning-tuple-elements), [Returning hashes with fixed keys](returns/README.md#returning-hashes-with-fixed-keys), [Returning a local binding](returns/README.md#returning-a-local-binding), [Returning an argument array element](returns/README.md#returning-an-argument-array-element)
 - [Models](models/README.md): [Required associations](models/README.md#required-associations), [Record state](models/README.md#record-state), [Model declaration commands](models/README.md#model-declaration-commands), [Table identity and payload types](models/README.md#table-identity-and-payload-types), [Shared model concerns](models/README.md#shared-model-concerns), [GlobalID for records](models/README.md#globalid-for-records), [Results of model reader expressions](models/README.md#results-of-model-reader-expressions)
 - [Queries](queries/README.md): [Query paths and two ways to lose a non-nil value](queries/README.md#query-paths-and-two-ways-to-lose-a-non-nil-value), [Scope receivers and extension methods](queries/README.md#scope-receivers-and-extension-methods), [The two zeros of an ungrouped sum](queries/README.md#the-two-zeros-of-an-ungrouped-sum), [Selected columns on a named scope](queries/README.md#selected-columns-on-a-named-scope), [Joined projections and later association reads](queries/README.md#joined-projections-and-later-association-reads), [Candidate model receivers in the shop](queries/README.md#candidate-model-receivers-in-the-shop), [Active Record transactions](queries/README.md#active-record-transactions), [Model queries and association methods](queries/README.md#model-queries-and-association-methods)

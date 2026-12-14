@@ -97,12 +97,12 @@ module PortableReaderExpressions
   end
 
   def self.render(signature, files, models, path, lock, cache)
-    return [signature, { unresolved: "no reader expression replay" }] unless File.file?(path)
-    replay = JSON.parse(File.binread(path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+    return [signature, { unresolved: "no reader expression conformance" }] unless File.file?(path)
+    conformance = JSON.parse(File.binread(path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different reader expression sources" unless replay.slice("lock", "sources") == expected
-    raise "Different reader expression observations" unless replay.fetch("checks") == CHECKS.to_h { [_1, true] }
+    raise "Different reader expression sources" unless conformance.slice("lock", "sources") == expected
+    raise "Different reader expression observations" unless conformance.fetch("checks") == CHECKS.to_h { [_1, true] }
     declarations = DependencyComposition.declarations(signature)
     existing = DependencyComposition.methods(declarations)
     known = declarations.grep(RBS::AST::Declarations::Class).each_with_object({}) do |declaration, returns|
@@ -128,7 +128,7 @@ module PortableReaderExpressions
         fact&.merge(owner:, path: source, source_sha256: Digest::SHA256.hexdigest(files.fetch(source)))
       end
     end
-    return [signature, { observations: replay, readers: [] }] if rows.empty?
+    return [signature, { observations: conformance, readers: [] }] if rows.empty?
     extension = +""
     if rows.any? { _1.fetch(:operation) == "present?" } && !existing.key?(["::Object", :instance, "present?"])
       extension << "class ::Object\n  def present?: () -> bool\nend\n"
@@ -138,7 +138,7 @@ module PortableReaderExpressions
       methods.each { extension << "  def #{_1.fetch(:name)}: () -> #{_1.fetch(:result)}\n" }
       extension << "end\n"
     end
-    [signature + extension, { observations: replay, readers: rows, probes: probe(signature + extension, rows),
+    [signature + extension, { observations: conformance, readers: rows, probes: probe(signature + extension, rows),
       certificate: certificate(extension, rows) }]
   end
 

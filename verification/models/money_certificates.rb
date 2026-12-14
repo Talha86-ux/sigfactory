@@ -17,8 +17,8 @@ module MoneyCertificates
     end
   end
 
-  def self.observed(replay)
-    values = replay.fetch("values")
+  def self.observed(conformance)
+    values = conformance.fetch("values")
     amount = { "kind" => "money" }
     expected = {
       "read" => amount.merge("cents" => 19), "addition" => amount.merge("cents" => 42), "sum" => amount.merge("cents" => 42),

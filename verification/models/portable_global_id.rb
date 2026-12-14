@@ -38,13 +38,13 @@ module PortableGlobalID
   end
 
   def self.render(signature, path, lock, cache)
-    return [signature, { unresolved: "no GlobalID replay" }] unless File.file?(path)
-    replay = JSON.parse(File.binread(path))
-    return [signature, replay.transform_keys(&:to_sym)] if replay["unresolved"]
+    return [signature, { unresolved: "no GlobalID conformance" }] unless File.file?(path)
+    conformance = JSON.parse(File.binread(path))
+    return [signature, conformance.transform_keys(&:to_sym)] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different GlobalID sources" unless replay.slice("lock", "sources") == expected
-    raise "Different GlobalID observations" unless replay.fetch("checks") == CHECKS.to_h { [_1, true] } &&
-      replay.fetch("samples").size == 3
+    raise "Different GlobalID sources" unless conformance.slice("lock", "sources") == expected
+    raise "Different GlobalID observations" unless conformance.fetch("checks") == CHECKS.to_h { [_1, true] } &&
+      conformance.fetch("samples").size == 3
     extension = <<~RBS
       class ::GlobalID
         def self.parse: (::String | ::GlobalID) -> ::GlobalID?
@@ -63,8 +63,8 @@ module PortableGlobalID
         include ::GlobalID::Identification
       end
     RBS
-    [signature + extension, { observations: replay, probes: probe(extension),
-      certificate: certificate(extension, replay) }]
+    [signature + extension, { observations: conformance, probes: probe(extension),
+      certificate: certificate(extension, conformance) }]
   end
 
   def self.probe(extension)
@@ -96,11 +96,11 @@ module PortableGlobalID
     { accepted: 3, rejected: expected.size }
   end
 
-  def self.certificate(extension, replay)
+  def self.certificate(extension, conformance)
     declarations = RBS::Parser.parse_signature(extension).last
     shapes = declarations.first.members.to_h { [_1.name, _1.overloads.first.method_type.type.return_type.to_s] }
     verified = shapes.values_at(:parse, :model_id, :to_param) == ["::GlobalID?", "::String | ::Array[::String]", "::String"]
-    samples = replay.fetch("samples").map do |uri, token|
+    samples = conformance.fetch("samples").map do |uri, token|
       raise "Unexpected GlobalID encoding evidence" unless uri.match?(%r{\Agid://[A-Za-z0-9_:/%+-]+\z}) &&
         token.match?(/\A[A-Za-z0-9_-]+\z/)
       "example : parameter #{uri.dump} = #{token.dump}.toList := by decide"

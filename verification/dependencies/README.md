@@ -48,11 +48,11 @@ native sources or binaries. Three had no public candidates under lib/
 The first version of [Readers](../returns/readers.rb) handled zero-argument singleton methods in a
 top-level module with a single literal or a read of a directly assigned
 literal constant. It records the file, source lines and assumptions beside
-each generated RBS fragment. The shop replay executes only the reviewed,
+each generated RBS fragment. The shop conformance executes only the reviewed,
 digest-pinned Rack version file. It parses the generated signature and
 checks the observed call with RBS::Test. The real string passes, changing
 the declaration to Integer fails, and an extra argument fails in both
-Ruby and the checker. This is a method-level replay. The app has not been
+Ruby and the checker. This is a method-level conformance. The app has not been
 type checked with the generated fragments alone.
 
 [Readers.lean](../lean/Readers.lean) proves the return type under stability of the
@@ -106,11 +106,11 @@ array of strings. The last claim conflicts with every zero-argument reader.
 Two Rack errors bring the expected total to 1,038 diagnostics. The check
 compares the complete list of file, line and diagnostic identifiers.
 
-## Replaying dependencies without an application boot
+## Checking dependencies without an application boot
 
 The isolated dependency check loads selected entry points from the
 verifier's bundle. The selected gems and their runtime dependencies
-must have the versions recorded in the archive inventory. Replays resolve each active method to its installed file
+must have the versions recorded in the archive inventory. Conformances resolve each active method to its installed file
 and compare the digest with the archived source. The output records
 the entry points, dependency versions and parent inventory digest.
 
@@ -143,7 +143,7 @@ bash verification/dependencies/isolated_dependency_check.sh "$inventory" tmp/par
 ```
 
 The denominator includes all public source candidates in the selected
-gems. The check exercises the replayable shapes recorded by the
+gems. The check exercises the checkable shapes recorded by the
 inventory, including literal results, receiver and argument identity,
 local bindings, array indexing, branches, tuples and records.
 A return that depends on reading a live constant stays unresolved
@@ -153,8 +153,8 @@ Lean certificates. A method whose entry point or override is missing
 from the observations remains unresolved.
 
 The isolated run writes `coverage.json` for the entire locked inventory,
-including packages outside the replay plan. It records archive availability,
-activation, dependency status, source candidates, replay outcomes and rejected
+including packages outside the conformance plan. It records archive availability,
+activation, dependency status, source candidates, conformance outcomes and rejected
 reasons. Its parameter counts distinguish constrained types, a shape with an
 unconstrained component, `top`, and `untyped` in the emitted RBS. Native source
 files are counted separately from Ruby method candidates. A Lean certificate
@@ -171,7 +171,7 @@ methods by their archived Ruby file and ranks files by the number of
 candidate definitions. Files already observed through Ruby's loaded
 features or through the method snapshot are excluded, as are methods
 already observed under the same owner and name. A suggested entry is a
-file to try in another isolated replay. It can still require a different
+file to try in another isolated conformance. It can still require a different
 boot order or additional dependencies.
 Unresolved constructor patterns whose class was absent from the runtime
 snapshot can also suggest an entry. Their archive file must be absent
@@ -183,14 +183,14 @@ loads in the suggested source with the verified archives, activated versions
 and local Ruby standard library. It records absent providers, incompatible
 platforms, version mismatches and unresolved load expressions. A candidate
 with no known blocker can still fail on conditional or indirect loads.
-For direct dependencies absent from the replay activation set, the same
+For direct dependencies absent from the conformance activation set, the same
 report lists conventional Ruby entry candidates from verified archives.
 It prefers the exact gem name, falls back to a unique underscore or
 slash variant, and records missing, ambiguous and platform-incompatible
 cases. Literal requirements are measured against the current activation
 set. Adding a root can activate dependencies that were initially absent.
 
-### Replaying a locked archive closure
+### Checking a locked archive closure
 
 Pass an archive cache before the plan to prepare the selected
 dependency closure from the inventory.
@@ -220,9 +220,9 @@ verification path. The report keeps the toolchain package visible
 alongside direct and transitive dependencies.
 
 A fresh Ruby process activates the pinned packages before loading
-the replay code. The report includes the activation source and
+the conformance code. The report includes the activation source and
 archive digest for each pinned dependency and the versions of the
-replay tools. The RBS assembler, caller checks and certificates run
+conformance tools. The RBS assembler, caller checks and certificates run
 in the verifier's bundle.
 
 The isolated observer also considers pinned transitive gems that load
@@ -232,7 +232,7 @@ files and from activation alone. The usual source and dispatch checks
 apply to every inferred declaration from those gems.
 
 For the packaged SQLite extension, a small set of native methods has
-contracts backed by exact C registration and return bodies. Replay
+contracts backed by exact C registration and return bodies. Conformance
 checks the loaded Ruby ABI binary against the archive digest, verifies
 native ownership and arity, and runs the methods against an in-memory
 database. Lean checks the recorded integer and boolean results against
@@ -242,44 +242,44 @@ its binary relies on the gem release.
 `SQLite3::Statement#step` is checked against the complete archived C
 body for the row-and-exhaustion contract. A row can contain integers,
 floats, text or blob strings, and `nil` for SQL NULL. Exhaustion returns
-`nil` for the whole row. The replay also checks a 64-bit row ID, the
+`nil` for the whole row. The conformance also checks a 64-bit row ID, the
 change count, and statement column and parameter counts.
 
 The binding contract covers integer indexes and string or symbol
 parameter names. It supports integers, floats, strings and `nil` as
-values. The replay checks round trips for those cases, rejection of an
+values. The conformance checks round trips for those cases, rejection of an
 unknown parameter and a boolean value, clearing bindings, and receiver
 identity across binding, reset and clear. Parameter existence depends
 on the prepared SQL. Additional implicit index coercions remain open.
 
 The Ruby wrapper `Database#prepare` returns an open statement when
 called without a block. With a block it yields the statement and
-returns the block's result type. Replay checks that the wrapper closes
+returns the block's result type. The conformance checks that the wrapper closes
 the statement after a normal return and after an exception.
 
 SQLite's result builders choose an array cursor or a hash cursor using
 `results_as_hash`. The common `ResultSet#next` contract admits both
 shapes. `HashResultSet#next` retains its narrower hash result. Both
 include `nil` at exhaustion, and hash rows can contain `nil` values.
-Replay checks the alias, active Ruby methods and the matching native
+The conformance checks the alias, active Ruby methods and the matching native
 statement before the cursor signatures enter the dependency bundle.
 
 Prism's pinned C extension supplies parser entry points and Ruby result
-types. The replay checks both a successful parse and syntax recovery
+types. The conformance checks both a successful parse and syntax recovery
 that still returns a program node. The signatures cover string input,
 file path and starting line. Lean records the distinction between a
 returned tree and a successful parse, and checks the complementary
 success and failure predicates.
 
 Prism's packaged `config.yml` supplies the generated AST field shapes.
-The replay checks the pinned C bridge and Ruby sources, confirms every
+The conformance checks the pinned C bridge and Ruby sources, confirms every
 getter against the active reflection table, and checks values from
 successful and recovered parses. Child fields use the common
 `Prism::Node` type, which also admits recovery nodes. Lean checks the
 schema-to-RBS type mapping for each emitted getter. Steep checks typed
 callers, including a caller that must handle a missing call receiver.
 
-The isolated replay also checks stored constructor arguments from the
+The isolated conformance also checks stored constructor arguments from the
 selected gems against their active Ruby definitions. The runner emits
 `sig/dependency_storage.rbs`, keeps accepted and rejected candidates in
 `sig/dependency_storage.json`, and validates the generic readers with
@@ -287,7 +287,7 @@ Steep and Lean alongside the ordinary reader signatures.
 
 ### Installed gems kept between runs
 
-The assertion call, cable assertion and global ID replays run their
+The assertion call, cable assertion and global ID conformances run their
 cases in a child Ruby over gems installed from the archive cache.
 `installed_archives.rb` installs them. With
 `SIGFACTORY_INSTALL_CACHE` set, it keeps each install in a folder under
@@ -302,46 +302,46 @@ into a temporary folder and removes it at the end.
 under the archive cache argument when that folder is writable and the
 caller did not set it. Remove the folder to install again.
 
-### Replay results kept between runs
+### Conformance results kept between runs
 
-`replay_cache.rb` keeps what a replay printed and the evidence it left, and
-gives them back while nothing the replay stood on has changed.
+`conformance_cache.rb` keeps what a conformance printed and the evidence it left, and
+gives them back while nothing the conformance stood on has changed.
 `application/portable_check.sh` uses it only when the caller names a
-folder in `SIGFACTORY_REPLAY_CACHE`; with no variable every replay runs.
-A wrong hit would hide a real change, so a replay that the key cannot
-name is run every time, with the reason on stderr (`replay cache: not
+folder in `SIGFACTORY_CONFORMANCE_CACHE`; with no variable every conformance runs.
+A wrong hit would hide a real change, so a conformance that the key cannot
+name is run every time, with the reason on stderr (`conformance cache: not
 kept: ...`).
 
 The key has a fixed part and the gems. The fixed part is the SHA-256 of
-the replay, of `run_evidence.rb`, and of each file they `require_relative`
+the conformance, of `run_evidence.rb`, and of each file they `require_relative`
 in this repository, walked with Prism; of every file of an app whose
 `config/environment.rb` they require that way (outside `tmp/` and `log/`);
 `RUBY_DESCRIPTION`; each argument, a file by its content and anything else
 as text; the Gemfile and lock of the bundle; and each variable the walked
 files read, a file by its content. An entry also holds the gems the
-replay loaded, from its evidence, and it is a hit only while each of them
+conformance loaded, from its evidence, and it is a hit only while each of them
 is the same now. `loaded_gems.rb` says what a gem is, by its name, version,
 and platform: the archive digest in this run's inventory, else the
-checksum in the lock the replay runs on (the shop's own bundle, or the one
-that `SIGFACTORY_REPLAY_GEMFILE` names), the revision of a git gem in that
+checksum in the lock the conformance runs on (the shop's own bundle, or the one
+that `SIGFACTORY_CONFORMANCE_GEMFILE` names), the revision of a git gem in that
 lock, or the Ruby of a default gem. When the inventory and that lock name
 one gem with two digests, the gem is none of these. The evidence names the
-SHA-256 of each lock a process ran on (`locks`). A gem that the replay did
+SHA-256 of each lock a process ran on (`locks`). A gem that the conformance did
 not load can change and still give a hit.
 
 A run is not kept when it failed, printed a premise stop on stderr, or
 loaded a gem that none of these name, such as a path gem
-(`loaded_outside`), and a replay
+(`loaded_outside`), and a conformance
 is never kept when a walked file loads a file, requires a computed path or
 one outside the repository, or reads a variable by a computed name, or
-when a variable it reads names a folder. `writer_replay`,
-`temporal_postgres_replay`, `library_surface_replay`, and
-`route_plan_replay` with `SIGFACTORY_ROUTE_APP` set are run every time.
+when a variable it reads names a folder. `writer_conformance`,
+`temporal_postgres_conformance`, `library_surface_conformance`, and
+`route_plan_conformance` with `SIGFACTORY_ROUTE_APP` set are run every time.
 A reused evidence file carries `reused_from` (the time and commit of the
 kept run), and `evidence_check.rb` counts them.
 
 Measured on 2026-12-14 with the shop smoke (`lean_smoke.sh`): 162 s with
-no variable, 164 s cold, 134 s warm, with 16 of the 21 replays reused. The
+no variable, 164 s cold, 134 s warm, with 16 of the 21 conformances reused. The
 evidence summary and every observation file were the same in the three
 runs:
 
@@ -351,7 +351,7 @@ cmp obs264.txt obs265.txt && cmp obs264.txt obs266.txt     # *_observations.json
 ```
 
 On the targets, one at a time at one commit, each with its own empty
-cache folder, then again (wall time of `portable_check.sh`, replays
+cache folder, then again (wall time of `portable_check.sh`, conformances
 reused of 22):
 
 | Target | No variable | Cold | Warm |
@@ -365,16 +365,16 @@ evidence summary without `reused` were the same in each target's three
 runs. `portable.json` differed only in how the checker prints type
 variables and the order of a union, which two runs with no variable show
 too. Writebook keeps nothing: the bundle it boots holds this repository
-as a path gem, which no lock names. The reused replays are the short
+as a path gem, which no lock names. The reused conformances are the short
 ones, so a warm run saves about a tenth.
 
-A cache warm from CodeTriage reuses no replay for Lobsters (219 s, then
+A cache warm from CodeTriage reuses no conformance for Lobsters (219 s, then
 251 s, 309 errors): the key holds the app's lock, and the two locks
 differ. A cache is worth keeping per app, not across apps.
 
 `.github/workflows/metrics.yml` does not run `portable_check.sh`, so it
 sets no cache. To keep one between runs on a machine, set
-`SIGFACTORY_REPLAY_CACHE` to a folder outside the output folder, one per
+`SIGFACTORY_CONFORMANCE_CACHE` to a folder outside the output folder, one per
 app.
 
 ## Anchoring a lock without checksums
@@ -427,9 +427,9 @@ A marker premise asks that a line be in a locked file.
 The line can stay while another line of its method changes: between Rails 8.1.3 and 8.1.4.1, 6 of the 184 methods that the markers sit in changed that way.
 So `method_digests.rb` holds each marker to the method it sits in.
 The digest of a method is the SHA-256 of the def's tokens, with comments and line breaks left out.
-A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`, unless [a replay stands in place of the reader](#a-replay-in-place-of-a-reader).
+A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`, unless [a conformance stands in place of the reader](#a-conformance-in-place-of-a-reader).
 A marker in a class body names no method and stays a bare marker.
-The digest covers the method, not what it calls; the replays on the app's locked gems are the check for callees.
+The digest covers the method, not what it calls; the conformances on the app's locked gems are the check for callees.
 
 A marker written as `"Owner#name: line"` is looked up in that method alone, with the whole nesting as the owner: `"ActiveSupport::Notifications::Instrumenter#instrument: yield payload if block_given?"`.
 `@1` after the name picks the second def of that name in the file.
@@ -441,7 +441,7 @@ The list has one method a line, so two agents that add methods change two lines.
 - `markers`: the marker texts that sit in the method.
 - `claim`: what the contracts take from the method, in one sentence.
 - `reviewed`: each body digest that may stand, with the gem it was read in.
-- `notes`: for a body accepted from a diff, why the claim holds for it. A body with no note came from a lock whose replays pass.
+- `notes`: for a body accepted from a diff, why the claim holds for it. A body with no note came from a lock whose conformances pass.
 - `refused`: each body that was read and does not keep the claim, with the reason. The contracts stop on it until a contract changes.
 
 When a lock changes, list the methods to read. This needs the lock and its archive cache, not a run of the app, and takes 2 to 4 seconds for one target:
@@ -463,37 +463,37 @@ When the marker hit the wrong method, do not accept: write the marker in the sco
 The command also lists each marker whose file is in the lock's gems while its line is not. A contract that needs that line does not apply to the lock.
 `--stops FILE` adds the stops of a run, which the run writes when `SIGFACTORY_PREMISE_STOPS=FILE` is set; a marker in a list with no path key is seen only that way, until a run has reached it once.
 
-`baseline LOCKFILE CACHE` adds each reached method that is not on the list, for a lock whose replays pass, and leaves every changed body for `diff`.
+`baseline LOCKFILE CACHE` adds each reached method that is not on the list, for a lock whose conformances pass, and leaves every changed body for `diff`.
 `claim KEY TEXT` writes the claim of a listed method.
 `unclaimed LOCKFILE CACHE [CONTRACT...]` prints each method with no claim that a marker of the contracts sits in, with the contracts, the markers, and the body: what the writer of a claim reads.
 `scoped LOCKFILE CACHE [CONTRACT...]` prints each marker that names no owner and sits in a def, with the `"Owner#name: line"` form to write in its place. The owner is the def that the lookup finds today, so check that it is the method the contract means before you write it; a `def` line of a name that the file defines twice is the usual case where it is not.
 `check` fails when an entry is not sound as a record, and `check.sh` runs it.
-`observed LOCKFILE CACHE EVIDENCE` prints, for each contract, how many of the methods its markers reach a replay it names ran, from the run evidence of a pipeline on that lock, and each method that still needs a reader when it changes.
+`observed LOCKFILE CACHE EVIDENCE` prints, for each contract, how many of the methods its markers reach a conformance it names ran, from the run evidence of a pipeline on that lock, and each method that still needs a reader when it changes.
 
 On 2026-12-14, Ruby 3.4.10: the list holds 288 methods. `diff` gives 0 methods to review for the shop, CodeTriage `b1041cb`, Lobsters `264d589` (all three on Rails 8.1.4.1), and Writebook `45422f2` (Rails `439aad5`, the 8.2 alpha).
 Writebook's lock changed 53 of the methods; each was read against its contract and has a claim and a note.
 Nine markers have no line in the alpha's files, in Action Cable's async and test adapters, the polymorphic routes, the route mapper, and the polymorphic `belongs_to`; their contracts do not apply to Writebook.
 
-## What a replay stood on
+## What a conformance stood on
 
 A reviewed body says what the archive holds, not what Ruby runs.
-`run_evidence.rb`, loaded before a replay in the bundle the replay runs in, writes what the run stood on when the replay ends:
+`run_evidence.rb`, loaded before a conformance in the bundle the conformance runs in, writes what the run stood on when the conformance ends:
 
 ```sh
 bundle exec ruby verification/dependencies/method_review.rb reached "$lock" "$cache" > "$out/reached"
 SIGFACTORY_RUN_EVIDENCE="$out/evidence" SIGFACTORY_REACHED="$out/reached" \
-  bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/web/parameters_replay.rb
+  bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/web/parameters_conformance.rb
 ```
 
 The first command runs once for a lock, in sigfactory's own bundle. It prints each method that a marker sits in on that lock, with the digest of its body in the gem's archive, one a line.
-The reviewed list holds the methods of every lock that was read. On one lock, a listed name can be made in another way: Rails 8.1 makes `ActionDispatch::Integration::Runner#get` with a string eval, and the alpha writes a def. No contract reads such a method on that lock, so the facts at the end of a replay are about the reached methods alone.
+The reviewed list holds the methods of every lock that was read. On one lock, a listed name can be made in another way: Rails 8.1 makes `ActionDispatch::Integration::Runner#get` with a string eval, and the alpha writes a def. No contract reads such a method on that lock, so the facts at the end of a conformance are about the reached methods alone.
 Without `SIGFACTORY_REACHED` they are about every method on the list, and `definitions.judged` in the evidence is `listed` in place of `reached`. A pipeline requires `reached`.
-A `SIGFACTORY_REACHED` that names no file stops the process before the replay runs.
+A `SIGFACTORY_REACHED` that names no file stops the process before the conformance runs.
 
-`<folder>/<replay name>.json` holds the Ruby that ran, the active definitions, and a summary of the closure.
-`<folder>/<replay name>.closure` holds the closure: each method of a gem or of the standard library that ran, with its body digest, one a line, sorted.
-Two runs of one replay on two locks compare with `diff`; the same closure digest says that both ran the same Ruby code.
-The file requires nothing until the replay ends, and with no folder set it does nothing.
+`<folder>/<conformance name>.json` holds the Ruby that ran, the active definitions, and a summary of the closure.
+`<folder>/<conformance name>.closure` holds the closure: each method of a gem or of the standard library that ran, with its body digest, one a line, sorted.
+Two runs of one conformance on two locks compare with `diff`; the same closure digest says that both ran the same Ruby code.
+The file requires nothing until the conformance ends, and with no folder set it does nothing.
 
 `active_definitions.rb` gives each method on the reviewed list, and each reached method, one state in the process:
 
@@ -505,58 +505,58 @@ The file requires nothing until the replay ends, and with no folder set it does 
 - `absent`: the process did not load the owner. The check loads nothing to find out.
 - `unsettled`: the key's nesting does not say which object owns the method, as for a def in a block.
 
-The closure's `ran_unlisted` names each reached method that ran with a body that is not on the list or is not the archive's. A replay stands when `displaced` and `ran_unlisted` are both empty.
+The closure's `ran_unlisted` names each reached method that ran with a body that is not on the list or is not the archive's. A conformance stands when `displaced` and `ran_unlisted` are both empty.
 
 On 2026-12-14, Ruby 3.4.10, the locks reach 235 methods for the shop, 269 for CodeTriage, 265 for Lobsters, and 262 for Writebook, and each of those bodies is on the list.
 In the booted shop with every class loaded, 168 of the 235 are active, none is displaced, 66 are in gems the shop does not load (Capybara, Devise, Action Cable, and others), and 1 is unsettled. The other 53 methods on the list are unreached.
 A shop boot with one `params.expect` call and one `Rack::Utils.status_code` call takes 0.9 s alone and 2.4 s with the evidence; its closure holds 983 methods, 21 of them reached, and `ran_unlisted` is empty.
 A module prepended to `ActionController::Parameters` in that boot, with an `expect` that only calls `super`, gives one `displaced` method and the `premise stopped` line.
 
-`application/portable_check.sh` runs this for every replay of a target.
-It writes `reached` once, runs each of its 22 replays through one shell function that loads `run_evidence.rb` with both variables set, and then runs `evidence_check.rb "$output/evidence"`.
-That check sums the states over the replays and fails when a replay judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
+`application/portable_check.sh` runs this for every conformance of a target.
+It writes `reached` once, runs each of its 22 conformances through one shell function that loads `run_evidence.rb` with both variables set, and then runs `evidence_check.rb "$output/evidence"`.
+That check sums the states over the conformances and fails when a conformance judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
 The generators load none of the app's gems and run without it.
-`metrics/measure.rb --evidence DIR` puts the sums in the history line, with the count of methods that stand on a replay alone.
+`metrics/measure.rb --evidence DIR` puts the sums in the history line, with the count of methods that stand on a conformance alone.
 
-### A replay in place of a reader
+### A conformance in place of a reader
 
-Each release of a library with another body of a listed method would wait for a reader. A replay does not wait: it calls the public API on the app's own gems, and its result must fit the contract's model. So a contract names the replays that observe it:
+Each release of a library with another body of a listed method would wait for a reader. A conformance does not wait: it calls the public API on the app's own gems, and its result must fit the contract's model. So a contract names the conformances that observe it:
 
 ```ruby
-OBSERVED_BY = %w[redirect_replay].freeze
+OBSERVED_BY = %w[redirect_conformance].freeze
 ```
 
-The names are those of the replay scripts, as their run evidence is named. A contract whose markers another contract looks up names that contract's replay.
+The names are those of the conformance scripts, as their run evidence is named. A contract whose markers another contract looks up names that contract's conformance.
 
-`portable_check.sh` sets `SIGFACTORY_OBSERVED` to `$output/evidence/questions.jsonl`. With it set, a lookup that meets a body that is not on the list does not stop when every contract that holds the marker has an `OBSERVED_BY`. It appends one line, a question: the method, the digest of the body in the archive, the gem, the markers, and each contract with its replays. `evidence_check.rb` answers each question from the closures in the same folder. The answer is yes when, for each contract, one of its replays ran the method and the body that ran has the digest of the question. The check then prints the method as `observed`, and the run goes on. It stops on a question with the answer no:
+`portable_check.sh` sets `SIGFACTORY_OBSERVED` to `$output/evidence/questions.jsonl`. With it set, a lookup that meets a body that is not on the list does not stop when every contract that holds the marker has an `OBSERVED_BY`. It appends one line, a question: the method, the digest of the body in the archive, the gem, the markers, and each contract with its conformances. `evidence_check.rb` answers each question from the closures in the same folder. The answer is yes when, for each contract, one of its conformances ran the method and the body that ran has the digest of the question. The check then prints the method as `observed`, and the run goes on. It stops on a question with the answer no:
 
 ```
-premise stopped: queries/portable_model_queries.rb: activerecord lib/active_record/persistence.rb ActiveRecord::Persistence::ClassMethods#create@0: nobody read the body 547c9c4fcb45, and model_query_replay did not run it
+premise stopped: queries/portable_model_queries.rb: activerecord lib/active_record/persistence.rb ActiveRecord::Persistence::ClassMethods#create@0: nobody read the body 547c9c4fcb45, and model_query_conformance did not run it
 ```
 
-Then read the body (`method_review.rb diff`), or make the replay reach the method. The pipeline runs the check a second time at its end, because a generator after the first check can ask again.
+Then read the body (`method_review.rb diff`), or make the conformance reach the method. The pipeline runs the check a second time at its end, because a generator after the first check can ask again.
 
-Nothing else changes. Without `SIGFACTORY_OBSERVED`, a body that nobody read stops, because nothing would answer the question. A contract with no `OBSERVED_BY` stops as before, and so does a marker that two contracts hold when one of them names no replay. A body that was read and refused stops in every case. A method that another definition displaced stops the run, with or without a question.
+Nothing else changes. Without `SIGFACTORY_OBSERVED`, a body that nobody read stops, because nothing would answer the question. A contract with no `OBSERVED_BY` stops as before, and so does a marker that two contracts hold when one of them names no conformance. A body that was read and refused stops in every case. A method that another definition displaced stops the run, with or without a question.
 
-On 2026-12-14, Ruby 3.4.10, on the shop: with every body on the list, the pipeline asks no question and its results are those of the run before. With the reviewed body of `ActionController::Redirecting#_compute_redirect_to_location` taken off the list, the run passes with the same results and prints the method as observed by `redirect_replay`. With the body of `ActiveRecord::Persistence::ClassMethods#create` taken off, it stops with the line above. `method_review.rb observed` on that lock: the named replays run 166 of the 235 methods that the markers reach; 15 contracts name their replays, and 12 of the 27 contracts that reach a method there name none.
+On 2026-12-14, Ruby 3.4.10, on the shop: with every body on the list, the pipeline asks no question and its results are those of the run before. With the reviewed body of `ActionController::Redirecting#_compute_redirect_to_location` taken off the list, the run passes with the same results and prints the method as observed by `redirect_conformance`. With the body of `ActiveRecord::Persistence::ClassMethods#create` taken off, it stops with the line above. `method_review.rb observed` on that lock: the named conformances run 166 of the 235 methods that the markers reach; 15 contracts name their conformances, and 12 of the 27 contracts that reach a method there name none.
 
-A replay that runs its cases in a child Ruby, on gems installed from the archives (`assertion_calls_replay`, `cable_assertion_replay`, `global_id_replay`), starts the child with `RunEvidence.child`. The child loads `run_evidence.rb` too and leaves its part under the replay's name in `parts/<replay>/`; the replay merges the parts with its own when it ends and removes them. The merged closure is the union, a method that ran with two bodies in two processes stops the run (`two_bodies`), and for each judged method the strongest finding of the processes counts, so a parent that never loaded an owner does not hide what its child found.
-The child digests with the Prism of the replay (`SIGFACTORY_RUN_EVIDENCE_PRISM`): the newest Prism on its gem path can be another one, and Prism 2.1 gives `Gem.suffixes` another digest than Prism 1.9, which was the first stop on Lobsters.
-The evidence then showed that `global_id_replay` ran its synthetic app on the Rails 8.1.4.1 of the system on Writebook, whose lock takes Rails 8.2 from git. The replay now activates the locked Rails gems first and leaves its plan unresolved when one is not installed as a gem; Writebook's counts do not move. On the shop, the three closures now hold the methods their contracts read (minitest, actioncable, globalid, activerecord), with the same states for the other replays and the same results.
+A conformance that runs its cases in a child Ruby, on gems installed from the archives (`assertion_calls_conformance`, `cable_assertion_conformance`, `global_id_conformance`), starts the child with `RunEvidence.child`. The child loads `run_evidence.rb` too and leaves its part under the conformance's name in `parts/<conformance>/`; the conformance merges the parts with its own when it ends and removes them. The merged closure is the union, a method that ran with two bodies in two processes stops the run (`two_bodies`), and for each judged method the strongest finding of the processes counts, so a parent that never loaded an owner does not hide what its child found.
+The child digests with the Prism of the conformance (`SIGFACTORY_RUN_EVIDENCE_PRISM`): the newest Prism on its gem path can be another one, and Prism 2.1 gives `Gem.suffixes` another digest than Prism 1.9, which was the first stop on Lobsters.
+The evidence then showed that `global_id_conformance` ran its synthetic app on the Rails 8.1.4.1 of the system on Writebook, whose lock takes Rails 8.2 from git. The conformance now activates the locked Rails gems first and leaves its plan unresolved when one is not installed as a gem; Writebook's counts do not move. On the shop, the three closures now hold the methods their contracts read (minitest, actioncable, globalid, activerecord), with the same states for the other conformances and the same results.
 
-On 2026-12-14, Ruby 3.4.10, the shop smoke run and the three targets run in parallel on one cloud container, no replay stopped, and the error counts are those of the runs without the evidence:
+On 2026-12-14, Ruby 3.4.10, the shop smoke run and the three targets run in parallel on one cloud container, no conformance stopped, and the error counts are those of the runs without the evidence:
 
-| run | replays | active | displaced | unreached | unlisted | absent | unsettled | largest closure | errors |
+| run | conformances | active | displaced | unreached | unlisted | absent | unsettled | largest closure | errors |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| shop | 21 | 1453 | 0 | 1113 | 0 | 3339 | 143 | model_query_replay, 3226 | |
-| CodeTriage | 22 | 2089 | 0 | 418 | 0 | 3723 | 106 | route_plan_replay, 3547 | 94 |
-| Lobsters | 22 | 1792 | 0 | 506 | 0 | 3894 | 144 | model_query_replay, 3226 | 309 |
-| Writebook | 22 | 1681 | 0 | 572 | 0 | 3939 | 144 | model_query_replay, 3822 | 256 |
+| shop | 21 | 1453 | 0 | 1113 | 0 | 3339 | 143 | model_query_conformance, 3226 | |
+| CodeTriage | 22 | 2089 | 0 | 418 | 0 | 3723 | 106 | route_plan_conformance, 3547 | 94 |
+| Lobsters | 22 | 1792 | 0 | 506 | 0 | 3894 | 144 | model_query_conformance, 3226 | 309 |
+| Writebook | 22 | 1681 | 0 | 572 | 0 | 3939 | 144 | model_query_conformance, 3822 | 256 |
 
-The states are counted once per replay, so a method that 20 replays load counts 20 times; `inactive` was 0 everywhere.
+The states are counted once per conformance, so a method that 20 conformances load counts 20 times; `inactive` was 0 everywhere.
 The wall time of the whole check, with the three targets in parallel, rose from 181 s to 224 s on CodeTriage, from 218 s to 252 s on Lobsters, and from 285 s to 321 s on Writebook (with the shop smoke run beside it).
 
-Two limits stay: a replay that forks leaves evidence for the parent only, and a method that `define_method` made is counted for the def around its block.
+Two limits stay: a conformance that forks leaves evidence for the parent only, and a method that `define_method` made is counted for the def around its block.
 
 `method_review.rb reads LOCKFILE CACHE [CONTRACT...]` lists, for each contract, the constants and the option calls in the bodies its markers sit in.
 They are the candidates for the contract's `RUN_TIME_VALUES`: keep each that holds data or an option, and leave out a class or a module that the body only constructs, raises, or tests with `is_a?`.

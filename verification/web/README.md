@@ -13,7 +13,7 @@ Raw request values may include an array or parameter mapping. Expect
 filters to a scalar and raises for a missing or blank value, while
 retaining false.
 
-The runtime replay checks the scalar table against Rails and
+The runtime conformance checks the scalar table against Rails and
 confirms the wrapping of hashes and nested array values.
 [Parameters.lean](../lean/Parameters.lean) proves that a successful modeled
 expect call returns a scalar other than nil. The certificate reads
@@ -24,9 +24,9 @@ the standard strong parameter implementation.
 ## Named route helpers
 
 The routed stage reads a literal subset of the routing DSL as data
-and replays it in a fresh route set. It supports a root route, named
+and conformances it in a fresh route set. It supports a root route, named
 static GET routes, and resources with simple singularization, explicit
-actions, member POST routes and nested singleton resources. The replay
+actions, member POST routes and nested singleton resources. The conformance
 checks the locked Action Pack routing sources against the installed
 version. It observes required path keys and the optional format
 segment and exercises positional and named path arguments, `format`,
@@ -39,7 +39,7 @@ RBS. Ordinary positional format arguments are modeled when the path
 has a format segment. For a root route, Rails ignores an extra
 positional format argument and treats keyword `format` as a query
 parameter. The contract accepts the keyword form. Query keys are added only when
-they appear as string literals in recognized call sites and the replay
+they appear as string literals in recognized call sites and the conformance
 can round-trip the key and its escaped values without changing the path.
 A required path key or a reserved Rails option cannot become a query
 key through this rule. Mixed positional and named path parameters,
@@ -48,7 +48,7 @@ the model. The controller types assume
 standard helper inclusion and dispatch.
 
 When `config/routes.rb` uses a declaration outside that subset, as
-Writebook does, the replay draws the app's own block, as written, in
+Writebook does, the conformance draws the app's own block, as written, in
 a fresh route set inside the shop, with the app's gems. There is then no
 rule set to compare the observation with, so only the signatures are
 checked against the model, helper by helper. A helper whose route has a
@@ -59,17 +59,17 @@ the model keeps.
 A block that needs the app's own models cannot be drawn inside the shop:
 CodeTriage's `devise_for :users` reads the `User` model's Devise modules,
 and the shop cannot boot on CodeTriage's gems. With only
-`SIGFACTORY_TARGET_GEMFILE`, the replay boots the prepared copy of the
+`SIGFACTORY_TARGET_GEMFILE`, the conformance boots the prepared copy of the
 target in its test environment instead, checks that its
 `config/routes.rb` has the planned digest and that the booted application
 is the class the draw names (`CodeTriage::Application.routes.draw`), loads
 the files the routes file requires first (`sidekiq/web`), and draws the
-block in a fresh route set. Each URL form and each helper the replay
+block in a fresh route set. Each URL form and each helper the conformance
 could not type is declared untyped on the controllers and on the
 integration and controller tests, so a misspelled helper is still
 refused.
 
-Lobsters names a model constant in a constraint (`Category::CATEGORY_FORMAT`). Drawn inside the shop, such a block raises `NameError`, and the replay leaves the routes unresolved with the name it missed; the booted copy draws it.
+Lobsters names a model constant in a constraint (`Category::CATEGORY_FORMAT`). Drawn inside the shop, such a block raises `NameError`, and the conformance leaves the routes unresolved with the name it missed; the booted copy draws it.
 
 A controller test reaches a named route through its controller:
 `RoutingAssertions#method_missing` forwards a name the test's routes
@@ -88,13 +88,13 @@ A file under `app/models` that holds one model class, after plain
 file reaches every model. The run then assumes that no gem replaces it.
 
 Run `bundle exec ruby ../../../verification/web/route_query_cases.rb` from
-`test/fixture/shop` to replay the query, required path key and reserved
+`test/fixture/shop` to check the query, required path key and reserved
 option cases.
 
 ## Request cookies and cookie jars
 
 The cookie stage checks the locked Action Pack and Rack sources, then
-replays cookie access with the verifier's fixture. It keeps the parsed
+conformances cookie access with the verifier's fixture. It keeps the parsed
 request header separate from the mutable cookie jar. Rack's header
 parser can produce nil for an entry without an equals sign. The parsed
 header therefore has string keys and nullable string values under the
@@ -110,7 +110,7 @@ caller must refine those values before using them as strings.
 
 [Cookie.lean](../lean/Cookie.lean) models parsed header values and values after
 a write. The certificate checks the generated declarations and the
-observed types. The replay exercises a signed false, a signed integer,
+observed types. The conformance exercises a signed false, a signed integer,
 an encrypted array and invalid cookies using the fixture configuration.
 
 ## String issuers for signed cookies
@@ -123,11 +123,11 @@ recognized access pattern and an additional writer prevent a
 single-writer result.
 
 The formatter signature comes from the locked `securerandom` gem and the
-running Ruby's `Random::Formatter` source. The replay checks the active
+running Ruby's `Random::Formatter` source. The conformance checks the active
 method and observes representative hexadecimal lengths.
 [CookieWriter.lean](../lean/CookieWriter.lean) proves that the hexadecimal model
 produces two digits per byte and that the modeled issuer returns a
-string when the cached value is absent or a string. The same replay
+string when the cached value is absent or a string. The same conformance
 preserves a previously signed integer that the blank-value guard
 accepts. The per-key string result stays conditional on the report's
 history and dispatch assumptions, while the ordinary RBS captures the
@@ -136,7 +136,7 @@ formatter's string result.
 ## Redirect returns and assertions
 
 The redirect stage models ordinary string targets and integer or symbol
-status options. A symbol target is a named route the route replay typed
+status options. A symbol target is a named route the route conformance typed
 with no required parts: `url_for` sends that symbol to the route's url
 helper with no arguments, and a route that needs a part is not a
 destination. A normal `redirect_to` returns the status assigned to the
@@ -151,21 +151,21 @@ drops any other key without a word, so the contract refuses it. An app
 that calls `add_flash_types` gets no redirect contract.
 
 [Redirect.lean](../lean/Redirect.lean) models status assignment, the keys the flash
-takes, and the default and explicit assertion checks. The replay exercises the redirect
+takes, and the default and explicit assertion checks. The conformance exercises the redirect
 controller and integration assertions with a local in-memory endpoint.
 It also runs with a notification subscriber to check the instrumented
 return path. The report records which Minitest source ran and whether it
-matches the locked assertion source. To replay with the full locked
-closure, prepare an activation file as in the archive replay section
+matches the locked assertion source. To conformance with the full locked
+closure, prepare an activation file as in the archive conformance section
 using the `actionpack`, `rack-test` and `minitest` roots, then run
-`ruby verification/web/redirect_replay.rb "$output/redirect_plan.json" "$state/activation.tsv"`.
+`ruby verification/web/redirect_conformance.rb "$output/redirect_plan.json" "$state/activation.tsv"`.
 
 ## Controller response blocks
 
 The controller response stage checks the locked Action Pack sources for
-`head` and `respond_to`. The replay builds an empty response with
+`head` and `respond_to`. The conformance builds an empty response with
 `head :no_content` and observes a Ruby return of true and an HTTP
-status of 204. For a recognized Turbo MIME registration it also replays
+status of 204. For a recognized Turbo MIME registration it also conformances
 a two-format wrapper. The HTML block returns a redirect status and the
 Turbo Stream block returns true.
 
@@ -178,7 +178,7 @@ formats and arbitrary block bodies stay unresolved.
 
 [ControllerResponse.lean](../lean/ControllerResponse.lean) proves that a selected
 return kind comes from a registered arm. Its generated certificate checks
-that the wrapper's union includes every modeled arm. Runtime replay also
+that the wrapper's union includes every modeled arm. Runtime conformance also
 covers an unsupported format, a registration without a block and the
 first block winning when a format is registered twice.
 
@@ -202,7 +202,7 @@ bash verification/web/status_code_check.sh /tmp/shopcache "$run/status_code"
 - The certificate proves by `decide` that the literals parsed from the RBS equal the table keys, that the model predicts all 72 observed outcomes, and that `:nope` and `:not_a_status` raise.
 - `status_code_callers.rb` runs Steep on `status_code_probe/` twice. With `(untyped) -> untyped`, Steep refuses nothing and cannot check the 7 calls on the result. With the contract, it accepts the 6 positive calls and refuses the 5 negative ones: an unknown name, an obsolete name, a `Symbol` from `to_sym`, an object without `to_i`, and `upcase` on the Integer result. `diagnostics.json` keeps both lists.
 
-A widened RBS (`:nope` added, digest updated) fails `literals_are_keys`, and an observation whose code differs from the table (digest updated) fails `replayed`.
+A widened RBS (`:nope` added, digest updated) fails `literals_are_keys`, and an observation whose code differs from the table (digest updated) fails `conformed`.
 
 The proof rests on these premises, which the run checks only as far as stated:
 
@@ -211,7 +211,7 @@ The proof rests on these premises, which the run checks only as far as stated:
 - The table does not change after load. It is not frozen; the observation reads it once.
 - The method's lines match the pinned digest. A rack upgrade needs a new review of the model.
 
-The instance method that `module_function` also defines is not declared. Rails callers such as `head :not_found` reach the method through Action Dispatch, which this run does not replay.
+The instance method that `module_function` also defines is not declared. Rails callers such as `head :not_found` reach the method through Action Dispatch, which this run does not conformance.
 
 ## Status codes through Rails
 
@@ -249,7 +249,7 @@ The `status:` option of `render` stays unchecked: the collection takes the optio
 
 `devise_for :users` defines `current_user`, `user_signed_in?`, `authenticate_user!`, and `user_session` on `ActionController::Base`. The names come from `Devise::Mapping` for that literal call. A `devise_for` inside `namespace`, or inside a condition, is not read: the model is not settled by the file alone.
 
-The replay checks that `current_user` is the mapping's class, and nil when nobody is signed in. The signature leaves it untyped. `::User?` refuses `present?`, `try`, and every call that sits behind `authenticate_user!`, because that filter is not a type. `user_signed_in?` is bool. `authenticate_user!` stays untyped, because a failed authentication throws. `user_session` stays untyped.
+The conformance checks that `current_user` is the mapping's class, and nil when nobody is signed in. The signature leaves it untyped. `::User?` refuses `present?`, `try`, and every call that sits behind `authenticate_user!`, because that filter is not a type. `user_signed_in?` is bool. `authenticate_user!` stays untyped, because a failed authentication throws. `user_session` stays untyped.
 
 `sign_in` is declared where a test class includes `Devise::Test::ControllerHelpers` in its class body. The record is required and `scope:` is an optional keyword. `login_as` is declared where a test class includes `Warden::Test::Helpers` the same way. CodeTriage includes that module on `ActionDispatch::IntegrationTest` itself. A missing record is refused. An include written inside a method is not.
 

@@ -60,7 +60,7 @@ module DependencyTupleCertificates
       next unless row.fetch("evidence")["tuple"]
       key = row.fetch("key")
       observed = witnesses.fetch(key)
-      raise "Missing tuple replay" unless observed.fetch("cases").positive?
+      raise "Missing tuple conformance" unless observed.fetch("cases").positive?
       member = methods.fetch(key.last(3))
       raise "Ambiguous tuple function" unless member.overloads.one?
       arity, items = extract(member.overloads.first.method_type)

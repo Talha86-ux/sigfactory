@@ -75,7 +75,7 @@ concerns = [Labelled, Order::Printable].map do |mod|
 end
 
 # Mutating a shared concern to use a Customer-only reader would pass on
-# one host and fail on two others. Replay without modifying the concern.
+# one host and fail on two others. Check without modifying the concern.
 failures = [Customer, Coupon, GiftCoupon].filter_map do |host|
   host.first!.email
   nil
@@ -93,7 +93,7 @@ model_name_translation = I18n.with_locale(:en) do
     I18n.backend = backend
     translated = Coupon.label_prefix
     interpolated = Coupon.new.label
-    raise "Unexpected translation replay" unless fallback == "Coupon" &&
+    raise "Unexpected translation conformance" unless fallback == "Coupon" &&
       translated == ["alternate", "copy"] && interpolated == "#{translated} "
     { fallback: fallback.class.name, translated: translated.class.name, interpolated: interpolated.class.name }
   ensure

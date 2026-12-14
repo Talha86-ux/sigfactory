@@ -44,7 +44,7 @@ module ArchiveDependency
 
   # The archives of the locked closure of names, verified and in dependency
   # order, without each one already installed at the same version and
-  # platform, for InstalledArchives.within. A replay that activates a
+  # platform, for InstalledArchives.within. A conformance that activates a
   # library with `gem` then finds the locked one, also when the lock takes
   # it from git and no installed copy has that version.
   def self.closure_archives(lock, cache, names)
@@ -78,7 +78,7 @@ module ArchiveDependency
       # own Prism requirement during activation.
       next if closure.key?(name)
       match = installed.fetch(name, []).find { _1.version.to_s == version && Gem::Platform.match_spec?(_1) }
-      raise "Missing replay tool #{name} #{version}" unless match
+      raise "Missing conformance tool #{name} #{version}" unless match
       [name, match.full_name, "verifier", "-"]
     end
     File.write(File.join(directory, "activation.tsv"), (pins + tools).map { _1.join("\t") }.join("\n") + "\n")

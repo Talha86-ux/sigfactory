@@ -165,7 +165,7 @@ module DependencyPreflight
     inventory_bytes = File.binread(inventory_path)
     runtime = JSON.parse(File.binread(File.join(output, "runtime.json")))
     scope = runtime.fetch("scope")
-    raise "Entry-point inventory differs from the replay lock" unless scope.fetch("parent_inventory_sha256") ==
+    raise "Entry-point inventory differs from the conformance lock" unless scope.fetch("parent_inventory_sha256") ==
       Digest::SHA256.hexdigest(inventory_bytes)
     active = scope.fetch("versions")
     proposal = DependencyEntrypoints.read(output)

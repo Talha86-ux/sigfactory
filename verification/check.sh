@@ -24,7 +24,7 @@ bundle exec ruby dependencies/run_evidence_test.rb
 bundle exec ruby dependencies/evidence_check_test.rb
 bundle exec ruby dependencies/installed_archives_test.rb
 bundle exec ruby dependencies/loaded_gems_test.rb
-bundle exec ruby dependencies/replay_cache_test.rb
+bundle exec ruby dependencies/conformance_cache_test.rb
 build=$(mktemp -d)
 trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
 lean lean/Association.lean
@@ -66,11 +66,11 @@ lean lean/Scalar.lean
 lean lean/Blank.lean
 lean lean/GemConstant.lean
 lean lean/Duration.lean
-lean --run lean/Constant.lean | bundle exec ruby values/constant_replay.rb
-lean --run lean/ObjectTuple.lean | bundle exec ruby values/object_tuple_replay.rb
-lean --run lean/Numeric.lean | bundle exec ruby values/numeric_replay.rb
-lean --run lean/Format.lean | bundle exec ruby values/format_replay.rb
-lean --run lean/Tally.lean | bundle exec ruby values/tally_replay.rb
+lean --run lean/Constant.lean | bundle exec ruby values/constant_conformance.rb
+lean --run lean/ObjectTuple.lean | bundle exec ruby values/object_tuple_conformance.rb
+lean --run lean/Numeric.lean | bundle exec ruby values/numeric_conformance.rb
+lean --run lean/Format.lean | bundle exec ruby values/format_conformance.rb
+lean --run lean/Tally.lean | bundle exec ruby values/tally_conformance.rb
 lean lean/Guard.lean
 lean lean/QueryBody.lean
 lean lean/Selection.lean
@@ -85,4 +85,4 @@ LEAN_PATH="$build" lean lean/Constructor.lean
 lean lean/Readers.lean
 lean -o "$build/Positionals.olean" lean/Positionals.lean
 LEAN_PATH="$build" lean lean/Delegates.lean
-LEAN_PATH="$build" lean --run lean/Replay.lean | ruby signatures/replay.rb
+LEAN_PATH="$build" lean --run lean/Conformance.lean | ruby signatures/conformance.rb

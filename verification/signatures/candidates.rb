@@ -8,8 +8,8 @@ require_relative "../application/portable_library_surface"
 # A candidate is one method type that sigfactory did not make: a line of a
 # gem's own signature files, of an RBS collection, or of a file a person
 # wrote. It is a hint, never a premise. This reads the candidates of the
-# files a run names, holds each one to what a replay saw on the app's gems
-# (candidate_replay.rb), and writes into the generated signatures only the
+# files a run names, holds each one to what a conformance saw on the app's gems
+# (candidate_conformance.rb), and writes into the generated signatures only the
 # ones that held. Every candidate leaves a record: `observed`, or `dropped`
 # with the reason. A candidate that does not hold is dropped as it is. It
 # is never made wider to fit, because the wider type would be sigfactory's
@@ -28,8 +28,8 @@ module Candidates
   BLOCK = "?{ (*untyped, **untyped) -> untyped }"
 
   ASSUMPTIONS = [
-    "the replay loads the frameworks and not the app: a definition a gem or the app puts in front of the method at boot is not seen",
-    "an observed type speaks for the calls the replay made, on receivers it made itself: it is the grade of a replay alone",
+    "the conformance loads the frameworks and not the app: a definition a gem or the app puts in front of the method at boot is not seen",
+    "an observed type speaks for the calls the conformance made, on receivers it made itself: it is the grade of a conformance alone",
     "a class that the app's own code defines answers with its own declarations, which stay as they are"
   ].freeze
 
@@ -79,7 +79,7 @@ module Candidates
     nil
   end
 
-  # The plan a replay reads: every candidate of the named files, and each
+  # The plan a conformance reads: every candidate of the named files, and each
   # file with its digest, so a record says which text it came from. A file
   # that does not parse gives no candidate and does not stop the others.
   def self.plan(paths)
@@ -108,7 +108,7 @@ module Candidates
     { sources: sources, candidates: candidates }
   end
 
-  # One record a candidate: what the replay saw of it, and whether it held.
+  # One record a candidate: what the conformance saw of it, and whether it held.
   def self.judge(candidates, observations)
     seen = observations.to_h { [_1.fetch("id"), _1] }
     candidates.map do |candidate|
@@ -127,19 +127,19 @@ module Candidates
 
   def self.verdict(candidate, observation)
     return ["unsupported", candidate.fetch("unsupported")] if candidate["unsupported"]
-    return ["unreached", "the replay did not answer for it"] unless observation
+    return ["unreached", "the conformance did not answer for it"] unless observation
     return ["unreached", observation.fetch("unreached")] if observation["unreached"]
     return ["shape", "the method is #{observation.fetch("visibility")}"] unless observation.fetch("visibility") == "public"
     parameters = observation.fetch("parameters")
     return ["shape", "the method takes #{parameters.map { _1.join(" ") }.join(", ")}"] unless parameters.empty?
     classes = observation.fetch("classes")
-    return ["unreached", "the replay made no call"] if classes.empty?
+    return ["unreached", "the conformance made no call"] if classes.empty?
     misfit = observation.fetch("misfits").reject { _1 == "NilClass" && candidate.fetch("optional") }
     return ["contradicted", "a call returned #{misfit.first}"] unless misfit.empty?
     ["observed", nil]
   end
 
-  # The digest of each body of a method that the replay ran, from the
+  # The digest of each body of a method that the conformance ran, from the
   # closure its run evidence left (dependencies/run_evidence.rb): a line is
   # the gem, the file, `Owner#name@index`, and the digest. So an observed
   # record names the code it was observed on, not a version.
@@ -161,7 +161,7 @@ module Candidates
   end
 
   # Adds the candidates that held to the signature. A candidate goes on
-  # each class the replay named as answering with the method's definition,
+  # each class the conformance named as answering with the method's definition,
   # where the signature declares that class: in place of the untyped
   # declaration of the method there, or as a new one where the class
   # declares none. A method a contract already types keeps the contract's
@@ -175,7 +175,7 @@ module Candidates
     return [signature, { unresolved: observation["unresolved"] }] if observation["unresolved"]
     observations = observation.fetch("candidates")
     records = judge(plan.fetch("candidates"), observations)
-    bodies = bodies(File.join(output, "evidence", "candidate_replay.closure"))
+    bodies = bodies(File.join(output, "evidence", "candidate_conformance.closure"))
     records.each { |record| record["bodies"] = bodies.fetch("#{record["defined_in"]}##{record["name"]}", []) if record["result"] == "observed" }
     text, surfaces = place(signature, records, observations.to_h { [_1.fetch("id"), _1] })
     decls = PortableLibrarySurface.flatten(RBS::Parser.parse_signature(text).last)

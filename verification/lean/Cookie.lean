@@ -30,13 +30,13 @@ theorem stored_read_admitted (value : Value) :
 theorem header_contract_rejects_a_same_request_write :
     headerContract (read (.stored .number)) = false := rfl
 
-theorem replayed_values (wire absent raw roundTrip signed encrypted invalid : Value) :
+theorem checked_values (wire absent raw roundTrip signed encrypted invalid : Value) :
     (wire, absent, raw, roundTrip, signed, encrypted, invalid) =
       (.text, .missing, .number, .text, .boolean, .object, .missing) →
     headerContract wire && headerContract absent && headerContract roundTrip &&
       !headerContract raw && jarContract signed && jarContract encrypted && jarContract invalid := by
-  intro replay
-  cases replay
+  intro conformance
+  cases conformance
   decide
 
 end Sigfactory.Cookie

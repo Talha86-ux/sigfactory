@@ -11,7 +11,7 @@ raise unless ActiveRecord::Base.connection_db_config.database == ":memory:"
 ActiveRecord::Schema.verbose = false
 load Rails.root.join("db/schema.rb")
 Rails.application.eager_load!
-queries = JSON.parse(File.read("#{root}/query_replay.json"))
+queries = JSON.parse(File.read("#{root}/query_conformance.json"))
 schema = Digest::SHA256.file(Rails.root.join("db/schema.rb")).hexdigest
 raise unless schema == queries.fetch("schema_sha256")
 

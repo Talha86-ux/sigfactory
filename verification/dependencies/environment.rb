@@ -90,24 +90,24 @@ class ReaderEnvironment
       reason ||= "owner kind changed" unless @owners.dig(owner, "kind") == method.fetch("kind")
       reason ||= "incompatible or unknown dispatch" if @gaps.key?(key)
       if method.fetch("evidence")["receiver"] && @receiver_checks.fetch(key, 0).zero?
-        reason ||= "no receiver available for replay"
+        reason ||= "no receiver available for conformance"
       end
       evidence = method.fetch("evidence")
       if evidence["indexed"] && @index_checks.fetch(key, 0).zero?
-        reason ||= "no indexed replay"
+        reason ||= "no indexed conformance"
       end
       if evidence["record"] && @record_checks.fetch(key, 0).zero?
-        reason ||= "no record replay"
+        reason ||= "no record conformance"
       end
       if evidence["tuple"] && @tuple_checks.fetch(key, 0).zero?
-        reason ||= "no tuple replay"
+        reason ||= "no tuple conformance"
       end
       if evidence["branches"] && @branch_checks.fetch(key, 0).zero?
-        reason ||= "no complete branch replay"
+        reason ||= "no complete branch conformance"
       end
-      if !evidence["branches"] && !evidence["tuple"] && !evidence["record"] && !evidence["indexed"] && (evidence["empty_body"] || evidence["isolated_replay"] == "literals" || ((evidence["formals"] || evidence["flow"]) && !evidence["receiver"] && !evidence.key?("projection"))) &&
+      if !evidence["branches"] && !evidence["tuple"] && !evidence["record"] && !evidence["indexed"] && (evidence["empty_body"] || evidence["isolated_conformance"] == "literals" || ((evidence["formals"] || evidence["flow"]) && !evidence["receiver"] && !evidence.key?("projection"))) &&
           @literal_checks.fetch(key, 0).zero?
-        reason ||= "no literal replay"
+        reason ||= "no literal conformance"
       end
       reason ||= "unresolved override" if @conflicts.include?(key) && !@widened[key]
       if reason

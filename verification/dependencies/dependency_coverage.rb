@@ -9,7 +9,7 @@ require_relative "dependency_native_prism"
 
 module DependencyCoverage
   TYPE_COUNTS = %w[constrained shape_only top untyped].freeze
-  CANDIDATE_COUNTS = %w[emitted rejected replay_unsupported uninferred outside_replay].freeze
+  CANDIDATE_COUNTS = %w[emitted rejected conformance_unsupported uninferred outside_conformance].freeze
   STORAGE_COUNTS = %i[candidate_classes emitted_classes unresolved_classes constructor_entries reader_entries identity_checks].freeze
 
   def self.read(inventory_path, output)
@@ -131,19 +131,19 @@ module DependencyCoverage
     inferred = candidates.count { _1["evidence"] }
     counts = CANDIDATE_COUNTS.to_h { [_1, 0] }
     unless selected
-      raise "Signatures for a dependency outside the replay plan" if emitted.any? || rejected.any?
-      counts["outside_replay"] = candidates.size
+      raise "Signatures for a dependency outside the conformance plan" if emitted.any? || rejected.any?
+      counts["outside_conformance"] = candidates.size
     else
       selected_methods = selected.fetch("methods")
       unless selected.fetch("id") == row.fetch("id") && selected.fetch("sha256") == row.fetch("sha256") &&
         selected_methods.map { method_key(_1) }.tally == candidates.map { method_key(_1) }.tally
         raise "Selected source methods differ from the original inventory"
       end
-      replayable = selected_methods.filter_map { method_key(_1) if _1["evidence"] }
+      checkable = selected_methods.filter_map { method_key(_1) if _1["evidence"] }
       outcomes = (emitted + rejected).map { _1.fetch("key").drop(1) }
-      raise "Missing or duplicate replay outcome" unless replayable.tally == outcomes.tally
+      raise "Missing or duplicate conformance outcome" unless checkable.tally == outcomes.tally
       counts.merge!("emitted" => emitted.size, "rejected" => rejected.size,
-        "replay_unsupported" => inferred - replayable.size, "uninferred" => candidates.size - inferred)
+        "conformance_unsupported" => inferred - checkable.size, "uninferred" => candidates.size - inferred)
     end
     raise "Invalid candidate partition" unless counts.values.all? { _1 >= 0 } && counts.values.sum == candidates.size
     functions = emitted.map { signature_members.fetch(_1.fetch("key").last(3)) }
@@ -175,7 +175,7 @@ module DependencyCoverage
       unresolved = rejected.fetch(name, [])
       candidates = source.fetch(name, [])
       unless candidates.map(&key).tally == (entries + unresolved).map(&key).tally
-        raise "Storage candidates and replay outcomes disagree for #{name}"
+        raise "Storage candidates and conformance outcomes disagree for #{name}"
       end
       package[:stored] = { candidate_classes: candidates.size, emitted_classes: entries.size, unresolved_classes: unresolved.size,
         constructor_entries: 2 * entries.size, reader_entries: entries.sum { _1.fetch("readers", [_1]).size },
@@ -208,7 +208,7 @@ module DependencyCoverage
     entries = scope.fetch("entries")
     transitive = scope.fetch("transitive_loads", {})
     expected = entries.keys + transitive.keys
-    raise "Replay plan differs from the selected inventory" unless selected_rows.keys.sort == expected.sort
+    raise "Conformance plan differs from the selected inventory" unless selected_rows.keys.sort == expected.sort
     transitive.each do |name, paths|
       valid = activation.key?(name) && paths.any? && paths == paths.uniq.sort && paths.all? { _1.end_with?(".rb") } &&
         (paths - scope.fetch("loaded_features").fetch(name)).empty?
@@ -226,7 +226,7 @@ module DependencyCoverage
     end
     names = packages.map { _1.fetch(:name) }
     raise "Duplicate locked dependency" unless names.uniq == names
-    raise "Replay package outside the lockfile" unless ((activation.keys | selected_rows.keys | emitted.keys | rejected.keys) - names).empty?
+    raise "Conformance package outside the lockfile" unless ((activation.keys | selected_rows.keys | emitted.keys | rejected.keys) - names).empty?
     summary = {
       locked_packages: packages.size, verified_archives: packages.count { _1[:archive] == "verified" },
       selected_packages: selected_rows.size, activated_packages: activation.size,

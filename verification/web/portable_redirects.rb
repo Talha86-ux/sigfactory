@@ -3,7 +3,7 @@
 require_relative "portable_parameters"
 
 module PortableRedirects
-  OBSERVED_BY = %w[redirect_replay].freeze
+  OBSERVED_BY = %w[redirect_conformance].freeze
   RUN_TIME_VALUES = {
     "ActionController::Base._flash_types" =>
       "guarded: [:alert, :notice], the two keys the contract types; no contract is given when a file of the app calls add_flash_types",
@@ -133,7 +133,7 @@ module PortableRedirects
   end
 
   # A symbol redirect calls that route's url helper with no arguments, so only a
-  # named route the replay typed with no required parts is a destination.
+  # named route the conformance typed with no required parts is a destination.
   # A route left untyped, or one that needs a part, is not: Rails would call
   # the helper anyway and raise, and this contract does not guess that call.
   def self.symbol_destinations(routes)
@@ -168,14 +168,14 @@ module PortableRedirects
 
   def self.render(lock, cache, signature, output, report, files = {})
     path = File.join(output, "redirect_observations.json")
-    return [signature, { unresolved: "no redirect replay" }] unless File.file?(path)
+    return [signature, { unresolved: "no redirect conformance" }] unless File.file?(path)
     observations = JSON.parse(File.read(path))
     return [signature, { unresolved: observations["unresolved"] }] if observations["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
     raise "Different redirect sources" unless observations.slice("lock", "sources", "assertion_sources") == expected
 
     symbols = observations.dig("symbols", "known") && observations.dig("symbols", "required") && observations.dig("symbols", "missing")
-    raise "Symbol redirect dispatch was not replayed" unless symbols
+    raise "Symbol redirect dispatch was not checked" unless symbols
     controller = !!report[:parameters][:sources] && !flash_types_added?(files)
     integration = !!observations["assertion_sources"] && !!report[:integration][:sources]
     destinations = controller ? symbol_destinations(report[:routes]) : []

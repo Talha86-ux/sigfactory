@@ -14,18 +14,18 @@ class DependencyCoverageTest < Minitest::Test
     assert_equal({ "constrained" => 1, "shape_only" => 1, "top" => 1, "untyped" => 1 }, counts)
   end
 
-  def test_replay_accounts_for_all_source_candidates
+  def test_conformance_accounts_for_all_source_candidates
     source = [method_row("found"), method_row("rejected"), method_row("needs_runtime"), method_row("unknown", nil)]
     package = { "name" => "sample", "id" => "sample-1.0", "sha256" => "digest", "methods" => source, "direct" => false }
     selected = package.merge("methods" => source.map { _1["name"] == "needs_runtime" ? _1.except("evidence") : _1 })
     accepted = [{ "key" => ["sample", "lib/sample.rb", "Sample", true, "found"] }]
-    rejected = [{ "key" => ["sample", "lib/sample.rb", "Sample", true, "rejected"], "reason" => "no replay" }]
+    rejected = [{ "key" => ["sample", "lib/sample.rb", "Sample", true, "rejected"], "reason" => "no conformance" }]
     signatures = DependencyCoverage.rbs_members("module ::Sample\n  def self.found: (top) -> ::Integer\nend\n")
     result = DependencyCoverage.package(package, selected, "sample-1.0", accepted, rejected, signatures)
-    assert_equal({ "emitted" => 1, "rejected" => 1, "replay_unsupported" => 1, "uninferred" => 1, "outside_replay" => 0 },
+    assert_equal({ "emitted" => 1, "rejected" => 1, "conformance_unsupported" => 1, "uninferred" => 1, "outside_conformance" => 0 },
       result.fetch(:outcomes))
     skipped = DependencyCoverage.package(package, nil, "sample-1.0", [], [], {})
-    assert_equal 4, skipped.fetch(:outcomes).fetch("outside_replay")
+    assert_equal 4, skipped.fetch(:outcomes).fetch("outside_conformance")
     assert skipped.fetch(:activated)
     refute skipped.fetch(:selected)
     assert_raises(RuntimeError) { DependencyCoverage.package(package, selected, "sample-1.0", accepted, [], signatures) }

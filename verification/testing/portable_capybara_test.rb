@@ -26,7 +26,7 @@ class PortableCapybaraTest < Minitest::Test
     refute PortableCapybara.included?("class ActionDispatch::IntegrationTest\nend\n")
   end
 
-  def test_extension_declares_each_replayed_method_once
+  def test_extension_declares_each_conformanceed_method_once
     methods = {
       "session" => PortableCapybara::SESSION_EXACT.keys + %w[driver []],
       "element" => PortableCapybara::ELEMENT_EXACT.keys + %w[click []],

@@ -3,7 +3,7 @@
 # Exercise both syntax guards and the boundary between Lean and Ruby.
 require "minitest/autorun"
 require_relative "id_signatures"
-require_relative "id_replay"
+require_relative "id_conformance"
 
 class IdTest < Minitest::Test
   def factory(source)
@@ -26,12 +26,12 @@ class IdTest < Minitest::Test
 
   def test_matrix_requires_both_codecs_and_every_input
     matrix = (0..99).map { |n| format("0%02d %d error", n, n) }
-    expected = IdReplay.expected(matrix)
+    expected = IdConformance.expected(matrix)
     rows = %w[Customer::Id Order::Id].map { { "key" => _1, "matrix" => expected.map(&:dup) } }
-    assert_equal 100, IdReplay.compare(expected, rows)[:rejected]
-    assert_raises(RuntimeError) { IdReplay.expected(matrix.drop(1)) }
-    assert_raises(RuntimeError) { IdReplay.compare(expected, rows.take(1)) }
+    assert_equal 100, IdConformance.compare(expected, rows)[:rejected]
+    assert_raises(RuntimeError) { IdConformance.expected(matrix.drop(1)) }
+    assert_raises(RuntimeError) { IdConformance.compare(expected, rows.take(1)) }
     rows.last["matrix"].first["decoded"] = 0
-    assert_raises(RuntimeError) { IdReplay.compare(expected, rows) }
+    assert_raises(RuntimeError) { IdConformance.compare(expected, rows) }
   end
 end

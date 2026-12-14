@@ -12,14 +12,14 @@ module PortableAttributeAliases
   end
 
   def self.scan(model, klass, observation)
-    replay = observation["attribute_alias"]
-    return [] unless replay
+    conformance = observation["attribute_alias"]
+    return [] unless conformance
     statements = klass.body&.body || []
     columns = model.fetch(:columns)
     physical = columns.filter_map do |col|
       col[:name] if %i[string text].include?(col[:kind]) && col[:type] == "::String?" && !col[:normalization] && !col[:codec]
     end
-    blocked = model.fetch(:blocked) + replay.fetch("reserved") + (columns + model.fetch(:associations)).filter_map { _1[:name] }
+    blocked = model.fetch(:blocked) + conformance.fetch("reserved") + (columns + model.fetch(:associations)).filter_map { _1[:name] }
     writes = statements.grep(Prism::DefNode).reject(&:receiver).map { _1.name.to_s }
     ruby_aliases = statements.grep(Prism::AliasMethodNode).filter_map { PortableSchema.literal(_1.new_name) }
     blocked += writes + ruby_aliases

@@ -26,12 +26,12 @@ module LocalReturnCertificates
     emitted.each do |entry|
       next unless entry.fetch("evidence")["flow"]
       key = entry.fetch("key")
-      replay = witnesses.fetch(key)
-      flow = replay.fetch("flow")
+      conformance = witnesses.fetch(key)
+      flow = conformance.fetch("flow")
       member = methods.fetch(key.last(3))
-      raise "Invalid local return replay or signature" unless replay.fetch("cases").positive? && member.overloads.one?
+      raise "Invalid local return conformance or signature" unless conformance.fetch("cases").positive? && member.overloads.one?
       method = member.overloads.first.method_type
-      formals = replay.fetch("formals")
+      formals = conformance.fetch("formals")
       output = expression(flow.fetch("output"))
       writes = flow.fetch("writes").map { |write| "(#{string(write.fetch('target'))}, #{expression(write.fetch('source'))})" }
       declared = if entry.fetch("evidence").key?("projection")

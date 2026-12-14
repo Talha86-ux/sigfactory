@@ -103,43 +103,43 @@ class RunEvidenceTest < Minitest::Test
     assert_equal [crease], facts.dig("closure", "ran_unlisted")
   end
 
-  def test_a_replay_that_loads_it_first_leaves_its_evidence_when_it_ends
-    replay = File.join(@dir, "fold_replay.rb")
-    File.write(replay, "require 'set'\nputs Set[1].sum\nexit 0 if fork.nil?\nProcess.wait\nDir.chdir('/')\n")
+  def test_a_conformance_that_loads_it_first_leaves_its_evidence_when_it_ends
+    conformance = File.join(@dir, "fold_conformance.rb")
+    File.write(conformance, "require 'set'\nputs Set[1].sum\nexit 0 if fork.nil?\nProcess.wait\nDir.chdir('/')\n")
     out = File.join(@dir, "evidence")
-    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
+    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), conformance)
     assert status.success?
     assert_equal "1\n", stdout
-    assert_equal %w[fold_replay.closure fold_replay.json], Dir.children(out).sort
-    facts = JSON.parse(File.read(File.join(out, "fold_replay.json")))
+    assert_equal %w[fold_conformance.closure fold_conformance.json], Dir.children(out).sort
+    facts = JSON.parse(File.read(File.join(out, "fold_conformance.json")))
     assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
-    assert_equal File.readlines(File.join(out, "fold_replay.closure")).size, facts.dig("closure", "methods")
+    assert_equal File.readlines(File.join(out, "fold_conformance.closure")).size, facts.dig("closure", "methods")
     assert_empty facts.dig("definitions", "displaced")
     assert_equal "listed", facts.dig("definitions", "judged")
 
     reached = File.join(@dir, "reached")
     File.write(reached, "")
-    # The paths are relative, and the replay ends in another directory.
-    _, status = Open3.capture2({ RunEvidence::FOLDER => "evidence", RunEvidence::REACHED => "reached" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay, chdir: @dir)
+    # The paths are relative, and the conformance ends in another directory.
+    _, status = Open3.capture2({ RunEvidence::FOLDER => "evidence", RunEvidence::REACHED => "reached" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), conformance, chdir: @dir)
     assert status.success?
-    facts = JSON.parse(File.read(File.join(out, "fold_replay.json")))
+    facts = JSON.parse(File.read(File.join(out, "fold_conformance.json")))
     assert_equal "reached", facts.dig("definitions", "judged")
     assert_equal ["unreached"], facts.dig("definitions", "states").keys
 
-    stdout, stderr, status = Open3.capture3({ RunEvidence::FOLDER => out, RunEvidence::REACHED => "#{reached}.gone" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
+    stdout, stderr, status = Open3.capture3({ RunEvidence::FOLDER => out, RunEvidence::REACHED => "#{reached}.gone" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), conformance)
     refute status.success?
-    assert_empty stdout, "the replay must not run"
+    assert_empty stdout, "the conformance must not run"
     assert_match(/SIGFACTORY_REACHED names .*reached\.gone, which is not a file/, stderr)
 
     stdout, = Open3.capture2({ RunEvidence::FOLDER => "" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "puts defined?(JSON).inspect")
     assert_equal "nil\n", stdout, "with no folder it must load nothing"
   end
 
-  def test_the_methods_a_child_of_the_replay_runs_count_for_the_replay
-    replay = File.join(@dir, "child_replay.rb")
+  def test_the_methods_a_child_of_the_conformance_runs_count_for_the_conformance
+    conformance = File.join(@dir, "child_conformance.rb")
     # The parent never loads set; each child does, in a restored
-    # environment, as a replay on installed gems does.
-    File.write(replay, <<~RUBY)
+    # environment, as a conformance on installed gems does.
+    File.write(conformance, <<~RUBY)
       require "open3"
       require "rbconfig"
       2.times do |n|
@@ -149,14 +149,14 @@ class RunEvidenceTest < Minitest::Test
       end
     RUBY
     out = File.join(@dir, "evidence")
-    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
+    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), conformance)
     assert status.success?
     assert_equal "01", stdout
-    # One replay, under its own name, and no part is left.
-    assert_equal %w[child_replay.closure child_replay.json], Dir.children(out).sort
-    closure = File.readlines(File.join(out, "child_replay.closure"))
+    # One conformance, under its own name, and no part is left.
+    assert_equal %w[child_conformance.closure child_conformance.json], Dir.children(out).sort
+    closure = File.readlines(File.join(out, "child_conformance.closure"))
     assert closure.any? { _1.start_with?("ruby set.rb Set#") }, "the children's methods are in the closure"
-    facts = JSON.parse(File.read(File.join(out, "child_replay.json")))
+    facts = JSON.parse(File.read(File.join(out, "child_conformance.json")))
     assert_equal closure.size, facts.dig("closure", "methods")
     assert_empty facts.dig("closure", "two_bodies")
     # With no inventory each loaded gem is named with no digest.

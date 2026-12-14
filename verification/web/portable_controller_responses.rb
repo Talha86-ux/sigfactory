@@ -3,7 +3,7 @@
 require_relative "portable_parameters"
 
 module PortableControllerResponses
-  OBSERVED_BY = %w[controller_response_replay].freeze
+  OBSERVED_BY = %w[controller_response_conformance].freeze
   MARKERS = { "actionpack" => {
     "lib/action_controller/base.rb" => ["include ConditionalGet", "include MimeResponds"],
     "lib/action_controller/metal/conditional_get.rb" => ["include Head"],
@@ -128,13 +128,13 @@ module PortableControllerResponses
 
   def self.render(files, checked, signature, report, output, lock, cache)
     path = File.join(output, "controller_response_observations.json")
-    return [signature, checked, { unresolved: "no controller response replay" }] unless File.file?(path)
-    replay = JSON.parse(File.read(path))
-    return [signature, checked, { unresolved: replay["unresolved"] }] if replay["unresolved"]
+    return [signature, checked, { unresolved: "no controller response conformance" }] unless File.file?(path)
+    conformance = JSON.parse(File.read(path))
+    return [signature, checked, { unresolved: conformance["unresolved"] }] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    raise "Different controller response sources" unless replay.slice("lock", "sources", "turbo") == expected
-    return [signature, checked, { observations: replay, wrappers: [] }] unless report[:parameters][:sources]
-    formats = replay.fetch("formats").keys
+    raise "Different controller response sources" unless conformance.slice("lock", "sources", "turbo") == expected
+    return [signature, checked, { observations: conformance, wrappers: [] }] unless report[:parameters][:sources]
+    formats = conformance.fetch("formats").keys
     helpers = report[:routes].fetch(:helpers, []).map { _1.fetch("name") } if report[:redirects][:controller]
     inferred = wrappers(files, report[:parameters].fetch(:controllers), formats, helpers)
     rbs = +<<~RBS
@@ -162,7 +162,7 @@ module PortableControllerResponses
       rows.each { |row| lines.fetch(row.fetch(:annotation_line) - 1).sub!(/(?=\r?\n|\z)/, " #: (#{row.fetch(:type)})") }
       annotated[file] = lines.join
     end
-    [signature + rbs, annotated, { observations: replay, controller: true, wrappers: inferred,
+    [signature + rbs, annotated, { observations: conformance, controller: true, wrappers: inferred,
       assumptions: ["standard Rails controller and MIME dispatch", "archived MIME registrations are active",
         "no dynamic overrides of head, redirect_to or respond_to", "only normal return values"] }]
   end

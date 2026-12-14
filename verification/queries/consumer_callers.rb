@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Recheck all three real bodies and require a location-specific finding
-# for the same missing customer that failed during the SQL replay.
+# for the same missing customer that failed during the SQL conformance.
 require "fileutils"
 require "tmpdir"
 require "json"

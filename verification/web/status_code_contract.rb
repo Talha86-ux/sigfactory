@@ -117,7 +117,7 @@ module StatusCodeContract
         sound (fun _ h => literals_are_keys ▸ h)
       theorem every_name : ∀ name ∈ table.map Prod.fst, Declared literals (.sym name) :=
         complete literals_are_keys
-      theorem replayed : observed.all (fun (arg, outcome) => run table obsolete arg == outcome) = true := by decide
+      theorem checked : observed.all (fun (arg, outcome) => run table obsolete arg == outcome) = true := by decide
       #{WITNESSES.map { "theorem raises_#{_1} : run table obsolete (.sym #{lean_string(_1)}) = .argumentError := by decide" }.join("\n")}
     LEAN
   end

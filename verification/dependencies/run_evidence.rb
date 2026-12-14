@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# Writes what a replay stood on when the replay ends. Load it before the
-# replay, in the bundle the replay runs in:
+# Writes what a conformance stood on when the conformance ends. Load it before the
+# conformance, in the bundle the conformance runs in:
 #
 #   SIGFACTORY_RUN_EVIDENCE=<folder> SIGFACTORY_REACHED=<file> \
-#     bundle exec ruby -r <this file> <replay> ...
+#     bundle exec ruby -r <this file> <conformance> ...
 #
 # SIGFACTORY_REACHED names the methods that the markers reach on the lock
 # of this bundle, as `method_review.rb reached LOCKFILE CACHE` prints
@@ -16,7 +16,7 @@
 # A reviewed method body (method_digests.rb) does not say what ran. The
 # same body can act in another way when another definition answers for
 # its name, when a method it calls changed, or when Ruby itself did. So a
-# run leaves these facts, in <folder>/<replay name>.json:
+# run leaves these facts, in <folder>/<conformance name>.json:
 #
 #   ruby         the Ruby that ran
 #   definitions  which methods were judged ("reached", or "listed" with no
@@ -37,29 +37,29 @@
 #                with a count of files
 #   locks        the SHA-256 of each lock a process of the run ran on
 #
-# and the closure itself in <folder>/<replay name>.closure, one method a
+# and the closure itself in <folder>/<conformance name>.closure, one method a
 # line with its body digest, sorted, so two runs compare with diff. A
-# closure that is the same on two locks says that the replay ran the same
+# closure that is the same on two locks says that the conformance ran the same
 # Ruby code on both.
 #
 # The closure holds what ran, not what could run: a callee that only other
 # arguments reach is not in it.
 #
-# This file requires nothing until the replay ends, so it does not choose a
-# version of a gem before the replay does.
+# This file requires nothing until the conformance ends, so it does not choose a
+# version of a gem before the conformance does.
 #
-# A replay that runs its cases in a child Ruby, on gems installed from the
+# A conformance that runs its cases in a child Ruby, on gems installed from the
 # archives, starts the child with RunEvidence.child. The child loads this
-# file too and leaves its part under the replay's name; the replay merges
+# file too and leaves its part under the conformance's name; the conformance merges
 # the parts with its own when it ends, and writes one closure and one set
-# of facts. So the evidence of a replay is one file pair whatever processes
-# it used, and evidence_check.rb reads no part as a replay.
+# of facts. So the evidence of a conformance is one file pair whatever processes
+# it used, and evidence_check.rb reads no part as a conformance.
 module RunEvidence
   FOLDER = "SIGFACTORY_RUN_EVIDENCE"
   REACHED = "SIGFACTORY_REACHED"
-  # Set by RunEvidence.child: the name of the replay whose child this is.
+  # Set by RunEvidence.child: the name of the conformance whose child this is.
   PART = "SIGFACTORY_RUN_EVIDENCE_PART"
-  # Set by RunEvidence.child: the Prism version the replay digests with.
+  # Set by RunEvidence.child: the Prism version the conformance digests with.
   PRISM = "SIGFACTORY_RUN_EVIDENCE_PRISM"
   # The inventory of the lock (inventory.rb), for the archive digest of
   # each loaded gem.
@@ -114,7 +114,7 @@ module RunEvidence
   # over one that found it active.
   RANK = %w[displaced unlisted inactive active unsettled unreached absent].freeze
 
-  # The parts of one replay as one: the union of the closures, and per
+  # The parts of one conformance as one: the union of the closures, and per
   # method the strongest finding. A method that ran with two bodies in two
   # processes is named in two_bodies, which stops the run.
   def self.merge(parts)
@@ -185,16 +185,16 @@ module RunEvidence
     LoadedGems.known(gems, @lockfile)
   end
 
-  # A child's part waits in PARTS/<replay>/ for the replay to end. The
+  # A child's part waits in PARTS/<conformance>/ for the conformance to end. The
   # folder is below the evidence folder, which evidence_check.rb reads one
-  # level deep only, and the replay removes it once it has merged it.
+  # level deep only, and the conformance removes it once it has merged it.
   PARTS = "parts"
 
   def self.parts_folder(folder, name) = File.join(folder, PARTS, name)
 
   def self.write(folder, name, seen, reached_file = nil)
     # A body digest is made of Prism's tokens, so a child digests with the
-    # Prism of the replay, not the newest one on its gem path: Prism 2.1
+    # Prism of the conformance, not the newest one on its gem path: Prism 2.1
     # gives Gem.suffixes another digest than Prism 1.9.
     pin = ENV[PRISM].to_s
     gem "prism", "= #{pin}" unless pin.empty? || defined?(Prism)
@@ -204,7 +204,7 @@ module RunEvidence
     reached = reached_file && ActiveDefinitions.reached(reached_file)
     parts = parts_folder(folder, name)
     if ENV[PART].to_s == name
-      # A child of the replay: its part goes beside the others, by its pid.
+      # A child of the conformance: its part goes beside the others, by its pid.
       FileUtils.mkdir_p(parts)
       gems, outside = loaded_here(inventory)
       File.write(File.join(parts, "#{Process.pid}.json"),
@@ -235,13 +235,13 @@ module RunEvidence
     facts.dig("closure", "two_bodies").each { warn "premise stopped: #{_1} ran with two bodies in the processes of #{name}" }
   end
 
-  # The command that starts a child Ruby of the replay, such as one that
+  # The command that starts a child Ruby of the conformance, such as one that
   # runs on gems installed from the archives, so that the methods the child
-  # runs count for the replay. Unchanged when no evidence is kept.
+  # runs count for the conformance. Unchanged when no evidence is kept.
   #
   #   Open3.capture2(*RunEvidence.child(env, RbConfig.ruby, script, ...))
   #
-  # The replay may start the child in an environment that Bundler restored,
+  # The conformance may start the child in an environment that Bundler restored,
   # so the folder and the reached file go to it by their full paths.
   def self.child(env, ruby, *arguments)
     return [env, ruby, *arguments] unless @name
@@ -250,9 +250,9 @@ module RunEvidence
   end
 
   def self.watch(folder, reached = ENV[REACHED].to_s)
-    # Both paths are settled now: the replay can change the directory
-    # before it ends. A missing file is said before the replay runs,
-    # because at its end the replay's exit status is already chosen.
+    # Both paths are settled now: the conformance can change the directory
+    # before it ends. A missing file is said before the conformance runs,
+    # because at its end the conformance's exit status is already chosen.
     folder = File.expand_path(folder)
     reached = reached.empty? ? nil : File.expand_path(reached)
     abort "#{REACHED} names #{reached}, which is not a file" unless reached.nil? || File.file?(reached)
@@ -261,17 +261,17 @@ module RunEvidence
     # starts in, as Bundler found it.
     require_relative "loaded_gems"
     @lockfile = LoadedGems.lockfile(ENV)
-    # A child writes its part under the replay's name, not its own: it can
-    # be the replay's own file run again, or -e.
+    # A child writes its part under the conformance's name, not its own: it can
+    # be the conformance's own file run again, or -e.
     name = ENV[PART].to_s.empty? ? File.basename($PROGRAM_NAME, ".rb") : ENV[PART]
     unless ENV[PART].to_s == name
       @folder, @reached, @name = folder, reached, name
-      # Parts that an earlier run of this replay left do not count.
+      # Parts that an earlier run of this conformance left do not count.
       Dir[File.join(parts_folder(folder, name), "*.json")].each { File.delete(_1) }
     end
     trace = Trace.new
     pid = Process.pid
-    # Registered first, so it runs after the replay's own at_exit blocks,
+    # Registered first, so it runs after the conformance's own at_exit blocks,
     # such as a test run. A forked child leaves no evidence of its own.
     at_exit { write(folder, name, trace.stop, reached) if Process.pid == pid }
     trace.start

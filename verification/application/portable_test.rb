@@ -52,9 +52,9 @@ class PortableTest < Minitest::Test
   end
 
   def test_no_library_is_named_without_the_list_of_loaded_files
-    assert_equal [[], { unresolved: "no Rails surface replay" }], loaded_libraries(nil)
+    assert_equal [[], { unresolved: "no Rails surface conformance" }], loaded_libraries(nil)
     assert_equal [[], { unresolved: "version mismatch" }], loaded_libraries("unresolved" => "version mismatch", "features" => %w[uri])
-    assert_equal [[], { unresolved: "the surface replay lists no loaded files" }], loaded_libraries("classes" => {})
+    assert_equal [[], { unresolved: "the surface conformance lists no loaded files" }], loaded_libraries("classes" => {})
   end
 
   def test_a_loaded_library_types_a_constant_the_file_names_with_no_require

@@ -121,7 +121,7 @@ module PortableIntegration
     sources = evidence(lock, cache)
     return [text, { unresolved: "missing matching integration test sources" }] unless sources
     observation_path = File.join(output, "nokogiri_observations.json")
-    return [text, { unresolved: "no Nokogiri replay" }] unless File.file?(observation_path)
+    return [text, { unresolved: "no Nokogiri conformance" }] unless File.file?(observation_path)
     nokogiri = JSON.parse(File.read(observation_path))
     return [text, { unresolved: nokogiri["unresolved"] }] if nokogiri["unresolved"]
     keywords = process_keywords(lock, cache)

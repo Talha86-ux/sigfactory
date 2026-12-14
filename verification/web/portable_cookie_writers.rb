@@ -137,10 +137,10 @@ module PortableCookieWriters
   end
 
   def self.render(root, cache, files, report, output, signature)
-    replay = File.join(output, "cookie_observations.json")
-    return [signature, { unresolved: "missing formatter replay" }] unless File.file?(replay)
-    observation = JSON.parse(File.read(replay))
-    return [signature, { unresolved: "missing formatter replay" }] unless observation["hex"]
+    conformance = File.join(output, "cookie_observations.json")
+    return [signature, { unresolved: "missing formatter conformance" }] unless File.file?(conformance)
+    observation = JSON.parse(File.read(conformance))
+    return [signature, { unresolved: "missing formatter conformance" }] unless observation["hex"]
     lock = File.binread(File.join(root, "Gemfile.lock"))
     raise "Different formatter lock" unless observation.fetch("lock") == Digest::SHA256.hexdigest(lock)
     expected = JSON.parse(JSON.generate(formatter_plan(lock, cache)))

@@ -169,6 +169,20 @@ class MethodReviewTest < Minitest::Test
     assert_empty MethodReview.reached_lines(@locks.fetch("1.2.0"), @cache)
   end
 
+  def test_the_methods_a_named_replay_ran_need_no_reader
+    evidence = File.join(@dir, "evidence")
+    Dir.mkdir(evidence)
+    File.write(File.join(evidence, "fold_replay.closure"), "#{KEY} #{digest(CHANGED)}\n")
+    File.write(File.join(evidence, "tear_replay.closure"), "#{KEY} #{digest(SHEET)}\n")
+    row = ->(version) { MethodReview.observed(@locks.fetch(version), @cache, evidence).map(&:to_h) }
+    # The contract names no replay.
+    assert_equal [{ contract: "paper/contract.rb", replays: nil, methods: [KEY], ran: [] }], row.("1.1.0")
+    MethodReview.premises = Premises.of("paper/contract.rb", CONTRACT.sub("MARKERS", "OBSERVED_BY = %w[fold_replay].freeze\n  MARKERS"))
+    assert_equal [{ contract: "paper/contract.rb", replays: ["fold_replay"], methods: [KEY], ran: [KEY] }], row.("1.1.0")
+    # The named replay ran the method with the body of another release.
+    assert_equal [{ contract: "paper/contract.rb", replays: ["fold_replay"], methods: [KEY], ran: [] }], row.("1.0.0")
+  end
+
   def test_a_marker_whose_line_is_gone_is_lost_and_reaches_no_method
     MethodReview.baseline(@locks.fetch("1.0.0"), @cache)
     open, lost, = MethodReview.unreviewed(@locks.fetch("1.2.0"), @cache)

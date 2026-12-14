@@ -5,6 +5,7 @@ require_relative "portable_routes"
 require_relative "portable_included_routes"
 
 module PortableApplication
+  OBSERVED_BY = %w[application_replay].freeze
   MARKERS = {
     "railties" => {
       "lib/rails.rb" => ["def application", "@application ||= (app_class.instance if app_class)"],

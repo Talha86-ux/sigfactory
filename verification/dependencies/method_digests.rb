@@ -15,6 +15,16 @@
 #
 # The digest covers the method, not what it calls. The replays on the app's
 # locked gems are the check for callees.
+#
+# A reviewed body is the strong grade: someone read it against the claim.
+# It is not the only way a contract applies, or every release of the
+# library with another body would wait for a reader. A contract can name
+# the replays that observe it (OBSERVED_BY, see metrics/premises.rb). In a
+# pipeline that sets SIGFACTORY_OBSERVED, a body that nobody read does not
+# stop such a contract. The lookup writes the method to that file as a
+# question, and the pipeline must answer each one from the run evidence:
+# one of the named replays ran the method with this body
+# (evidence_check.rb). A body that was read and refused always stops.
 require "digest"
 require "json"
 require "prism"
@@ -28,6 +38,10 @@ module MethodDigests
   # record line, so a run leaves its stops as a list a tool can read. The
   # line on stderr is for a person.
   STOPS = "SIGFACTORY_PREMISE_STOPS"
+  # Set to a file by a pipeline that holds each line of it to the run
+  # evidence. Without it nobody answers the question, so an unreviewed
+  # body stops.
+  OBSERVED = "SIGFACTORY_OBSERVED"
   SKIPPED = %i[COMMENT EMBDOC_BEGIN EMBDOC_LINE EMBDOC_END NEWLINE IGNORED_NEWLINE EOF __END__].freeze
 
   Method = Struct.new(:key, :digest, :first, :last, :range, keyword_init: true)
@@ -143,12 +157,22 @@ module MethodDigests
     File.open(file, "a") { _1.puts(JSON.generate({ key:, digest: method.digest, gem:, markers: })) }
   end
 
-  # True when every def that a found marker sits in has a reviewed body. A
-  # stop names the method on stderr with the command that shows its diff,
+  # Each contract that reads the method these marker texts sit in, with the
+  # replays that may stand for an unreviewed body of it, or nil. Asked only on an unreviewed
+  # body, so a run on reviewed bodies does not read the contracts.
+  def self.observers(path, texts)
+    require_relative "method_review"
+    MethodReview.observers(path, texts)
+  end
+
+  # True when every def that a found marker sits in may stand: its body is
+  # reviewed, or a replay is asked to observe it (see the top of the file).
+  # A stop names the method on stderr with the command that shows its diff,
   # so the stop is a work item.
   def self.reviewed?(gem, path, source, markers, lines)
     record = ENV[RECORD].to_s
     stops = ENV[STOPS].to_s
+    observed = ENV[OBSERVED].to_s
     reached(source, markers, lines).map do |method, texts|
       name = key(gem, path, method)
       unless record.empty?
@@ -156,6 +180,12 @@ module MethodDigests
         next true
       end
       next true if lock.dig(name, "reviewed")&.key?(method.digest)
+      refused = lock.dig(name, "refused")&.key?(method.digest)
+      standing = observers(path, texts) unless observed.empty? || refused
+      if standing
+        File.open(observed, "a") { _1.puts(JSON.generate({ key: name, digest: method.digest, gem:, markers: texts, observers: standing })) }
+        next true
+      end
       append(stops, name, method, gem, texts) unless stops.empty?
       warn "premise stopped: #{name} has the unreviewed body #{method.digest[0, 12]} in #{gem}. " \
            "Read it with: ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache> [<cache with the reviewed gem>...]"

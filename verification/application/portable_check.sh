@@ -45,6 +45,11 @@ replay() {
   SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" \
     bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
 }
+# A lookup that meets a body nobody read asks here whether a replay will
+# observe it (dependencies/method_digests.rb), in place of stopping the
+# contract. evidence_check.rb answers each question from the evidence.
+mkdir "$output/evidence"
+export SIGFACTORY_OBSERVED="$output/evidence/questions.jsonl"
 # The methods the markers hit on this lock, with their archive bodies: the
 # evidence judges those alone, as a listed name can be made another way on
 # another release and no contract reads it there.
@@ -337,3 +342,6 @@ LEAN_PATH="$build" lean "$output/PortableConcernChecks.lean"
 bundle exec ruby verification/web/application_certificates.rb "$output"
 lean -o "$build/ApplicationSurface.olean" verification/lean/ApplicationSurface.lean
 LEAN_PATH="$build" lean "$output/ApplicationSurfaceChecks.lean"
+# The generators after the replays read the archives again. A question one
+# of them added gets its answer here.
+bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence" > /dev/null

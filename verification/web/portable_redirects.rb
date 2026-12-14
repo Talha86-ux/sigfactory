@@ -3,6 +3,7 @@
 require_relative "portable_parameters"
 
 module PortableRedirects
+  OBSERVED_BY = %w[redirect_replay].freeze
   RUN_TIME_VALUES = {
     "ActionController::Base._flash_types" =>
       "guarded: [:alert, :notice], the two keys the contract types; no contract is given when a file of the app calls add_flash_types",

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module PortableCustomAttributes
+  # The money plan and the typed id plan look up its markers.
+  OBSERVED_BY = %w[money_replay typed_id_replay].freeze
   REGISTRATION = {
     "activemodel" => {
       "lib/active_model/attribute_registration.rb" => ["def attribute(name, type = nil, default: (no_default = true), **options)",

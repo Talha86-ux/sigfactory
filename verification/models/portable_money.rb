@@ -4,6 +4,7 @@ require_relative "../web/portable_parameters"
 require_relative "portable_custom_attributes"
 
 module PortableMoney
+  OBSERVED_BY = %w[money_replay].freeze
   CODEC = "app/models/money.rb"
   MARKERS = PortableCustomAttributes::REGISTRATION.merge(
     "activerecord" => {

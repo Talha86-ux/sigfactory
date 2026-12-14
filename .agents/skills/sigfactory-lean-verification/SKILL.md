@@ -107,10 +107,14 @@ When you write or change a contract:
 - **Write each marker with its method**, as `"Owner#name: line"` with the whole nesting as the owner. The lookup then reads that method alone. Without the owner, the first line of the file that is the text wins, and that line can be in another method.
 - **Give each method a claim.** The reviewed list, `verification/metrics/premises.lock.json`, holds one sentence for each method: what the contracts take from it. Write it when the method gets on the list (`method_review.rb claim KEY TEXT`). Say what the contract uses, such as "returns the block's value when the block does not raise", not what the method is for.
 - **Name what the methods read at run time** in the contract's `RUN_TIME_VALUES`: each table in a constant and each option of the library, with how the model holds it (`argument`, `guarded: ...`, `assumed: ...`, `free: ...`). `method_review.rb reads <lock> <cache> <contract>` lists the candidates. Prefer `argument`: a model that takes the table holds for every app.
+- **Name the replays that observe the contract** in `OBSERVED_BY = %w[<name>_replay].freeze`. Each replay must call the public API so that the methods the markers sit in run: `method_review.rb observed <lock> <cache> <evidence folder>` prints the ones that no named replay ran. A contract with this constant does not wait for a reader when a library release changes a body; one without it does.
+- **A replay writes only what it made**: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data, and it calls no network.
 - **Prefer a rule for any type to a rule for each type.** Where the code does not look at the element (`first`, `map`, a reader of an instance variable), state the rule with a type variable in the RBS and a variable in the Lean statement, and prove it once.
 - **Run each replay with the run evidence**, `-r verification/dependencies/run_evidence.rb`, `SIGFACTORY_RUN_EVIDENCE=<folder>`, and `SIGFACTORY_REACHED=<file>`. Write the file once for a lock with `method_review.rb reached <lock> <cache>`: the methods the markers reach on that lock. Without it the check judges methods that only another lock's markers sit in, and stops on them for no reason. A `premise stopped` line means that another definition displaced a method the contracts read; the contract does not hold for that app until someone reads the other definition. A replay stands when `definitions.judged` is `reached` and `definitions.displaced` and `closure.ran_unlisted` are empty in its evidence.
 
 When a lock changes (a new Rails, a new target):
+
+Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not stop it: the run prints `observed: <method> ... stands on a replay alone` when a named replay ran the new body, and those types stay. It stops with `nobody read the body ..., and <replay> did not run it` when none did. The steps below are for those stops, for the contracts with no `OBSERVED_BY`, and for moving an observed method to the reviewed grade.
 
 1. Run `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache> [<cache of the gems reviewed before> ...]`. It needs no run of the app. It prints each method that a marker sits in and whose body is not on the list, with the claim, the contracts, and the diff from a reviewed body.
 2. For each method, read the diff against the claim, the contract, and the contract's Lean model. The question is only: does the diff touch the claim?
@@ -118,7 +122,7 @@ When a lock changes (a new Rails, a new target):
 4. Never put a body on the list unread. No command does it for a changed body, and a note such as "looks the same" is not a reason.
 5. A marker that the command reports as not in the lock's gems means that its contract does not apply to this lock. Read the new code before you add another form of the line.
 
-`ruby verification/metrics/premises.rb` prints the counts, and `--check` holds the ratchet: bare markers, listed methods with no claim, and contracts with no `RUN_TIME_VALUES` may only go down. Lower `premises.ratchet.json` in the change that lowers a count.
+`ruby verification/metrics/premises.rb` prints the counts, and `--check` holds the ratchet: bare markers, listed methods with no claim, contracts with no `RUN_TIME_VALUES`, and contracts with no `OBSERVED_BY` may only go down. Lower `premises.ratchet.json` in the change that lowers a count.
 
 ## Choose a verification command
 

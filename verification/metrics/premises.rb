@@ -34,6 +34,19 @@
 # An empty RUN_TIME_VALUES says that the methods read none. `--check`
 # fails on an entry of another form, and when more contracts have no
 # RUN_TIME_VALUES than the ratchet holds.
+#
+# A reviewed body ties a contract to one release of the library, so each
+# release with another body needs a reader. A replay does not: it calls the
+# public API on the app's own gems and the result must fit the model. So a
+# contract with marker premises names the replays that observe it:
+#
+#   OBSERVED_BY = %w[redirect_replay].freeze
+#
+# the names of replay scripts, as their run evidence is named. Where a
+# pipeline checks it (dependencies/method_digests.rb), a body that nobody
+# read does not stop such a contract when one of its replays ran the
+# method. `--check` fails when more contracts with marker premises name no
+# replay than the ratchet holds.
 require "json"
 require "prism"
 
@@ -48,7 +61,8 @@ module Premises
 
   # computed marks a marker the contract builds with code: its text here is
   # that code, not a line of the library.
-  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, keyword_init: true)
+  # observers is the OBSERVED_BY of the premise's contract, or nil.
+  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, :observers, keyword_init: true)
 
   def self.files(root = ROOT)
     Dir[File.join(root, "**", "*.rb")].sort.reject do |path|
@@ -101,8 +115,36 @@ module Premises
       end
       node.compact_child_nodes.each { visit.(_1, holder) }
     end
-    visit.(Prism.parse(source).value, false)
-    found
+    tree = Prism.parse(source).value
+    visit.(tree, false)
+    observers = observed_by(tree)
+    found.each { _1.observers = observers }
+  end
+
+  # The replay names in a contract's OBSERVED_BY, or nil when it has none.
+  def self.observed_by(tree)
+    node = tree.breadth_first_search { _1.is_a?(Prism::ConstantWriteNode) && _1.name == :OBSERVED_BY } or return
+    value = node.value
+    value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze
+    return unless value.is_a?(Prism::ArrayNode) && value.elements.all?(Prism::StringNode)
+    value.elements.map(&:unescaped)
+  end
+
+  # Who may stand for the methods that these marker texts sit in, in the
+  # locked file at path: each contract that holds one of the texts, with
+  # the replays it names. nil when no contract holds a text or one of the
+  # contracts names no replay, because a body then needs a reader.
+  def self.observers(premises, path, texts)
+    holders = premises.select do |premise|
+      premise.kind == "marker" && premise.values.intersect?(texts) && (!premise.key&.match?(PATH_KEY) || premise.key == path)
+    end
+    return if holders.empty? || holders.any? { _1.observers.nil? }
+    holders.to_h { [_1.file, _1.observers] }.sort.to_h
+  end
+
+  # The contracts with marker premises that name no replay.
+  def self.unobserved(root = ROOT)
+    list(root).select { _1.kind == "marker" && _1.observers.nil? }.map(&:file).uniq.sort
   end
 
   # The elements of one premise array. Digests under one key are one premise
@@ -192,10 +234,11 @@ module Premises
     malformed = values.fetch("malformed")
     return [false, "RUN_TIME_VALUES entries that are not \"argument\", \"guarded: ...\", \"assumed: ...\", or \"free: ...\": #{malformed.join(', ')}"] unless malformed.empty?
     now = { "marker" => counts(root, lock).fetch("marker"), "unclaimed" => methods(lock).fetch("unclaimed"),
-            "undeclared" => values.fetch("undeclared").size }
+            "undeclared" => values.fetch("undeclared").size, "unobserved" => unobserved(root).size }
     advice = { "marker" => "write the marker as \"Owner#name: line\" and put the method on the list, or derive the premise",
                "unclaimed" => "give each new method a claim with method_review.rb claim",
-               "undeclared" => "give each new contract a RUN_TIME_VALUES; method_review.rb reads lists what its methods read" }
+               "undeclared" => "give each new contract a RUN_TIME_VALUES; method_review.rb reads lists what its methods read",
+               "unobserved" => "give each new contract an OBSERVED_BY that names the replays that run its methods; method_review.rb observed lists them" }
     held.each do |name, limit|
       count = now.fetch(name)
       return [false, "#{name} rose from #{limit} to #{count}: #{advice.fetch(name)}"] if count > limit
@@ -224,5 +267,7 @@ if $PROGRAM_NAME == __FILE__
     puts "methods: #{Premises.methods.map { |name, n| "#{name} #{n}" }.join(', ')}"
     values = Premises.run_time
     puts "run-time values: #{values.fetch('held').map { |way, n| "#{way} #{n}" }.join(', ')}; #{values.fetch('undeclared').size} contracts name none yet"
+    unobserved = Premises.unobserved
+    puts "replays: #{all.select { _1.kind == 'marker' }.map(&:file).uniq.size - unobserved.size} contracts name the replays that observe them; #{unobserved.size} name none yet"
   end
 end

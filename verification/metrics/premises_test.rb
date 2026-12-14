@@ -77,6 +77,42 @@ class PremisesTest < Minitest::Test
     end
   end
 
+  def test_a_contract_names_the_replays_that_observe_it
+    folded = <<~RUBY
+      module Folded
+        OBSERVED_BY = %w[fold_replay crease_replay].freeze
+        MARKERS = { "paper" => { "lib/paper/sheet.rb" => ["Paper::Sheet#fold: halves = size / 2", ["one line", "or another"]] } }.freeze
+        PINNED = "#{'c' * 64}"
+      end
+    RUBY
+    torn = <<~RUBY
+      module Torn
+        LIST_MARKERS = ["Paper::Sheet#tear: rip", "or another"].freeze
+      end
+    RUBY
+    premises = Premises.of("paper/folded.rb", folded) + Premises.of("paper/torn.rb", torn)
+    assert_equal [%w[fold_replay crease_replay]] * 3 + [nil, nil], premises.map(&:observers)
+    fold = ["Paper::Sheet#fold: halves = size / 2"]
+    assert_equal({ "paper/folded.rb" => %w[fold_replay crease_replay] }, Premises.observers(premises, "lib/paper/sheet.rb", fold))
+    # The same text under another file's key is another premise.
+    assert_nil Premises.observers(premises, "lib/paper/pad.rb", fold)
+    # One contract that holds the text names no replay, so a reader is needed.
+    assert_nil Premises.observers(premises, "lib/paper/sheet.rb", ["or another"])
+    assert_nil Premises.observers(premises, "lib/paper/sheet.rb", ["Paper::Sheet#tear: rip"])
+    assert_nil Premises.observers(premises, "lib/paper/sheet.rb", ["no contract holds this"])
+
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "folded.rb"), folded)
+      File.write(File.join(dir, "torn.rb"), torn)
+      assert_equal ["torn.rb"], Premises.unobserved(dir)
+      ratchet = File.join(dir, "ratchet.json")
+      File.write(ratchet, JSON.generate(unobserved: 1))
+      assert Premises.check(dir, ratchet, {}).first
+      File.write(ratchet, JSON.generate(unobserved: 0))
+      assert_match(/unobserved rose from 0 to 1: give each new contract an OBSERVED_BY/, Premises.check(dir, ratchet, {}).last)
+    end
+  end
+
   def test_a_contract_names_what_its_methods_read_at_run_time
     contract = <<~RUBY
       module Contract

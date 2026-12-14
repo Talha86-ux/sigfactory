@@ -53,6 +53,8 @@ class MethodDigestsTest < Minitest::Test
     FileUtils.remove_entry(@dir)
     ENV.delete(MethodDigests::RECORD)
     ENV.delete(MethodDigests::STOPS)
+    ENV.delete(MethodDigests::OBSERVED)
+    MethodReview.premises = nil if defined?(MethodReview)
   end
 
   def digests(source) = MethodDigests.methods(source).to_h { [_1.key, _1.digest] }
@@ -133,6 +135,42 @@ class MethodDigestsTest < Minitest::Test
     stop = JSON.parse(File.read(stops))
     assert_equal [key, "paper-1.1.0", [marker]], stop.values_at("key", "gem", "markers")
     assert_equal digests(changed).fetch("Paper::Sheet#fold@0"), stop.fetch("digest")
+  end
+
+  def test_a_replay_may_stand_for_a_body_that_nobody_read_where_a_pipeline_asks
+    require_relative "method_review"
+    marker = "halves = size / 2"
+    other = "marks << at"
+    MethodReview.premises = Premises.of("paper/folded.rb", <<~RUBY) + Premises.of("paper/creased.rb", %(module Creased\n  LIST_MARKERS = ["#{other}"].freeze\nend\n))
+      module Folded
+        OBSERVED_BY = %w[fold_replay].freeze
+        MARKERS = { "paper" => { "lib/paper/sheet.rb" => ["#{marker}"] } }.freeze
+      end
+    RUBY
+    args = ["paper-1.0.0", "lib/paper/sheet.rb", SHEET, [marker], [line_of(marker)]]
+    key = "paper lib/paper/sheet.rb Paper::Sheet#fold@0"
+    digest = digests(SHEET).fetch("Paper::Sheet#fold@0")
+    # No pipeline will answer, so the body needs a reader.
+    capture_io { refute MethodDigests.reviewed?(*args) }
+
+    ENV[MethodDigests::OBSERVED] = questions = File.join(@dir, "questions.jsonl")
+    assert_silent { assert MethodDigests.reviewed?(*args) }
+    assert_equal [{ "key" => key, "digest" => digest, "gem" => "paper-1.0.0", "markers" => [marker],
+                    "observers" => { "paper/folded.rb" => ["fold_replay"] } }], File.readlines(questions).map { JSON.parse(_1) }
+
+    # A contract that names no replay stops as before, and asks nothing.
+    capture_io { refute MethodDigests.reviewed?("paper-1.0.0", "lib/paper/sheet.rb", SHEET, [other], [line_of(other)]) }
+    assert_equal 1, File.readlines(questions).size
+
+    # A body that was read and refused is not a question.
+    list(key => { "markers" => [marker], "reviewed" => {}, "refused" => { digest => "It drops the last fold." } })
+    capture_io { refute MethodDigests.reviewed?(*args) }
+    assert_equal 1, File.readlines(questions).size
+
+    # A reviewed body asks nothing.
+    list(key => { "markers" => [marker], "reviewed" => { digest => "paper-1.0.0" } })
+    assert_silent { assert MethodDigests.reviewed?(*args) }
+    assert_equal 1, File.readlines(questions).size
   end
 
   def test_a_recording_run_writes_each_reached_method_and_stops_nothing

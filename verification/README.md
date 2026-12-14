@@ -35,6 +35,7 @@ scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the 
 
 A contract ties a Lean model to library code by premises about that code, not by a gem version ([the decision](PLAN.md#current-decision)).
 The first premise is the body of each method the contract read: [a marker line in a method whose body is on the reviewed list](dependencies/README.md#reviewed-method-bodies).
+A body that nobody read can stand too, at a lower grade: the contract names the replays that observe it (`OBSERVED_BY`), and in a pipeline [one of them must have run the method with that body](dependencies/README.md#a-replay-in-place-of-a-reader). The replay shows the behavior for the inputs it tried; the reading moves the claim toward every input.
 In Ruby the same body can still take or return other types, for four reasons. Each has its own check.
 
 | The body is the same, but | The check | Where it is |

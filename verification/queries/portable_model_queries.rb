@@ -13,6 +13,7 @@ require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 
 module PortableModelQueries
+  OBSERVED_BY = %w[model_query_replay].freeze
   MARKERS = { "activerecord" => {
     "lib/active_record/associations.rb" => [
       "def has_many(name, scope = nil, **options, &extension)", "def belongs_to(name, scope = nil, **options)",

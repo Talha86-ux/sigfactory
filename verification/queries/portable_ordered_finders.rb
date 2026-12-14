@@ -2,6 +2,8 @@
 
 # Record the ordered relation contract shared by models and associations.
 module PortableOrderedFinders
+  # The model query plan looks up its markers.
+  OBSERVED_BY = %w[model_query_replay].freeze
   MARKERS = { "activerecord" => {
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
     "lib/active_record/relation/query_methods.rb" => ["def order(*args)", ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"]],

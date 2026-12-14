@@ -3,6 +3,7 @@
 require_relative "portable_cookie_writers"
 
 module PortableCookies
+  OBSERVED_BY = %w[cookie_replay].freeze
   MARKERS = {
     "actionpack" => {
       "lib/action_controller/base.rb" => ["include Cookies"],

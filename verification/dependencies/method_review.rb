@@ -54,6 +54,11 @@
 #       for each contract, what the methods its markers sit in read that is
 #       neither an argument nor the object's own state: the candidates for
 #       the contract's RUN_TIME_VALUES (see metrics/premises.rb)
+#   observed LOCKFILE CACHE EVIDENCE
+#       for each contract, the methods its markers sit in on the lock and
+#       how many of them a replay it names ran, from the run evidence of a
+#       pipeline on that lock (see run_evidence.rb). A method that such a
+#       replay ran needs no reader when its body changes; the others do.
 #
 # The list grows with changed bodies, not with releases: a release that
 # leaves a method alone adds nothing.
@@ -62,6 +67,7 @@ require "open3"
 require "tmpdir"
 require_relative "inventory"
 require_relative "method_digests"
+require_relative "evidence_check"
 require_relative "../metrics/premises"
 
 module MethodReview
@@ -131,9 +137,15 @@ module MethodReview
   class << self
     # The contracts' premises; a test gives the premises of a contract of
     # its own.
-    attr_writer :premises
+    def premises=(list)
+      @premises = list
+      @listed = nil
+    end
 
     def premises = @premises || Premises.list
+
+    # See Premises.observers. The contracts are read once for a process.
+    def observers(path, texts) = Premises.observers(@listed ||= premises, path, texts)
   end
 
   def self.premises_by_path(premises = self.premises)
@@ -174,6 +186,25 @@ module MethodReview
       end
     end
     [rows, lost]
+  end
+
+  Observed = Struct.new(:contract, :replays, :methods, :ran, keyword_init: true)
+
+  # For each contract whose markers sit in a method of the lock's gems: the
+  # replays it names, those methods, and the ones a named replay ran with
+  # the archive's body, from the run evidence in folder.
+  def self.observed(lockfile, cache, folder)
+    closures = EvidenceCheck.closures(folder)
+    names = premises.to_h { [_1.file, _1.observers] }
+    by_contract = Hash.new { |hash, key| hash[key] = [] }
+    reached(lockfile, cache).first.each_value do |row|
+      row.contracts.map { _1.split(":").first }.uniq.each { by_contract[_1] << row }
+    end
+    by_contract.sort.map do |contract, rows|
+      replays = names[contract]
+      ran = rows.select { |row| replays&.any? { closures.dig(_1, row.key) == row.digest } }
+      Observed.new(contract:, replays:, methods: rows.map(&:key).sort, ran: ran.map(&:key).sort)
+    end
   end
 
   # The reached methods as the lines ActiveDefinitions.reached reads.
@@ -412,6 +443,17 @@ if $PROGRAM_NAME == __FILE__
   when "reached"
     abort "usage: method_review.rb reached LOCKFILE CACHE" unless rest.size == 2
     print MethodReview.reached_lines(*rest).join
+  when "observed"
+    abort "usage: method_review.rb observed LOCKFILE CACHE EVIDENCE" unless rest.size == 3
+    contracts = MethodReview.observed(*rest)
+    contracts.each do |row|
+      puts(row.replays ? "#{row.contract}: #{row.ran.size} of #{row.methods.size} methods run by #{row.replays.join(', ')}" : "#{row.contract}: #{row.methods.size} methods, and the contract names no replay")
+      (row.methods - row.ran).each { puts "   needs a reader when it changes: #{_1.split(' ', 3).last}" }
+    end
+    named = contracts.select(&:replays)
+    methods = contracts.flat_map(&:methods).uniq
+    ran = named.flat_map(&:ran).uniq - contracts.flat_map { _1.methods - _1.ran }
+    puts "#{ran.size} of #{methods.size} methods need no reader when their body changes; #{contracts.size - named.size} of #{contracts.size} contracts name no replay"
   when "unclaimed"
     abort "usage: method_review.rb unclaimed LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
     rows = MethodReview.unclaimed(rest[0], rest[1], rest.drop(2))
@@ -431,6 +473,6 @@ if $PROGRAM_NAME == __FILE__
       methods.sort.each { |key, names| puts "   #{key.split(' ', 3).last}: #{names.join(', ')}" }
     end
   else
-    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | reached LOCKFILE CACHE | unclaimed LOCKFILE CACHE [CONTRACT...] | scoped LOCKFILE CACHE [CONTRACT...] | reads LOCKFILE CACHE [CONTRACT...] | check"
+    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | reached LOCKFILE CACHE | observed LOCKFILE CACHE EVIDENCE | unclaimed LOCKFILE CACHE [CONTRACT...] | scoped LOCKFILE CACHE [CONTRACT...] | reads LOCKFILE CACHE [CONTRACT...] | check"
   end
 end

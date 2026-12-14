@@ -4,6 +4,7 @@
 require_relative "../web/portable_parameters"
 
 module PortableDuration
+  OBSERVED_BY = %w[duration_replay].freeze
   NUMERIC = "lib/active_support/core_ext/numeric/time.rb"
   DURATION = "lib/active_support/duration.rb"
   TIME = "lib/active_support/core_ext/time/calculations.rb"

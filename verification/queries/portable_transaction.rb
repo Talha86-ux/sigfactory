@@ -5,6 +5,7 @@ require_relative "../web/portable_parameters"
 require "prism"
 
 module PortableTransaction
+  OBSERVED_BY = %w[transaction_replay].freeze
   RUN_TIME_VALUES = {
     "ActiveRecord.default_transaction_isolation_level" =>
       "free: the level changes when a transaction raises, not what it returns; the contract types the block's value"

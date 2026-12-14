@@ -3,6 +3,7 @@
 require_relative "portable_parameters"
 
 module PortableControllerResponses
+  OBSERVED_BY = %w[controller_response_replay].freeze
   MARKERS = { "actionpack" => {
     "lib/action_controller/base.rb" => ["include ConditionalGet", "include MimeResponds"],
     "lib/action_controller/metal/conditional_get.rb" => ["include Head"],

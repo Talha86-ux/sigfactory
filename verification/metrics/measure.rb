@@ -105,10 +105,12 @@ module Metrics
   end
 
   # What the replays of one portable check stood on (evidence_check.rb):
-  # the states summed over the replays, and how many findings stopped it.
+  # the states summed over the replays, how many methods stood on a replay
+  # alone, with a body that nobody read, and how many findings stopped it.
   def self.evidence(folder)
-    summary = EvidenceCheck.summary(EvidenceCheck.read(folder))
-    { replays: summary["replays"], states: summary["states"], largest_closure: summary["largest_closure"], stops: summary["stops"].size }
+    summary = EvidenceCheck.of(folder)
+    { replays: summary["replays"], states: summary["states"], largest_closure: summary["largest_closure"],
+      observed: summary["observed"].size, stops: summary["stops"].size }
   end
 
   def self.line(target_name:, target_dir:, stats: nil, versions: {}, commit: nil, at: Time.now.utc, root: VERIFICATION, lean_build: nil,

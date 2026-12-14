@@ -335,7 +335,7 @@ A marker premise asks that a line be in a locked file.
 The line can stay while another line of its method changes: between Rails 8.1.3 and 8.1.4.1, 6 of the 184 methods that the markers sit in changed that way.
 So `method_digests.rb` holds each marker to the method it sits in.
 The digest of a method is the SHA-256 of the def's tokens, with comments and line breaks left out.
-A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`.
+A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`, unless [a replay stands in place of the reader](#a-replay-in-place-of-a-reader).
 A marker in a class body names no method and stays a bare marker.
 The digest covers the method, not what it calls; the replays on the app's locked gems are the check for callees.
 
@@ -376,6 +376,7 @@ The command also lists each marker whose file is in the lock's gems while its li
 `unclaimed LOCKFILE CACHE [CONTRACT...]` prints each method with no claim that a marker of the contracts sits in, with the contracts, the markers, and the body: what the writer of a claim reads.
 `scoped LOCKFILE CACHE [CONTRACT...]` prints each marker that names no owner and sits in a def, with the `"Owner#name: line"` form to write in its place. The owner is the def that the lookup finds today, so check that it is the method the contract means before you write it; a `def` line of a name that the file defines twice is the usual case where it is not.
 `check` fails when an entry is not sound as a record, and `check.sh` runs it.
+`observed LOCKFILE CACHE EVIDENCE` prints, for each contract, how many of the methods its markers reach a replay it names ran, from the run evidence of a pipeline on that lock, and each method that still needs a reader when it changes.
 
 On 2026-12-14, Ruby 3.4.10: the list holds 288 methods. `diff` gives 0 methods to review for the shop, CodeTriage `b1041cb`, Lobsters `264d589` (all three on Rails 8.1.4.1), and Writebook `45422f2` (Rails `439aad5`, the 8.2 alpha).
 Writebook's lock changed 53 of the methods; each was read against its contract and has a claim and a note.
@@ -423,7 +424,31 @@ A module prepended to `ActionController::Parameters` in that boot, with an `expe
 It writes `reached` once, runs each of its 22 replays through one shell function that loads `run_evidence.rb` with both variables set, and then runs `evidence_check.rb "$output/evidence"`.
 That check sums the states over the replays and fails when a replay judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
 The generators load none of the app's gems and run without it.
-`metrics/measure.rb --evidence DIR` puts the sums in the history line.
+`metrics/measure.rb --evidence DIR` puts the sums in the history line, with the count of methods that stand on a replay alone.
+
+### A replay in place of a reader
+
+Each release of a library with another body of a listed method would wait for a reader. A replay does not wait: it calls the public API on the app's own gems, and its result must fit the contract's model. So a contract names the replays that observe it:
+
+```ruby
+OBSERVED_BY = %w[redirect_replay].freeze
+```
+
+The names are those of the replay scripts, as their run evidence is named. A contract whose markers another contract looks up names that contract's replay.
+
+`portable_check.sh` sets `SIGFACTORY_OBSERVED` to `$output/evidence/questions.jsonl`. With it set, a lookup that meets a body that is not on the list does not stop when every contract that holds the marker has an `OBSERVED_BY`. It appends one line, a question: the method, the digest of the body in the archive, the gem, the markers, and each contract with its replays. `evidence_check.rb` answers each question from the closures in the same folder. The answer is yes when, for each contract, one of its replays ran the method and the body that ran has the digest of the question. The check then prints the method as `observed`, and the run goes on. It stops on a question with the answer no:
+
+```
+premise stopped: queries/portable_model_queries.rb: activerecord lib/active_record/persistence.rb ActiveRecord::Persistence::ClassMethods#create@0: nobody read the body 547c9c4fcb45, and model_query_replay did not run it
+```
+
+Then read the body (`method_review.rb diff`), or make the replay reach the method. The pipeline runs the check a second time at its end, because a generator after the first check can ask again.
+
+Nothing else changes. Without `SIGFACTORY_OBSERVED`, a body that nobody read stops, because nothing would answer the question. A contract with no `OBSERVED_BY` stops as before, and so does a marker that two contracts hold when one of them names no replay. A body that was read and refused stops in every case. A method that another definition displaced stops the run, with or without a question.
+
+On 2026-12-14, Ruby 3.4.10, on the shop: with every body on the list, the pipeline asks no question and its results are those of the run before. With the reviewed body of `ActionController::Redirecting#_compute_redirect_to_location` taken off the list, the run passes with the same results and prints the method as observed by `redirect_replay`. With the body of `ActiveRecord::Persistence::ClassMethods#create` taken off, it stops with the line above. `method_review.rb observed` on that lock: the named replays run 166 of the 235 methods that the markers reach; 15 contracts name their replays, and 12 of the 27 contracts that reach a method there name none.
+
+What a replay cannot stand for: a replay that starts a child process leaves the closure of the parent alone (`assertion_calls_replay`, `cable_assertion_replay`, `global_id_replay`), so their contracts name no replay yet.
 
 On 2026-12-14, Ruby 3.4.10, the shop smoke run and the three targets run in parallel on one cloud container, no replay stopped, and the error counts are those of the runs without the evidence:
 

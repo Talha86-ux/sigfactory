@@ -8,6 +8,7 @@ require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_parameters"
 
 module PortableCoreExt
+  OBSERVED_BY = %w[core_ext_replay].freeze
   SOURCES = { "activesupport" => {
     "lib/active_support/all.rb" => ['require "active_support/core_ext"'],
     "lib/active_support/rails.rb" => ['require "active_support/core_ext/object/blank"'],

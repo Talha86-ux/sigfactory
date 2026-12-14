@@ -55,6 +55,52 @@ class EvidenceCheckTest < Minitest::Test
     end
   end
 
+  # A body nobody read: the lookup left a question, and the closure of the
+  # replay the contract names answers it.
+  def test_a_question_is_answered_by_the_closure_of_a_replay_the_contract_names
+    body = "d" * 64
+    question = { key: FOLD, digest: body, gem: "paper-1.1.0", markers: ["halves = size / 2"], observers: { "paper/folded.rb" => ["fold_replay"] } }
+    runs = { "fold_replay" => facts({ "unlisted" => 1 }, ran_unlisted: [FOLD]), "cut_replay" => facts({ "unlisted" => 1 }, ran_unlisted: [FOLD]) }
+    folder(runs) do |dir|
+      File.write(File.join(dir, "questions.jsonl"), "#{JSON.generate(question)}\n" * 2)
+      File.write(File.join(dir, "fold_replay.closure"), "#{FOLD} #{body}\n")
+      File.write(File.join(dir, "cut_replay.closure"), "#{FOLD} #{body}\n")
+      out, err, status = check(dir)
+      assert status.success?, err
+      assert_includes out, "observed: #{FOLD} (dddddddddddd) stands on a replay alone: paper/folded.rb by fold_replay\n"
+      assert_equal [{ "key" => FOLD, "digest" => body, "observers" => { "paper/folded.rb" => ["fold_replay"] } }], EvidenceCheck.of(dir)["observed"]
+
+      # Another contract reads the method too, and its replay did not run it.
+      File.write(File.join(dir, "questions.jsonl"), JSON.generate(question.merge(observers: { "paper/creased.rb" => ["crease_replay"] })), mode: "a")
+      _, err, status = check(dir)
+      refute status.success?
+      assert_includes err, "premise stopped: paper/creased.rb: #{FOLD}: nobody read the body dddddddddddd, and crease_replay did not run it"
+      assert_empty EvidenceCheck.of(dir)["observed"]
+    end
+  end
+
+  def test_a_question_does_not_cover_another_body_or_a_replay_that_ran_none
+    body = "d" * 64
+    question = { key: FOLD, digest: body, gem: "paper-1.1.0", markers: ["halves = size / 2"], observers: { "paper/folded.rb" => ["fold_replay"] } }
+    # The installed file is not the archive's: the replay ran another body.
+    folder("fold_replay" => facts({ "displaced" => 0 }, ran_unlisted: [FOLD])) do |dir|
+      File.write(File.join(dir, "questions.jsonl"), JSON.generate(question))
+      File.write(File.join(dir, "fold_replay.closure"), "#{FOLD} #{'e' * 64}\n")
+      _, err, status = check(dir)
+      refute status.success?
+      assert_includes err, "premise stopped: fold_replay: #{FOLD}: ran with a body that is not on the list"
+      assert_includes err, "premise stopped: paper/folded.rb: #{FOLD}: nobody read the body dddddddddddd, and fold_replay did not run it"
+    end
+    # The replay did not reach the method at all.
+    folder("fold_replay" => facts({ "active" => 1 })) do |dir|
+      File.write(File.join(dir, "questions.jsonl"), JSON.generate(question))
+      File.write(File.join(dir, "fold_replay.closure"), "")
+      _, err, status = check(dir)
+      refute status.success?
+      assert_includes err, "fold_replay did not run it"
+    end
+  end
+
   def test_stops_when_a_replay_judged_the_whole_list
     folder("fold_replay" => facts({ "active" => 1 }, judged: "listed")) do |dir|
       _, err, status = check(dir)

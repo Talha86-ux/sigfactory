@@ -4,6 +4,7 @@ require_relative "../queries/portable_model_queries"
 require_relative "portable_custom_attributes"
 
 module PortableTypedIds
+  OBSERVED_BY = %w[typed_id_replay].freeze
   CODEC = "app/models/typed_id.rb"
   MARKERS = PortableCustomAttributes::REGISTRATION.merge(
     "activerecord" => {

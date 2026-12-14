@@ -2,6 +2,8 @@
 
 # Type literal uses of Rails' built-in validators on known string columns.
 module PortableValidations
+  # The model query plan looks up its markers.
+  OBSERVED_BY = %w[model_query_replay].freeze
   MARKERS = {
     "activemodel" => {
       "lib/active_model/validations/validates.rb" => ["def validates(*attributes)",

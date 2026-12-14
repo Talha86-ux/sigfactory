@@ -4,6 +4,7 @@ require "json"
 require_relative "portable_route_queries"
 
 module PortableRoutePlan
+  OBSERVED_BY = %w[route_plan_replay].freeze
   IDENT = /\A[a-z_]\w*\z/
   ACTIONS = %w[index create new show edit update destroy].freeze
   SOURCE_MARKERS = {

@@ -367,22 +367,7 @@ The report records source evidence and assumptions for these gaps.
 
 ### Scalar return types
 
-The refined stage adds overloads for string slices starting at zero
-with observed nonnegative literal lengths. It also specializes
-Integer#clamp for integer or nil bounds and reads String#blank? from
-the locked Active Support source. The inherited overloads cover other
-calls. The probes require an offset past the end of a string to remain
-nullable and a floating-point clamp bound to retain its possible float
-result.
-
-[Scalar.lean](../lean/Scalar.lean) proves the zero-offset rule for all modeled
-string lengths and shows how an intervening write can invalidate a
-guard on an attribute. The conformance covers empty strings, multibyte
-characters, out-of-range and negative offsets, unbounded clamps and
-inverted bounds. It demonstrates the guard counterexample by clearing a
-nullable attribute on an actual Active Record object during conversion.
-With a nil upper bound the clamp can still return an Integer. A local
-snapshot preserves the earlier upper bound.
+The refined stage is a folder contract: [contracts/gems/activesupport/scalars](../contracts/gems/activesupport/scalars/README.md).
 
 ### Literal constants
 

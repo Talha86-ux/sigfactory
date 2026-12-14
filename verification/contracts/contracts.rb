@@ -31,7 +31,6 @@ module Contracts
   PLACES = %w[
     assertions
     effects
-    scalars
     numeric
     formatted
     model_queries
@@ -191,6 +190,11 @@ module Contracts
     # after its last contract; the chain asks here for one in the middle,
     # so a stage that moves into a folder keeps the measure it had.
     def measured(name) = @measures[name]
+
+    # The signatures as they stood after one contract, or nil where the
+    # contract did not run: for a stage of the chain that reads them in
+    # the middle of a place.
+    def signatures(name) = @signatures.find { |contract, _| contract.name == name }&.last
 
     # How many calls each contract's probe saw refused, by contract. A
     # probe checks a small class against the signatures as they stood

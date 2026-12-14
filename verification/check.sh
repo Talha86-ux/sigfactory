@@ -74,7 +74,6 @@ lean lean/MoneyAggregate.lean
 lean -o "$build/AssociationExtension.olean" lean/AssociationExtension.lean
 LEAN_PATH="$build" lean lean/NamedScope.lean
 lean lean/Broadcast.lean
-lean lean/Scalar.lean
 lean lean/GemConstant.lean
 lean --run lean/Numeric.lean | bundle exec ruby values/numeric_conformance.rb
 lean --run lean/Tally.lean | bundle exec ruby values/tally_conformance.rb

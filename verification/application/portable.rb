@@ -14,7 +14,6 @@ require_relative "../queries/portable_updates"
 require_relative "portable_predicates"
 require_relative "../web/portable_actions"
 require_relative "portable_effects"
-require_relative "../values/portable_scalars"
 require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
@@ -466,13 +465,12 @@ module Portable
     # them, so each can leave the chain for a folder alone. A contract at
     # a place adds to the signatures and to the measure that the stage
     # before it left, under that stage's names.
-    effects, report[:commands] = contracts.stage("effects", effects, report[:commands]) { measure(checked, _1) }
-    scalars, report[:scalars] = PortableScalars.render(files, File.read("#{root}/Gemfile.lock"), cache, effects)
-    RBS::Parser.parse_signature(scalars)
-    File.write("#{output}/scalars.rbs", scalars)
-    report[:refined] = scalars == effects ? report[:commands] : measure(checked, scalars)
-    objects, report[:constructed] = contracts.stage("scalars", scalars, report[:refined]) { measure(checked, _1) }
+    objects, report[:constructed] = contracts.stage("effects", effects, report[:commands]) { measure(checked, _1) }
+    report[:refined] = contracts.measured("scalars") || report[:commands]
     report[:declared] = contracts.measured("constants") || report[:refined]
+    # The action probe at the end reads the signatures as they stood after
+    # the scalar contract, as it read them after the scalar stage.
+    scalars = contracts.signatures("scalars") || effects
     # The object contract (contracts/shapes/objects) notes its rows, an
     # empty list where it typed no class; the stages up to `formatted` read them.
     rows = report.dig(:contracts, :objects, :rows) || []
@@ -582,7 +580,6 @@ module Portable
       missing_delegation: PortableMissingDelegation.probe(queries, report.fetch(:missing_delegation)),
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-      scalars: PortableScalars.probe(scalars, report[:scalars]),
       effects: PortableProbes.effects(report, effects),
       actions: PortableActions.probe(checked, scalars, report[:actions]),
       writes: PortableProbes.writes(report, effects), flow: PortableProbes.flow(report, effects),

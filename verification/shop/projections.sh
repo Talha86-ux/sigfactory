@@ -38,10 +38,6 @@ bundle exec ruby verification/returns/guard_certificates.rb "$output"
   cd test/fixture/shop
   bundle exec ruby ../../../verification/queries/unsaved_projection_conformance.rb
 )
-lean --run verification/lean/Scalar.lean | (
-  cd test/fixture/shop
-  bundle exec ruby ../../../verification/values/scalar_conformance.rb
-)
 lean --run verification/lean/Broadcast.lean | (
   cd test/fixture/shop
   bundle exec ruby ../../../verification/web/broadcast_conformance.rb

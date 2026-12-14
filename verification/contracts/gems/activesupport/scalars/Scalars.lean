@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.Scalar
+namespace Sigfactory.Scalars
 
 -- Bounds for String#[offset, length]. Negative offsets count from the end.
 def slice (size : Nat) (offset length : Int) : Option Nat :=
@@ -12,6 +12,30 @@ theorem zero_offset (size length : Nat) : slice size 0 length = some (min size l
   simp [slice]
 
 theorem index_one_counterexample : slice 0 1 1 = none := rfl
+
+-- An overload `(offset, length) -> ::String` that the RBS writes for a
+-- slice: it says the slice is a string, never nil, on a string of any size.
+structure Prefix where
+  offset : Int
+  length : Int
+  returnsString : Bool
+  deriving DecidableEq
+
+def prefixHolds (written : Prefix) : Bool :=
+  written.returnsString && written.offset == 0 && decide (0 ≤ written.length)
+
+-- The checker of one run: the written overloads are the lengths that the
+-- read of the application found, in order, and each one holds.
+def checkPrefixes (seen : List Int) (written : List Prefix) : Bool :=
+  written.map (·.length) == seen && written.all prefixHolds
+
+theorem prefixHolds_sound (written : Prefix) (h : prefixHolds written = true) (size : Nat) :
+    (slice size written.offset written.length).isSome := by
+  simp only [prefixHolds, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  have offset : written.offset = 0 := h.1.2
+  have length : 0 ≤ written.length := h.2
+  simp [slice, offset]
+  omega
 
 -- Reading a slot twice allows intervening mutation. A local snapshot
 -- retains its value even when an intervening call clears the slot.
@@ -40,9 +64,9 @@ theorem clamp_raises_iff (value : Int) (lower upper : Option Int) :
 theorem clamp_without_upper (value lower : Int) :
     clamp value (some lower) none = some (max value lower) := by simp [clamp]
 
-end Sigfactory.Scalar
+end Sigfactory.Scalars
 
-open Sigfactory.Scalar
+open Sigfactory.Scalars
 
 def main : IO Unit := do
   for size in [0, 1, 2, 4] do

@@ -41,7 +41,20 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Lean model: none
 
-## After the stage `scalars`
+## After the stage `effects`
+
+### scalars
+
+String#blank? gives a bool, String#[] at offset zero with a literal length the application uses gives a String, and Integer#clamp with integer or nil bounds gives an Integer.
+
+- Folder: [gems/activesupport/scalars](gems/activesupport/scalars/)
+- Reads the signatures after: `effects`
+- Its part `blank` stands on activesupport: 3 lines of 1 file
+- Reads from the locked code on each run: that String#blank? is `empty? || <a match? on a pattern>`, read from the locked method
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary CRuby String#[] and Integer#clamp
+- Takes for true: standard Active Support String extension loaded
+- Lean model: [Scalars.lean](gems/activesupport/scalars/Scalars.lean)
 
 ### constants
 

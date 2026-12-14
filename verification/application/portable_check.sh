@@ -253,7 +253,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Numeric.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Numeric.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -264,7 +264,6 @@ bundle exec rbs -I "$output/flow.rbs" validate
 bundle exec rbs -I "$output/updates.rbs" validate
 bundle exec rbs -I "$output/predicates.rbs" validate
 bundle exec rbs -I "$output/effects.rbs" validate
-bundle exec rbs -I "$output/scalars.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   # A contract at a place the chain calls open wrote signatures that name
@@ -282,9 +281,6 @@ LEAN_PATH="$build" lean "$output/FinderChecks.lean"
 bundle exec ruby verification/web/action_certificates.rb "$output"
 lean -o "$build/Action.olean" verification/lean/Action.lean
 LEAN_PATH="$build" lean "$output/ActionChecks.lean"
-bundle exec ruby verification/values/scalar_certificates.rb "$output"
-lean -o "$build/Scalar.olean" verification/lean/Scalar.lean
-LEAN_PATH="$build" lean "$output/ScalarChecks.lean"
 bundle exec ruby verification/values/numeric_certificates.rb "$output"
 lean -o "$build/Numeric.olean" verification/lean/Numeric.lean
 LEAN_PATH="$build" lean "$output/NumericChecks.lean"

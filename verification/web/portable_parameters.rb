@@ -17,7 +17,10 @@ module PortableParameters
   # a file, or a marker is missing, or a method the markers sit in may
   # not stand. A block gets each path and source and gives what the
   # caller adds to that file's evidence, or nil to stop.
-  def self.sources(lock, cache, files:, &extra)
+  #
+  # `partial` names the paths whose markers are each a part of a line,
+  # where the rest of the line is not what the contract reads.
+  def self.sources(lock, cache, files:, partial: [], &extra)
     packages = Inventory.packages(lock, cache)
     evidence = {}
     files.each do |name, paths|
@@ -26,16 +29,16 @@ module PortableParameters
       Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
         markers = paths[path] or next
         source = entry.read
-        evidence[path] = source_evidence(path, source, markers, gem[:id], &extra)
+        evidence[path] = source_evidence(path, source, markers, gem[:id], part: partial.include?(path), &extra)
       end
       return unless paths.keys.all? { evidence[_1] }
     end
     evidence
   end
 
-  def self.source_evidence(path, source, markers, gem)
+  def self.source_evidence(path, source, markers, gem, part: false)
     # A marker is one line, or the lines one Rails version or another writes.
-    found = markers.map { |marker| Array(marker).filter_map { MethodDigests.find(source, _1) }.first }
+    found = markers.map { |marker| Array(marker).filter_map { MethodDigests.find(source, _1, part:) }.first }
     return if found.include?(nil)
     added = block_given? ? yield(path, source) : {}
     return unless added

@@ -120,15 +120,17 @@ module MethodReview
     added.size
   end
 
-  # The contracts whose lookup takes a marker as a part of a line.
+  # The contracts whose lookup takes a marker as a part of a line. A
+  # contract class says so itself, beside the lines (`partial: true`).
   PARTS = %w[application/portable_effects.rb].freeze
+
+  def self.part?(premise) = PARTS.include?(premise.file) || premise.partial == true
 
   # The 0-based line a lookup finds a marker premise on: the first of its
   # texts that is a line, in the order the premise lists them, as
   # PortableParameters.source_evidence reads.
   def self.line(source, premise)
-    part = PARTS.include?(premise.file)
-    premise.values.filter_map { MethodDigests.find(source, _1, part:) }.first
+    premise.values.filter_map { MethodDigests.find(source, _1, part: part?(premise)) }.first
   end
 
   # The marker premises by the file each is looked up in. A premise under a
@@ -307,7 +309,7 @@ module MethodReview
           next if premise.computed || !(contracts.empty? || contracts.include?(premise.file))
           premise.values.each do |text|
             next if MethodDigests::SCOPED.match?(text)
-            index = MethodDigests.find(source, text, part: PARTS.include?(premise.file)) or next
+            index = MethodDigests.find(source, text, part: part?(premise)) or next
             method = MethodDigests.around(source, index + 1) or next
             forms << ["#{premise.file}:#{premise.line}", text, "#{method.key.delete_suffix('@0')}: #{text}"]
           end

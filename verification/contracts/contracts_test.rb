@@ -164,6 +164,23 @@ class ContractsTest < Minitest::Test
     assert_includes Contracts::Index.text(Contracts.all(dir)), "- Its part `stamps` stands on parcel_post: 1 line of 1 file\n"
   end
 
+  # A text that is a part of its line is looked up that way, and only
+  # where the head says so.
+  def test_a_contract_says_which_lines_it_looks_up_as_parts
+    body = <<~'RUBY'
+          stands_on "parcel_post", { "lib/parcel_post/stamp.rb" => ["press(ink,"] }, partial: true
+          stands_on "parcel_post", { "lib/parcel_post/seal.rb" => ["wax = 1"] }
+          def self.write(page) = nil
+    RUBY
+    dir = root("shapes/plain_partial" => body)
+    partial = Contracts.all(dir).first.implementation
+    assert_equal ["lib/parcel_post/stamp.rb"], partial.partial
+    stamp = "module ParcelPost\n  # press(ink, later)\n  STAMP = press(ink,\n    paper)\nend\n"
+    assert_equal [3], PortableParameters.source_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0", part: true).fetch(:lines)
+    assert_nil PortableParameters.source_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0")
+    assert_includes Contracts::Index.text(Contracts.all(dir)), "- Stands on parcel_post: 2 lines of 2 files, each text a part of its line\n"
+  end
+
   # The question is read from the application once for the plan, and the
   # contract holds its conformance to the question of its own run.
   def test_a_contract_asks_its_conformance_about_the_application

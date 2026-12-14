@@ -127,6 +127,18 @@ class PremisesTest < Minitest::Test
       ["derived", ["the default kind"]]], Premises.of("contracts/stamp_kinds.rb", source).map { [_1.kind, _1.values] }
   end
 
+  def test_a_contract_class_says_which_lines_it_looks_up_as_parts
+    source = <<~RUBY
+      module Contracts
+        class StampInk < Contract
+          stands_on "parcel_post", { "lib/parcel_post/stamp.rb" => ["press(ink,"] }, partial: true
+          stands_on "parcel_post", "lib/parcel_post/seal.rb" => ["def wax"]
+        end
+      end
+    RUBY
+    assert_equal [["press(ink,", true], ["def wax", nil]], Premises.of("contracts/stamp_ink.rb", source).map { [_1.values.first, _1.partial] }
+  end
+
 def test_a_conformance_on_the_target_still_observes_the_contract
   source = <<~RUBY
     module Contracts

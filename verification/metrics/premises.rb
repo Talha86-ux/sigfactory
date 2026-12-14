@@ -64,7 +64,9 @@ module Premises
   # computed marks a marker the contract builds with code: its text here is
   # that code, not a line of the library.
   # observers is the OBSERVED_BY of the premise's contract, or nil.
-  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, :observers, keyword_init: true)
+  # partial marks a marker that the contract looks up as a part of a line
+  # (`stands_on ..., partial: true`), not as a whole line.
+  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, :observers, :partial, keyword_init: true)
 
   def self.files(root = ROOT)
     Dir[File.join(root, "**", "*.rb")].sort.reject do |path|
@@ -79,7 +81,8 @@ module Premises
   def self.of(file, source)
     found = []
     seen = {}.compare_by_identity
-    visit = lambda do |node, holder|
+    visit = lambda do |node, holder, partial|
+      partial ||= partial_word?(node)
       case node
       when Prism::ConstantWriteNode
         value = node.value
@@ -107,7 +110,7 @@ module Premises
         key = node.key
         path = key.is_a?(Prism::StringNode) && key.unescaped.match?(PATH_KEY)
         if (path || (holder && key.is_a?(Prism::ConstantReadNode))) && node.value.is_a?(Prism::ArrayNode)
-          lines(node.value, file, text(key), found, seen)
+          lines(node.value, file, text(key), found, seen, partial)
           return
         end
       when Prism::StringNode
@@ -115,10 +118,10 @@ module Premises
           found << Premise.new(file:, line: node.location.start_line, kind: "digest", key: nil, values: [node.unescaped])
         end
       end
-      node.compact_child_nodes.each { visit.(_1, holder) }
+      node.compact_child_nodes.each { visit.(_1, holder, partial) }
     end
     tree = Prism.parse(source).value
-    visit.(tree, false)
+    visit.(tree, false, false)
     # A contract class names a derived premise with `derives`.
     words(tree, :derives).flat_map { _1.arguments.arguments }.grep(Prism::StringNode).each do |sentence|
       found << Premise.new(file:, line: sentence.location.start_line, kind: "derived", key: nil, values: [sentence.unescaped])
@@ -164,9 +167,18 @@ module Premises
     list(root).select { _1.kind == "marker" && _1.observers.nil? }.map(&:file).uniq.sort
   end
 
+  # Whether a node is a `stands_on` of a contract class that says
+  # `partial: true`.
+  def self.partial_word?(node)
+    return false unless node.is_a?(Prism::CallNode) && node.name == :stands_on && !node.receiver && node.arguments
+    node.arguments.arguments.grep(Prism::KeywordHashNode).flat_map(&:elements).any? do |pair|
+      pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "partial" && pair.value.is_a?(Prism::TrueNode)
+    end
+  end
+
   # The elements of one premise array. Digests under one key are one premise
   # with several reviewed versions; every other element is one marker.
-  def self.lines(array, file, key, found, seen)
+  def self.lines(array, file, key, found, seen, partial = false)
     array.breadth_first_search { seen[_1] = true if _1.is_a?(Prism::StringNode); false }
     digests, markers = array.elements.partition { _1.is_a?(Prism::StringNode) && _1.unescaped.match?(DIGEST) }
     unless digests.empty?
@@ -175,7 +187,8 @@ module Premises
     markers.each do |element|
       parts = element.is_a?(Prism::ArrayNode) ? element.elements : [element]
       computed = true unless parts.all?(Prism::StringNode)
-      found << Premise.new(file:, line: element.location.start_line, kind: "marker", key:, values: parts.map { text(_1) }, computed:)
+      found << Premise.new(file:, line: element.location.start_line, kind: "marker", key:, values: parts.map { text(_1) }, computed:,
+        partial: partial || nil)
     end
   end
 

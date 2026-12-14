@@ -38,6 +38,7 @@ module Contracts
         contract.instance_variable_set(:@premises, {})
         contract.instance_variable_set(:@parts, {})
         contract.instance_variable_set(:@evidence, {})
+        contract.instance_variable_set(:@partial, [])
         contract.instance_variable_set(:@run_time_values, {})
         contract.instance_variable_set(:@observers, [])
         contract.instance_variable_set(:@conformance_gems, nil)
@@ -47,7 +48,7 @@ module Contracts
         contract.instance_variable_set(:@certified_with, [])
       end
 
-      attr_reader :premises, :parts, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
+      attr_reader :premises, :parts, :partial, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
 
       # Whose gems the contract's own conformance runs on: nil for the gems
       # the pipeline's conformances share, :target for the target's own,
@@ -68,10 +69,15 @@ module Contracts
       # such as what it adds for a system test. The contract writes
       # without them: it asks `page.part?(:name)` and leaves that part out
       # where the lock does not hold the lines.
-      def stands_on(gem, files = {}, part: nil, **more, &evidence)
+      #
+      # `partial: true` says that each text is a part of its line: the
+      # line also holds what the contract does not read, such as the
+      # arguments of a call that go on to the next line.
+      def stands_on(gem, files = {}, part: nil, partial: false, **more, &evidence)
         # The files may come with no braces around them, which Ruby hands
         # over beside `part:`.
         files = files.merge(more)
+        @partial.concat(files.keys) if partial
         held = part ? (@parts[part] ||= {}) : @premises
         (held[gem] ||= {}).merge!(files)
         files.each_key { @evidence[_1] = evidence } if evidence
@@ -167,7 +173,7 @@ module Contracts
       end
 
       private def evidence(files, lock, cache)
-        PortableParameters.sources(lock, cache, files:) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
+        PortableParameters.sources(lock, cache, files:, partial: @partial) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
       end
 
       # What the contract's conformance must find loaded before it runs

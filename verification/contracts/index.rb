@@ -46,7 +46,7 @@ module Contracts
       lines << "- Reads the signatures after: `#{contract.after}`"
       contract.premises.each do |gem, files|
         marked = files.values.sum(&:size)
-        lines << "- Stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}"
+        lines << "- Stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}#{', each text a part of its line' if (files.keys & contract.partial).any?}"
       end
       contract.parts.each do |part, gems|
         gems.each do |gem, files|

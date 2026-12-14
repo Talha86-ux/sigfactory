@@ -2,71 +2,62 @@
 
 # Runs each case that StrongParameters.lean prints through the gems' own
 # Parameters, and a request through a controller, and stops when one
-# differs from the model. It runs in the root of a booted application,
-# as every conformance of a folder contract does.
+# differs from the model.
 
-require File.expand_path("config/environment")
-require "action_controller"
-require "rack/test"
-require "tempfile"
-require "date"
+require_relative "../../../conformance"
 
-observe = defined?(RunEvidence) ? RunEvidence.method(:observing) : ->(&block) { block.call }
+Contracts::Conformance.run("strong_parameters") do |check|
+  require "action_controller"
+  require "rack/test"
+  require "tempfile"
+  require "date"
 
-Tempfile.create(["parcel", ".txt"]) do |file|
-  file.write("sample")
-  file.rewind
-  upload = ActionDispatch::Http::UploadedFile.new(tempfile: file, filename: "parcel.txt", type: "text/plain")
-  inputs = { "missing" => [], "nil" => [nil], "blank" => ["", "  "], "text" => ["sample"],
-             "false" => [false], "true" => [true], "number" => [0, 3.5], "symbol" => [:sample],
-             "date" => [Date.new(2024, 1, 1)], "time" => [Time.utc(2024, 1, 1)],
-             "stream" => [StringIO.new("sample"), file],
-             "upload" => [upload, Rack::Test::UploadedFile.new(file.path, "text/plain")],
-             "hash" => [{ key: "value" }], "array" => [["sample"], []] }
-  seen = []
-  count = 0
-  ARGF.each_line do |line|
-    key, expected = line.split
-    values = inputs.fetch(key)
-    seen << key
-    records = key == "missing" ? [{}] : values.map { { value: _1 } }
-    records.each do |record|
-      params = observe.call { ActionController::Parameters.new(record) }
-      actual = begin
-        returned = observe.call { params.expect(:value) }
+  Tempfile.create(["parcel", ".txt"]) do |file|
+    file.write("sample")
+    file.rewind
+    upload = ActionDispatch::Http::UploadedFile.new(tempfile: file, filename: "parcel.txt", type: "text/plain")
+    values = { "missing" => [], "nil" => [nil], "blank" => ["", "  "], "text" => ["sample"],
+               "false" => [false], "true" => [true], "number" => [0, 3.5], "symbol" => [:sample],
+               "date" => [Date.new(2024, 1, 1)], "time" => [Time.utc(2024, 1, 1)],
+               "stream" => [StringIO.new("sample"), file],
+               "upload" => [upload, Rack::Test::UploadedFile.new(file.path, "text/plain")],
+               "hash" => [{ key: "value" }], "array" => [["sample"], []] }
+    check.cases(values) do |key, given|
+      records = key == "missing" ? [{}] : given.map { { value: _1 } }
+      records.map do |record|
+        params = check.observing { ActionController::Parameters.new(record) }
+        returned = check.observing { params.expect(:value) }
         raise "Value changed" unless record.fetch(:value).equal?(returned)
         "present"
       rescue ActionController::ParameterMissing
         "raised"
       end
-      raise "#{key}: #{actual}" unless actual == expected
-      count += 1
     end
   end
-  raise unless seen.sort == inputs.keys.sort
-  observe.call do
-    items = ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" })
-    raise unless items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)
-    raise unless items[:unknown].nil? && false.presence.nil? && "ok".presence == "ok"
-  end
-  puts "#{count} strong parameter cases matched Rails"
-end
 
-class ParameterProbeController < ActionController::Base
-  def show
-    render plain: params.expect(:value).class.name
+  check.holds("a hash in a list or under a key is read as Parameters") do
+    items = check.observing { ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" }) }
+    items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)
   end
-end
+  check.holds("a key that is not there reads as nil, and presence keeps a value or gives nil") do
+    check.observing { ActionController::Parameters.new({})[:unknown].nil? && false.presence.nil? && "ok".presence == "ok" }
+  end
 
-query = Rack::MockRequest.env_for("/?value=12")
-json = Rack::MockRequest.env_for("/", method: "POST", input: '{"value":12}', "CONTENT_TYPE" => "application/json")
-[[query, "String"], [json, "Integer"]].each do |request, expected|
-  status, _, body = observe.call { ParameterProbeController.action(:show).call(request) }
-  begin
-    actual = body.each.to_a.join
-    raise "Unexpected request result #{status}: #{actual}" unless status == 200 && actual == expected
-  ensure
-    body.close if body.respond_to?(:close)
+  class ParameterProbeController < ActionController::Base
+    def show
+      render plain: params.expect(:value).class.name
+    end
+  end
+  query = Rack::MockRequest.env_for("/?value=12")
+  json = Rack::MockRequest.env_for("/", method: "POST", input: '{"value":12}', "CONTENT_TYPE" => "application/json")
+  { "a query value is a String" => [query, "String"], "a JSON number is an Integer" => [json, "Integer"] }.each do |fact, (request, expected)|
+    check.holds(fact) do
+      status, _, body = check.observing { ParameterProbeController.action(:show).call(request) }
+      actual = body.each.to_a.join
+      raise "Unexpected request result #{status}: #{actual}" unless status == 200
+      actual == expected
+    ensure
+      body.close if body.respond_to?(:close)
+    end
   end
 end
-puts "The query value was a String and the JSON value was an Integer"

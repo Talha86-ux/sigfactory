@@ -24,7 +24,6 @@ require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
 require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
-require_relative "../web/portable_devise"
 require_relative "portable_skeletons"
 require_relative "portable_library_surface"
 require_relative "../web/portable_controller_responses"
@@ -559,10 +558,6 @@ module Portable
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files))
     application, = contracts.stage("model_surface", application, nil) { nil }
-    application, report[:devise] = PortableDevise.render(application, files, root, output, File.binread("#{root}/Gemfile.lock"), cache)
-    if (certificate = report[:devise].delete(:certificate))
-      File.write("#{output}/DeviseChecks.lean", certificate)
-    end
     application, report[:gem_constants] = PortableGemConstants.render(application, "#{output}/gem_constant_observations.json",
       root, File.binread("#{root}/Gemfile.lock"))
     if (certificate = report[:gem_constants].delete(:certificate))
@@ -599,7 +594,6 @@ module Portable
       contracts: contracts.probes,
       routes: PortableRoutes.probe(stood.fetch(:routes), report[:routes]),
       integration: PortableIntegration.probe(stood.fetch(:integration), report[:integration]),
-      devise: PortableDevise.probe(application, report[:devise]),
       controller_responses: PortableControllerResponses.probe(responses, report[:controller_responses]),
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),

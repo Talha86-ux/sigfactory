@@ -224,13 +224,6 @@ bundle exec ruby -e \
   target_bundle
   conformance "$root"/verification/testing/integration_conformance.rb - "$output/integration_evidence.json"
 ) > "$output/integration_observations.json"
-bundle exec ruby -e \
-  'require_relative "verification/web/portable_devise"; plan = PortableDevise.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)); plan[:requests] = PortableDevise.mappings(File.binread(ARGV.fetch(2))) unless plan[:unresolved]; puts JSON.pretty_generate(plan)' \
-  "$app/Gemfile.lock" "$cache" "$app/config/routes.rb" > "$output/devise_plan.json"
-(
-  target_bundle
-  conformance "$root"/verification/web/devise_conformance.rb "$output/devise_plan.json"
-) > "$output/devise_observations.json"
 bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
 (
   target_bundle
@@ -277,14 +270,6 @@ for stage in standard_libraries candidates; do
 done
 bundle exec rbs -I "$output/portable.rbs" -I "$output/tests.rbs" validate
 bundle exec ruby verification/application/portable_certificates.rb "$output"
-if [[ -f "$output/DeviseChecks.lean" ]]; then
-  devise_build=$(mktemp -d)
-  (
-    trap 'rm -f "$devise_build/Devise.olean"; rmdir "$devise_build"' EXIT
-    lean -o "$devise_build/Devise.olean" verification/lean/Devise.lean
-    LEAN_PATH="$devise_build" lean "$output/DeviseChecks.lean"
-  )
-fi
 if [[ -f "$output/GemConstantChecks.lean" ]]; then
   gem_constant_build=$(mktemp -d)
   (

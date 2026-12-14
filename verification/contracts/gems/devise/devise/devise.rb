@@ -1,0 +1,316 @@
+# frozen_string_literal: true
+
+# The contract of Devise's mapping helpers and the test helpers that sign
+# a record in. `current_user` and `user_signed_in?` exist on a controller
+# only after `devise_for` defines them, and `sign_in` / `login_as` exist
+# on a test only when that test includes the helper module. A namespaced
+# or conditional `devise_for` is left untyped: the file does not settle
+# the model. The conformance sees `current_user` return that class or
+# nil. The signature leaves it untyped: `::User?` refuses `present?`,
+# `try`, and every call that sits behind `authenticate_user!`, and that
+# filter is not a type. `authenticate_user!` stays untyped because
+# failure throws. README.md beside this file says what it stands on.
+#
+# Boundary: this file reads the routes file, the test files, and what the
+# conformance saw, and writes signatures. It loads no gem;
+# devise_conformance.rb loads Devise and Warden in the target's bundle.
+#
+# Inside `module Contracts` the constant `Devise` is this contract, so the
+# gem's own constants are written with a leading `::`.
+
+require "prism"
+require_relative "../../../contract"
+
+module Contracts
+  class Devise < Contract
+    about "Devise's helpers for each literal devise_for in the routes, and the test helpers sign_in and login_as where a test class includes their module."
+    after "capybara"
+
+    stands_on "devise",
+      "lib/devise.rb" => [
+        "def self.add_mapping(resource, options)",
+        "@@helpers.each { |h| h.define_helpers(mapping) }",
+        "def self.include_helpers(scope)",
+        "include scope::Helpers if defined?(scope::Helpers)"
+      ],
+      "lib/devise/rails.rb" => [
+        'initializer "devise.url_helpers" do',
+        "Devise.include_helpers(Devise::Controllers)"
+      ],
+      "lib/devise/controllers/helpers.rb" => [
+        "def self.define_helpers(mapping) #:nodoc:",
+        'def authenticate_#{mapping}!(opts = {})',
+        'def #{mapping}_signed_in?',
+        '!!current_#{mapping}',
+        'def current_#{mapping}',
+        '@current_#{mapping} ||= warden.authenticate(scope: :#{mapping})',
+        'def #{mapping}_session'
+      ],
+      "lib/devise/test/controller_helpers.rb" => [
+        "def sign_in(resource, scope: nil)",
+        "scope ||= Devise::Mapping.find_scope!(resource)",
+        "def sign_out(resource_or_scope)"
+      ]
+    stands_on "warden",
+      "lib/warden/test/helpers.rb" => [
+        "def login_as(user, opts = {})",
+        "proxy.set_user(user, opts)",
+        "def logout(*scopes)"
+      ],
+      "lib/warden/proxy.rb" => [
+        "def authenticate(*args)",
+        "user, _opts = _perform_authentication(*args)",
+        "user"
+      ]
+
+    # It builds each mapping and calls the helpers, in the target's
+    # bundle: the shop holds no Devise.
+    observed_by "devise_conformance", on: :target
+    asks("config/routes.rb") { |text| mappings(text) }
+    assumes "devise_for is a literal symbol at the top of the draw block",
+      "current_<scope> returns the mapping class or nil",
+      "a test helper include is written in the class body"
+
+    CONTROLLER_HELPERS = "Devise::Test::ControllerHelpers"
+    WARDEN_HELPERS = "Warden::Test::Helpers"
+    # The kind of each written return that the model names.
+    KINDS = { "bool" => "bool", "untyped" => "untyped" }.freeze
+
+    # Literal `devise_for :users` at the top of a draw block. A namespace
+    # changes the model, and a condition chooses one, so neither is read.
+    def self.mappings(source)
+      parsed = Prism.parse(source)
+      return [] unless parsed.success?
+      walk(parsed.value.statements.body, false).compact
+    end
+
+    def self.walk(nodes, namespace)
+      nodes.flat_map { |node| visit(node, namespace) }
+    end
+
+    def self.visit(node, namespace)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        walk(body_nodes(node.body), namespace)
+      when Prism::CallNode
+        found = []
+        found.concat(read_call(node)) if node.name == :devise_for && node.receiver.nil? && !namespace
+        if node.block
+          found.concat(walk(body_nodes(node.block.body), namespace || node.name == :namespace))
+        end
+        found
+      else
+        []
+      end
+    end
+
+    def self.body_nodes(body)
+      case body
+      when Prism::StatementsNode then body.body
+      when nil then []
+      else [body]
+      end
+    end
+
+    def self.read_call(node)
+      args = node.arguments
+      return [] unless args
+      resources = []
+      class_name = nil
+      singular = nil
+      args.arguments.each do |arg|
+        case arg
+        when Prism::SymbolNode
+          resources << arg.value.to_s
+        when Prism::KeywordHashNode
+          arg.elements.each do |element|
+            return [] unless element.is_a?(Prism::AssocNode)
+            key = keyword_name(element.key)
+            return [] unless key
+            case key
+            when "class_name"
+              return [] unless element.value.is_a?(Prism::StringNode)
+              class_name = element.value.unescaped
+            when "singular"
+              return [] unless element.value.is_a?(Prism::SymbolNode)
+              singular = element.value.value.to_s
+            end
+          end
+        else
+          return []
+        end
+      end
+      return [] if resources.empty? || (resources.size > 1 && (class_name || singular))
+      return [] unless class_name.nil? || class_name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+      resources.map { { "resource" => _1, "class_name" => class_name, "singular" => singular } }
+    end
+
+    def self.keyword_name(key)
+      case key
+      when Prism::SymbolNode then key.value.to_s
+      when Prism::StringNode then key.unescaped
+      else key.respond_to?(:slice) ? key.slice.delete_suffix(":").delete_suffix(":") : nil
+      end
+    end
+
+    def self.classes_including(source, module_name)
+      parsed = Prism.parse(source.to_s)
+      return [] unless parsed.success?
+      scan_includes(parsed.value.statements, [], module_name)
+    end
+
+    def self.scan_includes(statements, nesting, module_name)
+      return [] unless statements.is_a?(Prism::StatementsNode)
+      statements.body.flat_map do |node|
+        case node
+        when Prism::ModuleNode
+          scan_includes(node.body, nesting + [node.constant_path.slice], module_name)
+        when Prism::ClassNode
+          name = node.constant_path.slice.sub(/\A::/, "")
+          full = (nesting + [name]).join("::").sub(/\A::/, "")
+          # A new class with no superclass is a closed empty class, so the
+          # include keeps the parent the test wrote.
+          parent = node.superclass&.slice&.sub(/\A::/, "")
+          hits = direct_include?(node.body, module_name) ? [{ "name" => full, "superclass" => parent }] : []
+          hits + scan_includes(node.body, nesting + [name], module_name)
+        else
+          []
+        end
+      end
+    end
+
+    def self.direct_include?(statements, module_name)
+      return false unless statements.is_a?(Prism::StatementsNode)
+      statements.body.any? do |node|
+        node.is_a?(Prism::CallNode) && node.name == :include && node.receiver.nil? &&
+          node.arguments&.arguments&.one? &&
+          node.arguments.arguments.first.slice.sub(/\A::/, "") == module_name
+      end
+    end
+
+    # A class the signature does not already declare would be closed by this
+    # include and lose the methods its own file defines.
+    def self.known(signature, rows)
+      rows.select { |row| signature.match?(/class ::#{Regexp.escape(row.fetch("name"))}(?:\s|\n|<)/) }
+    end
+
+    def self.extension(mappings, warden_classes, controller_classes)
+      helpers = mappings.map { |row|
+        name = row.fetch("name")
+        <<~RBS
+          def current_#{name}: () -> untyped
+          def #{name}_signed_in?: () -> bool
+          def authenticate_#{name}!: (?untyped) -> untyped
+          def #{name}_session: () -> untyped
+        RBS
+      }.join
+      controller_includes = controller_classes.map { |row|
+        reopen(row.fetch("name"), row["superclass"], "  include ::#{CONTROLLER_HELPERS}\n")
+      }.join
+      warden_includes = warden_classes.map { |row|
+        reopen(row.fetch("name"), row["superclass"], "  include ::#{WARDEN_HELPERS}\n")
+      }.join
+      <<~RBS
+        module ::Devise
+        end
+        module ::Devise::Test
+        end
+        module ::#{CONTROLLER_HELPERS}
+          def sign_in: (untyped, ?scope: untyped) -> untyped
+          def sign_out: (untyped) -> untyped
+        end
+        module ::Warden
+        end
+        module ::Warden::Test
+        end
+        module ::#{WARDEN_HELPERS}
+          def login_as: (untyped, ?scope: untyped) -> untyped
+          def logout: (*untyped) -> untyped
+        end
+        module ::ActionController
+        end
+        module ::ActionDispatch
+        end
+        class ::ActionController::Base
+        #{helpers}end
+        #{warden_includes}#{controller_includes}
+      RBS
+    end
+
+    # A class written as `Users::ExampleTest` needs `Users` to be a module.
+    # Reopening an empty module is the same module the controller file declares.
+    def self.reopen(name, superclass, body)
+      parts = name.split("::")
+      modules = parts[0..-2].each_index.map { |index|
+        "module ::#{parts[0..index].join("::")}\nend\n"
+      }.join
+      parent = superclass ? " < ::#{superclass}" : ""
+      modules + "class ::#{name}#{parent}\n#{body}end\n"
+    end
+
+    def self.write(page)
+      observed = page.observed.fetch("mappings")
+      requests = page.asked.fetch("config/routes.rb") || []
+      raise "Devise conformance mappings differ" unless observed.map { _1.slice("resource", "class_name", "singular") } == requests
+      observed.each do |row|
+        raise "Devise current_#{row["name"]} was not #{row["model"]}" unless row["current"] == row["model"] && row["missing"] == "NilClass"
+        raise "Devise #{row["name"]}_signed_in? was not bool" unless row["signed_in"] == "TrueClass" && row["signed_out"] == "FalseClass"
+        raise "Bad Devise scope #{row["name"]}" unless row["name"].match?(/\A[a-z_]\w*\z/)
+      end
+      raise "sign_in accepted no resource" unless page.observed["sign_in_without_resource"] == "ArgumentError"
+      raise "login_as accepted no user" unless page.observed["login_as_without_user"] == "ArgumentError"
+      tests = page.files.select { |name, _| name.start_with?("test/") }
+      warden_classes = known(page.text, tests.flat_map { classes_including(_2, WARDEN_HELPERS) }.uniq)
+      controller_classes = known(page.text, tests.flat_map { classes_including(_2, CONTROLLER_HELPERS) }.uniq)
+      page.stop("no Devise mapping or test helper") if observed.empty? && warden_classes.empty? && controller_classes.empty?
+      page.add(extension(observed, warden_classes, controller_classes))
+      page.note(mappings: observed, warden_classes:, controller_classes:)
+    end
+
+    # The helpers are called on a controller, and the two test helpers on
+    # a class of the probe's own that includes their module: one probe
+    # class cannot be a controller and a test at once.
+    def self.examples(probe, report)
+      if (row = report.fetch("mappings").first)
+        name = row.fetch("name")
+        probe.inherits "::ActionController::Base"
+        probe.accepts "current_#{name}", as: "untyped"
+        probe.accepts "#{name}_signed_in?", as: "bool"
+        probe.accepts "authenticate_#{name}!", as: "untyped"
+        probe.refuses "current_#{name}(1)", as: "untyped", because: "Ruby::UnexpectedPositionalArgument"
+      end
+      if report.fetch("controller_classes").any?
+        probe.with ruby: "class DeviseSignHost\nend\n", rbs: "class DeviseSignHost\n  include ::#{CONTROLLER_HELPERS}\nend\n"
+        probe.accepts "DeviseSignHost.new.sign_in(Object.new)", as: "untyped"
+        probe.accepts "DeviseSignHost.new.sign_in(Object.new, scope: :user)", as: "untyped"
+        probe.refuses "DeviseSignHost.new.sign_in", as: "untyped", because: "Ruby::InsufficientPositionalArguments"
+        probe.refuses "DeviseSignHost.new.sign_in(Object.new, Object.new)", as: "untyped", because: "Ruby::UnexpectedPositionalArgument"
+      end
+      if report.fetch("warden_classes").any?
+        probe.with ruby: "class DeviseLoginHost\nend\n", rbs: "class DeviseLoginHost\n  include ::#{WARDEN_HELPERS}\nend\n"
+        probe.accepts "DeviseLoginHost.new.login_as(Object.new)", as: "untyped"
+        probe.accepts "DeviseLoginHost.new.login_as(Object.new, scope: :user)", as: "untyped"
+        probe.refuses "DeviseLoginHost.new.login_as", as: "untyped", because: "Ruby::InsufficientPositionalArguments"
+      end
+    end
+
+    # Each return the written RBS gives a helper of this run's mappings and
+    # each test helper, decoded to the model's kind and decided by Lean.
+    # Ruby builds each name from its helper, as `name` in the model does.
+    def self.certify(lean, report, signatures)
+      methods = report.fetch("mappings").flat_map do |row|
+        name = row.fetch("name")
+        [["current_#{name}", "current"], ["#{name}_signed_in?", "signedIn"], ["authenticate_#{name}!", "authenticate"], ["#{name}_session", "session"]]
+          .map { ["ActionController::Base", *_1] }
+      end
+      methods += [[CONTROLLER_HELPERS, "sign_in", "signIn"], [WARDEN_HELPERS, "login_as", "loginAs"]]
+      methods.each do |owner, method, helper|
+        written = signatures.methods(owner, method.to_sym)
+        raise "The written RBS declares #{owner}##{method} #{written.size} times" unless written.one?
+        type = written.first.overloads.first.method_type.type.return_type.to_s
+        kind = KINDS.fetch(type) { raise "Devise return #{type} for #{method} is no kind of the model" }
+        lean.decide "writes", lean.tag(helper), lean.tag(kind), about: "What #{owner}##{method} gives, as the RBS writes it."
+      end
+    end
+  end
+end

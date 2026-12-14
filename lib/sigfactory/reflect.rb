@@ -188,7 +188,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 17,
+        sigfactory: 18,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
@@ -805,6 +805,7 @@ module Sigfactory
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
+      # @rbs @shipped_dirs: Array[String]?
       # @rbs @url_helpers: Hash[String, untyped]
       # @rbs @expected: Set[String]?
       # @rbs @gems: Array[[String, String]]?
@@ -876,7 +877,9 @@ module Sigfactory
       # signature declares, such as a pagination gem's controller methods
       # in ActionController::Base, and the library classes the app mixes a
       # module of its own into: Ruby shows them among the class's own
-      # mixins, and the library's signatures cannot know them.
+      # mixins, and the library's signatures cannot know them. The classes
+      # and modules of Ruby's own come with them, whatever the app stands
+      # on: any code of the app can call what a gem added to Integer.
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       #: (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
@@ -901,11 +904,12 @@ module Sigfactory
           name if direct(own_mixins(klass)).any? { app_module?(_1) } || !app_methods(klass).empty?
         end
         bases.concat(mixed)
+        bases.concat(rubys(declared, own))
         bases.uniq.sort.filter_map do |name|
           klass = lookup(name)
-          next unless klass.is_a?(Class) && declared.include?(name)
+          next unless klass.is_a?(Module) && declared.include?(name)
 
-          parent = klass.superclass
+          parent = klass.is_a?(Class) ? klass.superclass : nil
           # A module of the class's own library that no signature declares
           # is the library's inside, not a patch: writing it would only add
           # an untyped skeleton under a namespace the signatures may not
@@ -919,23 +923,95 @@ module Sigfactory
           # ActiveJob::Base, is a patch all the same.
           root = "#{name.split("::").first}::"
           owner_library = library(klass)
+          ruby = ruby?(name)
           skip = lambda do |mixin|
             mixin.start_with?("Sigfactory::") ||
+              # What Ruby mixes into its own classes is its signatures' to
+              # say, as Kernel in Object is.
+              (ruby && ruby?(mixin)) ||
               (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == owner_library))
           end
-          includes = direct(klass.ancestors.drop(1) - (parent&.ancestors || [])).reject(&skip)
+          # A class that prepends a module comes after it among its own
+          # ancestors.
+          includes = direct(klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (parent&.ancestors || [])).reject(&skip)
           # A module prepended to the singleton comes before it.
-          extends = direct(klass.singleton_class.ancestors - [klass.singleton_class] - (parent ? parent.singleton_class.ancestors : [])).reject(&skip)
+          # The class above BasicObject's singleton is Class, and a
+          # module's is Module: what those mix in is theirs.
+          above = klass.is_a?(Class) ? parent ? parent.singleton_class.ancestors : Class.ancestors : Module.ancestors
+          extends = direct(klass.singleton_class.ancestors - [klass.singleton_class] - above).reject(&skip)
           prepends = direct(prepended(klass)).reject(&skip)
           methods = app_methods(klass)
           library = library_methods(klass)
           next if [includes, extends, prepends, methods, library].all?(&:empty?)
 
-          { name: name, library: library(klass), includes: includes, extends: extends, prepends: prepends, methods: methods, library_methods: library,
+          { name: name, kind: klass.is_a?(Class) ? "class" : "module", library: library(klass), includes: includes, extends: extends, prepends: prepends, methods: methods, library_methods: library,
+            # A class of Ruby's own has no library to name: what it has
+            # beyond Ruby's is what libraries added.
+            ruby: ruby,
             # Where a signature may declare one of those methods: Ruby's
             # ancestors for an instance method; for a class method, the
             # classes above it and the modules it extends.
-            ancestors: names_of(klass.ancestors), superclasses: names_of(klass.ancestors.grep(Class)), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
+            ancestors: names_of(klass.ancestors), superclasses: names_of(klass.is_a?(Class) ? klass.ancestors.grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
+        end
+      end
+
+      # The loaded classes and modules of Ruby's own that a signature
+      # declares, by name. A gem adds methods to them, as Active Support
+      # does to Integer and to Module, and the app can too. Ruby's own
+      # signatures cannot know those, and they close each class: a call to
+      # an added method would be a missing method.
+      # @rbs declared: Set[String]
+      # @rbs own: Set[String]
+      #: (Set[String], Set[String]) -> Array[String]
+      def rubys(declared, own)
+        ObjectSpace.each_object(Module).filter_map do |mod|
+          next if mod.singleton_class?
+
+          name = Namespaces::MODULE_NAME.bind_call(mod)
+          name if name && declared.include?(name) && !own.include?(name) && ruby?(name) && Reflect.public_constant?(mod)
+        end
+      end
+
+      # Whether the class or module named is Ruby's own: no file but one
+      # Ruby ships sets its constant or the constant of a namespace around
+      # it. A class written in C has no file, or line 0 of whatever was
+      # loading then: the ruby command or the main script for Ruby's own,
+      # and the gem's compiled file for a gem's. One a gem writes in C
+      # under its own module, such as a parser's node, is the gem's, since
+      # a file of the gem sets that module.
+      # @rbs name: String
+      #: (String) -> bool
+      def ruby?(name)
+        parts = name.split("::")
+        (1..parts.size).all? do |size|
+          file, line = Object.const_source_location(parts.take(size).join("::"))
+          file.nil? || shipped?(file) || (line == 0 && gem_of(file).nil?)
+        end
+      rescue NameError
+        false
+      end
+
+      # Whether Ruby ships the file: its prelude, its library, or a gem
+      # that comes with Ruby by default, such as Bundler or did_you_mean,
+      # whichever version of it the bundle picked. What such a file adds
+      # to a class of Ruby's is Ruby's inside, not something a library
+      # added.
+      # @rbs file: String
+      #: (String) -> bool
+      def shipped?(file)
+        return true if file.start_with?("<internal:")
+
+        real = real(file) or return false
+        shipped_dirs.any? { real.start_with?(_1) }
+      end
+
+      #: () -> Array[String]
+      def shipped_dirs
+        @shipped_dirs ||= begin
+          library = RbConfig::CONFIG.values_at("rubylibdir", "sitelibdir", "vendorlibdir").compact
+          names = Gem::Specification.default_stubs.to_set(&:name)
+          gems = Gem.loaded_specs.values.select { names.include?(_1.name) }.map(&:full_gem_path)
+          (library + gems).filter_map { Reflect.real(_1) }.map { "#{_1}/" }
         end
       end
 
@@ -974,14 +1050,18 @@ module Sigfactory
             # RBS gives new from initialize.
             next if name.start_with?("_") || (singleton && %i[new allocate].include?(name))
 
-            method = owner.instance_method(name)
-            next unless method.owner.equal?(owner)
+            # A module prepended to the class can define the method too,
+            # as Reflect's own recorder does for delegate_missing_to: the
+            # class's own definition is the one below it.
+            method = owner.instance_method(name) #: untyped
+            method = method.super_method while method && !method.owner.equal?(owner)
+            next unless method
 
-            # A method written in C or in Ruby's own prelude (<internal:...>)
-            # is Ruby's, which RBS's core declares and which differs between
-            # Ruby versions; one of a standard library is the Steepfile's to name.
+            # A method written in C or in a file Ruby ships is Ruby's,
+            # which RBS's core declares and which differs between Ruby
+            # versions; one of a standard library is the Steepfile's to name.
             file, = method.source_location
-            next if file.nil? || file.start_with?("<internal:") || app_file?(file) || file.start_with?("#{RbConfig::CONFIG["rubylibdir"]}/")
+            next if file.nil? || app_file?(file) || shipped?(file)
 
             Reflect.method_fact(name, singleton, :public, method)
           end
@@ -1219,7 +1299,13 @@ module Sigfactory
           chain << stop
           stop = stop.superclass
         end
-        self_type = klass || outside ? nil : self_type(mod)
+        # A module that Object itself mixes in cannot have Object for its
+        # self, which RBS gives a module that names none: the two would be
+        # each other's ancestors. Ruby's own Kernel names BasicObject.
+        self_type = if klass then nil
+                    elsif outside then Object.include?(mod) ? "BasicObject" : nil
+                    else self_type(mod)
+                    end
         # A view answers the route helpers, so a helper module may call them.
         # Rails includes them in each controller class it makes, not in
         # ActionController::Base, so a concern may call them when every
@@ -1277,11 +1363,7 @@ module Sigfactory
           file = mod.instance_methods(false).filter_map { mod.instance_method(_1).source_location&.first }.first || file
         end
         real = file && real(file) or return nil
-        gems = @gems ||= Gem.loaded_specs.values.filter_map do |spec|
-          path = Reflect.real(spec.full_gem_path)
-          [spec.name, "#{path}/"] if path #: [String, String]?
-        end
-        gem, = gems.find { |_, dir| real.start_with?(dir) }
+        gem = gem_of(real)
         # Zeitwerk sets the module of a directory with no file of its own,
         # which says nothing of the gem that the directory belongs to.
         return nil if gem == "zeitwerk" && !mod.name.start_with?("Zeitwerk")
@@ -1293,6 +1375,18 @@ module Sigfactory
         parts = real.delete_prefix("#{lib}/").delete_suffix(".rb").split("/")
         feature = (1..parts.size).map { parts.take(_1) }.find { File.file?(File.join(lib, "#{_1.join("/")}.rb")) }
         feature&.join("-")
+      end
+
+      # The loaded gem the file belongs to.
+      # @rbs file: String
+      #: (String) -> String?
+      def gem_of(file)
+        real = real(file) or return nil
+        gems = @gems ||= Gem.loaded_specs.values.filter_map do |spec|
+          path = Reflect.real(spec.full_gem_path)
+          [spec.name, "#{path}/"] if path #: [String, String]?
+        end
+        gems.find { |_, dir| real.start_with?(dir) }&.first
       end
 
       # The methods Rails generates for a class that is not a model, which

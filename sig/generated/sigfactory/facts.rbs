@@ -392,9 +392,14 @@ module Sigfactory
     # the public methods the library defines on the class itself; and where
     # a signature may declare those: its ancestors for an instance method,
     # and for a class method the classes above it and the modules it
-    # extends.
+    # extends. A class or module of Ruby's own that a signature declares
+    # is one too, whether or not the app stands on it: ruby says so, kind
+    # says which of the two it is, and its methods are the ones a file
+    # outside Ruby defines on it, as Active Support does on Integer.
     class Patch < Data
       attr_reader name(): String
+
+      attr_reader kind(): String
 
       attr_reader library(): String?
 
@@ -408,18 +413,20 @@ module Sigfactory
 
       attr_reader library_methods(): Array[Method]
 
+      attr_reader ruby(): bool
+
       attr_reader ancestors(): Array[String]
 
       attr_reader superclasses(): Array[String]
 
       attr_reader extended(): Array[String]
 
-      def self.new: (String name, String? library, Array[String] includes, Array[String] extends, Array[String] prepends, Array[Method] defined_methods, Array[Method] library_methods, Array[String] ancestors, Array[String] superclasses, Array[String] extended) -> instance
-                  | (name: String, library: String?, includes: Array[String], extends: Array[String], prepends: Array[String], defined_methods: Array[Method], library_methods: Array[Method], ancestors: Array[String], superclasses: Array[String], extended: Array[String]) -> instance
+      def self.new: (String name, String kind, String? library, Array[String] includes, Array[String] extends, Array[String] prepends, Array[Method] defined_methods, Array[Method] library_methods, bool ruby, Array[String] ancestors, Array[String] superclasses, Array[String] extended) -> instance
+                  | (name: String, kind: String, library: String?, includes: Array[String], extends: Array[String], prepends: Array[String], defined_methods: Array[Method], library_methods: Array[Method], ruby: bool, ancestors: Array[String], superclasses: Array[String], extended: Array[String]) -> instance
 
-      def self.members: () -> [ :name, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ancestors, :superclasses, :extended ]
+      def self.members: () -> [ :name, :kind, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ruby, :ancestors, :superclasses, :extended ]
 
-      def members: () -> [ :name, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ancestors, :superclasses, :extended ]
+      def members: () -> [ :name, :kind, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ruby, :ancestors, :superclasses, :extended ]
     end
 
     # What the views of a controller or a mailer answer besides ActionView::Base:

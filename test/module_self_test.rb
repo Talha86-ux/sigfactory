@@ -6,8 +6,8 @@ require "test_helper"
 # initializer does with `ActiveSupport.on_load(:active_record) { include M }`:
 # its methods run on that class, so a call in one is checked on it.
 class PatchedModuleTest < Minitest::Test
-  PATCH = Sigfactory::Facts::Patch.new(name: "ActiveRecord::Base", library: "activerecord", includes: ["Archivable"], extends: ["Archivable::ClassMethods"], prepends: [], defined_methods: [],
-                                     library_methods: [], ancestors: [], superclasses: [], extended: [])
+  PATCH = Sigfactory::Facts::Patch.new(name: "ActiveRecord::Base", kind: "class", library: "activerecord", includes: ["Archivable"], extends: ["Archivable::ClassMethods"], prepends: [], defined_methods: [],
+                                     library_methods: [], ruby: false, ancestors: [], superclasses: [], extended: [])
 
   def test_the_methods_of_a_module_mixed_into_a_library_class_run_on_it
     # Reflect names the module class_methods makes, which the source alone

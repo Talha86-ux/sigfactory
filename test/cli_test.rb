@@ -84,7 +84,7 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
       File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 17); run sigfactory rbs\n"],
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 18); run sigfactory rbs\n"],
                    Shop.sigfactory(dir, "check", "--frozen")
     end
   end
@@ -147,11 +147,23 @@ class CLITest < Minitest::Test
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
         Customer store accessor theme: the store settings declares no type for its keys
+        Fiber added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
         Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
+        SQLite3::ForkSafety methods: the signatures the app reads do not declare SQLite3::ForkSafety, so sigfactory writes its methods untyped, as the booted app reports them (it comes from sqlite3)
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        SQLite3::ForkSafety::CoreExt methods: the signatures the app reads do not declare SQLite3::ForkSafety::CoreExt, so sigfactory writes its methods untyped, as the booted app reports them (it comes from sqlite3)
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        String added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
+        Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
+        Time added methods: libraries add methods to Ruby's class, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
         Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         Tracking::LinkHelper methods: the signatures the app reads do not declare Tracking::LinkHelper, so sigfactory writes its methods untyped, as the booted app reports them
@@ -159,6 +171,8 @@ class CLITest < Minitest::Test
         Tracking::Lookup methods: the signatures the app reads do not declare Tracking::Lookup, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         Tracking::Page methods: the signatures the app reads do not declare Tracking::Page, so sigfactory writes its methods untyped, as the booted app reports them
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
       TEXT
     end
@@ -170,7 +184,7 @@ class CLITest < Minitest::Test
       assert_equal({ "owner" => "Comment", "subject" => "association commentable",
                      "reason" => "a polymorphic association can hold a record of any model", "fix" => nil },
                    JSON.parse(out.lines.fetch(11)))
-      assert_equal 24, out.lines.size
+      assert_equal 31, out.lines.size
     end
   end
 

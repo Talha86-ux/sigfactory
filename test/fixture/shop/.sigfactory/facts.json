@@ -1,8 +1,8 @@
 {
-  "sigfactory": 17,
+  "sigfactory": 18,
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "dca93c0c170421f17e8681d79fe748a8952a711db5255b2bd78738de9c1e8f9c",
+    "digest": "7bb84d533712cd2afeb34a7942cf230552fd292b6befd6a4bb4ca5557a504bc3",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -57,7 +57,7 @@
       "app/services/overrides/list_sentence_override.rb": "e975b9aec1faab45587fd7ffec9c43bde74e746a8b3a5736378f17fbabbfadc6",
       "app/services/overrides/receipt_footer_override.rb": "3f583f68ac89a25ee391ec5e1f4273b73c3f26e39a82ac38094f0553c9f400bf",
       "app/services/overrides/support_note_override.rb": "49dd50a42191fe75b95dacf43b4c0a60df059d2b36fc185726eea374d1430313",
-      "app/services/parcel_label.rb": "272abb8f1d3a2aad764dba21a2adabf3a7a9f444b66f443f3534ea767f134d96",
+      "app/services/parcel_label.rb": "e44e5330da31904572338fc9bae424d9e74cdff9d78f333df94bd244338bfc05",
       "app/services/payments/card_charge.rb": "5502852ab1cbf3173a2c84eb5727af8576488982de61551c0927f4db46d8de64",
       "app/services/payments/declined.rb": "bcc525ff9fdb4b40c13dfd84b1aca927c20e15efb35e9050b7c155add8cb12ea",
       "app/services/receipt_link.rb": "7cefe030765411d325c1f4a030c3209a9ac8651b60194285d10383a724a0456a",
@@ -919,6 +919,23 @@
           "parameters": []
         },
         {
+          "name": "limit",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "number?",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "text"
+            ]
+          ]
+        },
+        {
           "name": "order_of",
           "singleton": true,
           "visibility": "public",
@@ -928,6 +945,12 @@
               "number"
             ]
           ]
+        },
+        {
+          "name": "pickup",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
         }
       ],
       "record": null,
@@ -4844,6 +4867,79 @@
       }
     },
     {
+      "library": "sqlite3",
+      "namespace": {
+        "name": "SQLite3::ForkSafety",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "discard",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "hook!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "suppress_warnings!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "track",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "database"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      }
+    },
+    {
+      "library": "sqlite3",
+      "namespace": {
+        "name": "SQLite3::ForkSafety::CoreExt",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "_fork",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      }
+    },
+    {
       "library": null,
       "namespace": {
         "name": "Tracking::Carrier",
@@ -4952,6 +5048,31 @@
         "mailer_actions": [],
         "prepends": []
       }
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "Tracking::Weight",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "kilograms",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      }
     }
   ],
   "referenced": [
@@ -5007,6 +5128,7 @@
   "patches": [
     {
       "name": "AbstractController::Base",
+      "kind": "class",
       "library": "actionpack",
       "includes": [],
       "extends": [
@@ -5237,6 +5359,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "AbstractController::Base",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -5267,6 +5390,7 @@
     },
     {
       "name": "ActionCable::Channel::Base",
+      "kind": "class",
       "library": "actioncable",
       "includes": [
         "ActiveSupport::Callbacks",
@@ -5440,6 +5564,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActionCable::Channel::Base",
         "ActiveSupport::Rescuable",
@@ -5483,6 +5608,7 @@
     },
     {
       "name": "ActionCable::Connection::Base",
+      "kind": "class",
       "library": "actioncable",
       "includes": [
         "ActionCable::Connection::Identification",
@@ -5827,6 +5953,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActionCable::Connection::Base",
         "ActiveSupport::Rescuable",
@@ -5867,6 +5994,7 @@
     },
     {
       "name": "ActionMailer::Base",
+      "kind": "class",
       "library": "actionmailer",
       "includes": [
         "ActionMailer::Callbacks",
@@ -7524,6 +7652,7 @@
           ]
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActionMailer::Base",
         "Rails::Engine::LazyRouteSet::MountedHelpers",
@@ -7603,6 +7732,7 @@
     },
     {
       "name": "ActionView::Base",
+      "kind": "class",
       "library": "actionview",
       "includes": [
         "ActionView::Context",
@@ -8224,6 +8354,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActionView::Base",
         "ActionCable::Helpers::ActionCableHelper",
@@ -8289,6 +8420,7 @@
     },
     {
       "name": "ActiveModel::Errors",
+      "kind": "class",
       "library": "activemodel",
       "includes": [
         "Enumerable",
@@ -8488,6 +8620,12 @@
               "message"
             ]
           ]
+        },
+        {
+          "name": "full_messages",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
         },
         {
           "name": "full_messages_for",
@@ -8703,6 +8841,7 @@
           ]
         }
       ],
+      "ruby": false,
       "ancestors": [
         "DistinctMessages",
         "ActiveModel::Errors",
@@ -8736,6 +8875,7 @@
     },
     {
       "name": "ActiveModel::Type::ImmutableString",
+      "kind": "class",
       "library": "activemodel",
       "includes": [
         "ActiveModel::Type::Helpers::Immutable"
@@ -8773,6 +8913,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveModel::Type::ImmutableString",
         "ActiveModel::Type::Helpers::Immutable",
@@ -8808,6 +8949,7 @@
     },
     {
       "name": "ActiveModel::Type::String",
+      "kind": "class",
       "library": "activemodel",
       "includes": [],
       "extends": [],
@@ -8842,6 +8984,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveModel::Type::String",
         "ActiveModel::Type::ImmutableString",
@@ -8879,6 +9022,7 @@
     },
     {
       "name": "ActiveModel::Type::Value",
+      "kind": "class",
       "library": "activemodel",
       "includes": [
         "ActiveModel::Type::SerializeCastValue",
@@ -9113,6 +9257,7 @@
           ]
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveModel::Type::Value",
         "ActiveModel::Type::SerializeCastValue::DefaultImplementation",
@@ -9145,6 +9290,7 @@
     },
     {
       "name": "ActiveRecord::Base",
+      "kind": "class",
       "library": "activerecord",
       "includes": [
         "ActiveModel::Validations",
@@ -11125,6 +11271,17 @@
           "parameters": []
         },
         {
+          "name": "signed_id_verifier_secret=",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "value"
+            ]
+          ]
+        },
+        {
           "name": "signed_id_verifier_secret?",
           "singleton": true,
           "visibility": "public",
@@ -11370,6 +11527,7 @@
           ]
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveRecord::Base",
         "GlobalID::Identification",
@@ -11524,6 +11682,7 @@
     },
     {
       "name": "ActiveRecord::RecordInvalid",
+      "kind": "class",
       "library": "activerecord",
       "includes": [
         "SupportNote"
@@ -11539,6 +11698,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveRecord::RecordInvalid",
         "SupportNote",
@@ -11575,6 +11735,7 @@
     },
     {
       "name": "ActiveRecord::RecordNotFound",
+      "kind": "class",
       "library": "activerecord",
       "includes": [
         "SupportNote"
@@ -11602,6 +11763,7 @@
           "parameters": []
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveRecord::RecordNotFound",
         "SupportNote",
@@ -11638,6 +11800,7 @@
     },
     {
       "name": "ActiveSupport::CurrentAttributes",
+      "kind": "class",
       "library": "activesupport",
       "includes": [
         "ActiveSupport::Callbacks"
@@ -11854,6 +12017,7 @@
           ]
         }
       ],
+      "ruby": false,
       "ancestors": [
         "ActiveSupport::CurrentAttributes",
         "ActiveSupport::Callbacks",
@@ -11886,9 +12050,9 @@
     },
     {
       "name": "Array",
+      "kind": "class",
       "library": null,
       "includes": [
-        "Enumerable",
         "ListSentence"
       ],
       "extends": [],
@@ -12165,6 +12329,7 @@
           ]
         }
       ],
+      "ruby": true,
       "ancestors": [
         "Array",
         "ListSentence",
@@ -12195,7 +12360,143 @@
       ]
     },
     {
+      "name": "Class",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering"
+      ],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "class_attribute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "attrs"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_predicate"
+            ],
+            [
+              "key",
+              "default"
+            ]
+          ]
+        },
+        {
+          "name": "descendants",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Class",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Class",
+        "Module",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Complex",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "to_d",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "precision"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Complex",
+        "Numeric",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Complex",
+        "Numeric",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
       "name": "Data",
+      "kind": "class",
       "library": null,
       "includes": [],
       "extends": [],
@@ -12214,6 +12515,7 @@
           ]
         }
       ],
+      "ruby": true,
       "ancestors": [
         "Data",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -12231,6 +12533,1148 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Date",
+      "kind": "class",
+      "library": "date",
+      "includes": [
+        "DateAndTime::Zones",
+        "DateAndTime::Calculations"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "+",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "-",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "<=>",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "acts_like_date?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "advance",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "ago",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "at_beginning_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_midday",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_middle_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_noon",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "change",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "compare_with_coercion",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "in",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "inspect",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "midday",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "middle_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "minus_with_duration",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "noon",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "plus_with_duration",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "readable_inspect",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "since",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "to_formatted_s",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "format"
+            ]
+          ]
+        },
+        {
+          "name": "to_fs",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "format"
+            ]
+          ]
+        },
+        {
+          "name": "to_time",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "form"
+            ]
+          ]
+        },
+        {
+          "name": "xmlschema",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_week",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_week=",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "week_start"
+            ]
+          ]
+        },
+        {
+          "name": "beginning_of_week_default",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_week_default=",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "current",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "find_beginning_of_week!",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "week_start"
+            ]
+          ]
+        },
+        {
+          "name": "tomorrow",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "yesterday",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Date",
+        "DateAndTime::Calculations",
+        "DateAndTime::Zones",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Date",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "DateTime",
+      "kind": "class",
+      "library": "date",
+      "includes": [
+        "DateAndTime::Compatibility"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "<=>",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "acts_like_date?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "acts_like_time?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "advance",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "ago",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "at_beginning_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_beginning_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_beginning_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_midday",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_middle_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_noon",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "change",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "end_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "end_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "formatted_offset",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "colon"
+            ],
+            [
+              "opt",
+              "alternate_utc_string"
+            ]
+          ]
+        },
+        {
+          "name": "getgm",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "getlocal",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "utc_offset"
+            ]
+          ]
+        },
+        {
+          "name": "getutc",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "gmtime",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "in",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "inspect",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "localtime",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "utc_offset"
+            ]
+          ]
+        },
+        {
+          "name": "midday",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "middle_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "noon",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "nsec",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "readable_inspect",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "seconds_since_midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "seconds_until_end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "since",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "subsec",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_f",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_formatted_s",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "format"
+            ]
+          ]
+        },
+        {
+          "name": "to_fs",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "format"
+            ]
+          ]
+        },
+        {
+          "name": "to_i",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_time",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "usec",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "utc",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "utc?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "utc_offset",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "civil_from_format",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "utc_or_local"
+            ],
+            [
+              "req",
+              "year"
+            ],
+            [
+              "opt",
+              "month"
+            ],
+            [
+              "opt",
+              "day"
+            ],
+            [
+              "opt",
+              "hour"
+            ],
+            [
+              "opt",
+              "min"
+            ],
+            [
+              "opt",
+              "sec"
+            ]
+          ]
+        },
+        {
+          "name": "current",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "DateTime",
+        "DateAndTime::Compatibility",
+        "Date",
+        "DateAndTime::Calculations",
+        "DateAndTime::Zones",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "DateTime",
+        "Date",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Delegator",
+      "kind": "class",
+      "library": "delegate",
+      "includes": [
+        "ActiveSupport::Tryable"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [],
+      "ruby": true,
+      "ancestors": [
+        "Delegator",
+        "ActiveSupport::Tryable",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Delegator",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "ERB::Util",
+      "kind": "module",
+      "library": "erb",
+      "includes": [],
+      "extends": [
+        "ActiveSupport::CoreExt::ERBUtil"
+      ],
+      "prepends": [
+        "ActiveSupport::CoreExt::ERBUtilPrivate"
+      ],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "html_escape_once",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "s"
+            ]
+          ]
+        },
+        {
+          "name": "json_escape",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "s"
+            ]
+          ]
+        },
+        {
+          "name": "tokenize",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "source"
+            ]
+          ]
+        },
+        {
+          "name": "xml_name_escape",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "name"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "ActiveSupport::CoreExt::ERBUtilPrivate",
+        "ActiveSupport::CoreExt::ERBUtil",
+        "ERB::Util",
+        "ERB::Escape"
+      ],
+      "superclasses": [
+        "ERB::Util"
+      ],
+      "extended": [
+        "ActiveSupport::CoreExt::ERBUtil",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Enumerable",
+      "kind": "module",
+      "library": null,
+      "includes": [
+        "ActiveSupport::ToJsonWithActiveSupportEncoder"
+      ],
+      "extends": [
+        "ActiveSupport::EnumerableCoreExt::Constants"
+      ],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "compact_blank",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "exclude?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "object"
+            ]
+          ]
+        },
+        {
+          "name": "excluding",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "elements"
+            ]
+          ]
+        },
+        {
+          "name": "in_order_of",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "key"
+            ],
+            [
+              "req",
+              "series"
+            ],
+            [
+              "key",
+              "filter"
+            ]
+          ]
+        },
+        {
+          "name": "including",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "elements"
+            ]
+          ]
+        },
+        {
+          "name": "index_by",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "index_with",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "default"
+            ]
+          ]
+        },
+        {
+          "name": "many?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "maximum",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "key"
+            ]
+          ]
+        },
+        {
+          "name": "minimum",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "key"
+            ]
+          ]
+        },
+        {
+          "name": "pick",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "keys"
+            ]
+          ]
+        },
+        {
+          "name": "pluck",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "keys"
+            ]
+          ]
+        },
+        {
+          "name": "sole",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "without",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "elements"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Enumerable",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder"
+      ],
+      "superclasses": [
+        "Enumerable"
+      ],
+      "extended": [
+        "ActiveSupport::EnumerableCoreExt::Constants",
         "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
@@ -12243,6 +13687,7 @@
     },
     {
       "name": "Exception",
+      "kind": "class",
       "library": null,
       "includes": [],
       "extends": [],
@@ -12261,6 +13706,7 @@
           ]
         }
       ],
+      "ruby": true,
       "ancestors": [
         "Exception",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -12289,19 +13735,1584 @@
       ]
     },
     {
-      "name": "KeyError",
+      "name": "FalseClass",
+      "kind": "class",
       "library": null,
       "includes": [],
       "extends": [],
-      "prepends": [
-        "DidYouMean::Correctable"
-      ],
+      "prepends": [],
       "methods": [],
-      "library_methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_param",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "FalseClass",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "FalseClass",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Fiber",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "active_support_execution_state",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "active_support_execution_state=",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Fiber",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Fiber",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "File",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "atomic_write",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "file_name"
+            ],
+            [
+              "opt",
+              "temp_dir"
+            ]
+          ]
+        },
+        {
+          "name": "probe_stat_in",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "dir"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "File",
+        "IO::platform_tty",
+        "IO",
+        "File::Constants",
+        "Enumerable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "File",
+        "IO",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Float",
+      "kind": "class",
+      "library": null,
+      "includes": [
+        "ActiveSupport::NumericWithFormat"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "to_d",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "precision"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Float",
+        "ActiveSupport::NumericWithFormat",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "Numeric",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Float",
+        "Numeric",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Hash",
+      "kind": "class",
+      "library": null,
+      "includes": [
+        "ActiveSupport::DeepMergeable"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "assert_valid_keys",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "valid_keys"
+            ]
+          ]
+        },
+        {
+          "name": "compact_blank",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "compact_blank!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_dup",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_merge?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "deep_stringify_keys",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_stringify_keys!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_symbolize_keys",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_symbolize_keys!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_transform_keys",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "deep_transform_keys!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "deep_transform_values",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "deep_transform_values!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "except!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "keys"
+            ]
+          ]
+        },
+        {
+          "name": "extract!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "keys"
+            ]
+          ]
+        },
+        {
+          "name": "extractable_options?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "nested_under_indifferent_access",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "reverse_merge",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other_hash"
+            ]
+          ]
+        },
+        {
+          "name": "reverse_merge!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other_hash"
+            ]
+          ]
+        },
+        {
+          "name": "reverse_update",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other_hash"
+            ]
+          ]
+        },
+        {
+          "name": "slice!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "keys"
+            ]
+          ]
+        },
+        {
+          "name": "stringify_keys",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "stringify_keys!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "symbolize_keys",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "symbolize_keys!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_options",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_options!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_param",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "namespace"
+            ]
+          ]
+        },
+        {
+          "name": "to_query",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "namespace"
+            ]
+          ]
+        },
+        {
+          "name": "to_xml",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "with_defaults",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other_hash"
+            ]
+          ]
+        },
+        {
+          "name": "with_defaults!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other_hash"
+            ]
+          ]
+        },
+        {
+          "name": "with_indifferent_access",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "from_trusted_xml",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "xml"
+            ]
+          ]
+        },
+        {
+          "name": "from_xml",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "xml"
+            ],
+            [
+              "opt",
+              "disallowed_types"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Hash",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "ActiveSupport::DeepMergeable",
+        "Enumerable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Hash",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "IO",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "IO::platform_tty",
+        "IO",
+        "File::Constants",
+        "Enumerable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "IO",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Integer",
+      "kind": "class",
+      "library": null,
+      "includes": [
+        "Tracking::Weight",
+        "ActiveSupport::NumericWithFormat"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "month",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "months",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "multiple_of?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "number"
+            ]
+          ]
+        },
+        {
+          "name": "ordinal",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "ordinalize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_d",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "year",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "years",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Integer",
+        "ActiveSupport::NumericWithFormat",
+        "Tracking::Weight",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "Numeric",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Integer",
+        "Numeric",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Kernel",
+      "kind": "module",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "class_eval",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "args"
+            ],
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "concern",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "topic"
+            ],
+            [
+              "block",
+              "module_definition"
+            ]
+          ]
+        },
+        {
+          "name": "enable_warnings",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "require",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "path"
+            ]
+          ]
+        },
+        {
+          "name": "silence_warnings",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "suppress",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "exception_classes"
+            ]
+          ]
+        },
+        {
+          "name": "with_warnings",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "flag"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Kernel"
+      ],
+      "superclasses": [
+        "Kernel"
+      ],
+      "extended": [
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "LoadError",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "is_missing?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "location"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
       "ancestors": [
         "DidYouMean::Correctable",
-        "KeyError",
-        "IndexError",
+        "LoadError",
+        "ScriptError",
+        "Exception",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "LoadError",
+        "ScriptError",
+        "Exception",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Module",
+      "kind": "class",
+      "library": null,
+      "includes": [
+        "Module::Concerning"
+      ],
+      "extends": [],
+      "prepends": [
+        "Zeitwerk::ConstAdded"
+      ],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "alias_attribute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "new_name"
+            ],
+            [
+              "req",
+              "old_name"
+            ]
+          ]
+        },
+        {
+          "name": "anonymous?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "attr_internal",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "attrs"
+            ]
+          ]
+        },
+        {
+          "name": "attr_internal_accessor",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "attrs"
+            ]
+          ]
+        },
+        {
+          "name": "attr_internal_reader",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "attrs"
+            ]
+          ]
+        },
+        {
+          "name": "attr_internal_writer",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "attrs"
+            ]
+          ]
+        },
+        {
+          "name": "cattr_accessor",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ],
+            [
+              "block",
+              "blk"
+            ]
+          ]
+        },
+        {
+          "name": "cattr_reader",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ],
+            [
+              "key",
+              "location"
+            ]
+          ]
+        },
+        {
+          "name": "cattr_writer",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ],
+            [
+              "key",
+              "location"
+            ]
+          ]
+        },
+        {
+          "name": "deep_dup",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "delegate",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "methods"
+            ],
+            [
+              "key",
+              "to"
+            ],
+            [
+              "key",
+              "prefix"
+            ],
+            [
+              "key",
+              "allow_nil"
+            ],
+            [
+              "key",
+              "private"
+            ]
+          ]
+        },
+        {
+          "name": "delegate_missing_to",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "target"
+            ],
+            [
+              "key",
+              "allow_nil"
+            ]
+          ]
+        },
+        {
+          "name": "deprecate",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "method_names"
+            ],
+            [
+              "keyreq",
+              "deprecator"
+            ],
+            [
+              "keyrest",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "mattr_accessor",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ],
+            [
+              "block",
+              "blk"
+            ]
+          ]
+        },
+        {
+          "name": "mattr_reader",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ],
+            [
+              "key",
+              "location"
+            ]
+          ]
+        },
+        {
+          "name": "mattr_writer",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ],
+            [
+              "key",
+              "location"
+            ]
+          ]
+        },
+        {
+          "name": "method_visibility",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "method"
+            ]
+          ]
+        },
+        {
+          "name": "module_parent",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "module_parent_name",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "module_parents",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "redefine_method",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "method"
+            ],
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "redefine_singleton_method",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "method"
+            ],
+            [
+              "block",
+              "block"
+            ]
+          ]
+        },
+        {
+          "name": "remove_possible_method",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "method"
+            ]
+          ]
+        },
+        {
+          "name": "remove_possible_singleton_method",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "method"
+            ]
+          ]
+        },
+        {
+          "name": "silence_redefinition_of_method",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "method"
+            ]
+          ]
+        },
+        {
+          "name": "thread_cattr_accessor",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ]
+          ]
+        },
+        {
+          "name": "thread_cattr_reader",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ]
+          ]
+        },
+        {
+          "name": "thread_cattr_writer",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ]
+          ]
+        },
+        {
+          "name": "thread_mattr_accessor",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ]
+          ]
+        },
+        {
+          "name": "thread_mattr_reader",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_reader"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ],
+            [
+              "key",
+              "default"
+            ]
+          ]
+        },
+        {
+          "name": "thread_mattr_writer",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "syms"
+            ],
+            [
+              "key",
+              "instance_writer"
+            ],
+            [
+              "key",
+              "instance_accessor"
+            ]
+          ]
+        },
+        {
+          "name": "attr_internal_naming_format",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "attr_internal_naming_format=",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "format"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Module",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "NameError",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "missing_name",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "missing_name?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "name"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "DidYouMean::Correctable",
+        "ErrorHighlight::CoreExt",
+        "NameError",
         "StandardError",
         "Exception",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -12313,10 +15324,1463 @@
         "BasicObject"
       ],
       "superclasses": [
-        "KeyError",
-        "IndexError",
+        "NameError",
         "StandardError",
         "Exception",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "NilClass",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_d",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_param",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_query",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "key"
+            ]
+          ]
+        },
+        {
+          "name": "try",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "*"
+            ],
+            [
+              "block",
+              "&"
+            ]
+          ]
+        },
+        {
+          "name": "try!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "*"
+            ],
+            [
+              "block",
+              "&"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "NilClass",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "NilClass",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Numeric",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "byte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "bytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "days",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "exabyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "exabytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "fortnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "fortnights",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "gigabyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "gigabytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "hours",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "html_safe?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "in_milliseconds",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "kilobyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "kilobytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "megabyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "megabytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "minutes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "petabyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "petabytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "second",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "seconds",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "terabyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "terabytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "week",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "weeks",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "zettabyte",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "zettabytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Numeric",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Numeric",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Object",
+      "kind": "class",
+      "library": null,
+      "includes": [
+        "ActiveSupport::Tryable",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder"
+      ],
+      "extends": [],
+      "prepends": [
+        "ActiveSupport::Dependencies::RequireDependency"
+      ],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "acts_like?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "duck"
+            ]
+          ]
+        },
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deep_dup",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "duplicable?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "html_safe?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "in?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "another_object"
+            ]
+          ]
+        },
+        {
+          "name": "instance_values",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "instance_variable_names",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "presence",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "presence_in",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "another_object"
+            ]
+          ]
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_param",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_query",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "key"
+            ]
+          ]
+        },
+        {
+          "name": "with",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "keyrest",
+              "attributes"
+            ]
+          ]
+        },
+        {
+          "name": "with_options",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ],
+            [
+              "block",
+              "block"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Pathname",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "existence",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Pathname",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Pathname",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Process",
+      "kind": "module",
+      "library": null,
+      "includes": [],
+      "extends": [
+        "SQLite3::ForkSafety::CoreExt",
+        "ActiveSupport::ForkTracker::CoreExt"
+      ],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [],
+      "ruby": true,
+      "ancestors": [
+        "Process"
+      ],
+      "superclasses": [
+        "Process"
+      ],
+      "extended": [
+        "ActiveSupport::ForkTracker::CoreExt",
+        "SQLite3::ForkSafety::CoreExt",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Process::Status",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Process::Status",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Process::Status",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Range",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [
+        "ActiveSupport::RangeWithFormat",
+        "ActiveSupport::CompareWithRange"
+      ],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "sole",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "sum",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "initial_value"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "ActiveSupport::CompareWithRange",
+        "ActiveSupport::RangeWithFormat",
+        "Range",
+        "Enumerable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Range",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Rational",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "to_d",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "precision"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Rational",
+        "Numeric",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Rational",
+        "Numeric",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Regexp",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "multiline?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Regexp",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Regexp",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "SecureRandom",
+      "kind": "module",
+      "library": "securerandom",
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "base36",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "n"
+            ]
+          ]
+        },
+        {
+          "name": "base58",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "n"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "SecureRandom"
+      ],
+      "superclasses": [
+        "SecureRandom"
+      ],
+      "extended": [
+        "Random::Formatter",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Singleton",
+      "kind": "module",
+      "library": "singleton",
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "duplicable?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Singleton",
+        "Singleton::SingletonInstanceMethods"
+      ],
+      "superclasses": [
+        "Singleton"
+      ],
+      "extended": [
+        "Singleton::SingletonClassProperties",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "String",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "acts_like_string?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "at",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "position"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "camelcase",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "first_letter"
+            ]
+          ]
+        },
+        {
+          "name": "camelize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "first_letter"
+            ]
+          ]
+        },
+        {
+          "name": "classify",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "constantize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "dasherize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "deconstantize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "demodulize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "downcase_first",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "exclude?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "string"
+            ]
+          ]
+        },
+        {
+          "name": "first",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "limit"
+            ]
+          ]
+        },
+        {
+          "name": "foreign_key",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "separate_class_name_and_id_with_underscore"
+            ]
+          ]
+        },
+        {
+          "name": "from",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "position"
+            ]
+          ]
+        },
+        {
+          "name": "html_safe",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "humanize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "key",
+              "capitalize"
+            ],
+            [
+              "key",
+              "keep_id_suffix"
+            ]
+          ]
+        },
+        {
+          "name": "in_time_zone",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "zone"
+            ]
+          ]
+        },
+        {
+          "name": "indent",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "amount"
+            ],
+            [
+              "opt",
+              "indent_string"
+            ],
+            [
+              "opt",
+              "indent_empty_lines"
+            ]
+          ]
+        },
+        {
+          "name": "indent!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "amount"
+            ],
+            [
+              "opt",
+              "indent_string"
+            ],
+            [
+              "opt",
+              "indent_empty_lines"
+            ]
+          ]
+        },
+        {
+          "name": "inquiry",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "is_utf8?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "last",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "limit"
+            ]
+          ]
+        },
+        {
+          "name": "mb_chars",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "parameterize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "key",
+              "separator"
+            ],
+            [
+              "key",
+              "preserve_case"
+            ],
+            [
+              "key",
+              "locale"
+            ]
+          ]
+        },
+        {
+          "name": "pluralize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "count"
+            ],
+            [
+              "opt",
+              "locale"
+            ]
+          ]
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "remove",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "patterns"
+            ]
+          ]
+        },
+        {
+          "name": "remove!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest",
+              "patterns"
+            ]
+          ]
+        },
+        {
+          "name": "safe_constantize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "singularize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "locale"
+            ]
+          ]
+        },
+        {
+          "name": "squish",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "squish!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "strip_heredoc",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "tableize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "titlecase",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "key",
+              "keep_id_suffix"
+            ]
+          ]
+        },
+        {
+          "name": "titleize",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "key",
+              "keep_id_suffix"
+            ]
+          ]
+        },
+        {
+          "name": "to",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "position"
+            ]
+          ]
+        },
+        {
+          "name": "to_blob",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_d",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_date",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_datetime",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_time",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "form"
+            ]
+          ]
+        },
+        {
+          "name": "tracking_number?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "truncate",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "truncate_to"
+            ],
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "truncate_bytes",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "truncate_to"
+            ],
+            [
+              "key",
+              "omission"
+            ]
+          ]
+        },
+        {
+          "name": "truncate_words",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "words_count"
+            ],
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "underscore",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "upcase_first",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "String",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "String",
         "Object",
         "BasicObject"
       ],
@@ -12334,10 +16798,9 @@
     },
     {
       "name": "Struct",
+      "kind": "class",
       "library": null,
-      "includes": [
-        "Enumerable"
-      ],
+      "includes": [],
       "extends": [],
       "prepends": [],
       "methods": [],
@@ -12354,6 +16817,7 @@
           ]
         }
       ],
+      "ruby": true,
       "ancestors": [
         "Struct",
         "Enumerable",
@@ -12367,6 +16831,933 @@
       ],
       "superclasses": [
         "Struct",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Symbol",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Symbol",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Symbol",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Thread",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "active_support_execution_state",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "active_support_execution_state=",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Thread",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Thread",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Thread::Backtrace::Location",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "spot",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "ex"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Thread::Backtrace::Location",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Thread::Backtrace::Location",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Time",
+      "kind": "class",
+      "library": null,
+      "includes": [
+        "DateAndTime::Zones",
+        "DateAndTime::Calculations",
+        "DateAndTime::Compatibility"
+      ],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "+",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "-",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "<=>",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "acts_like_time?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "advance",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "ago",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "at_beginning_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_beginning_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_beginning_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_end_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_midday",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_middle_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "at_noon",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "beginning_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "change",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "compare_with_coercion",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "end_of_hour",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "end_of_minute",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "eql?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "eql_with_coercion",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "formatted_offset",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "colon"
+            ],
+            [
+              "opt",
+              "alternate_utc_string"
+            ]
+          ]
+        },
+        {
+          "name": "in",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "midday",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "middle_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "minus_with_coercion",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "minus_with_duration",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "minus_without_coercion",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "next_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "days"
+            ]
+          ]
+        },
+        {
+          "name": "next_month",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "months"
+            ]
+          ]
+        },
+        {
+          "name": "next_year",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "years"
+            ]
+          ]
+        },
+        {
+          "name": "noon",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "plus_with_duration",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "prev_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "days"
+            ]
+          ]
+        },
+        {
+          "name": "prev_month",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "months"
+            ]
+          ]
+        },
+        {
+          "name": "prev_year",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "years"
+            ]
+          ]
+        },
+        {
+          "name": "sec_fraction",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "seconds_since_midnight",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "seconds_until_end_of_day",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "since",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "seconds"
+            ]
+          ]
+        },
+        {
+          "name": "to_formatted_s",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "format"
+            ]
+          ]
+        },
+        {
+          "name": "to_fs",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "format"
+            ]
+          ]
+        },
+        {
+          "name": "to_time",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "===",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "at",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "time_or_number"
+            ],
+            [
+              "rest",
+              "args"
+            ],
+            [
+              "keyrest",
+              "**"
+            ]
+          ]
+        },
+        {
+          "name": "at_with_coercion",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "time_or_number"
+            ],
+            [
+              "rest",
+              "args"
+            ],
+            [
+              "keyrest",
+              "**"
+            ]
+          ]
+        },
+        {
+          "name": "current",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "days_in_month",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "month"
+            ],
+            [
+              "opt",
+              "year"
+            ]
+          ]
+        },
+        {
+          "name": "days_in_year",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "year"
+            ]
+          ]
+        },
+        {
+          "name": "find_zone",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "time_zone"
+            ]
+          ]
+        },
+        {
+          "name": "find_zone!",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "time_zone"
+            ]
+          ]
+        },
+        {
+          "name": "next_pickup",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "rfc3339",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "str"
+            ]
+          ]
+        },
+        {
+          "name": "use_zone",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "time_zone"
+            ]
+          ]
+        },
+        {
+          "name": "zone",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "zone=",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "time_zone"
+            ]
+          ]
+        },
+        {
+          "name": "zone_default",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "zone_default=",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Time",
+        "DateAndTime::Compatibility",
+        "DateAndTime::Calculations",
+        "DateAndTime::Zones",
+        "Comparable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Time",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "TrueClass",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        },
+        {
+          "name": "blank?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "present?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_param",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "TrueClass",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "TrueClass",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "URI::Generic",
+      "kind": "class",
+      "library": "uri",
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "as_json",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "opt",
+              "options"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "URI::Generic",
+        "URI",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "URI::Generic",
         "Object",
         "BasicObject"
       ],

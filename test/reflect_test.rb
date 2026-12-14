@@ -22,6 +22,50 @@ class ReflectTest < Minitest::Test
     include Comparable
   end
 
+  # A module prepended to a class, as Reflect's own recorder is to Module,
+  # that defines a method the class defines too, and one of its own.
+  module Stamped
+    def label = "#{super}!"
+
+    def stamp = "stamped"
+  end
+
+  class Parcel
+    prepend Stamped
+
+    def label = "parcel"
+
+    def weight = 1
+  end
+
+  # A reader with no booted app behind it: no file is the app's.
+  def reader
+    reader = Sigfactory::Reflect::Namespaces.allocate
+    reader.instance_variable_set(:@root, "/nowhere")
+    reader.instance_variable_set(:@real, {})
+    reader
+  end
+
+  # Ruby lists what a prepended module defines among the class's own
+  # methods and answers with the module's definition. The class's own is
+  # the one below it, and a method of the module alone is not the class's.
+  def test_a_method_under_a_prepended_module_is_still_the_classes_own
+    assert_equal %w[label weight], reader.send(:library_methods, Parcel).map { _1[:name] }
+  end
+
+  # A class of Ruby's own has no file, a file Ruby ships, or line 0 of
+  # the command that started Ruby. A class of a gem or of this test has a
+  # file of its own, and so has every class under it, whatever defines
+  # that one.
+  def test_a_class_of_rubys_own_is_told_from_a_librarys
+    reader = self.reader
+    assert_equal [], %w[String Integer Kernel Comparable Process File::Stat Set DidYouMean::Correctable].reject { reader.send(:ruby?, _1) }
+    assert_equal [], %w[ReflectTest::Product ReflectTest Minitest::Test Sigfactory::Reflect].select { reader.send(:ruby?, _1) }
+    assert reader.send(:shipped?, "<internal:kernel>")
+    assert reader.send(:shipped?, File.join(RbConfig::CONFIG.fetch("rubylibdir"), "set.rb"))
+    refute reader.send(:shipped?, __FILE__)
+  end
+
   def test_a_module_with_a_name_method_of_its_own_is_read_by_the_name_ruby_gave_it
     assert Sigfactory::Reflect.public_constant?(Lookup)
     reader = Sigfactory::Reflect::Namespaces.allocate

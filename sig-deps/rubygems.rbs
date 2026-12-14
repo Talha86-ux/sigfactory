@@ -3,6 +3,7 @@
 # to name the gem a class comes from.
 class Gem::Specification
   def self.each: () -> Enumerator[Gem::Specification, void]
+  def self.default_stubs: (?String pattern) -> Array[Gem::BasicSpecification]
   def name: () -> String
   def full_gem_path: () -> String
 end

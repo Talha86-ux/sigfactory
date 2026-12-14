@@ -193,3 +193,9 @@ module ActiveRecord
     end
   end
 end
+
+# The collection declares the database driver too, and the shop's generated
+# signatures stand a module of the driver's under it: the one the driver
+# mixes into Process.
+module SQLite3
+end

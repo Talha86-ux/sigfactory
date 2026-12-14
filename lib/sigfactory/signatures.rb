@@ -108,6 +108,9 @@ module Sigfactory
     # The query methods of a model's class, as the Rails signatures declare
     # them for any model.
     CLASS_METHODS = "ActiveRecord::Base::ClassMethods" #: String
+    # What every object is: a module mixed into one of these is an
+    # ancestor of Object.
+    OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -763,9 +766,10 @@ module Sigfactory
       end
 
       # The library class again, with the modules a gem mixes into it, so
-      # each class of the app's that stands on it answers their methods. A
-      # module that takes type arguments cannot be mixed in without them,
-      # and one no signature knows has no skeleton to mix in.
+      # each class of the app's that stands on it answers their methods,
+      # or the class or module of Ruby's own again, with what libraries
+      # add to it. A module that takes type arguments cannot be mixed in
+      # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
       #: (Facts::Patch) -> String?
       def patched(patch)
@@ -777,6 +781,18 @@ module Sigfactory
         mixable = lambda do |how|
           lambda do |name|
             next false unless known?(name) && @declared.type_params(name).empty?
+            # Object's own mixins stand under BasicObject, as Kernel does.
+            # A module that a signature declares with no self type stands
+            # under Object, so mixing it in would make each the other's
+            # ancestor.
+            next false if OBJECT_ANCESTORS.include?(patch.name) && @declared.declared?(name)
+            # Every object answers such a module through Object already,
+            # and a module with a self type of its own, as Enumerable has,
+            # cannot stand under BasicObject.
+            next false if !OBJECT_ANCESTORS.include?(patch.name) && @facts.namespace(name)&.self_type == "BasicObject"
+            # A module that names its self, as Enumerable names what
+            # answers each, takes no module that stands under Object.
+            next false if patch.kind == "module" && !OBJECT_ANCESTORS.include?(patch.name) && @declared.self_type?(patch.name)
 
             !@declared.declared?(name) || !(@declared.self_type?(name) || @declared.mixes?(patch.superclasses, how, name))
           end
@@ -785,7 +801,7 @@ module Sigfactory
                 patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
-        lines.empty? ? nil : "class ::#{patch.name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
+        lines.empty? ? nil : "#{patch.kind} ::#{patch.name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The methods the app's own files define on a library class, untyped,
@@ -819,8 +835,8 @@ module Sigfactory
       #: (Facts::Patch) -> Array[String]
       def library_methods(patch)
         # A model's own signature writes what Rails defines on it, such as
-        # its scopes. A standard library's class is the Steepfile's to name.
-        return [] if @facts.model(patch.name) || STANDARD_LIBRARIES.include?(patch.library.to_s)
+        # its scopes.
+        return [] if @facts.model(patch.name)
 
         written = patch.library_methods.filter_map do |method|
           next if method.name.include?("`")
@@ -835,7 +851,13 @@ module Sigfactory
 
           "def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
         end
-        unless written.empty?
+        if written.empty?
+          # Nothing to say.
+        elsif patch.ruby
+          # Ruby's own signature is not the place for what a library adds.
+          leave(patch.name, "added methods", "libraries add methods to Ruby's #{patch.kind}, and no signature declares #{written.size} of them, so sigfactory writes them untyped, as the booted app reports them",
+                "declare a method in one of the app's signature files to give it a type")
+        else
           leave(patch.name, "library methods", "the library defines #{written.size} methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them",
                 "add the missing methods to the library's signature")
         end

@@ -84,7 +84,7 @@ class InitTest < Minitest::Test
         rbs_collection.yaml is already there
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (6 models)
-        wrote 66 files in sig/sigfactory
+        wrote 78 files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -134,7 +134,7 @@ class InitTest < Minitest::Test
         rbs_collection.yaml is already there
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (6 models)
-        wrote 66 files in sig/sigfactory
+        wrote 78 files in sig/sigfactory
         skipped .sigfactory/baseline.json: the Steepfile reads no signature in sig/sigfactory; once that is fixed, run sigfactory baseline
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -197,7 +197,7 @@ class InitTest < Minitest::Test
         installed the RBS collection
         config/sigfactory.rb is already there
         wrote .sigfactory/facts.json (6 models)
-        wrote 41 files in sig/sigfactory
+        wrote 53 files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.

@@ -147,6 +147,28 @@ class CheckTest < Minitest::Test
     assert_equal ["app/probe.rb:4:10: [error] Type `singleton(::Shift)` does not have method `sett`"], found
   end
 
+  # What a library adds to a class of Ruby's own, as Active Support adds
+  # `blank?` to every object, is answered untyped: a method on String, a
+  # module mixed into Integer, and a method on Time itself. Ruby's class
+  # stays closed to every other name.
+  def test_a_class_of_rubys_answers_what_a_library_adds_to_it
+    found = Probe.check(<<~PROBE, rbs: "class Probe\n  def run: () -> untyped\nend\n").map(&:to_s)
+      class Probe
+        def run
+          "PCL-1".tracking_number?
+          "PCL-1".tracking_numbr?
+          3.kilograms
+          3.kilogram
+          Time.next_pickup
+          Time.next_pikup
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:4:12: [error] Type `::String` does not have method `tracking_numbr?`",
+                  "app/probe.rb:6:6: [error] Type `::Integer` does not have method `kilogram`",
+                  "app/probe.rb:8:9: [error] Type `singleton(::Time)` does not have method `next_pikup`"], found
+  end
+
   # A class method that a macro of a library defines on a model, such as
   # the reader and writer of thread_mattr_accessor, is answered untyped.
   def test_a_model_answers_the_class_methods_a_macro_defines

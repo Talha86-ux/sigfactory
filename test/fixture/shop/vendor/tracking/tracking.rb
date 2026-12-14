@@ -51,3 +51,23 @@ module ActionMailer
 end
 
 ActiveSupport.on_load(:action_mailer) { include ActionMailer::TrackedDelivery }
+
+# What the library adds to Ruby's own classes, as Active Support adds
+# `blank?` to every object: a method on String, a module mixed into
+# Integer, and a method on Time itself. Ruby's signatures close those
+# classes, and none of them knows what a library added.
+class String
+  def tracking_number? = match?(/\A[A-Z]{3}-\d+\z/)
+end
+
+module Tracking
+  module Weight
+    def kilograms = self * 1000
+  end
+end
+
+Integer.include(Tracking::Weight)
+
+class Time
+  def self.next_pickup = now + 3600
+end

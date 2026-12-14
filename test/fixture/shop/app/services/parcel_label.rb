@@ -14,4 +14,12 @@ class ParcelLabel
 
   # The library extends every model, so a model answers its lookup.
   def self.order_of(number) = Order.tracked(number)
+
+  # The library adds to Ruby's own classes too: a String, an Integer, and
+  # Time answer what it added.
+  def self.number?(text) = String(text).tracking_number?
+
+  def self.limit = 20.kilograms
+
+  def self.pickup = Time.next_pickup
 end

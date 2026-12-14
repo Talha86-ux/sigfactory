@@ -378,6 +378,8 @@ module Sigfactory
 
       @url_helpers: Hash[String, untyped]
 
+      @shipped_dirs: Array[String]?
+
       @classes: Array[untyped]
 
       @real: Hash[String, String?]
@@ -418,11 +420,46 @@ module Sigfactory
       # signature declares, such as a pagination gem's controller methods
       # in ActionController::Base, and the library classes the app mixes a
       # module of its own into: Ruby shows them among the class's own
-      # mixins, and the library's signatures cannot know them.
+      # mixins, and the library's signatures cannot know them. The classes
+      # and modules of Ruby's own come with them, whatever the app stands
+      # on: any code of the app can call what a gem added to Integer.
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       # : (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
       def patches: (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
+
+      # The loaded classes and modules of Ruby's own that a signature
+      # declares, by name. A gem adds methods to them, as Active Support
+      # does to Integer and to Module, and the app can too. Ruby's own
+      # signatures cannot know those, and they close each class: a call to
+      # an added method would be a missing method.
+      # @rbs declared: Set[String]
+      # @rbs own: Set[String]
+      # : (Set[String], Set[String]) -> Array[String]
+      def rubys: (Set[String], Set[String]) -> Array[String]
+
+      # Whether the class or module named is Ruby's own: no file but one
+      # Ruby ships sets its constant or the constant of a namespace around
+      # it. A class written in C has no file, or line 0 of whatever was
+      # loading then: the ruby command or the main script for Ruby's own,
+      # and the gem's compiled file for a gem's. One a gem writes in C
+      # under its own module, such as a parser's node, is the gem's, since
+      # a file of the gem sets that module.
+      # @rbs name: String
+      # : (String) -> bool
+      def ruby?: (String) -> bool
+
+      # Whether Ruby ships the file: its prelude, its library, or a gem
+      # that comes with Ruby by default, such as Bundler or did_you_mean,
+      # whichever version of it the bundle picked. What such a file adds
+      # to a class of Ruby's is Ruby's inside, not something a library
+      # added.
+      # @rbs file: String
+      # : (String) -> bool
+      def shipped?: (String) -> bool
+
+      # : () -> Array[String]
+      def shipped_dirs: () -> Array[String]
 
       # The methods the app's own files define on a library class, as an
       # initializer does in `ActiveSupport.on_load(:active_storage_blob) do`
@@ -573,6 +610,11 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> String?
       def library: (untyped) -> String?
+
+      # The loaded gem the file belongs to.
+      # @rbs file: String
+      # : (String) -> String?
+      def gem_of: (String) -> String?
 
       # The methods Rails generates for a class that is not a model, which
       # writes its models' own: instance methods by the rule of

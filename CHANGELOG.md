@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A call to a method that a gem adds to a class or module of Ruby's own is no longer a missing method where no signature the app reads declares it, such as `2.days`, `name.blank?`, `Time.current`, or `delegate_missing_to` in an app with no RBS collection. sigfactory asks the booted app what files outside Ruby define on each of Ruby's classes and modules and which modules they mix in, and writes what no signature declares untyped. `sigfactory untyped` lists each such class as `added methods`. The facts format is now 18.
+
 - An app with no RBS collection gets signatures that every checker can read. A model's signature named two generic modules, a type alias, and classes of Rails that only the collection declares, so the checker stopped at the signature. Where no signature the app reads declares them, sigfactory now leaves the modules out, writes the alias as the classes it stands for, and asks the booted app for the classes, as for any class outside the app. A model whose file names such a class as its superclass is declared under it. A misspelled column, a misspelled association, a value of the wrong type, and the id of another table are still refused. What the modules typed for any model, such as `all`, `limit`, and `first`, is then untyped. An app with its collection installed gets the same signatures as before.
 
 - `sigfactory init`, `facts`, and `rbs` no longer stop on an app whose libraries keep an object in a constant that answers neither `is_a?` nor `name`, such as one that descends from `BasicObject`. sigfactory reads the classes of more libraries where the signatures the app reads declare few of them, as with no RBS collection, and it stopped there.

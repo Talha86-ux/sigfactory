@@ -97,6 +97,29 @@ class FactsTest < Minitest::Test
     assert_equal %w[Tracking::Carrier Tracking::Page], (Shop.facts.outside || []).map { _1.namespace.name }.grep(/\ATracking::(Carrier|Page)\z/).sort
   end
 
+  # The library adds to Ruby's own classes too, and so does Active
+  # Support. Reflect reports what a file outside Ruby defines on each, and
+  # nothing Ruby itself defines there.
+  def test_a_class_of_rubys_is_reported_with_what_libraries_add_to_it
+    patches = Shop.facts.patches.to_h { [_1.name, _1] }
+    string = patches.fetch("String")
+    assert_equal ["class", nil, true], [string.kind, string.library, string.ruby]
+    assert_includes string.library_methods.map(&:name), "tracking_number?"
+    assert_includes string.library_methods.map(&:name), "squish"
+    assert_empty string.library_methods.map(&:name) & %w[upcase unicode_normalize pretty_print]
+    assert_includes patches.fetch("Integer").includes, "Tracking::Weight"
+    assert_equal [["next_pickup", true]], patches.fetch("Time").library_methods.map { [_1.name, _1.singleton] }.select { _1.first == "next_pickup" }
+    # A module of Ruby's is reported as a module, and what Ruby mixes
+    # into its own classes is not a patch.
+    assert_equal ["module", true], [patches.fetch("Kernel").kind, patches.fetch("Kernel").ruby]
+    assert_empty patches.fetch("Object").includes & %w[Kernel PP::ObjectMixin]
+    refute patches.key?("KeyError")
+    assert_equal ["class", "activerecord", false], patches.fetch("ActiveRecord::Base").then { [_1.kind, _1.library, _1.ruby] }
+    # The module the library mixed into Integer is asked about, as any
+    # module a patch mixes in is.
+    assert_includes (Shop.facts.outside || []).map { _1.namespace.name }, "Tracking::Weight"
+  end
+
   def test_a_method_keeps_its_visibility_and_parameters_as_ruby_gives_them
     quote = Shop.facts.namespace("ShippingQuote") or flunk
     assert_equal ["RATES"], quote.constants
@@ -190,7 +213,7 @@ class FactsTest < Minitest::Test
   end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 17", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 18", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[35].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][35]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

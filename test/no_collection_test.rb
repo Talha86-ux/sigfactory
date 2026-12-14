@@ -38,6 +38,7 @@ class NoCollectionTest < Minitest::Test
         Order.find_by(placed_at: "yesterday")
         order.staus
         Order.where(note: "x").order(:placed_at).pluck(:total)
+        [2.days.ago, Time.current, "PCL-1".blank?, 3.kilograms, Time.next_pickup]
       end
     end
   RUBY
@@ -46,7 +47,9 @@ class NoCollectionTest < Minitest::Test
   ASSOCIATIONS = "(associations: customer, coupon, line_items)"
 
   # Each planted mistake comes back in the model's words, as it does with
-  # the collection, and the right call on the last line passes.
+  # the collection, and the right calls on the last two lines pass: a
+  # query, and what Active Support and the shop's library add to Integer,
+  # String, and Time, which the booted app reports.
   MISTAKES = <<~TEXT
     app/probe.rb:3:16: [error] Order has no column nte. Did you mean note? #{COLUMNS}
     app/probe.rb:4:29: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -70,14 +73,10 @@ class NoCollectionTest < Minitest::Test
     app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
   TEXT
 
-  # Wrong errors that are left, each on right code: a method Active Support
-  # adds to every class, which no signature declares, and a module the app
+  # Wrong errors that are left, each on right code: a module the app
   # prepends to the singleton of a class of Rails. This list may only get
   # shorter.
   WRONG = <<~TEXT
-    app/models/comment.rb:7:2: [error] Type `singleton(::Comment)` does not have method `delegate_missing_to`
-    app/models/coupon.rb:9:2: [error] Type `singleton(::Coupon)` does not have method `thread_mattr_accessor`
-    app/models/line_item.rb:10:2: [error] Type `singleton(::LineItem)` does not have method `delegate_missing_to`
     app/services/overrides/blank_errors_override.rb:7:4: [error] Type `(::Object & ::BlankErrors)` does not have method `new`
     app/services/overrides/support_note_override.rb:7:27: [error] Type `(::Object & ::SupportNote)` does not have method `message`
   TEXT

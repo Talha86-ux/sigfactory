@@ -69,6 +69,10 @@ module Sigfactory
     # them for any model.
     CLASS_METHODS: String
 
+    # What every object is: a module mixed into one of these is an
+    # ancestor of Object.
+    OBJECT_ANCESTORS: Array[String]
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 
@@ -442,9 +446,10 @@ module Sigfactory
       def config_options: () -> String?
 
       # The library class again, with the modules a gem mixes into it, so
-      # each class of the app's that stands on it answers their methods. A
-      # module that takes type arguments cannot be mixed in without them,
-      # and one no signature knows has no skeleton to mix in.
+      # each class of the app's that stands on it answers their methods,
+      # or the class or module of Ruby's own again, with what libraries
+      # add to it. A module that takes type arguments cannot be mixed in
+      # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
       # : (Facts::Patch) -> String?
       def patched: (Facts::Patch) -> String?

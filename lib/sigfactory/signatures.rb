@@ -124,6 +124,8 @@ module Sigfactory
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
+    # The class every model descends from.
+    RECORD = "ActiveRecord::Base" #: String
     PROXY = "ActiveRecord::Associations::CollectionProxy" #: String
     # What an enum's mapping is.
     MAPPING = "ActiveSupport::HashWithIndifferentAccess" #: String
@@ -568,6 +570,7 @@ module Sigfactory
       # @rbs @facts: Facts
       # @rbs @models: Hash[String, Model]
       # @rbs @shared: Hash[String, Array[String]]
+      # @rbs @model_class_methods: Array[[String, String]]?
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -750,6 +753,65 @@ module Sigfactory
       def library_method?(name, singleton, method)
         found = @library.fetch(name, nil)
         !found.nil? && !found.app_method?(singleton, method)
+      end
+
+      # The public class methods of ActiveRecord::Base that a relation
+      # answers by calling the model's, each with its parameters as RBS
+      # writes them: Active Record hands a relation any method the model
+      # answers and the relation does not define, and every model answers
+      # these. With the signatures of Rails, the relation they declare says
+      # which. Where no signature declares either class, as with no RBS
+      # collection, the booted app described both, and these are the
+      # methods the base class defines on itself and the ones of each
+      # module it extends, less every name a relation answers already,
+      # itself or as any object does. The two reports do not say which of
+      # two modules Ruby asks first, so a method that they give different
+      # parameters takes any arguments.
+      #: () -> Array[[String, String]]
+      def model_class_methods
+        @model_class_methods ||= begin
+          found = {} #: Hash[String, Array[String]]
+          if outside?(RELATION) && outside?(RECORD)
+            base = namespace_of(RECORD)
+            methods = base.defined_methods.select(&:singleton) + lineage(base.extends).flat_map { |name| namespace_of(name).defined_methods.reject(&:singleton) }
+            answered = lineage([RELATION, *OBJECT_ANCESTORS])
+            methods.each do |method|
+              next if method.visibility != "public" || answered.any? { instance_method?(_1, method.name) }
+
+              (found[method.name] ||= []) << Signatures.parameters(method.parameters)
+            end
+          end
+          found.sort.map { |name, shapes| [name, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)"] }
+        end
+      end
+
+      # The classes and modules named and every one Ruby looks in after
+      # them, as far as the booted app described them: the modules each
+      # mixes in, also the ones a library mixes into a class that a
+      # signature declares, and its superclasses.
+      # @rbs names: Array[String]
+      # @rbs seen: Set[String]
+      #: (Array[String], ?Set[String]) -> Array[String]
+      def lineage(names, seen = Set.new)
+        names.flat_map do |name|
+          next [] unless seen.add?(name)
+
+          found = @facts.namespace(name)
+          patch = @facts.patches.find { _1.name == name }
+          mixins = (found&.prepends || []) + (found&.includes || []) + (patch&.prepends || []) + (patch&.includes || [])
+          [name, *lineage(mixins + [found&.superclass].compact, seen)]
+        end
+      end
+
+      # Whether the class or module itself gives its instances the method:
+      # the booted app reports it there, or a signature declares it.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def instance_method?(owner, name)
+        patch = @facts.patches.find { _1.name == owner }
+        reported = (@facts.namespace(owner)&.defined_methods || []) + (patch&.defined_methods || []) + (patch&.library_methods || [])
+        reported.any? { !_1.singleton && _1.name == name } || @declared.answers?(owner, :instance, name)
       end
 
       # Whether the module named is one outside the app's code that no
@@ -1160,7 +1222,7 @@ module Sigfactory
       end
 
       #: () -> Array[String]
-      def members = [*constants, *included_hook, *class_of_includers, *test_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions]
+      def members = [*constants, *included_hook, *class_of_includers, *test_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions, *model_class_methods]
 
       # Whether a signature outside sigfactory declares the member of the
       # class or module named.
@@ -1343,6 +1405,25 @@ module Sigfactory
           end
           "def self.#{name}: #{shapes.join("\n#{" " * (name.size + 9)}| ")}"
         end
+      end
+
+      # What a relation answers by calling the model's class method, for
+      # the relation class that no signature declares: every model's
+      # relation and association proxy descend from it.
+      #: () -> Array[String]
+      def model_class_methods
+        return [] unless @name == RELATION
+
+        written = @writer.model_class_methods.filter_map do |name, parameters|
+          next if written?(false, name)
+
+          spelled = spell(name) or next
+          "def #{spelled}: #{parameters} #{LIBRARY_BLOCK} -> untyped"
+        end
+        unless written.empty?
+          leave("class methods of a model", "a relation answers a class method of its model by calling it, and no signature declares the #{written.size} that every model has from Active Record, so sigfactory writes them untyped, as the booted app reports them")
+        end
+        written
       end
 
       # Rails defines a test's block as a method of the test and runs setup's

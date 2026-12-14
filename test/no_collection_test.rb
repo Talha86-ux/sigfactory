@@ -57,6 +57,11 @@ class NoCollectionTest < Minitest::Test
         [Tracking::Page.url_for({}), Tracking::Page.url_for([])]
         Tracking::Page.url_for(1, 2)
       end
+
+      def relations(customer)
+        [Order.where(note: "x").model_name, customer.orders.human_attribute_name(:note), Order.all.authenticate_by(note: "x")]
+        Order.where(note: "x").model_nme
+      end
     end
   RUBY
 
@@ -76,7 +81,9 @@ class NoCollectionTest < Minitest::Test
   # blocks hands a symbol with `&` to methods that Active Support and
   # Active Record wrote, and an empty hash and an empty array to a method of
   # the shop's library: no warning comes for either, and one argument too
-  # many is still refused.
+  # many is still refused. relations calls class methods that every model
+  # has from Active Record on a relation and on an association, which
+  # hand them to the model.
   MISTAKES = <<~TEXT
     app/probe.rb:3:16: [error] Order has no column nte. Did you mean note? #{COLUMNS}
     app/probe.rb:4:29: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -95,6 +102,7 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:28:25: [error] Tracking::Scan has no column plce. Did you mean place? (columns: id, shipment_id, place, scanned_at)
     app/probe.rb:29:28: [error] Tracking::Scan has no association shipmnt. Did you mean shipment? (associations: shipment)
     app/probe.rb:35:30: [error] Unexpected positional argument
+    app/probe.rb:40:27: [error] Type `::Order::ActiveRecord_Relation` does not have method `model_nme`
   TEXT
 
   # What the shop's own code gets with the collection too: a method defined
@@ -140,7 +148,7 @@ class NoCollectionTest < Minitest::Test
       Shop.copy(dir, database: true)
       COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
-      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\n  def library: (String number) -> untyped\n  def blocks: () -> untyped\nend\n")
+      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\n  def library: (String number) -> untyped\n  def blocks: () -> untyped\n  def relations: (Customer customer) -> untyped\nend\n")
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")

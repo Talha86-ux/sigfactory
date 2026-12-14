@@ -88,6 +88,9 @@ module Sigfactory
 
     RELATION: String
 
+    # The class every model descends from.
+    RECORD: String
+
     PROXY: String
 
     # What an enum's mapping is.
@@ -328,6 +331,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @model_class_methods: Array[[ String, String ]]?
+
       @shared: Hash[String, Array[String]]
 
       @models: Hash[String, Model]
@@ -454,6 +459,37 @@ module Sigfactory
       # @rbs method: String
       # : (String, bool, String) -> bool
       def library_method?: (String, bool, String) -> bool
+
+      # The public class methods of ActiveRecord::Base that a relation
+      # answers by calling the model's, each with its parameters as RBS
+      # writes them: Active Record hands a relation any method the model
+      # answers and the relation does not define, and every model answers
+      # these. With the signatures of Rails, the relation they declare says
+      # which. Where no signature declares either class, as with no RBS
+      # collection, the booted app described both, and these are the
+      # methods the base class defines on itself and the ones of each
+      # module it extends, less every name a relation answers already,
+      # itself or as any object does. The two reports do not say which of
+      # two modules Ruby asks first, so a method that they give different
+      # parameters takes any arguments.
+      # : () -> Array[[String, String]]
+      def model_class_methods: () -> Array[[ String, String ]]
+
+      # The classes and modules named and every one Ruby looks in after
+      # them, as far as the booted app described them: the modules each
+      # mixes in, also the ones a library mixes into a class that a
+      # signature declares, and its superclasses.
+      # @rbs names: Array[String]
+      # @rbs seen: Set[String]
+      # : (Array[String], ?Set[String]) -> Array[String]
+      def lineage: (Array[String], ?Set[String]) -> Array[String]
+
+      # Whether the class or module itself gives its instances the method:
+      # the booted app reports it there, or a signature declares it.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def instance_method?: (String, String) -> bool
 
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.
@@ -758,6 +794,12 @@ module Sigfactory
       # macro on it, and the lambdas are the controller's all the same.
       # : () -> Array[String]
       def controller_macros: () -> Array[String]
+
+      # What a relation answers by calling the model's class method, for
+      # the relation class that no signature declares: every model's
+      # relation and association proxy descend from it.
+      # : () -> Array[String]
+      def model_class_methods: () -> Array[String]
 
       # Rails defines a test's block as a method of the test and runs setup's
       # and teardown's on the test too. The signatures of Rails give these

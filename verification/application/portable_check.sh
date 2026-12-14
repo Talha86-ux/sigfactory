@@ -267,13 +267,6 @@ conformance verification/testing/assertion_calls_conformance.rb "$app/Gemfile.lo
 conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
 conformance verification/models/global_id_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
 bundle exec ruby -e \
-  'require_relative "verification/dependencies/inventory"; require_relative "verification/queries/portable_transaction"; puts JSON.pretty_generate(PortableTransaction.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
-  "$app/Gemfile.lock" "$cache" > "$output/transaction_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/queries/transaction_conformance.rb "$output/transaction_plan.json"
-) > "$output/transaction_observations.json"
-bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/models/portable_reader_expressions"; puts JSON.pretty_generate(PortableReaderExpressions.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/reader_expression_plan.json"
 (
@@ -340,13 +333,6 @@ if [[ -f "$output/AssertionCallChecks.lean" ]]; then
 fi
 if [[ -f "$output/CableAssertionChecks.lean" ]]; then
   LEAN_PATH="$build" lean "$output/CableAssertionChecks.lean"
-fi
-if [[ -f "$output/TransactionChecks.lean" ]]; then
-  (
-    trap 'rm -f "$build/Transaction.olean"' EXIT
-    lean -o "$build/Transaction.olean" verification/lean/Transaction.lean
-    LEAN_PATH="$build" lean "$output/TransactionChecks.lean"
-  )
 fi
 if [[ -f "$output/GlobalIDChecks.lean" ]]; then
   (

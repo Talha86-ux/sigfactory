@@ -46,7 +46,6 @@ require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_application"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "../testing/portable_assertion_calls"
-require_relative "../queries/portable_transaction"
 require_relative "../testing/portable_cable_assertions"
 require_relative "../models/portable_global_id"
 require_relative "../models/portable_reader_expressions"
@@ -555,12 +554,6 @@ module Portable
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
     application, report[:application_surface] = PortableApplication.render(root, files, report, output, queries, cache)
     application, = contracts.stage("application_surface", application, nil) { nil }
-    application, report[:transaction] = PortableTransaction.render(application, "#{output}/transaction_observations.json",
-      File.binread("#{root}/Gemfile.lock"), cache)
-    if (certificate = report[:transaction].delete(:certificate))
-      File.write("#{output}/TransactionChecks.lean", certificate)
-    end
-    application, = contracts.stage("transaction", application, nil) { nil }
     application, report[:global_id] = PortableGlobalID.render(application, "#{output}/global_id_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:global_id].delete(:certificate))

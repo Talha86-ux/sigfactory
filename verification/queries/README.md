@@ -228,26 +228,6 @@ The original fixture stays unchanged. Across all 36 files, the experiment
 reduces untyped calls from 62 to 35 and warnings from 118 to 88. Errors
 rise from 39 to 40 with the reproduced failure as the only new diagnostic.
 
-## Active Record transactions
-
-The portable checker verifies class and instance transaction forwarding,
-adapter dispatch, and the public transaction handle from the locked
-Active Record sources. The fixture bundle conformances commit, rollback,
-and exceptions using an in-memory SQLite database. A normal block result
-such as `false` can commit a write. `ActiveRecord::Rollback` returns
-`nil` in both joined and savepoint transactions, while a joined rollback
-can leave the write in the enclosing transaction for it to commit.
-
-The signatures preserve the block result type and admit `nil`.
-The public `closed?` can return `nil` while open, `true` for the null
-transaction, or a state symbol. Those values are read from the locked
-bodies: `closed?` reads the internal transaction's state, and the states
-are the values `TransactionState` writes to `@state`. A body of another
-shape leaves the contract unresolved. The conformance checks the open, committed,
-rolled back, and nonjoinable handles. Lean and Steep reject the claim
-that `closed?` is always boolean. Isolation options and other database
-adapters are outside the conformance.
-
 ## Model queries and association methods
 
 The model query stage derives a record of accepted field names from the

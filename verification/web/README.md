@@ -79,45 +79,11 @@ option cases.
 
 ## Request cookies and cookie jars
 
-The cookie stage checks the locked Action Pack and Rack sources, then
-checks cookie access with the verifier's fixture. It keeps the parsed
-request header separate from the mutable cookie jar. Rack's header
-parser can produce nil for an entry without an equals sign. The parsed
-header therefore has string keys and nullable string values under the
-standard Rack cookie cache assumption.
-
-A mutable jar can store an integer and return it directly within the
-same request. A later request sees the corresponding string from the
-header. Signed and encrypted jars can return decoded non-string
-values, and invalid values can return nil. The generated types identify
-each jar in the chain. Reads from those jars use `top` until a
-serializer and the relevant writes are established. In Steep, a
-caller must refine those values before using them as strings.
-
-[Cookie.lean](../lean/Cookie.lean) models parsed header values and values after
-a write. The certificate checks the generated declarations and the
-observed types. The conformance exercises a signed false, a signed integer,
-an encrypted array and invalid cookies using the fixture configuration.
+This contract has a folder of its own: [contracts/gems/actionpack/cookies](../contracts/gems/actionpack/cookies/README.md).
 
 ## String issuers for signed cookies
 
-The writer audit recognizes a literal signed-cookie key that a controller
-reads and fills on a blank value with `SecureRandom.hex`. It records the
-reader and writer locations and counts the direct writes in the
-application sources. Dynamic cookie keys, a jar that leaves this
-recognized access pattern and an additional writer prevent a
-single-writer result.
-
-The formatter signature comes from the locked `securerandom` gem and the
-running Ruby's `Random::Formatter` source. The conformance checks the active
-method and observes representative hexadecimal lengths.
-[CookieWriter.lean](../lean/CookieWriter.lean) proves that the hexadecimal model
-produces two digits per byte and that the modeled issuer returns a
-string when the cached value is absent or a string. The same conformance
-preserves a previously signed integer that the blank-value guard
-accepts. The per-key string result stays conditional on the report's
-history and dispatch assumptions, while the ordinary RBS captures the
-formatter's string result.
+This contract has a folder of its own: [contracts/gems/securerandom/cookie_writers](../contracts/gems/securerandom/cookie_writers/README.md).
 
 ## Redirect returns and assertions
 

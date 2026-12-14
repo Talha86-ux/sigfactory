@@ -1,4 +1,4 @@
 feature: Active Support blank? and present?
 calls: ["blank?", "present?"]
-lean: [Blank]
+lean: [CoreExt]
 checked_on: [codetriage]

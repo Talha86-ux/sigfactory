@@ -215,7 +215,9 @@ module Contracts
       @declarations = RBS::Parser.parse_signature(text).last
     end
 
-    def members(owner) = @declarations.select { _1.respond_to?(:members) && _1.name.to_s == "::#{owner.delete_prefix('::')}" }.flat_map(&:members)
+    # The members of one class or module, by its full name, also where it is
+    # declared inside a module (`module ::A` with `class B` in it is `A::B`).
+    def members(owner) = named("::#{owner.delete_prefix('::')}", @declarations, "").flat_map(&:members)
 
     # Every declaration of a method of one class or module, by kind.
     def methods(owner, name) = members(owner).select { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == name }
@@ -231,6 +233,14 @@ module Contracts
     def declaring(name, kind)
       @declarations.select { |entry| entry.respond_to?(:members) && entry.members.any? { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == name && _1.kind == kind } }
         .map { _1.name.to_s.delete_prefix("::") }.uniq
+    end
+
+    private def named(name, declarations, outer)
+      declarations.select { _1.respond_to?(:members) && _1.respond_to?(:name) }.flat_map do |entry|
+        full = entry.name.absolute? ? entry.name.to_s : "#{outer}::#{entry.name}"
+        inner = named(name, entry.members, full)
+        full == name ? [entry, *inner] : inner
+      end
     end
 
     def alias?(name) = @declarations.any? { |entry| entry.is_a?(RBS::AST::Declarations::Module) && entry.members.grep(RBS::AST::Declarations::TypeAlias).any? { "#{entry.name}::#{_1.name}" == name } }

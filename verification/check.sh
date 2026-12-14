@@ -71,10 +71,6 @@ lean lean/Routes.lean
 lean lean/Integration.lean
 lean lean/Capybara.lean
 lean lean/Devise.lean
-lean lean/Cookie.lean
-bundle exec ruby web/cookie_certificates_test.rb
-lean lean/CookieWriter.lean
-bundle exec ruby web/cookie_writer_certificates_test.rb
 lean lean/Redirect.lean
 bundle exec ruby web/redirect_certificates_test.rb
 lean lean/ControllerResponse.lean

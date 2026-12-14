@@ -34,8 +34,6 @@ module Contracts
     formatted
     routes
     integration
-    cookies
-    cookie_writers
     redirects
     application_surface
     global_id

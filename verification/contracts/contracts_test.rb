@@ -200,4 +200,20 @@ class ContractsTest < Minitest::Test
     assert_equal contracts.size, Contracts.ordered(contracts).values.sum(&:size)
     contracts.each { assert_respond_to _1.implementation, :render }
   end
+
+  def test_written_finds_a_class_inside_a_module_by_its_full_name
+    written = Contracts::Written.new(<<~RBS)
+      module ::ParcelPost
+        class Stamp
+          def code: () -> ::String
+        end
+      end
+      class ::ParcelPost::Stamp
+        def ink: () -> ::Symbol
+      end
+    RBS
+    assert_equal %i[code ink], written.members("ParcelPost::Stamp").map(&:name)
+    assert_equal 1, written.methods("::ParcelPost::Stamp", :code).size
+    assert_empty written.members("Stamp")
+  end
 end

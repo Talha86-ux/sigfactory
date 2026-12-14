@@ -63,7 +63,7 @@ module Contracts
       require File.expand_path("config/environment") if application
       differing = bound["unresolved"] || displaced(bound.fetch("sources", {}))
       return puts JSON.pretty_generate(unresolved: differing) if differing
-      check = new(name, files["--cases"], database, !plan.nil?)
+      check = new(name, files["--cases"], database, !plan.nil?, bound.fetch("sources", {}))
       block.call(check)
       puts JSON.pretty_generate(bound.merge(seen: check.seen, checks: check.count))
     end
@@ -82,13 +82,22 @@ module Contracts
 
     attr_reader :count, :seen
 
-    def initialize(name, cases, database, bound)
+    def initialize(name, cases, database, bound, sources = {})
       @name = name
+      @sources = sources
       @cases = cases
       @database = database
       @bound = bound
       @count = 0
       @seen = {}
+    end
+
+    # The evidence of each file the contract stands on, by path, as the plan
+    # holds it: what the block of `stands_on` gave beside the digest, such as
+    # the evidence of a file that is in no gem.
+    def sources
+      raise "#{@name} reads the evidence of its files, so it must run with `plan: :required`" unless @bound
+      @sources
     end
 
     # Facts about the gems for the contract to read back when it writes:

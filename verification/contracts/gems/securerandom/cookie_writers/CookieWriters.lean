@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.CookieWriter
+namespace Sigfactory.CookieWriters
 
 def hexDigits : List Nat → List Nat
   | [] => []
@@ -25,6 +25,20 @@ theorem hex_digits_bounded (bytes : List Nat) (valid : ∀ b ∈ bytes, b < 256)
       omega
     · exact Nat.mod_lt _ (by decide)
     · exact ih (fun b member => valid b (List.mem_cons_of_mem _ member)) digit present
+
+/-- The checker of the lengths the conformance measured: for each count of
+bytes, the length of the hex text that the model gives for that many bytes. -/
+def checkLengths (rows : List (Nat × Nat)) : Bool :=
+  rows.all fun (bytes, length) => (hexDigits (List.replicate bytes 0)).length == length
+
+/-- An accepted row has two digits for each byte. -/
+theorem accepted_lengths_double (rows : List (Nat × Nat)) (h : checkLengths rows = true) :
+    ∀ row ∈ rows, row.2 = 2 * row.1 := by
+  intro row member
+  simp only [checkLengths, List.all_eq_true] at h
+  have := h row member
+  simp only [beq_iff_eq, hex_length, List.length_replicate] at this
+  omega
 
 inductive CachedValue where
   | missing | blankString | nonblankString | nonblankOther
@@ -60,4 +74,4 @@ theorem accepted_names_the_string (observed written : String) (h : accepts obser
   obtain ⟨ho, hw⟩ := h
   exact ⟨ho, by simp [ho, hw]⟩
 
-end Sigfactory.CookieWriter
+end Sigfactory.CookieWriters

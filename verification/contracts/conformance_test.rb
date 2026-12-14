@@ -101,6 +101,17 @@ class ConformanceTest < Minitest::Test
     assert_equal held.merge("seen" => { "size" => 3 }, "checks" => 0), JSON.parse(printed)
   end
 
+def test_the_evidence_of_the_files_comes_from_the_plan
+  held = plan(Digest::SHA256.file(File.join(LOADED.full_gem_path, FILE)).hexdigest)
+  held["sources"][FILE]["stamp"] = "ink"
+  passed, printed, errors = run_conformance(%(check.saw(stamp: check.sources.fetch("#{FILE}").fetch("stamp"))\n), plan: held, keywords: ", plan: :required")
+  assert passed, errors
+  assert_equal({ "stamp" => "ink" }, JSON.parse(printed).fetch("seen"))
+  passed, _, errors = run_conformance("check.sources\n")
+  refute passed
+  assert_includes errors, "plan: :required"
+end
+
   def test_another_loaded_file_runs_nothing
     passed, printed, = run_conformance(%(raise "ran"\n), plan: plan("f" * 64), keywords: ", plan: :required")
     assert passed

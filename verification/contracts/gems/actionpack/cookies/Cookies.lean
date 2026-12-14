@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.Cookie
+namespace Sigfactory.Cookies
 
 inductive Value where
   | missing | text | number | boolean | object
@@ -154,4 +154,4 @@ theorem accepted_jar_classes (observed : Observed) (written : Written)
   exact ⟨⟨j, hj, hjne, hrj, hcj⟩, ⟨p, hp, hpne, hwp⟩,
     ⟨s, hs, hsne, hps.trans hs, hws⟩, ⟨e, he, hene, hwe⟩⟩
 
-end Sigfactory.Cookie
+end Sigfactory.Cookies

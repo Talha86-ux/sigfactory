@@ -27,7 +27,6 @@ require_relative "../testing/portable_integration"
 require_relative "../testing/portable_capybara"
 require_relative "../web/portable_devise"
 require_relative "portable_skeletons"
-require_relative "../web/portable_cookies"
 require_relative "../web/portable_redirects"
 require_relative "portable_library_surface"
 require_relative "../web/portable_controller_responses"
@@ -543,24 +542,6 @@ module Portable
     report[:integrated] = measured
 
     was = web
-    web, report[:cookies] = PortableCookies.render(File.binread("#{root}/Gemfile.lock"), cache, web, output, report)
-    RBS::Parser.parse_signature(web)
-    File.write("#{output}/cookies.rbs", web)
-    stood[:cookies] = web
-    measured = measure(summarized, web) unless web == was
-    web, measured = contracts.stage("cookies", web, measured) { measure(summarized, _1) }
-    report[:with_cookies] = measured
-
-    was = web
-    web, report[:cookie_writers] = PortableCookieWriters.render(root, cache, files, report, output, web)
-    RBS::Parser.parse_signature(web)
-    File.write("#{output}/formatter.rbs", web)
-    stood[:cookie_writers] = web
-    measured = measure(summarized, web) unless web == was
-    web, measured = contracts.stage("cookie_writers", web, measured) { measure(summarized, _1) }
-    report[:with_formatter] = measured
-
-    was = web
     web, report[:redirects] = PortableRedirects.render(File.binread("#{root}/Gemfile.lock"), cache, web, output, report, files)
     RBS::Parser.parse_signature(web)
     File.write("#{output}/redirects.rbs", web)
@@ -650,8 +631,6 @@ module Portable
       integration: PortableIntegration.probe(stood.fetch(:integration), report[:integration]),
       capybara: PortableCapybara.probe(application, report[:capybara]),
       devise: PortableDevise.probe(application, report[:devise]),
-      cookies: PortableCookies.probe(stood.fetch(:cookies), report[:cookies]),
-      formatter: PortableCookieWriters.probe(stood.fetch(:cookie_writers), report[:cookie_writers]),
       redirects: PortableRedirects.probe(stood.fetch(:redirects), report[:redirects]),
       controller_responses: PortableControllerResponses.probe(responses, report[:controller_responses]),
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
@@ -690,7 +669,7 @@ module Portable
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
     keep_checked(response_files, hinted, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
-    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
+    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
     puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle
   end

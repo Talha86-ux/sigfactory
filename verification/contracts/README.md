@@ -84,7 +84,7 @@ The three methods:
 
 - `write(page)` adds the signatures. `page.add(text)` adds RBS, `page.note(facts)` keeps facts of this run for the report, and `page.stop(reason)` ends the contract for this run with nothing added and the reason in the report (`unresolved:`).
   `page.rewrite { |text| ... }` changes the signatures of the stages before, for a contract that adds a member to an interface that one of them declared. Use `add` where a class can be opened again.
-  `page.files` is the application's checked files by path, `page.report` what the stages before found (a folder contract's own report is at `report[:contracts][:its_name]`), `page.text` the signatures so far, `page.written` those signatures to ask about one declaration, and `page.sources` the evidence of the files the contract stands on.
+  `page.files` is the application's checked files by path, `page.report` what the stages before found (a folder contract's own report is at `report[:contracts][:its_name]`), `page.text` the signatures so far, `page.written` those signatures to ask about one declaration (a class declared inside a module is found by its full name), and `page.sources` the evidence of the files the contract stands on.
   A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
 - `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
   `probe.inherits "::Some::TestCase"` puts the uses in a class that inherits, for calls of its own methods, and `probe.with(ruby:, rbs:)` adds declarations that the uses need.
@@ -137,6 +137,7 @@ end
 
 - `plan: :required` ties the run to the files the contract stands on (`stands_on`): the block runs only when each of those files is the one the bundle loads. With other files loaded the conformance runs nothing and says why.
 - `check.saw(facts)` hands over plain values that JSON holds. A conformance with no `plan: :required` may not hand facts.
+- `check.sources` gives the evidence of each file in the plan, by path: what the block of `stands_on` gave beside the digest, such as the evidence of a file that is in no gem.
 - `page.observed` gives the facts in `write`. The contract stops there, with the reason in its report, when no conformance ran or when it ran on other files, and the run stops when the conformance ran on another lock than this run's.
 
 ## What the pipeline does with a folder

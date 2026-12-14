@@ -1,4 +1,4 @@
 feature: String#html_safe
 calls: ["html_safe"]
-lean: [Blank]
+lean: [CoreExt]
 checked_on: [codetriage]

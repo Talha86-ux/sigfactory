@@ -425,18 +425,22 @@ module Sigfactory
 
     # The class and its superclasses, nearest first, as far as the classes
     # outside the app's code say: the last name is the first one that a
-    # signature declares or nothing describes.
+    # signature declares or nothing describes. names holds the ones found
+    # so far. It walks by calling itself and not in a loop: inside a loop
+    # whose condition narrowed the variable, the checker holds the variable
+    # to the narrowed type, and gives a hint on the next class, which may
+    # be none.
     # @rbs namespace: Facts::Namespace
     # @rbs outside: Hash[String, Facts::Namespace]
-    #: (Facts::Namespace, Hash[String, Facts::Namespace]) -> Array[String]
-    def self.superclasses(namespace, outside)
-      names = [namespace.name]
-      current = namespace #: Facts::Namespace?
-      while current && (parent = current.superclass) && !names.include?(parent)
-        names << parent
-        current = outside.fetch(parent, nil)
-      end
-      names
+    # @rbs names: Array[String]
+    #: (Facts::Namespace, Hash[String, Facts::Namespace], ?Array[String]) -> Array[String]
+    def self.superclasses(namespace, outside, names = [namespace.name])
+      parent = namespace.superclass
+      return names if parent.nil? || names.include?(parent)
+
+      names << parent
+      following = outside.fetch(parent, nil)
+      following ? superclasses(following, outside, names) : names
     end
 
     # The class or module a written name means, tried through the names
@@ -553,8 +557,8 @@ module Sigfactory
       options.each do |keyword, type|
         next if keywords.key?(keyword)
 
-        keywords[keyword] = "?#{keyword}: #{type}"
         others ||= ""
+        keywords[keyword] = "?#{keyword}: #{type}"
       end
       list = positional + keywords.values
       list << "**untyped#{others}" if others

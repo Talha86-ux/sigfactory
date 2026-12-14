@@ -275,11 +275,16 @@ module Sigfactory
 
     # The class and its superclasses, nearest first, as far as the classes
     # outside the app's code say: the last name is the first one that a
-    # signature declares or nothing describes.
+    # signature declares or nothing describes. names holds the ones found
+    # so far. It walks by calling itself and not in a loop: inside a loop
+    # whose condition narrowed the variable, the checker holds the variable
+    # to the narrowed type, and gives a hint on the next class, which may
+    # be none.
     # @rbs namespace: Facts::Namespace
     # @rbs outside: Hash[String, Facts::Namespace]
-    # : (Facts::Namespace, Hash[String, Facts::Namespace]) -> Array[String]
-    def self.superclasses: (Facts::Namespace, Hash[String, Facts::Namespace]) -> Array[String]
+    # @rbs names: Array[String]
+    # : (Facts::Namespace, Hash[String, Facts::Namespace], ?Array[String]) -> Array[String]
+    def self.superclasses: (Facts::Namespace, Hash[String, Facts::Namespace], ?Array[String]) -> Array[String]
 
     # The class or module a written name means, tried through the names
     # around it, innermost first, then at the top: the first that a

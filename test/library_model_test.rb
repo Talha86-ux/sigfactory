@@ -97,7 +97,7 @@ class LibraryModelTest < Minitest::Test
     assert_includes written, "class ::Tracking::Shipment < ::Tracking::Record\n"
     assert_includes written, "  def carrier: () -> ::String?\n"
     assert_includes written, "  def scans: () -> ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy\n"
-    assert_includes written, "  def delivered?: () ?{ (?) -> untyped } -> untyped\n"
+    assert_includes written, "  def delivered?: () ?{ (untyped) -> untyped } -> untyped\n"
     assert_equal 1, written.scan("def delivered?:").size
   end
 end

@@ -20,15 +20,16 @@ class ReopenedOutsideTest < Minitest::Test
   end
 
   # A library of views as Reflect reports it where no signature declares
-  # it: the page class includes a module that includes the helpers.
+  # it: the page class includes a module that includes the helpers. An
+  # initializer of the app's gave the builder its rows method.
   def facts(library: "kit")
     outside = [
       namespace("Kit", "module"),
       namespace("Kit::Helpers", "module", includes: ["Kit::Helpers::Tags"]),
       namespace("Kit::Helpers::Tags", "module", methods: [method_fact("image", ["source"])]),
-      namespace("Kit::Helpers::Builder", "class", methods: [method_fact("field", ["name"])]),
+      namespace("Kit::Helpers::Builder", "class", methods: [method_fact("field", ["name"]), method_fact("rows")]),
       namespace("Kit::Page", "class", includes: ["Kit::Helpers"], methods: [method_fact("title")])
-    ].map { Facts::Outside.new(library: library, namespace: _1) }
+    ].map { Facts::Outside.new(library: library, namespace: _1, app_methods: _1.defined_methods.select { |method| method.name == "rows" }) }
     Shop.facts.with(outside: Shop.facts.outside + outside)
   end
 
@@ -78,8 +79,47 @@ class ReopenedOutsideTest < Minitest::Test
     RBS
     builder = written.fetch("kit/helpers/builder.rbs")
     assert_includes builder, "  def area: (untyped name) ?{ (?) -> untyped } -> untyped\n"
-    assert_includes builder, "  def field: (untyped name) ?{ (?) -> untyped } -> untyped\n"
+    assert_includes builder, "  def field: (untyped name) ?{ (untyped) -> untyped } -> untyped\n"
+    assert_includes builder, "  def rows: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes written.fetch("kit/page.rbs"), "  include ::Kit::Helpers\n  include ::Notes\n"
+  end
+
+  BLOCKS = <<~RUBY
+    class Kit::Helpers::Builder
+      def pairs(names)
+        names.each_slice(2) { |first, second| yield first, second }
+      end
+    end
+
+    class Kit::Page
+      def title = yield(1, 2)
+    end
+
+    class Form
+      def draw
+        builder = Kit::Helpers::Builder.new
+        builder.field(:title, &:to_s)
+        builder.field(:title) { |name, index| [name, index] }
+        builder.pairs(%w[a b]) { |first, second| [first, second] }
+        builder.rows(&:to_s)
+        builder.field(:a, :b)
+      end
+    end
+  RUBY
+
+  # The block of a method the library wrote takes one argument, so a
+  # symbol handed over with `&` passes, and a block with more parameters
+  # passes as it does in Ruby. The methods the app's files define keep the
+  # block of any arguments: the checker holds each def to its signature,
+  # and pairs yields two values, as title does, which the file writes
+  # over the library's. Nothing says how many values rows yields, so a
+  # symbol handed to it gets the checker's warning.
+  def test_a_librarys_method_takes_a_symbol_as_its_block_and_the_apps_own_yields_as_it_likes
+    assert_equal ["app/probe.rb:17:17: [warning] Cannot pass a value of type `::Proc` as a block-pass-argument of type `(^ -> untyped | nil)`",
+                  "app/probe.rb:18:22: [error] Unexpected positional argument"],
+                 Probe.check(BLOCKS, facts: facts, outlined: true).map(&:to_s)
+    written = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines + Sigfactory::Outline.of(BLOCKS))
+    assert_includes written.fetch("kit/page.rbs"), "  def title: () ?{ (?) -> untyped } -> untyped\n"
   end
 
   # The errors of the library as Reflect reports them once the app has

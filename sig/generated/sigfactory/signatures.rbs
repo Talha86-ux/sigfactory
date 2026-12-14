@@ -50,6 +50,16 @@ module Sigfactory
     # Any method takes a block: Ruby lets every method yield.
     BLOCK: String
 
+    # The block of a method that a library wrote. A symbol or a proc handed
+    # over with `&` is a block of one parameter to the checker, and it
+    # warns where the method's block takes any arguments, though a block
+    # written out with any parameters passes either one. So the block takes
+    # one argument. The checker holds a def to its signature, and would
+    # refuse one that yields two values, so this is only for a method whose
+    # body the checker never reads. What it costs: a method object of two
+    # parameters or more handed over with `&` gets that warning.
+    LIBRARY_BLOCK: String
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW: String
 
@@ -324,6 +334,8 @@ module Sigfactory
 
       @facts: Facts
 
+      @library: Hash[String, Facts::Outside]
+
       @outside: Set[String]
 
       @standard: Array[Facts::Outside]
@@ -434,6 +446,14 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def outside?: (String) -> bool
+
+      # Whether the method is one a library wrote on a class or module
+      # outside the app's code, so the checker never reads its body.
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def library_method?: (String, bool, String) -> bool
 
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.

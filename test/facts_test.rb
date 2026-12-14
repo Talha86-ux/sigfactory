@@ -109,6 +109,18 @@ class FactsTest < Minitest::Test
     assert_equal %w[Tracking::Carrier Tracking::Page], (Shop.facts.outside || []).map { _1.namespace.name }.grep(/\ATracking::(Carrier|Page)\z/).sort
   end
 
+  # A class outside the app's code names the methods that a file of the
+  # app defines on it, which the checker may read. No file of the shop
+  # defines one on a class that its collection does not declare.
+  def test_a_class_outside_the_app_names_the_methods_the_apps_files_define_on_it
+    assert_empty (Shop.facts.outside || []).flat_map(&:app_methods)
+    json = committed
+    json["outside"][0]["app_methods"] = [{ "name" => "rows", "singleton" => false, "visibility" => "public", "parameters" => [] }]
+    first = Sigfactory::Facts.parse(JSON.generate(json)).outside&.first or flunk
+    assert_equal [true, false, false], [first.app_method?(false, "rows"), first.app_method?(true, "rows"), first.app_method?(false, "columns")]
+    assert_equal "facts.outside[0].app_methods[0]: expected hash, got 1", refusal { _1["outside"][0]["app_methods"] = [1] }
+  end
+
   # The library adds to Ruby's own classes too, and so does Active
   # Support. Reflect reports what a file outside Ruby defines on each, and
   # nothing Ruby itself defines there.
@@ -227,7 +239,7 @@ class FactsTest < Minitest::Test
   end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 19", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 20", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

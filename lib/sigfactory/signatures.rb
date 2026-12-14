@@ -91,6 +91,16 @@ module Sigfactory
     # Any method takes a block: Ruby lets every method yield.
     BLOCK = "?{ (?) -> untyped }" #: String
 
+    # The block of a method that a library wrote. A symbol or a proc handed
+    # over with `&` is a block of one parameter to the checker, and it
+    # warns where the method's block takes any arguments, though a block
+    # written out with any parameters passes either one. So the block takes
+    # one argument. The checker holds a def to its signature, and would
+    # refuse one that yields two values, so this is only for a method whose
+    # body the checker never reads. What it costs: a method object of two
+    # parameters or more handed over with `&` gets that warning.
+    LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW = "ActionView::Base" #: String
 
@@ -375,7 +385,11 @@ module Sigfactory
           # The booted app may not have loaded the file, as with a test
           # helper, so a mixin the source writes there is added too.
           grown = gain(library.namespace, read)
-          outside[name] = library.with(namespace: grown.with(includes: grown.includes | read.includes, extends: grown.extends | read.extends))
+          # Every method the source defines is the app's, also one the
+          # library defines too.
+          written = read.defined_methods.reject { library.app_method?(_1.singleton, _1.name) }
+          outside[name] = library.with(namespace: grown.with(includes: grown.includes | read.includes, extends: grown.extends | read.extends),
+                                       app_methods: library.app_methods + written)
         else
           namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
         end
@@ -550,6 +564,7 @@ module Sigfactory
     class Writer
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
+      # @rbs @library: Hash[String, Facts::Outside]
       # @rbs @facts: Facts
       # @rbs @models: Hash[String, Model]
       # @rbs @shared: Hash[String, Array[String]]
@@ -577,6 +592,7 @@ module Sigfactory
         outside, @standard = (merged.outside || []).reject { declared.declared?(_1.namespace.name) || merged.namespace(_1.namespace.name) }
                                                    .partition { !Signatures.unread_library?(merged, _1.library) }
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
+        @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name))
         @declared = declared
         @awaited = merged.outside.nil?
@@ -724,6 +740,17 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def outside?(name) = @outside.include?(name)
+
+      # Whether the method is one a library wrote on a class or module
+      # outside the app's code, so the checker never reads its body.
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_method?(name, singleton, method)
+        found = @library.fetch(name, nil)
+        !found.nil? && !found.app_method?(singleton, method)
+      end
 
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.
@@ -984,7 +1011,7 @@ module Sigfactory
           end
           next if declared
 
-          "def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          "def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"
         end
         if written.empty?
           # Nothing to say.
@@ -1348,7 +1375,8 @@ module Sigfactory
             next "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
           end
 
-          "#{head}#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{initialize ? "void" : "untyped"}"
+          block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
+          "#{head}#{Signatures.parameters(method.parameters)} #{block} -> #{initialize ? "void" : "untyped"}"
         end
       end
 

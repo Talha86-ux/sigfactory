@@ -71,7 +71,7 @@ class InstanceMacroTest < Minitest::Test
   # booted app reported, and its lambdas stay the class's.
   def test_a_macro_of_another_shape_stays_untyped
     written = Sigfactory::Signatures.of(facts(callbacks: [parameter("req", "filter")]), Shop.declarations, Shop.outlines)
-    assert_includes written.fetch("active_job/callbacks/class_methods.rbs"), "  def before_perform: (untyped filter) ?{ (?) -> untyped } -> untyped\n"
+    assert_includes written.fetch("active_job/callbacks/class_methods.rbs"), "  def before_perform: (untyped filter) ?{ (untyped) -> untyped } -> untyped\n"
   end
 
   def test_the_signature_of_a_callback_macro

@@ -194,7 +194,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 19,
+        sigfactory: 20,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
@@ -906,7 +906,7 @@ module Sigfactory
 
           mod = lookup(name) or next
           described = namespace(mod, outside: true)
-          found[name] = { library: library(mod), namespace: described }
+          found[name] = { library: library(mod), namespace: described, app_methods: defined_methods([mod], app: true) }
           parts = name.split("::")
           queue.concat([described[:superclass], *described[:includes], *described[:extends]].compact)
           queue.concat((1...parts.size).map { parts.take(_1).join("::") })
@@ -1541,17 +1541,28 @@ module Sigfactory
       end
 
       # The methods the chain defines in the app's own files, or anywhere.
+      # app takes every file under the app's root for the app's own, also
+      # one the autoloaders do not read, such as an initializer: the checker
+      # may read any of them.
       # @rbs chain: Array[untyped]
       # @rbs anywhere: bool
-      #: (Array[untyped], ?anywhere: bool) -> Array[Hash[Symbol, untyped]]
-      def defined_methods(chain, anywhere: false)
+      # @rbs app: bool
+      #: (Array[untyped], ?anywhere: bool, ?app: bool) -> Array[Hash[Symbol, untyped]]
+      def defined_methods(chain, anywhere: false, app: false)
         found = {} #: Hash[[bool, Symbol], Hash[Symbol, untyped]]
         chain.each do |owner|
           [[owner, false], [owner.singleton_class, true]].each do |holder, singleton|
             VISIBILITIES.each do |visibility|
               holder.public_send(:"#{visibility}_instance_methods", false).each do |name|
-                method = holder.instance_method(name)
-                next unless anywhere || own_file?(method.source_location&.first)
+                method = holder.instance_method(name) #: untyped
+                # A module the app prepends can define the method too, and
+                # the question is who wrote the class's own definition,
+                # which is the one below it.
+                method = method.super_method while app && method && !method.owner.equal?(holder)
+                next unless method
+
+                file = method.source_location&.first
+                next unless anywhere || (app ? !file.nil? && app_file?(file) : own_file?(file))
 
                 found[[singleton, name]] ||= {
                   name: name.to_s, singleton: singleton, visibility: visibility.to_s,

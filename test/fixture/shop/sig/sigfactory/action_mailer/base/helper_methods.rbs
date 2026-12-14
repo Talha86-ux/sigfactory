@@ -3,6 +3,6 @@ module ::ActionMailer::Base::HelperMethods
   include ::ActionMailer::MailHelper
   include ::Tracking::LinkHelper
 
-  def combined_fragment_cache_key: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
-  def view_cache_dependencies: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
+  def combined_fragment_cache_key: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def view_cache_dependencies: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
 end

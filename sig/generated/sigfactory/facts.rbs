@@ -384,17 +384,36 @@ module Sigfactory
     # itself, wherever the file. library names the gem that defines it, or
     # for a file of Ruby's own library the path under it with "-" for "/",
     # as RBS names its standard libraries; nil when it is neither.
+    # app_methods are the ones of those methods that a file of the app
+    # defines, as an initializer does: the checker may read their bodies,
+    # and it never reads the body of a method the library wrote.
     class Outside < Data
       attr_reader library(): String?
 
       attr_reader namespace(): Namespace
 
-      def self.new: (String? library, Namespace namespace) -> instance
-                  | (library: String?, namespace: Namespace) -> instance
+      attr_reader app_methods(): Array[Method]
 
-      def self.members: () -> [ :library, :namespace ]
+      def self.new: (String? library, Namespace namespace, Array[Method] app_methods) -> instance
+                  | (library: String?, namespace: Namespace, app_methods: Array[Method]) -> instance
 
-      def members: () -> [ :library, :namespace ]
+      def self.members: () -> [ :library, :namespace, :app_methods ]
+
+      def members: () -> [ :library, :namespace, :app_methods ]
+    end
+
+    class Outside
+      # @rbs library: String?
+      # @rbs namespace: Namespace
+      # @rbs app_methods: Array[Method]
+      # : (library: String?, namespace: Namespace, ?app_methods: Array[Method]) -> void
+      def initialize: (library: String?, namespace: Namespace, ?app_methods: Array[Method]) -> void
+
+      # Whether a file of the app defines the method.
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (bool, String) -> bool
+      def app_method?: (bool, String) -> bool
     end
 
     # A name ActiveSupport.on_load takes, with the one class or module it

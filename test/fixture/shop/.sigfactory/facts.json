@@ -1,5 +1,5 @@
 {
-  "sigfactory": 19,
+  "sigfactory": 20,
   "rails": "8.1.4.1",
   "inputs": {
     "digest": "91bad0dbfd3eb93898830ecad8ef2c5c9de2c4b7d558070197878ab82cba7b09",
@@ -4997,7 +4997,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5017,7 +5018,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5047,7 +5049,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": "sqlite3",
@@ -5095,7 +5098,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": "sqlite3",
@@ -5120,7 +5124,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5140,7 +5145,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5170,7 +5176,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5200,7 +5207,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5230,7 +5238,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5283,7 +5292,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5409,7 +5419,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5574,7 +5585,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     },
     {
       "library": null,
@@ -5599,7 +5611,8 @@
         "generated_methods": [],
         "mailer_actions": [],
         "prepends": []
-      }
+      },
+      "app_methods": []
     }
   ],
   "referenced": [

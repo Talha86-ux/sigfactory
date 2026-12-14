@@ -3,16 +3,16 @@ class ::Tracking::Shipment < ::Tracking::Record
   extend ::ActiveRecord::Base::ClassMethods[::Tracking::Shipment, ::Tracking::Shipment::ActiveRecord_Relation, ::Integer]
   include ::Tracking::Shipment::_Record
 
-  private def self.__class_attr___callbacks: () ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr___callbacks=: (untyped new_value) ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr__reflections: () ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr__reflections=: (untyped new_value) ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr__validators: () ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr__validators=: (untyped new_value) ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr_counter_cached_association_names: () ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr_counter_cached_association_names=: (untyped new_value) ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr_defined_enums: () ?{ (?) -> untyped } -> untyped
-  private def self.__class_attr_defined_enums=: (untyped new_value) ?{ (?) -> untyped } -> untyped
+  private def self.__class_attr___callbacks: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr___callbacks=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr__reflections: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr__reflections=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr__validators: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr__validators=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_counter_cached_association_names: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_counter_cached_association_names=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_defined_enums: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_defined_enums=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
 
   def self.where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_Relation
@@ -165,12 +165,12 @@ interface ::Tracking::Shipment::_Record
   def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
   def toggle!: (:id | :number | :carrier | ::String attribute) -> bool
-  def _run_create_callbacks: () ?{ (?) -> untyped } -> untyped
-  def _run_save_callbacks: () ?{ (?) -> untyped } -> untyped
-  def _run_update_callbacks: () ?{ (?) -> untyped } -> untyped
-  def autosave_associated_records_for_scans: (*untyped args) ?{ (?) -> untyped } -> untyped
-  def delivered?: () ?{ (?) -> untyped } -> untyped
-  def validate_associated_records_for_scans: (*untyped args) ?{ (?) -> untyped } -> untyped
+  def _run_create_callbacks: () ?{ (untyped) -> untyped } -> untyped
+  def _run_save_callbacks: () ?{ (untyped) -> untyped } -> untyped
+  def _run_update_callbacks: () ?{ (untyped) -> untyped } -> untyped
+  def autosave_associated_records_for_scans: (*untyped args) ?{ (untyped) -> untyped } -> untyped
+  def delivered?: () ?{ (untyped) -> untyped } -> untyped
+  def validate_associated_records_for_scans: (*untyped args) ?{ (untyped) -> untyped } -> untyped
 end
 
 class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation

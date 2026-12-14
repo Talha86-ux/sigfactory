@@ -29,7 +29,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 19 #: Integer
+    FORMAT = 20 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -232,10 +232,28 @@ module Sigfactory
     # itself, wherever the file. library names the gem that defines it, or
     # for a file of Ruby's own library the path under it with "-" for "/",
     # as RBS names its standard libraries; nil when it is neither.
+    # app_methods are the ones of those methods that a file of the app
+    # defines, as an initializer does: the checker may read their bodies,
+    # and it never reads the body of a method the library wrote.
     Outside = Data.define(
       :library, #: String?
-      :namespace #: Namespace
+      :namespace, #: Namespace
+      :app_methods #: Array[Method]
     )
+
+    class Outside
+      # @rbs library: String?
+      # @rbs namespace: Namespace
+      # @rbs app_methods: Array[Method]
+      #: (library: String?, namespace: Namespace, ?app_methods: Array[Method]) -> void
+      def initialize(library:, namespace:, app_methods: []) = super
+
+      # Whether a file of the app defines the method.
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (bool, String) -> bool
+      def app_method?(singleton, name) = app_methods.any? { _1.singleton == singleton && _1.name == name }
+    end
 
     # A name ActiveSupport.on_load takes, with the one class or module it
     # ran its blocks on, which is their self.
@@ -367,7 +385,7 @@ module Sigfactory
         end,
         tableless: tableless.map(&:to_h),
         unloaded: unloaded,
-        outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace) } },
+        outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         libraries: libraries&.to_h,
         patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
@@ -425,7 +443,7 @@ module Sigfactory
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
-          outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace) },
+          outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },

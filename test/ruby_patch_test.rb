@@ -48,7 +48,7 @@ class RubyPatchTest < Minitest::Test
   def test_a_class_takes_an_ordinary_module_and_a_module_with_a_self_type_takes_none
     files = Sigfactory::Signatures.of(facts, Shop.declarations, []).to_h
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::String\n  include ::Shouting\nend\n", files.fetch("string.rbs")
-    assert_equal "#{Sigfactory::Signatures::HEADER}module ::Enumerable[unchecked out E]\n  def excluding: () ?{ (?) -> untyped } -> untyped\nend\n", files.fetch("enumerable.rbs")
+    assert_equal "#{Sigfactory::Signatures::HEADER}module ::Enumerable[unchecked out E]\n  def excluding: () ?{ (untyped) -> untyped } -> untyped\nend\n", files.fetch("enumerable.rbs")
   end
 
   def test_the_signatures_stay_valid_and_ruby_stays_closed_to_other_names

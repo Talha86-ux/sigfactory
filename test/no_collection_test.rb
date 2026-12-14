@@ -51,6 +51,12 @@ class NoCollectionTest < Minitest::Test
         Tracking::Scan.where(plce: "door")
         Tracking::Scan.includes(:shipmnt)
       end
+
+      def blocks
+        [%w[paid shipped].index_by(&:itself), Order.find_each(&:touch), Order.all.find_each(&:touch), Tracking::Shipment.find_each(&:delivered?)]
+        [Tracking::Page.url_for({}), Tracking::Page.url_for([])]
+        Tracking::Page.url_for(1, 2)
+      end
     end
   RUBY
 
@@ -67,6 +73,10 @@ class NoCollectionTest < Minitest::Test
   # method reads the models of the shop's tracking library, which no
   # signature declares: the shop's database holds their tables, so each is
   # held to its columns and associations as the shop's own models are.
+  # blocks hands a symbol with `&` to methods that Active Support and
+  # Active Record wrote, and an empty hash and an empty array to a method of
+  # the shop's library: no warning comes for either, and one argument too
+  # many is still refused.
   MISTAKES = <<~TEXT
     app/probe.rb:3:16: [error] Order has no column nte. Did you mean note? #{COLUMNS}
     app/probe.rb:4:29: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -84,6 +94,7 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:27:13: [error] Type `::Tracking::Shipment` does not have method `carier`
     app/probe.rb:28:25: [error] Tracking::Scan has no column plce. Did you mean place? (columns: id, shipment_id, place, scanned_at)
     app/probe.rb:29:28: [error] Tracking::Scan has no association shipmnt. Did you mean shipment? (associations: shipment)
+    app/probe.rb:35:30: [error] Unexpected positional argument
   TEXT
 
   # What the shop's own code gets with the collection too: a method defined
@@ -129,7 +140,7 @@ class NoCollectionTest < Minitest::Test
       Shop.copy(dir, database: true)
       COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
-      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\n  def library: (String number) -> untyped\nend\n")
+      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\n  def library: (String number) -> untyped\n  def blocks: () -> untyped\nend\n")
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
@@ -138,7 +149,8 @@ class NoCollectionTest < Minitest::Test
 
       # The facts were read with those libraries declared, and name them,
       # so the next check needs no boot: it runs with no bin/rails.
-      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
+      facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+      libraries = facts.libraries or flunk
       assert_equal %w[bigdecimal date json logger minitest tmpdir], libraries.read & %w[bigdecimal date json logger minitest tmpdir]
       assert_equal libraries.loaded, libraries.read
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
@@ -148,6 +160,17 @@ class NoCollectionTest < Minitest::Test
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       refute_match(/ClassMethods\[|Relation::Methods|Arel::Nodes::t\b/, order)
       assert File.file?(File.join(dir, "sig/sigfactory/active_record/relation.rbs"))
+
+      # A block of one argument is only for a method the library wrote.
+      # An initializer of the shop's defines count_text on a class of
+      # Active Model, and the checker holds that def to its signature, so
+      # its block takes any arguments. full_messages is the library's own,
+      # though a module the shop prepends defines it too.
+      errors = facts.outside&.find { _1.namespace.name == "ActiveModel::Errors" } or flunk
+      assert_equal ["count_text"], errors.app_methods.map(&:name)
+      skeleton = File.read(File.join(dir, "sig/sigfactory/active_model/errors.rbs"))
+      assert_includes skeleton, "  def count_text: () ?{ (?) -> untyped } -> untyped\n"
+      assert_includes skeleton, "  def full_messages: () ?{ (untyped) -> untyped } -> untyped\n"
     end
   end
 

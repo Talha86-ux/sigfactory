@@ -684,10 +684,14 @@ module Sigfactory
       def helper?: (untyped) -> bool
 
       # The methods the chain defines in the app's own files, or anywhere.
+      # app takes every file under the app's root for the app's own, also
+      # one the autoloaders do not read, such as an initializer: the checker
+      # may read any of them.
       # @rbs chain: Array[untyped]
       # @rbs anywhere: bool
-      # : (Array[untyped], ?anywhere: bool) -> Array[Hash[Symbol, untyped]]
-      def defined_methods: (Array[untyped], ?anywhere: bool) -> Array[Hash[Symbol, untyped]]
+      # @rbs app: bool
+      # : (Array[untyped], ?anywhere: bool, ?app: bool) -> Array[Hash[Symbol, untyped]]
+      def defined_methods: (Array[untyped], ?anywhere: bool, ?app: bool) -> Array[Hash[Symbol, untyped]]
 
       # @rbs mod: untyped
       # : (untyped) -> Hash[Symbol, untyped]?

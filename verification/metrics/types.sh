@@ -31,9 +31,14 @@ group :development do
 end
 GEMFILE
 # ractor-dispatch ships a signature that reopens Ractor as a module, which
-# neither Steep nor scarp can load, so the collection leaves it out.
+# neither Steep nor scarp can load, so the collection leaves it out. oauth
+# and oauth-tty ship signatures that name a type nothing declares; with
+# either one loaded the checker reads no file of Lobsters at all.
 ruby -I"$checkout/lib" -rsigfactory/init -e 'print Sigfactory::Init::COLLECTION_TEXT' > rbs_collection.yaml
-printf 'gems:\n  - name: ractor-dispatch\n    ignore: true\n' >> rbs_collection.yaml
+printf 'gems:\n' >> rbs_collection.yaml
+for gem in ractor-dispatch oauth oauth-tty; do
+  printf '  - name: %s\n    ignore: true\n' "$gem" >> rbs_collection.yaml
+done
 # CodeTriage commits no database.yml, only the one its CI uses (Postgres on
 # localhost, user postgres), which the metrics workflow gives it.
 if [ ! -e config/database.yml ] && [ -e config/database.ci.yml ]; then

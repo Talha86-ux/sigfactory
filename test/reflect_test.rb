@@ -36,6 +36,7 @@ class ReflectTest < Minitest::Test
     reader.define_singleton_method(:nested) { |_| [] }
     reader.define_singleton_method(:namespace) { |mod| { name: Sigfactory::Reflect::Namespaces::MODULE_NAME.bind_call(mod) } }
     assert_equal [{ name: "ReflectTest::Lookup" }], reader.read
+    assert_nil reader.send(:library, Module.new)
   end
 
   # A module prepended to a class, as Reflect's own recorder is to Module,

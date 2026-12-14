@@ -1406,7 +1406,8 @@ module Sigfactory
       # @rbs mod: untyped
       #: (untyped) -> String?
       def library(mod)
-        file = Object.const_source_location(mod.name)&.first
+        name = MODULE_NAME.bind_call(mod) or return nil
+        file = Object.const_source_location(name)&.first
         # Active Support's class_methods sets ClassMethods in its own file,
         # so the methods say where such a module comes from.
         if file&.end_with?("/active_support/concern.rb")
@@ -1416,7 +1417,7 @@ module Sigfactory
         gem = gem_of(real)
         # Zeitwerk sets the module of a directory with no file of its own,
         # which says nothing of the gem that the directory belongs to.
-        return nil if gem == "zeitwerk" && !mod.name.start_with?("Zeitwerk")
+        return nil if gem == "zeitwerk" && !name.start_with?("Zeitwerk")
         return gem if gem
 
         lib = Reflect.real(RbConfig::CONFIG["rubylibdir"])

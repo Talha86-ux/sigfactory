@@ -60,8 +60,19 @@ module MethodDigests
         node.compact_child_nodes.each { walk.(_1, nesting) }
       end
       walk.(result.value.first, [])
+      # The tokens come in the order of the source, so the tokens of a def
+      # are one run of them. A file of Rails has thousands of tokens and a
+      # run evidence digests every file that ran, so a scan of all tokens
+      # for each def costs seconds.
+      offsets = tokens.map { _1.location.start_offset }
+      ordered = offsets.each_cons(2).all? { _1 <= _2 }
       found.each do |method|
-        inside = tokens.select { method.range.cover?(_1.location.start_offset) }
+        inside = if ordered
+          from = offsets.bsearch_index { _1 >= method.range.begin } || tokens.size
+          tokens[from...(offsets.bsearch_index { _1 >= method.range.end } || tokens.size)]
+        else
+          tokens.select { method.range.cover?(_1.location.start_offset) }
+        end
         method.digest = Digest::SHA256.hexdigest(inside.map(&:value).join("\0"))
       end
       found

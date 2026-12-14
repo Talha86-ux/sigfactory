@@ -1,0 +1,97 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "json"
+require "open3"
+require "rbconfig"
+require "tmpdir"
+require_relative "active_definitions"
+require_relative "run_evidence"
+
+# Runs an invented gem, paper, and reads what the run stood on.
+class RunEvidenceTest < Minitest::Test
+  PATH = "lib/paper_run/sheet.rb"
+  SHEET = <<~RUBY
+    module PaperRun
+      class Sheet
+        def fold(times) = times.zero? ? self : crease(times)
+
+        def crease(at) = [:creased, at]
+
+        def tear = :torn
+
+        define_method(:stamp) { :stamped }
+      end
+    end
+  RUBY
+
+  def setup
+    @dir = Dir.mktmpdir
+    @root = File.join(@dir, "paper-1.0.0")
+    @file = File.join(@root, PATH)
+    FileUtils.mkdir_p(File.dirname(@file))
+    File.write(@file, SHEET)
+    load @file
+    @roots = [["#{@root}/", "paper"]]
+    @digests = MethodDigests.methods(SHEET).to_h { ["paper #{PATH} #{_1.key}", _1.digest] }
+  end
+
+  def teardown
+    Object.send(:remove_const, :PaperRun)
+    FileUtils.remove_entry(@dir)
+  end
+
+  def ran
+    trace = RunEvidence::Trace.new
+    trace.start
+    yield
+    trace.stop
+  end
+
+  def test_the_closure_is_the_methods_that_ran_with_their_bodies
+    sheet = PaperRun::Sheet.new
+    methods, unnamed = RunEvidence.closure(ran { sheet.fold(0) }, @roots)
+    assert_equal @digests.slice("paper #{PATH} PaperRun::Sheet#fold@0"), methods
+    assert_equal 0, unnamed
+    # A callee is in the closure only when the arguments of the run reach it.
+    methods, = RunEvidence.closure(ran { sheet.fold(2) }, @roots)
+    assert_equal ["PaperRun::Sheet#crease@0", "PaperRun::Sheet#fold@0"], methods.keys.map { _1.split(" ", 3).last }
+    # A method that define_method made is in no def of its own.
+    assert_equal [{}, 1], RunEvidence.closure(ran { sheet.stamp }, @roots)
+    # Code outside the gems and the standard library is not in the closure.
+    assert_equal [{}, 0], RunEvidence.closure(ran { sheet.tear }, [])
+  end
+
+  def test_the_facts_name_a_listed_method_that_ran_with_a_body_off_the_list
+    fold, crease = %w[fold crease].map { "paper #{PATH} PaperRun::Sheet##{_1}@0" }
+    entry = ->(digest) { { "markers" => ["a line"], "reviewed" => { digest => "paper-1.0.0" } } }
+    lock = { fold => entry.(@digests.fetch(fold)), crease => entry.("a" * 64) }
+    seen = ran { PaperRun::Sheet.new.fold(1) }
+    facts, lines = RunEvidence.facts(seen, lock:, roots: @roots)
+    assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
+    assert_equal({ "active" => 1, "unlisted" => 1 }, facts.dig("definitions", "states"))
+    assert_equal({ "methods" => 2, "listed" => 2, "ran_unlisted" => [crease], "in_no_def" => 0 }, facts.fetch("closure").except("digest"))
+    assert_equal ["#{crease} #{@digests.fetch(crease)}\n", "#{fold} #{@digests.fetch(fold)}\n"], lines
+    same, = RunEvidence.facts(seen, lock:, roots: @roots)
+    assert_equal facts.dig("closure", "digest"), same.dig("closure", "digest")
+    other, = RunEvidence.facts(ran { PaperRun::Sheet.new.fold(0) }, lock:, roots: @roots)
+    refute_equal facts.dig("closure", "digest"), other.dig("closure", "digest")
+  end
+
+  def test_a_replay_that_loads_it_first_leaves_its_evidence_when_it_ends
+    replay = File.join(@dir, "fold_replay.rb")
+    File.write(replay, "require 'set'\nputs Set[1].sum\nexit 0 if fork.nil?\nProcess.wait\n")
+    out = File.join(@dir, "evidence")
+    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
+    assert status.success?
+    assert_equal "1\n", stdout
+    assert_equal %w[fold_replay.closure fold_replay.json], Dir.children(out).sort
+    facts = JSON.parse(File.read(File.join(out, "fold_replay.json")))
+    assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
+    assert_equal File.readlines(File.join(out, "fold_replay.closure")).size, facts.dig("closure", "methods")
+    assert_empty facts.dig("definitions", "displaced")
+
+    stdout, = Open3.capture2({ RunEvidence::FOLDER => "" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "puts defined?(JSON).inspect")
+    assert_equal "nil\n", stdout, "with no folder it must load nothing"
+  end
+end

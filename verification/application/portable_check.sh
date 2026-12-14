@@ -275,7 +275,6 @@ bundle exec rbs -I "$output/scalars.rbs" validate
 bundle exec rbs -I "$output/constants.rbs" validate
 bundle exec rbs -I "$output/objects.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
-bundle exec rbs -I "$output/formatted.rbs" validate
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   if [[ -f $output/contracts/$contract/signature.rbs ]]; then
     bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate

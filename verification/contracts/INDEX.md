@@ -41,6 +41,20 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Lean model: none
 
+## After the stage `numeric`
+
+### formatting
+
+A private method that an interpolation calls with a Float extremum or mean, and that returns a String on each normal exit, takes a Float and gives a String.
+
+- Folder: [shapes/formatting](shapes/formatting/), a rule about the shape of any application's code
+- Reads the signatures after: `numeric`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary CRuby numeric dispatch
+- Takes for true: local bindings follow the nonempty guard
+- Takes for true: RBS describes normal returns; operations may raise for nonfinite operands or intermediate results
+- Lean model: [Formatting.lean](shapes/formatting/Formatting.lean)
+
 ## After the stage `formatted`
 
 ### strong_parameters

@@ -80,7 +80,6 @@ lean lean/GemConstant.lean
 lean --run lean/Constant.lean | bundle exec ruby values/constant_conformance.rb
 lean --run lean/ObjectTuple.lean | bundle exec ruby values/object_tuple_conformance.rb
 lean --run lean/Numeric.lean | bundle exec ruby values/numeric_conformance.rb
-lean --run lean/Format.lean | bundle exec ruby values/format_conformance.rb
 lean --run lean/Tally.lean | bundle exec ruby values/tally_conformance.rb
 lean lean/Guard.lean
 lean lean/QueryBody.lean

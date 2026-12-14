@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.Format
+namespace Sigfactory.Formatting
 
 inductive Input where
   | special
@@ -41,9 +41,9 @@ def label : Outcome → String
   | .fractional tenths => s!"tenths {tenths}"
   | .raised => "raised"
 
-end Sigfactory.Format
+end Sigfactory.Formatting
 
-open Sigfactory.Format
+open Sigfactory.Formatting
 
 def main : IO Unit := do
   for quarters in ([-9, -8, -7, -5, -1, 0, 1, 4, 5, 9] : List Int) do

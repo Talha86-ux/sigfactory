@@ -456,18 +456,7 @@ makes no claim about finiteness or exception freedom.
 
 ### Numeric formatting
 
-The formatted stage follows the local values of extrema and mean into
-private methods called in string interpolations. It collects the
-argument locations and checks normal returns for a restricted set of
-numeric expressions and conversions. The signature describes Float
-arguments and String results on normal return.
-
-[Format.lean](../lean/Format.lean) models rounding for a bounded conformance domain
-of exactly representable quarter increments. The CRuby conformance checks
-ties in both directions, a literal alias, and rounding failures. It
-also reproduces a finite Float overflowing during scaling. The Lean
-model describes these cases without modeling the full floating-point
-implementation or uniqueness of the inferred input domain.
+Numeric formatting is a folder contract: [contracts/shapes/formatting](../contracts/shapes/formatting/README.md).
 
 The Steepfile reads the standard libraries the app requires by a literal `require` and that the rbs gem ships, and `date` when the app names `Date` or `DateTime`. `Open3.capture2e` also takes an environment hash and spawn options, as Ruby's own `Open3` does.
 

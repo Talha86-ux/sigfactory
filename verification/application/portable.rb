@@ -19,7 +19,6 @@ require_relative "../values/portable_constants"
 require_relative "../values/portable_objects"
 require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
-require_relative "../values/portable_format"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
 require_relative "../web/portable_routes"
@@ -494,11 +493,7 @@ module Portable
     report[:parsed] = numeric == objects ? report[:tallied] : measure(narrowed, numeric)
     summarized, report[:numeric][:collections] = PortableNumeric.annotate(narrowed, report[:objects], report[:numeric])
     report[:aggregated] = summarized == narrowed ? report[:parsed] : measure(summarized, numeric)
-    numeric, report[:aggregated] = contracts.stage("numeric", numeric, report[:aggregated]) { measure(summarized, _1) }
-    formatted, report[:formatting] = PortableFormat.render(files, report[:objects], report[:numeric], numeric)
-    RBS::Parser.parse_signature(formatted)
-    File.write("#{output}/formatted.rbs", formatted)
-    report[:formatted] = formatted == numeric ? report[:aggregated] : measure(summarized, formatted)
+    formatted, report[:formatted] = contracts.stage("numeric", numeric, report[:aggregated]) { measure(summarized, _1) }
     # From here to the application's surface, each stage reads the
     # signatures and the measure of whatever ran before it under one name
     # (`web`, `measured`), and each stage that is a contract has a place

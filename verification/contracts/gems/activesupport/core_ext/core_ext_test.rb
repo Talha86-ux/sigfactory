@@ -89,6 +89,27 @@ class CoreExtTest < Minitest::Test
     assert_nil Contracts::CoreExt.time_minus(Prism.parse(swapped).value)
   end
 
+  STRINGS = "lib/active_support/core_ext/string/starts_ends_with.rb"
+  TRY = "lib/active_support/core_ext/object/try.rb"
+
+  def called_text(aliases, tryable)
+    sources = { ZONE => { zoned_readers: [] }, CALCULATIONS => { time_minus: nil }, STRINGS => { string_aliases: aliases },
+      TRY => { tryable: } }
+    text, = written("core_ext", text: BEFORE, sources:, seen: Contracts::CoreExt::SEEN)
+    text
+  end
+
+  def test_the_string_aliases_and_try_follow_the_locked_files
+    text = called_text([%w[starts_with? start_with?], %w[ends_with? end_with?]], true)
+    assert_includes text, "class ::String\n  alias starts_with? start_with?\nend\n"
+    assert_includes text, "class ::String\n  alias ends_with? end_with?\nend\n"
+    assert_includes text, "class ::NilClass\n  def try: (*untyped) ?{ (*untyped) -> untyped } -> nil\nend\n"
+    assert_includes text, "class ::Hash[unchecked out K, unchecked out V]\n  def compact_blank: () -> ::Hash[K, V]\nend\n"
+    text = called_text([%w[starts_with? end_with?]], false)
+    refute_includes text, "alias starts_with?"
+    refute_includes text, "def try:"
+  end
+
   def test_a_method_the_signatures_declare_is_not_declared_again
     methods = { ["::Object", :instance, "present?"] => true }
     assert_equal "", Contracts::CoreExt.reopen(methods, "::Object", ["def present?: () -> bool"])

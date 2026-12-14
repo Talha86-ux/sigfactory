@@ -2,8 +2,9 @@
 
 # Runs the units and `ago`, `since`, and `from_now` on the bundle's own
 # Active Support, and hands the contract what it saw: the seconds of each
-# unit, and the kind of time each method gave with a reference and with
-# none. It loads Active Support alone, and no application.
+# unit, the kind of time each method gave with a reference and with
+# none, the class of the calendar units, and how a number compares with
+# a Duration. It loads Active Support alone, and no application.
 
 require_relative "../../../conformance"
 
@@ -11,14 +12,17 @@ Contracts::Conformance.run("duration", application: false, plan: :required) do |
   require "active_support/all"
 
   gem = Gem.loaded_specs.fetch("activesupport")
-  numeric, duration, time, zone = %w[core_ext/numeric/time.rb duration.rb core_ext/time/calculations.rb time_with_zone.rb]
+  numeric, duration, time, zone, integer = %w[core_ext/numeric/time.rb duration.rb core_ext/time/calculations.rb time_with_zone.rb
+    core_ext/integer/time.rb]
     .map { File.join(gem.full_gem_path, "lib/active_support", _1) }
   active = [[1.method(:minute), numeric], [1.method(:minutes), numeric], [1.method(:hour), numeric],
     [1.method(:hours), numeric], [1.method(:day), numeric], [1.method(:days), numeric],
     [ActiveSupport::Duration.instance_method(:ago), duration],
     [ActiveSupport::Duration.instance_method(:since), duration], [ActiveSupport::Duration.instance_method(:from_now), duration],
     [Time.method(:current), time], [Time.instance_method(:since), time],
-    [ActiveSupport::TimeWithZone.instance_method(:since), zone]]
+    [ActiveSupport::TimeWithZone.instance_method(:since), zone], [1.method(:weeks), numeric], [1.method(:week), numeric],
+    [1.method(:months), integer], [1.method(:month), integer], [1.method(:years), integer], [1.method(:year), integer],
+    [ActiveSupport::Duration.instance_method(:coerce), duration]]
   check.holds("each method the contract reads is the one of the locked file") do
     active.all? { |method, path| method.source_location&.first == path }
   end
@@ -82,5 +86,22 @@ Contracts::Conformance.run("duration", application: false, plan: :required) do |
     end
   end
 
-  check.saw(units:, explicit:, implicit:, later:)
+  calendar = check.observing { %w[week month months year years].to_h { [_1, 1.public_send(_1).class.name] } }
+  check.holds("a month and a year are the lengths of their calendar parts") do
+    1.month == ActiveSupport::Duration.months(1) && 1.year == ActiveSupport::Duration.years(1) && 1.week == 7.days
+  end
+  # A number below one minute and one above it, compared with one minute.
+  compared = check.observing do
+    { "Float" => [30.5, 90.5], "Integer" => [30, 90] }.transform_values do |numbers|
+      %w[< <= > >=].to_h { |operator| [operator, numbers.map { _1.public_send(operator, 1.minute) }] }
+    end
+  end
+  check.holds("a number refuses to compare with a value that has no coerce") do
+    1.5 < Object.new
+    false
+  rescue ArgumentError
+    true
+  end
+
+  check.saw(units:, explicit:, implicit:, later:, calendar:, compared:)
 end

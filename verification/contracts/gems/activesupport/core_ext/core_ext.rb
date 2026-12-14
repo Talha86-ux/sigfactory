@@ -12,13 +12,15 @@
 
 require "prism"
 require_relative "../../../contract"
+require_relative "../../../class_body"
 require_relative "../../../../dependencies/dependency_composition"
 
 module Contracts
   class CoreExt < Contract
     about "Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, " \
       "and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, " \
-      "as do its httpdate, month, day, monday?, between?, and the difference of two times."
+      "as do its httpdate, month, day, monday?, between?, and the difference of two times; " \
+      "remove, parameterize, starts_with?, ends_with?, megabytes, and compact_blank keep to their classes, and try is untyped."
     # Where the chain declared it, after the durations.
     after "duration"
 
@@ -36,8 +38,15 @@ module Contracts
         "def zone", "::ActiveSupport::IsolatedExecutionState[:time_zone] || zone_default"
       ],
       "lib/active_support/core_ext/string/inflections.rb" => [
-        "def pluralize(count = nil, locale = :en)", "dup", "ActiveSupport::Inflector.pluralize(self, locale)"
+        "def pluralize(count = nil, locale = :en)", "dup", "ActiveSupport::Inflector.pluralize(self, locale)",
+        'def parameterize(separator: "-", preserve_case: false, locale: nil)',
+        "ActiveSupport::Inflector.parameterize(self, separator: separator, preserve_case: preserve_case, locale: locale)"
       ],
+      "lib/active_support/core_ext/string/filters.rb" => [
+        "def remove(*patterns)", "dup.remove!(*patterns)", "def remove!(*patterns)", 'gsub! pattern, ""', "String#remove!: self"
+      ],
+      "lib/active_support/core_ext/numeric/bytes.rb" => ["def megabytes", "self * MEGABYTE"],
+      "lib/active_support/core_ext/enumerable.rb" => ["def compact_blank # :nodoc:", "Hash#compact_blank: reject { |_k, v| v.blank? }"],
       "lib/active_support/core_ext/module/delegation.rb" => [
         "def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"
       ]
@@ -68,6 +77,22 @@ module Contracts
     end
     derives "the methods that Time#- runs, read from the order of the locked aliases"
     # It runs each method on the bundle's own Active Support.
+    # The two names of String are aliases in its class body, so the block
+    # reads them.
+    stands_on "activesupport", { "lib/active_support/core_ext/string/starts_ends_with.rb" => [] } do |source|
+      { string_aliases: ClassBody.aliases(source, "String") }
+    end
+    # try of a value calls the named method only when the value answers it,
+    # and try of nil gives nil: the result is the named method's, which
+    # the signature does not know, so it stays untyped.
+    stands_on "activesupport", "lib/active_support/core_ext/object/try.rb" => [
+      "def try(*args, &block)", "ActiveSupport::Tryable#try: elsif respond_to?(args.first)",
+      "ActiveSupport::Tryable#try: public_send(*args, &block)", "def try(*, &)", "NilClass#try: nil"
+    ] do |source|
+      { tryable: ClassBody.says?(source, "Object", :include, "ActiveSupport::Tryable") }
+    end
+    derives "that String#starts_with? and #ends_with? are aliases of start_with? and end_with?, read from the locked class body",
+      "that Object includes ActiveSupport::Tryable, read from the locked class body"
     observed_by "core_ext_conformance"
 
     # What blank? gives for each value the conformance tries.
@@ -87,12 +112,17 @@ module Contracts
       "time_minus_zoned" => "Float" }.freeze
     # The readers that the contract types, of the ones the locked loop defines.
     READERS = %w[month day].freeze
+    # What each call gives: the class, the answers for a match and a miss,
+    # and what try gives for a method a value has, for nil, and for a
+    # method the value lacks.
+    CALLED = { "remove" => "String", "parameterize" => "String", "starts_with" => [true, false], "ends_with" => [true, false],
+      "megabytes" => "Integer", "compact_blank" => "Hash", "try" => [1, nil, nil], "tryable" => true }.freeze
     # What the gems must show before the signatures say it.
     SEEN = { "blank" => BLANK, "zoned_blank_owner" => "ActiveSupport::TimeWithZone",
       "html_safe" => "ActiveSupport::SafeBuffer", "sentence" => SENTENCE,
       "zone_unset" => "nil", "zone_set" => "ActiveSupport::TimeZone", "calendar" => CALENDAR, "plural" => PLURAL,
       "compare" => { "time" => [true, false], "zoned" => [false, true] }, "compare_owner" => "Comparable",
-      "delegate" => %w[Symbol Symbol], "delegate_owner" => "Module", "zoned" => ZONED_CALLS }.freeze
+      "delegate" => %w[Symbol Symbol], "delegate_owner" => "Module", "zoned" => ZONED_CALLS, "called" => CALLED }.freeze
 
     def self.write(page)
       page.observed(**SEEN)
@@ -135,6 +165,25 @@ module Contracts
           ["def #{operator}: (::Time | ::ActiveSupport::TimeWithZone) -> bool"]))
       end
       zoned(page, methods)
+      called(page, methods)
+    end
+
+    # The aliases of String that the contract types, each with the method it names.
+    STRING_ALIASES = [%w[starts_with? start_with?], %w[ends_with? end_with?]].freeze
+
+    # Methods that a String, an Integer, a Hash, and a value or nil answer.
+    def self.called(page, methods)
+      found = page.sources.values
+      aliases = found.flat_map { _1.fetch(:string_aliases, []) }
+      STRING_ALIASES.each { |pair| page.add("class ::String\n  alias #{pair.join(' ')}\nend\n") if aliases.include?(pair) }
+      page.add(reopen(methods, "::String", ["def remove: (*(::String | ::Regexp)) -> ::String"]))
+      # The options are handed on to the inflector, so they stay open.
+      page.add(reopen(methods, "::String", ["def parameterize: (?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String"]))
+      page.add(reopen(methods, "::Integer", ["def megabytes: () -> ::Integer"]))
+      page.add(reopen(methods, "::Hash", ["def compact_blank: () -> ::Hash[K, V]"], header: "class ::Hash[unchecked out K, unchecked out V]"))
+      return unless found.any? { _1[:tryable] }
+      page.add(reopen(methods, "::Object", ["def try: (*untyped) ?{ (*untyped) -> untyped } -> untyped"]))
+      page.add(reopen(methods, "::NilClass", ["def try: (*untyped) ?{ (*untyped) -> untyped } -> nil"]))
     end
 
     # The methods of a TimeWithZone that hand the call to its UTC time or
@@ -242,6 +291,14 @@ module Contracts
       probe.accepts "now - time", now: EITHER, time: EITHER, as: "::Float"
       probe.refuses "time.month", time: ZONED, as: "::String"
       probe.refuses "time.between?(other)", time: ZONED, other: "::Time", as: "bool", because: "Ruby::InsufficientPositionalArguments"
+      probe.accepts 'text.starts_with?("a") && text.ends_with?("b")', text: "::String", as: "bool"
+      probe.accepts "text.remove(/b/, \"c\")", text: "::String", as: "::String"
+      probe.accepts 'text.parameterize(separator: "_")', text: "::String", as: "::String"
+      probe.accepts "5.megabytes", as: "::Integer"
+      probe.accepts "flags.compact_blank", flags: "::Hash[::Symbol, bool]", as: "::Hash[::Symbol, bool]"
+      probe.accepts "value.try(:size)", value: "::String?", as: "untyped"
+      probe.refuses "text.remove(1)", text: "::String", as: "::String", because: "Ruby::ArgumentTypeMismatch"
+      probe.refuses "5.megabytes", as: "::String"
     end
 
     # The constructors of the Lean model, by the names the conformance uses.

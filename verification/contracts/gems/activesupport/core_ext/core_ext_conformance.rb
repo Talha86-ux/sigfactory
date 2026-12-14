@@ -84,9 +84,18 @@ Contracts::Conformance.run("core_ext", application: false, plan: :required) do |
   end
   check.holds("between? takes two times") { raises.call(ArgumentError) { zoned.between?(early) } }
 
+  called = check.observing do
+    { "remove" => "a-b".remove("-", /b/).class.name, "parameterize" => "A B".parameterize(separator: "_").class.name,
+      "starts_with" => ["ab".starts_with?("a"), "ab".starts_with?("b")], "ends_with" => ["ab".ends_with?("b"), "ab".ends_with?("a")],
+      "megabytes" => 5.megabytes.class.name, "compact_blank" => { a: 1, b: nil, c: "" }.compact_blank.class.name,
+      "try" => ["x".try(:size), nil.try(:size), "x".try(:no_such_method)], "tryable" => Object.include?(ActiveSupport::Tryable) }
+  end
+  check.holds("compact_blank keeps the values that are not blank") { { a: 1, b: nil, c: "" }.compact_blank == { a: 1 } }
+  check.holds("remove refuses an argument that is no pattern") { raises.call(TypeError) { "a".remove(1) } }
+
   check.saw(blank:, zoned_blank_owner: zoned.method(:blank?).owner.name,
     html_safe: safe.class.name, sentence:, zone_unset:, zone_set:,
     calendar: calendar.transform_values { _1.class.name }, plural:,
-    compare:, compare_owner: zoned.method(:<).owner.name, zoned: calls,
+    compare:, compare_owner: zoned.method(:<).owner.name, zoned: calls, called:,
     delegate: delegated.map { _1.class.name }, delegate_owner: holder.method(:delegate).owner.name)
 end

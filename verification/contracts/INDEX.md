@@ -454,19 +454,23 @@ Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_
 
 - Folder: [gems/activesupport/duration](gems/activesupport/duration/)
 - Reads the signatures after: `application_surface`
-- Stands on activesupport: 20 lines of 4 files
+- Stands on activesupport: 30 lines of 5 files
+- Reads from the locked code on each run: the singular names of weeks, months, and years, read from the aliases of the locked class bodies
 - Conformance: runs on the gems that the conformances share
+- Takes for true: Float and Integer compare with a value that is no Numeric through that value's coerce, and raise when the comparison gives nil
 - Lean model: [Duration.lean](gems/activesupport/duration/Duration.lean)
 
 ### core_ext
 
-Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, as do its httpdate, month, day, monday?, between?, and the difference of two times.
+Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, as do its httpdate, month, day, monday?, between?, and the difference of two times; remove, parameterize, starts_with?, ends_with?, megabytes, and compact_blank keep to their classes, and try is untyped.
 
 - Folder: [gems/activesupport/core_ext](gems/activesupport/core_ext/)
 - Reads the signatures after: `duration`
-- Stands on activesupport: 43 lines of 10 files
+- Stands on activesupport: 59 lines of 15 files
 - Reads from the locked code on each run: the readers that ActiveSupport::TimeWithZone hands to its time, read from the locked loop that defines them
 - Reads from the locked code on each run: the methods that Time#- runs, read from the order of the locked aliases
+- Reads from the locked code on each run: that String#starts_with? and #ends_with? are aliases of start_with? and end_with?, read from the locked class body
+- Reads from the locked code on each run: that Object includes ActiveSupport::Tryable, read from the locked class body
 - Conformance: runs on the gems that the conformances share
 - Lean model: [CoreExt.lean](gems/activesupport/core_ext/CoreExt.lean)
 

@@ -45,6 +45,24 @@ module Contracts
       end
     end
 
+    # The aliases that the body of the class or module says as statements
+    # of their own, in order, each as [new name, old name]: `alias new old`
+    # and `alias_method :new, :old`. A name in either form is a plain
+    # symbol; an alias with another argument is not one of them.
+    def aliases(source, name)
+      body = find(source, name)&.body
+      return [] unless body.is_a?(Prism::StatementsNode)
+      body.body.filter_map do |node|
+        names =
+          case node
+          when Prism::AliasMethodNode then [node.new_name, node.old_name]
+          when Prism::CallNode
+            node.arguments&.arguments if node.name == :alias_method && !node.receiver && !node.block
+          end
+        names.map(&:unescaped) if names&.size == 2 && names.all?(Prism::SymbolNode)
+      end
+    end
+
     def scope(statements, name, above)
       statements.body.each do |node|
         next unless node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)

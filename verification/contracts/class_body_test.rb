@@ -55,4 +55,10 @@ class ClassBodyTest < Minitest::Test
       "class Crate\n  self.include Sealing\nend\n"
     ].each { refute Contracts::ClassBody.says?(_1, "Crate", :include, "Sealing"), _1 }
   end
+
+  def test_the_aliases_said_at_the_top_of_the_body_in_order
+    source = "class Crate\n  alias :lid :cover\n  alias_method :top, :lid\n  def seal\n    alias_method :no, :seal\n  end\n  alias_method :to, from\nend\n"
+    assert_equal [%w[lid cover], %w[top lid]], Contracts::ClassBody.aliases(source, "Crate")
+    assert_equal [], Contracts::ClassBody.aliases(source, "Shelf")
+  end
 end

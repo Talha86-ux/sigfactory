@@ -145,6 +145,58 @@ module Sigfactory
       ["ActionController::ConditionalGet::ClassMethods", "etag", NO_LAMBDAS, "", "", " { (?untyped options) [self: SELF] -> untyped }"]
     ].freeze #: Array[[String, String, Array[String], String, String, String]]
 
+    # A proc that Rails runs on an instance, as ActiveSupport::Callbacks
+    # calls one: with instance_exec, so the instance is its self, and with
+    # the instance, and the rest of the chain for one around something. The
+    # instance is a parameter too because Steep checks no call in a lambda
+    # whose type names `instance` as its self and nowhere else.
+    CALLBACK = "^(instance, ?untyped) [self: instance] -> untyped" #: String
+
+    # A block that Rails runs on an instance, whatever it takes.
+    INSTANCE_BLOCK = "?{ (?) [self: instance] -> untyped }" #: String
+
+    # The class macros of Rails that run what they take on an instance of
+    # the class they are called on: the class or module that defines each,
+    # whether on itself, the names, whether a proc among the positional
+    # arguments runs there, the options whose proc runs there, and whether
+    # the block does. Each is a statement about the public API of Rails:
+    # the callback macros hand their filters, their `if:` and `unless:`, and
+    # their block to ActiveSupport::Callbacks, which runs a proc with
+    # instance_exec; a validation hands its `if:` and `unless:` to the
+    # callback its validator becomes; rescue_from runs its block with
+    # instance_exec. A signature that declares the macro stands as it is.
+    # Where none does, the booted app reports the method on the class or
+    # module named here, and its signature says so. An override in the
+    # app or in another library is another method, which this never types.
+    ACTIONS = %w[before_action after_action around_action].flat_map { [_1, "prepend_#{_1}", "append_#{_1}"] }.freeze #: Array[String]
+    RECORD_CALLBACKS = [
+      *%w[save create update destroy].flat_map { |event| %w[before after around].map { "#{_1}_#{event}" } },
+      "after_initialize", "after_find", "after_touch"
+    ].freeze #: Array[String]
+    CONDITIONS = %w[if unless].freeze #: Array[String]
+    NO_OPTIONS = [] #: Array[String]
+    INSTANCE_MACROS = [
+      ["AbstractController::Callbacks::ClassMethods", false, ACTIONS, true, CONDITIONS, true],
+      ["ActiveRecord::Base", true, RECORD_CALLBACKS, true, CONDITIONS, true],
+      ["ActiveModel::Validations::Callbacks::ClassMethods", false, %w[before_validation after_validation], true, CONDITIONS, true],
+      ["ActiveRecord::Transactions::ClassMethods", false,
+       %w[after_commit after_save_commit after_create_commit after_update_commit after_destroy_commit after_rollback], true, CONDITIONS, true],
+      ["ActiveModel::Validations::ClassMethods", false, %w[validate], true, CONDITIONS, true],
+      ["ActiveModel::Validations::ClassMethods", false, %w[validates validates!], false, CONDITIONS, false],
+      ["ActiveModel::Validations::HelperMethods", false,
+       %w[absence acceptance comparison confirmation exclusion format inclusion length numericality presence].map { "validates_#{_1}_of" },
+       false, CONDITIONS, false],
+      ["ActiveRecord::Validations::ClassMethods", false,
+       %w[validates_absence_of validates_associated validates_length_of validates_numericality_of validates_presence_of validates_uniqueness_of],
+       false, CONDITIONS, false],
+      ["ActiveJob::Callbacks::ClassMethods", false,
+       %w[enqueue perform].flat_map { |event| %w[before after around].map { "#{_1}_#{event}" } }, true, CONDITIONS, true],
+      ["ActionMailer::Callbacks::ClassMethods", false, %w[before_deliver after_deliver around_deliver], true, CONDITIONS, true],
+      ["ActionCable::Channel::Callbacks::ClassMethods", false,
+       %w[before_subscribe after_subscribe before_unsubscribe after_unsubscribe], true, CONDITIONS, true],
+      ["ActiveSupport::Rescuable::ClassMethods", false, %w[rescue_from], false, NO_OPTIONS, true]
+    ].freeze #: Array[[String, bool, Array[String], bool, Array[String], bool]]
+
     # What a mailer's action returns when the class is called. The delivery
     # is a Delegator: it hands each method it does not define to the mail
     # message the action makes, so it answers the message's methods too.
@@ -399,36 +451,48 @@ module Sigfactory
     # RBS's trailing positionals wrongly, so such a method takes any
     # positionals. A keyword RBS cannot spell, or one named twice, makes it
     # take any keywords.
+    # rest is the type of each positional a rest parameter takes. options
+    # gives a type to each keyword named, and adds the ones the method does
+    # not name, for a method that takes its options as a hash: it then
+    # takes any other keyword too.
     # @rbs parameters: Array[Facts::Parameter]
-    #: (Array[Facts::Parameter]) -> String
-    def self.parameters(parameters)
+    # @rbs rest: String
+    # @rbs options: Hash[String, String]
+    #: (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String]) -> String
+    def self.parameters(parameters, rest: "untyped", options: {})
       positional = [] #: Array[String]
       keywords = {} #: Hash[String, String]
       # 0 while the required ones lead, 1 after an optional, 2 after a rest.
       stage = 0
       spellable = true
-      rest = nil #: String?
+      others = nil #: String?
       parameters.each do |parameter|
         raw = parameter.name
         name = raw && raw.match?(PARAMETER) ? " #{raw}" : ""
         case parameter.kind
         when "req" then stage.zero? ? positional << "untyped#{name}" : spellable = false
         when "opt" then stage <= 1 ? positional << "?untyped#{name}" : spellable = false
-        when "rest" then stage <= 1 ? positional << "*untyped#{name}" : spellable = false
+        when "rest" then stage <= 1 ? positional << "*#{rest}#{name}" : spellable = false
         when "keyreq", "key"
           keyword = raw.to_s
           if keyword.match?(KEYWORD) && !keywords.key?(keyword)
-            keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: untyped"
+            keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: #{options.fetch(keyword, "untyped")}"
           else
-            rest ||= ""
+            others ||= ""
           end
-        when "keyrest" then rest = name
+        when "keyrest" then others = name
         end
         stage = [stage, { "opt" => 1, "rest" => 2 }.fetch(parameter.kind, 0)].max
       end
       positional = ["*untyped"] unless spellable
+      options.each do |keyword, type|
+        next if keywords.key?(keyword)
+
+        keywords[keyword] = "?#{keyword}: #{type}"
+        others ||= ""
+      end
       list = positional + keywords.values
-      list << "**untyped#{rest}" if rest
+      list << "**untyped#{others}" if others
       "(#{list.join(", ")})"
     end
 
@@ -607,6 +671,15 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def outside?(name) = @outside.include?(name)
+
+      # Whether the module named is one outside the app's code that no
+      # signature declares, and the booted app reports the method on it.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def reported?(owner, name)
+        outside?(owner) && namespace_of(owner).defined_methods.any? { !_1.singleton && _1.name == name && _1.visibility == "public" }
+      end
 
       # Whether two or more models include the module named, and nothing
       # else does.
@@ -1147,14 +1220,16 @@ module Sigfactory
       # which leaves a lambda's self the class and refuses every call in it.
       # A lambda that says its self is checked on the controller; a Symbol,
       # which Rails also takes, is its own overload, so a lambda that does
-      # not check is refused rather than taken by the other.
+      # not check is refused rather than taken by the other. Where no
+      # signature declares the module of a macro, the booted app reports the
+      # macro on it, and the lambdas are the controller's all the same.
       #: () -> Array[String]
       def controller_macros
         return [] unless @namespace.kind == "class" && @writer.controller?(@name)
 
         callback = "^() [self: ::#{@name}] -> untyped"
         CONTROLLER_MACROS.filter_map do |owner, name, options, before, after, block|
-          next unless @writer.declared.member?(owner, :instance, name)
+          next unless @writer.declared.member?(owner, :instance, name) || @writer.reported?(owner, name)
           next if defines?(true, name) || declared?(:singleton, name)
 
           # A macro with no lambda option, such as etag, takes only its block.
@@ -1193,7 +1268,44 @@ module Sigfactory
           end
           # RBS makes initialize private whatever it says.
           visibility = method.visibility == "private" && !initialize ? "private " : ""
-          "#{visibility}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> #{initialize ? "void" : "untyped"}"
+          head = "#{visibility}def #{"self." if method.singleton}#{name}: "
+          if (overloads = instance_macro(method))
+            next "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
+          end
+
+          "#{head}#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{initialize ? "void" : "untyped"}"
+        end
+      end
+
+      # The overloads of a class macro of Rails that runs what it takes on an
+      # instance (INSTANCE_MACROS), where this is the class or module of
+      # Rails that defines it and no signature declares that one: the shape
+      # the booted app reports, with the instance as the self of the block
+      # and of each proc. An option takes a proc that runs on the instance
+      # or anything else, which a type variable says without a union that
+      # would end as untyped. Positional arguments are procs or anything
+      # else, as two overloads: Steep refuses a splat for a rest parameter
+      # of a union. nil where the method is not such a macro, or its shape
+      # has no place for what the statement names, so it stays untyped.
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> Array[String]?
+      def instance_macro(method)
+        return unless @writer.outside?(@name) && method.visibility == "public"
+
+        _, _, _, filters, options, block = INSTANCE_MACROS.find do |owner, singleton, names, _, _, _|
+          owner == @name && singleton == method.singleton && names.include?(method.name)
+        end
+        return if filters.nil? || options.nil?
+
+        kinds = method.parameters.map(&:kind)
+        return if filters && !kinds.include?("rest")
+        return unless options.empty? || kinds.include?("rest") || kinds.include?("keyrest")
+
+        types = options.to_h { [_1, "(#{CALLBACK}) | T"] }
+        generic = options.empty? ? "" : "[T] "
+        rests = filters ? [CALLBACK, "untyped"] : ["untyped"]
+        rests.map do |rest|
+          "#{generic}#{Signatures.parameters(method.parameters, rest: rest, options: types)} #{block ? INSTANCE_BLOCK : BLOCK} -> untyped"
         end
       end
 

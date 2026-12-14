@@ -102,4 +102,119 @@ class NoCollectionTest < Minitest::Test
       assert File.file?(File.join(dir, "sig/sigfactory/active_record/relation.rbs"))
     end
   end
+
+  # One class per kind the callback macros of Rails are called on. Every
+  # line but the one that misspells a method is right code: Rails runs the
+  # block and each lambda on an instance, where the private methods are.
+  INSTANCE_RUN = {
+    "app/controllers/application_controller.rb" => <<~RUBY,
+      class ApplicationController < ActionController::Base
+        protect_from_forgery with: :exception, unless: -> { api? }
+        rate_limit to: 10, within: 60, by: -> { client }, with: -> { slow_down }
+        content_security_policy(if: -> { api? }) { |policy| policy.default_src(client) }
+        before_action :sign_in, only: :show, unless: -> { api? }
+        before_action { sign_in }
+        prepend_before_action -> { sign_in }, if: :api?
+        around_action ->(controller, action) { action.call if client }
+        after_action { sign_inn }
+        rescue_from(ActiveRecord::RecordNotFound) { slow_down }
+
+        private
+
+        def api? = request.format.json?
+        def client = request.remote_ip
+        def sign_in = nil
+        def slow_down = head(:too_many_requests)
+      end
+    RUBY
+    "app/models/timed_coupon.rb" => <<~RUBY,
+      class TimedCoupon < Coupon
+        before_create { self.code = fresh_code }
+        before_save :stamp, if: -> { code.blank? }, unless: :expired?
+        before_validation -> { self.code ||= fresh_code }, on: :create
+        after_create_commit -> { self.class.sweep }
+        after_commit { stamp }
+        after_destroy { stmp }
+        validates :code, presence: true, if: -> { new_record? || expired? }
+        validates_presence_of :percent, unless: -> { expired? }
+        validate { stamp if expired? }
+
+        def self.sweep = nil
+        def expired? = expires_on.nil?
+
+        private
+
+        def fresh_code = "TIMED"
+        def stamp = nil
+      end
+    RUBY
+    "app/jobs/sweep_job.rb" => <<~RUBY,
+      class SweepJob < ActiveJob::Base
+        before_perform { note }
+        around_perform ->(job, block) { block.call if note }
+        after_enqueue :note, if: -> { note }
+        after_perform { nte }
+        rescue_from(StandardError) { note }
+
+        def perform = nil
+
+        private
+
+        def note = nil
+      end
+    RUBY
+    "app/channels/stock_channel.rb" => <<~RUBY,
+      class StockChannel < ApplicationCable::Channel
+        before_subscribe { greet }
+        after_subscribe :greet, unless: -> { greet }
+        before_unsubscribe { gret }
+
+        private
+
+        def greet = nil
+      end
+    RUBY
+    "app/mailers/notice_mailer.rb" => <<~RUBY
+      class NoticeMailer < ActionMailer::Base
+        before_action { stamp }
+        before_deliver -> { stamp }
+        after_deliver { stmp }
+
+        private
+
+        def stamp = nil
+      end
+    RUBY
+  }.freeze
+
+  MISSPELLED = <<~TEXT
+    app/channels/stock_channel.rb:4:23: [error] Type `::StockChannel` does not have method `gret`
+    app/controllers/application_controller.rb:9:17: [error] Type `::ApplicationController` does not have method `sign_inn`
+    app/jobs/sweep_job.rb:5:18: [error] Type `::SweepJob` does not have method `nte`
+    app/mailers/notice_mailer.rb:4:18: [error] Type `::NoticeMailer` does not have method `stmp`
+    app/models/timed_coupon.rb:7:18: [error] Type `::TimedCoupon` does not have method `stmp`
+  TEXT
+
+  # With no collection, the booted app reports each callback macro on the
+  # class or module of Rails that defines it, and its signature gives the
+  # block and the lambdas the instance as their self. The shop loads no
+  # controller of its own, so the copy also loads Action Controller, and
+  # keeps the mailer's helpers out of the controller's views, where the
+  # mailer's own methods are not.
+  def test_a_block_that_rails_runs_on_an_instance_is_checked_on_the_instance
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
+      Probe.write(dir, "Steepfile", STEEPFILE)
+      application = File.read(File.join(dir, "config/application.rb"))
+      application = application.sub(%(require "action_cable/engine"\n)) { "#{_1}require \"action_controller/railtie\"\n" }
+                               .sub("    config.eager_load = false\n") { "#{_1}    config.action_controller.include_all_helpers = false\n" }
+      Probe.write(dir, "config/application.rb", application)
+      INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
+      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = (MISSPELLED + KNOWN + WRONG).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+    end
+  end
 end

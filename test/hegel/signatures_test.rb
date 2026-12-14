@@ -308,6 +308,33 @@ class SignaturesPropertyTest < Minitest::Test
     end
   end
 
+  # Whatever parameters Ruby reports, a method that takes typed options is
+  # written as one RBS can read: each option is a keyword of that type,
+  # any other keyword is taken, and the positionals are the ones the
+  # method has without the options.
+  def test_parameters_with_typed_options_parse_and_keep_the_positionals
+    Hegel.test(**SETTINGS) do |tc|
+      parameters = defined_method(tc, "call", false).parameters
+      names = tc.draw(arrays(sampled_from(%w[if unless with]), min_size: 1, unique: true))
+      option = "(#{Sigfactory::Signatures::CALLBACK}) | T"
+      written = Sigfactory::Signatures.parameters(parameters, options: names.to_h { [_1, option] })
+      type = RBS::Parser.parse_method_type("[T] #{written} #{Sigfactory::Signatures::INSTANCE_BLOCK} -> untyped").type
+      plain = RBS::Parser.parse_method_type("#{Sigfactory::Signatures.parameters(parameters)} -> untyped").type
+      keywords = type.required_keywords.merge(type.optional_keywords)
+      names.each do |name|
+        proc_type, variable = keywords.fetch(name.to_sym).type.types
+        assert_instance_of RBS::Types::Bases::Instance, proc_type.self_type
+        assert_equal :T, variable.name
+      end
+      assert type.rest_keywords
+      assert_equal [plain.required_positionals.size, plain.optional_positionals.size, plain.rest_positionals.nil?],
+                   [type.required_positionals.size, type.optional_positionals.size, type.rest_positionals.nil?]
+      assert_equal (plain.required_keywords.keys + plain.optional_keywords.keys + names.map(&:to_sym)).uniq.sort, keywords.keys.sort
+    rescue RBS::ParsingError => e
+      flunk "#{written}: #{e.message}"
+    end
+  end
+
   def test_facts_round_trip_through_json
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)

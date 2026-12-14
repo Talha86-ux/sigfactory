@@ -15,13 +15,18 @@ module Contracts
   module ContractCase
     MODELS = {}
 
-    # The folder that holds the built Lean model of a contract, built once a run.
+    # The folder that holds the built Lean models that the certificate of
+    # a contract needs (its own, and those of the contracts it certifies
+    # with), built once a run.
     def self.model(folder)
       MODELS[folder.name] ||= begin
         build = Dir.mktmpdir
         Minitest.after_run { FileUtils.remove_entry(build) }
-        output, status = Open3.capture2e("lean", "-o", File.join(build, "#{folder.constant}.olean"), folder.model)
-        raise "#{folder.model} does not build:\n#{output}" unless status.success?
+        Contracts.models(folder).each do |model|
+          compiled = File.join(build, "#{File.basename(model, '.lean')}.olean")
+          output, status = Open3.capture2e({ "LEAN_PATH" => build }, "lean", "-o", compiled, model)
+          raise "#{model} does not build:\n#{output}" unless status.success?
+        end
         build
       end
     end

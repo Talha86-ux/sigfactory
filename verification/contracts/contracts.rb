@@ -111,6 +111,18 @@ module Contracts
     list
   end
 
+  # The Lean models that the certificate of a contract needs, in the order
+  # Lean builds them: the models of the contracts it names with
+  # `certifies_with`, then its own.
+  def self.models(contract, contracts = all)
+    others = contract.implementation.certified_with.map do |name|
+      other = contracts.find { _1.name == name }
+      raise Refused, "#{contract.name} certifies with #{name}, which is no contract here with a Lean model" unless other&.model
+      other.model
+    end
+    [*others, contract.model].compact
+  end
+
   # The gems of a Gemfile.lock: each spec line sits four spaces deep.
   def self.locked(lock) = lock.scan(/^ {4}([A-Za-z0-9][\w.-]*) \(/).flatten.uniq
 

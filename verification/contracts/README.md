@@ -83,6 +83,7 @@ The head says what the contract stands on, in words that every tool reads from t
 | `at_run_time` | A value that the reviewed methods read while they run, and how the contract holds it: `:argument`, or `guarded:`, `assumed:`, `free:` with the reason |
 | `observed_by` | The conformances that run the methods the contract reads |
 | `assumes` | What the contract takes for true of an application without a check |
+| `certifies_with` | The contracts whose Lean models the certificate uses beside the contract's own, where a checker that another model proves decides on lines this contract wrote. `certify` names such a checker as `lean.of("routes", "sameCases")` |
 
 The three methods:
 
@@ -155,7 +156,7 @@ end
 1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest, the evidence of each file, and what the contract asks about the application), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. A conformance `on: :application` runs in the root of the application of the run instead, in its bundle and its test environment. A conformance `on: :archives` runs in the repository's root in the verifier's bundle, with the lock and the folder of locked archives too. Its output is `observations.json`. It stops the run when the gems disagree with the model.
 2. `application/portable.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
 3. `rbs validate` reads `signature.rbs`. At the one place where the signatures do not stand by themselves (`model_surface`: a skeleton of the application may name a superclass that the gem constants declare after it), the contract's folder holds a file `open` with the reason, and `application_surface.rbs`, which holds those signatures too, is validated in its place.
-4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name. Lean builds the model and checks the file.
+4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name, and prints the models to build: those of the contracts the head names with `certifies_with`, then the contract's own. Lean builds them and checks the file.
 5. The uses of `examples` are checked with the other probes at the end.
 
 All of it lands in `<output>/contracts/<name>/`.
@@ -200,6 +201,6 @@ In short: the model proves a checker for every application, `certify` decodes th
 
 Ask on the ticket before you work around one of these. Each is a change to the shared files, and one session makes it.
 
-- A Lean model that imports another model.
+- A Lean model that imports another model. (A certificate can use the model of another contract, with `certifies_with`; a model itself still stands alone.)
 - A place in the order that `PLACES` does not name. One session adds the place to `PLACES` and to `application/portable.rb`.
 - Annotated copies of the checked files (a contract that changes what the checker reads, not the signatures).

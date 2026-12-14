@@ -44,9 +44,10 @@ module Contracts
         contract.instance_variable_set(:@derived, [])
         contract.instance_variable_set(:@assumptions, [])
         contract.instance_variable_set(:@questions, {})
+        contract.instance_variable_set(:@certified_with, [])
       end
 
-      attr_reader :premises, :parts, :run_time_values, :observers, :assumptions, :derived, :questions
+      attr_reader :premises, :parts, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
 
       # Whose gems the contract's own conformance runs on: nil for the gems
       # the pipeline's conformances share, :target for the target's own,
@@ -144,6 +145,12 @@ module Contracts
       # What the contract takes for true of an application without a check.
       def assumes(*sentences) = @assumptions.concat(sentences)
 
+      # The contracts whose Lean models the certificate uses beside the
+      # contract's own: a checker that another model proves, asked about
+      # lines that this contract wrote. `certify` names such a checker
+      # with `lean.of("contract", "checker")`.
+      def certifies_with(*names) = @certified_with.concat(names)
+
       # The evidence of each file the contract stands on, or nil when one
       # does not stand on this lock. The files of a part that stands on
       # this lock are among them, so the conformance is held to those too.
@@ -203,7 +210,7 @@ module Contracts
       def certificate(folder)
         report = JSON.parse(File.read(File.join(folder, "report.json")))
         return unless respond_to?(:certify) && report["written"]
-        lean = Lean.new(name.split("::").last)
+        lean = Lean.new(name.split("::").last, certified_with)
         certify(lean, report, Written.new(File.read(File.join(folder, "signature.rbs"))))
         lean.text
       end
@@ -421,9 +428,19 @@ module Contracts
   # `decide` is one statement that Lean must find true, about values that
   # the contract decoded from the report and the written signatures.
   class Lean
-    def initialize(model)
-      @lines = ["import #{model}", "open Sigfactory.#{model}"]
+    # `others` are the contracts named with `certifies_with`: their models
+    # are imported and not opened, so a name of one never hides a name of
+    # the contract's own model.
+    def initialize(model, others = [])
+      @others = others.to_h { [_1, _1.split("_").map(&:capitalize).join] }
+      @lines = ["import #{model}", *@others.values.map { "import #{_1}" }, "open Sigfactory.#{model}"]
       @count = 0
+    end
+
+    # A name of the model of another contract, for `decide` or `state`.
+    def of(contract, name)
+      model = @others.fetch(contract) { raise "The head of the contract does not say `certifies_with #{contract.inspect}`" }
+      "Sigfactory.#{model}.#{name}"
     end
 
     # `checker arguments = true`, for Lean to decide.

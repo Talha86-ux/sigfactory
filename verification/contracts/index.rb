@@ -59,6 +59,7 @@ module Contracts
       contract.questions.each_key { lines << "- Asks the application: `#{_1}`" }
       contract.assumptions.each { lines << "- Takes for true: #{_1}" }
       lines << "- Lean model: #{folder.model ? "[#{File.basename(folder.model)}](#{path}/#{File.basename(folder.model)})" : 'none'}"
+      contract.certified_with.each { lines << "- Its certificate also uses the model of: `#{_1}`" }
       lines
     end
 

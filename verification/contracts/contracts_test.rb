@@ -325,6 +325,30 @@ class ContractsTest < Minitest::Test
     assert_raises(RuntimeError) { lean.tag("Minute now") }
   end
 
+  # A checker that the model of another contract proves can decide on
+  # lines of this one.
+  def test_a_certificate_can_use_the_model_of_another_contract
+    certify = "    def self.certify(lean, report, signatures)\n" \
+      "      lean.decide lean.of(\"lent_model\", \"accepts\"), lean.word(report.fetch(\"kind\")), about: \"the kind\"\n    end"
+    dir = root("shapes/lent_model" => idle, "shapes/borrower" => idle("    certifies_with \"lent_model\"\n#{certify}"),
+               "shapes/borrows_none" => idle("    certifies_with \"nobody\""))
+    %w[lent_model borrower].each { File.write(File.join(dir, "shapes/#{_1}/#{_1.split('_').map(&:capitalize).join}.lean"), "") }
+    contracts = Contracts.all(dir)
+    lent, borrower, lost = %w[lent_model borrower borrows_none].map { |name| contracts.find { _1.name == name } }
+    assert_equal [lent.model, borrower.model], Contracts.models(borrower, contracts)
+    assert_equal [lent.model], Contracts.models(lent, contracts)
+    assert_match(/borrows_none certifies with nobody, which is no contract here with a Lean model/,
+      assert_raises(Contracts::Refused) { Contracts.models(lost, contracts) }.message)
+    Dir.mktmpdir do |folder|
+      File.write(File.join(folder, "report.json"), JSON.generate(written: true, kind: "ink"))
+      File.write(File.join(folder, "signature.rbs"), "")
+      assert_equal "import Borrower\nimport LentModel\nopen Sigfactory.Borrower\n/-- the kind -/\n" \
+        "theorem emitted_0 : Sigfactory.LentModel.accepts \"ink\" = true := by decide\n", borrower.implementation.certificate(folder)
+    end
+    assert_match(/does not say `certifies_with "stranger"`/, assert_raises(RuntimeError) { Contracts::Lean.new("Borrower").of("stranger", "accepts") }.message)
+    assert_includes Contracts::Index.text(contracts.first(2)), "- Its certificate also uses the model of: `lent_model`\n"
+  end
+
   # A place that the chain does not reach would leave its contracts out.
   def test_a_place_that_never_ran_stops_the_run
     dir = root("shapes/left_out" => idle("    after \"formatted\""))
@@ -387,6 +411,8 @@ class ContractsTest < Minitest::Test
     refute_empty contracts
     assert_equal contracts.size, Contracts.ordered(contracts).values.sum(&:size)
     contracts.each { assert_respond_to _1.implementation, :render }
+    # Each model that a certificate is to use is one that is here.
+    contracts.each { Contracts.models(_1, contracts) }
   end
 
   def test_written_finds_a_class_inside_a_module_by_its_full_name

@@ -12,7 +12,7 @@ This works for any application, on any release of Rails and of its other gems, o
 For that, sigfactory holds no signature files for gems, and it does not change when a library has a new release.
 It holds a small set of axioms and a way to derive the rest from them, on the application's own machine:
 
-- **Axioms.** What Ruby's core does, and rules that give the type of a piece of code from its shape: a reader, a delegation, a lookup in a table. Each rule is proved once in Lean, for every code of that shape.
+- **Axioms.** What Ruby's core and its standard library do, as the signatures that come with RBS itself say, and rules that give the type of a piece of code from its shape: a reader, a delegation, a lookup in a table. Each rule is proved once in Lean, for every code of that shape.
 - **Facts.** What the booted application and its locked gems are: the columns, the associations, the routes, the tables that constants hold, and where each method is defined.
 - **Theorems.** The application's signatures. Each one follows from the axioms and the facts, with evidence that a second person or agent can check.
 

@@ -197,6 +197,32 @@ A column whose storage the schema step does not type, such as a Postgres
 array or a `time` column, still has Active Record's reader and writer;
 those are declared untyped on the model.
 
+A Rails app names `URI`, `JSON`, or `Digest` with no `require` of its own,
+because the frameworks loaded them. The rbs gem ships signatures of the
+standard library, and nothing names them for the checker when no RBS
+collection is read. So the surface replay also lists the require name of
+each file loaded once the frameworks are required, before it requires
+the test cases or anything of its own. The last stage,
+`with_standard_libraries`, adds a `library` line for each of those names
+that the rbs gem has a folder for (`net-http` for `net/http`), on the
+signatures of `with_application`, and `checked/` keeps that stage. It
+holds three assumptions, which the report lists under
+`standard_libraries`: the app boots every framework its lock holds; a
+signature is the rbs gem's, for the Ruby it came with, and a newer copy of
+a default gem in the lock is not compared with it; and a method a gem
+adds to a class of a standard library is not listed and stays refused,
+such as Active Support's `ERB::Util.html_escape_once`.
+On 2026-12-14 each of the three targets got the same 35 libraries. The
+errors and the untyped calls of the stage before and of this one:
+CodeTriage 94 and 1,335, then 94 and 1,330; Lobsters 309 and 4,048, then
+309 and 3,989; Writebook 256 and 2,841, then 260 and 2,726. A receiver
+that gets a type shows new errors and removes others. Writebook loses 12
+(`SecureRandom.uuid`, `to_json`) and gets 16: `request_uri` on the union
+that `URI.parse` returns (5), `origin` on a `URI::Generic` (2), a `String?`
+such as `URI#host` used as a String (8), and the one `html_escape_once`.
+Lobsters loses 4 and gets 4, one of them `BigDecimal#minutes`, which the
+duration contract does not declare on `Numeric`.
+
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that

@@ -36,6 +36,36 @@ class PortableTest < Minitest::Test
     RUBY
   end
 
+  def loaded_libraries(observation)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(observation)) if observation
+      Portable.loaded_libraries(dir)
+    end
+  end
+
+  def test_a_loaded_file_names_the_standard_library_the_rbs_gem_ships_for_it
+    libraries, report = loaded_libraries("features" => %w[json net/http paperclip rails uri uri/common])
+
+    assert_equal %w[json net-http uri], libraries
+    assert_equal libraries, report.fetch(:libraries)
+    assert_equal 3, report.fetch(:assumptions).size
+  end
+
+  def test_no_library_is_named_without_the_list_of_loaded_files
+    assert_equal [[], { unresolved: "no Rails surface replay" }], loaded_libraries(nil)
+    assert_equal [[], { unresolved: "version mismatch" }], loaded_libraries("unresolved" => "version mismatch", "features" => %w[uri])
+    assert_equal [[], { unresolved: "the surface replay lists no loaded files" }], loaded_libraries("classes" => {})
+  end
+
+  def test_a_loaded_library_types_a_constant_the_file_names_with_no_require
+    files = { "app/card.rb" => "class Card\n  def host = URI.parse(\"https://example.test/\").host\nend\n" }
+    signature = "class ::Card\n  def host: () -> ::String?\nend\n"
+
+    assert_equal({ "Ruby::UnknownConstant" => 1, "Sigfactory::UntypedCall" => 2 }, Portable.measure(files, signature).fetch(:codes))
+    assert_equal({}, Portable.measure(files, signature, %w[uri]).fetch(:codes))
+    Portable.checking(files, signature, %w[uri]) { |_, dir| assert_includes File.read("#{dir}/Steepfile"), "  library \"uri\"\n" }
+  end
+
   def test_a_concern_one_class_includes_reads_as_that_class
     files = {
       "app/models/shelf.rb" => "class Shelf < ApplicationRecord\n  include Labeled\nend\n",

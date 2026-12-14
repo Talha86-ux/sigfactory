@@ -57,12 +57,38 @@ module Portable
   # The standard libraries the checked files require by name, such as
   # tmpdir for Dir.mktmpdir, whose signatures the rbs gem ships.
   def self.required_libraries(files)
-    shipped = Dir[File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "stdlib", "*")].map { File.basename(_1) }
+    shipped = shipped_libraries
     required = files.values.flat_map { _1.scan(/^\s*require\s+["']([a-z0-9_]+)["']\s*$/).flatten }.uniq
     # Active Support loads date, so a Rails app that names Date or DateTime
     # has them; json reopens DateTime, which alone would declare it bare.
     required << "date" if files.values.any? { _1.match?(/\bDate(?:Time)?\b/) }
     required.uniq.sort & shipped
+  end
+
+  def self.shipped_libraries
+    Dir[File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "stdlib", "*")].map { File.basename(_1) }.sort
+  end
+
+  LOADED_LIBRARY_ASSUMPTIONS = [
+    "the app boots every framework its lock holds",
+    "a library's signature is the rbs gem's, written for the Ruby it came with; a newer copy of the library in the lock is not compared with it",
+    "a method a gem adds to a class of a standard library is not listed and stays refused"
+  ].freeze
+
+  # The standard libraries a process with the app's gems has once the
+  # frameworks are loaded, by the require names the surface replay saw.
+  # The app's files name their constants, such as URI, with no require of
+  # their own, so the signatures the rbs gem ships for them are read too.
+  # A folder of the rbs gem is named after the require, with a dash where
+  # the require has a slash (net-http).
+  def self.loaded_libraries(output)
+    path = File.join(output, "library_surface_observations.json")
+    return [[], { unresolved: "no Rails surface replay" }] unless File.file?(path)
+    observation = JSON.parse(File.read(path))
+    return [[], { unresolved: observation["unresolved"] }] if observation["unresolved"]
+    features = observation["features"] or return [[], { unresolved: "the surface replay lists no loaded files" }]
+    libraries = shipped_libraries.select { features.include?(_1) || features.include?(_1.tr("-", "/")) }
+    [libraries, { libraries: libraries, assumptions: LOADED_LIBRARY_ASSUMPTIONS }]
   end
 
   # Where the rbs gem's signature of a library leaves out a form Ruby takes,
@@ -223,9 +249,9 @@ module Portable
 
   # Yields the project the checker reads for these files and signatures, and
   # its folder: every stage is measured on it, and the last one is kept.
-  def self.checking(files, signatures)
+  def self.checking(files, signatures, loaded = [])
     Dir.mktmpdir do |dir|
-      libraries = required_libraries(files).map { "  library #{_1.dump}\n" }.join
+      libraries = (required_libraries(files) | loaded).sort.map { "  library #{_1.dump}\n" }.join
       File.write("#{dir}/Steepfile", <<~STEEP)
         target :application do
           disable_collection
@@ -233,7 +259,7 @@ module Portable
           check "app", "test", "lib"
         end
       STEEP
-      forms = required_libraries(files).filter_map { LIBRARY_FORMS[_1] }.join
+      forms = (required_libraries(files) | loaded).filter_map { LIBRARY_FORMS[_1] }.join
       # A block Ruby runs on an instance, such as `before_action do`, reads
       # as that instance when the signatures declare its class.
       declared = (signatures + forms).scan(/^\s*(class|module) ::([A-Z]\w*(?:::[A-Z]\w*)*)/)
@@ -354,8 +380,8 @@ module Portable
     end
   end
 
-  def self.measure(files, signatures)
-    checking(files, signatures) do |project|
+  def self.measure(files, signatures, loaded = [])
+    checking(files, signatures, loaded) do |project|
       ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }
       { distinct: ds.uniq.map { _1[:severity] }.tally, distinct_untyped: ds.uniq.count { _1[:id] == "Sigfactory::UntypedCall" },
       codes: ds.map { _1[:id] }.tally, severity: ds.map { _1[:severity] }.tally, diagnostics: ds }
@@ -368,8 +394,8 @@ module Portable
   # last stage again, so another tool can read more of it than the counts,
   # such as each call (metrics/call_gap.rb). The stage's own folder is
   # temporary, and the app's files alone lack those comments.
-  def self.keep_checked(files, signatures, folder)
-    checking(files, signatures) do |project, dir|
+  def self.keep_checked(files, signatures, folder, loaded = [])
+    checking(files, signatures, loaded) do |project, dir|
       FileUtils.mkdir_p("#{folder}/sig")
       FileUtils.cp("#{dir}/Steepfile", folder)
       FileUtils.cp("#{dir}/sig/models.rbs", "#{folder}/sig")
@@ -569,6 +595,8 @@ module Portable
     RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
+    loaded, report[:standard_libraries] = loaded_libraries(output)
+    report[:with_standard_libraries] = loaded.empty? ? report[:with_application] : measure(response_files, application, loaded)
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)
       combined, composition = DependencyComposition.link(application, signature)
@@ -625,9 +653,9 @@ module Portable
     }
     puts report[:probes].inspect
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
-    keep_checked(response_files, application, "#{output}/checked")
+    keep_checked(response_files, application, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
-    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" }
+    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" }
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle
   end
 end

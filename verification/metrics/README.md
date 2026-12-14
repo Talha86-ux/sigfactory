@@ -120,6 +120,7 @@ The calls only the side with the collection checks, by where that side declares 
 | Lobsters | 1,251 | 589 | 508 | 59 | 95 |
 
 A row that two places declare counts under the collection.
+These tables are of the stage `with_application`. With the stage after it, `with_standard_libraries`, the typed calls with no collection are 1,204 (56.9%), 2,123 (63.9%), and 5,585 (56.5%), and the standard library rows are gone: 95, 215, and 1,194 calls are left that only the collection's side checks.
 The side with no collection checks 11, 59, and 214 calls that the other does not, and knows the result of 88, 107, and 413 more, mostly `params[]`, `redirect_to`, and the block of `respond_to`.
 Each side reports errors the other does not: 48 and 26 on CodeTriage, 44 and 118 on Writebook, 259 and 199 on Lobsters, the collection's side first. Most are `NoMethod`: on the collection's side for a method a gem or the app adds to a Rails class, on the other side for a core extension it does not declare yet.
 The released gem's side is plain scarp on the app, as `types.sh` measures it, without the comments `sigfactory check` adds for blocks that run on a class.

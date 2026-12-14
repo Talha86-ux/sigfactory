@@ -234,6 +234,8 @@ So the order of work:
 2. Treat a collection signature as a candidate, never as a premise: take one declaration from the list above, check it on the app's gems with a replay as any other contract, and write it into the generated signatures when it holds. The list ranks the candidates by the calls each one opens.
 3. Then the gem writes the dependency signatures itself and `init` stops writing `rbs_collection.yaml`.
 
+Done of step 1 (2026-12-14): the pipeline's last stage, `with_standard_libraries`, names the standard libraries the frameworks loaded ([how](application/README.md#static-evaluation-on-another-rails-application)). The standard library rows left the gap on all three targets: the calls only the collection's side checks went from 100, 290, and 1,251 to 95, 215, and 1,194. The released gem does not do this yet, and the gem's signatures of the app still stand on the collection.
+
 Measure again with the same commands after each step. The gap should fall, and the errors only one side reports are the cases to read: they are where one of the two sets of signatures is wrong about the app.
 
 ## Last run

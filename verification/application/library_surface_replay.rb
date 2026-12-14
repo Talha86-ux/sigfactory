@@ -4,8 +4,10 @@
 # declares one of them, or an interface that stands for a relation, refuses
 # none of the others. It loads the frameworks without the app: a method a gem
 # or the app adds on boot is not listed, and stays refused.
-
-require "json"
+# It also lists the require name of each file that Ruby's start, Bundler,
+# and the frameworks loaded, which says which standard libraries a process
+# with these gems has before the app requires one itself. So this file
+# requires nothing of its own before that list is taken.
 
 lock = File.read(ARGV.fetch(0))
 # The app root, whose sources name the other framework constants to list.
@@ -15,28 +17,38 @@ locked = FRAMEWORKS.to_h { [_1, lock[/^    #{_1} \(([^)]+)\)/, 1]] }
 require "rails"
 require "active_record"
 require "action_controller"
-require "action_controller/test_case"
-require "action_dispatch/testing/integration"
-require "active_support/test_case"
 require "action_mailer"
-require "action_mailer/test_case"
 require "active_job"
-require "active_job/test_helper"
-require "action_view/test_case"
-require "action_mailer/preview"
 # Action Cable only where the app locks it, so the versions still match.
-if locked["actioncable"]
-  require "action_cable"
-  require "action_cable/connection/test_case"
-  require "action_cable/channel/test_case"
-end
+require "action_cable" if locked["actioncable"]
 # Action Mailbox the same way. Its records load only when named, so the
 # base needs no database.
 if locked["actionmailbox"]
   require "action_mailbox"
   require "action_mailbox/base"
-  require "action_mailbox/test_case"
 end
+# A file two load paths hold counts under the longer one, the folder that
+# is nearer to it. A name deeper than one folder is no library's own.
+load_roots = $LOAD_PATH.map { File.join(File.expand_path(_1), "") }.sort_by { -_1.size }
+features = $LOADED_FEATURES.filter_map do |feature|
+  load_root = load_roots.find { feature.start_with?(_1) } or next
+  feature.delete_prefix(load_root).sub(/\.(?:rb|so|bundle|dll)\z/, "")
+end.grep(%r{\A[a-z0-9_]+(?:/[a-z0-9_]+)?\z}).uniq.sort
+# The test cases load more of the standard library, such as what Minitest
+# needs. A booted app has none of that, so they come after the list.
+require "json"
+require "action_controller/test_case"
+require "action_dispatch/testing/integration"
+require "active_support/test_case"
+require "action_mailer/test_case"
+require "active_job/test_helper"
+require "action_view/test_case"
+require "action_mailer/preview"
+if locked["actioncable"]
+  require "action_cable/connection/test_case"
+  require "action_cable/channel/test_case"
+end
+require "action_mailbox/test_case" if locked["actionmailbox"]
 loaded = FRAMEWORKS.to_h { [_1, Gem.loaded_specs[_1]&.version&.to_s] }
 unless loaded == locked
   puts JSON.pretty_generate(unresolved: "Rails surface replay version mismatch", locked:, loaded:)
@@ -122,4 +134,4 @@ interfaces = {
   query: names.(ActiveRecord::Relation.public_instance_methods - Object.public_instance_methods),
   rows: names.(ActiveRecord::Associations::CollectionProxy.public_instance_methods - Object.public_instance_methods)
 }
-puts JSON.pretty_generate(versions: loaded, classes:, referenced:, interfaces:)
+puts JSON.pretty_generate(versions: loaded, classes:, referenced:, interfaces:, features:)

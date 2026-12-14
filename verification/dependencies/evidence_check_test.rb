@@ -48,6 +48,18 @@ class EvidenceCheckTest < Minitest::Test
     end
   end
 
+  def test_counts_the_replays_kept_from_an_earlier_run
+    kept = facts({ "active" => 1 }).merge("reused_from" => { "time" => "2026-12-14T00:00:00Z", "commit" => "0" * 40 })
+    runs = { "fold_replay" => kept, "cut_replay" => facts({ "active" => 1 }) }
+    folder(runs) do |dir|
+      out, err, status = check(dir)
+      assert status.success?, err
+      assert_equal "run evidence: 2 replays (1 kept from an earlier run, replay_cache.rb); active 2, displaced 0, unreached 0, unlisted 0, inactive 0, absent 0, unsettled 0\n", out
+      out, = check(dir, "--json")
+      assert_equal 1, JSON.parse(out).fetch("reused")
+    end
+  end
+
   def test_stops_on_a_displaced_method_and_on_one_that_ran_unlisted
     runs = { "fold_replay" => facts({ "displaced" => 1 }, displaced: { FOLD => "defined again at sheet.rb:9" }),
              "cut_replay" => facts({ "unlisted" => 1 }, ran_unlisted: [FOLD]) }

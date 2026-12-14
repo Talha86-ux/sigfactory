@@ -109,7 +109,7 @@ module Metrics
   # alone, with a body that nobody read, and how many findings stopped it.
   def self.evidence(folder)
     summary = EvidenceCheck.of(folder)
-    { replays: summary["replays"], states: summary["states"], largest_closure: summary["largest_closure"],
+    { replays: summary["replays"], reused: summary["reused"], states: summary["states"], largest_closure: summary["largest_closure"],
       observed: summary["observed"].size, stops: summary["stops"].size }
   end
 

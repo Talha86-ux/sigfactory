@@ -302,6 +302,52 @@ into a temporary folder and removes it at the end.
 under the archive cache argument when that folder is writable and the
 caller did not set it. Remove the folder to install again.
 
+### Replay results kept between runs
+
+`replay_cache.rb` keeps what a replay printed and the evidence it left, and
+gives them back while nothing the replay stood on has changed.
+`application/portable_check.sh` uses it only when the caller names a
+folder in `SIGFACTORY_REPLAY_CACHE`; with no variable every replay runs.
+A wrong hit would hide a real change, so a replay that the key cannot
+name is run every time, with the reason on stderr (`replay cache: not
+kept: ...`).
+
+The key has a fixed part and the gems. The fixed part is the SHA-256 of
+the replay, of `run_evidence.rb`, and of each file they `require_relative`
+in this repository, walked with Prism; of every file of an app whose
+`config/environment.rb` they require that way (outside `tmp/` and `log/`);
+`RUBY_DESCRIPTION`; each argument, a file by its content and anything else
+as text; the Gemfile and lock of the bundle; and each variable the walked
+files read, a file by its content. An entry also holds the gems the
+replay loaded, from its evidence, and it is a hit only while each of them
+has the same archive digest in this run's inventory. A gem that the
+replay did not load can change and still give a hit.
+
+A run is not kept when it failed, printed a premise stop on stderr, or
+loaded a gem that the lock does not hold (`loaded_outside`), and a replay
+is never kept when a walked file loads a file, requires a computed path or
+one outside the repository, or reads a variable by a computed name, or
+when a variable it reads names a folder. `writer_replay`,
+`temporal_postgres_replay`, `library_surface_replay`, and
+`route_plan_replay` with `SIGFACTORY_ROUTE_APP` set are run every time.
+A reused evidence file carries `reused_from` (the time and commit of the
+kept run), and `evidence_check.rb` counts them.
+
+Measured on 2026-12-14 with the shop smoke (`lean_smoke.sh`): 162 s with
+no variable, 164 s cold, 134 s warm, with 16 of the 21 replays reused. The
+evidence summary and every observation file were the same in the three
+runs:
+
+```sh
+diff ec264.json ec265.json && diff ec264.json ec266.json   # evidence_check.rb --json without "reused"
+cmp obs264.txt obs265.txt && cmp obs264.txt obs266.txt     # *_observations.json and portable.json
+```
+
+On CodeTriage, Lobsters and Writebook few replays are kept, because a
+replay that boots the shop loads gems that the target's lock does not
+hold (bigdecimal, bundler, fileutils, csv), and such a run cannot be
+judged by the target's archive digests.
+
 ## Anchoring a lock without checksums
 
 Campfire's lock has no `CHECKSUMS` section, and the inventory refuses an archive it cannot check.

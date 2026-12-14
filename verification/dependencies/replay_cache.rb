@@ -1,0 +1,273 @@
+# frozen_string_literal: true
+
+# Keeps what a replay printed and the evidence it left, and gives them back
+# while nothing the replay stood on has changed, so a pipeline does not run
+# the same replay again. A wrong hit would hide a real change, so any doubt
+# means run: a replay this file cannot key is run every time.
+#
+#   ruby replay_cache.rb fetch CACHE KEY_FILE REPLAY [ARGUMENT...]
+#   ruby replay_cache.rb store CACHE KEY_FILE STDOUT_FILE STDERR_FILE
+#
+# Both read SIGFACTORY_RUN_EVIDENCE (the evidence folder of this run) and
+# SIGFACTORY_INVENTORY (inventory.rb of this run's lock), as the replay does.
+#
+# fetch exits 0 after it printed the kept output and copied the kept
+# evidence, with "reused_from" added. It exits MISS after it wrote the key
+# to KEY_FILE, and NOT_KEPT, with the reason on stderr, for a replay that
+# is run every time. store keeps a run that exited 0 under the key that
+# fetch wrote before the run, so a file that changed while the replay ran
+# does not name what it ran on.
+#
+# The key has two parts. The fixed part: the SHA-256 of the replay, of
+# run_evidence.rb, and of every file they require_relative in this
+# repository, walked with Prism; of every file of an application whose
+# config/environment.rb is required that way; RUBY_DESCRIPTION; each
+# argument, a file by its content and anything else as text; and the
+# environment the replay reads. The gems: an entry holds the gems the
+# replay loaded (run_evidence.rb, "loaded"), and it is a hit only while
+# each has the same archive digest in this run's inventory. A gem the
+# replay did not load can change and still give a hit.
+require "digest"
+require "fileutils"
+require "json"
+require "prism"
+require "time"
+require "tmpdir"
+
+module ReplayCache
+  VARIABLE = "SIGFACTORY_REPLAY_CACHE"
+  MISS = 3
+  NOT_KEPT = 4
+  ROOT = File.expand_path("../..", __dir__)
+  HARNESS = File.expand_path("run_evidence.rb", __dir__)
+  EVIDENCE = "SIGFACTORY_RUN_EVIDENCE"
+  INVENTORY = "SIGFACTORY_INVENTORY"
+
+  # Replays run every time in this version, with the reason.
+  UNKEPT = {
+    "writer_replay" => "it reads the app's own code from a booted copy of the target",
+    "temporal_postgres_replay" => "it reads a database server",
+    "library_surface_replay" => "it reads the app folder it takes"
+  }.freeze
+  # Replays run every time while a variable is set, with the reason.
+  UNKEPT_WITH = {
+    "route_plan_replay" => ["SIGFACTORY_ROUTE_APP", "it boots the target's copy and reads its routes"]
+  }.freeze
+
+  # Variables the replay reads that are not in the key: each is checked
+  # another way.
+  UNKEYED = {
+    EVIDENCE => "the folder the evidence goes to",
+    INVENTORY => "each loaded gem is checked against it",
+    VARIABLE => "the folder kept results go to"
+  }.freeze
+  # Variables Ruby, Bundler or Rails read in the replay's process, which no
+  # walk of this repository finds.
+  PROCESS = %w[BUNDLE_GEMFILE BUNDLE_PATH GEM_HOME GEM_PATH RUBYOPT RUBYLIB RAILS_ENV DATABASE_URL].freeze
+  # Parts of an application's folder that Ruby does not read when it boots.
+  APP_SKIPPED = %w[tmp log .gem_rbs_collection node_modules].freeze
+
+  class Unkept < StandardError; end
+
+  module_function
+
+  def digest(file) = Digest::SHA256.file(file).hexdigest
+
+  # The files of the replay and of the harness, the applications they boot,
+  # and the names of the environment variables they read.
+  def walk(files, root: ROOT)
+    seen = {}
+    apps = {}
+    names = {}
+    pending = files.map { File.expand_path(_1) }
+    until pending.empty?
+      file = pending.shift
+      next if seen.key?(file)
+      seen[file] = true
+      constants = {}
+      reads = []
+      nodes = [Prism.parse_file(file).value]
+      until nodes.empty?
+        node = nodes.pop
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode
+          constants[node.name] = node.value.unescaped if node.value.is_a?(Prism::StringNode)
+        when Prism::CallNode
+          place = "#{file}:#{node.location.start_line}"
+          argument = node.arguments&.arguments&.first
+          if node.receiver.nil? && node.name == :require_relative
+            raise Unkept, "#{place} requires a computed path" unless argument.is_a?(Prism::StringNode)
+            target = File.expand_path(argument.unescaped, File.dirname(file))
+            target += ".rb" unless target.end_with?(".rb")
+            raise Unkept, "#{place} requires #{target}, outside #{root}" unless target.start_with?("#{root}/")
+            app = File.dirname(target, 2)
+            if target.end_with?("/config/environment.rb") && File.file?(File.join(app, "Gemfile"))
+              apps[app] = true
+            else
+              pending << target
+            end
+          elsif node.receiver.nil? && node.name == :load
+            raise Unkept, "#{place} loads a file"
+          elsif node.receiver.is_a?(Prism::ConstantReadNode) && node.receiver.name == :ENV
+            case node.name
+            when :[], :fetch, :key?, :include?, :has_key?
+              reads << [argument, place]
+            when :[]=, :store, :delete
+              nil
+            else
+              raise Unkept, "#{place} reads the environment with ENV.#{node.name}"
+            end
+          end
+        end
+      end
+      # A constant names a variable in the file that defines it.
+      reads.each do |argument, place|
+        name = case argument
+               when Prism::StringNode then argument.unescaped
+               when Prism::ConstantReadNode, Prism::ConstantPathNode then constants[argument.slice.split("::").last.to_sym]
+               end
+        raise Unkept, "#{place} reads a variable with a computed name" unless name
+        names[name] = true
+      end
+    end
+    [seen.keys.sort, apps.keys.sort, names.keys.sort]
+  end
+
+  def app_files(app)
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: app).reject do |path|
+      path.split("/").any? { APP_SKIPPED.include?(_1) } || !File.file?(File.join(app, path))
+    end.sort
+  end
+
+  # The value of a variable in the key: a file by its content, so that two
+  # runs that write to other folders can agree, a path in a folder with
+  # nothing there as absent (the questions file is made only when a lookup
+  # asks), and anything else as text.
+  def value(name, env)
+    text = env[name]
+    return nil if text.nil?
+    return { "file" => digest(text) } if File.file?(text)
+    raise Unkept, "#{name} names the folder #{text}" if File.directory?(text)
+    return { "absent" => true } if text.include?("/") && !File.exist?(text) && File.directory?(File.dirname(text))
+    text
+  end
+
+  # The fixed part of the key, or Unkept with the reason.
+  def key(replay, arguments, env: ENV, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION)
+    name = File.basename(replay, ".rb")
+    raise Unkept, "#{name}: #{UNKEPT.fetch(name)}" if UNKEPT.key?(name)
+    if (variable, reason = UNKEPT_WITH[name]) && !env[variable].to_s.empty?
+      raise Unkept, "#{name} with #{variable} set: #{reason}"
+    end
+    files, apps, names = walk([replay, harness], root:)
+    # With no BUNDLE_GEMFILE, Bundler takes the Gemfile of the directory.
+    gemfile = env["BUNDLE_GEMFILE"].to_s.empty? ? File.expand_path("Gemfile") : env["BUNDLE_GEMFILE"]
+    bundle = [gemfile, "#{gemfile}.lock", gemfile.sub(/Gemfile\z/, "Gemfile.lock")].uniq.select { File.file?(_1) }
+    parts = {
+      "replay" => name,
+      "ruby" => ruby,
+      "files" => files.to_h { [relative(_1, root), digest(_1)] },
+      "apps" => apps.to_h { |app| [relative(app, root), app_files(app).to_h { [_1, digest(File.join(app, _1))] }] },
+      "arguments" => arguments.map { File.file?(_1) ? { "file" => digest(_1) } : _1 },
+      "bundle" => bundle.to_h { [File.basename(_1), digest(_1)] },
+      "environment" => (names - UNKEYED.keys | PROCESS).sort.to_h { [_1, value(_1, env)] }
+    }
+    [name, Digest::SHA256.hexdigest(JSON.generate(parts)), parts]
+  end
+
+  def relative(path, root) = path.delete_prefix("#{root}/")
+
+  def inventory(env)
+    file = env[INVENTORY].to_s
+    return {} if file.empty?
+    JSON.parse(File.read(file, encoding: "UTF-8")).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
+  end
+
+  def entries(cache, name, fixed)
+    Dir[File.join(cache, name, fixed, "*", "entry.json")].sort.reverse.map { File.dirname(_1) }
+  end
+
+  # The newest kept entry whose loaded gems this inventory holds with the
+  # same archive digests, or nil.
+  def find(cache, name, fixed, gems)
+    entries(cache, name, fixed).find do |entry|
+      loaded = JSON.parse(File.read(File.join(entry, "entry.json"))).fetch("loaded")
+      loaded.all? { |id, sha| !sha.nil? && gems[id] == sha }
+    end
+  end
+
+  def fetch(cache, key_file, replay, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION)
+    name, fixed, parts = key(replay, arguments, env:, root:, harness:, ruby:)
+    entry = find(cache, name, fixed, inventory(env))
+    unless entry
+      File.write(key_file, JSON.generate("name" => name, "fixed" => fixed, "parts" => parts))
+      return MISS
+    end
+    kept = JSON.parse(File.read(File.join(entry, "entry.json")))
+    folder = env.fetch(EVIDENCE)
+    FileUtils.mkdir_p(folder)
+    facts = JSON.parse(File.read(File.join(entry, "evidence.json")))
+    facts["reused_from"] = kept.slice("time", "commit")
+    File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
+    FileUtils.cp(File.join(entry, "evidence.closure"), File.join(folder, "#{name}.closure"))
+    out.write(File.binread(File.join(entry, "stdout")))
+    0
+  end
+
+  # Keeps a run that exited 0, unless it cannot be judged by its gems.
+  # Returns nil when kept, or why not.
+  def store(cache, key_file, stdout_file, stderr_file, env: ENV, root: ROOT)
+    key = JSON.parse(File.read(key_file))
+    name = key.fetch("name")
+    if File.read(stderr_file, encoding: "BINARY").include?("premise stopped")
+      return "#{name} printed a premise stop and exited 0; that is a finding to read before any reuse"
+    end
+    folder = env.fetch(EVIDENCE)
+    evidence = File.join(folder, "#{name}.json")
+    closure = File.join(folder, "#{name}.closure")
+    return "#{name} left no evidence" unless File.file?(evidence) && File.file?(closure)
+    facts = JSON.parse(File.read(evidence))
+    return "#{name} was reused, not run" if facts.key?("reused_from")
+    loaded = facts.fetch("loaded", nil)
+    return "#{name} has no loaded gems in its evidence" unless loaded.is_a?(Hash)
+    return "#{name} loaded gems with no archive digest: #{loaded.select { _2.nil? }.keys.join(', ')}" if loaded.value?(nil)
+    outside = facts.fetch("loaded_outside")
+    return "#{name} loaded gems the lock does not hold: #{outside.keys.join(', ')}" unless outside.empty?
+    place = File.join(cache, name, key.fetch("fixed"))
+    FileUtils.mkdir_p(place)
+    staging = Dir.mktmpdir(".keeping-", place)
+    FileUtils.cp(stdout_file, File.join(staging, "stdout"))
+    FileUtils.cp(evidence, File.join(staging, "evidence.json"))
+    FileUtils.cp(closure, File.join(staging, "evidence.closure"))
+    File.write(File.join(staging, "key.json"), JSON.pretty_generate(key.fetch("parts")))
+    time = Time.now.utc
+    File.write(File.join(staging, "entry.json"),
+      JSON.pretty_generate("time" => time.iso8601, "commit" => commit(root), "loaded" => loaded))
+    File.rename(staging, File.join(place, "#{time.strftime('%Y%m%dT%H%M%S%6N')}-#{Process.pid}"))
+    nil
+  end
+
+  def commit(root)
+    head = IO.popen(["git", "-C", root, "rev-parse", "HEAD"], err: File::NULL, &:read).strip
+    head.empty? ? nil : head
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  command, cache, key_file, *rest = ARGV
+  case command
+  when "fetch"
+    begin
+      exit ReplayCache.fetch(cache, key_file, rest.fetch(0), rest.drop(1))
+    rescue ReplayCache::Unkept => e
+      warn "replay cache: not kept: #{e.message}"
+      exit ReplayCache::NOT_KEPT
+    end
+  when "store"
+    reason = ReplayCache.store(cache, key_file, *rest.first(2))
+    warn "replay cache: not kept: #{reason}" if reason
+  else
+    abort "usage: replay_cache.rb fetch CACHE KEY_FILE REPLAY [ARGUMENT...] | store CACHE KEY_FILE STDOUT_FILE STDERR_FILE"
+  end
+end

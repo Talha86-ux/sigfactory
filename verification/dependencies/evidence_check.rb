@@ -83,7 +83,7 @@ module EvidenceCheck
       observed << { "key" => key, "digest" => digest, "observers" => ran } if ran.values.none?(&:empty?)
     end
     largest = runs.max_by { _2.dig("closure", "methods") }
-    { "replays" => runs.size, "states" => states,
+    { "replays" => runs.size, "reused" => runs.count { _2.key?("reused_from") }, "states" => states,
       "largest_closure" => largest ? { "replay" => largest.first, "methods" => largest.last.dig("closure", "methods") } : nil,
       "observed" => observed, "stops" => stops }
   end
@@ -99,7 +99,8 @@ if $PROGRAM_NAME == __FILE__
     exit
   end
   states = summary["states"].map { "#{_1} #{_2}" }.join(", ")
-  puts "run evidence: #{summary['replays']} replays; #{states}"
+  reused = summary["reused"].zero? ? "" : " (#{summary['reused']} kept from an earlier run, replay_cache.rb)"
+  puts "run evidence: #{summary['replays']} replays#{reused}; #{states}"
   abort "no run evidence in #{folder}" if summary["replays"].zero?
   summary["observed"].each do |method|
     by = method["observers"].map { |contract, replays| "#{contract} by #{replays.join(', ')}" }.join("; ")

@@ -47,12 +47,48 @@ root=$(pwd)
 if [[ -z ${SIGFACTORY_INSTALL_CACHE:-} && -w $cache ]]; then
   export SIGFACTORY_INSTALL_CACHE=$cache/.installed
 fi
+# A caller that names SIGFACTORY_REPLAY_CACHE keeps each replay's result
+# there and gets it back while its key is the same (replay_cache.rb). With
+# no variable every replay runs.
+if [[ -n ${SIGFACTORY_REPLAY_CACHE:-} ]]; then
+  mkdir -p "$SIGFACTORY_REPLAY_CACHE"
+  SIGFACTORY_REPLAY_CACHE=$(cd "$SIGFACTORY_REPLAY_CACHE" && pwd)
+  export SIGFACTORY_REPLAY_CACHE
+fi
 # Each replay loads the app's gems, so each leaves what it stood on in
 # $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
 # script: the generators load none of the app's gems and need no evidence.
 replay() {
-  SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json" \
-    bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
+  local evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json")
+  if [[ -z ${SIGFACTORY_REPLAY_CACHE:-} ]]; then
+    env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
+    return
+  fi
+  # With a folder for kept results, a replay whose key is the same as a kept
+  # run's prints that run's output and copies its evidence instead of running
+  # (dependencies/replay_cache.rb). Its stderr is held until it ends, so the
+  # cache can refuse a run that printed a premise stop.
+  local key out err status=0
+  key=$(mktemp) out=$(mktemp) err=$(mktemp)
+  env "${evidence[@]}" ruby "$root/verification/dependencies/replay_cache.rb" fetch "$SIGFACTORY_REPLAY_CACHE" "$key" "$@" || status=$?
+  if [[ $status == 0 ]]; then
+    rm -f "$key" "$out" "$err"
+    return 0
+  fi
+  if [[ $status != 3 && $status != 4 ]]; then
+    rm -f "$key" "$out" "$err"
+    return "$status"
+  fi
+  local keep=$status
+  status=0
+  env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@" > "$out" 2> "$err" || status=$?
+  cat "$out"
+  cat "$err" >&2
+  if [[ $status == 0 && $keep == 3 ]]; then
+    env "${evidence[@]}" ruby "$root/verification/dependencies/replay_cache.rb" store "$SIGFACTORY_REPLAY_CACHE" "$key" "$out" "$err"
+  fi
+  rm -f "$key" "$out" "$err"
+  return "$status"
 }
 # A lookup that meets a body nobody read asks here whether a replay will
 # observe it (dependencies/method_digests.rb), in place of stopping the

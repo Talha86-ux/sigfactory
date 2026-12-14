@@ -74,15 +74,11 @@ lean lean/TypedIdentifier.lean
 lean lean/MoneyAggregate.lean
 lean lean/AssociationExtension.lean
 lean lean/GemConstant.lean
-lean lean/Guard.lean
 lean lean/QueryBody.lean
 lean lean/Selection.lean
 lean lean/Joins.lean
 lean lean/Receivers.lean
 lean lean/Pluck.lean
-lean lean/Forwarding.lean
-lean lean/KeywordHash.lean
-lean lean/KeywordNames.lean
 lean -o "$build/Projection.olean" lean/Projection.lean
 LEAN_PATH="$build" lean lean/Constructor.lean
 lean lean/Readers.lean

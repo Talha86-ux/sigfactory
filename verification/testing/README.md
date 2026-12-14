@@ -2,44 +2,6 @@
 
 Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
 
-## The test environment
-
-[Test conformance](test_trace.rb) runs both original OrderTest cases through
-Rails and Minitest autorun on an in-memory copy of the schema. The test
-process loads the schema before rails/test_help and disables automatic
-schema maintenance for this process. The after-run hook requires both
-setups, two successful test bodies and three total assertions. The
-registered blocks execute on OrderTest instances. The test helper returns
-a Customer. Time.current is exercised with and without a default zone.
-
-[Contracts](test_contracts.rb) check the active methods against the gem
-archives. Nine appear directly in the static inventory. Active Support
-defines test under an unless defined?(Spec) guard. The additional
-declaration requires a matching owner, parameter list, live source line,
-reviewed digest and conditional syntax. These are separate test-specific
-contracts. The original gem coverage count stays unchanged.
-The shop setup uses single-record create! and an order association whose
-interface combines its original listing extension with the exercised
-creation call. The last measurement uses test_scopes.rbs in place of
-key_scopes.rbs and adds testing.rbs.
-
-[Caller checks](test_callers.rb) reject nine mutations while retaining
-the original tests and helper. Equality arguments are independent. In
-this Minitest version 1 equals 1.0 but expecting nil fails even for nil.
-An empty array passes assert_empty and accounts for two assertions.
-The public empty? interface is conservative. Minitest also accepts a
-private empty? through __send__, as the conformance demonstrates. The tested
-domain includes block-based registrations and optional string messages.
-It does not cover method-name setup hooks, deferred messages or all
-ways a Ruby test can be registered.
-
-[Assertions](../lean/Assertions.lean) models normal returns and assertion failures
-for observed predicate inputs. [The certificate bridge](test_certificates.rb)
-checks the generated true result types and the outcomes and assertion
-counts of seven live probes. The proof assumes Ruby's reported equality,
-nil and emptiness inputs. It makes no claim that well-typed assertions
-will pass, or that arbitrary user predicates terminate.
-
 ## Test assertions for matches and collections
 
 This contract has a folder of its own: [contracts/gems/minitest/assertion_calls](../contracts/gems/minitest/assertion_calls/README.md).

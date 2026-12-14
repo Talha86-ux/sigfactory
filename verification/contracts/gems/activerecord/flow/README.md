@@ -15,7 +15,7 @@ Single-key finders and literal fixture access in tests: `find_by` gives the mode
 - The marker lines of `stands_on` in the locked Active Record: the fixture accessor returns one record for one name, every record for none, and a list otherwise; `reload` replaces the attributes with a fresh read; `find_by` and `find_by!` on a class and on a relation take the first match, and `find_by!` raises where there is none.
 - The labels of each fixture file, read from its YAML syntax alone (`asks`). It evaluates no ERB, tag, or helper. A fixture file that is a link out of the application stops the run.
 
-It has no conformance. [`queries/finder_conformance.rb`](../../../../queries/finder_conformance.rb) checks the finders on the booted shop, apart from this contract.
+It has no conformance.
 
 ## Why it is right
 

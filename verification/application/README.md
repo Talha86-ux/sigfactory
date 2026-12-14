@@ -260,9 +260,7 @@ callback ordering is outside this rule.
 raises and proves that filtering cannot add an element. [The checker](../queries/finder_certificates.rb)
 reparses both finder overload sets and confirms the owner, required
 keyword names and nilability decisions. Ruby supplies dispatch and column
-evidence. The controlled [Rails conformance](../queries/finder_conformance.rb) in shop_check
-checks a missing row and a matching row on both receivers, normalization,
-reload identity and collection filters. The portable run itself stays
+evidence. The portable run stays
 static and checks each setup binding and each model's finder distinction
 with positive and negative Steep probes.
 
@@ -275,8 +273,8 @@ The model distinguishes a callback throwing :abort from a callback
 raising ActiveRecord::Rollback. It assumes the usual Active Record
 transaction wrapper and no application replacement of the write method.
 
-The [shop conformance](../queries/update_conformance.rb) receives 24 cases from Lean through
-projections.sh. On each path it checks the result or exception and
+The earlier shop chain ran a conformance with 24 cases from Lean. That
+chain is gone, and these are its results. On each path it checks the result or exception and
 reloads a stored marker to detect whether the save persisted. It also
 compares observed values with every generated overload in the shop
 record interface. A rollback during the update can return nil. Rolling

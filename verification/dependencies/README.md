@@ -12,7 +12,6 @@ The archives stay outside the repository.
 cache=$(mktemp -d)
 ruby verification/dependencies/cache_shop.rb "$cache"
 ruby verification/dependencies/inventory_test.rb
-ruby verification/shop/shop.rb "$cache" > "$cache/shop.json"
 ```
 
 The report lists every locked gem name once, its platform variants, direct
@@ -63,15 +62,14 @@ where a string constant is rebound to an integer.
 
 ## One reader environment
 
-Install both bundles, populate the archive cache as above, and choose a
-new output directory. Run the shell script outside Bundler.
+The earlier shop chain built this environment on the shop. That chain is
+gone. The assembly still has its test:
 
 ```sh
-bash verification/shop/shop_check.sh "$cache" tmp/shop-readers
 bundle exec ruby verification/dependencies/environment_test.rb
 ```
 
-The script writes source.json and runtime.json, then builds sig/readers.rbs
+The chain wrote source.json and runtime.json, then builds sig/readers.rbs
 and sig/evidence.json. The snapshot records the source report digest.
 Evidence includes both input digests, the signature digest, counts for
 every gem, source lines, assumptions, widening decisions and exclusions.

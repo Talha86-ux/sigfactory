@@ -32,12 +32,11 @@ fragment. No fragment from this experiment is installed in the app.
 
 ## Returning an argument
 
-Run the same shop check with a new output directory. The second command
-uses Lean 4.36.0. Neither command changes the app signatures.
+The earlier shop chain ran this inference on the shop, and the counts
+below come from those runs. That chain is gone. The inference and the
+certificate writer still have their tests:
 
 ```sh
-bash verification/shop/shop_check.sh "$cache" tmp/shop-projections
-bash verification/shop/projections.sh tmp/shop-projections
 bundle exec ruby verification/returns/projection_test.rb
 ```
 
@@ -101,7 +100,7 @@ declarations. The tests above check isolated uses of the recovered methods.
 
 ## Stored constructor arguments
 
-The same two scripts produce app/constructors.rbs, app/constructors.json
+The earlier shop chain wrote app/constructors.rbs, app/constructors.json
 and app/Stored.lean. [Constructors](constructors.rb) looks for a plain
 class with one literal attr_reader and direct assignments from positional
 parameters. It records the assignment, constructor and reader lines,
@@ -118,12 +117,6 @@ constraints on Money and TypedId are intentional API choices. These generic
 declarations would conflict with the existing class arities and must stay
 separate from the app signatures.
 
-[The conformance](constructor_conformance.rb) checks live owners and source locations,
-the absence of an ordinary writer, and the observed subclass readers.
-All 15 explicit values preserved identity. A reflective write and a singleton
-override each broke the claim on every class. The scanner cannot exclude
-arbitrary metaprogramming or changes after boot.
-
 [Constructor.lean](../lean/Constructor.lean) proves preservation across any sequence
 of modeled writes to other fields while the reader stays unchanged.
 The three generated proofs compare the stored position with the type
@@ -131,10 +124,6 @@ variable in each reparsed constructor declaration. The Ruby adapter checks
 the private initializer, the reader and the default overload. Parsing,
 field identification and the translation to slots are trusted. Swapping
 both constructor signatures in a two-slot example failed the Lean check.
-
-[Constructor callers](constructor_callers.rb) tests all three interfaces
-together with the gem signatures. Six positive cases and seven negative
-cases matched expectations, including a call through Rack, Mail and TypedId.
 
 ## Branch-dependent gem declarations
 
@@ -176,84 +165,6 @@ the live line selects the identity implementation. TZInfo's untaint
 also preserves its argument, but its owner is a private constant. The
 generator retains that rejection. Run the checks again on a changed
 Ruby version, feature set or boot configuration.
-
-[Guard](../lean/Guard.lean) proves the eligibility decision and uniqueness of
-the matched stamp. [The certificate generator](guard_certificates.rb)
-checks each of the 305 decisions using tokens for digests and parameter
-lists. Ruby supplies the method keys, line uniqueness, grouped observations
-and ordinary inventory. Neither Lean nor the scanner predicts which
-predicate a future application will take.
-
-## Dynamic methods in the shop
-
-[A separate boot](../shop/dynamic_trace.rb) records calls to Active Support's
-delegation and callback generators. It matches a live method back to
-the reference observation by owner, visibility, source location, digest
-and parameters. [The audit](delegates.rb) checks file digests against
-the locked archives. See `dynamic_trace.json` for each wrapper, target
-or override, and `delegates.json` for the positional decisions.
-
-| Runtime-only keys after branch selection | 2,450 |
-| --- | ---: |
-| Delegates examined on Order or Customer#orders | 256 |
-| Callback methods linked to a definition event | 160 |
-| Other origins still to investigate | 2,034 |
-
-The 160 include 26 aliases. Installing a callback can redirect the
-runner to the bang method, even on a descendant. The conformance first
-observes a block result and nil without a block. After installing a
-before callback that throws `:abort`, the same receiver returns false
-without yielding. A trace describes the callback state at observation time.
-
-On Order, find, find_by and find_by! have overriding implementations.
-Of 253 remaining targets, 13 have keywords outside this experiment.
-For 213 open forwarders and 27 single-argument setters, [Lean](../lean/Delegates.lean)
-checks inclusion through both positional parameter lists. For 140 of
-these 240 pairs, the wrapper alone accepts more argument counts.
-[Certificates](delegate_certificates.rb) check the smallest rejected
-count for each such pair and compatibility for the rest.
-
-Seven checked calls fail with the predicted arity error, including
-limit with zero arguments and first with two. Two more calls to reorder
-with no arguments fail inside the body despite passing both binders.
-The model assumes unchanged forwarding and stable dispatch on the
-sampled receiver. It cannot determine argument values, return types or
-body preconditions. No new RBS is emitted from this evidence alone.
-
-## A guard inside the delegated body
-
-[QueryBodies](../queries/query_bodies.rb) matches the active source line and original
-method name against the archived QueryMethods file. It looks for a named
-rest parameter, a leading argument check, a final call on spawn and a
-unique bang definition ending in self. The check happens before blank
-elements are removed. The [shop conformance](../queries/query_conformance.rb) exercises
-32 paths on Order and Customer#orders, including the left_joins alias.
-All reject zero arguments. Order.reorder(nil) succeeds.
-
-For five column methods and six association methods on each receiver,
-the conformance supplies each candidate symbol separately and loads the SQL
-result. It checks the guard and bang calls and the identity of the
-returned relation. An absent association passed to joins can survive
-construction and fail on load. The other ten paths retain a reason for
-missing argument evidence. See `query_bodies.json` and `query_conformance.json`.
-
-[QueryContracts](../queries/query_contracts.rb) emits 22 partial declarations in
-`queries.rbs`. The shop adapter adds the proxy interface in
-`query_scopes.rbs`. The [consumer test](../queries/query_callers.rb) accepts all
-126 single-symbol cases and rejects 66 mutations. The 36-file diagnostic
-set is unchanged. These contracts describe a finite subset of valid
-calls. They omit other valid forms including multiple arguments, nil,
-hashes and SQL expressions. They assume the same schema, dispatch,
-SQLite configuration and model associations. A relation result alone
-does not certify the selected attributes or the effect of grouping.
-
-[QueryBody](../lean/QueryBody.lean) models the guard before normalization,
-preservation of the model on a successful bang operation, and failure
-after the guard. [Certificates](../queries/query_certificates.rb) reparse each RBS
-argument union and check that every emitted symbol has a conformance on the
-corresponding receiver. They assume Ruby supplies truthful observations.
-The body recognizer is syntactic. Lean does not verify arbitrary Ruby
-control flow, clone semantics, SQL validity or future query success.
 
 ## Required arguments with a literal result
 

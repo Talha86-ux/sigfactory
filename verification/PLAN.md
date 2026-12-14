@@ -218,6 +218,24 @@ Read on 2026-12-13 from a fresh clone at `8a58768`, without a boot:
 - Campfire's controllers pass a status Symbol to `head` or `status:` on 34 lines. `app/controllers/users/push_subscriptions_controller.rb:15` passes `:unprocessable_entity`, which `Rack::Utils.status_code` takes with a warning. Rails at `439aad5` maps it to `:unprocessable_content` in `ActionDispatch::Response.rack_status_code` first when rack is 3.1 or later, so that call does not warn. A boot of a copy in the test environment returns 422 for it with no warning. The Rails layer admits one more name than the Rack contract.
 - The owner agreed on 2026-12-13 that Campfire may be booted to observe it: a copy of the pinned commit, in the test environment, with its own database (`bin/rails db:prepare`). The clone itself stays unchanged. Other real applications stay static input only.
 
+## The RBS collection
+
+The pipeline under `verification/` reads no RBS collection. The released gem still does: `sigfactory init` writes `rbs_collection.yaml`. The goal is that the gem needs none, so the first step was to measure what the collection adds on the same files ([commands and tables](metrics/README.md#with-and-without-the-rbs-collection), 2026-12-14).
+
+- With no collection the typed share of the calls is lower by 3 points on CodeTriage, 9 on Writebook, and 10 on Lobsters.
+- The collection declares less than half of that gap: 38 of 100 calls on CodeTriage, 107 of 290 on Writebook, 589 of 1,251 on Lobsters.
+- A third to a half of it is what the released gem writes from the booted app and the pipeline does not write yet: a model's `find` and `select` with the model's own type, association readers, route helpers, and the app's own classes that no skeleton declares. The gem keeps writing those when the collection goes, so they are no loss to it. They name the collection's types today, such as the relation classes, and must stand on the generated dependency signatures instead.
+- RBS's own standard library gives 5 of those calls on CodeTriage, 72 on Writebook, and 26 on Lobsters, mostly `URI`, then `JSON` and `Digest`. They ship with rbs, not with the collection, but the collection's lock is what names them for an app today (35 libraries in Writebook's lock). The pipeline names none, so those constants are untyped there.
+- The collection's own part hangs on few declarations. On the three targets together: `flash` (143 calls), `errors` of a model (76), Nokogiri's two constants (74), `tag` (32), `mail` of a mailbox (31), `find_each`'s block (25), `first` on a relation (22), `Rails.env` (18), `Rails.cache` (18), `response` (14). Rails' own gems carry about four fifths of it; the rest is Nokogiri, ruby-vips, YARD, and a few more gems with a folder in the collection.
+
+So the order of work:
+
+1. Close the part that needs no collection: name the standard libraries the booted app loaded, and put the gem's signatures of the app on top of the generated dependency signatures.
+2. Treat a collection signature as a candidate, never as a premise: take one declaration from the list above, check it on the app's gems with a replay as any other contract, and write it into the generated signatures when it holds. The list ranks the candidates by the calls each one opens.
+3. Then the gem writes the dependency signatures itself and `init` stops writing `rbs_collection.yaml`.
+
+Measure again with the same commands after each step. The gap should fall, and the errors only one side reports are the cases to read: they are where one of the two sets of signatures is wrong about the app.
+
 ## Last run
 
 Ruby 3.4.10, Lean 4.36.0, rbs 4.2.0, Steep 2.1.0, the shop lockfile with its 66 checksummed archives and the Bundler 4.0.18 archive.

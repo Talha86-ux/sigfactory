@@ -14,6 +14,7 @@ ruby metrics/premises.rb --check
 ruby dependencies/method_review.rb check
 bundle exec ruby metrics/premises_test.rb
 bundle exec ruby metrics/call_gap_test.rb
+bundle exec ruby metrics/declared_in_test.rb
 bundle exec ruby dependencies/method_digests_test.rb
 bundle exec ruby dependencies/method_review_test.rb
 bundle exec ruby dependencies/active_definitions_test.rb

@@ -76,6 +76,53 @@ An empty hash says that the methods read none. `--check` also fails when more co
 A contract with marker premises also names the replays that observe it, in an `OBSERVED_BY` constant, so that [a replay can stand in place of a reader](../dependencies/README.md#a-replay-in-place-of-a-reader) when a body changes. `--check` fails when more such contracts name no replay than the ratchet holds (`unobserved`). On 2026-12-14, 15 contracts name their replays and 18 name none yet.
 On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 bare markers; 288 methods on the list, 235 with no claim yet; 3 contracts name their run-time values (2 guarded, 4 free) and 30 name none yet.
 
+## With and without the RBS collection
+
+The released gem checks an app with the RBS collection installed (`types.sh` sets that up). The pipeline under `verification/` reads no collection: it writes the dependency signatures itself.
+Three scripts say what the collection adds, on the same Ruby files:
+
+```sh
+# The released gem with the collection: types.sh leaves the app in "$run/app".
+bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
+(cd "$run/app" && bundle exec scarp check --format=json --calls --output="$run/with.json")
+# The pipeline with no collection: portable_check.sh leaves the folder in "$out/checked".
+(cd "$out/checked" && scarp check --format=json --calls --output="$run/without.json")
+ruby verification/metrics/call_gap.rb "$run/with.json" "$run/without.json" \
+  --names collection,generated --under app,lib --source "$out/checked" --top 100000 --json > "$run/gap.json"
+(cd "$run/app" && bundle exec ruby "$checkout/verification/metrics/declared_in.rb" "$run/gap.json" collection)
+```
+
+scarp exits with 1 when it reports an error; the document is written all the same.
+`call_gap.rb` pairs the calls of the two documents by place, method name, and how the call is built, in the files both sides read under the named folders.
+For each side it counts the calls that only that side checks (the other has an untyped receiver there), the calls whose result only that side knows, and the errors only that side reports.
+It follows each lost receiver back to the first call, constant, parameter, or block parameter where the type went, so one missing declaration that 50 calls hang on is one row with 50 calls.
+`--source` names the folder whose Ruby text it reads to follow a local variable to its assignment.
+`declared_in.rb` then says where the folder's signatures declare each row: in the collection (and which library of it), in RBS's own core or standard library, in a signature a gem ships, or in the folder's own `sig/`.
+That split matters, because the two sides differ in more than the collection: the released gem also writes signatures from the booted app, and RBS finds the standard library with no collection.
+
+On 2026-12-14, with Ruby 3.4.10, scarp 0.1.0, and rbs 4.2.0, in the files under `app` and `lib`:
+
+| Target | Files | Calls | Typed with the collection | Typed with none | Result known with the collection | Result known with none |
+| --- | --- | --- | --- | --- | --- | --- |
+| CodeTriage `b1041cb` | 70 | 2,116 | 1,268 (59.9%) | 1,199 (56.7%) | 810 | 669 |
+| Writebook `45422f2` | 117 | 3,322 | 2,353 (70.8%) | 2,045 (61.6%) | 1,424 | 986 |
+| Lobsters `264d589` | 139 | 9,894 | 6,524 (65.9%) | 5,526 (55.9%) | 4,670 | 2,980 |
+
+The calls only the side with the collection checks, by where that side declares the type the other lost:
+
+| Target | Calls | The collection | The gem's own signatures of the app | RBS core, standard library, or a gem's own | No declaration |
+| --- | --- | --- | --- | --- | --- |
+| CodeTriage | 100 | 38 | 45 | 14 | 3 |
+| Writebook | 290 | 107 | 97 | 74 | 12 |
+| Lobsters | 1,251 | 589 | 508 | 59 | 95 |
+
+A row that two places declare counts under the collection.
+The side with no collection checks 11, 59, and 214 calls that the other does not, and knows the result of 88, 107, and 413 more, mostly `params[]`, `redirect_to`, and the block of `respond_to`.
+Each side reports errors the other does not: 48 and 26 on CodeTriage, 44 and 118 on Writebook, 259 and 199 on Lobsters, the collection's side first. Most are `NoMethod`: on the collection's side for a method a gem or the app adds to a Rails class, on the other side for a core extension it does not declare yet.
+The released gem's side is plain scarp on the app, as `types.sh` measures it, without the comments `sigfactory check` adds for blocks that run on a class.
+On Lobsters `types.sh` leaves out the signatures that oauth and oauth-tty ship, which name a type nothing declares; with either one the checker reads no file.
+[The plan](../PLAN.md#the-rbs-collection) says what follows from the numbers.
+
 ## A neighbour release
 
 To count how many types stay after a library release, with no change to sigfactory and no reading, a target needs a second lock that moves one gem family to another version.

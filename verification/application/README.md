@@ -26,6 +26,13 @@ diagnostics and distinct entries after comparing path, line, column,
 severity, diagnostic code and message. A failed overload may report
 the same nested error repeatedly. Use distinct counts for comparisons.
 
+The run keeps the folder the checker read at the last stage in
+`checked/` of the output directory: the Steepfile, the signatures, and
+each Ruby file as the checker read it. Run the checker there again to
+get its calls, such as for
+[a comparison with another set of signatures](../metrics/README.md#with-and-without-the-rbs-collection).
+Keep it local too.
+
 The replays boot the shop with the shop's own gems. When the target locks
 other versions, set `SIGFACTORY_REPLAY_GEMFILE` to the Gemfile of a copy of
 the target whose bundle is installed, and the replays load those gems

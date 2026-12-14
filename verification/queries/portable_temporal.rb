@@ -11,6 +11,10 @@ module PortableTemporal
   # Postgres stores infinity and -infinity in a timestamp, and its type casts
   # them to Float before Active Record's codec sees them.
   POSTGRES_TYPE = "(::Time | ::ActiveSupport::TimeWithZone | ::Float | nil)"
+  # The replay reads a timestamp column of Postgres with and without time
+  # zone awareness, so it runs the methods of both marker sets; on an app
+  # with no pg in its bundle it runs nothing.
+  OBSERVED_BY = %w[temporal_postgres_replay].freeze
   MARKERS = {
     "activemodel" => { "lib/active_model/type/date_time.rb" => ["def cast_value(value)",
       "fast_string_to_time(value) || fallback_string_to_time(value)"] },

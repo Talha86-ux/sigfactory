@@ -97,6 +97,35 @@ class ContractsTest < Minitest::Test
     assert_equal :archives, Contracts.all(dir).first.implementation.conformance_gems
   end
 
+  # The question is read from the application once for the plan, and the
+  # contract holds its conformance to the question of its own run.
+  def test_a_contract_asks_its_conformance_about_the_application
+    body = <<~'RUBY'
+          observed_by "plain_asker_conformance"
+          asks("config/parcels.rb") { |text| text.scan(/stamp :(\w+)/).flatten }
+          asks("config/absent.rb") { raise "no such file to read" }
+          def self.write(page)
+            page.add("class ::Asker\nend\n") if page.observed.fetch("stamps") == page.asked.fetch("config/parcels.rb")
+          end
+    RUBY
+    dir = root("shapes/plain_asker" => body)
+    File.write(File.join(dir, "shapes/plain_asker/plain_asker_conformance.rb"), "")
+    asker = Contracts.all(dir).first.implementation
+    Dir.mktmpdir do |app|
+      FileUtils.mkdir_p(File.join(app, "config"))
+      File.write(File.join(app, "config/parcels.rb"), "stamp :red\nstamp :blue\n")
+      plan = asker.plan(LOCK, app, app)
+      assert_equal({ "config/parcels.rb" => %w[red blue], "config/absent.rb" => nil }, plan.fetch(:asked))
+      assert_match(/got no root/, assert_raises(RuntimeError) { asker.plan(LOCK, app) }.message)
+      run = Contracts::Run.new(root: app, files: {}, lock: LOCK, cache: app, folder: app, report: {}, text: "")
+      answer = ->(stamps) { File.write(File.join(app, "observations.json"), JSON.generate(plan.merge(asked: { "config/parcels.rb" => stamps, "config/absent.rb" => nil }, seen: { stamps: }))) }
+      answer.call(%w[red blue])
+      assert_equal "class ::Asker\nend\n", asker.render(run).first
+      answer.call(%w[red])
+      assert_match(/answered another question than this run's/, assert_raises(RuntimeError) { asker.render(run) }.message)
+    end
+  end
+
   def test_a_contract_runs_after_the_one_it_names
     dir = root("shapes/order_last" => idle, "shapes/order_early" => idle("    after \"formatted\""),
                "shapes/order_b" => idle("    after \"order_early\""), "shapes/order_a" => idle("    after \"order_early\""),

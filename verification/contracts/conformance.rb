@@ -64,6 +64,12 @@
 #     Contracts::Conformance.run("stamp_reader", plan: :required) do |check|
 #       check.saw(kinds: ParcelPost::Stamp::KINDS)
 #     end
+#
+# Where the cases depend on the application, the contract reads the
+# question from the application's files (`asks`), the plan holds it, and
+# the block finds it as `check.asked`, by the file it was read from. The
+# document holds it too, and the contract stops a run whose conformance
+# answered another question.
 
 require "digest"
 require "json"
@@ -96,7 +102,7 @@ module Contracts
       require File.expand_path("config/environment") if application
       differing = bound["unresolved"] || displaced(bound.fetch("sources", {}))
       return puts JSON.pretty_generate(unresolved: differing) if differing
-      check = new(name, files["--cases"], database, !plan.nil?, bound.fetch("sources", {}))
+      check = new(name, files["--cases"], database, !plan.nil?, bound.fetch("sources", {}), bound["asked"])
       block.call(check)
       puts JSON.pretty_generate(bound.merge(seen: check.seen, checks: check.count))
     end
@@ -169,9 +175,10 @@ module Contracts
 
     attr_reader :count, :seen
 
-    def initialize(name, cases, database, bound, sources = {})
+    def initialize(name, cases, database, bound, sources = {}, asked = nil)
       @name = name
       @sources = sources
+      @asked = asked
       @cases = cases
       @database = database
       @bound = bound
@@ -185,6 +192,14 @@ module Contracts
     def sources
       raise "#{@name} reads the evidence of its files, so it must run with `plan: :required`" unless @bound
       @sources
+    end
+
+    # What the contract asks about the application of this run (`asks` in
+    # the contract), by the file each question was read from. The plan
+    # holds it, so the conformance reads no file of the application.
+    def asked
+      raise "#{@name} answers no question: its contract has no `asks`, or it does not run with `plan: :required`" unless @bound && @asked
+      @asked
     end
 
     # Facts about the gems for the contract to read back when it writes:

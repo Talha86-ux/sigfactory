@@ -33,26 +33,14 @@ SEEN = { "symbols" => { "known" => true, "required" => true, "missing" => true }
 ROUTES = { observation: { "paths" => [{ "name" => "root_path", "required" => [] }, { "name" => "parcel_path", "required" => ["id"] },
   { "name" => "stamps_path", "required" => [] }], "unresolved_helpers" => {} } }.freeze
 
-# A run with a lock, in place of a lock and a cache of gem archives that
-# a test does not have: the contract stands on no file, and its
-# conformance ran on the same.
-def on_a_lock
-  Contracts::Redirects.define_singleton_method(:sources) { |*| {} }
-  Contracts::Redirects.define_singleton_method(:plan) { |*| { lock: "0", sources: {} } }
-  yield
-ensure
-  Contracts::Redirects.singleton_class.remove_method(:sources, :plan)
-end
-
-def test_a_controller_with_named_routes_gets_the_signature_the_module_wrote
-  text, report = on_a_lock do
-    written("redirects", text: BEFORE, report: { contracts: { strong_parameters: { sources: {} } }, routes: ROUTES },
-      observations: { lock: "0", sources: {}, seen: SEEN })
+  # The run stands on no file, and its conformance ran on the same.
+  def test_a_controller_with_named_routes_gets_the_signature_the_module_wrote
+    text, report = written("redirects", text: BEFORE, report: { contracts: { strong_parameters: { sources: {} } }, routes: ROUTES },
+      sources: {}, seen: SEEN)
+    assert_equal WRITTEN, text
+    assert_equal [%w[root stamps], "parcel"], report.values_at(:destinations, :refused_symbol)
+    assert_equal "a symbol destination is a named route with no required parts", report[:destination_rule]
   end
-  assert_equal WRITTEN, text
-  assert_equal [%w[root stamps], "parcel"], report.values_at(:destinations, :refused_symbol)
-  assert_equal "a symbol destination is a named route with no required parts", report[:destination_rule]
-end
 
   def observation(paths, unresolved = {})
     { observation: { "paths" => paths, "unresolved_helpers" => unresolved } }

@@ -57,15 +57,11 @@ class CookieWritersTest < Minitest::Test
     reason = "lib/securerandom.rb of securerandom-0.0.0 differs from the locked archive"
     assert_equal [BEFORE, { unresolved: reason }], written("cookie_writers", text: BEFORE, observations: { unresolved: reason })
   end
-  # A made-up plan, for a run with no lock and no archives.
-  PLAN = { lock: "0" * 64, sources: { "lib/securerandom.rb" => { gem: "securerandom-0.0.0", sha256: "f" * 64 } } }.freeze
-  module MadeUpPlan
-    def plan(_lock, _cache) = PLAN
-  end
-  Contracts::CookieWriters.singleton_class.prepend(MadeUpPlan)
+  # Made-up evidence, for a run with no lock and no archives.
+  SOURCES = { "lib/securerandom.rb" => { gem: "securerandom-0.0.0", sha256: "f" * 64 } }.freeze
 
   def test_another_formatter_leaves_the_signatures_as_they_are
     assert_equal [BEFORE, { unresolved: "missing formatter conformance" }],
-      written("cookie_writers", text: BEFORE, observations: PLAN.merge(seen: { hex: nil }))
+      written("cookie_writers", text: BEFORE, sources: SOURCES, seen: { hex: nil })
   end
 end

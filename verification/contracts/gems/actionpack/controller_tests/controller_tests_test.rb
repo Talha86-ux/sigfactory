@@ -33,19 +33,8 @@ class ControllerTestsTest < Minitest::Test
   # The evidence of the locked file, as a run on a lock would give it.
   SOURCES = { "lib/action_controller/test_case.rb" => { gem: "actionpack-0.0.0", sha256: "0" * 64, lines: [1] } }.freeze
 
-# A run with a lock, in place of a lock and a cache of gem archives that
-# a test does not have: the contract stands on SOURCES.
-def on_a_lock
-  Contracts::ControllerTests.define_singleton_method(:sources) { |*| SOURCES }
-  yield
-ensure
-  Contracts::ControllerTests.singleton_class.remove_method(:sources)
-end
-
-def test_one_controller_test_gives_the_helpers
-    text, report = on_a_lock do
-      written("controller_tests", text: BEFORE, report: { assertions: { classes: CLASSES } })
-    end
+  def test_one_controller_test_gives_the_helpers
+    text, report = written("controller_tests", text: BEFORE, report: { assertions: { classes: CLASSES } }, sources: SOURCES)
     assert_equal WRITTEN, text
     assert_equal({ classes: 1, process: %w[method params session body flash format xhr as], written: true, sources: SOURCES,
       assumptions: ["standard Rails controller test case", "normal returns for standard request values"] }, report)

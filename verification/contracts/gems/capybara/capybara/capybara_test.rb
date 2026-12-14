@@ -19,24 +19,12 @@ class CapybaraTest < Minitest::Test
   RETURNS = Contracts::Capybara::OBSERVED.merge("visit" => "Array").freeze
   # The evidence of the locked files, as a run on a lock would give it.
   SOURCES = Contracts::Capybara.premises.fetch("capybara").keys.to_h { [_1, { "gem" => "capybara-0.0.0", "sha256" => "0" * 64, "lines" => [1] }] }.freeze
-  PLAN = { "lock" => "0" * 64, "sources" => SOURCES }.freeze
   WRITTEN = CapybaraCase::WRITTEN
 
-  # A run with a lock, in place of a lock and a cache of gem archives that
-  # a test does not have: the contract stands on SOURCES.
-  def on_a_lock
-    Contracts::Capybara.define_singleton_method(:sources) { |*| SOURCES }
-    Contracts::Capybara.define_singleton_method(:plan) { |*| PLAN }
-    yield
-  ensure
-    Contracts::Capybara.singleton_class.remove_method(:sources)
-    Contracts::Capybara.singleton_class.remove_method(:plan)
-  end
-
-  def observations(returns: RETURNS) = PLAN.merge("seen" => { "returns" => returns, "methods" => METHODS }, "checks" => 2)
+  def seen(returns: RETURNS) = { "returns" => returns, "methods" => METHODS }
 
   def test_a_helper_that_includes_the_dsl_gives_the_dsl
-    text, report = on_a_lock { written("capybara", text: BEFORE, files: HELPER, observations:) }
+    text, report = written("capybara", text: BEFORE, files: HELPER, sources: SOURCES, seen:)
     assert_equal WRITTEN, text
     assert_equal({ "session" => 20, "element" => 3, "result" => 3, "dsl" => 21 }, report[:methods])
     assert_equal "Array", report[:visit]
@@ -46,7 +34,7 @@ class CapybaraTest < Minitest::Test
   def test_a_helper_without_the_include_adds_nothing
     files = { "test/test_helper.rb" => "class ActionDispatch::IntegrationTest\nend\n" }
     assert_equal [BEFORE, { unresolved: "the test helper does not include Capybara::DSL" }],
-      written("capybara", text: BEFORE, files:, observations:)
+      written("capybara", text: BEFORE, files:, sources: SOURCES, seen:)
   end
 
   def test_no_conformance_adds_nothing
@@ -61,7 +49,7 @@ class CapybaraTest < Minitest::Test
 
   def test_other_returns_stop_the_run
     returns = RETURNS.merge("check" => "NilClass")
-    assert_raises(RuntimeError) { on_a_lock { written("capybara", text: BEFORE, files: HELPER, observations: observations(returns:)) } }
+    assert_raises(RuntimeError) { written("capybara", text: BEFORE, files: HELPER, sources: SOURCES, seen: seen(returns:)) }
   end
 
   def test_include_is_read_only_from_the_class_body

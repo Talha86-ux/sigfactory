@@ -11,6 +11,7 @@
 #     at_run_time "ParcelPost.codes", guarded: "the contract stops when ..."
 #     derives "the kinds of a stamp, read from the locked ParcelPost::Stamp"
 #     observed_by "stamp_reader_conformance"
+#     asks("config/parcels.rb") { |text| text.scan(/stamp :(\w+)/).flatten }
 #     assumes "no application file opens ParcelPost::Stamp again"
 #
 #     def self.write(page) ... end              # what it adds to the signatures
@@ -41,6 +42,7 @@ module Contracts
         contract.instance_variable_set(:@conformance_gems, nil)
         contract.instance_variable_set(:@derived, [])
         contract.instance_variable_set(:@assumptions, [])
+        contract.instance_variable_set(:@questions, {})
       end
 
       attr_reader :premises, :run_time_values, :observers, :assumptions, :derived
@@ -92,6 +94,25 @@ module Contracts
         @observers.concat(names)
       end
 
+      # What the contract's conformance must answer about one application,
+      # where the cases depend on it, such as the names its routes file
+      # gives. The block reads the question from the text of one file of
+      # the application, and gives plain values that JSON holds. The
+      # conformance finds them as `check.asked`, the contract as
+      # `page.asked`, and a conformance that answered another question
+      # than this run's stops the run.
+      def asks(path, &question) = @questions[path] = question
+
+      # What each file of `asks` gives for the application under root, by
+      # path: nil for a file the application does not have.
+      def asked(root)
+        raise "#{name} asks about the application and got no root of one" unless root
+        @questions.to_h do |path, question|
+          file = File.join(root, path)
+          [path, File.file?(file) ? question.call(File.binread(file)) : nil]
+        end
+      end
+
       # What the contract takes for true of an application without a check.
       def assumes(*sentences) = @assumptions.concat(sentences)
 
@@ -102,11 +123,14 @@ module Contracts
       end
 
       # What the contract's conformance must find loaded before it runs
-      # anything: this lock, and each file the contract stands on.
-      def plan(lock, cache)
+      # anything: this lock, and each file the contract stands on. With
+      # `asks`, also what it must answer about the application under root.
+      def plan(lock, cache, root = nil)
         found = sources(lock, cache)
         return { unresolved: "missing matching source of #{premises.keys.join(', ')}" } unless found
-        { lock: Digest::SHA256.hexdigest(lock), sources: found }
+        plan = { lock: Digest::SHA256.hexdigest(lock), sources: found }
+        plan[:asked] = asked(root) unless @questions.empty?
+        plan
       end
 
       # What the pipeline asks at the contract's place: the signatures with
@@ -169,18 +193,23 @@ module Contracts
     # What the contract's conformance saw the application's gems do. The
     # run stops here when no conformance ran, when it found other files
     # loaded than the ones the contract stands on, or when it ran on
-    # another lock than this run's.
+    # another lock or answered another question than this run's.
     def observed
       @observed ||= begin
         path = File.join(run.folder, "observations.json")
         stop("no conformance ran") unless File.file?(path)
         seen = JSON.parse(File.read(path))
         stop(seen.fetch("unresolved")) if seen["unresolved"]
-        expected = JSON.parse(JSON.generate(@contract.plan(run.lock, run.cache)))
-        raise "#{@contract.name}: the conformance ran on other sources than this run's" unless seen.slice("lock", "sources") == expected
+        expected = JSON.parse(JSON.generate(@contract.plan(run.lock, run.cache, run.root)))
+        raise "#{@contract.name}: the conformance ran on other sources than this run's" unless seen.slice("lock", "sources") == expected.slice("lock", "sources")
+        raise "#{@contract.name}: the conformance answered another question than this run's" unless seen["asked"] == expected["asked"]
         seen.fetch("seen")
       end
     end
+
+    # What the contract asks its conformance about this application
+    # (`asks`), by the file each question is read from, as JSON holds it.
+    def asked = @asked ||= JSON.parse(JSON.generate(@contract.asked(run.root)))
 
     def add(signatures) = @added << signatures
 

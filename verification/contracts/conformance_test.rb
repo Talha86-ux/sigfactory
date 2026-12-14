@@ -116,6 +116,16 @@ def test_the_evidence_of_the_files_comes_from_the_plan
   assert_includes errors, "plan: :required"
 end
 
+  def test_the_question_about_the_application_comes_from_the_plan
+    held = plan(Digest::SHA256.file(File.join(LOADED.full_gem_path, FILE)).hexdigest).merge("asked" => { "config/parcels.rb" => %w[red blue] })
+    passed, printed, errors = run_conformance(%(check.saw(sizes: check.asked.fetch("config/parcels.rb").map(&:size))\n), plan: held, keywords: ", plan: :required")
+    assert passed, errors
+    assert_equal held.merge("seen" => { "sizes" => [3, 4] }, "checks" => 0), JSON.parse(printed)
+    passed, _, errors = run_conformance("check.asked\n", plan: held.except("asked"), keywords: ", plan: :required")
+    refute passed
+    assert_includes errors, "its contract has no `asks`"
+  end
+
   def test_another_loaded_file_runs_nothing
     passed, printed, = run_conformance(%(raise "ran"\n), plan: plan("f" * 64), keywords: ", plan: :required")
     assert passed

@@ -26,16 +26,41 @@ module Contracts
       end
     end
 
+    # Runs the block with the contract standing on this evidence, whatever
+    # the lock and the cache: the one place a test stands in for the
+    # reading of archives.
+    def self.standing(contract, sources)
+      return yield unless sources
+      contract.define_singleton_method(:sources) { |*| sources }
+      begin
+        yield
+      ensure
+        contract.singleton_class.remove_method(:sources)
+      end
+    end
+
     def contract(name) = Contracts.all.find { _1.name == name } || raise("no contract is named #{name}")
 
     # The signatures and the report that the contract gives for a run with
-    # these signatures before it, these files, this report of the stages
-    # before, and this document from its conformance. It has no lock, so
-    # it is for the runs where the contract stops or adds nothing.
-    def written(name, text: "", files: {}, report: {}, observations: nil)
+    # these signatures before it, these files, and this report of the
+    # stages before. `root` is the folder of a made-up application, for a
+    # contract that reads files outside the checked ones.
+    #
+    # A test has no lock and no cache of gem archives. `sources` is the
+    # evidence that the contract stands on in this run, in their place,
+    # and `seen` is what its conformance saw on that evidence. Without
+    # `sources` the run is one where the contract stops or adds nothing.
+    # `observations` is the whole document of the conformance, for a
+    # conformance that did not get as far as seeing anything.
+    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, seen: nil, observations: nil)
+      contract = contract(name).implementation
       Dir.mktmpdir do |folder|
-        File.write(File.join(folder, "observations.json"), JSON.generate(observations)) if observations
-        contract(name).implementation.render(Run.new(files:, report:, text:, folder:))
+        run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "")
+        ContractCase.standing(contract, sources) do
+          observations ||= contract.plan(run.lock, run.cache, root).merge(seen:) if seen
+          File.write(File.join(folder, "observations.json"), JSON.generate(observations)) if observations
+          contract.render(run)
+        end
       end
     end
 

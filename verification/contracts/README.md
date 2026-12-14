@@ -139,13 +139,14 @@ end
 - `plan: :required` ties the run to the files the contract stands on (`stands_on`): the block runs only when each of those files is the one the bundle loads. With other files loaded the conformance runs nothing and says why.
 - `check.saw(facts)` hands over plain values that JSON holds. A conformance with no `plan: :required` may not hand facts.
 - `check.sources` gives the evidence of each file in the plan, by path: what the block of `stands_on` gave beside the digest, such as the evidence of a file that is in no gem.
+- Where the cases depend on the application, the contract says `asks("config/parcels.rb") { |text| ... }` in its head: the block reads the question from the text of that file of the application, such as the names a routes file gives. The plan holds the answer of the block, the conformance finds it as `check.asked.fetch("config/parcels.rb")` and reads no file of the application itself, and `write` finds it as `page.asked`. A file the application does not have gives nil. The run stops when the conformance answered another question than this run's.
 - `page.observed` gives the facts in `write`. The contract stops there, with the reason in its report, when no conformance ran or when it ran on other files, and the run stops when the conformance ran on another lock than this run's.
 
 ## What the pipeline does with a folder
 
 `application/portable_check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
 
-1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest and the evidence of each file), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. A conformance `on: :archives` runs in the repository's root in the verifier's bundle, with the lock and the folder of locked archives too. Its output is `observations.json`. It stops the run when the gems disagree with the model.
+1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest, the evidence of each file, and what the contract asks about the application), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. A conformance `on: :archives` runs in the repository's root in the verifier's bundle, with the lock and the folder of locked archives too. Its output is `observations.json`. It stops the run when the gems disagree with the model.
 2. `application/portable.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
 3. `rbs validate` reads `signature.rbs`.
 4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name. Lean builds the model and checks the file.
@@ -186,13 +187,12 @@ A contract that moves from an area directory writes the same signatures after th
 ## A certificate
 
 Follow "Say what a Lean proof holds for" in [the skill](../../.agents/skills/sigfactory-lean-verification/SKILL.md).
-In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`contract_case.rb`](contract_case.rb) builds the model once and gives a test `certified`, and `written` for what a contract writes on a made-up run).
+In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`contract_case.rb`](contract_case.rb) builds the model once and gives a test `certified`, and `written` for what a contract writes on a made-up run; a test has no lock and no archives, so it names the evidence the run stands on as `sources:` and what the conformance saw on it as `seen:`, and never puts a method of its own on the contract).
 
 ## What the layout does not give yet
 
 Ask on the ticket before you work around one of these. Each is a change to the shared files, and one session makes it.
 
-- A plan that holds more than the files the contract stands on, such as what the conformance must ask about one application.
 - A Lean model that imports another model.
 - A place in the order that `PLACES` does not name. One session adds the place to `PLACES` and to `application/portable.rb`.
 - Annotated copies of the checked files (a contract that changes what the checker reads, not the signatures).

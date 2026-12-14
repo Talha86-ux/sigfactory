@@ -165,7 +165,7 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
       given+=(--cases "$output/contracts/$contract/cases.txt")
     fi
     if [[ ,$reads, == *,plan,* ]]; then
-      bundle exec ruby verification/contracts/plan.rb "$contract" "$app/Gemfile.lock" "$cache" > "$output/contracts/$contract/plan.json"
+      bundle exec ruby verification/contracts/plan.rb "$contract" "$app" "$cache" > "$output/contracts/$contract/plan.json"
       given+=(--plan "$output/contracts/$contract/plan.json")
     fi
     if [[ ,$reads, == *,archives,* ]]; then

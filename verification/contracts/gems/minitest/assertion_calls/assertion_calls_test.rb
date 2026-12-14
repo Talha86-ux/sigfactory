@@ -13,21 +13,13 @@ class AssertionCallsTest < Minitest::Test
   include Contracts::ContractCase
 
   BEFORE = "class ::Parcel\nend\n"
-  # A made-up plan, for a run with no lock and no archives.
-  PLAN = { lock: "0" * 64, sources: { "lib/minitest/assertions.rb" => { gem: "minitest-0.0.0", sha256: "f" * 64 } } }.freeze
+  # Made-up evidence, for a run with no lock and no archives.
+  SOURCES = { "lib/minitest/assertions.rb" => { gem: "minitest-0.0.0", sha256: "f" * 64 } }.freeze
   PASSED = Contracts::AssertionCalls::RESULTS
   FAILED = PASSED.keys.to_h { [_1, "raised"] }
 
-  # The run has no archives to read, so the plan and the evidence of the
-  # files are the made-up ones.
-  module MadeUpPlan
-    def plan(_lock, _cache) = PLAN
-    def sources(_lock, _cache) = PLAN[:sources]
-  end
-  Contracts::AssertionCalls.singleton_class.prepend(MadeUpPlan)
-
   def test_what_the_conformance_saw_writes_the_four_assertions
-    text, report = written("assertion_calls", text: BEFORE, observations: PLAN.merge(seen: { passed: PASSED, failed: FAILED }))
+    text, report = written("assertion_calls", text: BEFORE, sources: SOURCES, seen: { passed: PASSED, failed: FAILED })
     assert text.start_with?(BEFORE)
     assert_includes text, "def assert_match: ((::Regexp | ::String), ::String?, ?::String?) -> ::MatchData\n"
     assert_includes text, "def assert_no_match: ((::Regexp | ::String), ::String?, ?::String?) -> true\n"
@@ -36,7 +28,7 @@ class AssertionCallsTest < Minitest::Test
 
   def test_another_outcome_stops_the_run
     error = assert_raises(RuntimeError) do
-      written("assertion_calls", text: BEFORE, observations: PLAN.merge(seen: { passed: PASSED.merge("assert_match" => "passed"), failed: FAILED }))
+      written("assertion_calls", text: BEFORE, sources: SOURCES, seen: { passed: PASSED.merge("assert_match" => "passed"), failed: FAILED })
     end
     assert_equal "Different assertion conformance outcomes", error.message
   end

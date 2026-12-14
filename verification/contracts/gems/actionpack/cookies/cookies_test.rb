@@ -16,8 +16,8 @@ class CookiesTest < Minitest::Test
 
   BEFORE = "class ::Parcel\nend\n"
   ANCESTRY = { contracts: { strong_parameters: { sources: {} } } }.freeze
-  # A made-up plan, for a run with no lock and no archives.
-  PLAN = { lock: "0" * 64, sources: { "lib/rack/utils.rb" => { gem: "rack-0.0.0", sha256: "f" * 64 } } }.freeze
+  # Made-up evidence, for a run with no lock and no archives.
+  SOURCES = { "lib/rack/utils.rb" => { gem: "rack-0.0.0", sha256: "f" * 64 } }.freeze
   SEEN = { initial: ["parcel", nil, nil], in_memory: 42, after_wire: "42", signed_false: false, encrypted: ["stamp", 42],
     invalid: [nil, nil], jars: %w[CookieJar PermanentCookieJar SignedKeyRotatingCookieJar EncryptedKeyRotatingCookieJar
       SignedKeyRotatingCookieJar].map { "ActionDispatch::Cookies::#{_1}" } }.freeze
@@ -61,16 +61,8 @@ class CookiesTest < Minitest::Test
     end
   RBS
 
-  # The run has no archives to read, so the plan and the evidence of the
-  # files are the made-up ones.
-  module MadeUpPlan
-    def plan(_lock, _cache) = PLAN
-    def sources(_lock, _cache) = PLAN[:sources]
-  end
-  Contracts::Cookies.singleton_class.prepend(MadeUpPlan)
-
   def test_what_it_writes_is_the_text_it_wrote_before_it_moved
-    text, report = written("cookies", text: BEFORE, report: ANCESTRY, observations: PLAN.merge(seen: SEEN))
+    text, report = written("cookies", text: BEFORE, report: ANCESTRY, sources: SOURCES, seen: SEEN)
     assert_equal WRITTEN, text
     assert report[:written]
     assert_equal Contracts::Cookies.assumptions, report[:assumptions]

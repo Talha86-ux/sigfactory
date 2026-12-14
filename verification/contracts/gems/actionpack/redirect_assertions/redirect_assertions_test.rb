@@ -26,24 +26,12 @@ WRITTEN = <<~RBS
   end
 RBS
 
-# A run with a lock, in place of a lock and a cache of gem archives that
-# a test does not have: the contract stands on no file, and its
-# conformance ran on the same.
-def on_a_lock
-  Contracts::RedirectAssertions.define_singleton_method(:sources) { |*| {} }
-  Contracts::RedirectAssertions.define_singleton_method(:plan) { |*| { lock: "0", sources: {} } }
-  yield
-ensure
-  Contracts::RedirectAssertions.singleton_class.remove_method(:sources, :plan)
-end
-
-def test_an_integration_test_gets_the_signature_the_module_wrote
-  text, = on_a_lock do
-    written("redirect_assertions", text: BEFORE, report: { integration: { sources: {} } },
-      observations: { lock: "0", sources: {}, seen: { assertions: [] } })
+  # The run stands on no file, and its conformance ran on the same.
+  def test_an_integration_test_gets_the_signature_the_module_wrote
+    text, = written("redirect_assertions", text: BEFORE, report: { integration: { sources: {} } },
+      sources: {}, seen: { assertions: [] })
+    assert_equal WRITTEN, text
   end
-  assert_equal WRITTEN, text
-end
 
   def test_no_integration_test_leaves_the_signatures_as_they_are
     assert_equal [BEFORE, { unresolved: "no matching integration sources" }],

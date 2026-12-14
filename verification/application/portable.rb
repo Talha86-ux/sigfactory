@@ -221,7 +221,9 @@ module Portable
     end.to_h
   end
 
-  def self.measure(files, signatures)
+  # Yields the project the checker reads for these files and signatures, and
+  # its folder: every stage is measured on it, and the last one is kept.
+  def self.checking(files, signatures)
     Dir.mktmpdir do |dir|
       libraries = required_libraries(files).map { "  library #{_1.dump}\n" }.join
       File.write("#{dir}/Steepfile", <<~STEEP)
@@ -348,9 +350,33 @@ module Portable
       instance_of = ->(name) { classes.include?(name) ? "::#{name}" : self_of.(name) }
       project.implementing(->(name) { names.include?(name) }, self_of, instance_of)
       raise "Incomplete file set" unless project.checked_files.sort == files.keys.sort
+      yield project, dir
+    end
+  end
+
+  def self.measure(files, signatures)
+    checking(files, signatures) do |project|
       ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }
       { distinct: ds.uniq.map { _1[:severity] }.tally, distinct_untyped: ds.uniq.count { _1[:id] == "Sigfactory::UntypedCall" },
       codes: ds.map { _1[:id] }.tally, severity: ds.map { _1[:severity] }.tally, diagnostics: ds }
+    end
+  end
+
+  # Writes the folder the checker read at the last stage: the Steepfile, the
+  # signatures, and each Ruby file as the checker read it, with the comments
+  # that say whose a block's defs are. A checker run in that folder gives the
+  # last stage again, so another tool can read more of it than the counts,
+  # such as each call (metrics/call_gap.rb). The stage's own folder is
+  # temporary, and the app's files alone lack those comments.
+  def self.keep_checked(files, signatures, folder)
+    checking(files, signatures) do |project, dir|
+      FileUtils.mkdir_p("#{folder}/sig")
+      FileUtils.cp("#{dir}/Steepfile", folder)
+      FileUtils.cp("#{dir}/sig/models.rbs", "#{folder}/sig")
+      project.checked_files.each do |path|
+        FileUtils.mkdir_p(File.dirname("#{folder}/#{path}"))
+        File.write("#{folder}/#{path}", project.source(path))
+      end
     end
   end
 
@@ -599,6 +625,7 @@ module Portable
     }
     puts report[:probes].inspect
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
+    keep_checked(response_files, application, "#{output}/checked")
     puts report[:summary].merge(files: files.size).inspect
     %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" }
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle

@@ -22,7 +22,8 @@ The requests and assertions of `ActionDispatch::IntegrationTest`: `get`, `post`,
 `covers` accepts the return kinds of a written overload only when they are what the model admits, and `modeled_results_admitted` proves that every result the model gives is among kinds that `covers` accepts.
 
 `certify` in `integration.rb` decodes the return of each overload of `get`, `post`, `assert_response`, and `assert_select` from the written RBS and hands it to Lean.
-`integration_certificate_test.rb` shows that Lean refuses a request that returns another type, a selection that never returns nil, and a response assertion that may return nil.
+It also holds each route helper written on `ActionDispatch::IntegrationTest` to the routes model, as the routes contract does for a controller: the certificate imports `Routes` (`certifies_with "routes"`), and `route_shapes.rb` beside the routes contract turns a helper and its overloads into the two sides of `sameCases`.
+`integration_certificate_test.rb` shows that Lean refuses a request that returns another type, a selection that never returns nil, a response assertion that may return nil, and a route helper with an overload taken away or a required key more.
 
 ## What it assumes
 

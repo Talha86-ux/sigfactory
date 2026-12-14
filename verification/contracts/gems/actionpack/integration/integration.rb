@@ -16,6 +16,7 @@ require "prism"
 require_relative "../../../contract"
 require_relative "../../../../web/portable_routes"
 require_relative "../../../../web/portable_application"
+require_relative "../routes/route_shapes"
 
 module Contracts
   class Integration < Contract
@@ -67,6 +68,9 @@ module Contracts
     # target's bundle, which loads the locked Nokogiri whose methods the
     # contract declares.
     observed_by "integration_conformance", on: :target
+    # Lean decides on the route helpers it writes with the checker of the
+    # routes model, which the certificate imports.
+    certifies_with "routes"
     assumes "standard Rails integration session and response assertions", "the Rack application exposes the app's RouteSet",
       "normal returns for standard request values and ordinary CSS selectors"
 
@@ -128,7 +132,10 @@ module Contracts
       helpers.each { page.add("  def #{_1.fetch('name')}: #{PortableRoutes.overloads(_1).join("\n           | ")}\n") }
       page.add(PortableApplication.untyped(routes.fetch(:untyped_helpers, []), []))
       page.add("end\n")
-      page.note(classes:, process_keywords: keywords, inherited_paths: helpers.size)
+      # What certify reads of each helper, so the certificate reads no
+      # report of another contract.
+      route_helpers = helpers.map { |row| %w[name required format_segment query_keys].to_h { [_1, row.fetch(_1)] } }
+      page.note(classes:, process_keywords: keywords, inherited_paths: helpers.size, route_helpers:)
     end
 
     def self.examples(probe, _report)
@@ -144,7 +151,7 @@ module Contracts
       probe.refuses 'assert_select("b", :invalid)', as: "::Nokogiri::XML::NodeSet?", because: "Ruby::ArgumentTypeMismatch"
     end
 
-    def self.certify(lean, _report, signatures)
+    def self.certify(lean, report, signatures)
       OPERATIONS.each do |name, operation|
         written = signatures.methods("ActionDispatch::IntegrationTest", name)
         raise "Unexpected integration overloads of #{name}" unless written.one?
@@ -153,6 +160,17 @@ module Contracts
           lean.decide "covers", operation, kinds(overload.method_type.type.return_type),
             about: "What #{name} returns, against what the model says it returns."
         end
+      end
+      # Each route helper the test answers has the shapes the routes model
+      # gives its route, as on a controller.
+      report.fetch("route_helpers", []).each do |row|
+        declarations = signatures.methods("ActionDispatch::IntegrationTest", row.fetch("name"), kind: :instance)
+        raise "Duplicate route declarations" unless declarations.one?
+        query = row.fetch("query_keys")
+        actual = declarations.first.overloads.map { RouteShapes.shape(_1.method_type, query, row.fetch("required")) }
+        lean.decide lean.of("routes", "sameCases"),
+          "(#{lean.of('routes', 'shapes')} #{RouteShapes.helper(row)} #{RouteShapes.names(query)})", "[#{actual.join(', ')}]",
+          about: "#{row.fetch('name')} on ActionDispatch::IntegrationTest has the shapes of its route."
       end
     end
 

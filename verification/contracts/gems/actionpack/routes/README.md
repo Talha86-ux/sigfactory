@@ -30,6 +30,8 @@ A routes file that the application does not have, or one with no draw that these
 - Where the plan read rows, the helpers the conformance saw are the ones the model derives from the rows (`sameCases`, by the kernel).
 - For each helper written on a controller root, the shapes of its overloads, read from the written signatures, are the ones the model gives its route.
 
+`route_shapes.rb` makes the Lean text of both sides of a helper. The integration contract uses it too, for the helpers it writes on an integration test.
+
 For a root route, Rails ignores an extra positional format argument and treats keyword `format` as a query parameter; the contract accepts the keyword form. A required path key or a reserved Rails option never becomes a query key. Mixed positional and named path parameters, non-string query values, and application changes to the routes stay outside the model.
 
 `examples` calls each helper on the first controller root in each form the signatures take, and checks that a format where the path has none, a missing path key, and a query value that is no String are refused.

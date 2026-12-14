@@ -73,6 +73,9 @@ class IntegrationTest < Minitest::Test
     assert_equal WRITTEN, text
     assert_equal [KEYWORDS, 2, true], report.values_at(:process_keywords, :inherited_paths, :written)
     assert_equal ["ParcelsTest"], report.fetch(:classes).map { _1[:name] }
+    # What certify reads of each helper, with no report of the routes contract.
+    assert_equal %w[name required format_segment query_keys], report.fetch(:route_helpers).first.keys
+    assert_equal ROUTES.fetch(:helpers).map { _1.fetch("name") }, report.fetch(:route_helpers).map { _1.fetch("name") }
   end
 
   def test_no_integration_test_leaves_the_signatures_as_they_are

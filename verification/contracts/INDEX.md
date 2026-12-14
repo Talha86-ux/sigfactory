@@ -178,6 +178,7 @@ An integration test's get, post, assert_response, and assert_select, and the pat
 - Takes for true: the Rack application exposes the app's RouteSet
 - Takes for true: normal returns for standard request values and ordinary CSS selectors
 - Lean model: [Integration.lean](gems/actionpack/integration/Integration.lean)
+- Its certificate also uses the model of: `routes`
 
 ### controller_tests
 

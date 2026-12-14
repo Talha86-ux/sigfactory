@@ -14,6 +14,7 @@
 require_relative "../../../contract"
 require_relative "route_plan"
 require_relative "route_queries"
+require_relative "route_shapes"
 require_relative "../../../../web/portable_routes"
 require_relative "../../../../web/portable_application"
 require_relative "../../../../application/portable_returns"
@@ -255,9 +256,6 @@ module Contracts
       end
     end
 
-    PATH_PARAMETER = "::String | ::Integer | ::ActionDispatch::Routing::_PathParameter"
-    FORMAT = "(::String | ::Symbol)?"
-
     # Lean decides that the routes the conformance saw are the ones the
     # model derives from the rows, where the plan read rows, and that each
     # helper written on a controller root has the shapes the model gives
@@ -268,7 +266,7 @@ module Contracts
       # from; only their signatures are checked against the model.
       if observation["rows"]
         source = rules(observation.fetch("rows"))
-        observed = observation.fetch("paths").map { helper(_1) }
+        observed = observation.fetch("paths").map { RouteShapes.helper(_1) }
         # Since Lean 4.36 the elaborator does not reduce the String appends that
         # build helper names from rules; the kernel does, with no new axiom.
         lean.state "sameCases (#{source.join(' ++ ')}) [#{observed.join(', ')}] = true", by: "by decide +kernel",
@@ -279,66 +277,35 @@ module Contracts
           declarations = signatures.methods(root, row.fetch("name"), kind: :instance)
           raise "Duplicate route declarations" unless declarations.one?
           query = row.fetch("query_keys")
-          actual = declarations.first.overloads.map { shape(_1.method_type, query, row.fetch("required")) }
-          lean.decide "sameCases", "(shapes #{helper(row)} #{names(query)})", "[#{actual.join(', ')}]",
+          actual = declarations.first.overloads.map { RouteShapes.shape(_1.method_type, query, row.fetch("required")) }
+          lean.decide "sameCases", "(shapes #{RouteShapes.helper(row)} #{RouteShapes.names(query)})", "[#{actual.join(', ')}]",
             about: "#{row.fetch('name')} on #{root} has the shapes of its route."
         end
       end
     end
 
-    def self.names(values)
-      "[" + values.map { quoted(_1) }.join(", ") + "]"
-    end
-
-    def self.helper(row)
-      "(#{quoted(row.fetch('name'))}, #{names(row.fetch('required'))}, #{row.fetch('format_segment')})"
-    end
-
-    def self.quoted(value)
-      raise "Invalid route name" unless value.match?(/\A[a-z_]\w*\z/)
-      value.dump
-    end
-
     def self.actions(row)
-      names(row.fetch("options").fetch("only"))
+      RouteShapes.names(row.fetch("options").fetch("only"))
     end
 
     def self.rules(rows)
       rows.flat_map do |row|
         case row.fetch("operation")
         when "root" then ['[("root_path", [], false)]']
-        when "get" then ["[(#{quoted(row.fetch('name') + '_path')}, [], true)]"]
+        when "get" then ["[(#{RouteShapes.quoted(row.fetch('name') + '_path')}, [], true)]"]
         when "resources"
-          plural = quoted(row.fetch("name"))
+          plural = RouteShapes.quoted(row.fetch("name"))
           ["plural #{plural} #{actions(row)}", *row.fetch("nested").flat_map do |child|
             case child.fetch("operation")
             when "member"
-              child.fetch("nested").map { "[member #{plural} #{quoted(_1.fetch('name'))}]" }
-            when "resource" then ["nested #{plural} #{quoted(child.fetch('name'))} #{actions(child)}"]
+              child.fetch("nested").map { "[member #{plural} #{RouteShapes.quoted(_1.fetch('name'))}]" }
+            when "resource" then ["nested #{plural} #{RouteShapes.quoted(child.fetch('name'))} #{actions(child)}"]
             else raise "Unsupported nested operation"
             end
           end]
         else raise "Unknown route operation"
         end
       end
-    end
-
-    def self.shape(annotation, query_keys, order = [])
-      fn = annotation.type
-      raise "Changed route return" unless fn.return_type.to_s == "::String"
-      raise "Unsupported route parameter shape" if annotation.block || annotation.type_params.any? ||
-        fn.forwarding || fn.rest_positionals || fn.rest_keywords || fn.trailing_positionals.any?
-      valid = fn.required_positionals.all? { _1.type.to_s == PATH_PARAMETER } &&
-        fn.optional_positionals.size <= 1 && fn.optional_positionals.all? { _1.type.to_s == FORMAT } &&
-        fn.required_keywords.all? { |key, param| param.type.to_s == (key == :format ? FORMAT : PATH_PARAMETER) } &&
-        fn.optional_keywords.all? { |key, param| { anchor: "::String?", format: FORMAT }.fetch(key) { "::String" if query_keys.include?(key.to_s) } == param.type.to_s }
-      raise "Changed route parameter types" unless valid
-      # A keyword set has no order; list it in the route's key order, which the
-      # model keeps, so a nested route compares key for key.
-      needed = names(fn.required_keywords.keys.map(&:to_s).sort_by { [order.index(_1) || order.size, _1] })
-      keys = fn.optional_keywords.keys.map(&:to_s)
-      optional = names((%w[anchor format] & keys) + (keys - %w[anchor format]).sort)
-      "(#{fn.required_positionals.length}, #{fn.optional_positionals.any?}, #{needed}, #{optional})"
     end
   end
 end

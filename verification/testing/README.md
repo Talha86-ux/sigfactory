@@ -72,6 +72,9 @@ Turbo helper inclusion on a synthetic test class. Application suites
 are checked under normal Rails test loading with Active Job present.
 Lean distinguishes total count from block count, and Steep checks
 the stream, count, optional block, and successful result.
+The replay installs minitest and the locked Action Cable closure from
+the archive cache when the running Ruby lacks them. A locked version
+that still cannot load leaves the plan unresolved.
 
 ## Integration test contracts
 

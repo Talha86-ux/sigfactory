@@ -4,6 +4,9 @@
 require_relative "../web/portable_parameters"
 
 module PortableCableAssertions
+  # The conformance broadcasts on the test adapter in a child process.
+  OBSERVED_BY = %w[cable_assertion_conformance].freeze
+
   HELPER = "lib/action_cable/test_helper.rb"
   ADAPTER = "lib/action_cable/subscription_adapter/test.rb"
   TEST_CASE = "lib/action_cable/test_case.rb"

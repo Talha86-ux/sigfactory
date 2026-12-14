@@ -19,6 +19,7 @@ begin
   require "devise/controllers/helpers"
   require "devise/test/controller_helpers"
   require "warden/test/helpers"
+  require "rack/mock"
 rescue LoadError => error
   puts JSON.pretty_generate(unresolved: "Devise conformance could not load Devise (#{error.message})")
   exit
@@ -83,12 +84,30 @@ end
 sign_host = Class.new do
   def self.setup(*) = nil
   include Devise::Test::ControllerHelpers
+  attr_accessor :warden
 end
 sign_in_without_resource = begin
   sign_host.new.sign_in
   "accepted"
 rescue ArgumentError
   "ArgumentError"
+end
+
+# A test signs a record in and out on a real Warden proxy over a bare Rack
+# session. The manager has no strategy, so authenticate answers the record
+# the session holds, or nil.
+proxy_for = ->(env) { Warden::Proxy.new(env, Warden::Manager.new(nil)) }
+signed = Class.new.allocate
+tester = sign_host.new
+tester.warden = proxy_for.(Rack::MockRequest.env_for("/").merge("rack.session" => {}))
+tester.instance_variable_set(:@controller, Object.new)
+session = { "before" => tester.warden.authenticate(scope: :user) }
+tester.sign_in(signed, scope: :user)
+session["signed_in"] = proxy_for.(tester.warden.env).authenticate(scope: :user)
+tester.sign_out(:user)
+session["signed_out"] = proxy_for.(tester.warden.env).authenticate(scope: :user)
+unless session == { "before" => nil, "signed_in" => signed, "signed_out" => nil }
+  raise "Unexpected sign-in result #{session.transform_values { _1.class.name }}"
 end
 
 login_host = Class.new { include Warden::Test::Helpers }
@@ -98,10 +117,15 @@ login_as_without_user = begin
 rescue ArgumentError
   "ArgumentError"
 end
+# login_as and logout queue a block for the next request and return.
+login_host.new.login_as(signed, scope: :user)
+login_host.new.logout(:user)
+Warden.test_reset!
 
 puts JSON.pretty_generate(plan.merge(
   "requests" => requests,
   "mappings" => mappings,
   "sign_in_without_resource" => sign_in_without_resource,
-  "login_as_without_user" => login_as_without_user
+  "login_as_without_user" => login_as_without_user,
+  "session" => session.transform_values { _1.nil? ? nil : "record" }
 ))

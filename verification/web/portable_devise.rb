@@ -17,6 +17,10 @@ require "rbs"
 require_relative "portable_parameters"
 
 module PortableDevise
+  # devise_conformance runs the helpers and the test sign-in; the route
+  # conformance boots the app, whose devise_for adds the mapping.
+  OBSERVED_BY = %w[devise_conformance route_plan_conformance].freeze
+
   MARKERS = {
     "devise" => {
       "lib/devise.rb" => [

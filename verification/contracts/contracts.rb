@@ -33,6 +33,9 @@ module Contracts
     testing
     formatted
     routed
+    queried
+    named_scopes
+    concerns
     model_queries
     model_surface
     with_application

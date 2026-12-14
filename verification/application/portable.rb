@@ -482,8 +482,16 @@ module Portable
     queries = PortableAssociationExtensions.specialize(queries, extensions, report[:model_queries].fetch(:models, []))
     queries = PortableThroughAssociations.specialize(queries, report.fetch(:through_associations), report[:model_queries].fetch(:models, []))
     response_files = PortableAssociationBlocks.annotate(response_files, report.fetch(:association_blocks))
+    # The three stages below read what the model queries wrote, and two of
+    # them put notes in the checked files. Each has a place before it, so
+    # that each can move into a folder alone and model_queries.rbs keeps
+    # its bytes: a contract there runs `after` the place before its stage,
+    # or after the contract that took that place's name.
+    queries, _, response_files = contracts.stage("queried", queries, nil, checked: response_files) { nil }
     queries, response_files, report[:named_scopes] = PortableNamedScopes.render(queries, files, response_files, report[:model_queries])
+    queries, _, response_files = contracts.stage("named_scopes", queries, nil, checked: response_files) { nil }
     queries, response_files, report[:concerns] = PortableConcerns.render(queries, files, response_files, report[:model_queries])
+    queries, _, response_files = contracts.stage("concerns", queries, nil, checked: response_files) { nil }
     queries, report[:missing_delegation] = PortableMissingDelegation.render(queries, files, report, report[:model_queries])
     RBS::Parser.parse_signature(queries)
     File.write("#{output}/model_queries.rbs", queries)

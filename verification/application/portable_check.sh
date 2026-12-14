@@ -228,7 +228,6 @@ if [[ ${#candidate_paths[@]} -gt 0 ]]; then
     conformance "$root"/verification/signatures/candidate_conformance.rb "$output/candidate_plan.json" "$app/Gemfile.lock" "$output/library_surface_observations.json"
   ) > "$output/candidate_observations.json"
 fi
-conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
 bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
 (
   target_bundle
@@ -268,9 +267,6 @@ if [[ -n $dependency_bundle ]]; then
 fi
 lean -o "$build/AssertionPath.olean" verification/lean/AssertionPath.lean
 LEAN_PATH="$build" lean "$output/PortableChecks.lean"
-if [[ -f "$output/CableAssertionChecks.lean" ]]; then
-  LEAN_PATH="$build" lean "$output/CableAssertionChecks.lean"
-fi
 bundle exec rbs -I "$output/flow.rbs" validate
 bundle exec rbs -I "$output/updates.rbs" validate
 bundle exec rbs -I "$output/predicates.rbs" validate

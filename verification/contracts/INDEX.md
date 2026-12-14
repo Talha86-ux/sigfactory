@@ -17,6 +17,30 @@ The match and collection assertions of a test: assert_match, assert_empty, asser
 - Conformance: runs on gems installed from the locked archives
 - Lean model: [AssertionCalls.lean](gems/minitest/assertion_calls/AssertionCalls.lean)
 
+### cable_assertions
+
+The broadcast assertions of Action Cable's test helper, and ActionCable::TestCase that includes them.
+
+- Folder: [gems/actioncable/cable_assertions](gems/actioncable/cable_assertions/)
+- Reads the signatures after: `assertion_calls`
+- Stands on minitest: 1 line of 1 file
+- Stands on actioncable: 12 lines of 3 files
+- Conformance: runs on gems installed from the locked archives
+- Lean model: [CableAssertions.lean](gems/actioncable/cable_assertions/CableAssertions.lean)
+
+### turbo_test_helper
+
+Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of ActionCable::TestHelper.
+
+- Folder: [gems/turbo-rails/turbo_test_helper](gems/turbo-rails/turbo_test_helper/)
+- Reads the signatures after: `cable_assertions`
+- Stands on minitest: 1 line of 1 file
+- Stands on actioncable: 1 line of 1 file
+- Stands on turbo-rails: 5 lines of 3 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
+- Lean model: none
+
 ## After the stage `formatted`
 
 ### strong_parameters

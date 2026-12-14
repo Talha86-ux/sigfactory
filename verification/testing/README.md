@@ -46,23 +46,7 @@ This contract has a folder of its own: [contracts/gems/minitest/assertion_calls]
 
 ## Action Cable broadcasts
 
-The portable checker conformances Action Cable's test helper on a private test
-adapter with the locked Minitest version. It verifies the count of
-messages already on a stream and the count sent during a block,
-including a block that sends to a different stream. The block form
-restores the earlier messages and then appends the newly captured
-messages. Payload matching uses Action Cable's JSON normalization.
-
-The signatures are available to `ActionCable::TestCase`. For a pinned
-Turbo Rails test hook, the checker also records its inclusion of the
-helper in `ActiveSupport::TestCase`. The conformance exercises the archived
-Turbo helper inclusion on a synthetic test class. Application suites
-are checked under normal Rails test loading with Active Job present.
-Lean distinguishes total count from block count, and Steep checks
-the stream, count, optional block, and successful result.
-The conformance installs minitest and the locked Action Cable closure from
-the archive cache when the running Ruby lacks them. A locked version
-that still cannot load leaves the plan unresolved.
+These contracts have folders of their own: [contracts/gems/actioncable/cable_assertions](../contracts/gems/actioncable/cable_assertions/README.md), and [contracts/gems/turbo-rails/turbo_test_helper](../contracts/gems/turbo-rails/turbo_test_helper/README.md) for the assertions that Turbo gives every test case.
 
 ## Integration test contracts
 

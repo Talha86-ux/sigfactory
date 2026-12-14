@@ -38,7 +38,6 @@ require_relative "../models/portable_polymorphic_associations"
 require_relative "../queries/portable_missing_delegation"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
-require_relative "../testing/portable_cable_assertions"
 require_relative "portable_standard_libraries"
 require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
@@ -442,11 +441,6 @@ module Portable
     # The place here holds the signatures of the test helpers alone.
     contracts = Contracts::Pipeline.new(Contracts.for(lock), root:, files:, lock:, cache:, output:, report:)
     test_rbs, = contracts.stage("assertions", test_rbs, nil) { nil }
-    test_rbs, report[:cable_assertions] = PortableCableAssertions.render(test_rbs, "#{output}/cable_assertion_observations.json",
-      File.binread("#{root}/Gemfile.lock"), cache)
-    if (certificate = report[:cable_assertions].delete(:certificate))
-      File.write("#{output}/CableAssertionChecks.lean", certificate)
-    end
     RBS::Parser.parse_signature(test_rbs)
     File.write("#{output}/tests.rbs", test_rbs)
     report[:testing] = measure(files, text + test_rbs)

@@ -29,17 +29,4 @@ theorem attainable (b : Body) : Execution b (some (result b)) := by
   | literal value => exact .done _
   | call callee ih => exact .tail ih
 
-inductive AssertionOutcome where
-  | passed | matchData | raised
-  deriving DecidableEq
-
-def assertCount (expected actual : Nat) : AssertionOutcome :=
-  if expected == actual then .passed else .raised
-
-def capturedCount (before after : Nat) : Nat := after - before
-
-theorem delta_does_not_count_prior_messages (prior sent : Nat) :
-    capturedCount prior (prior + sent) = sent := by
-  simp [capturedCount]
-
 end Sigfactory.AssertionPath

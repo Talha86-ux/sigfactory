@@ -91,4 +91,57 @@ class MeasureTest < Minitest::Test
       assert_equal({ files: 2, unread: 1, typed: 5, untyped: 3, all: 9 }, Metrics.types(File.join(dir, "stats.csv")))
     end
   end
+
+  FOLD = "paper-1.1.0 lib/paper/sheet.rb Paper::Sheet#fold@0"
+  CREASE = "paper-1.1.0 lib/paper/sheet.rb Paper::Sheet#crease@0"
+  TEAR = "paper-1.1.0 lib/paper/sheet.rb Paper::Sheet#tear@0"
+
+  # An invented gem, paper, on a lock where fold has a body nobody read
+  # that fold_replay ran, and crease and tear have reviewed bodies.
+  def test_each_contract_gets_the_grade_its_weakest_method_and_its_plan_give
+    require_relative "../dependencies/method_review"
+    digests = { FOLD => "d" * 64, CREASE => "c" * 64, TEAR => "e" * 64 }
+    lock = { CREASE => { "reviewed" => { "c" * 64 => "note" } }, TEAR => { "reviewed" => { "e" * 64 => "note" } },
+             FOLD => { "reviewed" => { "a" * 64 => "the body of 1.0" } } }
+    observed = [
+      MethodReview::Observed.new(contract: "paper/creased.rb", replays: nil, methods: [CREASE], ran: []),
+      MethodReview::Observed.new(contract: "paper/folded.rb", replays: ["fold_replay"], methods: [CREASE, FOLD], ran: [CREASE, FOLD]),
+      MethodReview::Observed.new(contract: "paper/torn.rb", replays: ["tear_replay"], methods: [TEAR], ran: [TEAR]),
+      MethodReview::Observed.new(contract: "paper/unread.rb", replays: nil, methods: [FOLD], ran: [])
+    ]
+    reasons = { "paper/torn.rb" => "no locked scissors" }
+    Dir.mktmpdir do |folder|
+      File.write(File.join(folder, "fold_replay.closure"), "#{FOLD} #{'d' * 64}\n#{CREASE} #{'c' * 64}\n")
+      question = { key: FOLD, digest: "d" * 64, gem: "paper-1.1.0", markers: ["halves = size / 2"], observers: { "paper/folded.rb" => ["fold_replay"] } }
+      File.write(File.join(folder, "questions.jsonl"), "#{JSON.generate(question)}\n")
+      result = Metrics.graded(observed, digests, lock, EvidenceCheck.of(folder), reasons)
+      assert_equal [["paper/torn.rb", "stopped", "no locked scissors"],
+                    ["paper/unread.rb", "stopped", "a body it reads was not read and stands on no replay"],
+                    ["paper/folded.rb", "replay", nil],
+                    ["paper/creased.rb", "reviewed", nil]],
+                   result[:contracts].map { _1.values_at(:contract, :grade, :reason) }
+      assert_equal({ "stopped" => 2, "replay" => 1, "reviewed" => 1 }, result[:grades])
+      # fold, crease and tear, each once. A method needs no reader only when
+      # every contract that reads it has a replay that ran it: creased and
+      # unread name none, so of the three only tear.
+      assert_equal 3, result[:reached]
+      assert_equal 1, result[:run_by_replay]
+      assert_equal({ contract: "paper/folded.rb", grade: "replay", reason: nil, reached: 2, run_by_replay: 2, replays: ["fold_replay"] },
+                   result[:contracts][2])
+    end
+  end
+
+  def test_a_contract_finds_its_plan_where_the_portable_check_writes_it
+    script = <<~'SH'
+      bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"
+      bundle exec ruby verification/testing/portable_capybara.rb \
+        "$app/Gemfile.lock" "$cache" > "$output/capybara_plan.json"
+      ( replay "$root"/verification/web/cookie_replay.rb "$output/cookie_plan.json" ) > "$output/cookie_observations.json"
+    SH
+    tree("portable_check.sh" => script) do |dir|
+      assert_equal({ "web/portable_cookies.rb" => "cookie_plan.json", "testing/portable_capybara.rb" => "capybara_plan.json" },
+                   Metrics.plans(File.join(dir, "portable_check.sh")))
+    end
+    assert_equal "web/portable_cookies.rb", Metrics.plans.key("cookie_plan.json"), "the real script"
+  end
 end

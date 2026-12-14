@@ -88,6 +88,10 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <h2>Premises</h2>
 <p class="note">What each contract's Lean model assumes about the locked code, by kind. A derived premise is read from the code itself and holds on any version; a reviewed digest stops the contract when the file differs; a marker line in a reviewed method stops the contract when that method's body differs; a bare marker line only asks that a line be somewhere in the file, so it is the weakest, and its count may only go down.</p>
 <ul class="shares" id="shares-premises"></ul>
+<h2>Contracts on a lock</h2>
+<p class="note">Each contract on the newest portable check, weakest grade first. <code>stopped</code>: its plan is unresolved, or a body it reads stands on nothing. <code>replay</code>: a body it reads was not read by a person and stands on a replay that ran it. <code>reviewed</code>: every body it reads is on the reviewed list. A method needs no reader after a release when a replay of every contract that reads it ran it.</p>
+<ul class="shares" id="shares-contracts"></ul>
+<table id="contracts" class="targets"></table>
 
 <details>
 <summary>Table of every run</summary>
@@ -207,6 +211,17 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
       `<li><span class="app">Reviewed digests</span><span class="value">${pct(premises.digest, all)}%</span><span class="count">${of(premises.digest, all, 'premises')}</span></li>` +
       `<li><span class="app">Marker lines in a reviewed method</span><span class="value">${pct(held, all)}%</span><span class="count">${of(held, all, 'premises')}</span></li>` +
       `<li><span class="app">Bare marker lines</span><span class="value">${pct(premises.marker, all)}%</span><span class="count">${of(premises.marker, all, 'premises')}</span></li>`;
+  }
+  // Only a run with --evidence and --contracts writes the grades.
+  const graded = [...rows].reverse().find(row => row.evidence?.contracts);
+  if (graded) {
+    const e = graded.evidence;
+    const app = TARGETS.find(t => t.id === graded.target?.name)?.title || graded.target?.name || '';
+    document.getElementById('shares-contracts').innerHTML =
+      `<li><span class="app">${app}: methods the contracts read that need no reader after a release</span><span class="value">${pct(e.run_by_replay, e.reached)}%</span><span class="count">${of(e.run_by_replay, e.reached, 'methods')}; ${e.grades.stopped} stopped, ${e.grades.replay} on a replay, ${e.grades.reviewed} reviewed</span></li>`;
+    document.getElementById('contracts').innerHTML =
+      '<tr><th>Contract</th><th>Grade</th><th>Methods</th><th>Run by its replays</th><th>Replays</th><th>Why it stopped</th></tr>' +
+      e.contracts.map(c => `<tr><td>${c.contract}</td><td>${c.grade}</td><td>${c.reached}</td><td>${c.run_by_replay}</td><td>${c.replays.join(', ')}</td><td>${c.reason || ''}</td></tr>`).join('');
   }
   chart('chart-theorems', runs, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
 

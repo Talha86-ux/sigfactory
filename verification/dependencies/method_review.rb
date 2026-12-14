@@ -193,11 +193,12 @@ module MethodReview
   # For each contract whose markers sit in a method of the lock's gems: the
   # replays it names, those methods, and the ones a named replay ran with
   # the archive's body, from the run evidence in folder.
-  def self.observed(lockfile, cache, folder)
+  # rows is reached(lockfile, cache).first when the caller has it already.
+  def self.observed(lockfile, cache, folder, rows: nil)
     closures = EvidenceCheck.closures(folder)
     names = premises.to_h { [_1.file, _1.observers] }
     by_contract = Hash.new { |hash, key| hash[key] = [] }
-    reached(lockfile, cache).first.each_value do |row|
+    (rows || reached(lockfile, cache).first).each_value do |row|
       row.contracts.map { _1.split(":").first }.uniq.each { by_contract[_1] << row }
     end
     by_contract.sort.map do |contract, rows|

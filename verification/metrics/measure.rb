@@ -113,6 +113,64 @@ module Metrics
       observed: summary["observed"].size, stops: summary["stops"].size }
   end
 
+  # Grades of a contract on one lock, weakest first: its plan is unresolved
+  # or a body it reads stands on nothing; a body it reads stands on a replay
+  # alone; every body it reads is reviewed.
+  GRADES = %w[stopped replay reviewed].freeze
+  PORTABLE_CHECK = File.join(VERIFICATION, "application", "portable_check.sh")
+  # A contract writes its plan in portable_check.sh as
+  # `bundle exec ruby verification/<contract> ... > "$output/<plan>"`,
+  # with the arguments on one line or continued with a backslash.
+  PLAN_LINE = %r{bundle exec ruby verification/(\S+\.rb)(?:[^>\n]|\\\n)*?> "\$output/([\w.]+)"}
+
+  def self.plans(script = PORTABLE_CHECK) = File.read(script).scan(PLAN_LINE).to_h
+
+  def self.unresolved(plan)
+    value = JSON.parse(File.read(plan))
+    value["unresolved"] if value.is_a?(Hash)
+  end
+
+  # One row a contract whose markers reach a method on the lock: its grade,
+  # the reason when it stopped, the methods its markers reach, how many of
+  # them a replay it names ran, and those replays (method_review.rb
+  # observed, evidence_check.rb). folder is the evidence folder of a
+  # portable check; the plans are beside it. The sums count each method
+  # once, as `method_review.rb observed` does.
+  def self.contracts(lockfile, cache, folder, plans: self.plans)
+    require_relative "../dependencies/method_review"
+    rows, = MethodReview.reached(lockfile, cache)
+    observed = MethodReview.observed(lockfile, cache, folder, rows:)
+    output = File.dirname(File.expand_path(folder))
+    reasons = observed.to_h do |row|
+      plan = plans[row.contract] && File.join(output, plans[row.contract])
+      [row.contract, plan && File.file?(plan) ? unresolved(plan) : nil]
+    end
+    graded(observed, rows.transform_values(&:digest), MethodReview.read, EvidenceCheck.of(folder), reasons)
+  end
+
+  # The grades from what the run left: observed is MethodReview.observed,
+  # digests the body of each reached method on the lock, lock the reviewed
+  # list, summary EvidenceCheck.of the evidence folder, and reasons the
+  # unresolved reason of each contract's plan.
+  def self.graded(observed, digests, lock, summary, reasons)
+    # A body stands on a replay alone for the contracts whose question the
+    # replay answered, not for every contract that reads it.
+    alone = summary["observed"].to_h { [[_1["key"], _1["digest"]], _1["observers"].keys] }
+    contracts = observed.map do |row|
+      reviewed = row.methods.select { lock.dig(_1, "reviewed")&.key?(digests.fetch(_1)) }
+      reason = reasons[row.contract]
+      standing = row.methods.all? { reviewed.include?(_1) || alone.fetch([_1, digests.fetch(_1)], []).include?(row.contract) }
+      reason ||= "a body it reads was not read and stands on no replay" unless standing
+      grade = if reason then "stopped" elsif reviewed.size == row.methods.size then "reviewed" else "replay" end
+      { contract: row.contract, grade:, reason:, reached: row.methods.size, run_by_replay: row.ran.size, replays: row.replays || [] }
+    end
+    contracts.sort_by! { [GRADES.index(_1[:grade]), _1[:contract]] }
+    named = observed.select(&:replays)
+    ran = named.flat_map(&:ran).uniq - observed.flat_map { _1.methods - _1.ran }
+    { contracts:, grades: GRADES.to_h { |grade| [grade, contracts.count { _1[:grade] == grade }] },
+      reached: observed.flat_map(&:methods).uniq.size, run_by_replay: ran.size }
+  end
+
   # The last stage line that portable_check.sh prints, such as
   # `with_application {distinct: {"warning" => 1387, "error" => 94}, distinct_untyped: 1335, ...}`.
   STAGE_LINE = /^\w+ \{distinct: \{"warning" => \d+, "error" => (\d+)\}, distinct_untyped: (\d+)/
@@ -143,7 +201,7 @@ module Metrics
   end
 
   def self.line(target_name:, target_dir:, stats: nil, versions: {}, commit: nil, at: Time.now.utc, root: VERIFICATION, lean_build: nil,
-                evidence: nil, bump: nil)
+                evidence: nil, bump: nil, contracts: nil)
     lean = lean(root)
     {
       at: at.iso8601,
@@ -157,7 +215,8 @@ module Metrics
       premises: Premises.counts(root),
       features: target_dir && features(target_name, target_dir, lean.fetch(:by_model)).except(:by_feature),
       types: stats && types(stats),
-      evidence: evidence && evidence(evidence)
+      # With the lock and cache of the run, each contract's grade beside the sums.
+      evidence: evidence && evidence(evidence).merge(contracts ? self.contracts(*contracts, evidence) : {})
     }.merge(bump ? { bump: bump(portable_run(*bump.fetch(0)), portable_run(*bump.fetch(1))) } : {})
   end
 
@@ -171,13 +230,17 @@ if $PROGRAM_NAME == __FILE__
   require "optparse"
   options = { versions: {} }
   parser = OptionParser.new do |o|
-    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR] [--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR] [--detail]"
+    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR [--contracts LOCKFILE,CACHE]] [--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR] [--detail]"
     o.on("--target NAME") { options[:target_name] = _1 }
     o.on("--stats CSV") { options[:stats] = _1 }
     o.on("--commit SHA") { options[:commit] = _1 }
     o.on("--version KEY=VALUE") { |pair| key, value = pair.split("=", 2); options[:versions][key] = value }
     o.on("--lean-build RESULT", %w[pass fail]) { options[:lean_build] = _1 }
     o.on("--evidence DIR") { options[:evidence] = _1 }
+    o.on("--contracts LOCKFILE,CACHE", Array) do |list|
+      abort "--contracts takes the lockfile and the cache of the run" unless list.size == 2
+      options[:contracts] = list
+    end
     o.on("--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR", Array) do |list|
       abort "--bump takes four paths" unless list.size == 4
       options[:bump] = list.each_slice(2).to_a
@@ -187,11 +250,13 @@ if $PROGRAM_NAME == __FILE__
   parser.parse!
   dir = ARGV.shift
   abort parser.banner unless dir && options[:target_name]
+  abort "--contracts needs --evidence" if options[:contracts] && !options[:evidence]
   if options[:detail]
     lean = Metrics.lean
     puts JSON.pretty_generate(lean: lean, features: Metrics.features(options[:target_name], dir, lean.fetch(:by_model)))
   else
     puts JSON.generate(Metrics.line(target_name: options[:target_name], target_dir: dir, stats: options[:stats],
-      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build], evidence: options[:evidence], bump: options[:bump]))
+      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build], evidence: options[:evidence], bump: options[:bump],
+      contracts: options[:contracts]))
   end
 end

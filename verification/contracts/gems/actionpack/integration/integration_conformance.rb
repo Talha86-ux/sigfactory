@@ -10,11 +10,19 @@
 require_relative "../../../conformance"
 
 Contracts::Conformance.run("integration", application: false, plan: :required) do |check|
+  # The lists are Nokogiri's own methods, so they are read before anything
+  # else is loaded: Active Support adds methods to Enumerable, which a node
+  # set includes, and those are not Nokogiri's to declare.
+  raise "Active Support was loaded before Nokogiri's methods were listed" if defined?(ActiveSupport)
+  require "nokogiri"
+  names = ->(list) { list.map(&:to_s).uniq.sort }
+  node_set = names.(Nokogiri::XML::NodeSet.public_instance_methods - Object.public_instance_methods)
+  nokogiri = names.(Nokogiri.singleton_class.public_instance_methods - Module.public_instance_methods)
+
   require "active_support"
   require "active_support/test_case"
   require "action_controller"
   require "action_dispatch/testing/integration"
-  require "nokogiri"
 
   raises = lambda do |klass, &block|
     block.call
@@ -56,8 +64,5 @@ Contracts::Conformance.run("integration", application: false, plan: :required) d
     { get:, post:, response:, symbolic:, selection_classes: [text, count, regexp, empty].map { _1.class.name },
       zero_body_class: no_body.class.name }
   end
-  names = ->(list) { list.map(&:to_s).uniq.sort }
-  check.saw(**seen,
-    node_set: names.(Nokogiri::XML::NodeSet.public_instance_methods - Object.public_instance_methods),
-    nokogiri: names.(Nokogiri.singleton_class.public_instance_methods - Module.public_instance_methods))
+  check.saw(**seen, node_set:, nokogiri:)
 end

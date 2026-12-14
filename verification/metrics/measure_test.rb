@@ -188,6 +188,6 @@ class MeasureTest < Minitest::Test
       assert_equal({ "web/portable_cookies.rb" => "cookie_plan.json", "testing/portable_capybara.rb" => "capybara_plan.json" },
                    Metrics.plans(File.join(dir, "portable_check.sh")))
     end
-    assert_equal "web/portable_controller_responses.rb", Metrics.plans.key("controller_response_plan.json"), "the real script"
+    assert_equal "queries/portable_model_queries.rb", Metrics.plans.key("model_query_plan.json"), "the real script"
   end
 end

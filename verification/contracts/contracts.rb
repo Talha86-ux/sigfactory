@@ -33,6 +33,7 @@ module Contracts
     testing
     numeric
     formatted
+    routed
     model_queries
     model_surface
     with_application

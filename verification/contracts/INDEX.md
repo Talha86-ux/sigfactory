@@ -281,6 +281,23 @@ assert_redirected_to in an integration test: a string or a pattern and a status,
 - Takes for true: standard response assertions after a request
 - Lean model: [RedirectAssertions.lean](gems/actionpack/redirect_assertions/RedirectAssertions.lean)
 
+## After the stage `routed`
+
+### controller_responses
+
+A controller's head gives true, and a private wrapper whose respond_to arms each end in head or a redirect to a plain path gives the union of what its arms give.
+
+- Folder: [gems/actionpack/controller_responses](gems/actionpack/controller_responses/)
+- Reads the signatures after: `routed`
+- Stands on actionpack: 20 lines of 6 files
+- Its part `turbo` stands on turbo-rails: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: standard Rails controller and MIME dispatch
+- Takes for true: archived MIME registrations are active
+- Takes for true: no dynamic overrides of head, redirect_to or respond_to
+- Takes for true: only normal return values
+- Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
+
 ## After the stage `model_queries`
 
 ### application_surface

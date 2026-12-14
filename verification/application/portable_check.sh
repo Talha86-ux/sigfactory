@@ -111,11 +111,6 @@ export SIGFACTORY_OBSERVED="$output/evidence/questions.jsonl"
 # another release and no contract reads it there.
 bundle exec ruby verification/dependencies/method_review.rb reached "$app/Gemfile.lock" "$cache" > "$output/reached"
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
-bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile.lock" "$cache" > "$output/controller_response_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/web/controller_response_conformance.rb "$output/controller_response_plan.json"
-) > "$output/controller_response_observations.json"
 # The contracts that live in folders of their own (verification/contracts).
 # No line here names one: the list gives those that the app's lock calls
 # for, each with its folder, its Lean model, and what its conformance
@@ -262,7 +257,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
     bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate
   fi
 done 3< "$output/contracts.txt"
-bundle exec rbs -I "$output/controller_responses.rbs" validate
 bundle exec rbs -I "$output/model_queries.rbs" validate
 # The finder certificate reads what the flow contract wrote, where it wrote.
 if [[ -f "$output/contracts/flow/signature.rbs" ]]; then
@@ -293,9 +287,6 @@ done 3< "$output/contracts.txt"
 bundle exec ruby verification/application/skeleton_certificates.rb "$output"
 lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
 LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"
-bundle exec ruby verification/web/controller_response_certificates.rb "$output"
-lean -o "$build/ControllerResponse.olean" verification/lean/ControllerResponse.lean
-LEAN_PATH="$build" lean "$output/ControllerResponseChecks.lean"
 bundle exec ruby verification/queries/model_query_certificates.rb "$output"
 lean -o "$build/ModelQuery.olean" verification/lean/ModelQuery.lean
 lean -o "$build/Enum.olean" verification/lean/Enum.lean

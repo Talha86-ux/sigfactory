@@ -16,7 +16,6 @@ require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
 require_relative "portable_skeletons"
 require_relative "portable_library_surface"
-require_relative "../web/portable_controller_responses"
 require_relative "../queries/portable_model_queries"
 require_relative "../models/portable_typed_ids"
 require_relative "../models/portable_association_extensions"
@@ -480,13 +479,10 @@ module Portable
     report[:routed] = measured
 
     # The stages from here on check copies of the files that they
-    # annotated. A place can hand such copies on (`checked:`), and none
-    # of these stages has a place yet.
-    responses, response_files, report[:controller_responses] = PortableControllerResponses.render(
-      files, summarized, web, report, output, File.binread("#{root}/Gemfile.lock"), cache)
-    RBS::Parser.parse_signature(responses)
-    File.write("#{output}/controller_responses.rbs", responses)
-    report[:with_controller_responses] = responses == web ? measured : measure(response_files, responses)
+    # annotated. The place `routed` hands them on (`checked:`), and the
+    # controller response contract (contracts/gems/actionpack/controller_responses)
+    # puts its notes in them there.
+    responses, report[:with_controller_responses], response_files = contracts.stage("routed", web, measured, checked: summarized) { |text, files| measure(files, text) }
     queries, report[:model_queries] = PortableModelQueries.render(responses, files, report,
       "#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     queries = PortableAssociationExtensions.specialize(queries, extensions, report[:model_queries].fetch(:models, []))
@@ -545,7 +541,6 @@ module Portable
     end
     report[:probes] = {
       contracts: contracts.probes,
-      controller_responses: PortableControllerResponses.probe(responses, report[:controller_responses]),
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),
       primary_abstract_class: PortableModelQueries.probe_primary_abstract(queries, report[:model_queries]),

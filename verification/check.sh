@@ -67,7 +67,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
     fi
   done
 done 3<<< "$folder_contracts"
-lean lean/ControllerResponse.lean
 lean lean/ModelQuery.lean
 lean lean/TypedIdentifier.lean
 lean lean/MoneyAggregate.lean

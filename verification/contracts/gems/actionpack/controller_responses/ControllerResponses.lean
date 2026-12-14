@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.ControllerResponse
+namespace Sigfactory.ControllerResponses
 
 inductive ReturnKind where
   | affirmative | integer
@@ -51,4 +51,4 @@ theorem unknown_format_has_no_selection (format : String) (arms : List Arm)
       have first := missing (key, value) List.mem_cons_self
       simp [choose, first, ih (fun next member => missing next (List.mem_cons_of_mem _ member))]
 
-end Sigfactory.ControllerResponse
+end Sigfactory.ControllerResponses

@@ -41,7 +41,7 @@
 # public API on the app's own gems and the result must fit the model. So a
 # contract with marker premises names the conformances that observe it:
 #
-#   OBSERVED_BY = %w[controller_response_conformance].freeze
+#   OBSERVED_BY = %w[model_query_conformance].freeze
 #
 # the names of conformance scripts, as their run evidence is named. Where a
 # pipeline checks it (dependencies/method_digests.rb), a body that nobody

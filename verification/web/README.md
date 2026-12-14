@@ -26,25 +26,7 @@ These contracts have folders of their own: [contracts/gems/actionpack/redirects]
 
 ## Controller response blocks
 
-The controller response stage checks the locked Action Pack sources for
-`head` and `respond_to`. The conformance builds an empty response with
-`head :no_content` and observes a Ruby return of true and an HTTP
-status of 204. For a recognized Turbo MIME registration it also conformances
-a two-format wrapper. The HTML block returns a redirect status and the
-Turbo Stream block returns true.
-
-The rule accepts distinct, explicitly registered formats with zero-argument
-response blocks whose return values are known. The generated RBS preserves
-the wrapper's visibility. The checker's copy of the source uses a
-return-type assertion for the `respond_to` expression. The original
-application is read only. Variant blocks, implicit responses, unrecognized
-formats and arbitrary block bodies stay unresolved.
-
-[ControllerResponse.lean](../lean/ControllerResponse.lean) proves that a selected
-return kind comes from a registered arm. Its generated certificate checks
-that the wrapper's union includes every modeled arm. Runtime conformance also
-covers an unsupported format, a registration without a block and the
-first block winning when a format is registered twice.
+This contract has a folder of its own: [contracts/gems/actionpack/controller_responses](../contracts/gems/actionpack/controller_responses/README.md).
 
 ## Status codes from Rack symbols
 

@@ -426,8 +426,10 @@ module Portable
     gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
     application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
-    application, report[:library_surface] = PortableLibrarySurface.render(application, output)
-    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files))
+    associations = PortableLibrarySurface.associations({ has_many: extensions, through: report.fetch(:through_associations) },
+      report[:model_queries].dig(:observation, "association_surfaces"))
+    application, report[:library_surface] = PortableLibrarySurface.render(application, output, associations)
+    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files), associations)
     # A skeleton above may name a superclass of a gem, which the gem
     # constants declare only below. So the signatures after a contract of
     # this place are not validated alone: application_surface.rbs holds
@@ -441,6 +443,7 @@ module Portable
     end
     RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)
+    surfaced = application
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
     application, report[:with_application] = contracts.stage("with_application", application, report[:with_application]) { measure(response_files, _1) }
     loaded, report[:standard_libraries] = loaded_libraries(output)
@@ -485,6 +488,7 @@ module Portable
       polymorphic_associations: PortablePolymorphicAssociations.probe(queries, report.fetch(:polymorphic_associations)),
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
+      association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + report.fetch(:through_associations)),
       effects: PortableProbes.effects(report, effects),
       actions: PortableActions.probe(checked, scalars, report.dig(:contracts, :actions, :controllers) || []),
       writes: PortableProbes.writes(report, effects),

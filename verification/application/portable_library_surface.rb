@@ -87,7 +87,26 @@ end
     (names.uniq - declared).grep(/\A[A-Za-z_]\w*[?!=]?\z/).sort.map { "  private def #{_1}: #{PortableApplication::UNTYPED}\n" }.join
   end
 
-  def self.render(signature, output)
+# An association whose interfaces the model queries refined (a has_many
+# with an extension, or a through association) has its own collection and
+# query interfaces, copies of the target model's _Rows and _Query with
+# some return types changed. The conformance saw that such a collection is
+# a collection proxy and its query a relation, each answering what the
+# model's own rows and query answer. So each such interface takes the same
+# untyped methods as the one it copies, and never one that the copy
+# declares typed, or leaves out on purpose (a through collection refuses
+# create!). This gives, by interface, the one it copies.
+def self.associations(rows, observed)
+  rows.flat_map do |kind, list|
+    next [] unless observed && observed[kind.to_s]
+    list.select { _1[:refined] }.flat_map do |row|
+      target = "::#{row.fetch(:target)}"
+      [[row.fetch(:interface), "#{target}::_Rows"], ["#{row.fetch(:interface)}Query", "#{target}::_Query"]]
+    end
+  end.to_h
+end
+
+def self.render(signature, output, associations = {})
     path = File.join(output, "library_surface_observations.json")
     return [signature, { unresolved: "no Rails surface conformance" }] unless File.file?(path)
     observation = JSON.parse(File.read(path))
@@ -112,9 +131,12 @@ end
     top.grep(RBS::AST::Declarations::Interface).group_by { _1.name.to_s }.each do |name, owned|
       # A named scope's own query interface answers what the query does.
       last = name.split("::").last
-      key = INTERFACES[last] || ("query" if last.match?(/\A_[A-Z]\w*Scope\z/))
+      copied = associations[name]
+      key = INTERFACES[last] || ("query" if last.match?(/\A_[A-Z]\w*Scope\z/)) || (INTERFACES[copied.split("::").last] if copied)
       next unless key
-      body = PortableApplication.untyped(observation.fetch("interfaces").fetch(key), declared(owned).fetch(:instance, []))
+      have = declared(owned).fetch(:instance, [])
+      have += declared(decls.select { _1.name.to_s == copied }).fetch(:instance, []) if copied
+      body = PortableApplication.untyped(observation.fetch("interfaces").fetch(key), have)
       counts[key] = (counts[key] || 0) + body.lines.size
       # An interface cannot be reopened, so its methods go into its one declaration.
       header = "interface #{name}\n"
@@ -123,6 +145,36 @@ end
     end
     [text + added, { versions: observation.fetch("versions"), added: counts,
       assumptions: ["a method a gem or the app adds at boot is not listed and stays refused"] }]
+  end
+
+  # On the first association above: a method of the library surface on its
+  # collection and on its query, which the model queries alone (before)
+  # refused, is accepted, and a name neither answers is still refused.
+  def self.probe(signature, before, associations, rows)
+    row = rows.find { associations.key?(_1[:interface]) }
+    return { accepted: 0, rejected: 0 } unless row
+    reader = row.key?(:association) ? row.fetch(:association) : row.fetch(:name)
+    collection, query = [row.fetch(:interface), "#{row.fetch(:interface)}Query"].map do |interface|
+      body = ->(text) { text[/^interface #{Regexp.escape(interface)}\n(.*?)^end\n/m, 1] or raise "Missing #{interface}" }
+      added = body.(signature).scan(/^  def (\w+[?!]?): #{Regexp.escape(PortableApplication::UNTYPED)}$/).flatten -
+        body.(before).scan(/^  def (\w+[?!]?):/).flatten
+      added.reject { _1.start_with?("_") }.min or raise "No library surface on #{interface}"
+    end
+    ruby = <<~RUBY
+      class SigfactoryAssociationSurfaceProbe
+        def collection(owner) = owner.#{reader}.#{collection}
+        def query(owner) = owner.#{reader}.where(id: 1).#{query}
+        def unknown(owner) = owner.#{reader}.sigfactory_unknown
+        def unknown_query(owner) = owner.#{reader}.where(id: 1).sigfactory_unknown
+      end
+    RUBY
+    rbs = "class SigfactoryAssociationSurfaceProbe\n" +
+      %w[collection query unknown unknown_query].map { "  def #{_1}: (::#{row.fetch(:owner)}) -> untyped\n" }.join + "end\n"
+    lines = ->(text) { Portable.measure({ "app/association_surface_probe.rb" => ruby }, text + rbs)[:diagnostics].map { _1.values_at(:line, :id) }.sort }
+    expected = [[4, "Ruby::NoMethod"], [5, "Ruby::NoMethod"]]
+    raise "Unexpected association surface diagnostics" unless lines.(signature) == expected
+    raise "The association surface probe was accepted before" unless lines.(before) == [[2, "Ruby::NoMethod"], [3, "Ruby::NoMethod"]] + expected
+    { accepted: 2, rejected: expected.size, refused_before: 2, methods: [collection, query] }
   end
 
   def self.core_generics
@@ -199,7 +251,7 @@ def self.referenced(decls, observed, counts)
   # booted gives, by model, what a booted copy of the app answers, where
   # its model file is the checked one; each method there no contract types
   # is declared untyped too.
-  def self.models(signature, files, rows, booted = {})
+  def self.models(signature, files, rows, booted = {}, associations = {})
     names = rows.map { _1[:owner] }
     untyped_columns = rows.to_h do |row|
       # A column the model also declares itself, such as one an enum or a
@@ -231,14 +283,16 @@ def self.referenced(decls, observed, counts)
       singleton = seen.fetch("singleton", [])
       next if singleton.empty?
       kinds = %w[_Query _Rows] + signature.scan(/^interface ::#{Regexp.escape(name)}::(_[A-Z]\w*Scope)$/).flatten
-      kinds.each do |kind|
-        head = "interface ::#{name}::#{kind}\n"
+      own = kinds.map { "::#{name}::#{_1}" }
+      (own + associations.filter_map { |interface, copied| interface if own.include?(copied) }).each do |interface|
+        head = "interface #{interface}\n"
         next unless signature.include?(head)
-        have = answered(decls, "::#{name}::#{kind}").fetch(:instance, [])
+        have = answered(decls, interface).fetch(:instance, [])
+        have += answered(decls, associations[interface]).fetch(:instance, []) if associations.key?(interface)
         body = PortableApplication.untyped(singleton, have)
         next if body.empty?
         signature = signature.sub(head) { head + body }
-        counts["#{name}::#{kind}"] = body.lines.size
+        counts[interface.delete_prefix("::")] = body.lines.size
       end
     end
     [signature + added, { added: counts }]

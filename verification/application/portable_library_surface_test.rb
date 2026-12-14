@@ -135,5 +135,68 @@ class PortableLibrarySurfaceTest < Minitest::Test
     refute_includes text, "def label: (*untyped"
     assert_equal({ "Shelf" => 3, "Shelf::_Rows" => 1 }, report[:added])
   end
-end
+  ASSOCIATION = <<~RBS
+    interface ::Entry::_Rows
+      def where: () -> ::Entry::_Query
+      def create!: () -> ::Entry
+    end
+    interface ::Entry::_Query
+      def where: () -> ::Entry::_Query
+    end
+    interface ::Shelf::_Entries
+      def where: () -> ::Shelf::_EntriesQuery
+      def create!: () -> ::Entry
+    end
+    interface ::Shelf::_EntriesQuery
+      def where: () -> ::Shelf::_EntriesQuery
+    end
+    interface ::Shelf::_Notes
+      def where: () -> ::Shelf::_NotesQuery
+    end
+    interface ::Shelf::_NotesQuery
+      def where: () -> ::Shelf::_NotesQuery
+    end
+  RBS
 
+  def association_rows
+    { has_many: [{ interface: "::Shelf::_Entries", target: "Entry", refined: true }],
+      through: [{ interface: "::Shelf::_Notes", target: "Entry", refined: true }, { interface: "::Shelf::_Plain", target: "Entry" }] }
+  end
+
+  def test_an_association_interface_answers_what_the_one_it_copies_answers
+    associations = PortableLibrarySurface.associations(association_rows, { "has_many" => true, "through" => true })
+    assert_equal({ "::Shelf::_Entries" => "::Entry::_Rows", "::Shelf::_EntriesQuery" => "::Entry::_Query",
+      "::Shelf::_Notes" => "::Entry::_Rows", "::Shelf::_NotesQuery" => "::Entry::_Query" }, associations)
+    text, = Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "library_surface_observations.json"),
+        JSON.generate(versions: {}, classes: {}, interfaces: { query: %w[where first destroy_all], rows: %w[where build create!] }))
+      PortableLibrarySurface.render(ASSOCIATION, dir, associations)
+    end
+    RBS::Parser.parse_signature(text)
+    assert_match(/interface ::Shelf::_Entries\n  def build: .*\n  def where: /, text)
+    assert_match(/interface ::Shelf::_EntriesQuery\n  def destroy_all: .*\n  def first: .*\n  def where: /, text)
+    # The through copy leaves create! out on purpose; the target types it,
+    # so the surface does not put it back untyped.
+    refute_match(/interface ::Shelf::_Notes\n[^i]*def create!/, text)
+    assert_match(/interface ::Shelf::_Notes\n  def build: /, text)
+  end
+
+  def test_an_association_the_conformance_did_not_see_takes_nothing
+    assert_equal({ "::Shelf::_Entries" => "::Entry::_Rows", "::Shelf::_EntriesQuery" => "::Entry::_Query" },
+      PortableLibrarySurface.associations(association_rows, { "has_many" => true, "through" => false }))
+    assert_empty PortableLibrarySurface.associations(association_rows, nil)
+  end
+
+  def test_an_association_interface_hands_a_class_method_on
+    signature = "class ::ApplicationRecord\nend\nclass ::Entry < ::ApplicationRecord\nend\n" + ASSOCIATION
+    files = { "app/models/entry.rb" => "class Entry < ApplicationRecord\nend\n" }
+    booted = { "Entry" => { "instance" => [], "private_instance" => [], "singleton" => %w[recent create!] } }
+    associations = PortableLibrarySurface.associations(association_rows, { "has_many" => true, "through" => true })
+    text, report = PortableLibrarySurface.models(signature, files, [{ owner: "Entry", columns: [] }], booted, associations)
+    RBS::Parser.parse_signature(text)
+    assert_match(/interface ::Shelf::_Notes\n  def recent: /, text)
+    assert_match(/interface ::Shelf::_NotesQuery\n(?:  def .*\n)*  def recent: /, text)
+    refute_match(/interface ::Shelf::_Notes\n[^i]*def create!/, text)
+    assert_equal 1, report[:added].fetch("Shelf::_Notes")
+  end
+end

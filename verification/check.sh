@@ -21,6 +21,7 @@ bundle exec ruby signatures/declared_test.rb
 bundle exec ruby queries/portable_model_queries_test.rb
 bundle exec ruby queries/portable_model_sheet_test.rb
 bundle exec ruby application/portable_standard_libraries_test.rb
+bundle exec ruby application/portable_library_surface_test.rb
 bundle exec ruby dependencies/tree_digest_test.rb
 bundle exec ruby dependencies/method_digests_test.rb
 bundle exec ruby dependencies/method_review_test.rb

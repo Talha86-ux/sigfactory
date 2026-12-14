@@ -30,6 +30,24 @@ module ModelQueryConformance
     end
   end
 
+  # An association's collection is a collection proxy and its query a
+  # relation of the model, so each answers every public method of those
+  # classes (the lists the library surface gives the model's rows and
+  # query), and both hand a class method of the model on, as a relation of
+  # the model does.
+  def self.association_surface(collection, model)
+    model.define_singleton_method(:sigfactory_forwarded) { where(id: nil) }
+    query = collection.where.not(id: nil)
+    proxy = ActiveRecord::Associations::CollectionProxy
+    relation = ActiveRecord::Relation
+    collection.is_a?(proxy) && query.is_a?(relation) && query.model == model &&
+      proxy.public_instance_methods.all? { collection.respond_to?(_1) } &&
+      relation.public_instance_methods.all? { query.respond_to?(_1) } &&
+      [collection, query].all? { |scope| (rows = scope.sigfactory_forwarded).is_a?(relation) && rows.model == model }
+  ensure
+    model.singleton_class.remove_method(:sigfactory_forwarded) if model.singleton_class.method_defined?(:sigfactory_forwarded)
+  end
+
   def self.string_builder
     letters = ("a".."z").to_a
     random = Random.new(17)
@@ -748,6 +766,7 @@ module ModelQueryConformance
     on_has_many = collection_queries(shelf.parcels, Parcel, association: :keeper, column: :label)
     on_through = collection_queries(shelf.tags, Tag, association: :parcel, column: :description)
     collection_queries = on_has_many.to_h { |name, seen| [name, seen && on_through.fetch(name)] }
+    association_surfaces = { "has_many" => association_surface(shelf.parcels, Parcel), "through" => association_surface(shelf.tags, Tag) }
     reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
       klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
     end.map(&:to_s).uniq.sort
@@ -755,7 +774,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, attribute_alias:, nested_attributes: nested_observation,
-      collection_queries:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,

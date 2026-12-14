@@ -54,9 +54,7 @@ module ConformanceCache
     "library_surface_conformance" => "it reads the app folder it takes"
   }.freeze
   # Conformances run every time while a variable is set, with the reason.
-  UNKEPT_WITH = {
-    "route_plan_conformance" => ["SIGFACTORY_ROUTE_APP", "it boots the target's copy and reads its routes"]
-  }.freeze
+  UNKEPT_WITH = {}.freeze
 
   # Variables the conformance reads that are not in the key: each is checked
   # another way.

@@ -121,7 +121,7 @@ module Contracts
       seen = page.observed
       raise "Symbol redirect dispatch changed" unless seen.fetch("symbols").values_at("known", "required", "missing") == [true, true, true]
       raise "Unexpected flash evidence" unless seen.fetch("flash").values_at("notice", "alert", "flash", "ignored", "external") == [true] * 5
-      routes = page.report[:routes]
+      routes = page.report[:contracts][:routes]
       destinations = symbol_destinations(routes)
       keywords = "?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]"
       lines = ["(::String, #{keywords}) -> ::Integer", "(::String, redirect_options) -> ::Integer"]

@@ -198,7 +198,7 @@ module Contracts
       end
       seen = page.observed
       options = config_contract(app, files, config, seen.fetch("reserved_config"))
-      paths = page.report.dig(:routes, :observation, "paths") || []
+      paths = page.report.dig(:contracts, :routes, :observation, "paths") || []
       page.stop("no backed Rails application readers") if options.empty? && paths.empty?
       library = seen.fetch("library_methods")
       # The included routes and the forwarders read the signatures with this
@@ -223,7 +223,7 @@ module Contracts
       added << untyped(library.fetch("application"), [*("routes" if paths.any?), *("config" if options.any?)])
       added << "end\n"
       if paths.any?
-        unless page.report.dig(:routes, :helpers)
+        unless page.report.dig(:contracts, :routes, :helpers)
           added << <<~RBS
             module ::ActionDispatch
             end
@@ -244,7 +244,7 @@ module Contracts
         # the routes the conformance could not observe.
         names = paths.map { _1.fetch("name") }
         own = names.map { _1.sub(/_path\z/, "_url") } +
-          (page.report.dig(:routes, :observation, "unresolved_helpers") || {}).keys.flat_map { [_1, _1.sub(/_path\z/, "_url")] }
+          (page.report.dig(:contracts, :routes, :observation, "unresolved_helpers") || {}).keys.flat_map { [_1, _1.sub(/_path\z/, "_url")] }
         added << untyped(library.fetch("url_helpers") + own, names)
         added << "end\n"
       end

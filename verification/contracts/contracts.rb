@@ -34,7 +34,6 @@ module Contracts
     scalars
     numeric
     formatted
-    routes
     model_queries
     model_surface
     with_application

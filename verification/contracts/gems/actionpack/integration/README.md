@@ -8,7 +8,7 @@ The requests and assertions of `ActionDispatch::IntegrationTest`: `get`, `post`,
 - `assert_response` takes an `Integer` or a `Symbol` and returns `true`.
 - `assert_select` takes a CSS selector and a comparison, positional or as keywords (`text:`, `count:`, and the rest), and returns the matched `Nokogiri::XML::NodeSet`, or nil: asking for no `body` with a count of zero returns nil.
 - `Nokogiri` and its node set are declared with every public method the locked Nokogiri answers, untyped, so the declaration refuses none.
-- The named path helpers of the routes, with the overloads the route stage writes, and the route helpers it left untyped, untyped.
+- The named path helpers of the routes, with the overloads the routes contract writes, and the route helpers it left untyped, untyped.
 
 ## What it stands on
 

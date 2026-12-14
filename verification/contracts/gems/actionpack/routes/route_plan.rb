@@ -1,16 +1,18 @@
 # frozen_string_literal: true
 
-require "json"
-require_relative "portable_route_queries"
+# What the routes contract asks about an application's routes file: the
+# routes that a literal subset of the routing DSL draws, as rows, or the
+# body of the draw block where the file goes outside that subset.
+#
+# Boundary: this file reads the text of config/routes.rb. It loads no
+# gem and boots no application.
 
-module PortableRoutePlan
-  OBSERVED_BY = %w[route_plan_conformance].freeze
+require "prism"
+require_relative "../../../../models/portable_schema"
+
+module RoutePlan
   IDENT = /\A[a-z_]\w*\z/
   ACTIONS = %w[index create new show edit update destroy].freeze
-  SOURCE_MARKERS = {
-    "lib/action_dispatch/routing/mapper.rb" => ["def resources(*resources, concerns: nil, **options, &block)", "def member(&block)"],
-    "lib/action_dispatch/routing/route_set.rb" => ['path_name = :"#{name}_path"', "@arg_size       = @required_parts.size", "value = args[i].to_param"]
-  }.freeze
 
   def self.symbol(node)
     node.unescaped if node.is_a?(Prism::SymbolNode) && IDENT.match?(node.unescaped)
@@ -134,30 +136,4 @@ module PortableRoutePlan
     { text: statements.slice, line: statements.location.start_line, requires: requires(source),
       **(application(source) ? { application: application(source) } : {}) }
   end
-
-  def self.build(root, cache)
-    path = File.join(root, "config/routes.rb")
-    return { unresolved: "missing routes" } unless File.file?(path) && File.realpath(path).start_with?(root + "/")
-    source = File.binread(path)
-    rows = scan(source)
-    body = body(source) unless rows
-    return { unresolved: "unsupported route declaration" } unless rows || body
-    lock = File.binread(File.join(root, "Gemfile.lock"))
-    gem = Inventory.packages(lock, cache).find { _1[:name] == "actionpack" }
-    return { unresolved: "missing Action Pack archive" } unless gem && gem[:sha256]
-    evidence = {}
-    Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |file, entry|
-      markers = SOURCE_MARKERS[file] or next
-      evidence[file] = PortableParameters.source_evidence(file, entry.read, markers, gem[:id])
-    end
-    return { unresolved: "changed mapper or route helper implementation" } unless SOURCE_MARKERS.keys.all? { evidence[_1] }
-    query_candidates = PortableRouteQueries.call_sites(PortableRouteQueries.files(root))
-    { gem: gem[:id], lock: Digest::SHA256.hexdigest(lock), digest: Digest::SHA256.hexdigest(source),
-      rows:, evidence:, query_candidates:, **(body ? { body: } : {}) }
-  end
-end
-
-if $PROGRAM_NAME == __FILE__
-  root, cache = ARGV
-  puts JSON.pretty_generate(PortableRoutePlan.build(File.realpath(root), cache))
 end

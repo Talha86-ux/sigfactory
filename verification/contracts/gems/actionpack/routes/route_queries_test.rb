@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require_relative "portable_route_queries"
+require_relative "route_queries"
 
-class PortableRouteQueriesTest < Minitest::Test
+class RouteQueriesTest < Minitest::Test
   def test_collects_literal_keywords_in_integration_test_bodies
     path = "test/parcel_search_test.rb"
     files = { path => <<~RUBY }
@@ -20,7 +20,7 @@ class PortableRouteQueriesTest < Minitest::Test
       end
     RUBY
     assert_equal [{ helper: "search_path", key: "id", path:, line: 3, sha256: Digest::SHA256.hexdigest(files.fetch(path)) }],
-      PortableRouteQueries.call_sites(files)
+      RouteQueries.call_sites(files)
   end
   def test_collects_literal_keywords_in_controller_test_bodies
     path = "test/functional/parcels_controller_test.rb"
@@ -32,6 +32,6 @@ class PortableRouteQueriesTest < Minitest::Test
       end
     RUBY
     assert_equal [{ helper: "sign_in_path", key: "origin", path:, line: 3, sha256: Digest::SHA256.hexdigest(files.fetch(path)) }],
-      PortableRouteQueries.call_sites(files)
+      RouteQueries.call_sites(files)
   end
 end

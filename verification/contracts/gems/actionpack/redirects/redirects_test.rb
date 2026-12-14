@@ -35,7 +35,7 @@ ROUTES = { observation: { "paths" => [{ "name" => "root_path", "required" => [] 
 
   # The run stands on no file, and its conformance ran on the same.
   def test_a_controller_with_named_routes_gets_the_signature_the_module_wrote
-    text, report = written("redirects", text: BEFORE, report: { contracts: { strong_parameters: { written: true } }, routes: ROUTES },
+    text, report = written("redirects", text: BEFORE, report: { contracts: { strong_parameters: { written: true }, routes: ROUTES } },
       sources: {}, seen: SEEN)
     assert_equal WRITTEN, text
     assert_equal [%w[root stamps], "parcel"], report.values_at(:destinations, :refused_symbol)

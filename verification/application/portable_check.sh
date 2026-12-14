@@ -111,32 +111,6 @@ export SIGFACTORY_OBSERVED="$output/evidence/questions.jsonl"
 # another release and no contract reads it there.
 bundle exec ruby verification/dependencies/method_review.rb reached "$app/Gemfile.lock" "$cache" > "$output/reached"
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
-bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$output/route_plan.json"
-(
-  # When the target's bundle is not the one the shop boots on (only it is
-  # named, or both are named apart, as for a target moved to another
-  # release), the route conformance boots the target's own copy, which holds that
-  # Gemfile, in its test environment: its draw block needs the app's gems
-  # and models.
-  if [[ -n $target_gemfile && $target_gemfile != "$conformance_gemfile" ]]; then
-    target_bundle
-    export SIGFACTORY_ROUTE_APP=${target_gemfile%/*}
-  else
-    conformance_bundle
-  fi
-  conformance "$root"/verification/web/route_plan_conformance.rb "$output/route_plan.json"
-) > "$output/route_observations.json"
-# A named route helper in a view, a controller test, and a system test, on
-# the same boot as the route conformance.
-(
-  if [[ -n $target_gemfile && $target_gemfile != "$conformance_gemfile" ]]; then
-    target_bundle
-    export SIGFACTORY_ROUTE_APP=${target_gemfile%/*}
-  else
-    conformance_bundle
-  fi
-  conformance "$root"/verification/web/route_helper_conformance.rb
-) > "$output/route_helper_observations.json"
 bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile.lock" "$cache" > "$output/controller_response_plan.json"
 (
   conformance_bundle
@@ -184,6 +158,9 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
           cd "${target_gemfile%/*}"
         else
           conformance_bundle
+          # The shop configures a development database alone; its test
+          # environment runs on one in memory.
+          export DATABASE_URL=sqlite3::memory:
         fi
         export RAILS_ENV=test
         SIGFACTORY_CONFORMANCE_CACHE= conformance "$folder/${contract}_conformance.rb" "${given[@]}"
@@ -276,7 +253,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Numeric.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Numeric.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -294,7 +271,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
     bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate
   fi
 done 3< "$output/contracts.txt"
-bundle exec rbs -I "$output/routed.rbs" validate
 bundle exec rbs -I "$output/controller_responses.rbs" validate
 bundle exec rbs -I "$output/model_queries.rbs" validate
 bundle exec ruby verification/queries/finder_certificates.rb "$output"
@@ -323,9 +299,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
     )
   fi
 done 3< "$output/contracts.txt"
-bundle exec ruby verification/web/route_certificates.rb "$output"
-lean -o "$build/Routes.olean" verification/lean/Routes.lean
-LEAN_PATH="$build" lean "$output/RouteChecks.lean"
 bundle exec ruby verification/application/skeleton_certificates.rb "$output"
 lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
 LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"

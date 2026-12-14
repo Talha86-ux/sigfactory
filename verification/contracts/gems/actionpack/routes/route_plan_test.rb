@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require_relative "portable_route_plan"
+require_relative "route_plan"
 
-class PortableRoutePlanTest < Minitest::Test
+class RoutePlanTest < Minitest::Test
   def test_extracts_only_literal_route_data
-    rows = PortableRoutePlan.scan(<<~RUBY)
+    rows = RoutePlan.scan(<<~RUBY)
       Rails.application.routes.draw do
         root "parcels#index"
         get "ready" => "parcels#ready", as: :ready
@@ -35,7 +35,7 @@ class PortableRoutePlanTest < Minitest::Test
       'get "ready" => "parcels#ready", as: :ready, constraints: custom',
       'root "parcels#index"; instance_eval(payload)'
     ].each do |body|
-      assert_nil PortableRoutePlan.scan("Rails.application.routes.draw do; #{body}; end"), body
+      assert_nil RoutePlan.scan("Rails.application.routes.draw do; #{body}; end"), body
     end
   end
   def test_keeps_the_body_of_a_draw_on_a_named_application
@@ -47,12 +47,12 @@ class PortableRoutePlanTest < Minitest::Test
         root to: "pages#index"
       end
     RUBY
-    assert_nil PortableRoutePlan.scan(source)
-    body = PortableRoutePlan.body(source)
+    assert_nil RoutePlan.scan(source)
+    body = RoutePlan.body(source)
     assert_equal ["sidekiq/web"], body.fetch(:requires)
     assert_equal "Shop::Application", body.fetch(:application)
     assert_equal 4, body.fetch(:line)
-    assert_nil PortableRoutePlan.body("Rails.application.routes.draw do\n  root to: \"a#b\"\nend\n")[:application]
+    assert_nil RoutePlan.body("Rails.application.routes.draw do\n  root to: \"a#b\"\nend\n")[:application]
   end
 
   def test_refuses_other_statements_before_the_draw
@@ -60,6 +60,6 @@ class PortableRoutePlanTest < Minitest::Test
       "require ENV.fetch(\"ENGINE\")\nRails.application.routes.draw do\n  root \"a#b\"\nend\n",
       "load \"engine.rb\"\nRails.application.routes.draw do\n  root \"a#b\"\nend\n",
       "Other.routes.draw do\n  root \"a#b\"\nend\n"
-    ].each { assert_nil PortableRoutePlan.body(_1), _1 }
+    ].each { assert_nil RoutePlan.body(_1), _1 }
   end
 end

@@ -20,7 +20,7 @@ require_relative "../../../../web/portable_application"
 module Contracts
   class Integration < Contract
     about "An integration test's get, post, assert_response, and assert_select, and the path helpers of the application's routes."
-    # The place before the old stage, after the routes.
+    # After the routes contract, whose helpers it gives the test.
     after "routes"
 
     # get and post forward their keywords to Session#process, so the
@@ -123,7 +123,7 @@ module Contracts
           def assert_select: (::String, ?selector_match, ?::String?) ?{ (::Nokogiri::XML::NodeSet) -> void } -> ::Nokogiri::XML::NodeSet?
                     | (::String, ?text: ::String | ::Regexp, ?html: ::String | ::Regexp, ?count: ::Integer, ?minimum: ::Integer, ?maximum: ::Integer, ?strict: bool, **untyped) ?{ (::Nokogiri::XML::NodeSet) -> void } -> ::Nokogiri::XML::NodeSet?
       RBS
-      routes = page.report.fetch(:routes)
+      routes = page.report[:contracts].fetch(:routes)
       helpers = routes.fetch(:helpers, [])
       helpers.each { page.add("  def #{_1.fetch('name')}: #{PortableRoutes.overloads(_1).join("\n           | ")}\n") }
       page.add(PortableApplication.untyped(routes.fetch(:untyped_helpers, []), []))

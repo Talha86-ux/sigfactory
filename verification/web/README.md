@@ -9,73 +9,8 @@ This contract has a folder of its own: [contracts/gems/actionpack/strong_paramet
 
 ## Named route helpers
 
-The routed stage reads a literal subset of the routing DSL as data
-and checks it in a fresh route set. It supports a root route, named
-static GET routes, and resources with simple singularization, explicit
-actions, member POST routes and nested singleton resources. The conformance
-checks the locked Action Pack routing sources against the installed
-version. It observes required path keys and the optional format
-segment and exercises positional and named path arguments, `format`,
-`anchor`, missing arguments and a parameter with a nil `to_param`.
-
-[Routes.lean](../lean/Routes.lean) models the route names, required path keys
-and allowed call shapes. The certificate compares the model with the
-Rails observations and checks the overloads parsed from the emitted
-RBS. Ordinary positional format arguments are modeled when the path
-has a format segment. For a root route, Rails ignores an extra
-positional format argument and treats keyword `format` as a query
-parameter. The contract accepts the keyword form. Query keys are added only when
-they appear as string literals in recognized call sites and the conformance
-can round-trip the key and its escaped values without changing the path.
-A required path key or a reserved Rails option cannot become a query
-key through this rule. Mixed positional and named path parameters,
-non-string query values and app-specific route changes remain outside
-the model. The controller types assume
-standard helper inclusion and dispatch.
-
-When `config/routes.rb` uses a declaration outside that subset, as
-Writebook does, the conformance draws the app's own block, as written, in
-a fresh route set inside the shop, with the app's gems. There is then no
-rule set to compare the observation with, so only the signatures are
-checked against the model, helper by helper. A helper whose route has a
-path segment constraint, or that `direct` defines, stays untyped. A
-keyword overload lists its required keys in the route's key order, which
-the model keeps.
-
-A block that needs the app's own models cannot be drawn inside the shop:
-CodeTriage's `devise_for :users` reads the `User` model's Devise modules,
-and the shop cannot boot on CodeTriage's gems. With only
-`SIGFACTORY_TARGET_GEMFILE`, the conformance boots the prepared copy of the
-target in its test environment instead, checks that its
-`config/routes.rb` has the planned digest and that the booted application
-is the class the draw names (`CodeTriage::Application.routes.draw`), loads
-the files the routes file requires first (`sidekiq/web`), and draws the
-block in a fresh route set. Each URL form and each helper the conformance
-could not type is declared untyped on the controllers and on the
-integration and controller tests, so a misspelled helper is still
-refused.
-
-Lobsters names a model constant in a constraint (`Category::CATEGORY_FORMAT`). Drawn inside the shop, such a block raises `NameError`, and the conformance leaves the routes unresolved with the name it missed; the booted copy draws it.
-
-A controller test reaches a named route through its controller:
-`RoutingAssertions#method_missing` forwards a name the test's routes
-define to `@controller`, and `rails/test_help` sets those routes to the
-app's own. When the locked sources hold both and the app's test helper
-requires `rails/test_help`, `ActionController::TestCase` gets the same
-helper signatures as the controllers, on the assumption that the test
-names the controller it tests. Its literal query keys are candidates too.
-
-A model passed to a path helper is a path parameter when it keeps Active
-Record's `to_param`, which returns nil without an id and a String
-otherwise. It keeps it when the locked Active Record source matches and
-no file of the app reaches it with a definition of `to_param` or `id`.
-A file under `app/models` that holds one model class, after plain
-`require`s, reaches only that model and its subclasses; any other such
-file reaches every model. The run then assumes that no gem replaces it.
-
-Run `bundle exec ruby ../../../verification/web/route_query_cases.rb` from
-`test/fixture/shop` to check the query, required path key and reserved
-option cases.
+This contract has a folder of its own: [contracts/gems/actionpack/routes](../contracts/gems/actionpack/routes/README.md).
+`portable_routes.rb` here keeps the signature of one path helper, which the contracts and stages that give the helpers to other classes write with the same text.
 
 ## Request cookies and cookie jars
 

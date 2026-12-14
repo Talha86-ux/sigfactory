@@ -96,7 +96,24 @@ What a controller reads from a request: params, a raw read with [], and expect w
 - Takes for true: no custom parameter parser, forced parameter replacement, or overriding dispatch
 - Lean model: [StrongParameters.lean](gems/actionpack/strong_parameters/StrongParameters.lean)
 
-## After the stage `routes`
+### routes
+
+Named route helpers: each _path helper of the application's routes, with its path keys, its format, and its query keys.
+
+- Folder: [gems/actionpack/routes](gems/actionpack/routes/)
+- Reads the signatures after: `strong_parameters`
+- Stands on actionpack: 5 lines of 2 files
+- Conformance: runs on the application of the run, booted in its test environment
+- Asks the application: `config/routes.rb`
+- Asks the application: `{app/controllers,test}/**/*.rb`
+- Takes for true: standard Rails inflector and draw context
+- Takes for true: controller receives the app's routes
+- Takes for true: standard path helper options on normal return
+- Takes for true: no custom helper replacement
+- Takes for true: no gem replaces Active Record's to_param, where the default to_param is typed
+- Takes for true: a controller test names the controller it tests, where a controller test reaches the routes
+- Takes for true: a system test's routes are the app's, where a system test reaches the routes
+- Lean model: [Routes.lean](gems/actionpack/routes/Routes.lean)
 
 ### integration
 

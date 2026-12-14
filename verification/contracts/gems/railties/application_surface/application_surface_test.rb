@@ -40,7 +40,7 @@ class ApplicationSurfaceTest < Minitest::Test
       File.write(File.join(root, "config/application.rb"), application)
       File.write(File.join(root, "config/environment.rb"), BOOT)
       written("application_surface", text: BEFORE, files: FILES, root: File.realpath(root),
-        report: { routes: { observation: { "paths" => paths } } }, sources: SOURCES, seen:, **rest)
+        report: { contracts: { routes: { observation: { "paths" => paths } } } }, sources: SOURCES, seen:, **rest)
     end
   end
 

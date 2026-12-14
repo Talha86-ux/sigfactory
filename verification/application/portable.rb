@@ -19,7 +19,6 @@ require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
-require_relative "../web/portable_routes"
 require_relative "portable_skeletons"
 require_relative "portable_library_surface"
 require_relative "../web/portable_controller_responses"
@@ -490,20 +489,9 @@ module Portable
     # signatures and the measure of whatever ran before it under one name
     # (`web`, `measured`), and each stage that is a contract has a place
     # after it. So a stage leaves the chain for a folder with its own lines
-    # alone, and two neighbours can leave in either order. `stood` keeps
-    # the signatures as they stood after each stage, for its probe at the
-    # end.
-    stood = {}
+    # alone, and two neighbours can leave in either order.
     web, measured = contracts.stage("formatted", formatted, report[:formatted]) { measure(summarized, _1) }
-    report[:parameterized] = measured
-
-    was = web
-    web, report[:routes] = PortableRoutes.render(root, files, report, output, web, cache)
-    RBS::Parser.parse_signature(web)
-    File.write("#{output}/routed.rbs", web)
-    stood[:routes] = web
-    measured = measure(summarized, web) unless web == was
-    web, measured = contracts.stage("routes", web, measured) { measure(summarized, _1) }
+    report[:parameterized] = contracts.measured("strong_parameters") || report[:formatted]
     report[:routed] = measured
 
     # The stages from here on check copies of the files that they
@@ -567,7 +555,6 @@ module Portable
     end
     report[:probes] = {
       contracts: contracts.probes,
-      routes: PortableRoutes.probe(stood.fetch(:routes), report[:routes]),
       controller_responses: PortableControllerResponses.probe(responses, report[:controller_responses]),
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),

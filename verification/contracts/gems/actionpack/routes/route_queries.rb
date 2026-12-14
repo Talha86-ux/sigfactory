@@ -1,22 +1,20 @@
 # frozen_string_literal: true
 
-require "digest"
-require_relative "portable_parameters"
+# What the routes contract asks about an application's controllers and
+# tests: the literal keywords that a call of a path helper passes, which
+# the conformance tries as query keys.
+#
+# Boundary: this file reads source text. It loads no gem.
 
-module PortableRouteQueries
+require "digest"
+require_relative "../../../../web/portable_parameters"
+
+module RouteQueries
   KEY = /\A[a-z_][a-z_0-9]*\z/
   HELPER = /\A[a-z_][a-z_0-9]*_path\z/
   # Test classes whose route helpers are the app's: an integration test, and a
   # controller test, which forwards a route name to its controller.
   TEST_CASES = %w[ActionDispatch::IntegrationTest ActionController::TestCase].freeze
-
-  def self.files(root)
-    Dir.glob("{app/controllers,test}/**/*.rb", base: root).sort.to_h do |name|
-      path = File.realpath(File.join(root, name))
-      raise "Source outside root" unless path.start_with?(root + "/")
-      [name, File.binread(path)]
-    end
-  end
 
   def self.instance_body(node)
     case node

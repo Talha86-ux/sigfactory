@@ -30,6 +30,10 @@ module Contracts
   # sessions that take two places out change two lines.
   PLACES = %w[
     assertions
+    testing
+    flow
+    updates
+    actions
     effects
     numeric
     formatted

@@ -438,17 +438,21 @@ module Portable
     test_rbs, = contracts.stage("assertions", test_rbs, nil) { nil }
     RBS::Parser.parse_signature(test_rbs)
     File.write("#{output}/tests.rbs", test_rbs)
-    report[:testing] = measure(files, text + test_rbs)
-    flow, report[:flow] = PortableFlow.render(root, files, report, text + test_rbs)
+    # The stages from here to `effects` each have a place after them, as
+    # the value stages below have, so each can leave the chain for a
+    # folder alone. The first place holds the signatures of the models
+    # and the test helpers together.
+    tested, report[:testing] = contracts.stage("testing", text + test_rbs, measure(files, text + test_rbs)) { measure(files, _1) }
+    flow, report[:flow] = PortableFlow.render(root, files, report, tested)
     report[:flow][:sources] = PortableFlow.rails(File.read("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(flow)
     File.write("#{output}/flow.rbs", flow)
-    report[:propagated] = measure(files, flow)
+    flow, report[:propagated] = contracts.stage("flow", flow, measure(files, flow)) { measure(files, _1) }
     updates, report[:updates] = PortableUpdates.render(files, report, flow, datetime: observation.dig("keyed_queries", "datetime_write") == true)
     report[:updates][:sources] = PortableUpdates.sources(File.read("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(updates)
     File.write("#{output}/updates.rbs", updates)
-    report[:updated] = measure(files, updates)
+    updates, report[:updated] = contracts.stage("updates", updates, measure(files, updates)) { measure(files, _1) }
     predicates, report[:predicates] = PortablePredicates.render(files, report, updates)
     RBS::Parser.parse_signature(predicates)
     File.write("#{output}/predicates.rbs", predicates)
@@ -456,6 +460,10 @@ module Portable
     source = PortableActions.sources(File.read("#{root}/Gemfile.lock"), cache)
     checked, report[:actions] = PortableActions.annotate(files, report[:models].to_h { |m| [m[:owner], m] }, source)
     report[:dispatched] = checked == files ? report[:linked] : measure(checked, predicates)
+    # From here the measure reads the files with the actions' notes, so a
+    # contract that follows the predicates and is measured with those
+    # files runs at this place.
+    predicates, report[:dispatched] = contracts.stage("actions", predicates, report[:dispatched]) { measure(checked, _1) }
     transport = PortableEffects.sources(root, cache)
     effects, report[:effects] = PortableEffects.render(files, report, predicates, transport)
     RBS::Parser.parse_signature(effects)

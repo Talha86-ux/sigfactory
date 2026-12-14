@@ -298,3 +298,63 @@ Where the type could be wrong:
 - a: `present? && self` returns `false`, not `nil`, so `&&` and `||` are not branches with a nil leaf; the rule takes only `if`, `unless`, and the ternary. The condition can be anything, because the result is a leaf whichever way it goes (`result_is_leaf`), but a condition that raises makes the method raise, and the type says nothing of that.
 - b: another definition placed in front of the callee (a prepend, a reopened class, a refinement) changes its return; `run_evidence.rb` says when the contracts read a displaced method, and only for methods on the list. A callee that returns by raising gives no value, so the type of the call is only for the calls that return.
 - c: `new` may be redefined on the class; `@x ||= expr` has the type of `expr` only while no other line writes `@x` (in the three jars, the line is the only write in its file); a local assigned again inside a branch has the union of its values, so the language must read each write in order and join them after the branch.
+
+## Where the types of the app's own calls are lost
+
+Static only, on the calls documents (`scarp check --calls`) of the second lap on the app's own methods (2026-12-14, before the later contracts), with the checked sources beside them.
+No test is run, and no test is a source of a type; test calls are counted as calls that lose a type.
+Each untyped call is followed back from where its receiver lost the type: through the exits of an own method, the arguments at every call of an own method's parameter (positional, optional, or keyword, matched by method name), and every write of an instance variable in the class.
+A chain ends at a library method (or a method Rails generates on an app class: a fixture accessor, an association, a finder), at a typed value, or where the source does not say.
+A call that reaches several library methods counts for each.
+
+| | CodeTriage | Writebook | Lobsters |
+|---|---|---|---|
+| untyped calls | 1,330 | 2,726 | 3,989 |
+| reach a library method | 610 | 1,702 | 1,823 |
+| reach only library methods | 557 | 1,645 | 1,374 |
+| every path ends at a typed value | 287 | 298 | 170 |
+| library methods at a start | 84 | 106 | 187 |
+| the top 10 hold | 297 (22%) | 1,092 (40%) | 833 (21%) |
+| the top 10, app and lib calls only | 183 of 837 (22%) | 207 of 1,045 (20%) | 833 of 3,988 (21%) |
+
+The top 10 starts, by calls downstream:
+
+| CodeTriage | | Writebook | | Lobsters | |
+|---|---|---|---|---|---|
+| `Issue::_Rows#new` | 66 | `ActionDispatch::IntegrationTest#response` | 565 | `ActiveRecord::Base.preload` | 260 |
+| `ActionController::Base#current_user` | 55 | `ActiveSupport::TestCase#users` (fixtures) | 142 | `User::_Query#first` | 227 |
+| `ActiveRecord::Base.find` | 38 | `ActiveSupport::TestCase#oauth_clients` (fixtures) | 98 | `User::_ActiveScope#to_a` | 204 |
+| `ActiveRecord::Base.first` | 32 | `ActiveSupport::TestCase#oauth_refresh_tokens` (fixtures) | 62 | `Set.new` | 204 |
+| `Repo::_Query#find_by_full_name` | 31 | `Book::Accessable::ClassMethods#accessable_or_published_books` | 45 | `ActiveRecord::Base.find` | 201 |
+| `ActiveRecord::Base.create` | 28 | `Book#accesses` (association) | 39 | `User.find_by` | 189 |
+| `GitHubBub.get` | 25 | `Leaf#leafable` (association) | 39 | `ActionController::Base#flash` | 135 |
+| `GitHubBub::Response.new` | 23 | `Leaf#edits` (association) | 38 | `ActiveRecord::Base#errors` | 72 |
+| `Class#any_instance` | 21 | `JSON#parse` | 35 | `ActionController::Base#session` | 58 |
+| `ActionMailer::Base.deliveries` | 21 | `Book#cover` (association) | 33 | `ActiveRecord::Base.connection` | 44 |
+
+No single start holds much: the top 10 reach a fifth of the calls, except where one test helper (`response` in Writebook's integration tests) feeds 565.
+
+Three rules for the app's own code, counted on app and lib only:
+
+| rule | CodeTriage | Writebook | Lobsters |
+|---|---|---|---|
+| own methods | 318 | 542 | 778 |
+| every exit is a literal, `self`, `nil`, or a call the gem types (no `yield`; `rescue` and the implicit `nil` count as exits) | 84 | 142 | 208 |
+| calls that lose the type at an own method's return | 357 | 931 | 544 |
+| of those, on a method whose every exit is typed | 20 | 19 | 26 |
+| methods that return a parameter as it is, or in a literal array or hash, with no call on it and no write to it | 2 | 0 | 0 |
+| instance variables written in app and lib | 118 | 57 | 226 |
+| every write typed, over the class, its superclasses, its concerns, and its subclasses | 33 | 10 | 80 |
+| every write typed, in the first file that writes it | 34 | 10 | 80 |
+| typed in one file and not in the whole | 1 | 0 | 0 |
+
+- The rule on exits is small: most own methods that lose a type return another own method's value, an instance variable, or a library call that is not typed, so a rule on exits pays after the library starts above are typed.
+- The rule `[T] (T) -> T` finds 2 methods in three apps.
+- The one instance variable the one-file view gets wrong is `User @issue_assigner`, which a test sets with `instance_variable_set`.
+
+Where the type could be wrong:
+
+- Exits: an exit the walk misses (a `throw`, a `next` in a block that is the method's body, `break` out of a loop, `exit`), or a method redefined by a later reopening of the class or by a concern.
+- A parameter: a caller this walk does not see (a `send`, a callback, a caller in a gem or a view), and a method that changes the parameter in place (`<<`, `merge!`) so the value it returns is not the one passed; the count takes no method that calls anything on the parameter.
+- An instance variable: a write from a test (`instance_variable_set` in CodeTriage's `user_test.rb`), from a subclass in a file the class does not name, through `instance_variable_set` with a computed name (Writebook's `SetBookLeaf`), or before the class body runs.
+- And every count matches methods by name, so a name defined twice in different classes reads both.

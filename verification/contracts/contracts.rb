@@ -33,7 +33,6 @@ module Contracts
     assertion_calls
     formatted
     application_surface
-    core_ext
     transaction
     global_id
     model_surface

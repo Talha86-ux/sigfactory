@@ -1,4 +1,4 @@
-namespace Sigfactory.Blank
+namespace Sigfactory.CoreExt
 
 inductive Value where
   | nil
@@ -54,4 +54,4 @@ def htmlSafe : Markup → Markup := fun _ => .safe
 
 theorem html_safe_is_safe (value : Markup) : htmlSafe value = .safe := rfl
 
-end Sigfactory.Blank
+end Sigfactory.CoreExt

@@ -263,11 +263,6 @@ bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$
   conformance_bundle
   conformance "$root"/verification/web/application_conformance.rb "$output/application_plan.json"
 ) > "$output/application_observations.json"
-bundle exec ruby verification/values/portable_core_ext.rb "$app/Gemfile.lock" "$cache" > "$output/core_ext_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/values/core_ext_conformance.rb "$output/core_ext_plan.json"
-) > "$output/core_ext_observations.json"
 conformance verification/testing/assertion_calls_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
 conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
 conformance verification/models/global_id_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
@@ -330,14 +325,6 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
     trap 'rm -f "$gem_constant_build/GemConstant.olean"; rmdir "$gem_constant_build"' EXIT
     lean -o "$gem_constant_build/GemConstant.olean" verification/lean/GemConstant.lean
     LEAN_PATH="$gem_constant_build" lean "$output/GemConstantChecks.lean"
-  )
-fi
-if [[ -f "$output/CoreExtChecks.lean" ]]; then
-  core_ext_build=$(mktemp -d)
-  (
-    trap 'rm -f "$core_ext_build/Blank.olean"; rmdir "$core_ext_build"' EXIT
-    lean -o "$core_ext_build/Blank.olean" verification/lean/Blank.lean
-    LEAN_PATH="$core_ext_build" lean "$output/CoreExtChecks.lean"
   )
 fi
 build=$(mktemp -d)

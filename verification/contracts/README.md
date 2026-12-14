@@ -167,7 +167,7 @@ A contract reads the signatures of the stages before it. `after` names the stage
 Two contracts at the same place run by name.
 An `after` that names neither a place nor a contract stops the run before any conformance.
 
-`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`core_ext`, `transaction`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
+`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`transaction`, `global_id`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
 
 ## Moving a contract here
 

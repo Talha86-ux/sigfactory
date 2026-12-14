@@ -167,27 +167,7 @@ Lean computes the encoded parameters seen in the conformance and proves that
 its encoder emits no padding. Signed Global IDs, custom locators, and
 arbitrary option hashes are outside this contract.
 
-## Results of model reader expressions
-
-The checker follows already typed, zero-argument readers through a
-single expression in an ordinary model method. It recognizes Active
-Support's `present?` on the observed scalar and temporal types, and
-`String#split` with a nonempty literal separator. It records the
-source location and receiver types behind each signature.
-
-The signatures describe normal returns. A nullable reader followed by
-`split` still fails on `nil`, and the checker preserves the diagnostic
-in the method body. Ruby checks the primitive operations without
-loading the target models. Lean checks the result shapes and Steep
-rejects callers that expect a different result.
-
-The checker also recognizes the conditional form that returns `nil`
-when an integer reader is `nil`, then takes the maximum of a
-subtraction result and a literal floor. The normal result is an integer
-or `nil`. The guard cannot establish that a second operand is present
-or that rereading the first operand returns the same value. The conformance
-exercises both failure paths, and Lean proves that the successful
-arithmetic respects the selected floor.
+## Models that the booted copy reports
 
 The writer conformance also reports each model's table name and the methods it answers above `ActiveRecord::Base`, from the booted copy. Where the copy's model file is the checked one, the schema scan takes that table name, so a model such as `Leaf` (table `leaves`) or `Oauth::Client` (table `oauth_clients`) is a model, and the model, its query, and its rows answer each listed method no contract types, untyped.
 

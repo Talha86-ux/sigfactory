@@ -266,13 +266,6 @@ bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$
 conformance verification/testing/assertion_calls_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
 conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
 conformance verification/models/global_id_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
-bundle exec ruby -e \
-  'require_relative "verification/dependencies/inventory"; require_relative "verification/models/portable_reader_expressions"; puts JSON.pretty_generate(PortableReaderExpressions.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
-  "$app/Gemfile.lock" "$cache" > "$output/reader_expression_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/models/reader_expression_conformance.rb "$output/reader_expression_plan.json"
-) > "$output/reader_expression_observations.json"
 bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
 (
   target_bundle
@@ -339,13 +332,6 @@ if [[ -f "$output/GlobalIDChecks.lean" ]]; then
     trap 'rm -f "$build/GlobalIDEncoding.olean"' EXIT
     lean -o "$build/GlobalIDEncoding.olean" verification/lean/GlobalIDEncoding.lean
     LEAN_PATH="$build" lean "$output/GlobalIDChecks.lean"
-  )
-fi
-if [[ -f "$output/ReaderExpressionChecks.lean" ]]; then
-  (
-    trap 'rm -f "$build/ReaderExpression.olean"' EXIT
-    lean -o "$build/ReaderExpression.olean" verification/lean/ReaderExpression.lean
-    LEAN_PATH="$build" lean "$output/ReaderExpressionChecks.lean"
   )
 fi
 bundle exec rbs -I "$output/flow.rbs" validate

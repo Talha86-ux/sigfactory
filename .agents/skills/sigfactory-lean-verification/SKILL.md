@@ -148,7 +148,7 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 | Dependencies from a locked archive closure | See [the archive conformance recipe](../../../verification/dependencies/README.md#checking-a-locked-archive-closure) for the inventory, JSON entry-point plan, and command. |
 | Static check of another Rails application | See [the portable check recipe](../../../verification/application/README.md#static-evaluation-on-another-rails-application) for the required cache and optional dependency bundle. |
 | One dependency method, end to end | `bash verification/web/status_code_check.sh <cache> <new output directory>` checks `Rack::Utils.status_code`: archive digest, observation, Lean certificate, and the Steep diff on the same callers. See [the notes](../../../verification/web/README.md#status-codes-from-rack-symbols). |
-| Model-reader inference example | [The generator](../../../verification/models/portable_reader_expressions.rb), [Ruby conformance](../../../verification/models/reader_expression_conformance.rb), and [Lean model](../../../verification/lean/ReaderExpression.lean) show how to keep a nullable failure visible while recovering the normal result. |
+| Model-reader inference example | [The contract](../../../verification/contracts/gems/activesupport/reader_expressions/reader_expressions.rb), [Ruby conformance](../../../verification/contracts/gems/activesupport/reader_expressions/reader_expressions_conformance.rb), and [Lean model](../../../verification/contracts/gems/activesupport/reader_expressions/ReaderExpressions.lean) show how to keep a nullable failure visible while recovering the normal result. |
 
 ## Share evidence with an oracle or a refactoring validator
 

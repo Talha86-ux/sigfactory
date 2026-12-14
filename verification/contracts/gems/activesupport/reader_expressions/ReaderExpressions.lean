@@ -1,4 +1,4 @@
-namespace Sigfactory.ReaderExpression
+namespace Sigfactory.ReaderExpressions
 
 inductive Receiver where
   | nilValue | blankString | nonblankString | integer | time
@@ -55,4 +55,4 @@ theorem difference_respects_floor (left right floor : Int) :
 theorem guard_does_not_protect_second_operand (left floor : Int) :
     guardedDifference (some left) (some left) none floor = .invalidOperand := rfl
 
-end Sigfactory.ReaderExpression
+end Sigfactory.ReaderExpressions

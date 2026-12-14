@@ -1573,7 +1573,7 @@ module Sigfactory
         none = [] #: Array[String]
         ancestors = asked.fetch("ancestors") ? none : nil
         found = lookup(name)
-        unless found.is_a?(Module)
+        unless Module === found
           return { name: name, kind: found.equal?(UNLOADABLE) ? "unloadable" : "missing", superclass: nil, ancestors: ancestors, singleton_ancestors: ancestors,
                    method_missing: false, singleton_method_missing: false, descendants: false,
                    instance_methods: instance.to_h { [_1, nil] }, singleton_methods: singleton.to_h { [_1, nil] }, constants: constants.to_h { [_1, false] } }
@@ -1603,11 +1603,11 @@ module Sigfactory
       def lookup(name)
         found = Object #: untyped
         name.split("::").each do |segment|
-          return nil unless found.is_a?(Module) && found.const_defined?(segment, false)
+          return nil unless Module === found && found.const_defined?(segment, false)
 
           found = found.const_get(segment, false)
         end
-        found.is_a?(Module) ? found : nil
+        Module === found ? found : nil
       rescue StandardError, ScriptError
         UNLOADABLE
       end

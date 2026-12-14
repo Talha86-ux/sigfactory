@@ -22,6 +22,14 @@ class ReflectTest < Minitest::Test
     include Comparable
   end
 
+  SENTINEL = BasicObject.new
+
+  def test_answers_treats_a_basic_object_constant_as_missing
+    asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
+    answers = Sigfactory::Reflect::Answers.new({ "ReflectTest::SENTINEL" => asked, "ReflectTest::SENTINEL::Nested" => asked }).read
+    assert_equal({ "ReflectTest::SENTINEL" => "missing", "ReflectTest::SENTINEL::Nested" => "missing" }, answers.to_h { [_1[:name], _1[:kind]] })
+  end
+
   # A module prepended to a class, as Reflect's own recorder is to Module,
   # that defines a method the class defines too, and one of its own.
   module Stamped

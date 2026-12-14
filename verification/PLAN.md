@@ -271,6 +271,34 @@ Next, in the order of the calls each opens: receivers in the state the app meets
 
 Measure again with the same commands after each step. The gap should fall, and the errors only one side reports are the cases to read: they are where one of the two sets of signatures is wrong about the app.
 
+### The released gem with no collection
+
+Step 3 starts from what the released gem does today when the app has no `rbs_collection.yaml`.
+The gem already has most of a floor for it: with no collection, Reflect describes each class and module outside the app's code that the app leans on, and the gem writes them as untyped skeletons, exact in shape (rule 4 of [the goals](../docs/goals.md#the-premise-sigfactory-adds)). `sigfactory init` already puts a `library` line in the Steepfile for each standard library those classes come from.
+
+A trial on 2026-12-14, on the copies of the three targets that `types.sh` makes, with the collection, its lock, and its folder removed and `sigfactory init` run again:
+
+| Target | Typed with the collection | Typed with none | Diagnostics that come | Diagnostics that go |
+| --- | --- | --- | --- | --- |
+| CodeTriage | 1,268 of 2,114 (60.0%) | 1,174 (55.5%) | 42 | 51 |
+| Writebook | 2,353 of 3,322 (70.8%) | 1,991 (59.9%) | 157 | 12 |
+| Lobsters | 6,524 of 9,892 (66.0%) | 5,404 (54.6%) | 165 | 85 |
+
+The trial needed four changes, and they are the work of this step:
+
+1. **Reflect read every constant it met.** A constant that holds an object that answers neither `is_a?` nor `name` stopped the read. Fixed first.
+2. **The gem's signatures name what the collection declares.** A model's signature extends `ActiveRecord::Base::ClassMethods` and its relation classes include `ActiveRecord::Relation::Methods`. Both are generic modules that only the collection has. It also names `ActiveRecord::Relation`, `ActiveRecord::Associations::CollectionProxy`, the alias `Arel::Nodes::t`, and a generic `ActiveSupport::HashWithIndifferentAccess`. With no collection the gem asks the booted app for the real classes among them, as it does for any class outside the app, and writes neither the two generic modules nor the alias.
+3. **What a gem adds to a core class.** Most of the diagnostics that come are a method that Active Support adds to `Integer`, `String`, `Time`, `Object`, `Module`, or `Enumerable`: `hours`, `present?`, `Time.current`, `delegate`, `index_by`. RBS's core signatures close those classes, and the collection is what declared the additions. The booted app knows each addition and its parameters, so the gem declares them untyped, as the pipeline does for the standard libraries.
+4. **A block that Rails runs on an instance.** `before_action`, `rate_limit`, and a validation's `if:` run their block on a controller or a record. The collection says so with a self type, and an untyped skeleton cannot. Each such macro is a statement about the public API, so it is a contract's to make.
+
+The diagnostics that go are wrong ones the collection causes: its closed Rails classes do not know what a gem adds at boot, such as Devise's `current_user` on a controller. The skeletons from the booted app do.
+
+The calls that only the collection's side checks at the floor are 105 on CodeTriage, 220 on Writebook, and 945 on Lobsters (`call_gap.rb`, as above). By the declaration where the floor lost the receiver's type, `params` is first on all three (50, 97, and 227 calls). Then come `flash` (7, 0, 135), `request` (7, 16, 36), `errors` of a model (0, 3, 74), `tag` (31 on Writebook), `Rails.application`, `Rails.env`, and `Rails.cache` (8, 21, 60), Nokogiri's two constructors (62 on Lobsters), and the block parameter of `find_each` and `each` on a relation (39 on Lobsters). Few of them are a model's own type: the columns, the associations, and the query methods the gem types itself stay typed.
+
+The owner decided on 2026-12-14: once the diagnostics that come are gone, `sigfactory init` stops writing `rbs_collection.yaml`. The typed share falls by 5 to 11 points on that day, and contracts and candidates bring it back afterward. An app that has a collection and a Steepfile that reads it keeps both; sigfactory no longer asks for one.
+
+What this step does not do: it moves no contract of the pipeline into the gem. The gem at the floor writes what the booted app shows, and that needs no proof on a user's machine and no replay, so a first run stays a matter of seconds. Moving a contract into the gem comes after, one public API at a time, `params` first. The plan for it is that Lean checks, in this repository's CI, that the Ruby code which accepts a contract's plan accepts only sound ones; a user's machine runs that Ruby code and the contract's replay, and no Lean.
+
 ## Last run
 
 Ruby 3.4.10, Lean 4.36.0, rbs 4.2.0, Steep 2.1.0, the shop lockfile with its 66 checksummed archives and the Bundler 4.0.18 archive.

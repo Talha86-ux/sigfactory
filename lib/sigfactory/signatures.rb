@@ -571,6 +571,7 @@ module Sigfactory
       # @rbs @models: Hash[String, Model]
       # @rbs @shared: Hash[String, Array[String]]
       # @rbs @model_class_methods: Array[[String, String]]?
+      # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -602,6 +603,7 @@ module Sigfactory
         @untyped = []
         @models = {} #: Hash[String, Model]
         @shared = {} #: Hash[String, Array[String]]
+        @before_enumerable = {} #: Hash[String, Array[[String, String]]]
         outside.each do |found|
           name = found.namespace.name
           from = found.library ? " (it comes from #{found.library})" : ""
@@ -782,6 +784,36 @@ module Sigfactory
             end
           end
           found.sort.map { |name, shapes| [name, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)"] }
+        end
+      end
+
+      # The public methods that the relation class named, or a class or
+      # module Ruby asks for it before Enumerable, defines and Enumerable
+      # answers too, each with its parameters as RBS writes them, where no
+      # signature declares the class. A model's relation class includes
+      # Enumerable again to say what it yields, and RBS puts the include of
+      # a subclass before everything its superclass has, so Enumerable's
+      # `count`, which takes an element, would stand before Active
+      # Record's, which takes a column. The model's relation declares
+      # these again, as the relation's own. The booted app's report does
+      # not hold Ruby's order, so a method that two of them give different
+      # parameters takes any arguments.
+      # @rbs name: String
+      #: (String) -> Array[[String, String]]
+      def before_enumerable(name)
+        @before_enumerable[name] ||= begin
+          found = {} #: Hash[String, Array[String]]
+          if outside?(name)
+            enumerable = lineage(["Enumerable"], Set.new(OBJECT_ANCESTORS))
+            lineage([name], Set.new(["Enumerable", *OBJECT_ANCESTORS])).each do |owner|
+              namespace_of(owner).defined_methods.each do |method|
+                next if method.singleton || method.visibility != "public" || enumerable.none? { instance_method?(_1, method.name) }
+
+                (found[method.name] ||= []) << Signatures.parameters(method.parameters)
+              end
+            end
+          end
+          found.sort.map { |method, shapes| [method, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)"] }
         end
       end
 
@@ -1279,6 +1311,10 @@ module Sigfactory
       # @rbs name: String
       #: (bool, String) -> bool
       def defines?(singleton, name) = @namespace.defined_methods.any? { _1.singleton == singleton && _1.name == name }
+
+      # @rbs name: String
+      #: (String) -> Array[[String, String]]
+      def before_enumerable(name) = @writer.before_enumerable(name)
 
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
@@ -2310,7 +2346,21 @@ module Sigfactory
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
         methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
         methods << batches(receiver, singleton, owner) if Registry::QUERY.include?(receiver)
-        methods + delegated(receiver, scope_names + entries.map(&:name) + ["in_batches"])
+        methods + delegated(receiver, scope_names + entries.map(&:name) + ["in_batches"]) + before_enumerable(receiver)
+      end
+
+      # The methods the relation class of Active Record answers itself that
+      # Enumerable answers too, untyped, where no signature declares that
+      # class: the receiver includes Enumerable, which would stand before
+      # them. One the model's signature has typed already stays typed.
+      # @rbs receiver: Symbol
+      #: (Symbol) -> Array[String?]
+      def before_enumerable(receiver)
+        base = { relation: RELATION, proxy: PROXY }.fetch(receiver, nil) or return []
+
+        @skeleton.before_enumerable(base).map do |name, parameters|
+          define(name, ["#{parameters} #{LIBRARY_BLOCK} -> untyped"], owner: owner_of(receiver)) unless name.include?("`")
+        end
       end
 
       # in_batches without a block returns a BatchEnumerator, which runs

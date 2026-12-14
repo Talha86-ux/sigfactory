@@ -59,7 +59,7 @@ class NoCollectionTest < Minitest::Test
       end
 
       def relations(customer)
-        [Order.where(note: "x").model_name, customer.orders.human_attribute_name(:note), Order.all.authenticate_by(note: "x")]
+        [Order.where(note: "x").model_name, customer.orders.human_attribute_name(:note), Order.all.authenticate_by(note: "x"), customer.orders.count("distinct coupon_id"), Order.all.take, Order.where(note: "x").first(2)]
         Order.where(note: "x").model_nme
       end
     end
@@ -83,7 +83,9 @@ class NoCollectionTest < Minitest::Test
   # the shop's library: no warning comes for either, and one argument too
   # many is still refused. relations calls class methods that every model
   # has from Active Record on a relation and on an association, which
-  # hand them to the model.
+  # hand them to the model, and then count with a column, take, and first
+  # with a limit, which are Active Record's own and not the methods of
+  # the same names that Enumerable has.
   MISTAKES = <<~TEXT
     app/probe.rb:3:16: [error] Order has no column nte. Did you mean note? #{COLUMNS}
     app/probe.rb:4:29: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.

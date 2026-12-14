@@ -331,6 +331,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
+
       @model_class_methods: Array[[ String, String ]]?
 
       @shared: Hash[String, Array[String]]
@@ -474,6 +476,21 @@ module Sigfactory
       # parameters takes any arguments.
       # : () -> Array[[String, String]]
       def model_class_methods: () -> Array[[ String, String ]]
+
+      # The public methods that the relation class named, or a class or
+      # module Ruby asks for it before Enumerable, defines and Enumerable
+      # answers too, each with its parameters as RBS writes them, where no
+      # signature declares the class. A model's relation class includes
+      # Enumerable again to say what it yields, and RBS puts the include of
+      # a subclass before everything its superclass has, so Enumerable's
+      # `count`, which takes an element, would stand before Active
+      # Record's, which takes a column. The model's relation declares
+      # these again, as the relation's own. The booted app's report does
+      # not hold Ruby's order, so a method that two of them give different
+      # parameters takes any arguments.
+      # @rbs name: String
+      # : (String) -> Array[[String, String]]
+      def before_enumerable: (String) -> Array[[ String, String ]]
 
       # The classes and modules named and every one Ruby looks in after
       # them, as far as the booted app described them: the modules each
@@ -724,6 +741,10 @@ module Sigfactory
       # @rbs name: String
       # : (bool, String) -> bool
       def defines?: (bool, String) -> bool
+
+      # @rbs name: String
+      # : (String) -> Array[[String, String]]
+      def before_enumerable: (String) -> Array[[ String, String ]]
 
       # Whether the signatures the app reads know the class or module.
       # @rbs name: String
@@ -1191,6 +1212,14 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
+
+      # The methods the relation class of Active Record answers itself that
+      # Enumerable answers too, untyped, where no signature declares that
+      # class: the receiver includes Enumerable, which would stand before
+      # them. One the model's signature has typed already stays typed.
+      # @rbs receiver: Symbol
+      # : (Symbol) -> Array[String?]
+      def before_enumerable: (Symbol) -> Array[String?]
 
       # in_batches without a block returns a BatchEnumerator, which runs
       # delete_all and the rest on each batch. The collection declares

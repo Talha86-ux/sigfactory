@@ -350,10 +350,32 @@ diff ec264.json ec265.json && diff ec264.json ec266.json   # evidence_check.rb -
 cmp obs264.txt obs265.txt && cmp obs264.txt obs266.txt     # *_observations.json and portable.json
 ```
 
-On CodeTriage, Lobsters and Writebook few replays are kept, because a
-replay that boots the shop loads gems that the target's lock does not
-hold (bigdecimal, bundler, fileutils, csv), and such a run cannot be
-judged by the target's archive digests.
+On the targets, one at a time at one commit, each with its own empty
+cache folder, then again (wall time of `portable_check.sh`, replays
+reused of 22):
+
+| Target | No variable | Cold | Warm |
+| --- | --- | --- | --- |
+| CodeTriage | 210 s | 220 s | 186 s, 15 |
+| Lobsters | 243 s | 252 s | 224 s, 15 |
+| Writebook | 303 s | 308 s | 313 s, 0 |
+
+The errors (94, 309, 256), the untyped calls, the result lines, and the
+evidence summary without `reused` were the same in each target's three
+runs. `portable.json` differed only in how the checker prints type
+variables and the order of a union, which two runs with no variable show
+too. Writebook keeps nothing: the bundle it boots holds this repository
+as a path gem, which no lock names. The reused replays are the short
+ones, so a warm run saves about a tenth.
+
+A cache warm from CodeTriage reuses no replay for Lobsters (219 s, then
+251 s, 309 errors): the key holds the app's lock, and the two locks
+differ. A cache is worth keeping per app, not across apps.
+
+`.github/workflows/metrics.yml` does not run `portable_check.sh`, so it
+sets no cache. To keep one between runs on a machine, set
+`SIGFACTORY_REPLAY_CACHE` to a folder outside the output folder, one per
+app.
 
 ## Anchoring a lock without checksums
 

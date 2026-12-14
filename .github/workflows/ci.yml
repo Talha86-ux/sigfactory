@@ -41,9 +41,11 @@ concurrency:
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
-  # The fixture tests boot test/fixture/shop with its own bundle and type
-  # check it against its RBS collection, so both are installed first, and
-  # SIGFACTORY_FIXTURE=required fails a test that would skip without them.
+  # The fixture tests boot test/fixture/shop with its own bundle, so it is
+  # installed first, and SIGFACTORY_FIXTURE=required fails a test that
+  # would skip without it. The shop has no RBS collection, and this job
+  # installs none: the tests that need one skip here and run in the
+  # collection job.
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -69,9 +71,37 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      # rbs comes from sigfactory's own bundle; the fixture's bundle has none.
-      - name: Install the fixture's RBS collection
+      - run: bundle exec bin/test
+
+  # What an installed RBS collection changes for the shop. The collection
+  # of test/fixture/collection is installed there, the tests lay it over
+  # copies of the shop, and SIGFACTORY_COLLECTION=required fails a test
+  # that would skip without it.
+  collection:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        checker: ${{ fromJSON(inputs.steep && '["scarp", "steep"]' || '["scarp"]') }}
+    env:
+      SIGFACTORY_CHECKER: ${{ matrix.checker }}
+      SIGFACTORY_FIXTURE: required
+      SIGFACTORY_COLLECTION: required
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - name: Install the fixture's bundle
         working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
+      # rbs comes from sigfactory's own bundle; the fixture's bundle has none.
+      - name: Install the RBS collection
+        working-directory: test/fixture/collection
         run: bundle exec rbs collection install --frozen
         env:
           BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile

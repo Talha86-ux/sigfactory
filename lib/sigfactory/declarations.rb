@@ -33,9 +33,11 @@ module Sigfactory
     PRIVATE_BY_NAME = %w[initialize initialize_copy initialize_clone initialize_dup respond_to_missing?].freeze #: Array[String]
 
     # How the cache spells a member's kind.
-    # A member is a method of each kind, a constant, or a module or an
-    # interface the declaration includes or extends, by the name written.
-    KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "include" => :include, "extend" => :extend, "prepend" => :prepend }.freeze #: Hash[String, Symbol]
+    # A member is a method of each kind, a constant, a type alias, or a
+    # module or an interface the declaration includes or extends, by the
+    # name written.
+    KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
+              "prepend" => :prepend }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -292,8 +294,8 @@ module Sigfactory
     def self_type?(name) = @entries.dig(name, :self_type) || false
 
     # Whether the class or module declares the member: an :instance or a
-    # :singleton method (an attribute or an alias declares its methods), or
-    # a :constant.
+    # :singleton method (an attribute or an alias declares its methods), a
+    # :constant, or a :type alias.
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs member: String
@@ -548,6 +550,9 @@ module Sigfactory
       when RBS::AST::Declarations::Constant
         name = decl.name.with_prefix(namespace)
         entry(name.namespace.to_type_name)[:members] << [:constant, name.name.to_s] unless name.namespace.empty?
+      when RBS::AST::Declarations::TypeAlias
+        name = decl.name.with_prefix(namespace)
+        entry(name.namespace.to_type_name)[:members] << [:type, name.name.to_s] unless name.namespace.empty?
       end
     end
 

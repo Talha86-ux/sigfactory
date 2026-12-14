@@ -70,7 +70,13 @@ module Sigfactory
     ].freeze #: Array[[String, String]]
 
     DIRECTION = ":asc | :desc | :ASC | :DESC | \"asc\" | \"desc\" | \"ASC\" | \"DESC\"" #: String
+    # What a method that takes a column also takes in its place: SQL, or
+    # one of Arel's nodes. The Rails signatures have an alias for the
+    # nodes. Where no signature declares it, the classes it stands for
+    # are written out: an untyped arm would let any symbol pass, a
+    # misspelled column among them.
     EXPRESSION = "::String | ::Arel::Nodes::t" #: String
+    ARELS = %w[Arel::Nodes::Node Arel::Attributes::Attribute].freeze #: Array[String]
 
     # A name RBS can write as a class or a module.
     CONSTANT_PATH = /\A[A-Z][A-Za-z0-9_]*(::[A-Z][A-Za-z0-9_]*)*\z/ #: Regexp
@@ -102,6 +108,19 @@ module Sigfactory
     # The query methods of a model's class, as the Rails signatures declare
     # them for any model.
     CLASS_METHODS = "ActiveRecord::Base::ClassMethods" #: String
+    # The same for a relation and for an association's proxy.
+    RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
+    RELATION = "ActiveRecord::Relation" #: String
+    PROXY = "ActiveRecord::Associations::CollectionProxy" #: String
+    # What an enum's mapping is.
+    MAPPING = "ActiveSupport::HashWithIndifferentAccess" #: String
+
+    # The classes of Rails that a model's signature names. Where the
+    # signatures the app reads declare one, that declaration stands.
+    # Where they declare none, as in an app with no RBS collection, the
+    # booted app is asked for each as for any class outside the app, so
+    # no signature names a class that nothing declares.
+    LIBRARY_CLASSES = [RELATION, PROXY, MAPPING, *ARELS].freeze #: Array[String]
 
     # The classes of Rails a controller descends from.
     CONTROLLERS = %w[ActionController::Base ActionController::API].freeze #: Array[String]
@@ -423,6 +442,13 @@ module Sigfactory
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
       attr_reader :declared #: Declarations
 
+      # Whether the app names an RBS collection that is not there yet. The
+      # facts then hold no class outside the app, and what the collection
+      # declares is not known. The signatures are written for the
+      # collection the app names, as they were before it went missing, so
+      # an install changes none of them.
+      attr_reader :awaited #: bool
+
       # @rbs facts: Facts
       # @rbs declared: Declarations
       # @rbs outlines: Array[Outline::Namespace]
@@ -436,6 +462,7 @@ module Sigfactory
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name))
         @declared = declared
+        @awaited = merged.outside.nil?
         @untyped = []
         @models = {} #: Hash[String, Model]
         @shared = {} #: Hash[String, Array[String]]
@@ -571,6 +598,12 @@ module Sigfactory
       def shared_of(name)
         shared_methods(name).empty? ? nil : "::#{name}::_Shared"
       end
+
+      # Whether the class or module named is one outside the app's code
+      # that sigfactory writes a skeleton for.
+      # @rbs name: String
+      #: (String) -> bool
+      def outside?(name) = @outside.include?(name)
 
       # Whether two or more models include the module named, and nothing
       # else does.
@@ -928,7 +961,7 @@ module Sigfactory
         leave("table #{tableless.table}",
               "it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column",
               "create the table with a migration; sigfactory reads the app again when db/schema.rb changes")
-        ["extend ::#{CLASS_METHODS}[untyped, untyped, untyped]"]
+        rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[untyped, untyped, untyped]"] : []
       end
 
       # A class whose superclass is the app's and includes the same helpers
@@ -956,6 +989,36 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def library?(name) = @writer.declared.declared?(name)
+
+      # Whether a signature the app reads declares the type alias in the
+      # class or module.
+      # @rbs namespace: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def type_alias?(namespace, name) = @writer.awaited || @writer.declared.member?(namespace, :type, name)
+
+      # Whether the class or module is one outside the app's code that no
+      # signature declares, which sigfactory writes as the booted app
+      # described it.
+      # @rbs name: String
+      #: (String) -> bool
+      def outside?(name) = @writer.outside?(name)
+
+      # Whether a signature the app reads declares the class or module of
+      # Rails, or the collection the app names and has not installed will.
+      # @rbs name: String
+      #: (String) -> bool
+      def rails?(name) = @writer.awaited || library?(name)
+
+      # The class as a type with the arguments given, or with none where
+      # its declaration takes none: the booted app's own class has no type
+      # parameters, and a signature may give it some.
+      # @rbs name: String
+      # @rbs arguments: Array[String]
+      #: (String, Array[String]) -> String
+      def applied(name, arguments)
+        @writer.awaited || @writer.declared.type_params(name).size == arguments.size ? "::#{name}[#{arguments.join(", ")}]" : "::#{name}"
+      end
 
       # @rbs subject: String
       # @rbs reason: String
@@ -1520,17 +1583,51 @@ module Sigfactory
       #: () -> Array[String]
       def record_methods = parts[2]
 
+      # The query methods the Rails signatures declare for any model, where
+      # the signatures the app reads have them. Where they do not, the
+      # methods sigfactory writes for the model are all it types, and the
+      # rest is what the booted app's own classes answer, untyped.
+      #: () -> Array[String]
+      def class_methods
+        @skeleton.rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[#{@name}, #{@relation}, #{@key_reads}]"] : []
+      end
+
+      #: () -> Array[String]
+      def relation_mixins
+        methods = @skeleton.rails?(RELATION_METHODS) ? ["include ::#{RELATION_METHODS}[#{@name}, #{@key_reads}]"] : [] #: Array[String]
+        ["include ::Enumerable[#{@name}]", *methods]
+      end
+
+      # The class the model's declaration stands on. The facts name the
+      # nearest one that is the app's or that a signature declares. The
+      # class the model's own file names is nearer where no signature
+      # declares it and the booted app described it as a class outside the
+      # app, as in an app with no RBS collection. A module the model
+      # includes can be written for that class alone, so a declaration
+      # that skips it does not fit the module.
+      #: () -> String?
+      def superclass
+        written = @skeleton.namespace.superclass
+        written && @skeleton.outside?(written) ? written : @model.superclass
+      end
+
+      # What a method takes in place of a column.
+      #: () -> String
+      def expression
+        @skeleton.type_alias?("Arel::Nodes", "t") ? EXPRESSION : ["::String", *ARELS.map { "::#{_1}" }].join(" | ")
+      end
+
       #: () -> String
       def to_rbs
         kept, members, record = parts
         interface = Signatures.record_interface(@model.name)
         sections = [
-          ["extend ::#{CLASS_METHODS}[#{@name}, #{@relation}, #{@key_reads}]", *@skeleton.mixins, "include #{interface}"],
+          [*class_methods, *@skeleton.mixins, "include #{interface}"],
           members,
           kept
         ].reject(&:empty?)
         <<~RBS
-          #{@skeleton.header(superclass: @model.superclass)}
+          #{@skeleton.header(superclass: superclass)}
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
@@ -1538,16 +1635,14 @@ module Sigfactory
           #{indent(record)}
           end
 
-          class #{@relation} < ::ActiveRecord::Relation
-            include ::Enumerable[#{@name}]
-            include ::ActiveRecord::Relation::Methods[#{@name}, #{@key_reads}]
+          class #{@relation} < ::#{RELATION}
+          #{indent(relation_mixins)}
 
           #{indent(query(:relation).compact)}
           end
 
-          class #{@proxy} < ::ActiveRecord::Associations::CollectionProxy
-            include ::Enumerable[#{@name}]
-            include ::ActiveRecord::Relation::Methods[#{@name}, #{@key_reads}]
+          class #{@proxy} < ::#{PROXY}
+          #{indent(relation_mixins)}
 
           #{indent([*query(:proxy), *proxy_methods].compact)}
           end
@@ -1812,7 +1907,7 @@ module Sigfactory
       def enum_methods
         @model.enums.flat_map do |enum|
           names = enum.values.map { Signatures.enum_method(enum, _1) }.uniq
-          methods = [define(enum.plural, ["() -> ::ActiveSupport::HashWithIndifferentAccess[::String, untyped]"], singleton: true)]
+          methods = [define(enum.plural, ["() -> #{@skeleton.applied(MAPPING, ["::String", "untyped"])}"], singleton: true)]
           if enum.instance_methods
             methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true"])] }
           end
@@ -1935,7 +2030,7 @@ module Sigfactory
         when :attributes
           ["(#{Signatures.keywords(Signatures.assignments(@model, writers))})#{block(entry)} -> #{returns}", "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}"]
         when :columns then column_overloads(entry, returns)
-        when :calculation then ["(::Symbol | ::String operation, #{columns} | #{EXPRESSION} | nil column) -> #{returns}"]
+        when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]
         when :column_values
           ["(#{Signatures.keywords(Signatures.column_values(@model, @facts))}) -> #{returns}", "(::Hash[::String, untyped] attributes) -> #{returns}"]
         # The entry's own overloads say what else the method takes.
@@ -1992,7 +2087,7 @@ module Sigfactory
       # @rbs returns: String
       #: (Registry::Entry, String) -> Array[String]
       def column_overloads(entry, returns)
-        any = "#{columns} | #{EXPRESSION}"
+        any = "#{columns} | #{expression}"
         case entry.returns
         when :each_read, :one_read
           each = entry.returns == :each_read
@@ -2006,9 +2101,9 @@ module Sigfactory
           end
           if entry.many
             many = each ? "::Array[::Array[untyped]]" : "::Array[untyped]?"
-            typed + ["(#{any}, #{any}, *(#{any})) -> #{many}", "(#{EXPRESSION} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
+            typed + ["(#{any}, #{any}, *(#{any})) -> #{many}", "(#{expression} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
           else
-            typed + ["(#{EXPRESSION} column) -> untyped"]
+            typed + ["(#{expression} column) -> untyped"]
           end
         else
           directions = entry.directions ? self.directions : {} #: Hash[String, String]

@@ -84,6 +84,16 @@ class ReflectTest < Minitest::Test
       left.map { _1[:reason] }
   end
 
+  # The types of a model's attributes are RBS text. Each class one names
+  # is asked about once, whether a column or an attribute with no column
+  # names it, and a type that names none, such as untyped, adds nothing.
+  def test_the_classes_the_attribute_types_name_are_asked_about
+    models = [{ attributes: [{ reads: "::ActiveSupport::TimeWithZone?", writes: "::ActiveSupport::TimeWithZone | ::Time | nil" }, { reads: nil, writes: nil }],
+                virtual_attributes: [{ reads: "::Array[::Shelf::Label]", writes: "untyped" }] },
+              { attributes: [{ reads: "::Time?", writes: "bool" }], virtual_attributes: [] }]
+    assert_equal %w[ActiveSupport::TimeWithZone Array Shelf::Label Time], Sigfactory::Reflect.value_classes(models)
+  end
+
   # A model in lib/ that extends a library's namespace is the app's; one
   # under vendor/ is a gem's.
   def test_a_model_anywhere_under_the_root_but_vendor_is_the_apps

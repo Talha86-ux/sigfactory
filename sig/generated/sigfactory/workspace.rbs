@@ -108,6 +108,9 @@ module Sigfactory
     # that one of those defines, as Signatures resolves it. The outside
     # classes and modules the facts describe are asked about again, or a
     # new read of the app would drop them.
+    # The classes of Rails that a model's signature names are asked about
+    # in the same way where no signature declares them, as in an app with
+    # no RBS collection.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
     # @rbs facts: Facts?

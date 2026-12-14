@@ -28,7 +28,14 @@ module Sigfactory
 
     DIRECTION: String
 
+    # What a method that takes a column also takes in its place: SQL, or
+    # one of Arel's nodes. The Rails signatures have an alias for the
+    # nodes. Where no signature declares it, the classes it stands for
+    # are written out: an untyped arm would let any symbol pass, a
+    # misspelled column among them.
     EXPRESSION: String
+
+    ARELS: Array[String]
 
     # A name RBS can write as a class or a module.
     CONSTANT_PATH: Regexp
@@ -61,6 +68,23 @@ module Sigfactory
     # The query methods of a model's class, as the Rails signatures declare
     # them for any model.
     CLASS_METHODS: String
+
+    # The same for a relation and for an association's proxy.
+    RELATION_METHODS: String
+
+    RELATION: String
+
+    PROXY: String
+
+    # What an enum's mapping is.
+    MAPPING: String
+
+    # The classes of Rails that a model's signature names. Where the
+    # signatures the app reads declare one, that declaration stands.
+    # Where they declare none, as in an app with no RBS collection, the
+    # booted app is asked for each as for any class outside the app, so
+    # no signature names a class that nothing declares.
+    LIBRARY_CLASSES: Array[String]
 
     # The classes of Rails a controller descends from.
     CONTROLLERS: Array[String]
@@ -241,6 +265,13 @@ module Sigfactory
 
       attr_reader declared: Declarations
 
+      # Whether the app names an RBS collection that is not there yet. The
+      # facts then hold no class outside the app, and what the collection
+      # declares is not known. The signatures are written for the
+      # collection the app names, as they were before it went missing, so
+      # an install changes none of them.
+      attr_reader awaited: bool
+
       # @rbs facts: Facts
       # @rbs declared: Declarations
       # @rbs outlines: Array[Outline::Namespace]
@@ -328,6 +359,12 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def shared_of: (String) -> String?
+
+      # Whether the class or module named is one outside the app's code
+      # that sigfactory writes a skeleton for.
+      # @rbs name: String
+      # : (String) -> bool
+      def outside?: (String) -> bool
 
       # Whether two or more models include the module named, and nothing
       # else does.
@@ -512,6 +549,34 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def library?: (String) -> bool
+
+      # Whether a signature the app reads declares the type alias in the
+      # class or module.
+      # @rbs namespace: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def type_alias?: (String, String) -> bool
+
+      # Whether the class or module is one outside the app's code that no
+      # signature declares, which sigfactory writes as the booted app
+      # described it.
+      # @rbs name: String
+      # : (String) -> bool
+      def outside?: (String) -> bool
+
+      # Whether a signature the app reads declares the class or module of
+      # Rails, or the collection the app names and has not installed will.
+      # @rbs name: String
+      # : (String) -> bool
+      def rails?: (String) -> bool
+
+      # The class as a type with the arguments given, or with none where
+      # its declaration takes none: the booted app's own class has no type
+      # parameters, and a signature may give it some.
+      # @rbs name: String
+      # @rbs arguments: Array[String]
+      # : (String, Array[String]) -> String
+      def applied: (String, Array[String]) -> String
 
       # @rbs subject: String
       # @rbs reason: String
@@ -821,6 +886,30 @@ module Sigfactory
       # The methods of the model's record interface.
       # : () -> Array[String]
       def record_methods: () -> Array[String]
+
+      # The query methods the Rails signatures declare for any model, where
+      # the signatures the app reads have them. Where they do not, the
+      # methods sigfactory writes for the model are all it types, and the
+      # rest is what the booted app's own classes answer, untyped.
+      # : () -> Array[String]
+      def class_methods: () -> Array[String]
+
+      # : () -> Array[String]
+      def relation_mixins: () -> Array[String]
+
+      # The class the model's declaration stands on. The facts name the
+      # nearest one that is the app's or that a signature declares. The
+      # class the model's own file names is nearer where no signature
+      # declares it and the booted app described it as a class outside the
+      # app, as in an app with no RBS collection. A module the model
+      # includes can be written for that class alone, so a declaration
+      # that skips it does not fit the module.
+      # : () -> String?
+      def superclass: () -> String?
+
+      # What a method takes in place of a column.
+      # : () -> String
+      def expression: () -> String
 
       # : () -> String
       def to_rbs: () -> String

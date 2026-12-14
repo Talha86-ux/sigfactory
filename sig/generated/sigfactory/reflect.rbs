@@ -279,6 +279,15 @@ module Sigfactory
     # : (untyped, Array[String]) -> bool
     def self.outside?: (untyped, Array[String]) -> bool
 
+    # The classes the types of the models' attributes name, such as
+    # ActiveSupport::TimeWithZone for a time in the app's zone. Where no
+    # signature declares one, it is read as any class outside the app that
+    # the app leans on, so the type sigfactory writes names a class that
+    # something declares.
+    # @rbs models: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.value_classes: (Array[Hash[Symbol, untyped]]) -> Array[String]
+
     # A method as the facts hold it.
     # @rbs name: Symbol | String
     # @rbs singleton: bool

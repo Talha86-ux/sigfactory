@@ -184,6 +184,9 @@ module Sigfactory
     # that one of those defines, as Signatures resolves it. The outside
     # classes and modules the facts describe are asked about again, or a
     # new read of the app would drop them.
+    # The classes of Rails that a model's signature names are asked about
+    # in the same way where no signature declares them, as in an app with
+    # no RBS collection.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
     # @rbs facts: Facts?
@@ -196,11 +199,14 @@ module Sigfactory
         defined.merge(facts.models.map(&:name))
       end
       known = ->(name) { defined.include?(name) || declared.declared?(name) } #: ^(String) -> bool
-      sources.flat_map { Outline.references(_1) }.uniq.filter_map do |reference|
+      written = sources.flat_map { Outline.references(_1) }.uniq.filter_map do |reference|
         next if known.call(Signatures.resolve(reference, known).delete_prefix("::"))
 
         Facts::Reference.new(path: reference.path, nesting: reference.nesting)
-      end.uniq.sort_by { [_1.path, _1.nesting] }
+      end
+      none = [] #: Array[String]
+      named = Signatures::LIBRARY_CLASSES.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
+      (written + named).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
     # The calls whose block Rails runs once the framework it names loads,

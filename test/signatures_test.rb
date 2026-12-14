@@ -20,6 +20,40 @@ class SignaturesTest < Minitest::Test
   # files.
   def written_from(*sources) = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, sources.flat_map { Sigfactory::Outline.of(_1) })
 
+  # What the shop's own signature files declare over the core signatures
+  # alone, as in an app with no RBS collection.
+  def bare
+    loader = RBS::EnvironmentLoader.new
+    %w[date bigdecimal].each { loader.add(library: _1, version: nil) }
+    Sigfactory::Declarations.read(Shop::DIR, [loader])
+  end
+
+  # In an app with no RBS collection, nothing declares the generic modules
+  # and the alias that the Rails signatures have. A name that nothing
+  # declares stops the checker at the signature, before it reads a line of
+  # the app, so a model's signature names none of them. The columns stay
+  # closed: where the alias stood, the classes it stands for are written.
+  def test_a_model_names_nothing_of_rails_that_no_signature_declares
+    order = Sigfactory::Signatures.of(Shop.facts, bare, Shop.outlines).fetch("order.rbs")
+    refute_match(/ClassMethods\[|Relation::Methods|Arel::Nodes::t\b|HashWithIndifferentAccess\[/, order)
+    assert_includes order, "  def self.statuses: () -> ::ActiveSupport::HashWithIndifferentAccess\n"
+    assert_includes order, "class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation\n  include ::Enumerable[::Order]\n\n"
+    assert_includes order, "  def self.sum: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark " \
+                           "| ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped\n"
+    RBS::Parser.parse_signature(order)
+  end
+
+  # An app that names a collection and has not installed it yet gets the
+  # signatures the collection fits, so the install rewrites none of them.
+  # The facts of such an app hold no class outside it.
+  def test_a_collection_that_is_named_and_not_there_is_written_for
+    order = Sigfactory::Signatures.of(Shop.facts.with(outside: nil), bare, Shop.outlines).fetch("order.rbs")
+    assert_includes order, "  extend ::ActiveRecord::Base::ClassMethods[::Order, ::Order::ActiveRecord_Relation, ::Order::Id]\n"
+    assert_includes order, "  def self.statuses: () -> ::ActiveSupport::HashWithIndifferentAccess[::String, untyped]\n"
+    assert_includes order, "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id]\n"
+    assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
+  end
+
   # The methods a library defines on its own classes that its signature
   # leaves out are written from the Rails signatures the shop reads, which
   # the stand-in does not hold.
@@ -321,6 +355,23 @@ class SignaturesTest < Minitest::Test
   def test_an_empty_reference_has_no_constant_to_look_up
     reference = Sigfactory::Outline::Reference.new(path: "", nesting: ["Store"])
     assert_equal "", Sigfactory::Signatures.resolve(reference, ->(name) { flunk "looked up #{name.inspect}" })
+  end
+
+  # The facts name a model's nearest superclass that is the app's or that
+  # a signature declares, so they skip a library's class that no signature
+  # declares. Once the booted app described that class as one outside the
+  # app, the model stands on it, as its file says: a concern the model
+  # includes may be written for that class.
+  def test_a_model_stands_on_a_library_class_the_booted_app_described
+    shelf = Shop.facts.outside.find { _1.library.nil? }.namespace.with(name: "Ledger::Record", kind: "class", superclass: "ApplicationRecord")
+    under = ->(facts) { facts.with(namespaces: facts.namespaces.map { _1.name == "Comment" ? _1.with(superclass: "Ledger::Record") : _1 }) }
+    skipped = Sigfactory::Signatures.of(under.(Shop.facts), Shop.declarations, Shop.outlines)
+    assert_includes skipped.fetch("comment.rbs"), "class ::Comment < ::ApplicationRecord\n"
+
+    described = under.(Shop.facts.with(outside: Shop.facts.outside + [Sigfactory::Facts::Outside.new(library: "ledger", namespace: shelf)]))
+    written = Sigfactory::Signatures.of(described, Shop.declarations, Shop.outlines)
+    assert_includes written.fetch("comment.rbs"), "class ::Comment < ::Ledger::Record\n"
+    assert_includes written.fetch("ledger/record.rbs"), "class ::Ledger::Record < ::ApplicationRecord\n"
   end
 
   def test_only_a_standard_library_warrants_a_steepfile_entry

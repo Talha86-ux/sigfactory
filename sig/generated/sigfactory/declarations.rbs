@@ -29,8 +29,9 @@ module Sigfactory
     PRIVATE_BY_NAME: Array[String]
 
     # How the cache spells a member's kind.
-    # A member is a method of each kind, a constant, or a module or an
-    # interface the declaration includes or extends, by the name written.
+    # A member is a method of each kind, a constant, a type alias, or a
+    # module or an interface the declaration includes or extends, by the
+    # name written.
     KINDS: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
@@ -179,8 +180,8 @@ module Sigfactory
     def self_type?: (String) -> bool
 
     # Whether the class or module declares the member: an :instance or a
-    # :singleton method (an attribute or an alias declares its methods), or
-    # a :constant.
+    # :singleton method (an attribute or an alias declares its methods), a
+    # :constant, or a :type alias.
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs member: String

@@ -198,7 +198,7 @@ module Sigfactory
         unloaded: unloaded(root, inputs),
         outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
-                                                                    views.flat_map { _1[:helpers] }),
+                                                                    views.flat_map { _1[:helpers] } + value_classes(read.map(&:last))),
         referenced: referenced,
         patches: patches,
         config_options: config_options,
@@ -570,6 +570,18 @@ module Sigfactory
       file = method.source_location&.first
       real = file && real(file)
       !real.nil? && dirs.none? { real.start_with?("#{_1}/") }
+    end
+
+    # The classes the types of the models' attributes name, such as
+    # ActiveSupport::TimeWithZone for a time in the app's zone. Where no
+    # signature declares one, it is read as any class outside the app that
+    # the app leans on, so the type sigfactory writes names a class that
+    # something declares.
+    # @rbs models: Array[Hash[Symbol, untyped]]
+    #: (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.value_classes(models)
+      types = models.flat_map { _1[:attributes] + _1[:virtual_attributes] }.flat_map { [_1[:reads], _1[:writes]] }.compact
+      types.flat_map { |type| type.scan(/::([A-Z]\w*(?:::[A-Z]\w*)*)/).flatten }.uniq.sort
     end
 
     # A method as the facts hold it.

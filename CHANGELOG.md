@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- An app with no RBS collection gets signatures that every checker can read. A model's signature named two generic modules, a type alias, and classes of Rails that only the collection declares, so the checker stopped at the signature. Where no signature the app reads declares them, sigfactory now leaves the modules out, writes the alias as the classes it stands for, and asks the booted app for the classes, as for any class outside the app. A model whose file names such a class as its superclass is declared under it. A misspelled column, a misspelled association, a value of the wrong type, and the id of another table are still refused. What the modules typed for any model, such as `all`, `limit`, and `first`, is then untyped. An app with its collection installed gets the same signatures as before.
+
 - `sigfactory init`, `facts`, and `rbs` no longer stop on an app whose libraries keep an object in a constant that answers neither `is_a?` nor `name`, such as one that descends from `BasicObject`. sigfactory reads the classes of more libraries where the signatures the app reads declare few of them, as with no RBS collection, and it stopped there.
 
 - `sigfactory init`, `facts`, and `rbs` no longer stop on an app that loads a module with a `name` method of its own that raises, such as `REXML::Functions`. sigfactory asked such a module for its name through that method.

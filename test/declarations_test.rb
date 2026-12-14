@@ -87,6 +87,25 @@ class DeclarationsTest < Minitest::Test
     end
   end
 
+  # A type alias is a member of the class or module it is written in, so
+  # sigfactory names it only where a signature has it. The cache keeps it
+  # as it keeps a method. An alias at the top level belongs to none.
+  def test_a_type_alias_is_a_member_of_where_it_is_written
+    Dir.mktmpdir do |dir|
+      collection(dir, "1.0")
+      Probe.write(dir, ".gem_rbs_collection/lantern_ledger/1.0/entries.rbs",
+                  "class LanternLedger\n  type entry = Integer\n  module Pages\n    type t = String\n  end\nend\ntype loose = Symbol\n")
+      2.times do
+        declared = read(dir)
+        assert declared.member?("LanternLedger", :type, "entry")
+        assert declared.member?("LanternLedger::Pages", :type, "t")
+        refute declared.member?("LanternLedger", :type, "t")
+        refute declared.member?("LanternLedger", :instance, "entry")
+        refute declared.declared?("loose")
+      end
+    end
+  end
+
   def test_a_changed_lock_reads_the_libraries_again
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")

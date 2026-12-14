@@ -64,6 +64,17 @@ class ContractsTest < Minitest::Test
     assert_match(/defines no Contracts::PlainTotal/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(other)) }.message)
   end
 
+  # A contract named as a constant of Ruby would hide it inside module
+  # Contracts, so it is refused before its file loads.
+  def test_a_contract_named_as_a_constant_of_ruby_is_refused
+    %w[string time numeric set].each do |name|
+      dir = root("shapes/#{name}" => WRITE % "Stamp")
+      message = assert_raises(Contracts::Refused) { Contracts.all(dir).each(&:implementation) }.message
+      assert_match(/would hide Ruby's ::#{name.capitalize} inside module Contracts: name the contract #{name} by what it types/, message)
+      refute Contracts.const_defined?(name.capitalize, false)
+    end
+  end
+
   # What a contract class must have is asked when it loads.
   def test_a_class_that_is_no_whole_contract_is_refused
     refusal = ->(dir) { assert_raises(Contracts::Refused) { Contracts.all(dir).each(&:implementation) }.message }

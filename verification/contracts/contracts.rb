@@ -82,7 +82,20 @@ module Contracts
       path if File.file?(path)
     end
 
+    # Whether the constant of the contract is one of Ruby's own at the top
+    # level, of the core or the standard library. Inside `module Contracts`
+    # the contract would hide it from every file loaded after it. A gem's
+    # constant is not asked about: a process that runs a conformance on
+    # the target's bundle loads the gem first, and its contract is named
+    # after it (`Capybara`, `Devise`).
+    def ruby_constant?
+      return false unless Object.const_defined?(constant, false)
+      file, = Object.const_source_location(constant)
+      file.nil? || file.start_with?("<internal:", RbConfig::CONFIG.fetch("rubylibdir"))
+    end
+
     def implementation
+      raise Refused, "Contracts::#{constant} would hide Ruby's ::#{constant} inside module Contracts: name the contract #{name} by what it types" if ruby_constant?
       require source
       raise Refused, "#{source} defines no Contracts::#{constant}" unless Contracts.const_defined?(constant, false)
       written = Contracts.const_get(constant, false)

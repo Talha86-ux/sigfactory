@@ -22,6 +22,7 @@ contracts/
 - A contract that reads several gems goes under the gem that defines the method it types.
 - `shapes/` holds rules that are true of Ruby code of a given shape, whoever wrote it. Nothing about one application goes here or anywhere in this repository.
 - A contract has one name, in lower case with underscores, and no other contract has it: the name is a file name, a Ruby constant, a Lean module, the name of the conformance in the run evidence, and a folder of the output.
+  A name whose constant is one of Ruby's own, such as `numeric` or `time`, is refused when the folder loads: inside `module Contracts` it would hide Ruby's class. Name the contract by what it types.
 
 ## What a folder holds
 

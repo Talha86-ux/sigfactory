@@ -50,7 +50,7 @@ module Metrics
       (path.end_with?(".rb") && text.match?(/\b#{name}\.o?lean\b/)) ||
         text.match?(%r{lean --run (?:lean/)?#{name}\.lean\s*\|})
     end
-    checked ? "conformed" : "modeled"
+    conformed ? "conformed" : "modeled"
   end
 
   def self.features(target_name, target_dir, lean_stages)

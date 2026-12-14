@@ -512,35 +512,78 @@ module Portable
     RBS::Parser.parse_signature(formatted)
     File.write("#{output}/formatted.rbs", formatted)
     report[:formatted] = formatted == numeric ? report[:aggregated] : measure(summarized, formatted)
-    parameters, report[:parameterized] = contracts.stage("formatted", formatted, report[:formatted]) { measure(summarized, _1) }
-    routed, report[:routes] = PortableRoutes.render(root, files, report, output, parameters, cache)
-    RBS::Parser.parse_signature(routed)
-    File.write("#{output}/routed.rbs", routed)
-    report[:routed] = routed == parameters ? report[:parameterized] : measure(summarized, routed)
-    integrated, report[:integration] = PortableIntegration.render(File.binread("#{root}/Gemfile.lock"), cache, routed, output,
+    # From here to the application's surface, each stage reads the
+    # signatures and the measure of whatever ran before it under one name
+    # (`web`, `measured`), and each stage that is a contract has a place
+    # after it. So a stage leaves the chain for a folder with its own lines
+    # alone, and two neighbours can leave in either order. `stood` keeps
+    # the signatures as they stood after each stage, for its probe at the
+    # end.
+    stood = {}
+    web, measured = contracts.stage("formatted", formatted, report[:formatted]) { measure(summarized, _1) }
+    report[:parameterized] = measured
+
+    was = web
+    web, report[:routes] = PortableRoutes.render(root, files, report, output, web, cache)
+    RBS::Parser.parse_signature(web)
+    File.write("#{output}/routed.rbs", web)
+    stood[:routes] = web
+    measured = measure(summarized, web) unless web == was
+    web, measured = contracts.stage("routes", web, measured) { measure(summarized, _1) }
+    report[:routed] = measured
+
+    was = web
+    web, report[:integration] = PortableIntegration.render(File.binread("#{root}/Gemfile.lock"), cache, web, output,
       report.fetch(:assertions), report.fetch(:routes))
-    integrated, report[:controller_tests] = PortableControllerTests.render(File.binread("#{root}/Gemfile.lock"), cache, integrated,
+    stood[:integration] = web
+    measured = measure(summarized, web) unless web == was
+    web, measured = contracts.stage("integration", web, measured) { measure(summarized, _1) }
+
+    was = web
+    web, report[:controller_tests] = PortableControllerTests.render(File.binread("#{root}/Gemfile.lock"), cache, web,
       report.fetch(:assertions))
-    RBS::Parser.parse_signature(integrated)
-    File.write("#{output}/integrated.rbs", integrated)
-    report[:integrated] = integrated == routed ? report[:routed] : measure(summarized, integrated)
-    cookies, report[:cookies] = PortableCookies.render(File.binread("#{root}/Gemfile.lock"), cache, integrated, output, report)
-    RBS::Parser.parse_signature(cookies)
-    File.write("#{output}/cookies.rbs", cookies)
-    report[:with_cookies] = cookies == integrated ? report[:integrated] : measure(summarized, cookies)
-    formatter, report[:cookie_writers] = PortableCookieWriters.render(root, cache, files, report, output, cookies)
-    RBS::Parser.parse_signature(formatter)
-    File.write("#{output}/formatter.rbs", formatter)
-    report[:with_formatter] = formatter == cookies ? report[:with_cookies] : measure(summarized, formatter)
-    redirects, report[:redirects] = PortableRedirects.render(File.binread("#{root}/Gemfile.lock"), cache, formatter, output, report, files)
-    RBS::Parser.parse_signature(redirects)
-    File.write("#{output}/redirects.rbs", redirects)
-    report[:with_redirects] = redirects == formatter ? report[:with_formatter] : measure(summarized, redirects)
+    RBS::Parser.parse_signature(web)
+    File.write("#{output}/integrated.rbs", web)
+    stood[:controller_tests] = web
+    measured = measure(summarized, web) unless web == was
+    web, measured = contracts.stage("controller_tests", web, measured) { measure(summarized, _1) }
+    report[:integrated] = measured
+
+    was = web
+    web, report[:cookies] = PortableCookies.render(File.binread("#{root}/Gemfile.lock"), cache, web, output, report)
+    RBS::Parser.parse_signature(web)
+    File.write("#{output}/cookies.rbs", web)
+    stood[:cookies] = web
+    measured = measure(summarized, web) unless web == was
+    web, measured = contracts.stage("cookies", web, measured) { measure(summarized, _1) }
+    report[:with_cookies] = measured
+
+    was = web
+    web, report[:cookie_writers] = PortableCookieWriters.render(root, cache, files, report, output, web)
+    RBS::Parser.parse_signature(web)
+    File.write("#{output}/formatter.rbs", web)
+    stood[:cookie_writers] = web
+    measured = measure(summarized, web) unless web == was
+    web, measured = contracts.stage("cookie_writers", web, measured) { measure(summarized, _1) }
+    report[:with_formatter] = measured
+
+    was = web
+    web, report[:redirects] = PortableRedirects.render(File.binread("#{root}/Gemfile.lock"), cache, web, output, report, files)
+    RBS::Parser.parse_signature(web)
+    File.write("#{output}/redirects.rbs", web)
+    stood[:redirects] = web
+    measured = measure(summarized, web) unless web == was
+    web, measured = contracts.stage("redirects", web, measured) { measure(summarized, _1) }
+    report[:with_redirects] = measured
+
+    # The stages from here on check copies of the files that they
+    # annotated, which no folder contract can hand on yet, so they have
+    # no place.
     responses, response_files, report[:controller_responses] = PortableControllerResponses.render(
-      files, summarized, redirects, report, output, File.binread("#{root}/Gemfile.lock"), cache)
+      files, summarized, web, report, output, File.binread("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(responses)
     File.write("#{output}/controller_responses.rbs", responses)
-    report[:with_controller_responses] = responses == redirects ? report[:with_redirects] : measure(response_files, responses)
+    report[:with_controller_responses] = responses == web ? measured : measure(response_files, responses)
     queries, report[:model_queries] = PortableModelQueries.render(responses, files, report,
       "#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     queries = PortableAssociationExtensions.specialize(queries, extensions, report[:model_queries].fetch(:models, []))
@@ -615,14 +658,14 @@ module Portable
     end
     report[:probes] = {
       contracts: contracts.probes,
-      routes: PortableRoutes.probe(routed, report[:routes]),
-      integration: PortableIntegration.probe(integrated, report[:integration]),
+      routes: PortableRoutes.probe(stood.fetch(:routes), report[:routes]),
+      integration: PortableIntegration.probe(stood.fetch(:integration), report[:integration]),
       capybara: PortableCapybara.probe(application, report[:capybara]),
       devise: PortableDevise.probe(application, report[:devise]),
-      controller_tests: PortableControllerTests.probe(integrated, report[:controller_tests]),
-      cookies: PortableCookies.probe(cookies, report[:cookies]),
-      formatter: PortableCookieWriters.probe(formatter, report[:cookie_writers]),
-      redirects: PortableRedirects.probe(redirects, report[:redirects]),
+      controller_tests: PortableControllerTests.probe(stood.fetch(:controller_tests), report[:controller_tests]),
+      cookies: PortableCookies.probe(stood.fetch(:cookies), report[:cookies]),
+      formatter: PortableCookieWriters.probe(stood.fetch(:cookie_writers), report[:cookie_writers]),
+      redirects: PortableRedirects.probe(stood.fetch(:redirects), report[:redirects]),
       controller_responses: PortableControllerResponses.probe(responses, report[:controller_responses]),
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),
@@ -660,7 +703,7 @@ module Portable
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
     keep_checked(response_files, hinted, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
-    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" }
+    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
     puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle
   end

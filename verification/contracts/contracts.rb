@@ -32,6 +32,12 @@ module Contracts
     assertions
     assertion_calls
     formatted
+    routes
+    integration
+    controller_tests
+    cookies
+    cookie_writers
+    redirects
     application_surface
     global_id
     model_surface

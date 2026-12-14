@@ -167,7 +167,9 @@ A contract reads the signatures of the stages before it. `after` names the stage
 Two contracts at the same place run by name.
 An `after` that names neither a place nor a contract stops the run before any conformance.
 
-`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`transaction`, `global_id`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
+`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`routes`, `cookies`, `transaction`, `global_id`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
+
+Between `formatted` and `application_surface` the pipeline measures the application after each stage that wrote, and after each contract that wrote at a place there. A contract at such a place needs no word for it.
 
 ## Moving a contract here
 
@@ -175,7 +177,7 @@ A contract that moves from an area directory writes the same signatures after th
 
 1. Name the contract as its stage is named in the chain of `application/portable.rb` (the key of its report, such as `core_ext`).
 2. Say `after` the element that runs just before the stage in the chain: a place, or a contract that has moved. For a stage that is still a module, that is the place named as the stage.
-3. Take the stage's lines out of `application/portable.rb`, `application/portable_check.sh`, and `check.sh`. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before.
+3. Take the stage's lines out of `application/portable.rb`, `application/portable_check.sh`, and `check.sh`. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `formatted` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
 4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
 
@@ -191,5 +193,5 @@ Ask on the ticket before you work around one of these. Each is a change to the s
 - A conformance that runs a child Ruby on gems installed from the locked archives.
 - A plan that holds more than the files the contract stands on, such as what the conformance must ask about one application.
 - A Lean model that imports another model.
-- A place in the order that `PLACES` does not name, and a place where a stage reads a measure. One session adds the place to `PLACES` and to `application/portable.rb`.
+- A place in the order that `PLACES` does not name. One session adds the place to `PLACES` and to `application/portable.rb`.
 - Annotated copies of the checked files (a contract that changes what the checker reads, not the signatures).

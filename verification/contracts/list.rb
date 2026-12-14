@@ -13,14 +13,24 @@
 #     with no conformance or one that needs none of them. With a lock, a contract
 #     of a gem the lock does not hold is left out, and an order that
 #     cannot be kept stops the run here, before any conformance.
+#
+#   ruby list.rb --index
+#     the page that lists every contract for a reader (index.rb), which
+#     INDEX.md holds.
 
 require_relative "contracts"
+
+if ARGV == ["--index"]
+  require_relative "index"
+  print Contracts::Index.text
+  exit
+end
 
 contracts =
   case ARGV
   in [] then Contracts.all
   in [lock] then Contracts.for(File.read(lock)).tap { Contracts.ordered(_1) }
-  else abort "usage: list.rb [Gemfile.lock]"
+  else abort "usage: list.rb [Gemfile.lock] | list.rb --index"
   end
 contracts.each do |contract|
   reads = []

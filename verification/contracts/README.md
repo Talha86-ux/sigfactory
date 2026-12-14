@@ -6,6 +6,9 @@ Two sessions that add two contracts change no file in common, but for one sorted
 Most contracts still sit in the area directories beside this one ([the index](../README.md#layout)), each with lines of its own in `application/portable.rb`, `application/portable_check.sh`, and `check.sh`.
 They move here one at a time. A new contract starts here.
 
+[INDEX.md](INDEX.md) lists the contracts that are here, in the order the pipeline runs them, each with what its head says: what it is about, the lines it stands on, where its conformance runs, and what it takes for true.
+Nobody writes that page by hand. `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes it from the heads, and a test in `contracts_test.rb` fails when the page says another thing than the heads do.
+
 ## Where a contract goes
 
 ```
@@ -183,6 +186,7 @@ A contract that moves from an area directory writes the same signatures after th
 3. Take the stage's lines out of `application/portable.rb`, `application/portable_check.sh`, and `check.sh`. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `formatted` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
 4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
+6. Write the index again: `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. When a rebase stops on that file, write it again, do not merge it by hand.
 
 ## A certificate
 

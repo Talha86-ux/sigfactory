@@ -45,7 +45,7 @@ module Contracts
         contract.instance_variable_set(:@questions, {})
       end
 
-      attr_reader :premises, :run_time_values, :observers, :assumptions, :derived
+      attr_reader :premises, :run_time_values, :observers, :assumptions, :derived, :questions
 
       # Whose gems the contract's own conformance runs on: nil for the gems
       # the pipeline's conformances share, :target for the target's own,

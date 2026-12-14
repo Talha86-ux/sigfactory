@@ -1,0 +1,205 @@
+# The contracts
+
+Every contract of this folder, in the order the pipeline runs them, from the head words of each class.
+`ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes this page, and a test holds the page to the heads: do not edit it.
+[README.md](README.md) says how a contract is written.
+
+## After the stage `assertions`
+
+### assertion_calls
+
+The match and collection assertions of a test: assert_match, assert_empty, assert_includes, and assert_no_match.
+
+- Folder: [gems/minitest/assertion_calls](gems/minitest/assertion_calls/)
+- Reads the signatures after: `assertions`
+- Stands on minitest: 7 lines of 1 file
+- Stands on activesupport: 1 line of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Lean model: [AssertionCalls.lean](gems/minitest/assertion_calls/AssertionCalls.lean)
+
+## After the stage `formatted`
+
+### strong_parameters
+
+What a controller reads from a request: params, a raw read with [], and expect with one symbol.
+
+- Folder: [gems/actionpack/strong_parameters](gems/actionpack/strong_parameters/)
+- Reads the signatures after: `formatted`
+- Stands on actionpack: 14 lines of 3 files
+- Stands on activesupport: 2 lines of 1 file
+- Stands on rack-test: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: request values are standard parsed HTTP parameters or permitted scalar objects
+- Takes for true: no custom parameter parser, forced parameter replacement, or overriding dispatch
+- Lean model: [StrongParameters.lean](gems/actionpack/strong_parameters/StrongParameters.lean)
+
+## After the stage `routes`
+
+### integration
+
+An integration test's get, post, assert_response, and assert_select, and the path helpers of the application's routes.
+
+- Folder: [gems/actionpack/integration](gems/actionpack/integration/)
+- Reads the signatures after: `routes`
+- Stands on actionpack: 20 lines of 3 files
+- Stands on rails-dom-testing: 20 lines of 3 files
+- Stands on rack-test: 2 lines of 1 file
+- Stands on rack: 3 lines of 2 files
+- Reads from the locked code on each run: the keywords of ActionDispatch::Integration::Session#process, read from the locked method
+- Conformance: runs on the target's own bundle
+- Takes for true: standard Rails integration session and response assertions
+- Takes for true: the Rack application exposes the app's RouteSet
+- Takes for true: normal returns for standard request values and ordinary CSS selectors
+- Lean model: [Integration.lean](gems/actionpack/integration/Integration.lean)
+
+### controller_tests
+
+The request helpers of ActionController::TestCase: get, post, patch, put, delete, and head take the keywords of process but method.
+
+- Folder: [gems/actionpack/controller_tests](gems/actionpack/controller_tests/)
+- Reads the signatures after: `integration`
+- Stands on actionpack: 16 lines of 1 file
+- Conformance: none
+- Takes for true: standard Rails controller test case
+- Takes for true: normal returns for standard request values
+- Lean model: [ControllerTests.lean](gems/actionpack/controller_tests/ControllerTests.lean)
+
+### cookies
+
+Request cookies and cookie jars: the parsed header gives a String or nil, a controller's cookies are the request's jar, and permanent, signed, and encrypted give their jars.
+
+- Folder: [gems/actionpack/cookies](gems/actionpack/cookies/)
+- Reads the signatures after: `controller_tests`
+- Stands on actionpack: 15 lines of 5 files
+- Stands on rack: 5 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: standard Rails request and cookie dispatch
+- Takes for true: Rack cookie cache derives from an HTTP header
+- Takes for true: no middleware or application replacement of Rack's parsed cookie cache
+- Lean model: [Cookies.lean](gems/actionpack/cookies/Cookies.lean)
+
+### cookie_writers
+
+SecureRandom.hex gives a String, and the signed cookies a controller fills with it.
+
+- Folder: [gems/securerandom/cookie_writers](gems/securerandom/cookie_writers/)
+- Reads the signatures after: `cookies`
+- Stands on securerandom: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Lean model: [CookieWriters.lean](gems/securerandom/cookie_writers/CookieWriters.lean)
+
+### redirects
+
+redirect_to in a controller: a string or a named route, a status, and the flash keys Rails adds, returning the status.
+
+- Folder: [gems/actionpack/redirects](gems/actionpack/redirects/)
+- Reads the signatures after: `cookie_writers`
+- Stands on actionpack: 30 lines of 8 files
+- Stands on activesupport: 3 lines of 2 files
+- Stands on rack: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary controller response state and Rails redirect dispatch
+- Takes for true: only the flash types Rails adds
+- Lean model: [Redirects.lean](gems/actionpack/redirects/Redirects.lean)
+
+### redirect_assertions
+
+assert_redirected_to in an integration test: a string or a pattern and a status, returning true.
+
+- Folder: [gems/actionpack/redirect_assertions](gems/actionpack/redirect_assertions/)
+- Reads the signatures after: `redirects`
+- Stands on actionpack: 4 lines of 1 file
+- Stands on rack: 1 line of 1 file
+- Stands on minitest: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: standard response assertions after a request
+- Lean model: [RedirectAssertions.lean](gems/actionpack/redirect_assertions/RedirectAssertions.lean)
+
+## After the stage `application_surface`
+
+### duration
+
+Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_now give a Time or a TimeWithZone.
+
+- Folder: [gems/activesupport/duration](gems/activesupport/duration/)
+- Reads the signatures after: `application_surface`
+- Stands on activesupport: 20 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Lean model: [Duration.lean](gems/activesupport/duration/Duration.lean)
+
+### core_ext
+
+Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes.
+
+- Folder: [gems/activesupport/core_ext](gems/activesupport/core_ext/)
+- Reads the signatures after: `duration`
+- Stands on activesupport: 27 lines of 10 files
+- Conformance: runs on the gems that the conformances share
+- Lean model: [CoreExt.lean](gems/activesupport/core_ext/CoreExt.lean)
+
+### transaction
+
+Active Record transactions: transaction gives the block's value or nil, and the handle's closed? gives nil, true, or a state.
+
+- Folder: [gems/activerecord/transaction](gems/activerecord/transaction/)
+- Reads the signatures after: `core_ext`
+- Stands on activerecord: 15 lines of 4 files
+- Reads from the locked code on each run: the values ActiveRecord::Transaction#closed? returns, read from the locked TransactionState
+- Conformance: runs on the gems that the conformances share
+- Lean model: [Transaction.lean](gems/activerecord/transaction/Transaction.lean)
+
+### global_id
+
+GlobalID for records: GlobalID.parse, the readers of a global id, and to_global_id, to_gid, and to_gid_param on a model.
+
+- Folder: [gems/globalid/global_id](gems/globalid/global_id/)
+- Reads the signatures after: `transaction`
+- Stands on globalid: 12 lines of 4 files
+- Stands on base64: 2 lines of 1 file
+- Stands on uri: 1 line of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the application loads GlobalID's railtie, as Rails does
+- Takes for true: no file of the application defines these methods again
+- Lean model: [GlobalId.lean](gems/globalid/global_id/GlobalId.lean)
+
+### reader_expressions
+
+A model method that is one expression over typed readers: present?, split with a literal separator, or a difference with a floor behind a nil guard.
+
+- Folder: [gems/activesupport/reader_expressions](gems/activesupport/reader_expressions/)
+- Reads the signatures after: `global_id`
+- Stands on activesupport: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the application redefines present?, blank?, or empty? on the classes a reader returns
+- Lean model: [ReaderExpressions.lean](gems/activesupport/reader_expressions/ReaderExpressions.lean)
+
+## After the stage `model_surface`
+
+### capybara
+
+Capybara's DSL on integration tests: page, the clicks, fill_in, select, check, the matchers, all, and text, where the test helper includes Capybara::DSL.
+
+- Folder: [gems/capybara/capybara](gems/capybara/capybara/)
+- Reads the signatures after: `model_surface`
+- Stands on capybara: 51 lines of 8 files
+- Conformance: runs on the target's own bundle
+- Takes for true: the test helper includes Capybara::DSL in ActionDispatch::IntegrationTest
+- Takes for true: rack_test returns for the pinned Capybara
+- Takes for true: visit returns the driver's result and stays untyped
+- Takes for true: within returns its block and stays untyped
+- Lean model: [Capybara.lean](gems/capybara/capybara/Capybara.lean)
+
+### devise
+
+Devise's helpers for each literal devise_for in the routes, and the test helpers sign_in and login_as where a test class includes their module.
+
+- Folder: [gems/devise/devise](gems/devise/devise/)
+- Reads the signatures after: `capybara`
+- Stands on devise: 16 lines of 4 files
+- Stands on warden: 6 lines of 2 files
+- Conformance: runs on the target's own bundle
+- Asks the application: `config/routes.rb`
+- Takes for true: devise_for is a literal symbol at the top of the draw block
+- Takes for true: current_<scope> returns the mapping class or nil
+- Takes for true: a test helper include is written in the class body
+- Lean model: [Devise.lean](gems/devise/devise/Devise.lean)

@@ -268,6 +268,46 @@ class ContractsTest < Minitest::Test
   end
 
   # The folders of this repository: every one loads, and the order holds.
+  def test_the_index_is_what_the_heads_say
+    require_relative "index"
+    held = File.read(File.join(Contracts::ROOT, "INDEX.md"))
+    assert_equal Contracts::Index.text, held,
+      "INDEX.md is behind the contracts: run `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`"
+  end
+
+  def test_the_index_lists_a_contract_from_its_head
+    require_relative "index"
+    body = <<~'RUBY'
+          after "formatted"
+          stands_on "parcel_post", { "lib/parcel_post.rb" => ["def stamp", "ink"], "lib/parcel_post/ink.rb" => ["def dry"] }
+          observed_by "stamp_index_conformance", on: :archives
+          asks("config/parcels.rb") { |text| text }
+          assumes "ink dries before the next stamp"
+          def self.write(page) = nil
+    RUBY
+    dir = root("gems/parcel_post/stamp_index" => body, "shapes/plain_index" => idle)
+    File.write(File.join(dir, "gems/parcel_post/stamp_index/stamp_index_conformance.rb"), "")
+    File.write(File.join(dir, "gems/parcel_post/stamp_index/StampIndex.lean"), "")
+    page = Contracts::Index.text(Contracts.all(dir))
+    assert_includes page, <<~MARKDOWN
+      ## After the stage `formatted`
+
+      ### stamp_index
+
+      A made-up contract.
+
+      - Folder: [gems/parcel_post/stamp_index](gems/parcel_post/stamp_index/)
+      - Reads the signatures after: `formatted`
+      - Stands on parcel_post: 3 lines of 2 files
+      - Conformance: runs on gems installed from the locked archives
+      - Asks the application: `config/parcels.rb`
+      - Takes for true: ink dries before the next stamp
+      - Lean model: [StampIndex.lean](gems/parcel_post/stamp_index/StampIndex.lean)
+    MARKDOWN
+    assert_includes page, "- Folder: [shapes/plain_index](shapes/plain_index/), a rule about the shape of any application's code\n"
+    assert_includes page, "- Conformance: none\n- Lean model: none\n"
+  end
+
   def test_the_contracts_here_can_be_ordered
     contracts = Contracts.all
     refute_empty contracts

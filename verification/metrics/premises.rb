@@ -10,7 +10,8 @@
 # - digest: the SHA-256 of a locked file on a reviewed list. Several digests
 #   under one key are the versions reviewed for one premise.
 # - derived: a premise the contract reads from the locked code itself, named
-#   in the contract's DERIVED_PREMISES constant.
+#   in the contract's DERIVED_PREMISES constant, or after `derives` in a
+#   contract class.
 #
 # A marker can stay while another line of its method changes. So a marker
 # that sits in a def is held to that def's body: premises.lock.json lists
@@ -118,6 +119,10 @@ module Premises
     end
     tree = Prism.parse(source).value
     visit.(tree, false)
+    # A contract class names a derived premise with `derives`.
+    words(tree, :derives).flat_map { _1.arguments.arguments }.grep(Prism::StringNode).each do |sentence|
+      found << Premise.new(file:, line: sentence.location.start_line, kind: "derived", key: nil, values: [sentence.unescaped])
+    end
     observers = observed_by(tree)
     found.each { _1.observers = observers }
   end

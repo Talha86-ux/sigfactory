@@ -75,6 +75,7 @@ The head says what the contract stands on, in words that every tool reads from t
 | `about` | In one sentence, what the contract types |
 | `after` | The stage of the pipeline, or the contract, whose signatures it reads |
 | `stands_on` | The gem, its files, and the marker lines the contract reads, each named by its method. A block gives more evidence of one file, or nil when the file does not say what the contract needs |
+| `derives` | A premise that the contract reads from the locked code itself on each run, in place of a marker line. The block of `stands_on` does the reading |
 | `at_run_time` | A value that the reviewed methods read while they run, and how the contract holds it: `:argument`, or `guarded:`, `assumed:`, `free:` with the reason |
 | `observed_by` | The conformances that run the methods the contract reads |
 | `assumes` | What the contract takes for true of an application without a check |
@@ -87,7 +88,7 @@ The three methods:
   A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
 - `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
   `probe.inherits "::Some::TestCase"` puts the uses in a class that inherits, for calls of its own methods, and `probe.with(ruby:, rbs:)` adds declarations that the uses need.
-- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.word`, `lean.words`, `lean.tag`, `lean.tags`, `lean.list`, `lean.tuple`, and `lean.record` write Ruby values as Lean terms: a word is a string, and a tag a constructor of the model, such as `.minute`. `signatures` is the written RBS, so the two sides of a check come from two places.
+- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.word`, `lean.words`, `lean.tag`, `lean.tags`, `lean.list`, `lean.tuple`, and `lean.record` write Ruby values as Lean terms: a word is a string, and a tag a constructor of the model, such as `.minute`. `lean.state "statement", by: "proof term"` writes a theorem that a theorem of the model proves for values of this run, where `decide` cannot. `signatures` is the written RBS, so the two sides of a check come from two places.
 
 `examples` and `certify` are asked only for a run where the contract added signatures, so neither asks that itself. Both get the contract's report of the run as `report.json` holds it, with strings for keys: `report.fetch("kinds")`.
 

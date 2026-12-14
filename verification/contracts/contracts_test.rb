@@ -161,6 +161,20 @@ class ContractsTest < Minitest::Test
     end
   end
 
+  def test_the_head_and_the_lean_file_hold_what_a_contract_says
+    dir = root("shapes/plain_head" => idle("    derives \"the kinds of a stamp\"\n    assumes \"no file opens Stamp again\""))
+    head = Contracts.all(dir).first.implementation
+    assert_equal [["the kinds of a stamp"], ["no file opens Stamp again"]], [head.derived, head.assumptions]
+    lean = Contracts::Lean.new("PlainHead")
+    lean.decide "accepts", lean.words(%w[ink wax]), lean.tuple(lean.tag("minute"), 60), about: "kinds"
+    lean.state "(3 : Int) ≤ floorOf 3", by: "floor_holds _", about: "the floor"
+    assert_equal "import PlainHead\nopen Sigfactory.PlainHead\n/-- kinds -/\n" \
+      "theorem emitted_0 : accepts [\"ink\", \"wax\"] (.minute, 60) = true := by decide\n" \
+      "/-- the floor -/\ntheorem emitted_1 : (3 : Int) ≤ floorOf 3 := floor_holds _\n", lean.text
+    assert_raises(RuntimeError) { lean.word("a \"quote\"") }
+    assert_raises(RuntimeError) { lean.tag("Minute now") }
+  end
+
   # A place that the chain does not reach would leave its contracts out.
   def test_a_place_that_never_ran_stops_the_run
     dir = root("shapes/left_out" => idle("    after \"formatted\""))

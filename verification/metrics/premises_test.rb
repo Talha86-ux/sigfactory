@@ -113,6 +113,20 @@ class PremisesTest < Minitest::Test
     end
   end
 
+  # A contract class says a derived premise in its head.
+  def test_a_contract_class_names_a_derived_premise_with_a_word
+    source = <<~RUBY
+      module Contracts
+        class StampKinds < Contract
+          stands_on "parcel_post", "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#kind: KINDS.fetch(code)"]
+          derives "the kinds of a stamp, read from the locked ParcelPost::Stamp", "the default kind"
+        end
+      end
+    RUBY
+    assert_equal [["marker", ["ParcelPost::Stamp#kind: KINDS.fetch(code)"]], ["derived", ["the kinds of a stamp, read from the locked ParcelPost::Stamp"]],
+      ["derived", ["the default kind"]]], Premises.of("contracts/stamp_kinds.rb", source).map { [_1.kind, _1.values] }
+  end
+
   def test_a_contract_names_what_its_methods_read_at_run_time
     contract = <<~RUBY
       module Contract

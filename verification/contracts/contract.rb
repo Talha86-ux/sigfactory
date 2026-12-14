@@ -9,6 +9,7 @@
 #     after "formatted"
 #     stands_on "parcel_post", "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#code: @code"]
 #     at_run_time "ParcelPost.codes", guarded: "the contract stops when ..."
+#     derives "the kinds of a stamp, read from the locked ParcelPost::Stamp"
 #     observed_by "stamp_reader_conformance"
 #     assumes "no application file opens ParcelPost::Stamp again"
 #
@@ -38,10 +39,11 @@ module Contracts
         contract.instance_variable_set(:@run_time_values, {})
         contract.instance_variable_set(:@observers, [])
         contract.instance_variable_set(:@conformance_gems, nil)
+        contract.instance_variable_set(:@derived, [])
         contract.instance_variable_set(:@assumptions, [])
       end
 
-      attr_reader :premises, :run_time_values, :observers, :assumptions
+      attr_reader :premises, :run_time_values, :observers, :assumptions, :derived
 
       # Whose gems the contract's own conformance runs on: nil for the gems
       # the pipeline's conformances share, :target for the target's own.
@@ -60,6 +62,11 @@ module Contracts
         (@premises[gem] ||= {}).merge!(files)
         files.each_key { @evidence[_1] = evidence } if evidence
       end
+
+      # What the contract reads from the locked code itself on each run,
+      # in place of a marker line: one sentence a premise. The block of
+      # `stands_on` does the reading.
+      def derives(*sentences) = @derived.concat(sentences)
 
       # A value that the reviewed methods read while they run, and how the
       # contract holds it: `guarded:`, `assumed:`, or `free:` with the
@@ -289,6 +296,15 @@ module Contracts
     def decide(checker, *arguments, about: nil)
       @lines << "/-- #{about} -/" if about
       @lines << "theorem emitted_#{@count} : #{checker} #{arguments.join(' ')} = true := by decide"
+      @count += 1
+    end
+
+    # A statement that a theorem of the model proves for values of this
+    # run, where `decide` cannot: `by` is the proof term, such as the
+    # theorem's name with its arguments.
+    def state(statement, by:, about: nil)
+      @lines << "/-- #{about} -/" if about
+      @lines << "theorem emitted_#{@count} : #{statement} := #{by}"
       @count += 1
     end
 

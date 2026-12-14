@@ -16,6 +16,7 @@ module Contracts
     RUNS_ON = {
       nil => "the gems that the conformances share",
       target: "the target's own bundle",
+      application: "the application of the run, booted in its test environment",
       archives: "gems installed from the locked archives"
     }.freeze
 

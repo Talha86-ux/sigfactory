@@ -8,7 +8,8 @@
 #     "-", and what its conformance needs, with a tab between two. The
 #     needs are words with a comma between two: "cases" (the cases its
 #     model prints), "plan" (the files the contract stands on), "target"
-#     (the target's own bundle), and "archives" (the lock and the folder
+#     (the target's own bundle), "application" (the application of the
+#     run, booted), and "archives" (the lock and the folder
 #     of locked archives, to install gems from), or "-" for a contract
 #     with no conformance or one that needs none of them. With a lock, a contract
 #     of a gem the lock does not hold is left out, and an order that
@@ -38,6 +39,7 @@ contracts.each do |contract|
     reads << "cases" if contract.cases?
     reads << "plan" unless contract.implementation.premises.empty?
     reads << "target" if contract.implementation.conformance_gems == :target
+    reads << "application" if contract.implementation.conformance_gems == :application
     reads << "archives" if contract.implementation.conformance_gems == :archives
   end
   # Bash's read folds an empty field between two tabs, so none is empty.

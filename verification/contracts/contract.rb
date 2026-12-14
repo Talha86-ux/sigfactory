@@ -87,9 +87,13 @@ module Contracts
       # hold or one that the shop cannot boot with; such a conformance
       # boots no application. `on: :archives` says it runs in a child Ruby
       # on gems that the form installs from the locked archives
-      # (conformance.rb).
+      # (conformance.rb). `on: :application` says it needs the application
+      # of the run itself, booted in its test environment, for what only
+      # that application's own code can answer, such as the routes that
+      # its draw block gives. Such a conformance reads and writes no
+      # database, and it runs on every run: nothing keys its result.
       def observed_by(*names, on: nil)
-        raise ArgumentError, "a conformance runs on: :target, on: :archives, or on the shared gems with no `on`" unless [nil, :target, :archives].include?(on)
+        raise ArgumentError, "a conformance runs on: :target, on: :archives, on: :application, or on the shared gems with no `on`" unless [nil, :target, :archives, :application].include?(on)
         @conformance_gems = on if on
         @observers.concat(names)
       end
@@ -97,19 +101,33 @@ module Contracts
       # What the contract's conformance must answer about one application,
       # where the cases depend on it, such as the names its routes file
       # gives. The block reads the question from the text of one file of
-      # the application, and gives plain values that JSON holds. The
-      # conformance finds them as `check.asked`, the contract as
-      # `page.asked`, and a conformance that answered another question
-      # than this run's stops the run.
+      # the application, and gives plain values that JSON holds. A path
+      # with a `*` is a pattern: the block gets the text of each file it
+      # matches, by path. The conformance finds the answers as
+      # `check.asked`, the contract as `page.asked`, and a conformance
+      # that answered another question than this run's stops the run.
       def asks(path, &question) = @questions[path] = question
 
-      # What each file of `asks` gives for the application under root, by
-      # path: nil for a file the application does not have.
+      # What each question of `asks` gives for the application under root,
+      # by its path or pattern: nil for a file the application does not
+      # have. A link that leads out of the application is not the
+      # application's file: one path gives nil, and a pattern stops the
+      # run, because its answer would leave a file out and not say so.
       def asked(root)
         raise "#{name} asks about the application and got no root of one" unless root
+        base = File.realpath(root)
+        inside = ->(file) { File.realpath(file).start_with?("#{base}/") }
         @questions.to_h do |path, question|
-          file = File.join(root, path)
-          [path, File.file?(file) ? question.call(File.binread(file)) : nil]
+          if path.include?("*")
+            texts = Dir.glob(path, base:).sort.to_h do |found|
+              file = File.join(base, found)
+              raise "#{name} asks about #{found}, which leads out of the application" unless inside.(file)
+              [found, File.binread(file)]
+            end
+            next [path, question.call(texts)]
+          end
+          file = File.join(base, path)
+          [path, File.file?(file) && inside.(file) ? question.call(File.binread(file)) : nil]
         end
       end
 

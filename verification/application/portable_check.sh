@@ -172,6 +172,22 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
       # Here, in the verifier's bundle: the conformance installs the
       # locked archives itself and runs on them in a child Ruby.
       conformance "$folder/${contract}_conformance.rb" "${given[@]}" --lock "$app/Gemfile.lock" --cache "$cache" > "$output/contracts/$contract/observations.json"
+    elif [[ ,$reads, == *,application,* ]]; then
+      (
+        # The application of the run: the copy of the target where a
+        # bundle of its own is named, which holds that Gemfile, and the
+        # shop otherwise. The conformance boots the folder it runs in, in
+        # the test environment. Nothing keys what the application's own
+        # code answers, so the result is never a kept one.
+        if [[ -n $target_gemfile && $target_gemfile != "$conformance_gemfile" ]]; then
+          target_bundle
+          cd "${target_gemfile%/*}"
+        else
+          conformance_bundle
+        fi
+        export RAILS_ENV=test
+        SIGFACTORY_CONFORMANCE_CACHE= conformance "$folder/${contract}_conformance.rb" "${given[@]}"
+      ) > "$output/contracts/$contract/observations.json"
     else
       (
         if [[ ,$reads, == *,target,* ]]; then

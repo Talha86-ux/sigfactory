@@ -8,6 +8,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "contracts"
+require_relative "index"
 
 class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
@@ -95,6 +96,39 @@ class ContractsTest < Minitest::Test
     dir = root("shapes/plain_alone" => "    observed_by \"plain_alone_conformance\", on: :archives\n#{WRITE % 'Alone'}")
     File.write(File.join(dir, "shapes/plain_alone/plain_alone_conformance.rb"), "")
     assert_equal :archives, Contracts.all(dir).first.implementation.conformance_gems
+  end
+
+  # What only the application's own code can answer is observed in the
+  # application of the run, and the list hands that to the script.
+  def test_a_conformance_can_ask_for_the_application_of_the_run
+    dir = root("shapes/plain_home" => "    observed_by \"plain_home_conformance\", on: :application\n#{WRITE % 'Home'}")
+    File.write(File.join(dir, "shapes/plain_home/plain_home_conformance.rb"), "")
+    assert_equal :application, Contracts.all(dir).first.implementation.conformance_gems
+    assert_match(/- Conformance: runs on the application of the run, booted in its test environment/, Contracts::Index.text(Contracts.all(dir)))
+  end
+
+  # A question can be about many files: a pattern gives the block every
+  # file it matches. A link out of the application is not its file.
+  def test_a_contract_asks_about_every_file_of_a_pattern
+    body = <<~'RUBY'
+          asks("app/parcels/**/*.rb") { |texts| texts.transform_values { _1.scan(/stamp :(\w+)/).flatten } }
+          asks("config/linked.rb") { |text| text }
+    RUBY
+    asker = Contracts.all(root("shapes/plain_reader" => "#{body}#{WRITE % 'Reader'}")).first.implementation
+    Dir.mktmpdir do |app|
+      Dir.mktmpdir do |elsewhere|
+        FileUtils.mkdir_p([File.join(app, "app/parcels/far"), File.join(app, "config")])
+        File.write(File.join(app, "app/parcels/near.rb"), "stamp :red\n")
+        File.write(File.join(app, "app/parcels/far/away.rb"), "stamp :blue\nstamp :green\n")
+        File.write(File.join(elsewhere, "outside.rb"), "stamp :black\n")
+        File.symlink(File.join(elsewhere, "outside.rb"), File.join(app, "config/linked.rb"))
+        asked = asker.asked(app)
+        assert_equal({ "app/parcels/far/away.rb" => %w[blue green], "app/parcels/near.rb" => %w[red] }, asked.fetch("app/parcels/**/*.rb"))
+        assert_nil asked.fetch("config/linked.rb")
+        File.symlink(File.join(elsewhere, "outside.rb"), File.join(app, "app/parcels/linked.rb"))
+        assert_match(%r{asks about app/parcels/linked.rb, which leads out of the application}, assert_raises(RuntimeError) { asker.asked(app) }.message)
+      end
+    end
   end
 
   # The question is read from the application once for the plan, and the
@@ -269,14 +303,12 @@ class ContractsTest < Minitest::Test
 
   # The folders of this repository: every one loads, and the order holds.
   def test_the_index_is_what_the_heads_say
-    require_relative "index"
     held = File.read(File.join(Contracts::ROOT, "INDEX.md"))
     assert_equal Contracts::Index.text, held,
       "INDEX.md is behind the contracts: run `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`"
   end
 
   def test_the_index_lists_a_contract_from_its_head
-    require_relative "index"
     body = <<~'RUBY'
           after "formatted"
           stands_on "parcel_post", { "lib/parcel_post.rb" => ["def stamp", "ink"], "lib/parcel_post/ink.rb" => ["def dry"] }

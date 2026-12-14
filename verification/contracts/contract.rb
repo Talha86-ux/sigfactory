@@ -94,19 +94,24 @@ module Contracts
       end
 
       # What the pipeline asks at its end: how many uses the checker
-      # refused. It raises when the refusals are not the ones `examples` names.
+      # refused. It raises when the refusals are not the ones `examples`
+      # names. A contract that wrote nothing in this run has no use to
+      # show, so no contract asks that itself. The report is as
+      # report.json holds it, with strings for keys, in `examples` and in
+      # `certify` alike.
       def probe(signature, report)
-        return 0 unless respond_to?(:examples)
+        return 0 unless respond_to?(:examples) && report[:written]
         probe = Probe.new(name.split("::").last)
-        examples(probe, report)
+        examples(probe, JSON.parse(JSON.generate(report)))
         probe.run(signature)
       end
 
       # The Lean file that decides on one run of the contract, from the
-      # contract's folder of that run, or nil when the contract has none.
+      # contract's folder of that run, or nil when the contract has none
+      # or wrote nothing in that run.
       def certificate(folder)
-        return unless respond_to?(:certify)
         report = JSON.parse(File.read(File.join(folder, "report.json")))
+        return unless respond_to?(:certify) && report["written"]
         lean = Lean.new(name.split("::").last)
         certify(lean, report, Written.new(File.read(File.join(folder, "signature.rbs"))))
         lean.text
@@ -171,7 +176,7 @@ module Contracts
       # A contract may not add a line that its premises do not hold.
       catch(:stopped) { sources } unless @contract.premises.empty?
       return [text, @notes.merge(unresolved: @stopped)] if @stopped
-      report = @notes.dup
+      report = @notes.merge(written: true)
       report[:sources] = @sources if @sources
       report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
       [text + @added, report]
@@ -236,7 +241,8 @@ module Contracts
       return 0 if @uses.empty?
       head = @ruby.lines.size + 1
       ruby = "#{@ruby}class #{@name}Probe\n" + @uses.each_with_index.map { |(expression, values), index| "  def use_#{index}(#{values.keys.join(', ')}) = #{expression}\n" }.join + "end\n"
-      rbs = "#{@rbs}class #{@name}Probe\n" + @uses.each_with_index.map { |(_, values, type), index| "  def use_#{index}: (#{values.values.join(', ')}) -> #{type}\n" }.join + "end\n"
+      # The type is in parentheses, so a union needs none where it is written.
+      rbs = "#{@rbs}class #{@name}Probe\n" + @uses.each_with_index.map { |(_, values, type), index| "  def use_#{index}: (#{values.values.join(', ')}) -> (#{type})\n" }.join + "end\n"
       seen = Portable.measure({ "app/#{@name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}_probe.rb" => ruby }, signature + rbs)[:diagnostics]
       expected = @uses.each_with_index.filter_map { |(_, _, _, refused), index| [head + 1 + index, refused] if refused }
       unless seen.map { _1.values_at(:line, :id) }.sort == expected.sort
@@ -269,8 +275,16 @@ module Contracts
       "\"#{text}\""
     end
 
+    # A constructor of the model, such as `.minute`, from a plain name.
+    def tag(name)
+      raise "Not a name of Lean: #{name.inspect}" unless name.to_s.match?(/\A[a-z][A-Za-z0-9_]*\z/)
+      ".#{name}"
+    end
+
     def words(texts) = list(texts.map { word(_1) })
+    def tags(names) = list(names.map { tag(_1) })
     def list(items) = "[#{items.join(', ')}]"
+    def tuple(*items) = "(#{items.join(', ')})"
     def record(**fields) = "{ #{fields.map { "#{_1} := #{_2}" }.join(', ')} }"
 
     def text = @lines.join("\n") + "\n"

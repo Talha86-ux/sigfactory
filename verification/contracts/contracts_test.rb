@@ -13,20 +13,24 @@ class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
 
   # A root with one contract a path, such as "gems/parcel_post/stamp_reader"
-  # or "shapes/plain_reader", each with the body its class gets.
-  def root(contracts)
+  # or "shapes/plain_reader", each with the body its class gets after the
+  # sentence every contract has.
+  def root(table = nil, about: %(    about "A made-up contract."\n), **written)
+    contracts = table || written
     dir = Dir.mktmpdir
     Minitest.after_run { FileUtils.remove_entry(dir) }
     contracts.each do |path, body|
       name = File.basename(path)
       FileUtils.mkdir_p(File.join(dir, path))
       constant = name.split("_").map(&:capitalize).join
-      File.write(File.join(dir, path, "#{name}.rb"), "module Contracts\n  class #{constant} < Contract\n#{body}\n  end\nend\n")
+      File.write(File.join(dir, path, "#{name}.rb"), "module Contracts\n  class #{constant} < Contract\n#{about}#{body}\n  end\nend\n")
     end
     dir
   end
 
   WRITE = "    def self.write(page)\n      page.add(\"class ::%s\\nend\\n\")\n      page.note(seen: page.report.keys)\n    end"
+  # A contract that writes nothing, with what its head says before it.
+  def idle(head = nil) = [head, "    def self.write(page) = nil"].compact.join("\n")
 
   def test_a_contract_is_found_by_its_folder
     dir = root("gems/parcel_post/stamp_reader" => "", "gems/rack/body_reader" => "", "shapes/plain_reader" => "")
@@ -59,26 +63,41 @@ class ContractsTest < Minitest::Test
     assert_match(/defines no Contracts::PlainTotal/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(other)) }.message)
   end
 
+  # What a contract class must have is asked when it loads.
+  def test_a_class_that_is_no_whole_contract_is_refused
+    refusal = ->(dir) { assert_raises(Contracts::Refused) { Contracts.all(dir).each(&:implementation) }.message }
+    assert_match(/PlainSilent says nothing with `about`/, refusal.call(root({ "shapes/plain_silent" => WRITE % "Silent" }, about: "")))
+    assert_match(/PlainIdle has no `write`/, refusal.call(root("shapes/plain_idle" => "")))
+    unnamed = root("shapes/plain_watch" => WRITE % "Watch")
+    File.write(File.join(unnamed, "shapes/plain_watch/plain_watch_conformance.rb"), "")
+    assert_match(/does not name it with `observed_by`/, refusal.call(unnamed))
+    absent = root("shapes/plain_claim" => "    observed_by \"plain_claim_conformance\"\n#{WRITE % 'Claim'}")
+    assert_match(/holds no plain_claim_conformance\.rb/, refusal.call(absent))
+    # A conformance of another contract can observe this one too.
+    other = root("shapes/plain_guest" => "    observed_by \"stamp_conformance\"\n#{WRITE % 'Guest'}")
+    assert_equal ["stamp_conformance"], Contracts.all(other).first.implementation.observers
+  end
+
   def test_a_contract_runs_after_the_one_it_names
-    dir = root("shapes/order_last" => "", "shapes/order_early" => "    after \"formatted\"",
-               "shapes/order_b" => "    after \"order_early\"", "shapes/order_a" => "    after \"order_early\"",
-               "shapes/order_c" => "    after \"order_a\"")
+    dir = root("shapes/order_last" => idle, "shapes/order_early" => idle("    after \"formatted\""),
+               "shapes/order_b" => idle("    after \"order_early\""), "shapes/order_a" => idle("    after \"order_early\""),
+               "shapes/order_c" => idle("    after \"order_a\""))
     order = Contracts.ordered(Contracts.all(dir))
     assert_equal %w[order_early order_a order_b order_c], order.fetch("formatted").map(&:name)
     assert_equal %w[order_last], order.fetch("with_application").map(&:name)
   end
 
   def test_an_order_that_cannot_be_kept_is_refused
-    unknown = root("shapes/lost_place" => "    after \"nowhere\"")
+    unknown = root("shapes/lost_place" => idle("    after \"nowhere\""))
     assert_match(/lost_place runs after nowhere/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(unknown)) }.message)
-    circle = root("shapes/circle_a" => "    after \"circle_b\"", "shapes/circle_b" => "    after \"circle_a\"")
+    circle = root("shapes/circle_a" => idle("    after \"circle_b\""), "shapes/circle_b" => idle("    after \"circle_a\""))
     assert_match(/wait for each other: circle_a, circle_b/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(circle)) }.message)
   end
 
   def test_each_contract_runs_the_same_way
     dir = root("shapes/run_first" => format(WRITE, "First") + "\n    def self.probe(text, report) = text.lines.size + report.fetch(:seen).size",
                "shapes/run_second" => "    after \"run_first\"\n" + format(WRITE, "Second"),
-               "shapes/run_silent" => "    after \"run_second\"\n    def self.write(page) = nil")
+               "shapes/run_silent" => idle("    after \"run_second\""))
     output = Dir.mktmpdir
     Minitest.after_run { FileUtils.remove_entry(output) }
     report = { summary: {} }
@@ -91,10 +110,12 @@ class ContractsTest < Minitest::Test
     assert_equal 2, measured
     assert_equal ["class ::Start\nend\n", :before], pipeline.stage("formatted", "class ::Start\nend\n", :before) { flunk }
     # Each contract sees the reports of those before it, and leaves its
-    # signatures and its report in a folder of its own.
-    assert_equal({ run_first: { seen: %i[summary contracts] }, run_second: { seen: %i[summary contracts] }, run_silent: {} }, report[:contracts])
+    # signatures and its report in a folder of its own. The report says
+    # whether the contract wrote.
+    wrote = { seen: %i[summary contracts], written: true }
+    assert_equal({ run_first: wrote, run_second: wrote, run_silent: {} }, report[:contracts])
     assert_equal "class ::Start\nend\nclass ::First\nend\n", File.read(File.join(output, "contracts/run_first/signature.rbs"))
-    assert_equal({ "seen" => %w[summary contracts] }, JSON.parse(File.read(File.join(output, "contracts/run_second/report.json"))))
+    assert_equal({ "seen" => %w[summary contracts], "written" => true }, JSON.parse(File.read(File.join(output, "contracts/run_second/report.json"))))
     assert_equal({ run_first: 6, run_second: 0, run_silent: 0 }, pipeline.probes)
   end
 

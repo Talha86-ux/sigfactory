@@ -7,11 +7,11 @@
 # output folder, so it needs `lean` and no application.
 
 require "minitest/autorun"
-require_relative "../../../certificate_case"
+require_relative "../../../contract_case"
 require_relative "strong_parameters"
 
 class StrongParametersCertificateTest < Minitest::Test
-  include Contracts::CertificateCase
+  include Contracts::ContractCase
 
   STRONG = "lib/action_controller/metal/strong_parameters.rb"
   TABLE = Contracts::StrongParameters::SCALARS

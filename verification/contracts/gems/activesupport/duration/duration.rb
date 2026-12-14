@@ -65,11 +65,10 @@ module Contracts
       page.note(observations: seen)
     end
 
-    EITHER = "(::Time | ::ActiveSupport::TimeWithZone)"
+    EITHER = "::Time | ::ActiveSupport::TimeWithZone"
     ZONED = "::ActiveSupport::TimeWithZone"
 
-    def self.examples(probe, report)
-      return unless report[:observations]
+    def self.examples(probe, _report)
       probe.accepts "2.minutes.ago(time)", time: "::Time", as: "::Time"
       probe.accepts "1.hour.ago(time)", time: ZONED, as: ZONED
       probe.accepts "1.minute.ago", as: EITHER
@@ -87,14 +86,12 @@ module Contracts
       "day" => "day", "days" => "day" }.freeze
 
     def self.certify(lean, report, _signatures)
-      seen = report["observations"] or return
-      units = seen.fetch("units").map { |unit, seconds| "(.#{KINDS.fetch(unit)}, #{Integer(seconds)})" }
+      seen = report.fetch("observations")
+      units = seen.fetch("units").map { |unit, seconds| lean.tuple(lean.tag(KINDS.fetch(unit)), Integer(seconds)) }
       lean.decide "checkUnits", lean.list(units), about: "The seconds of each unit, as the conformance measured them."
-      lean.decide "checkOrigins", origins(lean, seen.fetch("explicit")), origins(lean, seen.fetch("implicit")),
+      # Lean refuses a name that is no origin of its model.
+      lean.decide "checkOrigins", lean.tags(seen.fetch("explicit")), lean.tags(seen.fetch("implicit")),
         about: "What ago gives with a reference and with none."
     end
-
-    # Lean refuses a name that is no origin of its model.
-    def self.origins(lean, names) = lean.list(names.map { ".#{_1}" })
   end
 end

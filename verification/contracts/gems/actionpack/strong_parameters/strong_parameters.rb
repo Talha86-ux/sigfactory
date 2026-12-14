@@ -54,8 +54,7 @@ module Contracts
 
     PARAMETERS = "::ActionController::Parameters"
 
-    def self.examples(probe, report)
-      return unless report[:sources]
+    def self.examples(probe, _report)
       probe.accepts "p.expect(:value)", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.accepts "p[:value]", p: PARAMETERS, as: "::ActionController::parameter_value"
       probe.accepts "v.presence", v: "::String", as: "::String?"
@@ -131,7 +130,6 @@ module Contracts
     # Lean decides whether the alias as written is the table's: the table
     # comes from the read of the locked source, and the alias from the RBS.
     def self.certify(lean, report, signatures)
-      return unless report["sources"]
       aliases = signatures.aliases("ActionController")
       # The shape around the alias, which no theorem speaks of: where the
       # alias is used. A change here is a change of the contract, not of an app.

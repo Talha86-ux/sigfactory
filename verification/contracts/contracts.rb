@@ -57,6 +57,12 @@ module Contracts
       raise Refused, "#{source} defines no Contracts::#{constant}" unless Contracts.const_defined?(constant, false)
       written = Contracts.const_get(constant, false)
       raise Refused, "Contracts::#{constant} does not inherit from Contracts::Contract" unless written.is_a?(Class) && written < Contracts::Contract
+      # What every contract has, asked when it loads and not in the middle of a run.
+      raise Refused, "Contracts::#{constant} says nothing with `about`" unless written.about
+      raise Refused, "Contracts::#{constant} has no `write`" unless written.respond_to?(:write)
+      own = "#{name}_conformance"
+      raise Refused, "#{folder} holds #{own}.rb, and Contracts::#{constant} does not name it with `observed_by`" if conformance && !written.observers.include?(own)
+      raise Refused, "Contracts::#{constant} names #{own} with `observed_by`, and #{folder} holds no #{own}.rb" if !conformance && written.observers.include?(own)
       written
     end
 

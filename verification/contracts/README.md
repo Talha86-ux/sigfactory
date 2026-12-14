@@ -56,8 +56,7 @@ module Contracts
       page.note(stamps: 1)
     end
 
-    def self.examples(probe, report)
-      return unless report[:sources]
+    def self.examples(probe, _report)
       probe.accepts "stamp.code", stamp: "::ParcelPost::Stamp", as: "::String"
       probe.refuses "stamp.code", stamp: "::ParcelPost::Stamp", as: "::Integer"
     end
@@ -86,9 +85,13 @@ The three methods:
   `page.files` is the application's checked files by path, `page.report` what the stages before found (a folder contract's own report is at `report[:contracts][:its_name]`), `page.text` the signatures so far, `page.written` those signatures to ask about one declaration, and `page.sources` the evidence of the files the contract stands on.
   A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
 - `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
-- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.words`, `lean.list`, and `lean.record` write Ruby values as Lean terms. `report` is the contract's report of the run and `signatures` the written RBS, so the two sides of a check come from two places.
+- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.word`, `lean.words`, `lean.tag`, `lean.tags`, `lean.list`, `lean.tuple`, and `lean.record` write Ruby values as Lean terms: a word is a string, and a tag a constructor of the model, such as `.minute`. `signatures` is the written RBS, so the two sides of a check come from two places.
+
+`examples` and `certify` are asked only for a run where the contract added signatures, so neither asks that itself. Both get the contract's report of the run as `report.json` holds it, with strings for keys: `report.fetch("kinds")`.
 
 `write` is the one method every contract has. A new contract adds nothing to the counts that `metrics/premises.rb --check` holds.
+
+A class that is no whole contract is refused when it loads, before any stage runs: one with no `about`, one with no `write`, one whose folder holds a `<name>_conformance.rb` that `observed_by` does not name, and one that names its own conformance when the folder holds none.
 
 ## The conformance
 
@@ -162,7 +165,7 @@ An `after` that names neither a place nor a contract stops the run before any co
 ## A certificate
 
 Follow "Say what a Lean proof holds for" in [the skill](../../.agents/skills/sigfactory-lean-verification/SKILL.md).
-In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`certificate_case.rb`](certificate_case.rb) builds the model once and gives a test `certified`).
+In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`contract_case.rb`](contract_case.rb) builds the model once and gives a test `certified`, and `written` for what a contract writes on a made-up run).
 
 ## What the layout does not give yet
 

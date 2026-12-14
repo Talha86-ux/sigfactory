@@ -8,11 +8,11 @@
 # application.
 
 require "minitest/autorun"
-require_relative "../../../certificate_case"
+require_relative "../../../contract_case"
 require_relative "duration"
 
 class DurationCertificateTest < Minitest::Test
-  include Contracts::CertificateCase
+  include Contracts::ContractCase
 
   UNITS = Contracts::Duration::UNITS
   ORIGINS = Contracts::Duration::ORIGINS

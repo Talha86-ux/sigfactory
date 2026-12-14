@@ -72,6 +72,7 @@ lean lean/Devise.lean
 lean lean/Cookie.lean
 bundle exec ruby web/cookie_certificates_test.rb
 lean lean/CookieWriter.lean
+bundle exec ruby web/cookie_writer_certificates_test.rb
 lean lean/Redirect.lean
 lean lean/ControllerResponse.lean
 lean lean/ModelQuery.lean

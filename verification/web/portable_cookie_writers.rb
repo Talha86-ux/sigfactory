@@ -4,6 +4,10 @@ require "rbconfig"
 require_relative "portable_parameters"
 
 module PortableCookieWriters
+  # The return type the written RBS gives `SecureRandom.hex`. The report
+  # does not copy it: `hex` there is the conformance, which saw the class
+  # of a fresh value, and Lean compares the two.
+  HEX_RETURN = "::String"
   SECURE_RANDOM = { "securerandom" => { "lib/securerandom.rb" => ["SecureRandom.extend(Random::Formatter)", "public :gen_random"] } }.freeze
   FORMATTER = "random/formatter.rb"
 
@@ -155,7 +159,7 @@ module PortableCookieWriters
     audit.merge!(hex: observation.fetch("hex"), sources: expected)
     rbs = <<~RBS
       module ::SecureRandom
-        def self.hex: (?::Integer?) -> ::String
+        def self.hex: (?::Integer?) -> #{HEX_RETURN}
       end
     RBS
     [signature + rbs, audit]

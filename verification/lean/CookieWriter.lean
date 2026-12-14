@@ -41,4 +41,23 @@ theorem issuer_returns_string (existing : CachedValue) (onlyStrings : existing �
 theorem legacy_value_refutes_unconditional_string :
     issue .nonblankOther ≠ .nonblankString := by decide
 
+/-! The return type of `SecureRandom.hex`, for every application.
+
+`observed` is the class the conformance saw a fresh value have, and
+`written` is the return type as the written RBS holds it. The formatter
+yields a string of hex digits, so an accepted pair names that string and
+nothing else. -/
+
+/-- The checker of a written return type: the conformance saw a string, and
+the RBS says the method returns that string. -/
+def accepts (observed written : String) : Bool :=
+  observed == "String" && written == "::String"
+
+/-- An accepted pair names the string the formatter returns, on both sides. -/
+theorem accepted_names_the_string (observed written : String) (h : accepts observed written = true) :
+    observed = "String" ∧ written = "::" ++ observed := by
+  simp only [accepts, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨ho, hw⟩ := h
+  exact ⟨ho, by simp [ho, hw]⟩
+
 end Sigfactory.CookieWriter

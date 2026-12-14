@@ -9,7 +9,6 @@ require "rbs"
 require_relative "../models/portable_schema"
 require_relative "../testing/portable_tests"
 require_relative "portable_probes"
-require_relative "../queries/portable_updates"
 require_relative "../web/portable_actions"
 require_relative "portable_effects"
 require_relative "../values/portable_tally"
@@ -443,15 +442,12 @@ module Portable
     # The measure before any contract of the place, as a value of its own;
     # the flow contract (contracts/gems/activerecord/flow) runs there.
     report[:testing] = measure(files, text + test_rbs)
-    flow, report[:propagated] = contracts.stage("testing", text + test_rbs, report[:testing]) { measure(files, _1) }
-    updates, report[:updates] = PortableUpdates.render(files, report, flow, datetime: observation.dig("keyed_queries", "datetime_write") == true)
-    report[:updates][:sources] = PortableUpdates.sources(File.read("#{root}/Gemfile.lock"), cache)
-    RBS::Parser.parse_signature(updates)
-    File.write("#{output}/updates.rbs", updates)
-    # The measure before any contract of the place, then the one after
-    # them: the predicate contract (contracts/shapes/predicates) is there.
-    report[:updated] = measure(files, updates)
-    predicates, report[:linked] = contracts.stage("updates", updates, report[:updated]) { measure(files, _1) }
+    # The flow, update, and predicate contracts follow one another at this
+    # place; the chain keeps the measure after each under its old name.
+    predicates, = contracts.stage("testing", text + test_rbs, report[:testing]) { measure(files, _1) }
+    report[:propagated] = contracts.measured("flow") || report[:testing]
+    report[:updated] = contracts.measured("updates") || report[:propagated]
+    report[:linked] = contracts.measured("predicates") || report[:updated]
     source = PortableActions.sources(File.read("#{root}/Gemfile.lock"), cache)
     checked, report[:actions] = PortableActions.annotate(files, report[:models].to_h { |m| [m[:owner], m] }, source)
     report[:dispatched] = checked == files ? report[:linked] : measure(checked, predicates)

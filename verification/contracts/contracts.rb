@@ -31,7 +31,6 @@ module Contracts
   PLACES = %w[
     assertions
     testing
-    updates
     actions
     effects
     numeric

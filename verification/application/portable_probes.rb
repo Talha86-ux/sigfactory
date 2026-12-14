@@ -55,17 +55,6 @@ module PortableProbes
       code << "  def #{name}_bad(x) = x.#{row[:name]}(nil)"
       errors << [code.size, "Ruby::ArgumentTypeMismatch"]
     end
-    report.fetch(:updates).fetch(:signatures).each do |row|
-      name = "check_#{code.size}"
-      args = row[:args].map { _1.split(": ", 2).last }
-      formals = ["x"] + args.each_index.map { "a#{_1}" }
-      keywords = row[:keys].each_with_index.map { |k, i| "#{k}: a#{i}" }
-      [row[:status], row[:status].delete_suffix("?")].each_with_index do |result, i|
-        rbs << "  def #{name}_#{i}: (::#{row[:owner]}, #{args.join(', ')}) -> #{result}"
-        code << "  def #{name}_#{i}(#{formals.join(', ')}) = x.#{row[:name]}(#{keywords.join(', ')})"
-      end
-      errors << [code.size, "Ruby::MethodBodyTypeMismatch"]
-    end
     result = Portable.measure({ "app/probe.rb" => (code << "end").join("\n") }, sig + (rbs << "end").join("\n"))
     actual = result.fetch(:diagnostics).map { _1.values_at(:line, :id) }.sort
     raise "Write diagnostics: #{(actual - errors).take(5)}, missing #{(errors - actual).take(5)}" unless actual == errors

@@ -304,14 +304,15 @@ record interface. A rollback during the update can return nil. Rolling
 back at before_commit can return true while leaving the old row in place.
 A rollback raised after the commit cannot undo the write.
 
-[The static adapter](../queries/portable_updates.rb) collects nonempty sets of
+The update contract ([contracts/gems/activerecord/updates](../contracts/gems/activerecord/updates/),
+its shared part in [queries/portable_updates.rb](../queries/portable_updates.rb)) collects nonempty sets of
 keyword names used at update sites. It intersects each set with the
 model's supported columns and standard writer domains. It assumes
 ordinary Rails coercions and emits a subset of valid calls. A matching
 set of names is not evidence that the original receiver was that model.
 A key whose column type the schema reader leaves unread still names the key, with an untyped value. A model whose own file, or a module its class includes by name, calls update or update! on self with a hash or a splat gets no keyword sets: they do not cover that call.
-The update report uses updates.rbs independently of any generated fixture
-signatures.
+Its report uses the contract's signatures independently of any generated
+fixture signatures.
 
 Association predicates are a contract of their own:
 [contracts/shapes/predicates](../contracts/shapes/predicates/). The

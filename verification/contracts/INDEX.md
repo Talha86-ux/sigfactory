@@ -57,7 +57,19 @@ Single-key finders and literal fixture access in tests: find_by gives the model 
 - Takes for true: Test body follows successful setup with no intervening writes
 - Lean model: none
 
-## After the stage `updates`
+### updates
+
+update and update! with a keyword set that the source uses and one model supports take those keywords with the column types and give the save's status; Time.current gives a Time or a TimeWithZone.
+
+- Folder: [gems/activerecord/updates](gems/activerecord/updates/)
+- Reads the signatures after: `flow`
+- Stands on activerecord: 6 lines of 2 files
+- Stands on activesupport: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: The syntax identifies keyword sets only, not the actual receiver
+- Takes for true: Standard setters, validated primitive inputs and ordinary Rails save behavior
+- Takes for true: No enclosing transaction or application overrides
+- Lean model: none
 
 ### predicates
 

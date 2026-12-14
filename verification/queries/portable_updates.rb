@@ -1,41 +1,17 @@
 # frozen_string_literal: true
 
+# The shared part of the update contract (contracts/gems/activerecord/updates):
+# the keyword sets of update and update! that the source calls them with,
+# and the signatures they give one model, which the migration check reads
+# as well. The contract itself, with the lines it stands on, is in its
+# folder.
+#
 # Restrict update calls to nonempty keyword sets seen in the source
 # and supported by one model. Never infer an input type from its value.
 require_relative "../models/portable_schema"
-require_relative "../dependencies/inventory"
-require_relative "../dependencies/method_digests"
 require_relative "../models/portable_validations"
 
 module PortableUpdates
-  def self.sources(lock, cache)
-    patterns = {
-      "activerecord" => {
-        "lib/active_record/persistence.rb" => ["def update(attributes)", "def update!(attributes)", "assign_attributes(attributes)"],
-        "lib/active_record/transactions.rb" => ["status = nil", "status = yield", "raise ActiveRecord::Rollback unless status"]
-      },
-      "activesupport" => {
-        "lib/active_support/core_ext/time/calculations.rb" => ["::Time.zone ? ::Time.zone.now : ::Time.now"]
-      }
-    }
-    packages = Inventory.packages(lock, cache)
-    evidence = {}
-    patterns.each do |name, expected|
-      gem = packages.find { _1[:name] == name }
-      raise unless gem && gem[:sha256]
-      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
-        requirements = expected.delete(path) or next
-        source = entry.read
-        lines = requirements.map { MethodDigests.find(source, _1)&.succ }
-        raise "premise stopped: #{path} lacks a marker or holds an unreviewed body" unless
-          lines.all? && MethodDigests.reviewed?(gem.fetch(:id), path, source, requirements, lines)
-        evidence[path] = { digest: Digest::SHA256.hexdigest(source), lines: }
-      end
-      raise unless expected.empty?
-    end
-    evidence
-  end
-
   def self.calls(files)
     rows = []
     files.each do |path, source|
@@ -96,8 +72,8 @@ module PortableUpdates
     end
   end
 
-  # A datetime column also takes a DateTime where the model query conformance
-  # wrote one and read the same instant back.
+  # A datetime column also takes a DateTime where a conformance wrote one
+  # and read the same instant back.
   def self.render(files, report, flow, datetime: false)
     rows = calls(files)
     open = open_paths(files)

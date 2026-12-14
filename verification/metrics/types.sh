@@ -8,6 +8,11 @@
 #
 # RUN is an empty directory for the copy. BUNDLE_PATH, when set, keeps the
 # installed gems between runs.
+#
+# The copy has no RBS collection, which is what `sigfactory init` gives an
+# app: one the target commits is taken out. TYPES_COLLECTION=gem_rbs_collection
+# installs that collection first, to measure what it adds; that reaches the
+# network.
 set -euo pipefail
 checkout=$(cd "$(dirname "$0")/../.." && pwd)
 target=$(cd "${1:?target directory}" && pwd)
@@ -30,15 +35,27 @@ group :development do
   gem "scarp", "0.1.0"
 end
 GEMFILE
-# ractor-dispatch ships a signature that reopens Ractor as a module, which
-# neither Steep nor scarp can load, so the collection leaves it out. oauth
-# and oauth-tty ship signatures that name a type nothing declares; with
-# either one loaded the checker reads no file of Lobsters at all.
-ruby -I"$checkout/lib" -rsigfactory/init -e 'print Sigfactory::Init::COLLECTION_TEXT' > rbs_collection.yaml
-printf 'gems:\n' >> rbs_collection.yaml
-for gem in ractor-dispatch oauth oauth-tty; do
-  printf '  - name: %s\n    ignore: true\n' "$gem" >> rbs_collection.yaml
-done
+rm -f rbs_collection.yaml rbs_collection.lock.yaml
+if [ "${TYPES_COLLECTION:-}" = gem_rbs_collection ]; then
+  # What `rbs collection init` writes. ractor-dispatch ships a signature
+  # that reopens Ractor as a module, which neither Steep nor scarp can
+  # load, so the collection leaves it out. oauth and oauth-tty ship
+  # signatures that name a type nothing declares; with either one loaded
+  # the checker reads no file of Lobsters at all.
+  cat > rbs_collection.yaml <<'YAML'
+sources:
+  - type: git
+    name: ruby/gem_rbs_collection
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    revision: main
+    repo_dir: gems
+path: .gem_rbs_collection
+gems:
+YAML
+  for gem in ractor-dispatch oauth oauth-tty; do
+    printf '  - name: %s\n    ignore: true\n' "$gem" >> rbs_collection.yaml
+  done
+fi
 # CodeTriage commits no database.yml, only the one its CI uses (Postgres on
 # localhost, user postgres), which the metrics workflow gives it.
 if [ ! -e config/database.yml ] && [ -e config/database.ci.yml ]; then
@@ -52,5 +69,7 @@ bundle "_${bundler}_" install --quiet
 # db:prepare would also run the seeds, and CodeTriage's seeds enqueue jobs
 # into Redis, so only the schema is loaded.
 bundle "_${bundler}_" exec bin/rails db:create db:schema:load > /dev/null
+# init installs no collection, so one this run asked for is installed here.
+if [ -e rbs_collection.yaml ]; then bundle "_${bundler}_" exec rbs collection install; fi
 bundle "_${bundler}_" exec sigfactory init
 bundle "_${bundler}_" exec scarp stats --format=csv > "$out"

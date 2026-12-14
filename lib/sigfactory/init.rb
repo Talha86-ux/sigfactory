@@ -4,42 +4,20 @@
 module Sigfactory
   # The files sigfactory init writes once, when an app has none, and never
   # again: what an app needs before its first check. sigfactory does not own
-  # them, so it never changes one that is there. Pure: text out.
+  # them, so it never changes one that is there. An RBS collection is not
+  # among them: the gems' signatures come from the booted app, and a
+  # collection is the app's own to add. Pure: text out.
   module Init
     STEEPFILE = "Steepfile" #: String
-    COLLECTION = "rbs_collection.yaml" #: String
     CONFIG = "config/sigfactory.rb" #: String
-
-    # What `rbs collection init` writes, so the gems' signatures come from
-    # gem_rbs_collection, as they do for any app that uses Steep.
-    COLLECTION_TEXT = <<~YAML #: String
-      # Download sources
-      sources:
-        - type: git
-          name: ruby/gem_rbs_collection
-          remote: https://github.com/ruby/gem_rbs_collection.git
-          revision: main
-          repo_dir: gems
-
-      # You can specify local directories as sources also.
-      # - type: local
-      #   path: path/to/your/local/repository
-
-      # A directory to install the downloaded RBSs
-      path: .gem_rbs_collection
-
-      # gems:
-      #   # If you want to avoid installing rbs files for gems, you can specify them here.
-      #   - name: GEM_NAME
-      #     ignore: true
-    YAML
 
     # The directories a Steepfile checks, among those an app has.
     CHECKED = %w[app lib].freeze #: Array[String]
 
     # One target that reads every signature under sig/, sigfactory's
     # included, and checks the given directories. It reads the standard
-    # libraries given, which RBS ships and the collection does not bring.
+    # libraries given, whose signatures RBS ships: sigfactory writes none
+    # for them.
     # @rbs directories: Array[String]
     # @rbs libraries: Array[String]
     #: (Array[String], ?Array[String]) -> String
@@ -50,7 +28,7 @@ module Sigfactory
         # frozen_string_literal: true
 
         # sig/ holds the app's own signatures and sig/sigfactory/ the ones
-        # sigfactory writes. rbs_collection.yaml brings the gems' signatures.
+        # sigfactory writes, for the app and for the gems it leans on.
         target :app do
           signature "sig"
         #{library}#{check}end

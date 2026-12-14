@@ -12,7 +12,7 @@ No number is committed to `main`, so a change to `main` never has to update one.
 | --- | --- |
 | `at`, `sigfactory` | When the run measured, and the sigfactory commit it measured |
 | `target` | The target application and its pinned commit |
-| `versions` | Ruby, Lean, scarp, and the gem_rbs_collection revision the run used. A number that moves with only these changed comes from a tool, not from sigfactory |
+| `versions` | Ruby, Lean, scarp, and `collection`: the gem_rbs_collection revision the run used, or `none` from the run of 2026-12-14 on, when `sigfactory init` stopped writing a collection. A number that moves with only these changed comes from a tool, not from sigfactory |
 | `lean.models`, `lean.theorems`, `lean.sorry`, `lean.axioms` | Files in `lean/`, the theorems and lemmas in them, and the `sorry` and `axiom` declarations among them |
 | `lean.stages` | Each model by the furthest step it reached: `modeled` (only proved), `conformed` (a Ruby script compares its output with CRuby), `certified` (a Ruby script writes a Lean file from an observed run that imports the model). The step is read from the scripts, not written down |
 | `lean.build` | Whether `check.sh` built the models and ran their conformances on this run |
@@ -81,12 +81,24 @@ On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 
 
 ## With and without the RBS collection
 
-The released gem checks an app with the RBS collection installed (`types.sh` sets that up). The pipeline under `verification/` reads no collection: it writes the dependency signatures itself.
+From 2026-12-14 the released gem's `init` writes no RBS collection, and `types.sh` measures an app with none. Up to that day both set up gem_rbs_collection; `TYPES_COLLECTION=gem_rbs_collection` still does, for the comparison below. The pipeline under `verification/` reads no collection: it writes the dependency signatures itself.
+
+The typed calls under `app` and `lib` of the released gem on the day of the change, the last state with the collection first (Ruby 3.4.10, scarp 0.1.0, rbs 4.2.0):
+
+| Target | Calls | With the collection | With none |
+| --- | --- | --- | --- |
+| CodeTriage `b1041cb` | 2,114 | 1,268 (60.0%) | 1,216 (57.5%) |
+| Writebook `45422f2` | 3,322 | 2,353 (70.8%) | 2,140 (64.4%) |
+| Lobsters `264d589` | 9,892 | 6,524 (66.0%) | 5,607 (56.7%) |
+
+What the gem alone lost that day is what a contract or a candidate has to bring back: [the plan](../PLAN.md#the-released-gem-with-no-collection) lists it.
+
+The table further down is an earlier comparison of the released gem with the collection and the pipeline with none.
 Three scripts say what the collection adds, on the same Ruby files:
 
 ```sh
 # The released gem with the collection: types.sh leaves the app in "$run/app".
-bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
+TYPES_COLLECTION=gem_rbs_collection bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
 (cd "$run/app" && bundle exec scarp check --format=json --calls --output="$run/with.json")
 # The pipeline with no collection: portable_check.sh leaves the folder in "$out/checked".
 (cd "$out/checked" && scarp check --format=json --calls --output="$run/without.json")

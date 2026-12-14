@@ -2,9 +2,7 @@
 # rbs_inline: enabled
 
 require "json"
-require "open3"
 require "optparse"
-require "rbconfig"
 require_relative "init"
 require_relative "workspace"
 require_relative "project"
@@ -27,23 +25,17 @@ module Sigfactory
     # @rbs @out: IO
     # @rbs @err: IO
     # @rbs @workspace: Workspace
-    # @rbs @install: Array[String]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
 
-    # install is the command that installs the RBS collection, run in the
-    # app's root; `rbs collection install` in the bundle sigfactory runs in
-    # when nil.
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
-    # @rbs install: Array[String]?
-    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, install: nil) #: void
+    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd) #: void
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root)
-      @install = install
     end
 
     # @rbs argv: Array[String]
@@ -284,6 +276,10 @@ module Sigfactory
     # Takes an app from nothing to its first check. Each step looks at what
     # is there and does only what is missing, so a second run writes
     # nothing and says so. A file sigfactory does not own is never changed.
+    # It writes no rbs_collection.yaml and installs no collection: the
+    # signatures of the gems come from the booted app. An app that has a
+    # collection keeps it, and installing it stays the app's to do, since
+    # that reaches the network and init does not.
     #: () -> Integer
     def init
       # Asked first, so a run in the wrong directory writes nothing there.
@@ -295,9 +291,6 @@ module Sigfactory
       root = @workspace.root
       checked = Init::CHECKED.select { File.directory?(File.join(root, _1)) }
       wrote_steepfile = write_once(Init::STEEPFILE) { Init.steepfile(checked) }
-      wrote_collection = write_once(Init::COLLECTION) { Init::COLLECTION_TEXT }
-      # Steep reads which collection a target uses when it reads the
-      # Steepfile, so the project is read after both are there.
       project = Project.open(root)
       reads = project.reads?(SIGNATURE)
       @out.puts(
@@ -306,11 +299,9 @@ module Sigfactory
         else %(#{Init::STEEPFILE} reads no signature in #{Workspace::SIGNATURES}; add this line to a target: signature "#{Workspace::SIGNATURES}")
         end
       )
-      @out.puts(wrote_collection ? "wrote #{Init::COLLECTION}" : "#{Init::COLLECTION} is already there")
-      # The project loads the collection's signatures when it starts, so a
-      # collection installed now needs a project read again.
-      project = Project.open(root) if project.missing_collection && install_collection
+      # Only an app that has a collection of its own can miss it.
       missing = project.missing_collection
+      @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install, then sigfactory baseline" if missing
 
       before = text_of(Workspace::FACTS)
       project.reading(@workspace.facts&.libraries&.loaded || [])
@@ -363,10 +354,9 @@ module Sigfactory
         report(result, json: false, shelf: true)
       end
 
-      commit = [Init::STEEPFILE, Init::COLLECTION, "rbs_collection.lock.yaml", Init::CONFIG, ".sigfactory/", "#{Workspace::SIGNATURES}/"]
+      commit = [Init::STEEPFILE, Init::CONFIG, ".sigfactory/", "#{Workspace::SIGNATURES}/"]
       @out.puts
       @out.puts "Commit #{listed(commit.select { File.exist?(File.join(root, _1)) })}."
-      @out.puts "Add .gem_rbs_collection/ to .gitignore: rbs collection install puts the gems' signatures there."
       @out.puts "From here, sigfactory check prints what is new since the baseline, and sigfactory unchecked lists the query calls sigfactory could not check."
       blocked ? 1 : 0
     end
@@ -391,43 +381,6 @@ module Sigfactory
     def text_of(path)
       full = File.join(@workspace.root, path)
       File.file?(full) ? File.read(full, encoding: "UTF-8") : nil
-    end
-
-    # Runs `rbs collection install` and says whether it succeeded. When it
-    # fails, its output and the command to run by hand go to stderr, and
-    # init goes on: the facts and the signatures need no collection.
-    #: () -> bool
-    def install_collection
-      command = @install || [RbConfig.ruby, Gem.bin_path("rbs", "rbs"), "collection", "install"]
-      # rbs picks the gems from the Gemfile.lock BUNDLE_GEMFILE names, and
-      # sigfactory may run in another bundle than the app's: a collection made
-      # from that one's lock has none of the app's gems. rbs reads the lock
-      # alone, so the install does not set up either bundle.
-      gemfile = File.join(@workspace.root, "Gemfile")
-      env = {} #: Hash[String, String?]
-      if File.file?(gemfile)
-        env["BUNDLE_GEMFILE"] = gemfile
-        env["BUNDLE_LOCKFILE"] = nil
-        # RubyGems requires what BUNDLER_SETUP names in every Ruby it starts.
-        env["BUNDLER_SETUP"] = nil
-        env["RUBYOPT"] = ENV["RUBYOPT"]&.split&.reject { _1.include?("bundler/setup") }&.join(" ")
-      end
-      output, status = Open3.capture2e(env, *command, chdir: @workspace.root)
-      if status.success?
-        @out.puts "installed the RBS collection"
-        return true
-      end
-
-      @err.puts output unless output.empty?
-      reason = if (signal = status.termsig)
-                 "signal #{signal}"
-               elsif (code = status.exitstatus)
-                 "exit #{code}"
-               else
-                 status.to_s
-               end
-      @err.puts "sigfactory: rbs collection install failed (#{reason}); run bundle exec rbs collection install, then sigfactory baseline"
-      false
     end
 
     # @rbs items: Array[String]

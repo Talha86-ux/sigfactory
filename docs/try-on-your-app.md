@@ -17,7 +17,7 @@ Try sigfactory on this Rails app and help me report the result to https://github
 
 2. Install and run.
    - `bundle add sigfactory --group development --require false`
-   - `bundle exec rbs collection init` (skip it if `rbs_collection.yaml` exists), then `bundle exec rbs collection install`
+   - If the app has an `rbs_collection.yaml`, run `bundle exec rbs collection install`. If it has none, add none: sigfactory needs no collection.
    - `bundle exec sigfactory init`
    - `bundle exec sigfactory check --json > /tmp/sigfactory-check.json`
    - `bundle exec sigfactory untyped` and `bundle exec sigfactory unchecked`

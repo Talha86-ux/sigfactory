@@ -2,12 +2,12 @@
 
 require "test_helper"
 require "digest"
-require "stringio"
 
 # The files sigfactory init writes when an app has none of them, and what it
-# prints. The runs on a copy of the booted shop skip until the fixture's
-# bundle and collection are installed; SIGFACTORY_FIXTURE=required turns the
-# skip into a failure.
+# prints. The shop has an RBS collection of its own, which init leaves as
+# it is; one test takes it away, as an app that never had one. The runs on
+# a copy of the booted shop skip until the fixture's bundle and collection
+# are installed; SIGFACTORY_FIXTURE=required turns the skip into a failure.
 class InitTest < Minitest::Test
   # What sigfactory writes for itself or reads from the app, which a copy
   # that has not met sigfactory yet does not have.
@@ -15,8 +15,13 @@ class InitTest < Minitest::Test
 
   COLLECTION = ["rbs_collection.yaml", "rbs_collection.lock.yaml", ".gem_rbs_collection"].freeze
 
+  # What the shop gets with no collection: the files sigfactory writes,
+  # which then hold the classes of the gems too, and the diagnostics its
+  # first baseline shelves.
+  NO_COLLECTION_FILES = 405
+  NO_COLLECTION_BASELINE = 43
+
   NEXT = <<~TEXT
-    Add .gem_rbs_collection/ to .gitignore: rbs collection install puts the gems' signatures there.
     From here, sigfactory check prints what is new since the baseline, and sigfactory unchecked lists the query calls sigfactory could not check.
   TEXT
 
@@ -25,7 +30,7 @@ class InitTest < Minitest::Test
       # frozen_string_literal: true
 
       # sig/ holds the app's own signatures and sig/sigfactory/ the ones
-      # sigfactory writes. rbs_collection.yaml brings the gems' signatures.
+      # sigfactory writes, for the app and for the gems it leans on.
       target :app do
         signature "sig"
         check "app", "lib"
@@ -36,7 +41,7 @@ class InitTest < Minitest::Test
       # frozen_string_literal: true
 
       # sig/ holds the app's own signatures and sig/sigfactory/ the ones
-      # sigfactory writes. rbs_collection.yaml brings the gems' signatures.
+      # sigfactory writes, for the app and for the gems it leans on.
       target :app do
         signature "sig"
       end
@@ -65,7 +70,7 @@ class InitTest < Minitest::Test
       File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
       status, out, = Shop.sigfactory(dir, "init")
       assert_equal 0, status
-      assert_includes out, %(wrote Steepfile\nrbs_collection.yaml is already there\nwrote config/sigfactory.rb\nadded library "net-http" to Steepfile\n)
+      assert_includes out, %(wrote Steepfile\nwrote config/sigfactory.rb\nadded library "net-http" to Steepfile\n)
       assert_equal Sigfactory::Init.steepfile(%w[app], %w[net-http]), File.read(File.join(dir, "Steepfile"))
       assert_includes File.read(File.join(dir, "sig/sigfactory/carrier_link.rbs")), "class ::CarrierLink < ::Net::HTTP"
       status, out, = Shop.sigfactory(dir, "untyped")
@@ -81,13 +86,12 @@ class InitTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "init")
       assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (35 in the baseline)\n"], [status, out, err]
         wrote Steepfile
-        rbs_collection.yaml is already there
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (8 models)
         wrote 83 files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
-        Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
+        Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
       assert_equal Sigfactory::Init.steepfile(%w[app]), File.read(File.join(dir, "Steepfile"))
       assert_equal <<~RUBY, File.read(File.join(dir, "config/sigfactory.rb"))
@@ -108,13 +112,12 @@ class InitTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "init")
       assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (35 in the baseline)\n"], [status, out, err]
         Steepfile is already there
-        rbs_collection.yaml is already there
         config/sigfactory.rb is already there
         .sigfactory/facts.json is up to date
         sig/sigfactory is up to date
         .sigfactory/baseline.json is already there
 
-        Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
+        Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
       assert_equal before, tree(dir)
     end
@@ -131,13 +134,12 @@ class InitTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "init")
       assert_equal [1, <<~TEXT + NEXT, ""], [status, out, err]
         Steepfile reads no signature in sig/sigfactory; add this line to a target: signature "sig/sigfactory"
-        rbs_collection.yaml is already there
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (8 models)
         wrote 83 files in sig/sigfactory
         skipped .sigfactory/baseline.json: the Steepfile reads no signature in sig/sigfactory; once that is fixed, run sigfactory baseline
 
-        Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
+        Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
       assert_equal steepfile, File.read(File.join(dir, "Steepfile"))
       refute File.exist?(File.join(dir, Sigfactory::Workspace::BASELINE))
@@ -165,65 +167,72 @@ class InitTest < Minitest::Test
     end
   end
 
-  # The install reaches the network, so a stand-in takes its place: first
-  # an offline failure, then a signal, then a command that puts the
-  # fixture's lock and collection where `rbs collection install` puts them,
-  # and notes the Gemfile it was handed, so the lock is the app's whichever
-  # bundle sigfactory runs in.
-  def test_a_missing_collection_is_installed_and_a_failed_install_leaves_the_rest_done
+  # An app that never had a collection gets none from init, and nothing is
+  # installed: the gems' signatures are written from the booted app, and
+  # the Steepfile init wrote names every standard library the app can
+  # call, so plain Steep reads what sigfactory reads.
+  def test_an_app_with_no_collection_gets_its_first_check_with_none
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       bare(dir)
       COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
+      status, out, err = Shop.sigfactory(dir, "init")
+      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
+      assert_includes libraries.loaded, "json"
+      assert_equal libraries.loaded, libraries.read
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, err]
+        wrote Steepfile
+        wrote config/sigfactory.rb
+        added library #{libraries.loaded.map(&:inspect).join(", ")} to Steepfile
+        wrote .sigfactory/facts.json (8 models)
+        wrote #{NO_COLLECTION_FILES} files in sig/sigfactory
+        wrote .sigfactory/baseline.json
 
-      failing = [RbConfig.ruby, "-e", "warn 'could not reach the source'; exit 3"]
-      status, out, err = init(dir, failing)
+        Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
+      TEXT
+      COLLECTION.each { refute File.exist?(File.join(dir, _1)), _1 }
+      assert_equal Sigfactory::Init.steepfile(%w[app], libraries.loaded), File.read(File.join(dir, "Steepfile"))
+      assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+
+      before = tree(dir)
+      status, out, err = Shop.sigfactory(dir, "init")
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, err]
+        Steepfile is already there
+        config/sigfactory.rb is already there
+        .sigfactory/facts.json is up to date
+        sig/sigfactory is up to date
+        .sigfactory/baseline.json is already there
+
+        Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
+      TEXT
+      assert_equal before, tree(dir)
+    end
+  end
+
+  # A collection of the app's own that is not installed stays the app's to
+  # install: that reaches the network, and init does not. It says which
+  # command to run, writes what needs no collection, and keeps no baseline
+  # of a check that could not read the gems' signatures.
+  def test_a_collection_that_is_not_installed_is_left_to_the_app
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      bare(dir)
+      FileUtils.rm_f(File.join(dir, "rbs_collection.lock.yaml"))
+      FileUtils.rm_f(File.join(dir, ".gem_rbs_collection"))
+      status, out, err = Shop.sigfactory(dir, "init")
       assert_equal [1, <<~TEXT + NEXT], [status, out]
         wrote Steepfile
-        wrote rbs_collection.yaml
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (6 models)
         wrote 47 files in sig/sigfactory
         skipped .sigfactory/baseline.json: rbs_collection.lock.yaml is missing; once that is fixed, run sigfactory baseline
 
-        Commit Steepfile, rbs_collection.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
+        Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
-      assert_equal <<~TEXT, err
-        could not reach the source
-        sigfactory: rbs collection install failed (exit 3); run bundle exec rbs collection install, then sigfactory baseline
-      TEXT
-      assert_equal Sigfactory::Init::COLLECTION_TEXT, File.read(File.join(dir, "rbs_collection.yaml"))
+      assert_equal "sigfactory: rbs_collection.lock.yaml is missing; run bundle exec rbs collection install, then sigfactory baseline\n", err
+      assert_equal Sigfactory::Init.steepfile(%w[app]), File.read(File.join(dir, "Steepfile"))
+      refute File.exist?(File.join(dir, "rbs_collection.lock.yaml"))
       refute File.exist?(File.join(dir, Sigfactory::Workspace::BASELINE))
-
-      interrupted = [RbConfig.ruby, "-e", "warn 'installing'; Process.kill('TERM', Process.pid)"]
-      status, out, err = init(dir, interrupted)
-      assert_equal 1, status
-      assert_includes out, "skipped .sigfactory/baseline.json"
-      assert_equal <<~TEXT, err
-        installing
-        sigfactory: rbs collection install failed (signal #{Signal.list.fetch("TERM")}); run bundle exec rbs collection install, then sigfactory baseline
-      TEXT
-      refute File.exist?(File.join(dir, Sigfactory::Workspace::BASELINE))
-
-      installing = [
-        RbConfig.ruby, "-rfileutils", "-e",
-        "FileUtils.cp(ARGV[0], 'rbs_collection.lock.yaml'); File.symlink(ARGV[1], '.gem_rbs_collection'); " \
-        "File.write('.install-gemfile', ENV.fetch('BUNDLE_GEMFILE'))",
-        File.join(Shop::DIR, "rbs_collection.lock.yaml"), File.join(Shop::DIR, ".gem_rbs_collection")
-      ]
-      status, out, err = init(dir, installing)
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (35 in the baseline)\n"], [status, out, err]
-        Steepfile is already there
-        rbs_collection.yaml is already there
-        installed the RBS collection
-        config/sigfactory.rb is already there
-        wrote .sigfactory/facts.json (8 models)
-        wrote 57 files in sig/sigfactory
-        wrote .sigfactory/baseline.json
-
-        Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
-      TEXT
-      assert_equal File.join(dir, "Gemfile"), File.read(File.join(dir, ".install-gemfile"))
     end
   end
 
@@ -242,14 +251,6 @@ class InitTest < Minitest::Test
   def bare(dir)
     Shop.copy(dir, database: true)
     SET_UP.each { FileUtils.rm_rf(File.join(dir, _1)) }
-  end
-
-  # init in this process, with the stand-in for `rbs collection install`.
-  def init(dir, install)
-    out = StringIO.new
-    err = StringIO.new
-    status = Sigfactory::CLI.new(stdout: out, stderr: err, root: dir, install: install).run(["init"])
-    [status, out.string, err.string]
   end
 
   # Every file's text and modification time, so a rewrite of the same text

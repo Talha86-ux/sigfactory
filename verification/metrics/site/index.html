@@ -67,7 +67,7 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <p class="note">Each section below is one metric, with a line per app, so the apps can be compared.</p>
 
 <h2>Calls the checker can type</h2>
-<p class="note">Of the method calls in an app's <code>app/</code> and <code>lib/</code>, the share whose receiver type the checker knows after <code>sigfactory init</code>, counted by <code>scarp stats</code>.</p>
+<p class="note">Of the method calls in an app's <code>app/</code> and <code>lib/</code>, the share whose receiver type the checker knows after <code>sigfactory init</code>, counted by <code>scarp stats</code>. From the run of 2026-12-14 the app has no RBS collection, because <code>sigfactory init</code> stopped writing one: sigfactory writes the signatures of the gems from the booted app. The runs before that day installed gem_rbs_collection, which types more calls on Rails, so the share falls on that day.</p>
 <ul class="shares" id="shares-typed"></ul>
 <div class="legend" id="legend-typed"></div><div id="chart-typed"></div>
 

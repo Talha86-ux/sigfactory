@@ -42,9 +42,14 @@ end
 書くものは[コマンド](#コマンド)にあります。
 下の手順は、同じことを手で行うものです。
 
-sigfactory の RBS は [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) の Rails の RBS の上に立ちます。
-最初に一度、`bundle exec rbs collection init` と `bundle exec rbs collection install` で入れます。
-次に、`sig/sigfactory` を読むターゲットを Steepfile に書きます。
+sigfactory に RBS コレクションは要りません。
+Rails とほかの gem の RBS は、起動したアプリから sigfactory が書きます。
+形は正確で、sigfactory が型を持たないところは untyped です。
+`rbs_collection.yaml` を持つアプリは、そのまま使えます。
+そのとき sigfactory は、コレクションが持ってくる RBS の上に立ち、そこに無いものだけを書きます。
+いまは [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) のほうが、sigfactory だけのときより Rails の呼び出しに多く型を付けます。
+コレクションを足すことと入れることは、アプリの側で行います。
+`sig/sigfactory` を読むターゲットを Steepfile に書きます。
 
 ```ruby
 # Steepfile
@@ -105,10 +110,9 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
   1. `Steepfile` が無ければ、`sig` を読み、`app` と `lib` のうちアプリにあるものを検査するターゲットを一つ持つ Steepfile を書きます。
      すでにある Steepfile は変えません。
      それが `sig/sigfactory` の RBS を一つも読まないときは、足す一行を出します。
-  2. `rbs_collection.yaml` が無ければ、`rbs collection init` が書くものと同じものを書きます。
-     コレクションが入っていなければ、sigfactory が動いているバンドルで `rbs collection install` を動かします。
-     アプリの Gemfile が sigfactory を挙げていれば、それはアプリ自身のバンドルです。
-     入れるのに失敗したら、その出力と、手で動かすコマンドを出して、先へ進みます。
+  2. `rbs_collection.yaml` は書かず、何もインストールしません。
+     ネットワークには出ません。
+     アプリが自分のコレクションを持っていて、それが入っていないときは、動かすコマンド `bundle exec rbs collection install` を出して、先へ進みます。
   3. `config/sigfactory.rb` が無ければ、sigfactory が知らない属性の型ごとに、コメントにした `Sigfactory.attribute_type` の行を持つファイルを書きます。
      アプリはクラスを二つ埋めて、コメントを外します。
   4. `sigfactory rbs` と同じように facts と RBS を書きます。
@@ -118,11 +122,12 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
      くわしくは `sigfactory rbs` の説明を見てください。
      もとからあった Steepfile は変えません。
      コレクションを読まないターゲットには、素の Steep に要る `library` の行を出します。
+     あとでアプリが別のライブラリを呼ぶようになったら、もう一度動かすと、その行をまた出します。
   5. `.sigfactory/baseline.json` が無ければ、`sigfactory baseline` と同じように書き、sigfactory が言い直した診断と数を出します。
      すでにあれば、`sigfactory check` が出すものを出します。
-     コレクションが入っていないか、Steepfile が `sig/sigfactory` の RBS を一つも読まないときは、ベースラインを書かずに、その理由を出します。
+     アプリのコレクションが入っていないか、Steepfile が `sig/sigfactory` の RBS を一つも読まないときは、ベースラインを書かずに、その理由を出します。
 
-  最後に、コミットするファイル、`.gitignore` に足す `.gem_rbs_collection/`、ここから使う二つのコマンドを出します。
+  最後に、コミットするファイルと、ここから使う二つのコマンドを出します。
   ベースラインを書けなかったときは 1、そうでなければ 0 で終わります。
 - `sigfactory facts [--json]` はアプリを起動してモデルを読み、`.sigfactory/facts.json` に書きます。
   `--json` を付けると画面にも出します。

@@ -63,6 +63,8 @@ jobs:
           restore-keys: codetriage-bundle-
       # Without signatures Steep reads nothing, so a failed init is no
       # count: the line keeps types null rather than a wrong number.
+      # The copy has no RBS collection, as an app has after `sigfactory
+      # init`, and the line says so where it named the collection's revision.
       - name: Count CodeTriage's typed and untyped calls
         id: codetriage
         continue-on-error: true
@@ -70,8 +72,7 @@ jobs:
           BUNDLE_PATH: /home/runner/codetriage-bundle
         run: |
           bash verification/metrics/types.sh verification/targets/codetriage "$RUNNER_TEMP/codetriage" "$RUNNER_TEMP/codetriage.csv"
-          revision=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("gems").filter_map { _1.dig("source", "revision") }.uniq.join(" ")' "$RUNNER_TEMP/codetriage/app/rbs_collection.lock.yaml")
-          echo "collection=$revision" >> "$GITHUB_OUTPUT"
+          echo "collection=none" >> "$GITHUB_OUTPUT"
       # Writebook loads ruby-vips when it boots, and ruby-vips needs libvips.
       - name: Install libvips
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
@@ -87,8 +88,7 @@ jobs:
           BUNDLE_PATH: /home/runner/writebook-bundle
         run: |
           bash verification/metrics/types.sh verification/targets/writebook "$RUNNER_TEMP/writebook" "$RUNNER_TEMP/writebook.csv"
-          revision=$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0]).fetch("gems").filter_map { _1.dig("source", "revision") }.uniq.join(" ")' "$RUNNER_TEMP/writebook/app/rbs_collection.lock.yaml")
-          echo "collection=$revision" >> "$GITHUB_OUTPUT"
+          echo "collection=none" >> "$GITHUB_OUTPUT"
       # One line per target, in the order of docs/goals.md.
       - name: Measure
         run: |

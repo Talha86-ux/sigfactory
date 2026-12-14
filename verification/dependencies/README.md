@@ -304,3 +304,27 @@ A file under a generator's `lib/generators/*/templates/` is a template, not Ruby
 The inventory lists such a file under `generator_templates` and does not count it as a parse error, so jbuilder's two templates no longer stop it.
 
 This anchor is weaker than a lock's own checksums: it trusts what RubyGems serves now and what the git remote holds at the commit, not what the author resolved.
+
+## Method bodies across Rails versions
+
+`body_versions.rb` digests the public methods, in the twelve Rails gems, whose names CodeTriage calls.
+A call is a Prism call node in `app`, `lib`, `test`, or `config`, the same count the daily metrics use.
+The digest is the Prism tree of the def, so a comment or a change of whitespace does not change it.
+Archives are kept only when their SHA-256 is the one RubyGems publishes.
+The 8.2 alpha is git commit `439aad5ac9b0af1c24ef0aa0ff05b0d07c9da9a7`, checked out and confirmed at that revision.
+
+```sh
+ruby verification/dependencies/body_versions.rb /path/to/codetriage "$cache" verification/dependencies/body_versions.jsonl
+```
+
+On 2026-12-14, Ruby 3.4.10, x86_64 Linux, CodeTriage `b1041cb` (808 call names, 2132 methods present in at least one version).
+The released versions are every final 8.0 and 8.1 from 8.0.0 through 8.1.4.1, betas and release candidates left out.
+Across a patch, 99.21% to 100% of the methods present on both sides have the same body.
+The lowest patch is 8.1.3.1 to 8.1.4, 1763 of 1777.
+From 8.0.5.2 to 8.1.0, 1622 of 1720 (94.3%) stay the same.
+From 8.1.4.1 to the alpha, 1468 of 1686 (87.1%) stay the same.
+
+Of the marker and digest premises that hold on 8.1.4.1, none stop on any patch step.
+`queries/portable_model_queries.rb` stops between 8.0.5.2 and 8.1.0.
+On the alpha, that contract stops, and so do `application/portable_effects.rb` and `web/portable_routes.rb`.
+The lines are in `body_versions.jsonl`, and the pairs are in `body_versions_summary.json`.

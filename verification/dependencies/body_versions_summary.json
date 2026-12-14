@@ -1,0 +1,365 @@
+{
+  "app": "CodeTriage b1041cb",
+  "versions": [
+    "8.0.0",
+    "8.0.0.1",
+    "8.0.1",
+    "8.0.2",
+    "8.0.2.1",
+    "8.0.3",
+    "8.0.4",
+    "8.0.4.1",
+    "8.0.5",
+    "8.0.5.1",
+    "8.0.5.2",
+    "8.1.0",
+    "8.1.1",
+    "8.1.2",
+    "8.1.2.1",
+    "8.1.3",
+    "8.1.3.1",
+    "8.1.4",
+    "8.1.4.1",
+    "439aad5ac9b0af1c24ef0aa0ff05b0d07c9da9a7"
+  ],
+  "methods": 2132,
+  "calls": 808,
+  "shares": [
+    {
+      "from": "8.0.0",
+      "to": "8.0.0.1",
+      "kind": "patch",
+      "both": 1734,
+      "same": 1734,
+      "share": 1.0
+    },
+    {
+      "from": "8.0.0.1",
+      "to": "8.0.1",
+      "kind": "patch",
+      "both": 1735,
+      "same": 1729,
+      "share": 0.9965
+    },
+    {
+      "from": "8.0.1",
+      "to": "8.0.2",
+      "kind": "patch",
+      "both": 1735,
+      "same": 1727,
+      "share": 0.9954
+    },
+    {
+      "from": "8.0.2",
+      "to": "8.0.2.1",
+      "kind": "patch",
+      "both": 1738,
+      "same": 1737,
+      "share": 0.9994
+    },
+    {
+      "from": "8.0.2.1",
+      "to": "8.0.3",
+      "kind": "patch",
+      "both": 1732,
+      "same": 1720,
+      "share": 0.9931
+    },
+    {
+      "from": "8.0.3",
+      "to": "8.0.4",
+      "kind": "patch",
+      "both": 1736,
+      "same": 1735,
+      "share": 0.9994
+    },
+    {
+      "from": "8.0.4",
+      "to": "8.0.4.1",
+      "kind": "patch",
+      "both": 1736,
+      "same": 1735,
+      "share": 0.9994
+    },
+    {
+      "from": "8.0.4.1",
+      "to": "8.0.5",
+      "kind": "patch",
+      "both": 1735,
+      "same": 1724,
+      "share": 0.9937
+    },
+    {
+      "from": "8.0.5",
+      "to": "8.0.5.1",
+      "kind": "patch",
+      "both": 1736,
+      "same": 1736,
+      "share": 1.0
+    },
+    {
+      "from": "8.0.5.1",
+      "to": "8.0.5.2",
+      "kind": "patch",
+      "both": 1736,
+      "same": 1731,
+      "share": 0.9971
+    },
+    {
+      "from": "8.1.0",
+      "to": "8.1.1",
+      "kind": "patch",
+      "both": 1777,
+      "same": 1776,
+      "share": 0.9994
+    },
+    {
+      "from": "8.1.1",
+      "to": "8.1.2",
+      "kind": "patch",
+      "both": 1776,
+      "same": 1768,
+      "share": 0.9955
+    },
+    {
+      "from": "8.1.2",
+      "to": "8.1.2.1",
+      "kind": "patch",
+      "both": 1777,
+      "same": 1775,
+      "share": 0.9989
+    },
+    {
+      "from": "8.1.2.1",
+      "to": "8.1.3",
+      "kind": "patch",
+      "both": 1777,
+      "same": 1771,
+      "share": 0.9966
+    },
+    {
+      "from": "8.1.3",
+      "to": "8.1.3.1",
+      "kind": "patch",
+      "both": 1777,
+      "same": 1777,
+      "share": 1.0
+    },
+    {
+      "from": "8.1.3.1",
+      "to": "8.1.4",
+      "kind": "patch",
+      "both": 1777,
+      "same": 1763,
+      "share": 0.9921
+    },
+    {
+      "from": "8.1.4",
+      "to": "8.1.4.1",
+      "kind": "patch",
+      "both": 1780,
+      "same": 1775,
+      "share": 0.9972
+    },
+    {
+      "from": "8.0.5.2",
+      "to": "8.1.0",
+      "kind": "minor",
+      "both": 1720,
+      "same": 1622,
+      "share": 0.943
+    },
+    {
+      "from": "8.1.4.1",
+      "to": "439aad5ac9b0af1c24ef0aa0ff05b0d07c9da9a7",
+      "kind": "minor",
+      "both": 1686,
+      "same": 1468,
+      "share": 0.8707
+    }
+  ],
+  "premises": [
+    {
+      "from": "8.0.0",
+      "to": "8.0.0.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.0.1",
+      "to": "8.0.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.1",
+      "to": "8.0.2",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.2",
+      "to": "8.0.2.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.2.1",
+      "to": "8.0.3",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.3",
+      "to": "8.0.4",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.4",
+      "to": "8.0.4.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.4.1",
+      "to": "8.0.5",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.5",
+      "to": "8.0.5.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.5.1",
+      "to": "8.0.5.2",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.0",
+      "to": "8.1.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.1",
+      "to": "8.1.2",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.2",
+      "to": "8.1.2.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.2.1",
+      "to": "8.1.3",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.3",
+      "to": "8.1.3.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.3.1",
+      "to": "8.1.4",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.1.4",
+      "to": "8.1.4.1",
+      "kind": "patch",
+      "kept": 21,
+      "stopped": 0,
+      "stopped_contracts": []
+    },
+    {
+      "from": "8.0.5.2",
+      "to": "8.1.0",
+      "kind": "minor",
+      "kept": 20,
+      "stopped": 1,
+      "stopped_contracts": [
+        {
+          "contract": "queries/portable_model_queries.rb",
+          "failed": [
+            "marker lib/active_support/delegation.rb"
+          ]
+        }
+      ]
+    },
+    {
+      "from": "8.1.4.1",
+      "to": "439aad5ac9b0af1c24ef0aa0ff05b0d07c9da9a7",
+      "kind": "minor",
+      "kept": 18,
+      "stopped": 3,
+      "stopped_contracts": [
+        {
+          "contract": "application/portable_effects.rb",
+          "failed": [
+            "marker lib/action_cable/subscription_adapter/async.rb"
+          ]
+        },
+        {
+          "contract": "queries/portable_model_queries.rb",
+          "failed": [
+            "marker lib/active_record/associations/belongs_to_polymorphic_association.rb",
+            "marker lib/active_record/associations/belongs_to_polymorphic_association.rb",
+            "marker lib/active_record/associations/association_scope.rb"
+          ]
+        },
+        {
+          "contract": "web/portable_routes.rb",
+          "failed": [
+            "marker lib/action_dispatch/testing/assertions/routing.rb",
+            "marker lib/action_dispatch/testing/assertions/routing.rb",
+            "marker lib/action_dispatch/testing/assertions/routing.rb"
+          ]
+        }
+      ]
+    }
+  ]
+}

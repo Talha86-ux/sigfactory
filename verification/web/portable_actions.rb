@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../application/portable_flow"
+require_relative "../dependencies/method_digests"
 
 # Entry facts apply to framework dispatch only. Leave the original file
 # untouched and preserve source coordinates in the checker copy.
@@ -19,6 +20,7 @@ module PortableActions
                  "run_callbacks(:process_action) do"]
       offsets = markers.map { lines.index(_1) }
       return if offsets.include?(nil)
+      return unless MethodDigests.reviewed?(gem.fetch(:id), path, source, markers, offsets.map(&:succ))
       return { path:, digest: Digest::SHA256.hexdigest(source), lines: offsets.map(&:succ) }
     end
     nil

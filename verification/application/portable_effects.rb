@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "portable_flow"
+require_relative "../dependencies/method_digests"
 
 # A scoped experiment for the test adapter. Values returned by production
 # transports are independent and must not inherit these signatures.
@@ -38,6 +39,7 @@ module PortableEffects
         lines = source.lines
         offsets = patterns.map { |p| lines.index { |line| !line.lstrip.start_with?("#") && line.include?(p) } }
         return if offsets.include?(nil)
+        return unless MethodDigests.reviewed?(gem.fetch(:id), file, source, patterns, offsets.map(&:succ))
         evidence[file] = { gem: gem[:id], digest: Digest::SHA256.hexdigest(source), lines: offsets.map(&:succ) }
       end
       return unless (paths.keys - evidence.keys).empty?

@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+# Holds a marker premise to the method it sits in. A marker line can stay
+# while another line of its method changes (between Rails 8.1.3 and 8.1.4.1,
+# 6 of the 184 methods the markers sit in did so), so a marker alone lets an
+# unreviewed body through. Here each marker found inside a def names that
+# def, and the def's body digest must be on the reviewed list in
+# metrics/premises.lock.json. A marker in a class body names no method and
+# stays a bare marker: it is a fact about the class's shape.
+#
+# The digest is the SHA-256 of the def's tokens with comments and line
+# breaks left out, so whitespace and comments do not count. Tokens and not
+# the printed Prism tree: the printed tree changes with Prism's version, and
+# the reviewed list must not.
+#
+# The digest covers the method, not what it calls. The replays on the app's
+# locked gems are the check for callees.
+require "digest"
+require "json"
+require "prism"
+
+module MethodDigests
+  LOCK = File.expand_path("../metrics/premises.lock.json", __dir__)
+  # Set to a file to append each method a lookup reaches instead of
+  # stopping; method_review.rb absorbs the file into the lock.
+  RECORD = "SIGFACTORY_METHOD_RECORD"
+  SKIPPED = %i[COMMENT EMBDOC_BEGIN EMBDOC_LINE EMBDOC_END NEWLINE IGNORED_NEWLINE EOF __END__].freeze
+
+  Method = Struct.new(:key, :digest, :first, :last, :range, keyword_init: true)
+
+  # Every def of a source, keyed by its nesting, its name, and its place
+  # among defs of the same name: "ActionController::Parameters#[]@0".
+  def self.methods(source)
+    @methods ||= {}
+    @methods[Digest::SHA256.hexdigest(source)] ||= begin
+      result = Prism.parse_lex(source)
+      tokens = result.value.last.filter_map { |token, _| token unless SKIPPED.include?(token.type) }
+      found = []
+      walk = lambda do |node, nesting|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          inner = nesting + [node.constant_path.slice]
+          node.compact_child_nodes.each { walk.(_1, inner) }
+          next
+        when Prism::SingletonClassNode
+          inner = nesting + ["<<#{node.expression.slice}"]
+          node.compact_child_nodes.each { walk.(_1, inner) }
+          next
+        when Prism::DefNode
+          base = "#{nesting.join('::')}#{node.receiver ? '.' : '#'}#{node.name}"
+          index = found.count { _1.key.sub(/@\d+\z/, "") == base }
+          location = node.location
+          found << Method.new(key: "#{base}@#{index}", first: location.start_line, last: location.end_line,
+                              range: location.start_offset...location.end_offset)
+        end
+        node.compact_child_nodes.each { walk.(_1, nesting) }
+      end
+      walk.(result.value.first, [])
+      found.each do |method|
+        inside = tokens.select { method.range.cover?(_1.location.start_offset) }
+        method.digest = Digest::SHA256.hexdigest(inside.map(&:value).join("\0"))
+      end
+      found
+    end
+  end
+
+  # The innermost def around a 1-based line, or nil in a class body.
+  def self.around(source, line)
+    methods(source).select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
+  end
+
+  def self.gem_name(gem)
+    gem[/\A(.+?)-\d[^-]*(?:-.+)?\z/, 1] || gem
+  end
+
+  def self.key(gem, path, method) = "#{gem_name(gem)} #{path} #{method.key}"
+
+  def self.lock
+    @lock ||= File.exist?(LOCK) ? JSON.parse(File.read(LOCK)) : {}
+  end
+
+  # True when every def that a found marker sits in has a reviewed body.
+  # markers and lines run in step: lines are the 1-based lines each marker
+  # was found on. A stop names the method on stderr with the command that
+  # shows its diff, so the stop is a work item.
+  def self.reviewed?(gem, path, source, markers, lines)
+    by_method = {}
+    markers.zip(lines).each do |marker, line|
+      method = around(source, line) or next
+      (by_method[method] ||= []).concat(Array(marker))
+    end
+    record = ENV[RECORD]
+    by_method.all? do |method, texts|
+      name = key(gem, path, method)
+      if record && !record.empty?
+        File.open(record, "a") { _1.puts(JSON.generate({ key: name, digest: method.digest, gem:, markers: texts.uniq })) }
+        next true
+      end
+      next true if lock.dig(name, "reviewed")&.key?(method.digest)
+      warn "premise stopped: #{name} has the unreviewed body #{method.digest[0, 12]} in #{gem}. " \
+           "Read it with: ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache> [<cache with the reviewed gem>...]"
+      false
+    end
+  end
+end

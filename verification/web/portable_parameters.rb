@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "portable_actions"
+require_relative "../dependencies/method_digests"
 
 module PortableParameters
   SCALARS = %w[String Symbol NilClass Numeric TrueClass FalseClass Date Time StringIO IO ActionDispatch::Http::UploadedFile Rack::Test::UploadedFile].freeze
@@ -49,6 +50,7 @@ module PortableParameters
       scalars = table&.lines&.filter_map { _1.strip[/\A([A-Z]\w*(?:::[A-Z]\w*)*),\z/, 1] }
       return unless scalars == SCALARS
     end
+    return unless MethodDigests.reviewed?(gem, path, source, markers, found.map(&:succ))
     { gem:, sha256: Digest::SHA256.hexdigest(source), lines: found.map(&:succ) }
   end
 

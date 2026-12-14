@@ -96,10 +96,15 @@ if $PROGRAM_NAME == __FILE__
   portable = JSON.parse(File.read(File.join(output, "portable.json")))
   report = portable.fetch("routes")
   lines = ["import Routes", "open Sigfactory.Routes"]
+  # The path helpers that integration tests inherit are in the
+  # signature of the integration contract, which it writes whether it
+  # adds lines or not; a run that stopped before it has the routes alone.
+  signatures = File.join(output, "contracts", "integration", "signature.rbs")
+  signatures = File.join(output, "routed.rbs") unless File.file?(signatures)
   if report["helpers"]
     roots = report.fetch("roots")
-    roots += ["ActionDispatch::IntegrationTest"] if portable.fetch("integration").fetch("inherited_paths", 0).positive?
-    lines.concat(RouteCertificates.render(report.merge("roots" => roots), File.read(File.join(output, "integrated.rbs"))))
+    roots += ["ActionDispatch::IntegrationTest"] if portable.fetch("contracts").fetch("integration").fetch("inherited_paths", 0).positive?
+    lines.concat(RouteCertificates.render(report.merge("roots" => roots), File.read(signatures)))
   elsif report["observation"]
     lines.concat(RouteCertificates.verify_observation(report.fetch("observation")))
   end

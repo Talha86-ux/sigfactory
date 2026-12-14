@@ -32,7 +32,6 @@ module Contracts
     assertions
     formatted
     routes
-    integration
     application_surface
     model_surface
     with_application

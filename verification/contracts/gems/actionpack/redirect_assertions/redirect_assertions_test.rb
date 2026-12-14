@@ -28,13 +28,13 @@ RBS
 
   # The run stands on no file, and its conformance ran on the same.
   def test_an_integration_test_gets_the_signature_the_module_wrote
-    text, = written("redirect_assertions", text: BEFORE, report: { integration: { sources: {} } },
+    text, = written("redirect_assertions", text: BEFORE, report: { contracts: { integration: { written: true } } },
       sources: {}, seen: { assertions: [] })
     assert_equal WRITTEN, text
   end
 
   def test_no_integration_test_leaves_the_signatures_as_they_are
     assert_equal [BEFORE, { unresolved: "no matching integration sources" }],
-      written("redirect_assertions", text: BEFORE, report: { integration: {} })
+      written("redirect_assertions", text: BEFORE, report: { contracts: { integration: {} } })
   end
 end

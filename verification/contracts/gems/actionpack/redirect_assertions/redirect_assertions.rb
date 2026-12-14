@@ -37,7 +37,7 @@ module Contracts
       "(redirect_match, { status: redirect_status }, ?::String?) -> true"].freeze
 
     def self.write(page)
-      page.stop("no matching integration sources") unless page.report[:integration][:sources]
+      page.stop("no matching integration sources") unless page.wrote("integration")
       page.observed
       page.add(<<~RBS)
         class ::ActionDispatch::IntegrationTest

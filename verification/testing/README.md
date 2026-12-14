@@ -66,42 +66,7 @@ that still cannot load leaves the plan unresolved.
 
 ## Integration test contracts
 
-The integrated stage uses the locked Action Pack, Rack, Rack Test and
-Rails DOM Testing sources to recover request and assertion methods for
-standard `ActionDispatch::IntegrationTest` subclasses. The signatures
-cover GET and POST with ordinary request parameters, numeric and symbolic
-response assertions, and CSS selectors with common comparison arguments,
-positional or as keywords (`text:`, `count:`). `get` and `post` take the
-keywords the locked `Session#process` takes, read from its parameters:
-`query:` and `body:` come with Rails 8.2, and a keyword this contract has
-no type for stays untyped.
-A conformance lists the public methods of the locked Nokogiri and its node set;
-the declarations type the ones the contract needs and leave the rest
-untyped.
-When the app's routes are available, the same named path signatures are
-included on the integration test class.
-
-The selector result is nullable. A regular empty selection returns an
-empty Nokogiri node set. The special assertion that the document has no
-body returns nil when asked for a count of zero.
-[Integration.lean](../lean/Integration.lean) models those return paths and
-checks the alternatives from the emitted RBS.
-
-To reproduce the runtime observations in a fresh process, use the
-lockfile, the archive cache for the current platform and the inventory
-from a portable run.
-
-```sh
-bash verification/testing/integration_check.sh "$app/Gemfile.lock" "$cache" \
-  "$output/gems.json" "$output/integration-observations.json"
-```
-
-The conformance activates the locked dependency closure and exercises a
-small in-memory Rack app with route helpers. It verifies status returns,
-response assertions, the selector result and block argument, and
-rejected calls. The modeled request values exclude arbitrary Rack
-environments and multipart uploads. Selector substitutions and the
-full Nokogiri node-set API remain unresolved.
+This contract has a folder of its own: [contracts/gems/actionpack/integration](../contracts/gems/actionpack/integration/README.md).
 
 ## Test classes the checker declares
 

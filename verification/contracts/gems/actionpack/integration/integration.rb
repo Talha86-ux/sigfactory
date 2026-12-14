@@ -1,0 +1,169 @@
+# frozen_string_literal: true
+
+# The contract of an integration test's requests and assertions: get and
+# post take the keywords of the locked Session#process and return the
+# status, assert_response returns true, and assert_select returns the
+# matched node set, or nil for a selection of no body. The test also
+# answers the path helpers of the application's routes. README.md beside
+# this file says what it stands on.
+#
+# Boundary: this file reads the locked source, the report of the test and
+# route stages, and what the conformance saw, and writes signatures. It
+# loads no gem; integration_conformance.rb runs the session in the
+# target's bundle.
+
+require "prism"
+require_relative "../../../contract"
+require_relative "../../../../web/portable_routes"
+require_relative "../../../../web/portable_application"
+
+module Contracts
+  class Integration < Contract
+    about "An integration test's get, post, assert_response, and assert_select, and the path helpers of the application's routes."
+    # The place before the old stage, after the routes.
+    after "routes"
+
+    # get and post forward their keywords to Session#process, so the
+    # helpers take the keywords the locked process takes, whatever the
+    # version. The block reads them from the locked file: each keyword
+    # optional, after the two positional parameters method and path.
+    stands_on "actionpack", "lib/action_dispatch/testing/integration.rb" => [
+      "def get(path, **args)", "process(:get, path, **args)",
+      "def post(path, **args)", "process(:post, path, **args)",
+      "response = _mock_session.last_response", "response.status", "if env.present?",
+      "include ActionDispatch::Assertions", "include Integration::Runner", "include Behavior",
+      ['result = integration_session.#{method}(...)', "result = integration_session.get(...)"],
+      ['result = integration_session.#{method}(...)', "result = integration_session.post(...)"], "result",
+      "include app.routes.url_helpers", "integration_session.public_send(method, ...).tap do"
+    ] do |source|
+      keywords = process_keywords(source)
+      keywords ? { process_keywords: keywords } : {}
+    end
+    stands_on "actionpack",
+      "lib/action_dispatch/testing/assertions.rb" => ["include ResponseAssertions", "include Rails::Dom::Testing::Assertions"],
+      "lib/action_dispatch/testing/assertions/response.rb" => ["def assert_response(type, message = nil)",
+        "assert @response.public_send(RESPONSE_PREDICATES[type]), message",
+        "assert_equal AssertionResponse.new(type).code, @response.response_code, message"]
+    stands_on "rails-dom-testing",
+      "lib/rails/dom/testing/assertions.rb" => ["include SelectorAssertions"],
+      "lib/rails/dom/testing/assertions/selector_assertions.rb" => [
+        "alias_method :assert_select, :assert_dom", "dom_assertions(selector, &block)",
+        "private def dom_assertions(selector, &block)", "if selector.selecting_no_body?", "return",
+        "selector.select.tap do |matches|", "nest_selection(matches, &block) unless matches.empty?"
+      ],
+      "lib/rails/dom/testing/assertions/selector_assertions/html_selector.rb" => [
+        "def selecting_no_body? # :nodoc:", '@selector == "body" && @tests[:count] == 0',
+        "filter @root.css(@selector, context)", "Nokogiri::XML::NodeSet.new(matches.document, remaining)",
+        "when Hash", "comparisons = comparator", "@strict = comparisons[:strict]", "when String, Regexp", "when Integer",
+        "when Range", "when FalseClass", "when NilClass, TrueClass"
+      ]
+    stands_on "rack-test", "lib/rack/test.rb" => ["status, headers, body = @app.call(env).to_a",
+      "@last_response = MockResponse.new(status, headers, body, env['rack.errors'].flush)"]
+    stands_on "rack",
+      "lib/rack/mock_response.rb" => ["class MockResponse < Rack::Response", "super(body, status, headers)"],
+      "lib/rack/response.rb" => ["@status = status.to_i"]
+    derives "the keywords of ActionDispatch::Integration::Session#process, read from the locked method"
+    # It runs requests and assertions against a Rack lambda in the
+    # target's bundle, which loads the locked Nokogiri whose methods the
+    # contract declares.
+    observed_by "integration_conformance", on: :target
+    assumes "standard Rails integration session and response assertions", "the Rack application exposes the app's RouteSet",
+      "normal returns for standard request values and ordinary CSS selectors"
+
+    INTEGRATION = "lib/action_dispatch/testing/integration.rb"
+    # The value each keyword of process takes. A keyword the locked method
+    # has and this list lacks stays untyped.
+    KEYWORD_TYPES = {
+      "params" => "request_params", "headers" => "::Hash[::String, ::String]?", "env" => "::Hash[untyped, untyped]?",
+      "xhr" => "bool", "as" => "::Symbol?", "query" => "request_params", "body" => "request_params"
+    }.freeze
+    # What the conformance's requests and selections returned.
+    OBSERVED = {
+      get: 202, post: 201, response: true, symbolic: true,
+      selection_classes: ["Nokogiri::XML::NodeSet"] * 4, zero_body_class: "NilClass"
+    }.freeze
+    # The return of each method as the certificate decodes it, and the
+    # operation of the Lean model it is.
+    KINDS = { "::Integer" => ".integer", "true" => ".success", "nil" => ".nil", "::Nokogiri::XML::NodeSet" => ".nodes" }.freeze
+    OPERATIONS = { get: ".request", post: ".request", assert_response: ".responseAssertion", assert_select: ".selection" }.freeze
+
+    # The keywords of Session#process in the locked source, or nil when the
+    # method has another shape.
+    def self.process_keywords(source)
+      session = Prism.parse(source).value.breadth_first_search { _1.is_a?(Prism::ClassNode) && _1.name == :Session }
+      process = session&.body&.body&.find { _1.is_a?(Prism::DefNode) && _1.name == :process && !_1.receiver }
+      parameters = process&.parameters
+      return unless parameters && parameters.requireds.map(&:name) == %i[method path] && parameters.optionals.empty? &&
+        parameters.rest.nil? && parameters.posts.empty? && parameters.keyword_rest.nil? && parameters.block.nil? &&
+        parameters.keywords.all?(Prism::OptionalKeywordParameterNode)
+      parameters.keywords.map { _1.name.to_s }
+    end
+
+    def self.write(page)
+      classes = page.report.fetch(:assertions).fetch(:classes).select { _1[:parent] == "ActionDispatch::IntegrationTest" }
+      page.stop("no integration test subclasses") if classes.empty?
+      keywords = page.sources.fetch(INTEGRATION)[:process_keywords]
+      page.stop("Session#process of another shape") unless keywords
+      seen = page.observed(**OBSERVED)
+      request = keywords.map { "?#{_1}: #{KEYWORD_TYPES.fetch(_1, 'untyped')}" }.join(", ")
+      # Nokogiri and its node set are declared with every public method the
+      # locked Nokogiri answers, untyped, so the declaration refuses none.
+      page.add("module ::Nokogiri\n#{PortableApplication.untyped(seen.fetch('nokogiri'), [], 'self.')}  module XML\n    class NodeSet\n" \
+        "#{PortableApplication.untyped(seen.fetch('node_set'), []).gsub(/^/, '    ')}    end\n  end\nend\n")
+      # assert_select takes its comparisons as a trailing Hash, read by key;
+      # it ignores any other key, so the keyword overload accepts the rest.
+      page.add(<<~RBS)
+        class ::ActionDispatch::IntegrationTest
+          type request_value = ::String | ::Integer | ::Float | bool | nil | ::Array[request_value] | ::Hash[::String | ::Symbol, request_value]
+          type request_params = ::String | ::Hash[::String | ::Symbol, request_value] | nil
+          type selector_match = ::Integer | ::String | ::Regexp | ::Range[::Integer] | bool | nil
+          def get: (::String, #{request}) -> ::Integer
+          def post: (::String, #{request}) -> ::Integer
+          def assert_response: (::Integer | ::Symbol, ?::String?) -> true
+          def assert_select: (::String, ?selector_match, ?::String?) ?{ (::Nokogiri::XML::NodeSet) -> void } -> ::Nokogiri::XML::NodeSet?
+                    | (::String, ?text: ::String | ::Regexp, ?html: ::String | ::Regexp, ?count: ::Integer, ?minimum: ::Integer, ?maximum: ::Integer, ?strict: bool, **untyped) ?{ (::Nokogiri::XML::NodeSet) -> void } -> ::Nokogiri::XML::NodeSet?
+      RBS
+      routes = page.report.fetch(:routes)
+      helpers = routes.fetch(:helpers, [])
+      helpers.each { page.add("  def #{_1.fetch('name')}: #{PortableRoutes.overloads(_1).join("\n           | ")}\n") }
+      page.add(PortableApplication.untyped(routes.fetch(:untyped_helpers, []), []))
+      page.add("end\n")
+      page.note(classes:, process_keywords: keywords, inherited_paths: helpers.size)
+    end
+
+    def self.examples(probe, _report)
+      probe.inherits "::ActionDispatch::IntegrationTest"
+      probe.accepts 'get("/items", params: { names: ["new"] })', as: "::Integer"
+      probe.accepts 'post("/items", params: { flag: true }, as: :json)', as: "::Integer"
+      probe.accepts "assert_response(:success)", as: "true"
+      probe.accepts 'assert_select("b", 1)', as: "::Nokogiri::XML::NodeSet?"
+      probe.accepts 'assert_select("body", 0)', as: "::Nokogiri::XML::NodeSet?"
+      probe.accepts 'assert_select("b", text: /a/, count: 1)', as: "::Nokogiri::XML::NodeSet?"
+      probe.refuses 'assert_select("body", 0)', as: "::Nokogiri::XML::NodeSet"
+      probe.refuses 'get("/items")', as: "::String"
+      probe.refuses 'assert_select("b", :invalid)', as: "::Nokogiri::XML::NodeSet?", because: "Ruby::ArgumentTypeMismatch"
+    end
+
+    def self.certify(lean, _report, signatures)
+      OPERATIONS.each do |name, operation|
+        written = signatures.methods("ActionDispatch::IntegrationTest", name)
+        raise "Unexpected integration overloads of #{name}" unless written.one?
+        # Each overload, positional or keyword, must return what the model admits.
+        written.first.overloads.each do |overload|
+          lean.decide "covers", operation, kinds(overload.method_type.type.return_type),
+            about: "What #{name} returns, against what the model says it returns."
+        end
+      end
+    end
+
+    # The kinds of a return type, as the Lean model names them.
+    def self.kinds(type)
+      alternatives = case type
+                     when RBS::Types::Optional then [type.type.to_s, "nil"]
+                     when RBS::Types::Union then type.types.map(&:to_s)
+                     else [type.to_s]
+                     end
+      "[#{alternatives.map { KINDS.fetch(_1) }.join(', ')}]"
+    end
+  end
+end

@@ -211,19 +211,6 @@ bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$outpu
   conformance_bundle
   conformance "$root"/verification/models/money_conformance.rb "$output/money_plan.json"
 ) > "$output/money_observations.json"
-(
-  target_bundle
-  conformance "$root"/verification/testing/nokogiri_conformance.rb "$app/Gemfile.lock"
-) > "$output/nokogiri_observations.json"
-# The integration test's requests and assertions need no app: the
-# conformance runs them on the target's gems against a Rack lambda.
-bundle exec ruby -e \
-  'require_relative "verification/testing/portable_integration"; puts JSON.pretty_generate(PortableIntegration.evidence(File.binread(ARGV.fetch(0)), ARGV.fetch(1)) || { unresolved: "no verified integration sources" })' \
-  "$app/Gemfile.lock" "$cache" > "$output/integration_evidence.json"
-(
-  target_bundle
-  conformance "$root"/verification/testing/integration_conformance.rb - "$output/integration_evidence.json"
-) > "$output/integration_observations.json"
 bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
 (
   target_bundle
@@ -279,7 +266,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Integration.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -304,7 +291,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
   fi
 done 3< "$output/contracts.txt"
 bundle exec rbs -I "$output/routed.rbs" validate
-bundle exec rbs -I "$output/integrated.rbs" validate
 bundle exec rbs -I "$output/controller_responses.rbs" validate
 bundle exec rbs -I "$output/model_queries.rbs" validate
 bundle exec ruby verification/queries/finder_certificates.rb "$output"
@@ -339,9 +325,6 @@ done 3< "$output/contracts.txt"
 bundle exec ruby verification/web/route_certificates.rb "$output"
 lean -o "$build/Routes.olean" verification/lean/Routes.lean
 LEAN_PATH="$build" lean "$output/RouteChecks.lean"
-bundle exec ruby verification/testing/integration_certificates.rb "$output"
-lean -o "$build/Integration.olean" verification/lean/Integration.lean
-LEAN_PATH="$build" lean "$output/IntegrationChecks.lean"
 bundle exec ruby verification/application/skeleton_certificates.rb "$output"
 lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
 LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"

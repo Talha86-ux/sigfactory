@@ -1,3 +1,6 @@
+-- What the requests and assertions of an integration test return: a
+-- request the status, a response assertion true, and a selection the
+-- matched nodes, or nil for a selection of no body.
 import Std
 
 namespace Sigfactory.Integration

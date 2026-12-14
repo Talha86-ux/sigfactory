@@ -79,6 +79,7 @@ The head says what the contract stands on, in words that every tool reads from t
 | `after` | The stage of the pipeline, or the contract, whose signatures it reads |
 | `stands_on` | The gem, its files, and the marker lines the contract reads, each named by its method. A block gives more evidence of one file, or nil when the file does not say what the contract needs |
 | `derives` | A premise that the contract reads from the locked code itself on each run, in place of a marker line. The block of `stands_on` does the reading |
+| `stands_on ..., part: :name` | Lines that only a part of the contract stands on. The contract writes without them, asks `page.part?(:name)`, and leaves the part out where the lock does not hold the lines. The plan and the report hold the evidence of the parts that stand, and the report names them as `parts` |
 | `at_run_time` | A value that the reviewed methods read while they run, and how the contract holds it: `:argument`, or `guarded:`, `assumed:`, `free:` with the reason |
 | `observed_by` | The conformances that run the methods the contract reads |
 | `assumes` | What the contract takes for true of an application without a check |
@@ -142,6 +143,7 @@ end
 - `plan: :required` ties the run to the files the contract stands on (`stands_on`): the block runs only when each of those files is the one the bundle loads. With other files loaded the conformance runs nothing and says why.
 - `check.saw(facts)` hands over plain values that JSON holds. A conformance with no `plan: :required` may not hand facts.
 - `check.sources` gives the evidence of each file in the plan, by path: what the block of `stands_on` gave beside the digest, such as the evidence of a file that is in no gem.
+- `check.part?(:name)` says whether a part of the contract (`stands_on ..., part: :name`) stands on this run's lock, as the plan says. The files of a part that stands are among `check.sources`, so the block runs only when the bundle loads those files too.
 - Where the cases depend on the application, the contract says `asks("config/parcels.rb") { |text| ... }` in its head: the block reads the question from the text of that file of the application, such as the names a routes file gives. The plan holds the answer of the block, the conformance finds it as `check.asked.fetch("config/parcels.rb")` and reads no file of the application itself, and `write` finds it as `page.asked`. A file the application does not have gives nil. A path with a `*` is a pattern, `asks("app/parcels/**/*.rb") { |texts| ... }`: the block gets the text of each file it matches, by path. A link that leads out of the application is not its file: one path gives nil, and a pattern stops the run. The run stops when the conformance answered another question than this run's.
 - `page.observed` gives the facts in `write`. The contract stops there, with the reason in its report, when no conformance ran or when it ran on other files, and the run stops when the conformance ran on another lock than this run's.
   A keyword names a fact that the signatures are written for, with its value: `page.observed(kinds: KINDS)`. The run stops with an error when the conformance saw another value, and the error names the fact. That is an error and not a `page.stop`: the signatures would say what the gems do not do, so someone must read the gem and change the contract. Use `page.stop` where the application gives no reason to write.
@@ -192,7 +194,7 @@ A contract that moves from an area directory writes the same signatures after th
 ## A certificate
 
 Follow "Say what a Lean proof holds for" in [the skill](../../.agents/skills/sigfactory-lean-verification/SKILL.md).
-In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`contract_case.rb`](contract_case.rb) builds the model once and gives a test `certified`, and `written` for what a contract writes on a made-up run; a test has no lock and no archives, so it names the evidence the run stands on as `sources:` and what the conformance saw on it as `seen:`, and never puts a method of its own on the contract).
+In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`contract_case.rb`](contract_case.rb) builds the model once and gives a test `certified`, and `written` for what a contract writes on a made-up run; a test has no lock and no archives, so it names the evidence the run stands on as `sources:`, the parts of the contract that stand as `parts:`, and what the conformance saw on it as `seen:`, and never puts a method of its own on the contract).
 
 ## What the layout does not give yet
 

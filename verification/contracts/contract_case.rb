@@ -29,13 +29,17 @@ module Contracts
     # Runs the block with the contract standing on this evidence, whatever
     # the lock and the cache: the one place a test stands in for the
     # reading of archives.
-    def self.standing(contract, sources)
+    def self.standing(contract, sources, parts = [])
       return yield unless sources
+      unknown = parts - contract.parts.keys
+      raise ArgumentError, "#{contract.name} has no part named #{unknown.join(', ')}" unless unknown.empty?
       contract.define_singleton_method(:sources) { |*| sources }
+      contract.define_singleton_method(:standing) { |*| parts.to_h { [_1, {}] } }
       begin
         yield
       ensure
         contract.singleton_class.remove_method(:sources)
+        contract.singleton_class.remove_method(:standing)
       end
     end
 
@@ -50,13 +54,15 @@ module Contracts
     # evidence that the contract stands on in this run, in their place,
     # and `seen` is what its conformance saw on that evidence. Without
     # `sources` the run is one where the contract stops or adds nothing.
+    # `parts` names the parts of the contract (`stands_on ..., part:`)
+    # that stand in this run; their evidence is among `sources`.
     # `observations` is the whole document of the conformance, for a
     # conformance that did not get as far as seeing anything.
-    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, seen: nil, observations: nil)
+    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil)
       contract = contract(name).implementation
       Dir.mktmpdir do |folder|
         run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "")
-        ContractCase.standing(contract, sources) do
+        ContractCase.standing(contract, sources, parts) do
           observations ||= contract.plan(run.lock, run.cache, root).merge(seen:) if seen
           File.write(File.join(folder, "observations.json"), JSON.generate(observations)) if observations
           contract.render(run)

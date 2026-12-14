@@ -131,6 +131,39 @@ class ContractsTest < Minitest::Test
     end
   end
 
+  # A part of a contract can stand on lines of its own. The contract
+  # writes without them, and says which parts stood.
+  def test_a_part_of_a_contract_stands_on_lines_of_its_own
+    body = <<~'RUBY'
+          stands_on "parcel_post", { "lib/parcel_post/stamp.rb" => ["def code"] }, part: :stamps
+          stands_on "parcel_post", "lib/parcel_post/seal.rb" => ["def wax"], part: :seals
+          def self.write(page)
+            page.add("class ::Parted\nend\n")
+            page.add("class ::Stamped\nend\n") if page.part?(:stamps)
+            page.add("class ::Sealed\nend\n") if page.part?(:seals)
+            page.part?(:ribbons) if page.report[:ask_for_another]
+          end
+    RUBY
+    dir = root("shapes/plain_parted" => body)
+    parted = Contracts.all(dir).first.implementation
+    assert_empty parted.premises
+    assert_equal %i[stamps seals], parted.parts.keys
+    held = { "lib/parcel_post/stamp.rb" => { "gem" => "parcel_post-1.0", "sha256" => "0" * 64, "lines" => [1] } }
+    # The made-up lock holds the stamp's line and not the seal's.
+    parted.define_singleton_method(:evidence) do |files, _lock, _cache|
+      next {} if files.empty?
+      files.dig("parcel_post", "lib/parcel_post/stamp.rb") && held.dup
+    end
+    assert_equal held, parted.sources(LOCK, "/cache")
+    assert_equal [[:stamps], held], parted.plan(LOCK, "/cache").values_at(:parts, :sources)
+    run = ->(report) { Contracts::Run.new(root: "/app", files: {}, lock: LOCK, cache: "/cache", folder: "/none", report:, text: "") }
+    text, report = parted.render(run.({}))
+    assert_equal "class ::Parted\nend\nclass ::Stamped\nend\n", text
+    assert_equal [[:stamps], held], report.values_at(:parts, :sources)
+    assert_match(/PlainParted has no part named ribbons/, assert_raises(ArgumentError) { parted.render(run.({ ask_for_another: true })) }.message)
+    assert_includes Contracts::Index.text(Contracts.all(dir)), "- Its part `stamps` stands on parcel_post: 1 line of 1 file\n"
+  end
+
   # The question is read from the application once for the plan, and the
   # contract holds its conformance to the question of its own run.
   def test_a_contract_asks_its_conformance_about_the_application

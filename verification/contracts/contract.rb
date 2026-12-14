@@ -36,6 +36,7 @@ module Contracts
       def inherited(contract)
         super
         contract.instance_variable_set(:@premises, {})
+        contract.instance_variable_set(:@parts, {})
         contract.instance_variable_set(:@evidence, {})
         contract.instance_variable_set(:@run_time_values, {})
         contract.instance_variable_set(:@observers, [])
@@ -45,7 +46,7 @@ module Contracts
         contract.instance_variable_set(:@questions, {})
       end
 
-      attr_reader :premises, :run_time_values, :observers, :assumptions, :derived, :questions
+      attr_reader :premises, :parts, :run_time_values, :observers, :assumptions, :derived, :questions
 
       # Whose gems the contract's own conformance runs on: nil for the gems
       # the pipeline's conformances share, :target for the target's own,
@@ -61,8 +62,17 @@ module Contracts
       # The lines of a gem's files that the contract reads, each named by
       # its method. The block gives more evidence of one file, or nil when
       # the file does not say what the contract needs.
-      def stands_on(gem, files, &evidence)
-        (@premises[gem] ||= {}).merge!(files)
+      #
+      # `part:` names lines that only a part of the contract stands on,
+      # such as what it adds for a system test. The contract writes
+      # without them: it asks `page.part?(:name)` and leaves that part out
+      # where the lock does not hold the lines.
+      def stands_on(gem, files = {}, part: nil, **more, &evidence)
+        # The files may come with no braces around them, which Ruby hands
+        # over beside `part:`.
+        files = files.merge(more)
+        held = part ? (@parts[part] ||= {}) : @premises
+        (held[gem] ||= {}).merge!(files)
         files.each_key { @evidence[_1] = evidence } if evidence
       end
 
@@ -135,18 +145,33 @@ module Contracts
       def assumes(*sentences) = @assumptions.concat(sentences)
 
       # The evidence of each file the contract stands on, or nil when one
-      # does not stand on this lock.
-      def sources(lock, cache)
-        PortableParameters.sources(lock, cache, files: premises) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
+      # does not stand on this lock. The files of a part that stands on
+      # this lock are among them, so the conformance is held to those too.
+      def sources(lock, cache, held = standing(lock, cache))
+        found = evidence(premises, lock, cache) or return
+        held.each_value { found.merge!(_1) }
+        found
+      end
+
+      # The evidence of each part whose lines this lock holds, by the
+      # part's name.
+      def standing(lock, cache)
+        parts.filter_map { |name, files| (found = evidence(files, lock, cache)) && [name, found] }.to_h
+      end
+
+      private def evidence(files, lock, cache)
+        PortableParameters.sources(lock, cache, files:) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
       end
 
       # What the contract's conformance must find loaded before it runs
       # anything: this lock, and each file the contract stands on. With
       # `asks`, also what it must answer about the application under root.
       def plan(lock, cache, root = nil)
-        found = sources(lock, cache)
+        held = standing(lock, cache)
+        found = sources(lock, cache, held)
         return { unresolved: "missing matching source of #{premises.keys.join(', ')}" } unless found
         plan = { lock: Digest::SHA256.hexdigest(lock), sources: found }
+        plan[:parts] = held.keys unless parts.empty?
         plan[:asked] = asked(root) unless @questions.empty?
         plan
       end
@@ -266,18 +291,28 @@ module Contracts
     # The evidence of the files the contract stands on. The run stops
     # here when one of them does not stand on this lock.
     def sources
-      @sources ||= @contract.sources(run.lock, run.cache) || stop("missing matching source of #{@contract.premises.keys.join(', ')}")
+      @sources ||= @contract.sources(run.lock, run.cache, standing) || stop("missing matching source of #{@contract.premises.keys.join(', ')}")
     end
+
+    # Whether the lines of one part of the contract (`stands_on ...,
+    # part:`) stand on this lock.
+    def part?(name)
+      raise ArgumentError, "#{@contract.name} has no part named #{name}" unless @contract.parts.key?(name)
+      standing.key?(name)
+    end
+
+    private def standing = @standing ||= @contract.standing(run.lock, run.cache)
 
     def result
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
       return [run.text, @notes] if @added.empty? && text == run.text
       # A contract may not add a line that its premises do not hold.
-      catch(:stopped) { sources } unless @contract.premises.empty?
+      catch(:stopped) { sources } unless @contract.premises.empty? && @contract.parts.empty?
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
       report = @notes.merge(written: true)
       report[:observations] ||= @observed if @observed
       report[:sources] = @sources if @sources
+      report[:parts] = standing.keys unless @contract.parts.empty?
       report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
       [text + @added, report]
     end

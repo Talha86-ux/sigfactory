@@ -37,7 +37,7 @@ contracts.each do |contract|
   reads = []
   if contract.conformance
     reads << "cases" if contract.cases?
-    reads << "plan" unless contract.implementation.premises.empty?
+    reads << "plan" unless contract.implementation.premises.empty? && contract.implementation.parts.empty?
     reads << "target" if contract.implementation.conformance_gems == :target
     reads << "application" if contract.implementation.conformance_gems == :application
     reads << "archives" if contract.implementation.conformance_gems == :archives

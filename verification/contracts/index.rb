@@ -48,6 +48,12 @@ module Contracts
         marked = files.values.sum(&:size)
         lines << "- Stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}"
       end
+      contract.parts.each do |part, gems|
+        gems.each do |gem, files|
+          marked = files.values.sum(&:size)
+          lines << "- Its part `#{part}` stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}"
+        end
+      end
       contract.derived.each { lines << "- Reads from the locked code on each run: #{_1}" }
       lines << "- Conformance: #{folder.conformance ? "runs on #{RUNS_ON.fetch(contract.conformance_gems)}" : 'none'}"
       contract.questions.each_key { lines << "- Asks the application: `#{_1}`" }

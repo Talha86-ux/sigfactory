@@ -126,6 +126,16 @@ end
     assert_includes errors, "its contract has no `asks`"
   end
 
+  def test_the_parts_that_stand_come_from_the_plan
+    held = plan(Digest::SHA256.file(File.join(LOADED.full_gem_path, FILE)).hexdigest).merge("parts" => %w[stamps])
+    passed, printed, errors = run_conformance("check.saw(stamps: check.part?(:stamps), seals: check.part?(:seals))\n", plan: held, keywords: ", plan: :required")
+    assert passed, errors
+    assert_equal({ "stamps" => true, "seals" => false }, JSON.parse(printed).fetch("seen"))
+    passed, _, errors = run_conformance("check.part?(:stamps)\n", plan: held.except("parts"), keywords: ", plan: :required")
+    refute passed
+    assert_includes errors, "its contract names none"
+  end
+
   def test_another_loaded_file_runs_nothing
     passed, printed, = run_conformance(%(raise "ran"\n), plan: plan("f" * 64), keywords: ", plan: :required")
     assert passed

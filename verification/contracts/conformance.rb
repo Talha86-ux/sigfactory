@@ -102,7 +102,7 @@ module Contracts
       require File.expand_path("config/environment") if application
       differing = bound["unresolved"] || displaced(bound.fetch("sources", {}))
       return puts JSON.pretty_generate(unresolved: differing) if differing
-      check = new(name, files["--cases"], database, !plan.nil?, bound.fetch("sources", {}), bound["asked"])
+      check = new(name, files["--cases"], database, !plan.nil?, bound.fetch("sources", {}), bound["asked"], bound["parts"])
       block.call(check)
       puts JSON.pretty_generate(bound.merge(seen: check.seen, checks: check.count))
     end
@@ -175,10 +175,11 @@ module Contracts
 
     attr_reader :count, :seen
 
-    def initialize(name, cases, database, bound, sources = {}, asked = nil)
+    def initialize(name, cases, database, bound, sources = {}, asked = nil, parts = nil)
       @name = name
       @sources = sources
       @asked = asked
+      @parts = parts
       @cases = cases
       @database = database
       @bound = bound
@@ -192,6 +193,14 @@ module Contracts
     def sources
       raise "#{@name} reads the evidence of its files, so it must run with `plan: :required`" unless @bound
       @sources
+    end
+
+    # Whether the lines of one part of the contract (`stands_on ...,
+    # part:`) stand on this run's lock, as the plan says. The evidence of
+    # a part that stands is among `sources`.
+    def part?(name)
+      raise "#{@name} asks for a part: its contract names none, or it does not run with `plan: :required`" unless @bound && @parts
+      @parts.include?(name.to_s)
     end
 
     # What the contract asks about the application of this run (`asks` in

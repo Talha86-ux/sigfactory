@@ -119,7 +119,7 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 412, out.lines.count { !_1.start_with?("  fix: ") }
+      assert_equal 413, out.lines.count { !_1.start_with?("  fix: ") }
       assert_includes out, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       assert_includes out, "ReceiptMailer what its actions return: the signatures the app reads do not declare ActionMailer::MessageDelivery, so it is untyped\n"
       assert_includes out, <<~TEXT
@@ -166,6 +166,8 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActiveSupport::CurrentAttributes library methods: the library defines 9 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        CGI::EscapeExt added methods: libraries add methods to Ruby's module, and no signature declares 5 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
           fix: declare the methods Comment hands to commentable in a signature file under sig/
@@ -180,6 +182,8 @@ class CLITest < Minitest::Test
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
+        OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
         Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
@@ -220,7 +224,7 @@ class CLITest < Minitest::Test
       entries = out.lines.map { JSON.parse(_1) }
       assert_includes entries, { "owner" => "Comment", "subject" => "association commentable",
                                  "reason" => "a polymorphic association can hold a record of any model", "fix" => nil }
-      assert_equal 412, entries.size
+      assert_equal 413, entries.size
     end
   end
 

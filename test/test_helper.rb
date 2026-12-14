@@ -68,6 +68,18 @@ module Shop
     test.skip(reason)
   end
 
+  # The Ruby that wrote the committed facts. They hold what Ruby itself
+  # defines where a library adds to it, such as the methods of Pathname
+  # and Set, and that differs from one Ruby to the next.
+  RUBY = "4.0"
+
+  # Skips a test whose expected text follows from what Ruby itself
+  # defines, such as the facts byte for byte or the files a fresh read of
+  # the app writes, on a Ruby other than the one that wrote the facts.
+  def self.ruby!(test)
+    test.skip("the fixture's facts were written on Ruby #{RUBY}, and this is Ruby #{RUBY_VERSION}") unless RUBY_VERSION.start_with?("#{RUBY}.")
+  end
+
   # A copy of the fixture to change. With a database, the copy can boot.
   # With collection, the copy is the shop that keeps an RBS collection.
   def self.copy(dir, database: false, collection: false)

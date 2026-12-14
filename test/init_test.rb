@@ -18,10 +18,8 @@ class InitTest < Minitest::Test
 
   COLLECTION = ["rbs_collection.yaml", "rbs_collection.lock.yaml", ".gem_rbs_collection"].freeze
 
-  # What the shop gets with no collection: the files sigfactory writes,
-  # which then hold the classes of the gems too, and the diagnostics its
-  # first baseline shelves.
-  NO_COLLECTION_FILES = 405
+  # The diagnostics the first baseline shelves for the shop with no
+  # collection.
   NO_COLLECTION_BASELINE = 43
 
   NEXT = <<~TEXT
@@ -95,11 +93,12 @@ class InitTest < Minitest::Test
         wrote Steepfile
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (8 models)
-        wrote 83 files in sig/sigfactory
+        wrote #{written(dir)} files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
         Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
+      assert_operator written(dir), :<, 100
       assert_equal Sigfactory::Init.steepfile(%w[app]), File.read(File.join(dir, "Steepfile"))
       assert_equal <<~RUBY, File.read(File.join(dir, "config/sigfactory.rb"))
         # frozen_string_literal: true
@@ -145,7 +144,7 @@ class InitTest < Minitest::Test
         wrote config/sigfactory.rb
         Steepfile does not name every standard library the app can call; sigfactory reads them all the same. For plain Steep, add this line to a target: library #{libraries.loaded.map(&:inspect).join(", ")}
         wrote .sigfactory/facts.json (8 models)
-        wrote #{NO_COLLECTION_FILES} files in sig/sigfactory
+        wrote #{written(dir)} files in sig/sigfactory
         skipped .sigfactory/baseline.json: the Steepfile reads no signature in sig/sigfactory; once that is fixed, run sigfactory baseline
 
         Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -193,11 +192,12 @@ class InitTest < Minitest::Test
         wrote config/sigfactory.rb
         added library #{libraries.loaded.map(&:inspect).join(", ")} to Steepfile
         wrote .sigfactory/facts.json (8 models)
-        wrote #{NO_COLLECTION_FILES} files in sig/sigfactory
+        wrote #{written(dir)} files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
         Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
+      assert_operator written(dir), :>, 400
       COLLECTION.each { refute File.exist?(File.join(dir, _1)), _1 }
       assert_equal Sigfactory::Init.steepfile(%w[app], libraries.loaded), File.read(File.join(dir, "Steepfile"))
       assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
@@ -265,6 +265,11 @@ class InitTest < Minitest::Test
 
   # Every file's text and modification time, so a rewrite of the same text
   # shows too.
+  # How many signature files sigfactory wrote. The number is read and not
+  # stated: it follows what the running Ruby itself defines, which is one
+  # file more or less from one Ruby to the next.
+  def written(dir) = Dir.glob("sig/sigfactory/**/*.rbs", base: dir).size
+
   def tree(dir)
     Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).sort.filter_map do |path|
       full = File.join(dir, path)

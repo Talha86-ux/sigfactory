@@ -13253,16 +13253,16 @@
       ]
     },
     {
-      "name": "CGI::Escape",
+      "name": "CGI::EscapeExt",
       "kind": "module",
-      "library": null,
+      "library": "cgi",
       "includes": [],
       "extends": [],
       "prepends": [],
       "methods": [],
       "library_methods": [
         {
-          "name": "escape_uri_component",
+          "name": "escape_html",
           "singleton": false,
           "visibility": "public",
           "parameters": [
@@ -13272,45 +13272,7 @@
           ]
         },
         {
-          "name": "unescape_uri_component",
-          "singleton": false,
-          "visibility": "public",
-          "parameters": [
-            [
-              "rest"
-            ]
-          ]
-        }
-      ],
-      "ruby": true,
-      "ancestors": [
-        "CGI::Escape"
-      ],
-      "superclasses": [
-        "CGI::Escape"
-      ],
-      "extended": [
-        "Sigfactory::Reflect::MissingRecorder",
-        "Zeitwerk::ConstAdded",
-        "Module::Concerning",
-        "ActiveSupport::Dependencies::RequireDependency",
-        "ActiveSupport::ToJsonWithActiveSupportEncoder",
-        "JSON::GeneratorMethods",
-        "ActiveSupport::Tryable",
-        "Kernel"
-      ]
-    },
-    {
-      "name": "CGI::Util",
-      "kind": "module",
-      "library": null,
-      "includes": [],
-      "extends": [],
-      "prepends": [],
-      "methods": [],
-      "library_methods": [
-        {
-          "name": "escape_html",
+          "name": "escape_uri_component",
           "singleton": false,
           "visibility": "public",
           "parameters": [
@@ -13338,15 +13300,24 @@
               "req"
             ]
           ]
+        },
+        {
+          "name": "unescape_uri_component",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest"
+            ]
+          ]
         }
       ],
       "ruby": true,
       "ancestors": [
-        "CGI::Escape",
-        "CGI::Util"
+        "CGI::EscapeExt"
       ],
       "superclasses": [
-        "CGI::Util"
+        "CGI::EscapeExt"
       ],
       "extended": [
         "Sigfactory::Reflect::MissingRecorder",
@@ -14536,6 +14507,50 @@
       ],
       "extended": [
         "ActiveSupport::CoreExt::ERBUtil",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Encoding",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "to_s",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Encoding",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Encoding",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
         "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
@@ -17225,6 +17240,60 @@
       ]
     },
     {
+      "name": "OpenSSL::ASN1::ASN1Data",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "infinite_length",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "infinite_length=",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "OpenSSL::ASN1::ASN1Data",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "OpenSSL::ASN1::ASN1Data",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
       "name": "OpenSSL::ASN1::ObjectId",
       "kind": "class",
       "library": null,
@@ -17250,7 +17319,6 @@
       "ancestors": [
         "OpenSSL::ASN1::ObjectId",
         "OpenSSL::ASN1::Primitive",
-        "OpenSSL::ASN1::TaggedASN1Data",
         "OpenSSL::ASN1::ASN1Data",
         "ActiveSupport::Dependencies::RequireDependency",
         "Object",
@@ -17967,6 +18035,44 @@
       ]
     },
     {
+      "name": "OpenSSL::Random",
+      "kind": "module",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "pseudo_bytes",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "OpenSSL::Random"
+      ],
+      "superclasses": [
+        "OpenSSL::Random"
+      ],
+      "extended": [
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
       "name": "OpenSSL::SSL::SSLContext",
       "kind": "class",
       "library": null,
@@ -17975,6 +18081,16 @@
       "prepends": [],
       "methods": [],
       "library_methods": [
+        {
+          "name": "ecdh_curves=",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
         {
           "name": "freeze",
           "singleton": false,
@@ -18232,6 +18348,28 @@
       "methods": [],
       "library_methods": [
         {
+          "name": "/",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
+          "name": "===",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
           "name": "as_json",
           "singleton": false,
           "visibility": "public",
@@ -18249,6 +18387,23 @@
           "parameters": []
         },
         {
+          "name": "delete",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "eql?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "other"
+            ]
+          ]
+        },
+        {
           "name": "existence",
           "singleton": false,
           "visibility": "public",
@@ -18257,6 +18412,18 @@
         {
           "name": "present?",
           "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "to_path",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "pwd",
+          "singleton": true,
           "visibility": "public",
           "parameters": []
         }
@@ -18505,12 +18672,16 @@
           "visibility": "public",
           "parameters": [
             [
-              "req",
-              "obj"
+              "rest",
+              "*"
             ],
             [
-              "key",
-              "move"
+              "keyrest",
+              "**"
+            ],
+            [
+              "block",
+              "&"
             ]
           ]
         },
@@ -18540,6 +18711,59 @@
       ],
       "superclasses": [
         "Ractor",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Ractor::Port",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "<<",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "obj"
+            ],
+            [
+              "key",
+              "move"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Ractor::Port",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Ractor::Port",
         "Object",
         "BasicObject"
       ],
@@ -18785,6 +19009,189 @@
       ],
       "extended": [
         "Random::Formatter",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Set",
+      "kind": "class",
+      "library": null,
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "+",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "<",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "<<",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "<=",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "===",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": ">",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": ">=",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "difference",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "eql?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "filter!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "intersection",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "length",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "map!",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "member?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        },
+        {
+          "name": "to_s",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        },
+        {
+          "name": "union",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Set",
+        "Enumerable",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Set",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
         "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
@@ -19894,12 +20301,6 @@
               "timeout"
             ]
           ]
-        },
-        {
-          "name": "size",
-          "singleton": false,
-          "visibility": "public",
-          "parameters": []
         }
       ],
       "ruby": true,

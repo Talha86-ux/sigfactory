@@ -76,7 +76,7 @@ class ReflectTest < Minitest::Test
     assert_equal [], %w[String Integer Kernel Comparable Process File::Stat Set DidYouMean::Correctable].reject { reader.send(:ruby?, _1) }
     assert_equal [], %w[ReflectTest::Product ReflectTest Minitest::Test Sigfactory::Reflect].select { reader.send(:ruby?, _1) }
     assert reader.send(:shipped?, "<internal:kernel>")
-    assert reader.send(:shipped?, File.join(RbConfig::CONFIG.fetch("rubylibdir"), "set.rb"))
+    assert reader.send(:shipped?, File.join(RbConfig::CONFIG.fetch("rubylibdir"), "tempfile.rb"))
     refute reader.send(:shipped?, __FILE__)
   end
 

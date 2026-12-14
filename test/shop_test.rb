@@ -43,6 +43,7 @@ class ShopTest < Minitest::Test
   def setup = Shop.require!(self)
 
   def test_the_booted_shop_gives_the_committed_facts
+    Shop.ruby!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
@@ -57,6 +58,7 @@ class ShopTest < Minitest::Test
   # standard library the booted app loaded, so a class of one needs no line
   # in the Steepfile and nothing of it is left untyped.
   def test_a_class_of_a_standard_library_the_app_loads_needs_no_line_in_the_steepfile
+    Shop.ruby!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
@@ -389,6 +391,7 @@ class ShopTest < Minitest::Test
   end
 
   def test_a_removed_model_takes_its_facts_and_its_signature
+    Shop.ruby!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, "app/models/gift_coupon.rb"))
@@ -427,6 +430,7 @@ class CollectedShopTest < Minitest::Test
   # The kept facts are the ones the booted shop gives once it has the
   # collection's two files and the collection installed.
   def test_the_booted_shop_with_the_collection_gives_the_kept_facts
+    Shop.ruby!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Shop::Collection.name_in(dir)
@@ -467,6 +471,7 @@ class CollectedShopTest < Minitest::Test
   # signatures for is the Steepfile's to name, so sigfactory writes no shape
   # for it and says which library to add.
   def test_a_class_of_a_standard_library_is_left_to_the_steepfile
+    Shop.ruby!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
       File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
@@ -484,6 +489,7 @@ class CollectedShopTest < Minitest::Test
   # next check boots the app again and writes the signatures the shop with
   # no collection has.
   def test_an_app_that_drops_its_collection_is_read_again
+    Shop.ruby!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
       [*Shop::Collection::FILES, ".gem_rbs_collection"].each { FileUtils.rm_f(File.join(dir, _1)) }

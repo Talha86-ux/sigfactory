@@ -147,29 +147,6 @@ theorem polymorphic_row_preserves_tag_and_key (tag : String) (key : Nat)
 theorem missing_encoded_key_matches_no_row (tag : String) (rows : List PolymorphicRow) :
     polymorphicRows tag none rows = [] := rfl
 
-inductive DelegationDispatch where
-  | existing
-  | forwarded
-  | absentNil
-  | absentError
-  | missingMethod
-  deriving DecidableEq
-
-def delegateMissing (existing targetPresent targetPublic allowNil : Bool) : DelegationDispatch :=
-  if existing then .existing
-  else if targetPresent then
-    if targetPublic then .forwarded else .missingMethod
-  else if allowNil then .absentNil else .absentError
-
-theorem delegation_preserves_existing (present visible allowNil : Bool) :
-    delegateMissing true present visible allowNil = .existing := rfl
-
-theorem delegation_forwards_public (allowNil : Bool) :
-    delegateMissing false true true allowNil = .forwarded := rfl
-
-theorem delegation_preserves_nil_policy (allowNil : Bool) :
-    delegateMissing false false false allowNil = if allowNil then .absentNil else .absentError := rfl
-
 def resolveAlias (name column supplied : String) : String :=
   if supplied == name then column else supplied
 

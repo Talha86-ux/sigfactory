@@ -208,58 +208,6 @@ module ModelQueryConformance
     ActiveRecord.application_record_class = old
   end
 
-  class DelegationTarget
-    def name = "forwarded"
-    def local = "target"
-    def render(value, prefix:) = "#{prefix}#{value}"
-
-    private
-
-    def secret = "private"
-  end
-
-  class StrictForwarder
-    def initialize(record)
-      @record = record
-    end
-
-    attr_reader :record
-    delegate_missing_to :record
-
-    def local = "owner"
-  end
-
-  class OptionalForwarder < StrictForwarder
-    delegate_missing_to :record, allow_nil: true
-  end
-
-  def self.missing_delegation
-    strict = StrictForwarder.new(DelegationTarget.new)
-    optional = OptionalForwarder.new(nil)
-    absent_raises = begin
-      StrictForwarder.new(nil).name
-      false
-    rescue ActiveSupport::DelegationError
-      true
-    end
-    private_raises = begin
-      strict.secret
-      false
-    rescue NoMethodError => error
-      error.name == :secret
-    end
-    actual = { public_reader: strict.respond_to?(:name) && strict.name == "forwarded",
-      keyword_forwarding: strict.render("end", prefix: "start") == "startend",
-      local_precedence: strict.local == "owner", absent_raises:, optional_returns_nil: optional.name.nil?,
-      private_raises: private_raises && !strict.respond_to?(:secret, true),
-      serialization_excluded: !strict.respond_to?(:marshal_dump) && !strict.respond_to?(:_dump) }
-    raise "Unexpected missing method delegation results" unless actual.values.all?
-    reserved = [ActiveRecord::Base, ApplicationRecord, NilClass].flat_map do |klass|
-      klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
-    end.map(&:to_s).uniq.sort
-    actual.merge(reserved:)
-  end
-
   module Taggable
     extend ActiveSupport::Concern
 
@@ -627,7 +575,7 @@ module ModelQueryConformance
     { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative:, forms: }
   end
 
-  def self.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:, delegation_sources:,
+  def self.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
     alias_sources:, nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
@@ -867,7 +815,6 @@ module ModelQueryConformance
     singular = singular_association(shelf) if singular_sources
     through = through_association(shelf, keeper) if through_sources
     polymorphic = polymorphic_association(shelf, keeper) if polymorphic_sources
-    delegation = missing_delegation if delegation_sources
     attribute_alias = attribute_alias(shelf, keeper) if alias_sources
     nested_observation = nested_attributes(keeper) if nested_sources
     reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
@@ -876,7 +823,7 @@ module ModelQueryConformance
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
-      inherited_scope:, singular:, through:, polymorphic:, delegation:, attribute_alias:, nested_attributes: nested_observation,
+      inherited_scope:, singular:, through:, polymorphic:, attribute_alias:, nested_attributes: nested_observation,
       reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
@@ -901,12 +848,11 @@ if $PROGRAM_NAME == __FILE__
     singular_sources = plan.fetch("sources").key?("lib/active_record/associations/singular_association.rb")
     through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
     polymorphic_sources = plan.fetch("sources").key?("lib/active_record/associations/belongs_to_polymorphic_association.rb")
-    delegation_sources = plan.fetch("sources").key?("lib/active_support/delegation.rb")
     alias_sources = plan.fetch("sources").key?("lib/active_record/attribute_methods.rb")
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
                ModelQueryConformance.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
-                 delegation_sources:, alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
+                 alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
                  ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
                  validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan).tap do |observed|
                    observed[:primary_abstract_observation] = ModelQueryConformance.primary_abstract_class if plan["primary_abstract_class"]

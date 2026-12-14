@@ -372,6 +372,20 @@ Named scopes of a model: each gives the model's query on the class and on the qu
 - Takes for true: The methods of an extension block are added to the relation the scope gives
 - Lean model: [NamedScopes.lean](gems/activerecord/named_scopes/NamedScopes.lean)
 
+## After the stage `concerns`
+
+### missing_delegation
+
+A model that says delegate_missing_to with an association reader answers each public column reader of the target that it does not define itself, with the target's type, made optional by allow_nil: true.
+
+- Folder: [gems/activesupport/missing_delegation](gems/activesupport/missing_delegation/)
+- Reads the signatures after: `concerns`
+- Stands on activesupport: 7 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary public association readers and delegation
+- Takes for true: No later method overrides or extra loading
+- Lean model: [MissingDelegation.lean](gems/activesupport/missing_delegation/MissingDelegation.lean)
+
 ## After the stage `model_queries`
 
 ### application_surface

@@ -22,7 +22,6 @@ require_relative "../models/portable_concerns"
 require_relative "../models/portable_singular_associations"
 require_relative "../models/portable_through_associations"
 require_relative "../models/portable_polymorphic_associations"
-require_relative "../queries/portable_missing_delegation"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "portable_standard_libraries"
@@ -489,7 +488,6 @@ module Portable
     queries, _, response_files = contracts.stage("queried", queries, nil, checked: response_files) { nil }
     queries, response_files, report[:concerns] = PortableConcerns.render(queries, files, response_files, report[:model_queries])
     queries, _, response_files = contracts.stage("concerns", queries, nil, checked: response_files) { nil }
-    queries, report[:missing_delegation] = PortableMissingDelegation.render(queries, files, report, report[:model_queries])
     RBS::Parser.parse_signature(queries)
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
@@ -557,7 +555,6 @@ module Portable
       singular_associations: PortableSingularAssociations.probe(queries, report.fetch(:singular_associations)),
       through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
       polymorphic_associations: PortablePolymorphicAssociations.probe(queries, report.fetch(:polymorphic_associations)),
-      missing_delegation: PortableMissingDelegation.probe(queries, report.fetch(:missing_delegation)),
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       effects: PortableProbes.effects(report, effects),

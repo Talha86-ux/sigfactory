@@ -524,42 +524,6 @@ module ModelQueryCertificates
       end
     end
   end
-
-  def self.verify_missing_delegation(report, signature)
-    rows = report.fetch("missing_delegation")
-    return [] if rows.empty?
-    evidence = report.dig("model_queries", "observation", "delegation")
-    facts = %w[public_reader keyword_forwarding local_precedence absent_raises optional_returns_nil private_raises serialization_excluded]
-    raise "Changed missing delegation conformance" unless evidence.slice(*facts) == facts.to_h { [_1, true] }
-    declarations = RBS::Parser.parse_signature(signature).last
-    rows.each_with_index.flat_map do |row, index|
-      owner = members(declarations, "::#{row.fetch('owner')}")
-      reader = row.fetch("reader")
-      policy = row.fetch("allow_nil")
-      options = row["explicit_nil_policy"] ? ", allow_nil: #{policy}" : ""
-      declaration = definition(owner, :delegate_missing_to, :singleton).map(&:to_s)
-      raise "Changed missing delegation declaration" unless declaration == ["(:#{reader}#{options}) -> void"]
-      projected = row.fetch("readers")
-      next [] if projected.empty?
-      target = members(declarations, "::#{row.fetch('target')}")
-      projected.each do |method, type|
-        actual = definition(owner, method.to_sym, :instance).map(&:to_s)
-        expected = definition(target, method.to_sym, :instance)
-        raise "Invalid delegated reader" unless expected.one? && expected.first.to_s.start_with?("() -> ")
-        target_type = expected.first.type.return_type
-        projected_type = RBS::Parser.parse_method_type("() -> #{type}").to_s
-        allowed = if policy && !target_type.is_a?(RBS::Types::Optional)
-          RBS::Parser.parse_method_type("() -> (#{target_type})?").to_s
-        else
-          expected.first.to_s
-        end
-        raise "Changed delegated result" unless actual == [allowed] && projected_type == allowed
-      end
-      ["theorem forwarded_reader_#{index} : delegateMissing false true true #{policy} = .forwarded := delegation_forwards_public _",
-        "theorem delegate_absence_#{index} : delegateMissing false false false #{policy} = " \
-          "#{policy ? '.absentNil' : '.absentError'} := delegation_preserves_nil_policy _"]
-    end
-  end
 end
 
 if $PROGRAM_NAME == __FILE__
@@ -571,6 +535,5 @@ if $PROGRAM_NAME == __FILE__
   lines.concat(ModelQueryCertificates.render(report, signature)) if report["observation"]
   lines.concat(ModelQueryCertificates.verify_through(portable, signature))
   lines.concat(ModelQueryCertificates.verify_polymorphic(portable, signature))
-  lines.concat(ModelQueryCertificates.verify_missing_delegation(portable, signature))
   File.write(File.join(output, "ModelQueryChecks.lean"), lines.join("\n") + "\n")
 end

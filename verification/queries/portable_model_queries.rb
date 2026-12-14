@@ -141,13 +141,6 @@ module PortableModelQueries
     "lib/active_record/inheritance.rb" => ["store_full_class_name ? base_class.name : base_class.name.demodulize",
       "def polymorphic_class_for(name)"]
   } }.freeze
-  MISSING_DELEGATION_MARKERS = { "activesupport" => {
-    "lib/active_support/core_ext/module/delegation.rb" => ["def delegate_missing_to(target, allow_nil: nil)"],
-    "lib/active_support/delegation.rb" => ["def generate_method_missing(owner, target, allow_nil: nil)",
-      "if __target.nil? && !nil.respond_to?(method)", "elsif __target.respond_to?(method)",
-      "__target.public_send(method, ...)", "nil_behavior = if allow_nil",
-      "return false if name == :marshal_dump || name == :_dump"]
-  } }.freeze
   ATTRIBUTE_ALIAS_MARKERS = {
     "activerecord" => {
       "lib/active_record/attribute_methods.rb" => [
@@ -178,7 +171,7 @@ module PortableModelQueries
     sources = PortableParameters.sources(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
     optional_markers = [CONCERN_MARKERS, STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
-      THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS, MISSING_DELEGATION_MARKERS,
+      THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS,
       ATTRIBUTE_ALIAS_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|
       sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})

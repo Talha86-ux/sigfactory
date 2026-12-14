@@ -137,6 +137,7 @@ class SignaturesPropertyTest < Minitest::Test
     others = tc.draw(arrays(sampled_from(NAMESPACES), max_size: 3, unique: true))
     namespaces = models.map { namespace(tc, _1.name, names, superclass: _1.superclass) } + others.map { namespace(tc, _1, names) }
     Sigfactory::Facts.new(
+      ruby: tc.draw(sampled_from(%w[3.4 4.0 4.1])),
       rails: tc.draw(sampled_from(%w[7.2.2 8.0.4 8.1.0 8.1.4.1 9.0.0])),
       inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
       route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
@@ -301,7 +302,7 @@ class SignaturesPropertyTest < Minitest::Test
         Sigfactory::Facts::Namespace.new(name: "Order", kind: "class", superclass: "ApplicationRecord", **empty),
         Sigfactory::Facts::Namespace.new(name: "ApplicationRecord", kind: "class", superclass: "ActiveRecord::Base", **empty)
       ]
-      facts = Sigfactory::Facts.new(rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
+      facts = Sigfactory::Facts.new(ruby: "4.0", rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
                                  route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
                                  referenced: [], libraries: nil, views: [], config_options: [], load_hooks: [], patches: [], answers: [])
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")

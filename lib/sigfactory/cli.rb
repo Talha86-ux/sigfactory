@@ -543,6 +543,10 @@ module Sigfactory
         @err.puts "sigfactory: #{at.path}:#{at.line} names #{name}, which #{Workspace::FACTS} does not answer; run sigfactory rbs"
         return nil
       end
+      if @workspace.other_ruby?(facts)
+        @err.puts "sigfactory: #{Workspace::FACTS} was written on Ruby #{facts.ruby}, and this is Ruby #{Inputs::RUBY}; run sigfactory rbs"
+        return nil
+      end
       if (changed = @workspace.changed_input(facts))
         @err.puts "sigfactory: #{changed} changed since #{Workspace::FACTS} was written; run sigfactory rbs"
         return nil

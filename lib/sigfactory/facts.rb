@@ -10,6 +10,7 @@ module Sigfactory
   # .sigfactory/facts.json is parsed and checked here, once; everything after
   # trusts these types and never loads Rails.
   Facts = Data.define(
+    :ruby, #: String
     :rails, #: String
     :inputs, #: Inputs
     :route_helpers, #: Array[String]
@@ -29,7 +30,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 20 #: Integer
+    FORMAT = 21 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -366,6 +367,7 @@ module Sigfactory
     def to_h
       {
         sigfactory: FORMAT,
+        ruby: ruby,
         rails: rails,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
@@ -432,6 +434,7 @@ module Sigfactory
         inputs = self["inputs"]
         files = inputs.fetch("files", Hash)
         Facts.new(
+          ruby: fetch("ruby", String),
           rails: fetch("rails", String),
           inputs: Inputs.new(
             digest: inputs.fetch("digest", String),

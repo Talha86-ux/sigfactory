@@ -5,6 +5,8 @@ module Sigfactory
   # .sigfactory/facts.json is parsed and checked here, once; everything after
   # trusts these types and never loads Rails.
   class Facts < Data
+    attr_reader ruby(): String
+
     attr_reader rails(): String
 
     attr_reader inputs(): Inputs
@@ -35,12 +37,12 @@ module Sigfactory
 
     attr_reader answers(): Array[Facts::Answer]
 
-    def self.new: (String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
-                | (rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
+    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
+                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
 
-    def self.members: () -> [ :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :patches, :views, :config_options, :load_hooks, :answers ]
+    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :patches, :views, :config_options, :load_hooks, :answers ]
 
-    def members: () -> [ :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :patches, :views, :config_options, :load_hooks, :answers ]
+    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :patches, :views, :config_options, :load_hooks, :answers ]
   end
 
   class Facts

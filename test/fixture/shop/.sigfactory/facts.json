@@ -1,5 +1,6 @@
 {
-  "sigfactory": 20,
+  "sigfactory": 21,
+  "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
     "digest": "d1fbee4f7771ea4502a554dbb6e1dbf17ac51d53cfffacb1043ee98f9447f28c",

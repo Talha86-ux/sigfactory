@@ -68,16 +68,26 @@ module Shop
     test.skip(reason)
   end
 
-  # The Ruby that wrote the committed facts. They hold what Ruby itself
-  # defines where a library adds to it, such as the methods of Pathname
-  # and Set, and that differs from one Ruby to the next.
-  RUBY = "4.0"
-
   # Skips a test whose expected text follows from what Ruby itself
   # defines, such as the facts byte for byte or the files a fresh read of
-  # the app writes, on a Ruby other than the one that wrote the facts.
+  # the app writes, on a Ruby other than the one that wrote the committed
+  # facts. They hold what Ruby defines where a library adds to it, such as
+  # the methods of Pathname and Set, and that differs from one Ruby to the
+  # next.
   def self.ruby!(test)
-    test.skip("the fixture's facts were written on Ruby #{RUBY}, and this is Ruby #{RUBY_VERSION}") unless RUBY_VERSION.start_with?("#{RUBY}.")
+    test.skip("the fixture's facts were written on Ruby #{facts.ruby}, and this is Ruby #{Sigfactory::Inputs::RUBY}") unless facts.ruby == Sigfactory::Inputs::RUBY
+  end
+
+  # Makes the facts of a copy say that this Ruby wrote them. sigfactory
+  # reads an app again whose facts another Ruby wrote, and most tests do
+  # not turn on what Ruby itself defines, so they run on every Ruby
+  # sigfactory supports with the facts as committed. Shop.ruby! guards the
+  # tests that do.
+  def self.written_here(dir)
+    return if facts.ruby == Sigfactory::Inputs::RUBY
+
+    path = File.join(dir, Sigfactory::Workspace::FACTS)
+    File.write(path, File.read(path).sub(%("ruby": "#{facts.ruby}"), %("ruby": "#{Sigfactory::Inputs::RUBY}")))
   end
 
   # A copy of the fixture to change. With a database, the copy can boot.
@@ -90,6 +100,7 @@ module Shop
     end
     FileUtils.rm_f(Dir[File.join(dir, "db/*.sqlite3*")])
     Collection.lay(dir) if collection
+    written_here(dir)
     FileUtils.cp(@database ||= load_schema, File.join(dir, "db/development.sqlite3")) if database
     dir
   end

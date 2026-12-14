@@ -84,7 +84,18 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
       File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 20); run sigfactory rbs\n"],
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 21); run sigfactory rbs\n"],
+                   Shop.sigfactory(dir, "check", "--frozen")
+    end
+  end
+
+  # The facts hold what Ruby itself defines where a library adds to it, so
+  # facts of another Ruby are stale, and no input file says so.
+  def test_check_frozen_fails_on_facts_that_another_ruby_wrote
+    in_copy do |dir|
+      path = File.join(dir, ".sigfactory/facts.json")
+      File.write(path, File.read(path).sub(%("ruby": "#{Sigfactory::Inputs::RUBY}"), %("ruby": "3.3")))
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json was written on Ruby 3.3, and this is Ruby #{Sigfactory::Inputs::RUBY}; run sigfactory rbs\n"],
                    Shop.sigfactory(dir, "check", "--frozen")
     end
   end

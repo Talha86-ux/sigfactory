@@ -95,6 +95,14 @@ module Sigfactory
     #: (Facts) -> String?
     def changed_input(facts) = facts.inputs.reread(@root).changes_since(facts.inputs).first
 
+    # Whether another Ruby wrote the facts than the one that runs now.
+    # sigfactory boots the app on the Ruby it runs on itself, so this is
+    # the Ruby a read of the app would see. No file among the inputs says
+    # it: an app can name its Ruby in many places or in none.
+    # @rbs facts: Facts
+    #: (Facts) -> bool
+    def other_ruby?(facts) = facts.ruby != Inputs::RUBY
+
     # Boots the app in a child process, reads its models, asks it about
     # each name the claims of the app's own signature files name, and
     # writes the facts. The child writes to a scratch file, and the facts
@@ -153,7 +161,7 @@ module Sigfactory
     # date, and they keep the answers the claims still ask for.
     # Facts read with no declarations to hold the classes and modules
     # outside the app's code against, as sigfactory facts reads them, are
-    # read again too.
+    # read again too, and so are facts that another Ruby wrote.
     # libraries says the declarations hold the libraries the Steepfile
     # names; without them, nothing says which classes outside the app's
     # code have a signature, so the facts describe none.
@@ -181,7 +189,7 @@ module Sigfactory
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
       unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
-      return reflect(claims, names, referenced, reading) if current.nil? || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers)
+      return reflect(claims, names, referenced, reading) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)

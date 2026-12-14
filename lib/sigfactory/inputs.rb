@@ -32,6 +32,14 @@ module Sigfactory
     APP_SIGNATURES = "sig/**/*.rbs" #: String
     SIGNATURES = [APP_SIGNATURES, "Steepfile", "rbs_collection.lock.yaml"].freeze #: Array[String]
 
+    # The Ruby a process runs on, as far as it decides what the facts say:
+    # with no signature of a library to go by, the facts hold what Ruby's
+    # own classes define where a gem adds to them, and a new minor Ruby
+    # adds and removes such classes and methods. A patch release is left
+    # out: the machines of a team and their CI often differ by one, and
+    # committed facts that failed there would be read again for nothing.
+    RUBY = RUBY_VERSION[/\A\d+\.\d+/].to_s #: String
+
     # sigfactory's own output is never an input.
     OUTPUT = "sig/sigfactory/" #: String
 

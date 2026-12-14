@@ -264,12 +264,13 @@ class FactsTest < Minitest::Test
   end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 20", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 21", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),
                  refusal { _1["namespaces"][0]["kind"] = "struct" }
     assert_equal "facts.models[0].associations[0].macro: missing", refusal { _1["models"][0]["associations"][0].delete("macro") }
+    assert_equal "facts.ruby: missing", refusal { _1.delete("ruby") }
     assert_equal "facts.models[0].name: expected string, got 3", refusal { _1["models"][0]["name"] = 3 }
     assert_match(/\Afacts\.models\[1\]\.attributes\[0\]\.reads: "::Money \|" is not an RBS type/,
                  refusal { _1["models"][1]["attributes"][0]["reads"] = "::Money |" })

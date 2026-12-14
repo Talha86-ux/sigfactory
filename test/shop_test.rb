@@ -54,6 +54,20 @@ class ShopTest < Minitest::Test
     end
   end
 
+  # A Ruby upgrade changes what the facts say and changes no input file,
+  # so the facts name the Ruby that wrote them.
+  def test_facts_that_another_ruby_wrote_are_read_again
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = File.join(dir, ".sigfactory/facts.json")
+      File.write(path, File.read(path).sub(%("ruby": "#{Sigfactory::Inputs::RUBY}"), %("ruby": "3.3")))
+      assert_equal "3.3", Sigfactory::Facts.load(path).ruby
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      assert_equal Sigfactory::Inputs::RUBY, Sigfactory::Facts.load(path).ruby
+    end
+  end
+
   # With no collection, sigfactory reads the signatures RBS ships for each
   # standard library the booted app loaded, so a class of one needs no line
   # in the Steepfile and nothing of it is left untyped.

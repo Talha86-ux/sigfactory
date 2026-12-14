@@ -18,6 +18,8 @@ bundle exec ruby metrics/declared_in_test.rb
 bundle exec ruby metrics/measure_test.rb
 bundle exec ruby signatures/candidates_test.rb
 bundle exec ruby signatures/declared_test.rb
+bundle exec ruby queries/portable_model_queries_test.rb
+bundle exec ruby queries/portable_model_sheet_test.rb
 bundle exec ruby application/portable_standard_libraries_test.rb
 bundle exec ruby dependencies/tree_digest_test.rb
 bundle exec ruby dependencies/method_digests_test.rb

@@ -526,3 +526,15 @@ A column no type is read for, such as a float, and a belongs_to the contract did
 `where` also takes a Hash with String keys, each a column or a table's column after a dot, with untyped values. The conformance checks both forms against the Symbol key.
 
 `distinct` takes any value and reads it as true or false, as `distinct(value = true)` does. `pluck` also takes a column no type is read for, such as a float, and gives untyped values for it.
+
+### How the stage writes
+
+The stage works in two steps ([portable_model_queries.rb](portable_model_queries.rb), `render`).
+It first collects one sheet a model ([portable_model_sheet.rb](portable_model_sheet.rb)).
+A sheet holds three tables by key, a key being a column, an enum, an alias, a nested attribute, or a writer of the model's own: the type `create!` and `new` take for the key, the type `where` takes, and the type `pluck` gives.
+It also holds the members of each declaration the model gets, by the family that adds them: the class, the relation (`_Query`), the collection (`_Rows`), the where chain, and the relation after a left join.
+Each family is one method of the stage (`conditions`, `macros`, `aggregates`, `joins`, `plucks`, `orders`, and the rest): it reads the sheet's tables, adds its members, and says what it found, which becomes the model's row of the report.
+Then the stage writes each sheet.
+
+No family writes into the signatures, and the order of the members in a declaration is one list in the sheet (`PortableModelSheet::ORDER`).
+So a family can move into a contract folder of its own without the others changing, and [declared.rb](../signatures/declared.rb) compares the signatures before and after such a move with the order of writing aside.

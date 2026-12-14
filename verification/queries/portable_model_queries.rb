@@ -11,6 +11,7 @@ require_relative "../models/portable_validations"
 require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
+require_relative "portable_model_sheet"
 
 module PortableModelQueries
   OBSERVED_BY = %w[model_query_conformance].freeze
@@ -566,11 +567,15 @@ module PortableModelQueries
     result
   end
 
-  def self.render(text, files, report, conformance_path, lock, cache)
-    observation = observation(conformance_path, lock, cache)
-    return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
+  # What the stage reads once for the whole application: the conformance's
+  # observation and what it stands for, the models and their class bodies,
+  # and what the models say of one another.
+  Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
+    :safe_collections, :queried, :booted_writers, :primary_abstract_class, :iteration, :ordered_finders,
+    :construction, :parameters, :quiet_base, :validates, :regexps, keyword_init: true)
+
+  def self.survey(text, files, report, observation, conformance_path)
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
-    return [text, { observation:, models: [] }] if models.empty?
     groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     writer_path = File.join(File.dirname(conformance_path), "writer_observations.json")
     booted_writers = File.file?(writer_path) ? JSON.parse(File.read(writer_path)) : {}
@@ -597,349 +602,503 @@ module PortableModelQueries
     safe_collections = edges.group_by { _1.fetch(:target) }.select do |target, all|
       all.size == contracts.values.flatten.count { _1[:kind] == :has_many && _1[:target] == target }
     end
-    emitted = []
-    # The models that get a query interface below.
+    # The models that get a query interface.
     queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
-    rbs = text.dup
     primary_abstract_class = observation["primary_abstract_class"] &&
       observation["primary_abstract_observation"] == { "same_class" => true, "abstract" => true,
         "registered" => true, "repeat" => true, "conflict_preserved" => true }
-    if primary_abstract_class
-      add_methods(rbs, "class ::ActiveRecord::Base", "  def self.primary_abstract_class: () -> self\n")
-    end
     iteration = observation["relation_iteration"] && observation["relation_iteration_observation"] ==
       { "relation" => true, "collection" => true, "empty" => true, "extra_argument_rejected" => true }
     ordered_finders = observation["ordered_finders"] && observation["ordered_finder_observation"] ==
       PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
     construction = observation["construction"] &&
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
-    parameters = !!report.dig(:contracts, :strong_parameters, :sources)
-    quiet_base = PortableModelWriters.quiet_base?(files)
     validates = observation["validation"] && observation["validation_observation"] == PortableValidations::OBSERVATIONS.to_h { [_1, true] }
     regexps = validates ? RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Constant)
       .select { _1.type.to_s == "::Regexp" }.map { _1.name.to_s } : []
-    models.each do |name, model|
-      klass = groups.fetch(name).first.last
-      defs = (klass.body&.body || []).grep(Prism::DefNode)
-      overridden = defs.select(&:receiver).map(&:name)
-      class_construct = construction && !overridden.include?(:new) && defs.none? { !_1.receiver && _1.name == :initialize }
-      enumerations = enums.fetch(name)
-      fields = attributes.fetch(name).merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:write)] })
-      next if fields.empty?
-      query_types = fields.merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:query)] })
-      keyed = observation.fetch("keyed_queries", {})
-      where_values = observation["where_values"]
-      if observation["sources"]&.key?("lib/active_record/relation/predicate_builder.rb")
-        expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range record_id]
-        raise "Unexpected where values #{where_values}" unless where_values&.slice(*expected) == expected.to_h { [_1, true] }
-      end
-      if observation["sources"]&.key?("lib/active_record/relation/query_methods.rb") && observation.key?("joins")
-        expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
-        raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
-      end
-      if observation["sources"]&.key?("lib/active_record/relation/calculations.rb")
-        expected = %w[ordered flipped duplicate nil_kept]
-        raise "Unexpected pluck rows #{observation["pluck_rows"]}" unless observation["pluck_rows"]&.slice(*expected) == expected.to_h { [_1, true] }
-      end
-      # A query serializes a Symbol as its name for a string column.
-      if keyed["symbol"]
-        model.fetch(:columns).each do |column|
-          name_type = query_types[column.fetch(:name)]
-          query_types[column.fetch(:name)] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && name_type == "::String?"
-        end
-      end
-      # A datetime column also takes a DateTime, as the conformance checks.
-      if keyed["datetime_write"]
-        fields.transform_values! { _1 == TIME_INPUT ? "::Time | ::ActiveSupport::TimeWithZone | ::DateTime | ::String | nil" : _1 }
-      end
-      # Writing one casts a Symbol to its name too.
-      if keyed["symbol_write"]
-        model.fetch(:columns).each do |column|
-          field = column.fetch(:name)
-          fields[field] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && fields[field] == "::String?"
-        end
-      end
-      pluck_types = model.fetch(:columns).filter_map { |col| [col[:name], col[:type]] if col[:type] }.to_h
-      pluck_types.merge!(enumerations.to_h { [_1.fetch(:name), _1.fetch(:read)] })
-      aliases = PortableAttributeAliases.scan(model, klass, observation)
-      aliases.each do |row|
-        name_alias, underlying = row.values_at(:name, :column)
-        fields[name_alias] = fields.fetch(underlying)
-        query_types[name_alias] = query_types.fetch(underlying)
-        pluck_types[name_alias] = pluck_types.fetch(underlying)
-      end
-      nested_attributes = PortableNestedAttributes.scan(model, klass, models, contracts.fetch(name), observation)
-      nested_attributes.reject! { fields.key?(_1.fetch(:field)) }
-      nested_attributes.each { fields[_1.fetch(:field)] = _1.fetch(:input) }
-      writers, complete = PortableModelWriters.scan(klass, model, fields, quiet_base)
-      fields.merge!(writers)
-      class_construct &&= complete
-      target = "::#{name}"
-      fields_type = fields.map { |key, type| "?#{key}: #{type}" }.join(", ")
-      values = observation["where_values"]
-      associations = model.fetch(:associations).filter_map { _1[:name] if _1[:kind] == :belongs_to && _1[:type] }
-      query_fields = query_types.map { |key, type|
-        arms = associations.include?(key) ? where_association(type, values) : where_column(type, values)
-        "?#{key}: #{arms}"
-      }.join(", ")
-      # A column no type is read for, such as a float, and a belongs_to the
-      # contract did not resolve still name a condition Active Record reads:
-      # the key stays checked, the value untyped.
-      loose_keys = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] } +
-        model.fetch(:associations).filter_map { _1[:name].to_s if _1[:kind] == :belongs_to && !_1[:type] }
-      loose_keys = loose_keys.uniq.select { _1.match?(PortableSchema::IDENT) && !query_types.key?(_1) }
-      query_fields = [query_fields, *loose_keys.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
-      # A hash under the model's own table name holds that table's columns.
-      table_key = model[:table] if keyed["table"] && keyed["negated_table"] && model[:table].to_s.match?(PortableSchema::IDENT) &&
-        !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
-      query_fields += ", ?#{table_key}: { #{query_fields} }" if table_key && !query_fields.empty?
-      # A String is a SQL fragment, with its binds after it; the rows it
-      # selects are not typed, only that the result is the model's query.
-      # A Hash under a key is a joined table's conditions (Rails reads any
-      # Hash value as a table), so a key that names another table passes
-      # with its conditions untyped. The own table's key goes there too.
-      # A String key names a column, or a table's column after a dot, and
-      # its value stays untyped.
-      query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
-        "           | () -> #{target}::_WhereChain\n" \
-        "           | (::String, *untyped) -> #{target}::_Query\n" \
-        "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{target}::_Query\n"
-      create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
-        "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
-      grouped = contracts.fetch(name).group_by { _1[:kind] }
-      # A kind no row types still gets the scope lambdas read, where every
-      # declaration of that kind names itself with a literal.
-      body_calls = (klass.body&.body || []).grep(Prism::CallNode).reject(&:receiver)
-      %i[has_many has_one belongs_to has_and_belongs_to_many].each do |kind|
-        next if grouped.key?(kind)
-        calls_of_kind = body_calls.select { _1.name == kind }
-        next unless calls_of_kind.any? && calls_of_kind.all? { PortableSchema.literal(_1.arguments&.arguments&.first) }
-        next unless calls_of_kind.any? { (scope = scope_target(_1, models)) && queried.include?(scope) }
-        grouped[kind] = []
-      end
-      macros = grouped.map do |kind, associations|
-        signatures = associations.map do |edge|
-          arguments = [":#{edge.fetch(:name)}"]
-          if edge[:order]
-            scope = "::#{edge.fetch(:target)}::_Query"
-            arguments << "^() [self: #{scope}] -> #{scope}"
-          end
-          arguments << edge[:options] if edge[:options]
-          block = " { () [self: singleton(::#{edge[:block_extension]})] -> void }" if edge[:block_extension]
-          "(#{arguments.join(', ')})#{block} -> void"
-        end
-        # A declaration of the same kind that no contract types keeps the
-        # library's untyped call, so the typed overloads do not refuse it.
-        loose = (klass.body&.body || []).grep(Prism::CallNode).filter_map do |call|
-          next unless call.name == kind && !call.receiver
-          literal = PortableSchema.literal(call.arguments&.arguments&.first)
-          ":#{literal}" if literal && associations.none? { _1[:name] == literal }
-        end.uniq
-        # Active Record runs a scope lambda on the target's relation, not on
-        # the declaring class. Where the call names its target plainly and
-        # the target has a query interface, the lambda reads that interface.
-        scoped = (klass.body&.body || []).grep(Prism::CallNode).filter_map do |call|
-          next unless call.name == kind && !call.receiver
-          literal = PortableSchema.literal(call.arguments&.arguments&.first)
-          next unless literal && loose.include?(":#{literal}")
-          scope = scope_target(call, models)
-          ":#{literal}" if scope && queried.include?(scope)
-        end.uniq
-        scoped.each do |key|
-          call = (klass.body&.body || []).grep(Prism::CallNode).find { _1.name == kind && ":#{PortableSchema.literal(_1.arguments&.arguments&.first)}" == key }
-          scope = scope_target(call, models)
-          signatures << "(#{key}, ^() [self: ::#{scope}::_Query] -> untyped, **untyped) ?{ (*untyped) -> untyped } -> void"
-        end
-        signatures.concat(loose.map { "(#{_1}, *untyped, **untyped) ?{ (*untyped) -> untyped } -> void" })
-        "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
-      end.join
-      association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }
-      join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) }
-      left_arms = observation["joins"] ? left_pluck_arms(model, models) : []
-      join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
-      join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
-      # A column no type is read for plucks untyped values.
-      pluck_untyped = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
-        .select { _1.match?(PortableSchema::IDENT) && !pluck_types.key?(_1) }.uniq
-      arms = pluck_arms(pluck_types.merge(pluck_untyped.to_h { [_1, "untyped"] }))
-      pluck = arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
-      money_fields = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
-      aggregate_signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
-        next if money_fields.empty?
-        keys = money_fields.map { ":#{_1}" }.join(" | ")
-        [operation, "  def #{operation}: ((#{keys})) -> #{type}\n"]
-      end
-      aggregate_methods = aggregate_signatures.map(&:last).join
-      each = iteration ? "  def each: () { (#{target}) -> void } -> ::Array[#{target}]\n" \
-        "          | () -> ::Enumerator[#{target}, ::Array[#{target}]]\n" : ""
-      enum_members = enumerations.flat_map { PortableEnum.members(_1) }
-      macro_overloads = enum_members.grep(/def self\.enum:/).map { _1.delete_prefix("  def self.enum: ") }
-      enum_members.reject! { _1.include?("def self.enum:") }
-      enum_members << "  def self.enum: #{macro_overloads.join("\n    | ")}" unless macro_overloads.empty?
-      class_members = "  type create_attributes = { #{fields_type} }\n  type query_attributes = { #{query_fields} }\n" + macros
-      class_members << PortableAttributeAliases.members(aliases)
-      class_members << PortableNestedAttributes.members(nested_attributes)
-      validations = []
-      if validates && !overridden.include?(:validates)
-        strings = model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:type] == "::String?" }
-        local_regexps = regexps.filter_map { _1.delete_prefix("#{target}::") if _1.start_with?("#{target}::") }
-        validations = PortableValidations.scan(klass, strings, local_regexps, PortableValidations.included_calls(files, name, klass))
-        class_members << PortableValidations.members(validations)
-      end
-      class_members << enum_members.join("\n") + "\n" if enum_members.any?
-      class_aggregates = aggregate_signatures.reject { |name, _| overridden.include?(name.to_sym) }
-      class_aggregates.each { |_, signature| class_members << signature.sub("def ", "def self.") }
-      class_members << pluck.sub("def pluck", "def self.pluck") unless overridden.include?(:pluck)
-      class_members << query.sub("def where", "def self.where") unless overridden.include?(:where)
-      class_members << join_text.gsub("def ", "def self.") unless overridden.intersect?(%i[joins left_joins left_outer_joins])
-      class_members << create.sub("def create!", "def self.create!") unless overridden.include?(:create!)
-      if class_construct
-        block = "?{ (#{target}) -> void }"
-        class_members << "  def initialize: (?#{target}::create_attributes) #{block} -> void\n"
-        class_members << "                | (::ActionController::Parameters) #{block} -> void\n" if parameters
-      end
-      # Model.new hands each key of its hash to that key's writer
-      # (public_send("#{key}=")), so a column's writer takes what the hash
-      # field takes. Ruby gives the right side back from an assignment.
-      # Where new is not typed, a booted copy of the target says which
-      # writers the model's class and mixins define above Active Record,
-      # such as Devise's; the other column writers are Active Record's.
-      writers = []
-      booted = booted_writers.dig("models", name)
-      booted = nil unless booted && !booted.fetch("missing") && files[booted.fetch("path")] &&
-        Digest::SHA256.hexdigest(files.fetch(booted.fetch("path"))) == booted.fetch("digest")
-      if class_construct || booted
-        own = defs.reject(&:receiver).map { _1.name.to_s } + (booted ? booted.fetch("writers") : [])
-        skipped = enumerations.map { _1.fetch(:name) } + aliases.map { _1.fetch(:name) }
-        writers = (model.fetch(:columns).map { _1.fetch(:name) } & attributes.fetch(name).keys)
-          .reject { skipped.include?(_1) || own.include?("#{_1}=") }
-        writers.each { |column| class_members << "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n" }
-      end
-      # A record's [] reads an attribute by name as its reader does. A column
-      # whose reader the model replaces keeps Active Record's writer and []
-      # of the stored value, which the conformance checks.
-      instance_defs = defs.reject(&:receiver).map { _1.name.to_s }
-      if keyed["index"] && !instance_defs.include?("[]")
-        stored = model.fetch(:columns).filter_map do |column|
-          kind = column[:kind]
-          next unless column[:reason] == "explicit model definition" && PortableSchema::TYPES.key?(kind) && !pluck_types.key?(column[:name])
-          [column.fetch(:name), PortableSchema::TYPES.fetch(kind)]
-        end.to_h
-        stored.each do |column, type|
-          next if instance_defs.include?("#{column}=") || writers.include?(column)
-          class_members << "  def #{column}=: (#{type}) -> (#{type})\n"
-        end
-        arms = pluck_types.merge(stored).map { |field, type| "(:#{field}) -> (#{type})" }
-        class_members << "  def []: #{(arms + ['(::Symbol | ::String) -> untyped']).join("\n    | ")}\n"
-      end
-      # Active Record answers name? for each column with true or false,
-      # which the conformance checks. A def of the model's own keeps its body.
-      if keyed["predicate"]
-        model.fetch(:columns).each do |column|
-          predicate = "#{column.fetch(:name)}?"
-          next unless column[:name].to_s.match?(PortableSchema::IDENT) && !instance_defs.include?(predicate)
-          next if class_members.include?("  def #{predicate}:")
-          class_members << "  def #{predicate}: () -> bool\n"
-        end
-      end
-      # The dirty predicates of each column answer true or false, which the
-      # conformance checks with and without from: and to:.
-      if keyed["dirty"]
-        model.fetch(:columns).each do |column|
-          column_name = column.fetch(:name).to_s
-          next unless column_name.match?(PortableSchema::IDENT)
-          ["#{column_name}_changed?", "#{column_name}_previously_changed?", "saved_change_to_#{column_name}?", "will_save_change_to_#{column_name}?"].each do |dirty|
-            next if instance_defs.include?(dirty) || class_members.include?("  def #{dirty}:")
-            class_members << "  def #{dirty}: (?from: untyped, ?to: untyped) -> bool\n"
-          end
-        end
-      end
-      columns = model.fetch(:columns).map { _1.fetch(:name) } & fields.keys
-      order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
-      last = ordered_finders ? PortableOrderedFinders.last(target) : ""
-      class_order = ordered_finders && columns.any? && !overridden.include?(:order)
-      class_last = ordered_finders && !overridden.include?(:last)
-      class_members << order.sub("def order", "def self.order") if class_order
-      class_members << last.sub("def last", "def self.last") if class_last
-      factories = []
-      if observation["factory_observation"] == PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
-        collections = contracts.fetch(name).select { _1.fetch(:kind) == :has_many && safe_collections.key?(_1[:target]) }
-        child_fields = collections.to_h { [_1.fetch(:name), attributes.fetch(_1.fetch(:target)).keys] }
-        factories = PortableRecordFactories.scan(klass, name, fields.keys, child_fields)
-        factories.each { |factory| class_members << "  def self.#{factory.fetch(:name)}: () -> #{target}\n" }
-      end
-      string_builders = []
-      if observation["string_builder_observation"] == PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
-        string_builders = PortableStringBuilders.scan(klass)
-        string_builders.each { |builder| class_members << "  def self.#{builder.fetch(:name)}: () -> ::String\n" }
-      end
-      add_methods(rbs, PortableSchema.header(rbs, target), class_members)
-      # find_by(conditions) is where(conditions).take (finder_methods.rb), so
-      # several keys, or an association's, take the conditions where takes.
-      extend_finders(rbs, PortableSchema.header(rbs, target), target)
-      if safe_collections.key?(name)
-        add_methods(rbs, "interface #{target}::_Rows", query + create + pluck + aggregate_methods + each +
-          (ordered_finders ? order + last : ""))
-      end
-      # missing and associated take association names and give the relation
-      # back joined on them; the names stay unchecked.
-      rbs << "interface #{target}::_WhereChain\n  def not: (#{target}::query_attributes) -> #{target}::_Query\n" \
-        "         | (::String, *untyped) -> #{target}::_Query\n" \
-        "  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\nend\n"
-      rbs << "interface #{target}::_Query\n#{query}" \
-        "  def exists?: () -> bool\n             | (untyped) -> bool\n" \
-        "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
-        "  def limit: (::Integer?) -> #{target}::_Query\n" \
-        "  def destroy_all: () -> ::Array[#{target}]\n" \
-        "  def first!: () -> #{target}\n#{pluck}#{aggregate_methods}#{each}"
-      rbs << "  def distinct: (?boolish) -> self\n" if observation["joins"]
-      rbs << join_text
-      # includes preloads any association the model declares, several at
-      # once and nested in a Hash, and keeps the model's rows.
-      unless association_names.empty?
-        preloads = (association_names + join_others.map { ":#{_1}" }).uniq.join(" | ")
-        rbs << "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n" \
-          "              | ((#{preloads} | ::Hash[(#{preloads}), untyped]), *(#{preloads} | ::Hash[(#{preloads}), untyped])) -> #{target}::_Query\n"
-      end
-      rbs << order << last
-      # A relation answers the model's public class methods, run scoped to
-      # it. Their own signatures are untyped skeletons, so the relation's
-      # call is untyped too. A relation method of the same name wins.
-      if observation.dig("scope", "class_method")
-        hidden = (klass.body&.body || []).grep(Prism::CallNode).select { _1.name == :private_class_method }
-          .flat_map { _1.arguments&.arguments || [] }.filter_map { PortableSchema.literal(_1) }
-        delegated = defs.select { _1.receiver.is_a?(Prism::SelfNode) }.map { _1.name.to_s }.uniq.select { _1.match?(/\A[a-z_]\w*[?!]?\z/) } -
-          observation.fetch("reserved_relation_methods") - hidden - %w[new]
-        rbs << delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join
-      end
-      rbs << "end\n"
-      if left_arms.any?
-        own = pluck_arms(pluck_types)
-        rbs << "interface #{target}::_Left\n#{query}" \
-          "  def distinct: (?boolish) -> self\n" \
-          "  def pluck: #{(left_arms.map(&:last) + own).join("\n    | ")}\nend\n"
-      end
-      emitted << { name:, fields:, query_types:, where_associations: associations, loose_query_keys: loose_keys, pluck_untyped:, table_key:, pluck_types:, enums: enumerations, macros: contracts.fetch(name),
-        collection: safe_collections.key?(name), class_pluck: !overridden.include?(:pluck), includes: association_names,
-        class_where: !overridden.include?(:where), class_create: !overridden.include?(:create!), class_construct:, construct_parameters: class_construct && parameters, writers:, writers_booted: !class_construct && !!booted, order_columns: columns, class_order:, class_last:,
-        money_fields:, class_aggregates: class_aggregates.map(&:first), aliases:, nested_attributes:, validations:, factories:, string_builders:,
-        sti_column: model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
-        joins: left_arms.map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }
+    held(observation) if queried.any?
+    Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
+      safe_collections:, queried:, booted_writers:, primary_abstract_class:, iteration:, ordered_finders:, construction:,
+      parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files),
+      validates:, regexps:)
+  end
+
+  # Stops the run where the conformance read the lines of where, joins, or
+  # pluck and did not see all of what the signatures below say of them.
+  def self.held(observation)
+    where_values = observation["where_values"]
+    if observation["sources"]&.key?("lib/active_record/relation/predicate_builder.rb")
+      expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range record_id]
+      raise "Unexpected where values #{where_values}" unless where_values&.slice(*expected) == expected.to_h { [_1, true] }
     end
+    if observation["sources"]&.key?("lib/active_record/relation/query_methods.rb") && observation.key?("joins")
+      expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
+      raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
+    end
+    if observation["sources"]&.key?("lib/active_record/relation/calculations.rb")
+      expected = %w[ordered flipped duplicate nil_kept]
+      raise "Unexpected pluck rows #{observation["pluck_rows"]}" unless observation["pluck_rows"]&.slice(*expected) == expected.to_h { [_1, true] }
+    end
+  end
+
+  # The stage in two steps. It first collects a sheet a model
+  # (portable_model_sheet.rb): the families below fill the sheet's three
+  # tables of keys and then add their members to the model's declarations.
+  # Then it writes each sheet. No family writes into the signatures, and
+  # the order of the members is the sheet's.
+  def self.render(text, files, report, conformance_path, lock, cache)
+    observation = observation(conformance_path, lock, cache)
+    return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
+    return [text, { observation:, models: [] }] if report.fetch(:models).empty?
+    survey = survey(text, files, report, observation, conformance_path)
+    sheets = survey.models.keys.filter_map { collect(survey, _1) }
+    rbs = text.dup
+    add_methods(rbs, "class ::ActiveRecord::Base", "  def self.primary_abstract_class: () -> self\n") if survey.primary_abstract_class
+    sheets.each { write(rbs, _1) }
     # Declared once, after the models, for their order overloads. No
     # earlier contract declares Arel; one that did would need merging.
-    if ordered_finders && emitted.any?
+    if survey.ordered_finders && sheets.any?
       raise "Arel is already declared" if text.match?(/^(?:module|class) ::Arel\b/)
       rbs << PortableOrderedFinders::ARELS
     end
     # The DateTime a datetime column takes; the date library, where it is
     # loaded, declares the same superclass.
-    if emitted.any? && rbs.include?("::DateTime | ::String | nil") && !text.match?(/^class ::DateTime\b/)
+    if sheets.any? && rbs.include?("::DateTime | ::String | nil") && !text.match?(/^class ::DateTime\b/)
       rbs << "class ::Date\nend\nclass ::DateTime < ::Date\nend\n"
     end
-    [rbs, { observation:, models: emitted, construction:, primary_abstract_class:, iteration:, ordered_finders:, temporal: report[:temporal],
+    [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
+      primary_abstract_class: survey.primary_abstract_class, iteration: survey.iteration, ordered_finders: survey.ordered_finders,
+      temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
+  end
+
+  # One model's sheet, or nil for a model with no key to write or to ask
+  # for. The tables are whole before a family adds a member, because a
+  # member such as create_attributes reads every key.
+  def self.collect(survey, name)
+    sheet = PortableModelSheet.new(name, survey.models.fetch(name), survey.groups.fetch(name).first.last)
+    keys(sheet, survey) or return
+    conditions(sheet, survey)
+    macros(sheet, survey)
+    sheet.member(:aliases, PortableAttributeAliases.members(sheet.facts.fetch(:aliases)), on: %i[model])
+    sheet.member(:nested_attributes, PortableNestedAttributes.members(sheet.facts.fetch(:nested_attributes)), on: %i[model])
+    validations(sheet, survey)
+    enum_members(sheet)
+    aggregates(sheet)
+    joins(sheet, survey)
+    plucks(sheet)
+    iteration(sheet, survey)
+    construction(sheet, survey)
+    column_writers(sheet, survey)
+    index(sheet, survey)
+    predicates(sheet, survey)
+    orders(sheet, survey)
+    factories(sheet, survey)
+    string_builders(sheet, survey)
+    class_methods(sheet, survey)
+    sheet
+  end
+
+  # The same members on the class as the relation has: the class answers
+  # a query method as its relation of every row does.
+  def self.on_class(members) = members.gsub(/^  def /, "  def self.")
+
+  # The three tables: each column and belongs_to that has a type, each
+  # enum, each alias, each nested attribute, and each writer of the model's
+  # own, with the wider types that the conformance saw a key take.
+  def self.keys(sheet, survey)
+    name, model, klass = sheet.name, sheet.model, sheet.klass
+    observation, keyed = survey.observation, survey.keyed
+    enumerations = survey.enums.fetch(name)
+    fields = survey.attributes.fetch(name).merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:write)] })
+    return if fields.empty?
+    query_types = fields.merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:query)] })
+    # A query serializes a Symbol as its name for a string column.
+    if keyed["symbol"]
+      model.fetch(:columns).each do |column|
+        name_type = query_types[column.fetch(:name)]
+        query_types[column.fetch(:name)] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && name_type == "::String?"
+      end
+    end
+    # A datetime column also takes a DateTime, as the conformance checks.
+    if keyed["datetime_write"]
+      fields.transform_values! { _1 == TIME_INPUT ? "::Time | ::ActiveSupport::TimeWithZone | ::DateTime | ::String | nil" : _1 }
+    end
+    # Writing one casts a Symbol to its name too.
+    if keyed["symbol_write"]
+      model.fetch(:columns).each do |column|
+        field = column.fetch(:name)
+        fields[field] = "::String? | ::Symbol" if %i[string text].include?(column[:kind]) && fields[field] == "::String?"
+      end
+    end
+    pluck_types = model.fetch(:columns).filter_map { |col| [col[:name], col[:type]] if col[:type] }.to_h
+    pluck_types.merge!(enumerations.to_h { [_1.fetch(:name), _1.fetch(:read)] })
+    aliases = PortableAttributeAliases.scan(model, klass, observation)
+    aliases.each do |row|
+      name_alias, underlying = row.values_at(:name, :column)
+      fields[name_alias] = fields.fetch(underlying)
+      query_types[name_alias] = query_types.fetch(underlying)
+      pluck_types[name_alias] = pluck_types.fetch(underlying)
+    end
+    nested_attributes = PortableNestedAttributes.scan(model, klass, survey.models, survey.contracts.fetch(name), observation)
+    nested_attributes.reject! { fields.key?(_1.fetch(:field)) }
+    nested_attributes.each { fields[_1.fetch(:field)] = _1.fetch(:input) }
+    writers, complete = PortableModelWriters.scan(klass, model, fields, survey.quiet_base)
+    fields.merge!(writers)
+    sheet.write.replace(fields)
+    sheet.where.replace(query_types)
+    sheet.pluck.replace(pluck_types)
+    sheet.facts.merge!(enums: enumerations, aliases:, nested_attributes:, writers_complete: complete,
+      collection: survey.safe_collections.key?(name))
+  end
+
+  # create_attributes and query_attributes, and the methods that take
+  # them: where and its chain, create!, and the finders of a relation.
+  def self.conditions(sheet, survey)
+    model, target, keyed = sheet.model, sheet.target, survey.keyed
+    query_types = sheet.where
+    fields_type = sheet.write.map { |key, type| "?#{key}: #{type}" }.join(", ")
+    values = survey.observation["where_values"]
+    associations = model.fetch(:associations).filter_map { _1[:name] if _1[:kind] == :belongs_to && _1[:type] }
+    query_fields = query_types.map { |key, type|
+      arms = associations.include?(key) ? where_association(type, values) : where_column(type, values)
+      "?#{key}: #{arms}"
+    }.join(", ")
+    # A column no type is read for, such as a float, and a belongs_to the
+    # contract did not resolve still name a condition Active Record reads:
+    # the key stays checked, the value untyped.
+    loose_keys = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] } +
+      model.fetch(:associations).filter_map { _1[:name].to_s if _1[:kind] == :belongs_to && !_1[:type] }
+    loose_keys = loose_keys.uniq.select { _1.match?(PortableSchema::IDENT) && !query_types.key?(_1) }
+    query_fields = [query_fields, *loose_keys.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
+    # A hash under the model's own table name holds that table's columns.
+    table_key = model[:table] if keyed["table"] && keyed["negated_table"] && model[:table].to_s.match?(PortableSchema::IDENT) &&
+      !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
+    query_fields += ", ?#{table_key}: { #{query_fields} }" if table_key && !query_fields.empty?
+    sheet.member(:types, "  type create_attributes = { #{fields_type} }\n  type query_attributes = { #{query_fields} }\n", on: %i[model])
+    # A String is a SQL fragment, with its binds after it; the rows it
+    # selects are not typed, only that the result is the model's query.
+    # A Hash under a key is a joined table's conditions (Rails reads any
+    # Hash value as a table), so a key that names another table passes
+    # with its conditions untyped. The own table's key goes there too.
+    # A String key names a column, or a table's column after a dot, and
+    # its value stays untyped.
+    query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
+      "           | () -> #{target}::_WhereChain\n" \
+      "           | (::String, *untyped) -> #{target}::_Query\n" \
+      "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{target}::_Query\n"
+    create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
+      "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
+    class_where = !sheet.overridden.include?(:where)
+    class_create = !sheet.overridden.include?(:create!)
+    sheet.member(:where, on_class(query), on: %i[model]) if class_where
+    sheet.member(:where, query, on: %i[collection relation left])
+    sheet.member(:create, on_class(create), on: %i[model]) if class_create
+    sheet.member(:create, create, on: %i[collection])
+    # missing and associated take association names and give the relation
+    # back joined on them; the names stay unchecked.
+    sheet.member(:where, "  def not: (#{target}::query_attributes) -> #{target}::_Query\n" \
+      "         | (::String, *untyped) -> #{target}::_Query\n" \
+      "  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\n", on: %i[chain])
+    sheet.member(:finders, "  def exists?: () -> bool\n             | (untyped) -> bool\n" \
+      "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
+      "  def limit: (::Integer?) -> #{target}::_Query\n" \
+      "  def destroy_all: () -> ::Array[#{target}]\n" \
+      "  def first!: () -> #{target}\n", on: %i[relation])
+    sheet.facts.merge!(where_associations: associations, loose_query_keys: loose_keys, table_key:, class_where:, class_create:)
+  end
+
+  # The association macros of the class body, one overload a declaration.
+  def self.macros(sheet, survey)
+    models, queried = survey.models, survey.queried
+    grouped = survey.contracts.fetch(sheet.name).group_by { _1[:kind] }
+    # A kind no row types still gets the scope lambdas read, where every
+    # declaration of that kind names itself with a literal.
+    body_calls = sheet.calls.reject(&:receiver)
+    %i[has_many has_one belongs_to has_and_belongs_to_many].each do |kind|
+      next if grouped.key?(kind)
+      calls_of_kind = body_calls.select { _1.name == kind }
+      next unless calls_of_kind.any? && calls_of_kind.all? { PortableSchema.literal(_1.arguments&.arguments&.first) }
+      next unless calls_of_kind.any? { (scope = scope_target(_1, models)) && queried.include?(scope) }
+      grouped[kind] = []
+    end
+    macros = grouped.map do |kind, associations|
+      signatures = associations.map do |edge|
+        arguments = [":#{edge.fetch(:name)}"]
+        if edge[:order]
+          scope = "::#{edge.fetch(:target)}::_Query"
+          arguments << "^() [self: #{scope}] -> #{scope}"
+        end
+        arguments << edge[:options] if edge[:options]
+        block = " { () [self: singleton(::#{edge[:block_extension]})] -> void }" if edge[:block_extension]
+        "(#{arguments.join(', ')})#{block} -> void"
+      end
+      # A declaration of the same kind that no contract types keeps the
+      # library's untyped call, so the typed overloads do not refuse it.
+      loose = sheet.calls.filter_map do |call|
+        next unless call.name == kind && !call.receiver
+        literal = PortableSchema.literal(call.arguments&.arguments&.first)
+        ":#{literal}" if literal && associations.none? { _1[:name] == literal }
+      end.uniq
+      # Active Record runs a scope lambda on the target's relation, not on
+      # the declaring class. Where the call names its target plainly and
+      # the target has a query interface, the lambda reads that interface.
+      scoped = sheet.calls.filter_map do |call|
+        next unless call.name == kind && !call.receiver
+        literal = PortableSchema.literal(call.arguments&.arguments&.first)
+        next unless literal && loose.include?(":#{literal}")
+        scope = scope_target(call, models)
+        ":#{literal}" if scope && queried.include?(scope)
+      end.uniq
+      scoped.each do |key|
+        call = sheet.calls.find { _1.name == kind && ":#{PortableSchema.literal(_1.arguments&.arguments&.first)}" == key }
+        scope = scope_target(call, models)
+        signatures << "(#{key}, ^() [self: ::#{scope}::_Query] -> untyped, **untyped) ?{ (*untyped) -> untyped } -> void"
+      end
+      signatures.concat(loose.map { "(#{_1}, *untyped, **untyped) ?{ (*untyped) -> untyped } -> void" })
+      "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
+    end.join
+    sheet.member(:macros, macros, on: %i[model])
+  end
+
+  def self.validations(sheet, survey)
+    validations = []
+    if survey.validates && !sheet.overridden.include?(:validates)
+      target = sheet.target
+      strings = sheet.model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:type] == "::String?" }
+      local_regexps = survey.regexps.filter_map { _1.delete_prefix("#{target}::") if _1.start_with?("#{target}::") }
+      validations = PortableValidations.scan(sheet.klass, strings, local_regexps,
+        PortableValidations.included_calls(survey.files, sheet.name, sheet.klass))
+      sheet.member(:validations, PortableValidations.members(validations), on: %i[model])
+    end
+    sheet.facts[:validations] = validations
+  end
+
+  def self.enum_members(sheet)
+    enum_members = sheet.facts.fetch(:enums).flat_map { PortableEnum.members(_1) }
+    macro_overloads = enum_members.grep(/def self\.enum:/).map { _1.delete_prefix("  def self.enum: ") }
+    enum_members.reject! { _1.include?("def self.enum:") }
+    enum_members << "  def self.enum: #{macro_overloads.join("\n    | ")}" unless macro_overloads.empty?
+    sheet.member(:enums, enum_members.join("\n") + "\n", on: %i[model]) if enum_members.any?
+  end
+
+  # The aggregates of a money column, which give the column's value back.
+  def self.aggregates(sheet)
+    money_fields = sheet.model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
+    signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
+      next if money_fields.empty?
+      keys = money_fields.map { ":#{_1}" }.join(" | ")
+      [operation, "  def #{operation}: ((#{keys})) -> #{type}\n"]
+    end
+    class_aggregates = signatures.reject { |name, _| sheet.overridden.include?(name.to_sym) }
+    sheet.member(:aggregates, on_class(class_aggregates.map(&:last).join), on: %i[model])
+    sheet.member(:aggregates, signatures.map(&:last).join, on: %i[collection relation])
+    sheet.facts.merge!(money_fields:, class_aggregates: class_aggregates.map(&:first))
+  end
+
+  # joins and includes by association name, and the relation after a left
+  # join, where the other table's id may be nil.
+  def self.joins(sheet, survey)
+    model, target, observation = sheet.model, sheet.target, survey.observation
+    association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }
+    join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) }
+    left_arms = observation["joins"] ? left_pluck_arms(model, survey.models) : []
+    join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
+    join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
+    sheet.member(:joins, on_class(join_text), on: %i[model]) unless sheet.overridden.intersect?(%i[joins left_joins left_outer_joins])
+    sheet.member(:joins, join_text, on: %i[relation])
+    sheet.member(:distinct, "  def distinct: (?boolish) -> self\n", on: %i[relation]) if observation["joins"]
+    sheet.member(:distinct, "  def distinct: (?boolish) -> self\n", on: %i[left])
+    # includes preloads any association the model declares, several at
+    # once and nested in a Hash, and keeps the model's rows.
+    unless association_names.empty?
+      preloads = (association_names + join_others.map { ":#{_1}" }).uniq.join(" | ")
+      sheet.member(:includes, "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n" \
+        "              | ((#{preloads} | ::Hash[(#{preloads}), untyped]), *(#{preloads} | ::Hash[(#{preloads}), untyped])) -> #{target}::_Query\n",
+        on: %i[relation])
+    end
+    sheet.facts.merge!(includes: association_names, left_arms:)
+  end
+
+  def self.plucks(sheet)
+    # A column no type is read for plucks untyped values.
+    pluck_untyped = sheet.model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
+      .select { _1.match?(PortableSchema::IDENT) && !sheet.pluck.key?(_1) }.uniq
+    arms = pluck_arms(sheet.pluck.merge(pluck_untyped.to_h { [_1, "untyped"] }))
+    pluck = arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
+    class_pluck = !sheet.overridden.include?(:pluck)
+    sheet.member(:pluck, on_class(pluck), on: %i[model]) if class_pluck
+    sheet.member(:pluck, pluck, on: %i[collection relation])
+    left_arms = sheet.facts.fetch(:left_arms)
+    sheet.member(:pluck, "  def pluck: #{(left_arms.map(&:last) + pluck_arms(sheet.pluck)).join("\n    | ")}\n", on: %i[left]) if left_arms.any?
+    sheet.facts.merge!(pluck_untyped:, class_pluck:)
+  end
+
+  def self.iteration(sheet, survey)
+    return unless survey.iteration
+    target = sheet.target
+    sheet.member(:each, "  def each: () { (#{target}) -> void } -> ::Array[#{target}]\n" \
+      "          | () -> ::Enumerator[#{target}, ::Array[#{target}]]\n", on: %i[collection relation])
+  end
+
+  # Model.new takes what create! takes where the model keeps Active
+  # Record's new and initialize and every writer of its own is read.
+  def self.construction(sheet, survey)
+    target = sheet.target
+    class_construct = survey.construction && !sheet.overridden.include?(:new) &&
+      sheet.defs.none? { !_1.receiver && _1.name == :initialize }
+    class_construct &&= sheet.facts.fetch(:writers_complete)
+    if class_construct
+      block = "?{ (#{target}) -> void }"
+      sheet.member(:construction, "  def initialize: (?#{target}::create_attributes) #{block} -> void\n", on: %i[model])
+      sheet.member(:construction, "                | (::ActionController::Parameters) #{block} -> void\n", on: %i[model]) if survey.parameters
+    end
+    sheet.facts.merge!(class_construct:, construct_parameters: class_construct && survey.parameters)
+  end
+
+  # Model.new hands each key of its hash to that key's writer
+  # (public_send("#{key}=")), so a column's writer takes what the hash
+  # field takes. Ruby gives the right side back from an assignment.
+  # Where new is not typed, a booted copy of the target says which
+  # writers the model's class and mixins define above Active Record,
+  # such as Devise's; the other column writers are Active Record's.
+  def self.column_writers(sheet, survey)
+    name, model, fields, files = sheet.name, sheet.model, sheet.write, survey.files
+    class_construct = sheet.facts.fetch(:class_construct)
+    writers = []
+    booted = survey.booted_writers.dig("models", name)
+    booted = nil unless booted && !booted.fetch("missing") && files[booted.fetch("path")] &&
+      Digest::SHA256.hexdigest(files.fetch(booted.fetch("path"))) == booted.fetch("digest")
+    if class_construct || booted
+      own = sheet.instance_defs + (booted ? booted.fetch("writers") : [])
+      skipped = sheet.facts.fetch(:enums).map { _1.fetch(:name) } + sheet.facts.fetch(:aliases).map { _1.fetch(:name) }
+      writers = (model.fetch(:columns).map { _1.fetch(:name) } & survey.attributes.fetch(name).keys)
+        .reject { skipped.include?(_1) || own.include?("#{_1}=") }
+      writers.each { |column| sheet.member(:writers, "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n", on: %i[model]) }
+    end
+    sheet.facts.merge!(writers:, writers_booted: !class_construct && !!booted)
+  end
+
+  # A record's [] reads an attribute by name as its reader does. A column
+  # whose reader the model replaces keeps Active Record's writer and []
+  # of the stored value, which the conformance checks.
+  def self.index(sheet, survey)
+    instance_defs = sheet.instance_defs
+    return unless survey.keyed["index"] && !instance_defs.include?("[]")
+    pluck_types = sheet.pluck
+    stored = sheet.model.fetch(:columns).filter_map do |column|
+      kind = column[:kind]
+      next unless column[:reason] == "explicit model definition" && PortableSchema::TYPES.key?(kind) && !pluck_types.key?(column[:name])
+      [column.fetch(:name), PortableSchema::TYPES.fetch(kind)]
+    end.to_h
+    stored.each do |column, type|
+      next if instance_defs.include?("#{column}=") || sheet.facts.fetch(:writers).include?(column)
+      sheet.member(:index, "  def #{column}=: (#{type}) -> (#{type})\n", on: %i[model])
+    end
+    arms = pluck_types.merge(stored).map { |field, type| "(:#{field}) -> (#{type})" }
+    sheet.member(:index, "  def []: #{(arms + ['(::Symbol | ::String) -> untyped']).join("\n    | ")}\n", on: %i[model])
+  end
+
+  def self.predicates(sheet, survey)
+    instance_defs = sheet.instance_defs
+    # Active Record answers name? for each column with true or false,
+    # which the conformance checks. A def of the model's own keeps its body.
+    if survey.keyed["predicate"]
+      sheet.model.fetch(:columns).each do |column|
+        predicate = "#{column.fetch(:name)}?"
+        next unless column[:name].to_s.match?(PortableSchema::IDENT) && !instance_defs.include?(predicate)
+        next if sheet.declares?("  def #{predicate}:", upto: :predicates)
+        sheet.member(:predicates, "  def #{predicate}: () -> bool\n", on: %i[model])
+      end
+    end
+    # The dirty predicates of each column answer true or false, which the
+    # conformance checks with and without from: and to:.
+    if survey.keyed["dirty"]
+      sheet.model.fetch(:columns).each do |column|
+        column_name = column.fetch(:name).to_s
+        next unless column_name.match?(PortableSchema::IDENT)
+        ["#{column_name}_changed?", "#{column_name}_previously_changed?", "saved_change_to_#{column_name}?", "will_save_change_to_#{column_name}?"].each do |dirty|
+          next if instance_defs.include?(dirty) || sheet.declares?("  def #{dirty}:", upto: :dirty)
+          sheet.member(:dirty, "  def #{dirty}: (?from: untyped, ?to: untyped) -> bool\n", on: %i[model])
+        end
+      end
+    end
+  end
+
+  def self.orders(sheet, survey)
+    target, ordered_finders = sheet.target, survey.ordered_finders
+    columns = sheet.model.fetch(:columns).map { _1.fetch(:name) } & sheet.write.keys
+    order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
+    last = ordered_finders ? PortableOrderedFinders.last(target) : ""
+    class_order = ordered_finders && columns.any? && !sheet.overridden.include?(:order)
+    class_last = ordered_finders && !sheet.overridden.include?(:last)
+    sheet.member(:order, order.sub("def order", "def self.order"), on: %i[model]) if class_order
+    sheet.member(:last, last.sub("def last", "def self.last"), on: %i[model]) if class_last
+    sheet.member(:order, order, on: ordered_finders ? %i[collection relation] : %i[relation])
+    sheet.member(:last, last, on: %i[collection relation])
+    sheet.facts.merge!(order_columns: columns, class_order:, class_last:)
+  end
+
+  def self.factories(sheet, survey)
+    factories = []
+    if survey.observation["factory_observation"] == PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
+      collections = survey.contracts.fetch(sheet.name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
+      child_fields = collections.to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
+      factories = PortableRecordFactories.scan(sheet.klass, sheet.name, sheet.write.keys, child_fields)
+      factories.each { |factory| sheet.member(:factories, "  def self.#{factory.fetch(:name)}: () -> #{sheet.target}\n", on: %i[model]) }
+    end
+    sheet.facts[:factories] = factories
+  end
+
+  def self.string_builders(sheet, survey)
+    string_builders = []
+    if survey.observation["string_builder_observation"] == PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
+      string_builders = PortableStringBuilders.scan(sheet.klass)
+      string_builders.each { |builder| sheet.member(:string_builders, "  def self.#{builder.fetch(:name)}: () -> ::String\n", on: %i[model]) }
+    end
+    sheet.facts[:string_builders] = string_builders
+  end
+
+  # A relation answers the model's public class methods, run scoped to
+  # it. Their own signatures are untyped skeletons, so the relation's
+  # call is untyped too. A relation method of the same name wins.
+  def self.class_methods(sheet, survey)
+    observation = survey.observation
+    return unless observation.dig("scope", "class_method")
+    hidden = sheet.calls.select { _1.name == :private_class_method }
+      .flat_map { _1.arguments&.arguments || [] }.filter_map { PortableSchema.literal(_1) }
+    delegated = sheet.defs.select { _1.receiver.is_a?(Prism::SelfNode) }.map { _1.name.to_s }.uniq.select { _1.match?(/\A[a-z_]\w*[?!]?\z/) } -
+      observation.fetch("reserved_relation_methods") - hidden - %w[new]
+    sheet.member(:class_methods, delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join, on: %i[relation])
+  end
+
+  # Writes one sheet: the members into the class and the collection that
+  # the schema stage declared, and the interfaces that are this stage's.
+  def self.write(rbs, sheet)
+    target = sheet.target
+    add_methods(rbs, PortableSchema.header(rbs, target), sheet.members(:model))
+    # find_by(conditions) is where(conditions).take (finder_methods.rb), so
+    # several keys, or an association's, take the conditions where takes.
+    extend_finders(rbs, PortableSchema.header(rbs, target), target)
+    add_methods(rbs, "interface #{target}::_Rows", sheet.members(:collection)) if sheet.facts.fetch(:collection)
+    rbs << "interface #{target}::_WhereChain\n#{sheet.members(:chain)}end\n"
+    rbs << "interface #{target}::_Query\n#{sheet.members(:relation)}end\n"
+    rbs << "interface #{target}::_Left\n#{sheet.members(:left)}end\n" if sheet.facts.fetch(:left_arms).any?
+  end
+
+  # The model's row of the report: what each family found. A family that
+  # did not say its fact stops the run here.
+  def self.row(survey, sheet)
+    found = ->(*names) { names.to_h { [_1, sheet.facts.fetch(_1)] } }
+    { name: sheet.name, fields: sheet.write, query_types: sheet.where,
+      **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key),
+      pluck_types: sheet.pluck, **found.(:enums), macros: survey.contracts.fetch(sheet.name),
+      **found.(:collection, :class_pluck, :includes, :class_where, :class_create, :class_construct, :construct_parameters,
+        :writers, :writers_booted, :order_columns, :class_order, :class_last, :money_fields, :class_aggregates,
+        :aliases, :nested_attributes, :validations, :factories, :string_builders),
+      sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
+      joins: sheet.facts.fetch(:left_arms).map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }
   end
 
   def self.probe_primary_abstract(signature, report)

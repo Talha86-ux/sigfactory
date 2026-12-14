@@ -161,17 +161,25 @@ lean --run verification/lean/Action.lean > "$output/action_cases.txt"
 ) > "$output/action_observations.txt"
 # The contracts that live in folders of their own (verification/contracts).
 # No line here names one: the list gives those that the app's lock calls
-# for, each with its folder and its Lean model. A conformance runs on the
-# cases its model prints.
+# for, each with its folder, its Lean model, and what its conformance
+# reads: the cases its model prints, the plan of the files it stands on.
 bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/contracts.txt"
-while IFS=$'\t' read -r -u 3 contract folder model; do
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
   mkdir -p "$output/contracts/$contract"
   if [[ -f $folder/${contract}_conformance.rb ]]; then
-    lean --run "$model" > "$output/contracts/$contract/cases.txt"
+    given=()
+    if [[ ,$reads, == *,cases,* ]]; then
+      lean --run "$model" > "$output/contracts/$contract/cases.txt"
+      given+=(--cases "$output/contracts/$contract/cases.txt")
+    fi
+    if [[ ,$reads, == *,plan,* ]]; then
+      bundle exec ruby verification/contracts/plan.rb "$contract" "$app/Gemfile.lock" "$cache" > "$output/contracts/$contract/plan.json"
+      given+=(--plan "$output/contracts/$contract/plan.json")
+    fi
     (
       conformance_bundle
-      conformance "$folder/${contract}_conformance.rb" "$output/contracts/$contract/cases.txt"
-    ) > "$output/contracts/$contract/observations.txt"
+      conformance "$folder/${contract}_conformance.rb" "${given[@]}"
+    ) > "$output/contracts/$contract/observations.json"
   fi
 done 3< "$output/contracts.txt"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
@@ -250,13 +258,6 @@ bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$
   conformance_bundle
   conformance "$root"/verification/web/application_conformance.rb "$output/application_plan.json"
 ) > "$output/application_observations.json"
-bundle exec ruby -e \
-  'require_relative "verification/dependencies/inventory"; require_relative "verification/values/portable_duration"; puts JSON.pretty_generate(PortableDuration.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
-  "$app/Gemfile.lock" "$cache" > "$output/duration_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/values/duration_conformance.rb "$output/duration_plan.json"
-) > "$output/duration_observations.json"
 bundle exec ruby verification/values/portable_core_ext.rb "$app/Gemfile.lock" "$cache" > "$output/core_ext_plan.json"
 (
   conformance_bundle
@@ -316,14 +317,6 @@ if [[ -f "$output/DeviseChecks.lean" ]]; then
     trap 'rm -f "$devise_build/Devise.olean"; rmdir "$devise_build"' EXIT
     lean -o "$devise_build/Devise.olean" verification/lean/Devise.lean
     LEAN_PATH="$devise_build" lean "$output/DeviseChecks.lean"
-  )
-fi
-if [[ -f "$output/DurationChecks.lean" ]]; then
-  duration_build=$(mktemp -d)
-  (
-    trap 'rm -f "$duration_build/Duration.olean"; rmdir "$duration_build"' EXIT
-    lean -o "$duration_build/Duration.olean" verification/lean/Duration.lean
-    LEAN_PATH="$duration_build" lean "$output/DurationChecks.lean"
   )
 fi
 if [[ -f "$output/GemConstantChecks.lean" ]]; then
@@ -386,7 +379,7 @@ bundle exec rbs -I "$output/constants.rbs" validate
 bundle exec rbs -I "$output/objects.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
 bundle exec rbs -I "$output/formatted.rbs" validate
-while IFS=$'\t' read -r -u 3 contract folder model; do
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
   if [[ -f $output/contracts/$contract/signature.rbs ]]; then
     bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate
   fi
@@ -415,7 +408,7 @@ lean -o "$build/Numeric.olean" verification/lean/Numeric.lean
 LEAN_PATH="$build" lean "$output/NumericChecks.lean"
 # The certificate of each folder contract: its writer reads the contract's
 # folder of this run, and Lean checks what it wrote against the model.
-while IFS=$'\t' read -r -u 3 contract folder model; do
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
   bundle exec ruby verification/contracts/certify.rb "$contract" "$output/contracts/$contract"
   if [[ -f $output/contracts/$contract/Checks.lean ]]; then
     contract_build=$(mktemp -d)

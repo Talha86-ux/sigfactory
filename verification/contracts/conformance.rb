@@ -19,32 +19,83 @@
 # which may hold neither rbs nor steep. So this file loads the standard
 # library and the application, and nothing else of sigfactory.
 #
-# Its one argument is the file of cases that the model printed. A case is
-# a line: the words of its key, then the words the model expects. The
-# conformance names an input for each key, so a case the conformance does
-# not know and a key the model does not print both stop the run.
+# The pipeline gives it two files, each when the contract has one:
+#
+#   --cases FILE  the cases that the model printed. A case is a line: the
+#                 words of its key, then the words the model expects. The
+#                 conformance names an input for each key, so a case the
+#                 conformance does not know and a key the model does not
+#                 print both stop the run.
+#   --plan FILE   the lock and the files that the contract stands on.
+#
+# It prints one JSON document with the number of checks.
+#
+# A conformance can also hand the contract facts about the gems, which the
+# contract reads back when it writes (`page.observed`). Such facts must be
+# about the files the contract stands on, so that conformance says
+# `plan: :required`: its block runs only when each file of the plan is the
+# one the bundle loads, and the document then holds the plan's lock and
+# sources beside the facts. With other files loaded it prints the reason
+# as "unresolved" and runs nothing, and the contract writes nothing.
+#
+#     Contracts::Conformance.run("stamp_reader", plan: :required) do |check|
+#       check.saw(kinds: ParcelPost::Stamp::KINDS)
+#     end
+
+require "digest"
+require "json"
 
 module Contracts
   class Conformance
-    # Boots the application, runs the block, and prints how many checks
-    # matched. With `database: :memory` the application's database is a new
-    # one in memory, the one place a conformance may write rows.
-    def self.run(name, database: nil, cases: ARGV[0], &block)
+    # Runs the block and prints what it saw. It boots the application
+    # first, unless `application: false` says the block loads the gems it
+    # needs itself. With `database: :memory` the application's database
+    # is a new one in memory, the one place a conformance may write rows.
+    def self.run(name, application: true, database: nil, plan: nil, arguments: ARGV, &block)
       raise "A conformance's database is :memory or none, not #{database.inspect}" unless [nil, :memory].include?(database)
+      raise "A conformance's plan is :required or none, not #{plan.inspect}" unless [nil, :required].include?(plan)
+      raise "#{name} asks for a database and boots no application" if database && !application
+      files = arguments.each_slice(2).to_h
+      raise "usage: #{name}_conformance.rb [--cases FILE] [--plan FILE]" unless arguments.size.even? && (files.keys - %w[--cases --plan]).empty?
+      raise "#{name} hands facts to its contract and got no plan" if plan && !files["--plan"]
+      bound = plan ? JSON.parse(File.read(files.fetch("--plan"))) : {}
       ENV["DATABASE_URL"] = "sqlite3::memory:" if database
-      require File.expand_path("config/environment")
-      check = new(name, cases, database)
+      require File.expand_path("config/environment") if application
+      differing = bound["unresolved"] || displaced(bound.fetch("sources", {}))
+      return puts JSON.pretty_generate(unresolved: differing) if differing
+      check = new(name, files["--cases"], database, !plan.nil?)
       block.call(check)
-      puts "#{check.count} #{name} checks matched the application's gems"
+      puts JSON.pretty_generate(bound.merge(seen: check.seen, checks: check.count))
     end
 
-    attr_reader :count
+    # Why a file of the plan is not the file the bundle loads, or nil.
+    def self.displaced(sources)
+      sources.each do |path, row|
+        gem = Gem.loaded_specs.each_value.find { _1.full_name == row.fetch("gem") }
+        return "the bundle holds no #{row.fetch('gem')}" unless gem
+        file = File.join(gem.full_gem_path, path)
+        return "#{path} of #{gem.full_name} differs from the locked archive" unless
+          File.file?(file) && Digest::SHA256.file(file).hexdigest == row.fetch("sha256")
+      end
+      nil
+    end
 
-    def initialize(name, cases, database)
+    attr_reader :count, :seen
+
+    def initialize(name, cases, database, bound)
       @name = name
       @cases = cases
       @database = database
+      @bound = bound
       @count = 0
+      @seen = {}
+    end
+
+    # Facts about the gems for the contract to read back when it writes:
+    # plain values that JSON holds.
+    def saw(**facts)
+      raise "#{@name} hands facts to its contract, so it must run with `plan: :required`" unless @bound
+      @seen.merge!(facts)
     end
 
     # Runs the block where the run evidence notes each method of a gem that
@@ -68,7 +119,10 @@ module Contracts
     # for it, and gives what the gems did, in the model's words: one answer,
     # or a list when one case stands for several values. `on` says what the
     # cases ran on, for a conformance that runs them more than once.
-    def cases(inputs, on: nil)
+    def cases(table = nil, on: nil, **named)
+      # The inputs come as one hash, or written in the call, where Ruby
+      # reads `"key" => value` as keywords.
+      inputs = table || named
       seen = lines.map do |line|
         key = inputs.keys.select { line == _1 || line.start_with?("#{_1} ") }.max_by(&:size)
         raise "#{@name} has no input for the case #{line.inspect}" unless key

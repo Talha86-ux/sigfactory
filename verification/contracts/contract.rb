@@ -77,6 +77,14 @@ module Contracts
         PortableParameters.sources(lock, cache, files: premises) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
       end
 
+      # What the contract's conformance must find loaded before it runs
+      # anything: this lock, and each file the contract stands on.
+      def plan(lock, cache)
+        found = sources(lock, cache)
+        return { unresolved: "missing matching source of #{premises.keys.join(', ')}" } unless found
+        { lock: Digest::SHA256.hexdigest(lock), sources: found }
+      end
+
       # What the pipeline asks at the contract's place: the signatures with
       # the contract's own added, and its report.
       def render(run)
@@ -123,6 +131,22 @@ module Contracts
     # The signatures of the stages before this contract.
     def text = run.text
     def written = Written.new(text)
+
+    # What the contract's conformance saw the application's gems do. The
+    # run stops here when no conformance ran, when it found other files
+    # loaded than the ones the contract stands on, or when it ran on
+    # another lock than this run's.
+    def observed
+      @observed ||= begin
+        path = File.join(run.folder, "observations.json")
+        stop("no conformance ran") unless File.file?(path)
+        seen = JSON.parse(File.read(path))
+        stop(seen.fetch("unresolved")) if seen["unresolved"]
+        expected = JSON.parse(JSON.generate(@contract.plan(run.lock, run.cache)))
+        raise "#{@contract.name}: the conformance ran on other sources than this run's" unless seen.slice("lock", "sources") == expected
+        seen.fetch("seen")
+      end
+    end
 
     def add(signatures) = @added << signatures
 

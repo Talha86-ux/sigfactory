@@ -29,7 +29,7 @@ For a contract named `stamp_reader` (constant `StampReader`):
 | `README.md` | What the contract claims, what it stands on, and what it assumes | yes |
 | `stamp_reader.rb` | `Contracts::StampReader`, the contract class: what it stands on, what it writes, the uses that must pass and fail, and what Lean decides | yes |
 | `StampReader.lean` | The Lean model: a theorem for every application, and a checker for what differs by application | yes |
-| `stamp_reader_conformance.rb` | Runs the model's cases through the application's own gems | when the model prints cases |
+| `stamp_reader_conformance.rb` | Runs the application's own gems: the model's cases, or what the contract must see before it writes | when the model prints cases, or the contract reads facts of the gems |
 | `*_test.rb` | Tests, among them the one that shows the certificate can fail | yes |
 
 These are the five parts of a contract: when it applies (the premises), what it writes (the RBS), why that is right (the Lean theorem and checker), whether the gems agree (the conformance), and the test that fails when the type is taken away.
@@ -110,12 +110,33 @@ end
 - `check.holds("fact") { ... }` checks one fact that the model leans on and prints no case for.
 - `check.observing { ... }` runs a block where the run evidence notes each method of a gem that runs. A call of a method the contract reads belongs in one.
 - `check.table` makes a table of the conformance's own, and only in a database in memory (`database: :memory`). A conformance never reads or writes the application's data.
+- `application: false` is for a conformance that loads the gems it needs itself and boots no application.
+
+A conformance can also hand the contract facts about the gems, for a contract that writes only when the gems do what its signatures say:
+
+```ruby
+Contracts::Conformance.run("stamp_reader", plan: :required) do |check|
+  check.saw(kinds: ParcelPost::Stamp::KINDS)
+end
+```
+
+```ruby
+def self.write(page)
+  seen = page.observed                     # { "kinds" => [...] }
+  page.stop("the gem has other kinds") unless seen.fetch("kinds") == KINDS
+  page.add(...)
+end
+```
+
+- `plan: :required` ties the run to the files the contract stands on (`stands_on`): the block runs only when each of those files is the one the bundle loads. With other files loaded the conformance runs nothing and says why.
+- `check.saw(facts)` hands over plain values that JSON holds. A conformance with no `plan: :required` may not hand facts.
+- `page.observed` gives the facts in `write`. The contract stops there, with the reason in its report, when no conformance ran or when it ran on other files, and the run stops when the conformance ran on another lock than this run's.
 
 ## What the pipeline does with a folder
 
 `application/portable_check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
 
-1. With a `_conformance.rb`: `lean --run` on the model writes `cases.txt`, and the conformance runs on it in the root of a booted application, with the run evidence. Its output is `observations.txt`. It stops the run when the gems disagree with the model.
+1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest and the evidence of each file), and the conformance runs on both in the root of the shop, in the bundle the run names, with the run evidence. Its output is `observations.json`. It stops the run when the gems disagree with the model.
 2. `application/portable.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
 3. `rbs validate` reads `signature.rbs`.
 4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name. Lean builds the model and checks the file.
@@ -132,6 +153,7 @@ A contract reads the signatures of the stages before it. `after` names the stage
 | Place | What is declared there |
 | --- | --- |
 | `formatted` | Models, the test helpers, and the value stages. Before routes, cookies, redirects, and responses. |
+| `application_surface` | The routes, the model queries, and the application's own surface. Before the stages that type calls into the gems. |
 | `with_application` | Everything the chain in `application/portable.rb` writes. This is the place of a contract with no `after`. |
 
 Two contracts at the same place run by name.
@@ -146,8 +168,7 @@ In short: the model proves a checker for every application, `certify` decodes th
 
 Ask on the ticket before you work around one of these. Each is a change to the shared files, and one session makes it.
 
-- A conformance that needs a plan from the lock, and not the model's cases.
 - A conformance that must run on the target's own bundle because the shop does not hold the gem.
 - A Lean model that imports another model.
-- A place in the order between two stages that the table above does not name.
+- A place in the order between two stages that the table above does not name. A contract that moves here from an area directory keeps its place, so that the pipeline writes the same bytes: one session adds the place to `PLACES` and to `application/portable.rb`.
 - Annotated copies of the checked files (a contract that changes what the checker reads, not the signatures).

@@ -54,9 +54,10 @@ lean lean/Action.lean
 # when its subject is taken away, and such a test runs Lean on made-up
 # output folders.
 bundle exec ruby contracts/contracts_test.rb
+bundle exec ruby contracts/conformance_test.rb
 folder_contracts=$(bundle exec ruby contracts/list.rb)
-while IFS=$'\t' read -r -u 3 contract folder model; do
-  if [[ -n $model ]]; then
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
+  if [[ $model != - ]]; then
     lean "$model"
   fi
   for test in "$folder"/*_test.rb; do
@@ -86,7 +87,6 @@ lean lean/Broadcast.lean
 lean lean/Scalar.lean
 lean lean/Blank.lean
 lean lean/GemConstant.lean
-lean lean/Duration.lean
 lean --run lean/Constant.lean | bundle exec ruby values/constant_conformance.rb
 lean --run lean/ObjectTuple.lean | bundle exec ruby values/object_tuple_conformance.rb
 lean --run lean/Numeric.lean | bundle exec ruby values/numeric_conformance.rb

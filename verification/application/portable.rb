@@ -44,7 +44,6 @@ require_relative "../models/portable_polymorphic_associations"
 require_relative "../queries/portable_missing_delegation"
 require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_application"
-require_relative "../values/portable_duration"
 require_relative "../values/portable_core_ext"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "../testing/portable_assertion_calls"
@@ -552,11 +551,9 @@ module Portable
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
     application, report[:application_surface] = PortableApplication.render(root, files, report, output, queries, cache)
-    application, report[:duration] = PortableDuration.render(application, "#{output}/duration_observations.json",
-      File.binread("#{root}/Gemfile.lock"), cache)
-    if (duration = report[:duration][:observations])
-      File.write("#{output}/DurationChecks.lean", PortableDuration.certificate(duration))
-    end
+    # The folder contracts that sit beside the application's surface. No
+    # stage reads a measure here, so none is taken.
+    application, = contracts.stage("application_surface", application, nil) { nil }
     application, report[:core_ext] = PortableCoreExt.render(application, "#{output}/core_ext_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:core_ext].delete(:certificate))

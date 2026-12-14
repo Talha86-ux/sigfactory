@@ -21,7 +21,7 @@ module Contracts
   # the stage whose signatures they read. A contract names one with `after`, or
   # the name of another folder contract; with no `after` it runs at the last
   # place, where every earlier stage is declared.
-  PLACES = %w[formatted with_application].freeze
+  PLACES = %w[formatted application_surface with_application].freeze
 
   Refused = Class.new(StandardError)
 
@@ -41,6 +41,14 @@ module Contracts
     # The Lean model, named as Lean imports it.
     def model
       path = File.join(folder, "#{constant}.lean")
+      path if File.file?(path)
+    end
+
+    # Whether the model prints cases for the conformance to run.
+    def cases? = !model.nil? && File.read(model).match?(/^def main\b/)
+
+    def conformance
+      path = File.join(folder, "#{name}_conformance.rb")
       path if File.file?(path)
     end
 

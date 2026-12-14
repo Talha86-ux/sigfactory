@@ -83,6 +83,12 @@ observe.call("click_on") { host.click_on("Save") }
 observe.call("click_button") { host.click_button("Save") }
 observe.call("fill_in_without_with") { host.fill_in("Email") }
 observe.call("visitt") { host.visitt("/") }
+# The block forms run their block and answer its value; the signature
+# keeps them untyped, and the conformance runs the bodies it reads.
+waited = host.using_wait_time(0) { [Capybara.default_max_wait_time, host.page.config.default_max_wait_time] }
+raise "using_wait_time did not set the wait time #{waited}" unless waited.last.zero?
+other = host.using_session(:other) { host.page }
+raise "using_session did not switch sessions" if other.equal?(host.page)
 
 names = lambda do |mod|
   (mod.public_instance_methods - Object.public_instance_methods).map(&:to_s).uniq.sort

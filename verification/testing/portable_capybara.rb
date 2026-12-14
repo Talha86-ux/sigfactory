@@ -16,6 +16,9 @@ require_relative "../web/portable_application"
 require_relative "../web/portable_parameters"
 
 module PortableCapybara
+  # The conformance drives rack_test over a page of its own.
+  OBSERVED_BY = %w[capybara_conformance].freeze
+
   MARKERS = {
     "capybara" => {
       "lib/capybara/dsl.rb" => [

@@ -256,7 +256,7 @@ Compare these stages separately from the booted shop benchmark.
 
 ### Finder returns and setup state
 
-[The flow adapter](portable_flow.rb) emits a separate `flow.rbs` containing
+[The flow contract](../contracts/gems/activerecord/flow/) writes `contracts/flow/signature.rbs`, containing
 the previous stages plus single-column find_by and find_by! overloads
 on classes and collection interfaces. String columns can retain their
 type through simple strip and case conversions under standard String

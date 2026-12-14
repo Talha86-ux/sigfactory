@@ -41,43 +41,6 @@ module PortableProbes
     counts
   end
 
-  def self.flow(report, sig)
-    code = []
-    rbs = []
-    errors = []
-    report.fetch(:flow).fetch(:bindings).each do |owner, vars|
-      code << "class #{owner}"
-      rbs << "class ::#{owner}"
-      vars.each do |var, info|
-        method = "check_#{code.size}"
-        rbs << "  def #{method}: () -> ::#{info[:owner]}#{'?' if info[:optional]}"
-        code << "  def #{method} = #{var}"
-        rbs << "  def #{method}_bad: () -> void"
-        code << "  def #{method}_bad = #{var}.__probe_missing"
-        errors << [code.size, "Ruby::NoMethod"]
-      end
-      code << "end"
-      rbs << "end"
-    end
-    code << "class FinderProbe"
-    rbs << "class FinderProbe"
-    report.fetch(:models).each do |row|
-      field = row[:columns].find { _1[:type] }
-      next unless field
-      name = "check_#{code.size}"
-      owner = row[:owner]
-      %w[find_by! find_by].each_with_index do |finder, i|
-        rbs << "  def #{name}_#{i}: () -> ::#{owner}"
-        code << "  def #{name}_#{i} = #{owner}.#{finder}(#{field[:name]}: nil)"
-        errors << [code.size, "Ruby::MethodBodyTypeMismatch"] if i == 1
-      end
-    end
-    result = Portable.measure({ "app/probe.rb" => (code << "end").join("\n") }, sig + (rbs << "end").join("\n"))
-    actual = result.fetch(:diagnostics).map { _1.values_at(:line, :id) }.sort
-    raise "Unexpected flow diagnostics: #{[actual, errors]}" unless actual == errors
-    errors.size
-  end
-
   def self.writes(report, sig)
     code = ["class WriteProbe"]
     rbs = ["class WriteProbe"]

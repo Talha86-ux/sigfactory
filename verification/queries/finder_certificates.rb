@@ -62,5 +62,8 @@ end
 if $PROGRAM_NAME == __FILE__
   root = ARGV.fetch(0)
   report = JSON.parse(File.read("#{root}/portable.json"))
-  File.write("#{root}/FinderChecks.lean", FinderCertificates.render(File.read("#{root}/flow.rbs"), report.fetch("models"), report.dig("flow", "fixtures") || {}))
+  # The finders and fixture accessors that the flow contract wrote
+  # (contracts/gems/activerecord/flow).
+  File.write("#{root}/FinderChecks.lean", FinderCertificates.render(File.read("#{root}/contracts/flow/signature.rbs"), report.fetch("models"),
+    report.dig("contracts", "flow", "fixtures") || {}))
 end

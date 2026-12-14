@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../application/portable_flow"
+require_relative "../dependencies/inventory"
 require_relative "../dependencies/method_digests"
 
 # Entry facts apply to framework dispatch only. Leave the original file

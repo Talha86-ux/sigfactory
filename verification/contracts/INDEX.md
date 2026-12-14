@@ -41,6 +41,22 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Lean model: none
 
+## After the stage `testing`
+
+### flow
+
+Single-key finders and literal fixture access in tests: find_by gives the model or nil, find_by! and a fixture label the model, and a setup that assigns one of them once types its instance variable.
+
+- Folder: [gems/activerecord/flow](gems/activerecord/flow/)
+- Reads the signatures after: `testing`
+- Stands on activerecord: 9 lines of 4 files
+- Conformance: none
+- Asks the application: `test/fixtures/**/*.yml`
+- Takes for true: Standard Rails finders and fixture naming
+- Takes for true: Inline ERB values preserve YAML structure
+- Takes for true: Test body follows successful setup with no intervening writes
+- Lean model: none
+
 ## After the stage `updates`
 
 ### predicates

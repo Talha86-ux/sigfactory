@@ -9,7 +9,6 @@ require "rbs"
 require_relative "../models/portable_schema"
 require_relative "../testing/portable_tests"
 require_relative "portable_probes"
-require_relative "portable_flow"
 require_relative "../queries/portable_updates"
 require_relative "../web/portable_actions"
 require_relative "portable_effects"
@@ -441,12 +440,10 @@ module Portable
     # the value stages below have, so each can leave the chain for a
     # folder alone. The first place holds the signatures of the models
     # and the test helpers together.
-    tested, report[:testing] = contracts.stage("testing", text + test_rbs, measure(files, text + test_rbs)) { measure(files, _1) }
-    flow, report[:flow] = PortableFlow.render(root, files, report, tested)
-    report[:flow][:sources] = PortableFlow.rails(File.read("#{root}/Gemfile.lock"), cache)
-    RBS::Parser.parse_signature(flow)
-    File.write("#{output}/flow.rbs", flow)
-    flow, report[:propagated] = contracts.stage("flow", flow, measure(files, flow)) { measure(files, _1) }
+    # The measure before any contract of the place, as a value of its own;
+    # the flow contract (contracts/gems/activerecord/flow) runs there.
+    report[:testing] = measure(files, text + test_rbs)
+    flow, report[:propagated] = contracts.stage("testing", text + test_rbs, report[:testing]) { measure(files, _1) }
     updates, report[:updates] = PortableUpdates.render(files, report, flow, datetime: observation.dig("keyed_queries", "datetime_write") == true)
     report[:updates][:sources] = PortableUpdates.sources(File.read("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(updates)
@@ -588,7 +585,7 @@ module Portable
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       effects: PortableProbes.effects(report, effects),
       actions: PortableActions.probe(checked, scalars, report[:actions]),
-      writes: PortableProbes.writes(report, effects), flow: PortableProbes.flow(report, effects),
+      writes: PortableProbes.writes(report, effects),
       tests: PortableProbes.test_bodies(response_files, queries), readers: PortableProbes.readers(report, effects)
     }
     puts report[:probes].inspect

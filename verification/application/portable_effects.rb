@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "psych"
 require_relative "portable_flow"
+require_relative "../dependencies/inventory"
 require_relative "../dependencies/method_digests"
 
 # A scoped experiment for the test adapter. Values returned by production
@@ -97,10 +99,14 @@ module PortableEffects
   # These calls are input hypotheses. A test file is not a test run.
   def self.inputs(files, report)
     sites = Hash.new { |h, k| h[k] = [] }
+    # The flow contract notes its fixtures and bindings; with no such
+    # contract in the run there are none.
+    flow = report.dig(:contracts, :flow) || {}
+    fixtures = flow.fetch(:fixtures, {})
     report[:assertions][:classes].each do |row|
-      bindings = report[:flow][:bindings][row[:name]] or next
+      bindings = flow.fetch(:bindings, {})[row[:name]] or next
       klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
-      reads = local_reads(klass, report[:flow][:fixtures])
+      reads = local_reads(klass, fixtures)
       klass.breadth_first_search do |n|
         if n.is_a?(Prism::CallNode) && n.receiver.is_a?(Prism::InstanceVariableReadNode) && !n.block
           receiver = bindings[n.receiver.name]
@@ -109,7 +115,7 @@ module PortableEffects
               if arg.is_a?(Prism::LocalVariableReadNode)
                 reads[arg.location.start_offset]
               else
-                argument(arg, report[:flow][:fixtures], bindings)
+                argument(arg, fixtures, bindings)
               end
             end
             sites[[receiver[:owner], n.name]] << { path: row[:path], line: n.location.start_line, args: }

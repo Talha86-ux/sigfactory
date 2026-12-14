@@ -31,7 +31,6 @@ module Contracts
   PLACES = %w[
     assertions
     testing
-    flow
     updates
     actions
     effects

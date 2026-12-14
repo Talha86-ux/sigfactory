@@ -1,0 +1,30 @@
+# Flow
+
+Single-key finders and literal fixture access in tests: `find_by` gives the model or nil, `find_by!` and a fixture label the model, and a setup that assigns one of them once types its instance variable.
+
+## What it writes
+
+- Inside each model's class, the members the stages before declared: the direct returns that [`portable_returns.rb`](../../../../application/portable_returns.rb) reads from the model's own methods, `reload` returning `self` (unless a column blocks the name), and `self.find_by` and `self.find_by!` with one overload per typed column, `find_by` returning the model or nil.
+- Inside `_Rows` of a model that a direct collection reaches: `select` and `reject` with a block, and `find_by` and `find_by!` the same way. `select` with columns and no block stays untyped.
+- Where the test helper declares `fixtures :all` on `ActiveSupport::TestCase` (nested in `module ActiveSupport` or not), an accessor on `ActiveSupport::TestCase` for each fixture file under `test/fixtures`: one label (a label of the set, or any String) gives the record, none gives every record, and two or more give theirs in order. A file of a model's table gives the model; any other file, named by its path with `/` as `_`, gives `untyped`.
+- In each test class with one `setup` block, the instance variables that the block assigns once, from a fixture label or a single-key `find_by` or `find_by!`, with the type of that call. A setup with a conditional, a `next`, `break`, or `return`, or a second write of the variable gives none.
+- A model that defines its own `self.find_by` or `self.find_by!` ends the run.
+
+## What it stands on
+
+- The marker lines of `stands_on` in the locked Active Record: the fixture accessor returns one record for one name, every record for none, and a list otherwise; `reload` replaces the attributes with a fresh read; `find_by` and `find_by!` on a class and on a relation take the first match, and `find_by!` raises where there is none.
+- The labels of each fixture file, read from its YAML syntax alone (`asks`). It evaluates no ERB, tag, or helper. A fixture file that is a link out of the application stops the run.
+
+It has no conformance. [`queries/finder_conformance.rb`](../../../../queries/finder_conformance.rb) checks the finders on the booted shop, apart from this contract.
+
+## Why it is right
+
+No Lean model is tied to this contract, so it gives no certificate. [`Finder.lean`](../../../../lean/Finder.lean) separates a nil result from a missing row that raises, and the finder certificates in `queries/` check the overloads on the shop.
+
+`examples` reads each typed instance variable in a class that inherits the test class, and calls each model's `find_by!` and `find_by` with its first typed column: the checker must take `find_by!` as the model and refuse `find_by` as the model.
+
+## What it assumes
+
+- Rails' standard finders and fixture naming.
+- Inline ERB values keep the YAML's structure.
+- The test body follows a successful setup, with no write in between.

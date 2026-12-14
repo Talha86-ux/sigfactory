@@ -9,6 +9,7 @@
 # signature.
 
 require_relative "portable_actions"
+require_relative "../dependencies/inventory"
 require_relative "../dependencies/method_digests"
 
 module PortableParameters

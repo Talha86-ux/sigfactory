@@ -260,7 +260,6 @@ if [[ -n $dependency_bundle ]]; then
 fi
 lean -o "$build/AssertionPath.olean" verification/lean/AssertionPath.lean
 LEAN_PATH="$build" lean "$output/PortableChecks.lean"
-bundle exec rbs -I "$output/flow.rbs" validate
 bundle exec rbs -I "$output/updates.rbs" validate
 bundle exec rbs -I "$output/effects.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
@@ -274,9 +273,12 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
 done 3< "$output/contracts.txt"
 bundle exec rbs -I "$output/controller_responses.rbs" validate
 bundle exec rbs -I "$output/model_queries.rbs" validate
-bundle exec ruby verification/queries/finder_certificates.rb "$output"
-lean -o "$build/Finder.olean" verification/lean/Finder.lean
-LEAN_PATH="$build" lean "$output/FinderChecks.lean"
+# The finder certificate reads what the flow contract wrote, where it wrote.
+if [[ -f "$output/contracts/flow/signature.rbs" ]]; then
+  bundle exec ruby verification/queries/finder_certificates.rb "$output"
+  lean -o "$build/Finder.olean" verification/lean/Finder.lean
+  LEAN_PATH="$build" lean "$output/FinderChecks.lean"
+fi
 bundle exec ruby verification/web/action_certificates.rb "$output"
 lean -o "$build/Action.olean" verification/lean/Action.lean
 LEAN_PATH="$build" lean "$output/ActionChecks.lean"

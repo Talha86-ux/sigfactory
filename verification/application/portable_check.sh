@@ -267,7 +267,10 @@ bundle exec rbs -I "$output/effects.rbs" validate
 bundle exec rbs -I "$output/scalars.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
-  if [[ -f $output/contracts/$contract/signature.rbs ]]; then
+  # A contract at a place the chain calls open wrote signatures that name
+  # what a later stage declares; application_surface.rbs, validated
+  # above, holds them.
+  if [[ -f $output/contracts/$contract/signature.rbs && ! -f $output/contracts/$contract/open ]]; then
     bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate
   fi
 done 3< "$output/contracts.txt"

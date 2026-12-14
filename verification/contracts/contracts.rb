@@ -162,11 +162,18 @@ module Contracts
     # Gives the signatures after the last of them and the measure of
     # those: the block measures a text, and is not asked when no contract
     # changed the text, as the stages of the chain do.
-    def stage(place, text, measured)
+    #
+    # `open:` says why the signatures at this place do not stand by
+    # themselves, such as a superclass that a later stage declares. The
+    # folder of each contract there holds the reason in a file `open`,
+    # and the pipeline validates the text that closes them in their
+    # place.
+    def stage(place, text, measured, open: nil)
       @staged << place
       @order.fetch(place).each do |contract|
         folder = File.join(@base.fetch(:output), "contracts", contract.name)
         FileUtils.mkdir_p(folder)
+        File.write(File.join(folder, "open"), "#{open}\n") if open
         written, report = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:))
         RBS::Parser.parse_signature(written)
         File.write(File.join(folder, "signature.rbs"), written)

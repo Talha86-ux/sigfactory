@@ -246,6 +246,13 @@ class ContractsTest < Minitest::Test
     # The chain can ask for the measure after a contract in the middle.
     assert_equal [1, 2, nil], %w[run_first run_second run_silent].map { pipeline.measured(_1) }
     assert_equal ["class ::Start\nend\n", :before], pipeline.stage("formatted", "class ::Start\nend\n", :before) { flunk }
+    refute File.exist?(File.join(output, "contracts/run_first/open"))
+    # A place whose signatures a later stage closes says so in each folder.
+    Dir.mktmpdir do |opened|
+      later = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output: opened, report: { summary: {} })
+      later.stage("with_application", "", nil, open: "a later stage declares ::Start") { 0 }
+      assert_equal "a later stage declares ::Start\n", File.read(File.join(opened, "contracts/run_silent/open"))
+    end
     # Each contract sees the reports of those before it, and leaves its
     # signatures and its report in a folder of its own. The report says
     # whether the contract wrote.

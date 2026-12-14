@@ -520,7 +520,12 @@ module Portable
     application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files))
-    application, = contracts.stage("model_surface", application, nil) { nil }
+    # A skeleton above may name a superclass of a gem, which the gem
+    # constants declare only below. So the signatures after a contract of
+    # this place are not validated alone: application_surface.rbs holds
+    # them all and is.
+    application, = contracts.stage("model_surface", application, nil,
+      open: "a skeleton may name a class that the gem constants declare after this place; application_surface.rbs is validated in its place") { nil }
     application, report[:gem_constants] = PortableGemConstants.render(application, "#{output}/gem_constant_observations.json",
       root, File.binread("#{root}/Gemfile.lock"))
     if (certificate = report[:gem_constants].delete(:certificate))

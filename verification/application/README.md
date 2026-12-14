@@ -223,6 +223,14 @@ such as `URI#host` used as a String (8), and the one `html_escape_once`.
 Lobsters loses 4 and gets 4, one of them `BigDecimal#minutes`, which the
 duration contract does not declare on `Numeric`.
 
+A run that names signatures sigfactory did not make in
+`SIGFACTORY_CANDIDATES` gets one more stage after that one,
+`with_candidates`: each method type in those files that a replay saw hold
+on the target's gems, on the same signatures and libraries
+([how](../signatures/README.md#candidates)). `checked/` then keeps that
+stage. No stage before it reads the candidates, so their counts are the
+same with and without them.
+
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that

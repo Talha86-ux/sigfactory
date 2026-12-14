@@ -18,7 +18,7 @@ A generator, its replay, its certificate writer, and its test sit together. Ever
 | [web/](web) | Controllers, actions, parameters, routes, cookies, redirects, responses, broadcasts |
 | [testing/](testing) | The test environment and its assertions |
 | [values/](values) | Plain value expressions: scalars, constants, objects, numerics, formats, durations |
-| [signatures/](signatures) | Whether an app's own signatures agree with the booted app |
+| [signatures/](signatures) | Whether an app's own signatures agree with the booted app, and whether a signature from outside holds on the app's gems |
 | [application/](application) | The static check of another Rails application and its core analysis |
 | [shop/](shop) | The booted shop fixture run |
 | [lean/](lean) | Every Lean model |
@@ -63,7 +63,7 @@ Each directory keeps the notes of its experiments in its own README.
 - [Controllers and requests](web/README.md): [Parameters in controllers](web/README.md#parameters-in-controllers), [Named route helpers](web/README.md#named-route-helpers), [Request cookies and cookie jars](web/README.md#request-cookies-and-cookie-jars), [String issuers for signed cookies](web/README.md#string-issuers-for-signed-cookies), [Redirect returns and assertions](web/README.md#redirect-returns-and-assertions), [Controller response blocks](web/README.md#controller-response-blocks), [Status codes from Rack symbols](web/README.md#status-codes-from-rack-symbols), [Status codes through Rails](web/README.md#status-codes-through-rails)
 - [Tests](testing/README.md): [The test environment](testing/README.md#the-test-environment), [Test assertions for matches and collections](testing/README.md#test-assertions-for-matches-and-collections), [Integration test contracts](testing/README.md#integration-test-contracts)
 - [Values](values/README.md): [Integer duration helpers](values/README.md#integer-duration-helpers)
-- [Signatures](signatures/README.md): [Checking positional calls](signatures/README.md#checking-positional-calls)
+- [Signatures](signatures/README.md): [Checking positional calls](signatures/README.md#checking-positional-calls), [Candidates](signatures/README.md#candidates)
 - [Another Rails application](application/README.md): [Static evaluation on another Rails application](application/README.md#static-evaluation-on-another-rails-application)
 - [Daily metrics](metrics/README.md): [What one line holds](metrics/README.md#what-one-line-holds), [Add a feature or move it forward](metrics/README.md#add-a-feature-or-move-it-forward)
 - [The shop fixture](shop/README.md): [Static callers and the booted shop](shop/README.md#static-callers-and-the-booted-shop), [Measuring the whole shop](shop/README.md#measuring-the-whole-shop)

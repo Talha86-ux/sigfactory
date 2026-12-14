@@ -236,6 +236,38 @@ So the order of work:
 
 Done of step 1 (2026-12-14): the pipeline's last stage, `with_standard_libraries`, names the standard libraries the frameworks loaded ([how](application/README.md#static-evaluation-on-another-rails-application)). The standard library rows left the gap on all three targets: the calls only the collection's side checks went from 100, 290, and 1,251 to 95, 215, and 1,194. The released gem does not do this yet, and the gem's signatures of the app still stand on the collection.
 
+### A candidate signature
+
+Step 2 has a design and a first version ([commands](signatures/README.md#candidates)).
+
+A candidate is one method type that sigfactory did not make: a line of an RBS collection, of the signature files a gem ships, or of a file a person wrote.
+A run names the files in `SIGFACTORY_CANDIDATES`. They are read when the signatures are generated and are never committed here. The record of a run holds the digest of each file.
+The owner decided on 2026-12-14 where candidates come from in the released gem: it reads none by default, and an RBS collection an app has installed is one optional source of them.
+
+A candidate reaches the signatures only through a check on the app's gems, and each one leaves a record:
+
+- `observed`: a replay called the method on receivers it made itself, and every result was a value of the candidate's type. The method is public and its parameters, as Ruby gives them, are the candidate's.
+- `dropped`, with the reason. `contradicted`: a call returned another value; that includes nil for a candidate that does not say nil. `shape`: the method is not public, or takes other parameters. `unreached`: the gems do not answer the method, or the replay could not make a receiver or a call. `unsupported`: the check does not know this form of type yet.
+
+A dropped candidate changes nothing: the method stays `untyped`. A candidate is never made wider to fit what the replay saw, because the wider type would be sigfactory's guess.
+A third record, `derived`, is for a candidate that a shape rule gives from the method's body. It is the stronger grade, as for a contract, and it is not built yet.
+
+An observed type has the grade of a contract that stands on its replay alone (rule 3 of [the goals](../docs/goals.md#the-premise-sigfactory-adds)), with no Lean model behind it. It speaks for the calls the replay made, and the record says so:
+
+- The replay loads the frameworks and not the app. A definition a gem or the app puts in front of the method at boot is not seen. The released gem checks inside the booted app, where this limit goes away.
+- The receivers are new and empty. `response` of a controller is nil outside a request, so the candidate that says a response is dropped as contradicted. A receiver in the state the app's code meets it in, such as a controller inside an action, is the next piece of work, and it is what opens `flash`, `response`, and `request`.
+
+The first version knows one form: an instance method with no parameters that returns an instance of one class, or that or nil. The type is written with an untyped block, since Ruby runs any method with one.
+The replay names the classes that answer with the method's own definition. The signature takes the type on each of those it declares, in place of the untyped declaration from the surface. A method a contract already types keeps the contract's type. A class below that answers with another definition is declared `untyped` for that method. The return class is declared from what the loaded class answers, untyped in every method, where nothing declares it.
+The candidates come after every other stage, as `with_candidates`, so the stages before are the same with and without them.
+
+First run (2026-12-14), with a file kept outside this repository that holds three candidates: `errors` of `ActiveModel::Validations`, and `response` and `request` of `ActionController::Metal`.
+On each of the three targets `errors` is `observed`, 4 calls of 4 gave an `ActiveModel::Errors`, and it is written on `ActiveRecord::Base`. The body the replay ran has the same digest on all three, Writebook's Rails from git included.
+`response` and `request` are `contradicted` on each: nil on a controller outside a request.
+The untyped calls of the last stage go from 1,330 to 1,327 on CodeTriage, from 3,989 to 3,922 on Lobsters, and from 2,726 to 2,723 on Writebook. No error comes or goes, and the stages before are 94, 309, and 256 errors as they were.
+
+Next, in the order of the calls each opens: receivers in the state the app meets them in (a controller in an action, a view, a relation of a model, a mailbox with a mail), class methods that need the booted app (`Rails.env`, `Rails.cache`), methods with parameters, and the `derived` record.
+
 Measure again with the same commands after each step. The gap should fall, and the errors only one side reports are the cases to read: they are where one of the two sets of signatures is wrong about the app.
 
 ## Last run

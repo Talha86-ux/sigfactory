@@ -29,3 +29,44 @@ inside method bodies. The next case is a method that receives keywords
 as a positional hash. Omitting an optional keyword can leave a required
 positional slot empty. A replay should distinguish that from a required
 keyword and from a method declaring `**nil`.
+
+## Candidates
+
+A candidate is one method type that sigfactory did not make, such as a line of an RBS collection.
+[The plan](../PLAN.md#a-candidate-signature) has the design: a candidate is a hint, and it reaches the generated signatures only when a replay on the app's gems saw it hold.
+
+[candidates.rb](candidates.rb) reads the candidates of the files a run names, and writes the ones that held.
+[candidate_replay.rb](candidate_replay.rb) calls each method in the bundle it runs in and prints what it saw.
+[candidates_test.rb](candidates_test.rb) runs both on an invented library, with a wrong candidate that is dropped; `bash verification/check.sh` runs it.
+
+A pipeline run takes the files in `SIGFACTORY_CANDIDATES`, a file or a folder of `.rbs` files, with a colon between two:
+
+```sh
+SIGFACTORY_CANDIDATES=/path/to/hints \
+  bash verification/application/portable_check.sh test/fixture/shop /path/to/cache /path/to/new-output
+```
+
+The run then leaves `candidate_plan.json` (each candidate, and each file with its SHA-256), `candidate_observations.json` (what the replay saw), and `candidates.rbs` (the signatures of the last stage, when a candidate was written).
+`portable.json` holds one record a candidate under `candidates`, and the stage `with_candidates` is the check with them.
+`checked/` keeps that stage. The stages before it do not read the candidates.
+
+The replay calls the method, on a new receiver, in a new empty folder, with no app and no database. So name files whose methods read. It loads the frameworks the lock holds and no other gem, so a candidate of another gem is dropped as `unreached` today.
+
+This repository holds no candidate file: a gem's signatures stay outside it.
+On the shop's gems, a file with these three candidates gives one `observed` and two `contradicted`:
+
+```rbs
+module ActiveModel
+  module Validations
+    def errors: () -> Errors
+  end
+end
+module ActionController
+  class Metal
+    def response: () -> ActionDispatch::Response
+    def request: () -> ActionDispatch::Request
+  end
+end
+```
+
+`errors` gave an `ActiveModel::Errors` in each of 4 calls, and is written on `ActiveRecord::Base`. `response` and `request` gave nil on a controller outside a request, so both stay `untyped`.

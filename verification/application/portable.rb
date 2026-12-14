@@ -51,6 +51,7 @@ require_relative "../queries/portable_transaction"
 require_relative "../testing/portable_cable_assertions"
 require_relative "../models/portable_global_id"
 require_relative "../models/portable_reader_expressions"
+require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
 module Portable
@@ -597,6 +598,11 @@ module Portable
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
     loaded, report[:standard_libraries] = loaded_libraries(output)
     report[:with_standard_libraries] = loaded.empty? ? report[:with_application] : measure(response_files, application, loaded)
+    # The candidates a run named, after every stage sigfactory's own
+    # signatures stand on, so those stages are the same with and without.
+    hinted, report[:candidates] = Candidates.render(application, output, loaded)
+    report[:with_candidates] = hinted == application ? report[:with_standard_libraries] : measure(response_files, hinted, loaded)
+    File.write("#{output}/candidates.rbs", hinted) unless hinted == application
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)
       combined, composition = DependencyComposition.link(application, signature)
@@ -653,9 +659,10 @@ module Portable
     }
     puts report[:probes].inspect
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
-    keep_checked(response_files, application, "#{output}/checked", loaded)
+    keep_checked(response_files, hinted, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
     %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_cookies with_formatter with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" }
+    puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle
   end
 end

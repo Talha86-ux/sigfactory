@@ -24,6 +24,17 @@ target_gemfile=$replay_gemfile
 if [[ -n ${SIGFACTORY_TARGET_GEMFILE:-} ]]; then
   target_gemfile=$(cd "$(dirname "$SIGFACTORY_TARGET_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_TARGET_GEMFILE")
 fi
+# SIGFACTORY_CANDIDATES names files or folders of signatures that
+# sigfactory did not make, with a colon between two. Each method type in
+# them is a candidate (signatures/candidates.rb): it reaches the last
+# stage only when a replay on the target's gems saw it hold.
+candidate_paths=()
+if [[ -n ${SIGFACTORY_CANDIDATES:-} ]]; then
+  IFS=: read -r -a named_candidates <<< "$SIGFACTORY_CANDIDATES"
+  for named in "${named_candidates[@]}"; do
+    candidate_paths+=("$(cd "$(dirname "$named")" && pwd)/$(basename "$named")")
+  done
+fi
 target_bundle() {
   replay_bundle
   if [[ -n $target_gemfile ]]; then
@@ -184,6 +195,13 @@ bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$
   target_bundle
   replay "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app"
 ) > "$output/library_surface_observations.json"
+if [[ ${#candidate_paths[@]} -gt 0 ]]; then
+  bundle exec ruby verification/signatures/candidates.rb plan "${candidate_paths[@]}" > "$output/candidate_plan.json"
+  (
+    target_bundle
+    replay "$root"/verification/signatures/candidate_replay.rb "$output/candidate_plan.json" "$app/Gemfile.lock" "$output/library_surface_observations.json"
+  ) > "$output/candidate_observations.json"
+fi
 bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$cache" > "$output/application_plan.json"
 (
   replay_bundle
@@ -231,6 +249,12 @@ else
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache"
 fi
 bundle exec rbs --no-collection -I "$output/application_surface.rbs" validate
+if [[ -f "$output/candidates.rbs" ]]; then
+  # A candidate may return a class of a standard library, so the libraries
+  # of the last stage are read too.
+  mapfile -t candidate_libraries < <(bundle exec ruby -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("standard_libraries").fetch("libraries", [])' "$output/portable.json")
+  bundle exec rbs --no-collection "${candidate_libraries[@]/#/-r}" -I "$output/candidates.rbs" validate
+fi
 bundle exec rbs -I "$output/portable.rbs" -I "$output/tests.rbs" validate
 bundle exec ruby verification/application/portable_certificates.rb "$output"
 if [[ -f "$output/CapybaraChecks.lean" ]]; then

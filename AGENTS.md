@@ -16,6 +16,7 @@ The rules, which the skill gives in full:
 - A contract names what its reviewed methods read at run time in `RUN_TIME_VALUES`, and a replay runs with `verification/dependencies/run_evidence.rb` and the methods the markers reach on the app's lock (`SIGFACTORY_REACHED`), which says when another definition displaced a method the contracts read there.
 - A contract names the replays that observe it in `OBSERVED_BY`. In a pipeline, a body that nobody read then stands when one of those replays ran the method with that body, and the run stops when none did. A reviewed body is the stronger grade, not the only gate.
 - A replay writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data.
+- A signature from outside, such as a line of an RBS collection or of a gem's own signature files, is a candidate for the pipeline and never a premise, and `verification/` holds no such file. `verification/signatures/candidates.rb` writes one only when a replay on the app's gems saw it hold, and never makes it wider to fit.
 - `verification/metrics/premises.rb --check` holds the counts that may only go down: bare markers, methods with no claim, contracts with no `RUN_TIME_VALUES`, and contracts with no `OBSERVED_BY`.
 
 ## What this is

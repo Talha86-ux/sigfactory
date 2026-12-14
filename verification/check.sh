@@ -70,6 +70,7 @@ lean lean/Integration.lean
 lean lean/Capybara.lean
 lean lean/Devise.lean
 lean lean/Cookie.lean
+bundle exec ruby web/cookie_certificates_test.rb
 lean lean/CookieWriter.lean
 lean lean/Redirect.lean
 lean lean/ControllerResponse.lean

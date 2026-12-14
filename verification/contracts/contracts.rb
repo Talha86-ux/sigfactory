@@ -12,13 +12,14 @@
 require "json"
 require "fileutils"
 require "rbs"
+require_relative "contract"
 
 module Contracts
   ROOT = __dir__
 
   # The places of the pipeline where folder contracts run, by the name of
-  # the stage whose signatures they read. A contract names one in AFTER, or
-  # the name of another folder contract; with no AFTER it runs at the last
+  # the stage whose signatures they read. A contract names one with `after`, or
+  # the name of another folder contract; with no `after` it runs at the last
   # place, where every earlier stage is declared.
   PLACES = %w[formatted with_application].freeze
 
@@ -30,8 +31,9 @@ module Contracts
   # report of the stages before it, and the signatures written so far.
   Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, keyword_init: true)
 
-  # gem is nil for a rule about the shape of any application's code.
-  Contract = Struct.new(:name, :gem, :folder, keyword_init: true) do
+  # The folder of one contract. gem is nil for a rule about the shape of
+  # any application's code.
+  Folder = Struct.new(:name, :gem, :folder, keyword_init: true) do
     def source = File.join(folder, "#{name}.rb")
 
     def constant = name.split("_").map(&:capitalize).join
@@ -45,10 +47,12 @@ module Contracts
     def implementation
       require source
       raise Refused, "#{source} defines no Contracts::#{constant}" unless Contracts.const_defined?(constant, false)
-      Contracts.const_get(constant, false)
+      written = Contracts.const_get(constant, false)
+      raise Refused, "Contracts::#{constant} does not inherit from Contracts::Contract" unless written.is_a?(Class) && written < Contracts::Contract
+      written
     end
 
-    def after = implementation.const_defined?(:AFTER, false) ? implementation::AFTER : PLACES.last
+    def after = implementation.after
   end
 
   # A name is a file name, a Ruby constant, a Lean module and the name of a
@@ -57,10 +61,10 @@ module Contracts
 
   def self.all(root = ROOT)
     of_gems = Dir[File.join(root, "gems", "*", "*", "")].map do |folder|
-      Contract.new(name: File.basename(folder), gem: File.basename(File.dirname(folder)), folder: folder.chomp("/"))
+      Folder.new(name: File.basename(folder), gem: File.basename(File.dirname(folder)), folder: folder.chomp("/"))
     end
     of_shapes = Dir[File.join(root, "shapes", "*", "")].map do |folder|
-      Contract.new(name: File.basename(folder), gem: nil, folder: folder.chomp("/"))
+      Folder.new(name: File.basename(folder), gem: nil, folder: folder.chomp("/"))
     end
     list = (of_gems + of_shapes).sort_by(&:name)
     list.each do |contract|

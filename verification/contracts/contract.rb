@@ -1,0 +1,254 @@
+# frozen_string_literal: true
+
+# The one way to write a contract. A contract is a class that inherits
+# from `Contracts::Contract`. Its head says what it is and what it stands
+# on, in the words below, and three methods say the rest:
+#
+#   class StampReader < Contract
+#     about "What `ParcelPost::Stamp#code` gives."
+#     after "formatted"
+#     stands_on "parcel_post", "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#code: @code"]
+#     at_run_time "ParcelPost.codes", guarded: "the contract stops when ..."
+#     observed_by "stamp_reader_conformance"
+#     assumes "no application file opens ParcelPost::Stamp again"
+#
+#     def self.write(page) ... end              # what it adds to the signatures
+#     def self.examples(probe, report) ... end  # uses the checker must accept or refuse
+#     def self.certify(lean, report, signatures) ... end  # what Lean decides for one run
+#   end
+#
+# Boundary: this file knows the words, the three helpers that the methods
+# get (a page, a probe, a Lean file), and what the pipeline asks of a
+# contract. It knows no gem, no Lean model, and nothing of what one
+# contract writes.
+
+require "json"
+require "rbs"
+require_relative "../web/portable_parameters"
+
+module Contracts
+  class Contract
+    HOLDS = %i[guarded assumed free].freeze
+
+    class << self
+      def inherited(contract)
+        super
+        contract.instance_variable_set(:@premises, {})
+        contract.instance_variable_set(:@evidence, {})
+        contract.instance_variable_set(:@run_time_values, {})
+        contract.instance_variable_set(:@observers, [])
+        contract.instance_variable_set(:@assumptions, [])
+      end
+
+      attr_reader :premises, :run_time_values, :observers, :assumptions
+
+      # One sentence on what the contract types.
+      def about(sentence = nil) = sentence ? @about = sentence : @about
+
+      # The stage of the pipeline, or the contract, whose signatures this one reads.
+      def after(place = nil) = place ? @after = place : (@after || PLACES.last)
+
+      # The lines of a gem's files that the contract reads, each named by
+      # its method. The block gives more evidence of one file, or nil when
+      # the file does not say what the contract needs.
+      def stands_on(gem, files, &evidence)
+        (@premises[gem] ||= {}).merge!(files)
+        files.each_key { @evidence[_1] = evidence } if evidence
+      end
+
+      # A value that the reviewed methods read while they run, and how the
+      # contract holds it: `guarded:`, `assumed:`, or `free:` with the
+      # reason, or `:argument` when the Lean model takes it.
+      def at_run_time(value, how = nil, **held)
+        raise ArgumentError, "#{value}: say :argument, or one of #{HOLDS.join(', ')} with a reason" unless
+          (how == :argument && held.empty?) || (how.nil? && held.size == 1 && HOLDS.include?(held.keys.first))
+        @run_time_values[value] = how ? "argument" : "#{held.keys.first}: #{held.values.first}"
+      end
+
+      # The conformances that run the methods the contract reads.
+      def observed_by(*names) = @observers.concat(names)
+
+      # What the contract takes for true of an application without a check.
+      def assumes(*sentences) = @assumptions.concat(sentences)
+
+      # The evidence of each file the contract stands on, or nil when one
+      # does not stand on this lock.
+      def sources(lock, cache)
+        PortableParameters.sources(lock, cache, files: premises) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
+      end
+
+      # What the pipeline asks at the contract's place: the signatures with
+      # the contract's own added, and its report.
+      def render(run)
+        page = Page.new(self, run)
+        catch(:stopped) { write(page) }
+        page.result
+      end
+
+      # What the pipeline asks at its end: how many uses the checker
+      # refused. It raises when the refusals are not the ones `examples` names.
+      def probe(signature, report)
+        return 0 unless respond_to?(:examples)
+        probe = Probe.new(name.split("::").last)
+        examples(probe, report)
+        probe.run(signature)
+      end
+
+      # The Lean file that decides on one run of the contract, from the
+      # contract's folder of that run, or nil when the contract has none.
+      def certificate(folder)
+        return unless respond_to?(:certify)
+        report = JSON.parse(File.read(File.join(folder, "report.json")))
+        lean = Lean.new(name.split("::").last)
+        certify(lean, report, Written.new(File.read(File.join(folder, "signature.rbs"))))
+        lean.text
+      end
+    end
+  end
+
+  # What a contract's `write` gets: the run, and the words to add
+  # signatures, to note facts for the report, and to stop.
+  class Page
+    attr_reader :run
+
+    def initialize(contract, run)
+      @contract = contract
+      @run = run
+      @added = +""
+      @notes = {}
+    end
+
+    def files = run.files
+    def report = run.report
+    # The signatures of the stages before this contract.
+    def text = run.text
+    def written = Written.new(text)
+
+    def add(signatures) = @added << signatures
+
+    # Facts of this run for the report: what was typed, and what was left.
+    def note(**facts) = @notes.merge!(facts)
+
+    # Ends the contract for this run with nothing added, and the reason.
+    def stop(reason)
+      @stopped = reason
+      throw :stopped
+    end
+
+    # The evidence of the files the contract stands on. The run stops
+    # here when one of them does not stand on this lock.
+    def sources
+      @sources ||= @contract.sources(run.lock, run.cache) || stop("missing matching source of #{@contract.premises.keys.join(', ')}")
+    end
+
+    def result
+      return [text, @notes.merge(unresolved: @stopped)] if @stopped
+      return [text, @notes] if @added.empty?
+      # A contract may not add a line that its premises do not hold.
+      catch(:stopped) { sources } unless @contract.premises.empty?
+      return [text, @notes.merge(unresolved: @stopped)] if @stopped
+      report = @notes.dup
+      report[:sources] = @sources if @sources
+      report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
+      [text + @added, report]
+    end
+  end
+
+  # Signatures as written, for a question about one declaration.
+  class Written
+    def initialize(text)
+      @declarations = RBS::Parser.parse_signature(text).last
+    end
+
+    def members(owner) = @declarations.select { _1.respond_to?(:members) && _1.name.to_s == "::#{owner.delete_prefix('::')}" }.flat_map(&:members)
+
+    # Every declaration of a method of one class or module, by kind.
+    def methods(owner, name) = members(owner).select { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == name }
+
+    # The alternatives of each type alias of a module, by the alias's name.
+    def aliases(owner)
+      members(owner).grep(RBS::AST::Declarations::TypeAlias).to_h do |entry|
+        [entry.name.to_s, entry.type.respond_to?(:types) ? entry.type.types.map(&:to_s) : [entry.type.to_s]]
+      end
+    end
+
+    # The names of the classes and modules that declare a method, by kind.
+    def declaring(name, kind)
+      @declarations.select { |entry| entry.respond_to?(:members) && entry.members.any? { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == name && _1.kind == kind } }
+        .map { _1.name.to_s.delete_prefix("::") }.uniq
+    end
+
+    def alias?(name) = @declarations.any? { |entry| entry.is_a?(RBS::AST::Declarations::Module) && entry.members.grep(RBS::AST::Declarations::TypeAlias).any? { "#{entry.name}::#{_1.name}" == name } }
+  end
+
+  # What a contract's `examples` gets: one line of Ruby a use, with the
+  # types of its values and the type the use is held to. The probe writes
+  # the class, and knows which line each use is on.
+  class Probe
+    MISMATCH = "Ruby::MethodBodyTypeMismatch"
+
+    def initialize(name)
+      @name = name
+      @uses = []
+      @ruby = +""
+      @rbs = +""
+    end
+
+    # A use that the signatures must take: the expression has this type.
+    def accepts(expression, as:, **values) = @uses << [expression, values, as, nil]
+
+    # A use that the checker must refuse. With `as:` alone, the expression
+    # does not have that type; `because:` names another diagnostic, such
+    # as a value that no overload takes.
+    def refuses(expression, as: "void", because: MISMATCH, **values) = @uses << [expression, values, as, because]
+
+    # More declarations that the uses need, such as a class that inherits.
+    def with(ruby:, rbs:)
+      @ruby << ruby
+      @rbs << rbs
+    end
+
+    def run(signature)
+      return 0 if @uses.empty?
+      head = @ruby.lines.size + 1
+      ruby = "#{@ruby}class #{@name}Probe\n" + @uses.each_with_index.map { |(expression, values), index| "  def use_#{index}(#{values.keys.join(', ')}) = #{expression}\n" }.join + "end\n"
+      rbs = "#{@rbs}class #{@name}Probe\n" + @uses.each_with_index.map { |(_, values, type), index| "  def use_#{index}: (#{values.values.join(', ')}) -> #{type}\n" }.join + "end\n"
+      seen = Portable.measure({ "app/#{@name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+      expected = @uses.each_with_index.filter_map { |(_, _, _, refused), index| [head + 1 + index, refused] if refused }
+      unless seen.map { _1.values_at(:line, :id) }.sort == expected.sort
+        raise "#{@name}: the checker did not refuse exactly the uses that must be refused.\n#{ruby}#{seen.map { "  line #{_1[:line]}: #{_1[:id]} #{_1[:message]}" }.join("\n")}"
+      end
+      expected.size
+    end
+  end
+
+  # What a contract's `certify` gets: the Lean file of one run. Each
+  # `decide` is one statement that Lean must find true, about values that
+  # the contract decoded from the report and the written signatures.
+  class Lean
+    def initialize(model)
+      @lines = ["import #{model}", "open Sigfactory.#{model}"]
+      @count = 0
+    end
+
+    # `checker arguments = true`, for Lean to decide.
+    def decide(checker, *arguments, about: nil)
+      @lines << "/-- #{about} -/" if about
+      @lines << "theorem emitted_#{@count} : #{checker} #{arguments.join(' ')} = true := by decide"
+      @count += 1
+    end
+
+    # A string of Lean. A text that would need an escape is not one this
+    # file can hand over as it is.
+    def word(text)
+      raise "Not a plain name: #{text.inspect}" unless text.match?(/\A[ -~]+\z/) && !text.match?(/["\\]/)
+      "\"#{text}\""
+    end
+
+    def words(texts) = list(texts.map { word(_1) })
+    def list(items) = "[#{items.join(', ')}]"
+    def record(**fields) = "{ #{fields.map { "#{_1} := #{_2}" }.join(', ')} }"
+
+    def text = @lines.join("\n") + "\n"
+  end
+end

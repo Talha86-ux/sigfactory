@@ -416,8 +416,8 @@ LEAN_PATH="$build" lean "$output/NumericChecks.lean"
 # The certificate of each folder contract: its writer reads the contract's
 # folder of this run, and Lean checks what it wrote against the model.
 while IFS=$'\t' read -r -u 3 contract folder model; do
-  if [[ -f $folder/${contract}_certificate.rb ]]; then
-    bundle exec ruby "$folder/${contract}_certificate.rb" "$output/contracts/$contract"
+  bundle exec ruby verification/contracts/certify.rb "$contract" "$output/contracts/$contract"
+  if [[ -f $output/contracts/$contract/Checks.lean ]]; then
     contract_build=$(mktemp -d)
     (
       compiled=$contract_build/$(basename "$model" .lean).olean

@@ -7,38 +7,43 @@
 # Boundary: this file reads the locked source and writes signatures. It
 # loads no gem of the application; strong_parameters_conformance.rb does.
 
-require_relative "../../../../web/portable_parameters"
+require_relative "../../../contract"
 
 module Contracts
-  module StrongParameters
-    # The stage whose signatures this contract reads. The route and cookie
-    # stages after it ask whether the controllers stand.
-    AFTER = "formatted"
-    # strong_parameters_conformance reads each Lean case through Parameters and a controller.
-    OBSERVED_BY = %w[strong_parameters_conformance].freeze
-    RUN_TIME_VALUES = {
-      "ActionController::Parameters::PERMITTED_SCALAR_TYPES" =>
-        "guarded: the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
-    }.freeze
+  class StrongParameters < Contract
+    about "What a controller reads from a request: params, a raw read with [], and expect with one symbol."
+    # The route and cookie stages after it ask whether the controllers stand.
+    after "formatted"
+
     SCALARS = %w[String Symbol NilClass Numeric TrueClass FalseClass Date Time StringIO IO ActionDispatch::Http::UploadedFile Rack::Test::UploadedFile].freeze
-    FILES = {
-      "actionpack" => {
-        "lib/action_controller/base.rb" => ["include StrongParameters"],
-        "lib/action_controller/metal/strong_parameters.rb" => [
-          "def params", "Parameters.new(request.parameters, context)", "def [](key)",
-          "convert_hashes_to_parameters(key, @parameters[key])", "def expect(*filters)",
-          "params = permit_filters(filters)", "values = params.require(keys)", "values.size == 1 ? values.first : values",
-          "if value.present? || value == false", "PERMITTED_SCALAR_TYPES.any? { |type| value.is_a?(type) }",
-          "when Symbol, String",
-          # Rails 8.2 passes the multi-parameter keys too; the scalar check on
-          # the permitted key is the same.
-          ["permitted_scalar_filter(params, filter)", "permitted_scalar_filter(params, filter, multi_parameter_keys)"]
-        ],
-        "lib/action_dispatch/http/upload.rb" => ["class UploadedFile"]
-      },
-      "activesupport" => { "lib/active_support/core_ext/object/blank.rb" => ["def presence", "self if present?"] },
-      "rack-test" => { "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"] }
-    }.freeze
+
+    stands_on "actionpack", "lib/action_controller/base.rb" => ["include StrongParameters"],
+      "lib/action_dispatch/http/upload.rb" => ["class UploadedFile"]
+    # The evidence keeps the table as this read of the source gives it: the
+    # certificate hands it to Lean beside the alias decoded from the written
+    # RBS, so the two sides of that check do not come from one constant.
+    # The contract stops when the locked source lists other scalar classes.
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "def params", "Parameters.new(request.parameters, context)", "def [](key)",
+      "convert_hashes_to_parameters(key, @parameters[key])", "def expect(*filters)",
+      "params = permit_filters(filters)", "values = params.require(keys)", "values.size == 1 ? values.first : values",
+      "if value.present? || value == false", "PERMITTED_SCALAR_TYPES.any? { |type| value.is_a?(type) }",
+      "when Symbol, String",
+      # Rails 8.2 passes the multi-parameter keys too; the scalar check on
+      # the permitted key is the same.
+      ["permitted_scalar_filter(params, filter)", "permitted_scalar_filter(params, filter, multi_parameter_keys)"]
+    ] do |source|
+      scalars = table(source)
+      { table: scalars } if scalars == SCALARS
+    end
+    stands_on "activesupport", "lib/active_support/core_ext/object/blank.rb" => ["def presence", "self if present?"]
+    stands_on "rack-test", "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"]
+    at_run_time "ActionController::Parameters::PERMITTED_SCALAR_TYPES",
+      guarded: "the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
+    # It reads each Lean case through Parameters and a controller.
+    observed_by "strong_parameters_conformance"
+    assumes "request values are standard parsed HTTP parameters or permitted scalar objects",
+      "no custom parameter parser, forced parameter replacement, or overriding dispatch"
 
     # The scalar classes as the locked source lists them, or nil when the
     # table is not written as one constant a line.
@@ -47,54 +52,25 @@ module Contracts
       listed&.lines&.filter_map { _1.strip[/\A([A-Z]\w*(?:::[A-Z]\w*)*),\z/, 1] }
     end
 
-    # The evidence of each file in FILES, or nil when one does not stand.
-    # The contract stops when the locked source lists other scalar classes.
-    # The evidence keeps the table as this read of the source gives it: the
-    # certificate hands it to Lean beside the alias decoded from the written
-    # RBS, so the two sides of that check do not come from one constant.
-    def self.sources(lock, cache)
-      PortableParameters.sources(lock, cache, files: FILES) do |path, source|
-        next {} unless path.end_with?("/strong_parameters.rb")
-        scalars = table(source)
-        { table: scalars } if scalars == SCALARS
-      end
+    PARAMETERS = "::ActionController::Parameters"
+
+    def self.examples(probe, report)
+      return unless report[:sources]
+      probe.accepts "p.expect(:value)", p: PARAMETERS, as: "::ActionController::scalar_parameter"
+      probe.accepts "p[:value]", p: PARAMETERS, as: "::ActionController::parameter_value"
+      probe.accepts "v.presence", v: "::String", as: "::String?"
+      probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
+      probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
+      probe.refuses "v.presence", v: "::String", as: "::String"
     end
 
-    def self.probe(signature, report)
-      return 0 unless report[:sources]
-      ruby = <<~RUBY
-        class ParameterProbe
-          def scalar(p) = p.expect(:value)
-          def raw(p) = p[:value]
-          def maybe(v) = v.presence
-          def wrong_scalar(p) = p.expect(:value)
-          def wrong_raw(p) = p[:value]
-          def wrong_presence(v) = v.presence
-        end
-      RUBY
-      rbs = <<~RBS
-        class ParameterProbe
-          def scalar: (::ActionController::Parameters) -> ::ActionController::scalar_parameter
-          def raw: (::ActionController::Parameters) -> ::ActionController::parameter_value
-          def maybe: (::String) -> ::String?
-          def wrong_scalar: (::ActionController::Parameters) -> ::String
-          def wrong_raw: (::ActionController::Parameters) -> ::ActionController::scalar_parameter
-          def wrong_presence: (::String) -> ::String
-        end
-      RBS
-      errors = Portable.measure({ "app/parameter_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-      expected = [5, 6, 7].map { [_1, "Ruby::MethodBodyTypeMismatch"] }
-      raise "Unexpected parameter diagnostics #{errors}" unless errors.map { _1.values_at(:line, :id) }.sort == expected
-      expected.size
-    end
-
-    def self.render(run)
-      files = run.files
-      text = run.text
+    def self.write(page)
+      files = page.files
+      text = page.text
       rows = PortableParameters.controllers(files)
-      return [text, { controllers: [] }] if rows.empty?
-      sources = sources(run.lock, run.cache)
-      return [text, { controllers: rows, unresolved: "missing matching Rails source" }] unless sources
+      page.note(controllers: rows)
+      return if rows.empty?
+      page.sources
       scalar = (SCALARS - %w[NilClass TrueClass FalseClass]).map { "::#{_1}" }.join(" | ") + " | bool"
       signatures = <<~RBS
         class ::Date
@@ -148,9 +124,24 @@ module Contracts
         rows.all? { |row| row[:parent].start_with?("ActionController::") || rows.any? { _1[:owner] == row[:parent] } }
       modules.uniq.each { signatures << "module ::#{_1}\nend\n" }
       rows.each { |row| signatures << "class ::#{row[:owner]} < ::#{row[:parent]}\nend\n" }
-      [text + signatures, { controllers: rows, sources:, scalars: SCALARS,
-         assumptions: ["request values are standard parsed HTTP parameters or permitted scalar objects",
-           "no custom parameter parser, forced parameter replacement, or overriding dispatch"] }]
+      page.add(signatures)
+      page.note(controllers: rows, scalars: SCALARS)
+    end
+
+    # Lean decides whether the alias as written is the table's: the table
+    # comes from the read of the locked source, and the alias from the RBS.
+    def self.certify(lean, report, signatures)
+      return unless report["sources"]
+      aliases = signatures.aliases("ActionController")
+      # The shape around the alias, which no theorem speaks of: where the
+      # alias is used. A change here is a change of the contract, not of an app.
+      raise "Raw alternatives changed" unless aliases.fetch("parameter_value").sort ==
+        ["scalar_parameter", "::ActionController::Parameters", "::Array[::Object]", "nil"].sort
+      expect = signatures.methods("ActionController::Parameters", :expect).flat_map(&:overloads).map { _1.method_type.to_s }
+      raise "Expect signature changed" unless expect == ["(::Symbol) -> ::ActionController::scalar_parameter"]
+      table = report.fetch("sources").each_value.filter_map { _1["table"] }
+      raise "The report holds #{table.size} tables of scalar classes" unless table.one?
+      lean.decide "accepts", lean.words(table.first), lean.words(aliases.fetch("scalar_parameter"))
     end
   end
 end

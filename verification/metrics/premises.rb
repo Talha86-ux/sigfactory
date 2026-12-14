@@ -122,8 +122,18 @@ module Premises
     found.each { _1.observers = observers }
   end
 
-  # The conformance names in a contract's OBSERVED_BY, or nil when it has none.
+  # The calls of one word in the head of a contract class (contracts/contract.rb).
+  def self.words(tree, name)
+    found = []
+    tree.breadth_first_search { found << _1 if _1.is_a?(Prism::CallNode) && _1.name == name && !_1.receiver && _1.arguments; false }
+    found
+  end
+
+  # The conformance names in a contract's OBSERVED_BY or after its
+  # `observed_by`, or nil when it has none.
   def self.observed_by(tree)
+    named = words(tree, :observed_by).flat_map { _1.arguments.arguments }
+    return named.map(&:unescaped) if named.any? && named.all?(Prism::StringNode)
     node = tree.breadth_first_search { _1.is_a?(Prism::ConstantWriteNode) && _1.name == :OBSERVED_BY } or return
     value = node.value
     value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze
@@ -207,6 +217,13 @@ module Premises
   def self.run_time_values(root = ROOT)
     files(root).filter_map do |path|
       tree = Prism.parse(File.read(path, encoding: "UTF-8")).value
+      # `at_run_time "value", :argument` or `at_run_time "value", guarded: "..."`.
+      said = words(tree, :at_run_time).to_h do |call|
+        value, how = call.arguments.arguments
+        held = how.is_a?(Prism::KeywordHashNode) ? how.elements.map { "#{_1.key.unescaped}: #{text(_1.value)}" }.join : text(how).delete_prefix(":")
+        [text(value), held]
+      end
+      next [path.delete_prefix("#{root}/"), said] unless said.empty?
       node = tree.breadth_first_search { _1.is_a?(Prism::ConstantWriteNode) && _1.name == :RUN_TIME_VALUES } or next
       value = node.value
       value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze

@@ -13,7 +13,7 @@ class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
 
   # A root with one contract a path, such as "gems/parcel_post/stamp_reader"
-  # or "shapes/plain_reader", each with the body its module gets.
+  # or "shapes/plain_reader", each with the body its class gets.
   def root(contracts)
     dir = Dir.mktmpdir
     Minitest.after_run { FileUtils.remove_entry(dir) }
@@ -21,12 +21,12 @@ class ContractsTest < Minitest::Test
       name = File.basename(path)
       FileUtils.mkdir_p(File.join(dir, path))
       constant = name.split("_").map(&:capitalize).join
-      File.write(File.join(dir, path, "#{name}.rb"), "module Contracts\n  module #{constant}\n#{body}\n  end\nend\n")
+      File.write(File.join(dir, path, "#{name}.rb"), "module Contracts\n  class #{constant} < Contract\n#{body}\n  end\nend\n")
     end
     dir
   end
 
-  RENDER = "    def self.render(run) = [run.text + \"class ::%s\\nend\\n\", { seen: run.report.keys }]"
+  WRITE = "    def self.write(page)\n      page.add(\"class ::%s\\nend\\n\")\n      page.note(seen: page.report.keys)\n    end"
 
   def test_a_contract_is_found_by_its_folder
     dir = root("gems/parcel_post/stamp_reader" => "", "gems/rack/body_reader" => "", "shapes/plain_reader" => "")
@@ -60,25 +60,25 @@ class ContractsTest < Minitest::Test
   end
 
   def test_a_contract_runs_after_the_one_it_names
-    dir = root("shapes/order_last" => "", "shapes/order_early" => "    AFTER = \"formatted\"",
-               "shapes/order_b" => "    AFTER = \"order_early\"", "shapes/order_a" => "    AFTER = \"order_early\"",
-               "shapes/order_c" => "    AFTER = \"order_a\"")
+    dir = root("shapes/order_last" => "", "shapes/order_early" => "    after \"formatted\"",
+               "shapes/order_b" => "    after \"order_early\"", "shapes/order_a" => "    after \"order_early\"",
+               "shapes/order_c" => "    after \"order_a\"")
     order = Contracts.ordered(Contracts.all(dir))
     assert_equal %w[order_early order_a order_b order_c], order.fetch("formatted").map(&:name)
     assert_equal %w[order_last], order.fetch("with_application").map(&:name)
   end
 
   def test_an_order_that_cannot_be_kept_is_refused
-    unknown = root("shapes/lost_place" => "    AFTER = \"nowhere\"")
+    unknown = root("shapes/lost_place" => "    after \"nowhere\"")
     assert_match(/lost_place runs after nowhere/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(unknown)) }.message)
-    circle = root("shapes/circle_a" => "    AFTER = \"circle_b\"", "shapes/circle_b" => "    AFTER = \"circle_a\"")
+    circle = root("shapes/circle_a" => "    after \"circle_b\"", "shapes/circle_b" => "    after \"circle_a\"")
     assert_match(/wait for each other: circle_a, circle_b/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(circle)) }.message)
   end
 
   def test_each_contract_runs_the_same_way
-    dir = root("shapes/run_first" => format(RENDER, "First") + "\n    def self.probe(text, report) = text.lines.size + report.fetch(:seen).size",
-               "shapes/run_second" => "    AFTER = \"run_first\"\n" + format(RENDER, "Second"),
-               "shapes/run_silent" => "    AFTER = \"run_second\"\n    def self.render(run) = [run.text, {}]")
+    dir = root("shapes/run_first" => format(WRITE, "First") + "\n    def self.probe(text, report) = text.lines.size + report.fetch(:seen).size",
+               "shapes/run_second" => "    after \"run_first\"\n" + format(WRITE, "Second"),
+               "shapes/run_silent" => "    after \"run_second\"\n    def self.write(page) = nil")
     output = Dir.mktmpdir
     Minitest.after_run { FileUtils.remove_entry(output) }
     report = { summary: {} }
@@ -99,7 +99,7 @@ class ContractsTest < Minitest::Test
   end
 
   def test_signatures_that_do_not_parse_stop_the_run
-    dir = root("shapes/broken_writer" => "    def self.render(run) = [run.text + \"class ::Open\\n\", {}]")
+    dir = root("shapes/broken_writer" => "    def self.write(page) = page.add(\"class ::Open\\n\")")
     Dir.mktmpdir do |output|
       pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
       assert_raises(RBS::ParsingError) { pipeline.stage("with_application", "", nil) { flunk } }

@@ -310,16 +310,12 @@ model's supported columns and standard writer domains. It assumes
 ordinary Rails coercions and emits a subset of valid calls. A matching
 set of names is not evidence that the original receiver was that model.
 A key whose column type the schema reader leaves unread still names the key, with an untyped value. A model whose own file, or a module its class includes by name, calls update or update! on self with a hash or a splat gets no keyword sets: they do not cover that call.
-The update and predicate reports use updates.rbs and predicates.rbs independently
-of any generated fixture signatures.
+The update report uses updates.rbs independently of any generated fixture
+signatures.
 
-[Association predicates](portable_predicates.rb) recognize a direct find
-with a safe column read, or an any? block comparing a foreign key with
-the argument's id. The declared belongs_to supplies a candidate input
-class. Other objects may also answer id. This rule cannot prove argument
-identity or the validity of arbitrary predicates. The portable probes
-check positive calls, reject nil in place of each inferred model argument
-and reject each update result used as a non-nil status.
+Association predicates are a contract of their own:
+[contracts/shapes/predicates](../contracts/shapes/predicates/). The
+portable probes reject each update result used as a non-nil status.
 
 ### Controller entry conditions
 
@@ -333,7 +329,7 @@ projections.sh to compare all 48 combinations with Rails and SQLite.
 with literal only/except selectors and a private, single-assignment
 finder. It records source locations, action names and conditional types.
 The dispatched stage adds method-local ivar annotations to temporary
-copies using predicates.rbs. Excluded actions retain a nullable type.
+copies using the signatures after the contracts of the `updates` place. Excluded actions retain a nullable type.
 The probes check the receiver Steep reports in every supported action.
 ActionChecks.lean checks each reported selector and nullability decision.
 

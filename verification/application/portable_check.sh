@@ -262,7 +262,6 @@ lean -o "$build/AssertionPath.olean" verification/lean/AssertionPath.lean
 LEAN_PATH="$build" lean "$output/PortableChecks.lean"
 bundle exec rbs -I "$output/flow.rbs" validate
 bundle exec rbs -I "$output/updates.rbs" validate
-bundle exec rbs -I "$output/predicates.rbs" validate
 bundle exec rbs -I "$output/effects.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
 while IFS=$'\t' read -r -u 3 contract folder model reads; do

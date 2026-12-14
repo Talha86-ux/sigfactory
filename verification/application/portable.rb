@@ -11,7 +11,6 @@ require_relative "../testing/portable_tests"
 require_relative "portable_probes"
 require_relative "portable_flow"
 require_relative "../queries/portable_updates"
-require_relative "portable_predicates"
 require_relative "../web/portable_actions"
 require_relative "portable_effects"
 require_relative "../values/portable_tally"
@@ -452,11 +451,10 @@ module Portable
     report[:updates][:sources] = PortableUpdates.sources(File.read("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(updates)
     File.write("#{output}/updates.rbs", updates)
-    updates, report[:updated] = contracts.stage("updates", updates, measure(files, updates)) { measure(files, _1) }
-    predicates, report[:predicates] = PortablePredicates.render(files, report, updates)
-    RBS::Parser.parse_signature(predicates)
-    File.write("#{output}/predicates.rbs", predicates)
-    report[:linked] = measure(files, predicates)
+    # The measure before any contract of the place, then the one after
+    # them: the predicate contract (contracts/shapes/predicates) is there.
+    report[:updated] = measure(files, updates)
+    predicates, report[:linked] = contracts.stage("updates", updates, report[:updated]) { measure(files, _1) }
     source = PortableActions.sources(File.read("#{root}/Gemfile.lock"), cache)
     checked, report[:actions] = PortableActions.annotate(files, report[:models].to_h { |m| [m[:owner], m] }, source)
     report[:dispatched] = checked == files ? report[:linked] : measure(checked, predicates)

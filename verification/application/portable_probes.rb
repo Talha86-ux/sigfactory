@@ -82,7 +82,9 @@ module PortableProbes
     code = ["class WriteProbe"]
     rbs = ["class WriteProbe"]
     errors = []
-    report.fetch(:predicates).each do |row|
+    # The predicate contract (contracts/shapes/predicates) notes its rows,
+    # an empty list where it typed no method.
+    (report.dig(:contracts, :predicates, :rows) || []).each do |row|
       name = "check_#{code.size}"
       rbs << "  def #{name}: (::#{row[:owner]}, ::#{row[:parameter]}) -> #{row[:result]}"
       code << "  def #{name}(x, arg) = x.#{row[:name]}(arg)"

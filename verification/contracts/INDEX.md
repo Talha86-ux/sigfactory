@@ -41,6 +41,19 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Lean model: none
 
+## After the stage `updates`
+
+### predicates
+
+A one-line model method that compares a foreign key of a has_many item with the id of its one parameter takes the record that key belongs to, and gives bool, or the item's reader type.
+
+- Folder: [shapes/predicates](shapes/predicates/), a rule about the shape of any application's code
+- Reads the signatures after: `updates`
+- Conformance: none
+- Takes for true: the item's foreign key column and the target's id column hold values of the one type that the schema gives both
+- Takes for true: a foreign-key comparison gives a candidate parameter class, not the one class a caller passes at run time
+- Lean model: none
+
 ## After the stage `effects`
 
 ### scalars

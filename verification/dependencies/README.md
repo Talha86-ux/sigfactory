@@ -373,6 +373,8 @@ The command also lists each marker whose file is in the lock's gems while its li
 
 `baseline LOCKFILE CACHE` adds each reached method that is not on the list, for a lock whose replays pass, and leaves every changed body for `diff`.
 `claim KEY TEXT` writes the claim of a listed method.
+`unclaimed LOCKFILE CACHE [CONTRACT...]` prints each method with no claim that a marker of the contracts sits in, with the contracts, the markers, and the body: what the writer of a claim reads.
+`scoped LOCKFILE CACHE [CONTRACT...]` prints each marker that names no owner and sits in a def, with the `"Owner#name: line"` form to write in its place. The owner is the def that the lookup finds today, so check that it is the method the contract means before you write it; a `def` line of a name that the file defines twice is the usual case where it is not.
 `check` fails when an entry is not sound as a record, and `check.sh` runs it.
 
 On 2026-12-14, Ruby 3.4.10: the list holds 288 methods. `diff` gives 0 methods to review for the shop, CodeTriage `b1041cb`, Lobsters `264d589` (all three on Rails 8.1.4.1), and Writebook `45422f2` (Rails `439aad5`, the 8.2 alpha).

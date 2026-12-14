@@ -38,6 +38,13 @@
 #       that are not on the list; only for locks whose replays pass
 #   baseline LOCKFILE CACHE
 #       the same from the contracts' sources, with no run
+#   unclaimed LOCKFILE CACHE [CONTRACT...]
+#       each method with no claim that a marker of the contracts sits in,
+#       with what the writer of a claim reads: the contracts, the markers,
+#       and the body
+#   scoped LOCKFILE CACHE [CONTRACT...]
+#       each marker that is written with no owner and sits in a def, with
+#       the form to write in its place: "Owner#name: line"
 #   reads LOCKFILE CACHE [CONTRACT...]
 #       for each contract, what the methods its markers sit in read that is
 #       neither an argument nor the object's own state: the candidates for
@@ -231,6 +238,42 @@ module MethodReview
     rows.size
   end
 
+  def self.of_contracts?(row, contracts)
+    contracts.empty? || row.contracts.any? { contracts.include?(_1.sub(/:\d+\z/, "")) }
+  end
+
+  # The reached methods of a lock that have no claim yet.
+  def self.unclaimed(lockfile, cache, contracts = [])
+    lock = read
+    reached(lockfile, cache).first.values.select { !lock.dig(_1.key, "claim") && of_contracts?(_1, contracts) }.sort_by(&:key)
+  end
+
+  # [place in the contract, marker text, the text with its owner] for each
+  # marker of the lock's gems that names no owner and sits in a def. The
+  # owner is the def that the lookup finds today, which is the wrong one
+  # when the same line is in an earlier method: read before you write.
+  def self.scoped_forms(lockfile, cache, contracts = [])
+    premises = premises_by_path
+    forms = []
+    Inventory.packages(File.read(lockfile), cache).each do |gem|
+      id = gem[:id] or next
+      Inventory.sources(File.join(cache, "#{id}.gem")) do |path, entry|
+        wanted = premises[path] or next
+        source = entry.read
+        wanted.each do |premise, _|
+          next if premise.computed || !(contracts.empty? || contracts.include?(premise.file))
+          premise.values.each do |text|
+            next if MethodDigests::SCOPED.match?(text)
+            index = MethodDigests.find(source, text, part: PARTS.include?(premise.file)) or next
+            method = MethodDigests.around(source, index + 1) or next
+            forms << ["#{premise.file}:#{premise.line}", text, "#{method.key.delete_suffix('@0')}: #{text}"]
+          end
+        end
+      end
+    end
+    forms.uniq.sort
+  end
+
   SETTINGS = /\A(?:config|self\.class|Rails\.application\.config|Rails\.configuration)\z/
 
   # The names a body reads from outside its arguments and its object: each
@@ -356,6 +399,18 @@ if $PROGRAM_NAME == __FILE__
   when "claim"
     abort "usage: method_review.rb claim KEY TEXT" unless rest.size == 2
     MethodReview.claim(*rest)
+  when "unclaimed"
+    abort "usage: method_review.rb unclaimed LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
+    rows = MethodReview.unclaimed(rest[0], rest[1], rest.drop(2))
+    rows.each do |row|
+      puts "== #{row.key}", "   contracts: #{row.contracts.join(', ')}", "   markers: #{row.markers.map(&:inspect).join(', ')}", row.body
+    end
+    puts "#{rows.size} methods with no claim"
+  when "scoped"
+    abort "usage: method_review.rb scoped LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
+    forms = MethodReview.scoped_forms(rest[0], rest[1], rest.drop(2))
+    forms.each { |place, text, scoped| puts "#{place}\n   #{text.inspect}\n   #{scoped.inspect}" }
+    puts "#{forms.size} markers to write with an owner"
   when "reads"
     abort "usage: method_review.rb reads LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
     MethodReview.reads_by_contract(rest[0], rest[1], rest.drop(2)).each do |contract, methods|
@@ -363,6 +418,6 @@ if $PROGRAM_NAME == __FILE__
       methods.sort.each { |key, names| puts "   #{key.split(' ', 3).last}: #{names.join(', ')}" }
     end
   else
-    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | reads LOCKFILE CACHE [CONTRACT...] | check"
+    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | unclaimed LOCKFILE CACHE [CONTRACT...] | scoped LOCKFILE CACHE [CONTRACT...] | reads LOCKFILE CACHE [CONTRACT...] | check"
   end
 end

@@ -208,6 +208,22 @@ class MethodReviewTest < Minitest::Test
                  MethodReview.reads_by_contract(File.join(@dir, "Gemfile-2.0.0.lock"), @cache))
   end
 
+  def test_a_method_with_no_claim_and_a_marker_with_no_owner_are_listed_as_work
+    MethodReview.baseline(@locks.fetch("1.0.0"), @cache)
+    assert_equal [KEY], MethodReview.unclaimed(@locks.fetch("1.0.0"), @cache).map(&:key)
+    assert_empty MethodReview.unclaimed(@locks.fetch("1.0.0"), @cache, ["paper/other.rb"])
+    MethodReview.claim(KEY, "fold creases the sheet at half its size.")
+    assert_empty MethodReview.unclaimed(@locks.fetch("1.0.0"), @cache)
+
+    # A marker with its owner, and one in a class body, need no new form.
+    assert_empty MethodReview.scoped_forms(@locks.fetch("1.0.0"), @cache)
+    MethodReview.premises = Premises.of("paper/contract.rb", CONTRACT.sub("Paper::Sheet#fold: ", ""))
+    assert_equal [["paper/contract.rb:3", "halves = size / 2", "Paper::Sheet#fold: halves = size / 2"]],
+                 MethodReview.scoped_forms(@locks.fetch("1.0.0"), @cache)
+    # The lookup of today decides the owner, also where it is the wrong one.
+    assert_equal ["Paper::Sheet#tear: halves = size / 2"], MethodReview.scoped_forms(@locks.fetch("1.3.0"), @cache).map(&:last)
+  end
+
   def test_the_list_is_checked_as_a_record
     sound = { "markers" => ["halves = size / 2"], "reviewed" => { "a" * 64 => "paper-1.0.0" } }
     assert_empty MethodReview.faults("k" => sound)

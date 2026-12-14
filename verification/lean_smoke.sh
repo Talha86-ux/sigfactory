@@ -29,4 +29,5 @@ if ! bash verification/application/portable_check.sh test/fixture/shop "$cache" 
   tail -n 25 "$output/portable.log" >&2
   exit 1
 fi
+bundle exec ruby verification/shop/call_verdicts.rb "$output/portable/checked"
 printf 'Checked the shop fixture. See %s\n' "$output/portable/portable.json"

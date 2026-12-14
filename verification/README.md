@@ -28,6 +28,7 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [targets/](targets) | The target applications, as submodules at their pinned commits: Writebook and Campfire |
 
 Entry points stay here: `check.sh` runs the core Lean models and conformances, and `lean_smoke.sh` runs the shop smoke plan.
+The smoke plan ends with `shop/call_verdicts.rb`, which holds calls on the shop to the verdict each should get from the signatures the pipeline wrote: accepted or refused. A verdict the pipeline does not give yet is a known hole in `shop/call_holes.txt`, and that list may only shrink.
 
 The scripts type check through `Sigfactory::Project.open`, so they use scarp where its gem and binary are installed, as in the cloud environment.
 scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the same diagnostics.

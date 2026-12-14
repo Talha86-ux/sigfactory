@@ -1,0 +1,111 @@
+# Known holes of call_verdicts.rb: the verdicts the pipeline does not give yet.
+# Take a line out when its verdict holds; add none.
+
+# A pluck of a NOT NULL column through where gives a nilable element.
+model queries: pluck of a not null column by ids
+model queries: pluck of a not null column
+
+# attribute takes any type: the type given is not held to the column.
+model declarations: attribute with another table's id
+model declarations: id attribute with another table's id
+model declarations: attribute with another column's type
+model declarations: attribute with a value type for a boolean
+model declarations: line item key with another table's id
+
+# An id type casts and serializes any table's id.
+typed ids: cast of another table's id
+typed ids: serialize of another table's id
+
+# `where` with a list that holds a range, on a string column. Open on purpose:
+# none of the 20 `where` calls on the targets that no overload takes passes a
+# range. One such call on a target opens it again.
+concerns: scope in the included block
+
+# An endless def in a mixin's body reads the mixin's own self. Open on purpose:
+# the targets have no endless def in their 78 module bodies, and a note cannot
+# stand on an endless def (Steep and scarp alike). One on a target opens it again.
+concerns: record method that reads the host's columns
+
+# The reader of a NOT NULL column with a value type is nilable.
+value types: record method reads a value column
+
+# The names and arity are not checked for these methods, on a model and on an association.
+query arguments: eager_load with no argument on a model
+query arguments: eager_load of an unknown association on a model
+query arguments: includes with no argument on a model
+query arguments: includes of an unknown association on a model
+query arguments: preload with no argument on a model
+query arguments: preload of an unknown association on a model
+query arguments: group with no argument on a model
+query arguments: group by an unknown column on a model
+query arguments: regroup with no argument on a model
+query arguments: regroup by an unknown column on a model
+query arguments: reorder with no argument on a model
+query arguments: reorder by an unknown column on a model
+query arguments: reselect with no argument on a model
+query arguments: reselect by an unknown column on a model
+query arguments: eager_load with no argument on an association
+query arguments: eager_load of an unknown association on an association
+query arguments: includes with no argument on an association
+query arguments: includes of an unknown association on an association
+query arguments: preload with no argument on an association
+query arguments: preload of an unknown association on an association
+query arguments: group with no argument on an association
+query arguments: group by an unknown column on an association
+query arguments: regroup with no argument on an association
+query arguments: regroup by an unknown column on an association
+query arguments: reorder with no argument on an association
+query arguments: reorder by an unknown column on an association
+query arguments: reselect with no argument on an association
+query arguments: reselect by an unknown column on an association
+
+# The records a select loads are untyped.
+selections: total after select(:status)
+selections: status after select(:total)
+selections: total after reselect(:status)
+selections: status after reselect(:total)
+selections: total after select(:status).select(:status)
+selections: total after select(:status).reselect(:status)
+selections: status after select(:status).reselect(:total)
+selections: total after select(:status).joins(:customer)
+selections: total after select(:status).newest_first
+selections: status after select(:total).select(:total)
+selections: total after select(:total).reselect(:status)
+selections: status after select(:total).reselect(:total)
+selections: status after select(:total).joins(:customer)
+selections: status after select(:total).newest_first
+selections: total after select(:status).select(:total).reselect(:status)
+selections: status after select(:status).select(:total).reselect(:total)
+
+# Only the id of a joined table has an overload, on left joins only, and a left join has no first!.
+joins: joins customers.id
+joins: joins customers.name
+joins: joins customers.email
+joins: joins orders.id and customers.id
+joins: joins customers.id and customers.name
+joins: joins coupons.id
+joins: joins coupons.code
+joins: joins coupons.percent
+joins: joins orders.id and coupons.id
+joins: joins coupons.id and coupons.code
+joins: left_joins customers.name
+joins: left_joins customers.email
+joins: left_joins orders.id and customers.id
+joins: left_joins customers.id and customers.name
+joins: left_joins coupons.code
+joins: left_joins coupons.percent
+joins: left_joins orders.id and coupons.id
+joins: left_joins coupons.id and coupons.code
+joins: left_joins then the customer
+joins: left_outer_joins customers.name
+joins: left_outer_joins customers.email
+joins: left_outer_joins orders.id and customers.id
+joins: left_outer_joins customers.id and customers.name
+joins: left_outer_joins coupons.code
+joins: left_outer_joins coupons.percent
+joins: left_outer_joins orders.id and coupons.id
+joins: left_outer_joins coupons.id and coupons.code
+joins: left_outer_joins then the customer
+
+# assert_empty takes a value with no empty?.
+tests: empty on a number

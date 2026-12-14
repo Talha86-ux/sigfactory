@@ -46,12 +46,12 @@ module Contracts
       lines << "- Reads the signatures after: `#{contract.after}`"
       contract.premises.each do |gem, files|
         marked = files.values.sum(&:size)
-        lines << "- Stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}#{', each text a part of its line' if (files.keys & contract.partial).any?}"
+        lines << "- Stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}#{', each text a part of its line' if (files.keys & contract.partial).any?}#{', which the conformance does not load' if (files.keys & contract.unloaded).any?}"
       end
       contract.parts.each do |part, gems|
         gems.each do |gem, files|
           marked = files.values.sum(&:size)
-          lines << "- Its part `#{part}` stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}"
+          lines << "- Its part `#{part}` stands on #{gem}: #{count(marked, 'line')} of #{count(files.size, 'file')}#{', which the conformance does not load' if (files.keys & contract.unloaded).any?}"
         end
       end
       contract.derived.each { lines << "- Reads from the locked code on each run: #{_1}" }

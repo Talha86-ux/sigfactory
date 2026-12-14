@@ -36,8 +36,9 @@ module Contracts
       "lib/action_dispatch/http/mime_negotiation.rb" => ["def negotiate_mime(order)", "return priority", "order.include?(Mime::ALL) ? format : nil"],
       "lib/abstract_controller/collector.rb" => ['def #{sym}(...)', 'custom(Mime[:#{sym}], ...)']
     # The Turbo Stream format is a part: without it the wrappers have the
-    # HTML arm alone.
-    stands_on "turbo-rails", { "lib/turbo/engine.rb" => ['Mime::Type.register "text/vnd.turbo-stream.html", :turbo_stream'] }, part: :turbo
+    # HTML arm alone. The conformance registers the type as the engine
+    # does and loads no turbo-rails: the gems it runs on hold none.
+    stands_on "turbo-rails", { "lib/turbo/engine.rb" => ['Mime::Type.register "text/vnd.turbo-stream.html", :turbo_stream'] }, part: :turbo, loaded: false
     # It calls head and respond_to on a controller of the booted shop, for
     # each format it saw registered.
     observed_by "controller_responses_conformance"

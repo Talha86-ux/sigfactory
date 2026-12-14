@@ -107,9 +107,12 @@ module Contracts
       puts JSON.pretty_generate(bound.merge(seen: check.seen, checks: check.count))
     end
 
-    # Why a file of the plan is not the file the bundle loads, or nil.
+    # Why a file of the plan is not the file the bundle loads, or nil. A
+    # file that the contract's head marks `loaded: false` is not looked
+    # for: the conformance does what its lines do by itself.
     def self.displaced(sources)
       sources.each do |path, row|
+        next if row["loaded"] == false
         gem = Gem.loaded_specs.each_value.find { _1.full_name == row.fetch("gem") }
         return "the bundle holds no #{row.fetch('gem')}" unless gem
         file = File.join(gem.full_gem_path, path)

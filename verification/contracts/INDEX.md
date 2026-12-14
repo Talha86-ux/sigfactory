@@ -350,7 +350,7 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Folder: [gems/actionpack/controller_responses](gems/actionpack/controller_responses/)
 - Reads the signatures after: `routed`
 - Stands on actionpack: 20 lines of 6 files
-- Its part `turbo` stands on turbo-rails: 1 line of 1 file
+- Its part `turbo` stands on turbo-rails: 1 line of 1 file, which the conformance does not load
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails controller and MIME dispatch
 - Takes for true: archived MIME registrations are active

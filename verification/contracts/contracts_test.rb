@@ -175,6 +175,26 @@ class ContractsTest < Minitest::Test
     assert_includes Contracts::Index.text(Contracts.all(dir)), "- Its part `stamps` stands on parcel_post: 1 line of 1 file\n"
   end
 
+  # The plan marks each file that the head says the conformance does not
+  # load, and no other.
+  def test_a_contract_says_which_files_its_conformance_does_not_load
+    body = <<~'RUBY'
+          stands_on "parcel_post", { "lib/parcel_post/stamp.rb" => ["def code"] }, part: :stamps, loaded: false
+          stands_on "parcel_post", { "lib/parcel_post/seal.rb" => ["def wax"] }
+          def self.write(page) = nil
+    RUBY
+    dir = root("shapes/plain_unloaded" => body)
+    unloaded = Contracts.all(dir).first.implementation
+    assert_equal ["lib/parcel_post/stamp.rb"], unloaded.unloaded
+    rows = %w[stamp seal].to_h { ["lib/parcel_post/#{_1}.rb", { gem: "parcel_post-1.0", sha256: "0" * 64, lines: [1] }] }
+    unloaded.define_singleton_method(:evidence) { |files, _lock, _cache| rows.slice(*files.values.flat_map(&:keys)).transform_values(&:dup) }
+    plan = unloaded.plan(LOCK, "/cache")
+    assert_equal [[:stamps], [false, nil]], [plan.fetch(:parts), plan.fetch(:sources).values_at(*rows.keys).map { _1[:loaded] }]
+    index = Contracts::Index.text(Contracts.all(dir))
+    assert_includes index, "- Stands on parcel_post: 1 line of 1 file\n"
+    assert_includes index, "- Its part `stamps` stands on parcel_post: 1 line of 1 file, which the conformance does not load\n"
+  end
+
   # A text that is a part of its line is looked up that way, and only
   # where the head says so.
   def test_a_contract_says_which_lines_it_looks_up_as_parts
@@ -186,6 +206,7 @@ class ContractsTest < Minitest::Test
     dir = root("shapes/plain_partial" => body)
     partial = Contracts.all(dir).first.implementation
     assert_equal ["lib/parcel_post/stamp.rb"], partial.partial
+    assert_empty partial.unloaded
     stamp = "module ParcelPost\n  # press(ink, later)\n  STAMP = press(ink,\n    paper)\nend\n"
     assert_equal [3], PortableParameters.source_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0", part: true).fetch(:lines)
     assert_nil PortableParameters.source_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0")

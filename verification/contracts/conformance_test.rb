@@ -149,6 +149,15 @@ end
     assert_equal({ "unresolved" => "the bundle holds no parcel_post-1.0.0" }, JSON.parse(printed))
   end
 
+  # The head of the contract says which files its conformance does not
+  # load, and the plan carries that to the conformance.
+  def test_a_file_the_conformance_does_not_load_is_not_looked_for
+    absent = { "lock" => "0" * 64, "sources" => { FILE => { "gem" => "parcel_post-1.0.0", "sha256" => "f" * 64, "loaded" => false } } }
+    passed, printed, = run_conformance(%(check.saw(ran: true)\n), plan: absent, keywords: ", plan: :required")
+    assert passed
+    assert_equal absent.merge("seen" => { "ran" => true }, "checks" => 0), JSON.parse(printed)
+  end
+
   def test_an_unresolved_plan_runs_nothing
     passed, printed, = run_conformance(%(raise "ran"\n), plan: { "unresolved" => "missing matching source of parcel_post" }, keywords: ", plan: :required")
     assert passed

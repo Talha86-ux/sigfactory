@@ -112,8 +112,36 @@ class CLITest < Minitest::Test
     end
   end
 
-  def test_untyped_lists_each_entry_with_its_fix
+  # With no collection, no signature declares a class of Rails, so each
+  # one the shop leans on is in the list, around the entries of the shop's
+  # own models.
+  def test_untyped_lists_the_shops_own_entries_among_the_classes_no_signature_declares
     in_copy do |dir|
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal [0, ""], [status, err]
+      assert_equal 412, out.lines.count { !_1.start_with?("  fix: ") }
+      assert_includes out, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
+      assert_includes out, "ReceiptMailer what its actions return: the signatures the app reads do not declare ActionMailer::MessageDelivery, so it is untyped\n"
+      assert_includes out, <<~TEXT
+        Comment association commentable: a polymorphic association can hold a record of any model
+        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
+          fix: declare the methods Comment hands to commentable in a signature file under sig/
+        Coupon attribute code: UpcaseString is a type sigfactory does not know
+          fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
+        Customer attribute preferences: a JSON column has no declared shape
+          fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
+        Customer attribute settings: a serialized column holds whatever its coder loads
+        Customer store accessor theme: the store settings declares no type for its keys
+      TEXT
+    end
+  end
+
+  # The shop with a collection: the Rails signatures declare the classes,
+  # and the list is what they leave out.
+  def test_untyped_lists_each_entry_with_its_fix
+    Shop::Collection.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, collection: true)
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
       assert_equal <<~TEXT, out
@@ -189,10 +217,10 @@ class CLITest < Minitest::Test
   def test_untyped_json_prints_one_object_per_entry
     in_copy do |dir|
       _, out, = Shop.sigfactory(dir, "untyped", "--json")
-      assert_equal({ "owner" => "Comment", "subject" => "association commentable",
-                     "reason" => "a polymorphic association can hold a record of any model", "fix" => nil },
-                   JSON.parse(out.lines.fetch(11)))
-      assert_equal 35, out.lines.size
+      entries = out.lines.map { JSON.parse(_1) }
+      assert_includes entries, { "owner" => "Comment", "subject" => "association commentable",
+                                 "reason" => "a polymorphic association can hold a record of any model", "fix" => nil }
+      assert_equal 412, entries.size
     end
   end
 

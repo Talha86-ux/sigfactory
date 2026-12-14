@@ -3,22 +3,30 @@
 require "test_helper"
 
 # The RBS the shop's facts give: the committed files are exactly what
-# Signatures writes, and they validate against the Rails signatures.
+# Signatures writes, and they validate. The shop has no RBS collection, so
+# its signatures hold every class of Rails it leans on; `collected` is
+# what the same shop gets with a collection, where the Rails signatures
+# declare those classes and sigfactory writes around them.
 class SignaturesTest < Minitest::Test
   def written = @written ||= Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
+  def collected = @collected ||= Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")
 
   # What the signatures would be if the app's own files were these.
-  def written_with(app, outlines: Shop.outlines)
+  def written_with(app, outlines: Shop.outlines, collection: false)
     Dir.mktmpdir do |dir|
       app.each { Probe.write(dir, _1, _2) }
-      Sigfactory::Signatures.of(Shop.facts, Sigfactory::Declarations.read(dir, [Shop.library]), outlines)
+      facts, library = collection ? [Shop::Collection.facts, Shop::Collection.library] : [Shop.facts, Shop.library]
+      Sigfactory::Signatures.of(facts, Sigfactory::Declarations.read(dir, [library]), outlines)
     end
   end
 
   # What the signatures would be if the shop's test folder held only these
   # files.
   def written_from(*sources) = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, sources.flat_map { Sigfactory::Outline.of(_1) })
+
+  # The same for the shop with a collection.
+  def collected_from(*sources) = Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, sources.flat_map { Sigfactory::Outline.of(_1) })
 
   # What the shop's own signature files declare over the core signatures
   # alone, as in an app with no RBS collection.
@@ -54,23 +62,30 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
   end
 
-  # The methods a library defines on its own classes that its signature
-  # leaves out are written from the Rails signatures the shop reads, which
-  # the stand-in does not hold.
   def test_the_committed_signatures_are_what_the_facts_give
-    Shop.require!(self)
     committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
-    declared = Sigfactory::Declarations.read(Shop::DIR, Sigfactory::Project.open(Shop::DIR).libraries("sig/sigfactory/x.rbs"))
-    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, declared, Shop.outlines)
+    assert_equal committed, written
+  end
+
+  # With no collection, the signatures stand on Ruby's own alone: the core
+  # and the standard libraries the booted shop said it can call.
+  def test_the_signatures_validate_with_no_signature_of_rails
+    Dir.mktmpdir do |dir|
+      written.each { Probe.write(dir, File.join("sigfactory", _1), _2) }
+      Shop.app_signatures.each { Probe.write(dir, File.join("app", File.basename(_1)), _2) }
+      libraries = (Shop.facts.libraries&.loaded || []).flat_map { ["-r", _1] }
+      out, status = Open3.capture2e(RbConfig.ruby, Gem.bin_path("rbs", "rbs"), *libraries, "-I", dir, "validate")
+      assert status.success?, out
+    end
   end
 
   def test_the_signatures_validate_against_the_rails_signatures
     Dir.mktmpdir do |dir|
-      written.each { Probe.write(dir, File.join("sigfactory", _1), _2) }
+      collected.each { Probe.write(dir, File.join("sigfactory", _1), _2) }
       Shop.app_signatures.each { Probe.write(dir, File.join("app", File.basename(_1)), _2) }
-      FileUtils.cp(Shop::STUB, dir)
+      FileUtils.cp(Shop::Collection::STUB, dir)
       out, status = Open3.capture2e(RbConfig.ruby, Gem.bin_path("rbs", "rbs"), "-r", "date", "-r", "bigdecimal", "-I", dir, "validate")
       assert status.success?, out
     end
@@ -190,11 +205,15 @@ class SignaturesTest < Minitest::Test
     assert_includes customer, "  def self.has_one: (:last_order, ^() [self: ::Order::ActiveRecord_Relation] -> untyped, **untyped) -> void\n"
   end
 
+  # The generic module of the Rails signatures is named only where a
+  # collection declares it.
   def test_each_model_has_a_relation_and_a_collection_proxy
-    assert_includes order, "class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation\n" \
-                           "  include ::Enumerable[::Order]\n" \
-                           "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id]\n"
+    assert_includes order, "class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation\n  include ::Enumerable[::Order]\n\n"
     assert_includes order, "class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy\n"
+    assert_includes collected.fetch("order.rbs"), "class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation\n" \
+                                                  "  include ::Enumerable[::Order]\n" \
+                                                  "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id]\n"
+    assert_includes collected.fetch("order.rbs"), "class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy\n"
   end
 
   def test_reflect_records_what_the_keyword_lists_leave_out
@@ -203,9 +222,9 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_a_class_of_single_table_inheritance_stands_on_its_parent
-    gift = written.fetch("gift_coupon.rbs")
-    assert_includes gift, "class ::GiftCoupon < ::Coupon\n" \
-                          "  extend ::ActiveRecord::Base::ClassMethods[::GiftCoupon, ::GiftCoupon::ActiveRecord_Relation, ::Integer]\n"
+    assert_includes written.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n  include ::GiftCoupon::_Record\n"
+    assert_includes collected.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n" \
+                                                        "  extend ::ActiveRecord::Base::ClassMethods[::GiftCoupon, ::GiftCoupon::ActiveRecord_Relation, ::Integer]\n"
   end
 
   # The shop's test folder is checked, and the autoloaders never load it,
@@ -223,27 +242,38 @@ class SignaturesTest < Minitest::Test
   end
 
   # The Rails signatures give a test's blocks no self, so Steep would read
-  # every assertion in them as a call on the class.
+  # every assertion in them as a call on the class. With no collection the
+  # test case is written whole, with the same three lines in it.
   def test_the_blocks_of_a_test_run_on_the_test
-    assert_equal <<~RBS, written.fetch("active_support/test_case.rbs")
+    blocks = <<~RBS.gsub(/^/, "  ")
+      def self.test: (untyped name) ?{ () [self: instance] -> untyped } -> untyped
+      def self.setup: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
+      def self.teardown: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
+    RBS
+    assert_equal <<~RBS, collected.fetch("active_support/test_case.rbs")
       #{Sigfactory::Signatures::HEADER.chomp}
       class ::ActiveSupport::TestCase
-        def self.test: (untyped name) ?{ () [self: instance] -> untyped } -> untyped
-        def self.setup: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
-        def self.teardown: (*untyped) ?{ () [self: instance] -> untyped } -> untyped
+      #{blocks.chomp}
         def regular: (?untyped name) ?{ (?) -> untyped } -> untyped
       end
     RBS
-    assert_includes written_from("class CartTest < ActiveSupport::TestCase\nend\n").fetch("active_support/test_case.rbs"),
+    assert_includes collected_from("class CartTest < ActiveSupport::TestCase\nend\n").fetch("active_support/test_case.rbs"),
                     "  def self.test: (untyped name) ?{ () [self: instance] -> untyped } -> untyped\n"
+    whole = written.fetch("active_support/test_case.rbs")
+    assert_includes whole, "class ::ActiveSupport::TestCase < ::Minitest::Test\n"
+    assert_includes whole, blocks
+    assert_includes whole, "  def regular: (?untyped name) ?{ (?) -> untyped } -> untyped\n"
+    assert_includes written_from("class CartTest < ActiveSupport::TestCase\nend\n").fetch("active_support/test_case.rbs"), blocks
   end
 
   # Code that neither reopens the test case nor subclasses it runs no test
-  # block, and a block method the app declares keeps the app's type.
+  # block, and a block method the app declares keeps the app's type. The
+  # shop with a collection shows it: there the test case is the Rails
+  # signatures' to declare.
   def test_the_blocks_are_left_as_they_are_where_no_test_needs_them
-    refute written_from("class Printer\nend\n").key?("active_support/test_case.rbs")
+    refute collected_from("class Printer\nend\n").key?("active_support/test_case.rbs")
     declared = written_with({ "sig/test_case.rbs" => "class ActiveSupport::TestCase\n  def self.test: (String name) { () -> void } -> void\nend\n" },
-                            outlines: Sigfactory::Outline.of("class CartTest < ActiveSupport::TestCase\nend\n"))
+                            outlines: Sigfactory::Outline.of("class CartTest < ActiveSupport::TestCase\nend\n"), collection: true)
     assert_equal <<~RBS, declared.fetch("active_support/test_case.rbs")
       #{Sigfactory::Signatures::HEADER.chomp}
       class ::ActiveSupport::TestCase
@@ -282,7 +312,7 @@ class SignaturesTest < Minitest::Test
   # even through a module they mix in, and not where its self type might
   # not hold.
   def test_a_declared_module_the_signatures_do_not_mix_in_is_mixed_in
-    base = ->(files) { written_with(files).fetch("active_record/base.rbs") }
+    base = ->(files) { written_with(files, collection: true).fetch("active_record/base.rbs") }
     mixin = "  include ::GlobalID::Identification\n"
     assert_includes base.({ "sig/gid.rbs" => "module GlobalID\n  module Identification\n  end\nend\n" }), mixin
     refute_includes base.({ "sig/gid.rbs" => "module GlobalID\n  module Identification\n  end\nend\nmodule Ids\n  include GlobalID::Identification\nend\nclass ActiveRecord::Base\n  include Ids\nend\n" }), mixin

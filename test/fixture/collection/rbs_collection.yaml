@@ -1,0 +1,12 @@
+# The signatures of Rails that an app with an RBS collection reads. The shop
+# has no collection of its own: a test lays this file and its lock over a
+# copy of the shop. The lock pins the signatures, and `rbs collection
+# install` here puts them in .gem_rbs_collection/.
+sources:
+  - type: git
+    name: ruby/gem_rbs_collection
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    revision: main
+    repo_dir: gems
+
+path: .gem_rbs_collection

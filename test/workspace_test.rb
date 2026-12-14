@@ -76,7 +76,7 @@ class WorkspaceTest < Minitest::Test
       assert_equal %w[ActiveSupport ActiveSupport::TestCase BlankErrors DistinctMessages ErrorSummary ListSentence OrderTest ParcelLabel ReceiptFooter ReceiptPrinter ReceiptStamp SupportNote], outlines.map(&:name).sort
       label = outlines.find { _1.name == "ParcelLabel" }
       assert_equal [[], %w[PREFIX], []], [label.constants, label.private_constants, label.defined_methods]
-      declared = Sigfactory::Declarations.read(dir, Sigfactory::Project.open(dir).libraries("sig/sigfactory/x.rbs"))
+      declared = Sigfactory::Declarations.read(dir, Shop.project(dir).libraries("sig/sigfactory/x.rbs"))
       assert_nil workspace.stale_signature(Shop.facts, declared, outlines)
       # The overrides mix SupportNote into two of Active Record's errors,
       # so its self is the error class they share.

@@ -10,33 +10,38 @@ require "tmpdir"
 
 # The invented app under test/fixture/shop, its committed facts, and the
 # ways a test reaches it: as files, as a booted app, or through exe/sigfactory.
+# The shop has no RBS collection, as an app has after `sigfactory init`;
+# Shop::Collection is the same shop with one.
 module Shop
   DIR = File.expand_path("fixture/shop", __dir__)
   EXE = File.expand_path("../exe/sigfactory", __dir__)
   LIB = File.expand_path("../lib", __dir__)
-  STUB = File.expand_path("support/rails.rbs", __dir__)
 
   # The environment of a process outside sigfactory's bundle.
   UNBUNDLED = Bundler.unbundled_env.freeze
 
-  # What sigfactory never copies: the database, logs, and the installed
-  # collection, which a copy links to instead.
-  LEFT_OUT = %w[db/development.sqlite3 log tmp .gem_rbs_collection].freeze
+  # What sigfactory never copies: the database and the logs.
+  LEFT_OUT = %w[db/development.sqlite3 log tmp].freeze
 
   def self.facts = @facts ||= Sigfactory::Facts.load(File.join(DIR, Sigfactory::Workspace::FACTS))
 
   # What the shop's own signature files declare, over the core signatures
-  # and the stand-in for the Rails ones: what the committed signatures were
-  # written around, as far as a pure test can know it.
+  # and the standard libraries the booted shop said it can call: what the
+  # committed signatures were written around.
   def self.declarations = @declarations ||= Sigfactory::Declarations.read(DIR, [library])
 
-  # The core signatures, the libraries the probes name, and the stand-in.
+  # The core signatures and the standard libraries the facts name, which
+  # is all a signature the shop reads comes from but its own files.
   def self.library
     loader = RBS::EnvironmentLoader.new
-    %w[date bigdecimal].each { loader.add(library: _1, version: nil) }
-    loader.add(path: Pathname(STUB))
+    (facts.libraries&.loaded || []).each { loader.add(library: _1, version: nil) }
     loader
   end
+
+  # The project of the shop, or of a copy, as the command opens it:
+  # reading the standard libraries the facts name, which the Steepfile of
+  # an app with no collection does not.
+  def self.project(dir = DIR) = Sigfactory::Project.open(dir).tap { _1.reading(facts.libraries&.loaded || []) }
 
   # What the shop's test folder defines, read from its source as sigfactory
   # reads it: the Steepfile checks the folder and the autoloaders never
@@ -46,17 +51,13 @@ module Shop
   # The shop's own signature files, by path, as an app keeps them.
   def self.app_signatures = Sigfactory::Declarations.app_files(DIR).to_h { [_1, File.read(File.join(DIR, _1))] }
 
-  # Booting the app needs its bundle, and type checking it needs the Rails
-  # signatures of its collection. Neither is there in a fresh checkout.
+  # Booting the app needs its bundle, which is not there in a fresh
+  # checkout.
   def self.missing
     return @missing if defined?(@missing)
 
     bundled = system(UNBUNDLED, RbConfig.ruby, "-S", "bundle", "check", chdir: DIR, out: File::NULL, err: File::NULL, unsetenv_others: true)
-    @missing =
-      if !bundled then "the fixture's bundle is not installed (cd test/fixture/shop && bundle install)"
-      elsif !File.directory?(File.join(DIR, ".gem_rbs_collection"))
-        "the fixture's RBS collection is not installed (cd test/fixture/shop && BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen)"
-      end
+    @missing = ("the fixture's bundle is not installed (cd test/fixture/shop && bundle install)" unless bundled)
   end
 
   # Skips a test that needs the booted fixture, or fails it when
@@ -67,19 +68,95 @@ module Shop
     test.skip(reason)
   end
 
-  # A copy of the fixture to change, with the collection linked rather
-  # than copied. With a database, the copy can boot.
-  def self.copy(dir, database: false)
+  # A copy of the fixture to change. With a database, the copy can boot.
+  # With collection, the copy is the shop that keeps an RBS collection.
+  def self.copy(dir, database: false, collection: false)
     Dir.children(DIR).each do |entry|
       next if LEFT_OUT.include?(entry)
 
       FileUtils.cp_r(File.join(DIR, entry), dir)
     end
     FileUtils.rm_f(Dir[File.join(dir, "db/*.sqlite3*")])
-    collection = File.join(DIR, ".gem_rbs_collection")
-    File.symlink(collection, File.join(dir, ".gem_rbs_collection")) if File.directory?(collection)
+    Collection.lay(dir) if collection
     FileUtils.cp(@database ||= load_schema, File.join(dir, "db/development.sqlite3")) if database
     dir
+  end
+
+  # The shop with an RBS collection of its own, which sigfactory reads
+  # where an app has one: the collection's two files, and the facts the
+  # booted shop gives beside them. The signatures of that shop are written
+  # from those facts when a test first asks, so only the facts are kept.
+  # The pure tests read the facts over a stand-in for the Rails signatures,
+  # and need no network; a test that type checks the shop against the
+  # collection itself needs it installed.
+  module Collection
+    DIR = File.expand_path("fixture/collection", __dir__)
+    FILES = %w[rbs_collection.yaml rbs_collection.lock.yaml].freeze
+    INSTALLED = File.join(DIR, ".gem_rbs_collection")
+    STUB = File.expand_path("support/rails.rbs", __dir__)
+
+    def self.facts = @facts ||= Sigfactory::Facts.load(File.join(DIR, "facts.json"))
+
+    # What the shop's own signature files declare, over the core signatures
+    # and the stand-in for the Rails ones.
+    def self.declarations = @declarations ||= Sigfactory::Declarations.read(Shop::DIR, [library])
+
+    # The core signatures, the libraries the probes name, and the stand-in.
+    def self.library
+      loader = RBS::EnvironmentLoader.new
+      %w[date bigdecimal].each { loader.add(library: _1, version: nil) }
+      loader.add(path: Pathname(STUB))
+      loader
+    end
+
+    # Skips a test that type checks against the installed collection, or
+    # fails it when SIGFACTORY_COLLECTION=required says it must be there.
+    def self.require!(test)
+      Shop.require!(test)
+      return if File.directory?(INSTALLED)
+
+      reason = "the fixture's RBS collection is not installed (cd test/fixture/collection && BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen)"
+      test.flunk("SIGFACTORY_COLLECTION=required, but #{reason}") if ENV["SIGFACTORY_COLLECTION"] == "required"
+      test.skip(reason)
+    end
+
+    # Gives a copy of the shop the collection's two files, and the
+    # installed collection where there is one, linked rather than copied.
+    # The facts and signatures in the copy stay those of the shop with no
+    # collection, as in an app that has just added one.
+    def self.name_in(dir)
+      FILES.each { FileUtils.cp(File.join(DIR, _1), dir) }
+      File.symlink(INSTALLED, File.join(dir, ".gem_rbs_collection")) if File.directory?(INSTALLED)
+    end
+
+    # Turns a copy of the shop into the shop with the collection: its two
+    # files, the installed collection, and the facts and signatures
+    # sigfactory writes there.
+    def self.lay(dir)
+      name_in(dir)
+      FileUtils.cp(File.join(DIR, "facts.json"), File.join(dir, Sigfactory::Workspace::FACTS))
+      FileUtils.rm_r(File.join(dir, "sig/sigfactory"))
+      FileUtils.cp_r(signatures, File.join(dir, "sig/sigfactory")) unless @writing
+    end
+
+    # The signatures of the shop with the collection, written once a
+    # process from the kept facts. That takes no boot while the facts are
+    # the ones the shop gives; facts that an input has left behind would
+    # be read again from a copy with no database, so that is refused.
+    def self.signatures
+      @signatures ||= begin
+        dir = Dir.mktmpdir
+        at_exit { FileUtils.remove_entry(dir) }
+        @writing = true
+        Shop.copy(dir, collection: true)
+        @writing = false
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        raise "sigfactory rbs failed in #{dir}:\n#{out}#{err}" unless status.zero?
+        raise "test/fixture/collection/facts.json is not what the shop gives now; write it again as AGENTS.md says" if out.include?(Sigfactory::Workspace::FACTS)
+
+        File.join(dir, "sig/sigfactory")
+      end
+    end
   end
 
   # A database with the shop's schema and no rows, which every copy that
@@ -132,10 +209,17 @@ module Shop
   # its sig folder writes, read beside its RBS collection; empty when it
   # says nothing. The command itself validates the collection's every
   # declaration too, which took 18 s and says nothing of sigfactory.
+  # Where the app has no collection, the standard libraries the facts name
+  # stand beside the app's files, as sigfactory reads them.
   def self.validation(dir)
     require "rbs/cli"
     options = RBS::CLI::LibraryOptions.new
-    options.config_path = Pathname(dir) + "rbs_collection.yaml"
+    config = Pathname(dir) + "rbs_collection.yaml"
+    if config.file? then options.config_path = config
+    else
+      options.config_path = nil
+      options.libs.concat(Sigfactory::Workspace.new(dir).facts&.libraries&.loaded || [])
+    end
     options.dirs << File.join(dir, "sig")
     env = RBS::Environment.from_loader(options.loader).resolve_type_names
     sig = File.join(dir, "sig", "")
@@ -181,10 +265,19 @@ module Shop
 end
 
 # A scratch project that type checks Ruby against the signatures of the
-# shop's committed facts, the fixture's value classes, and the stand-in for
-# the Rails signatures, so it needs neither the app nor the network.
+# shop's committed facts and the fixture's value classes, so it needs
+# neither the app nor the network. With collection, the facts are those of
+# the shop with an RBS collection, and a stand-in for the Rails signatures
+# is where the collection would be.
 module Probe
   STEEPFILE = <<~RUBY
+    target :app do
+      signature "sig"
+      check "app"
+    end
+  RUBY
+
+  COLLECTION_STEEPFILE = <<~RUBY
     target :app do
       signature "sig"
       check "app"
@@ -197,8 +290,8 @@ module Probe
   # sigfactory leaves out what they declare, as it does in an app. With
   # outlined, the Ruby is read as code the autoloaders do not load, and the
   # checker reads it with the notes Implements adds.
-  def self.check(ruby, rbs: "", facts: Shop.facts, app: Shop.app_signatures, untyped: false, outlined: false)
-    project(ruby, rbs: rbs, facts: facts, app: app, outlined: outlined) do |project|
+  def self.check(ruby, rbs: "", collection: false, facts: shop(collection), app: Shop.app_signatures, untyped: false, outlined: false)
+    project(ruby, rbs: rbs, facts: facts, app: app, outlined: outlined, collection: collection) do |project|
       project.diagnostics(untyped: untyped).map do |diagnostic, call|
         (call ? Sigfactory::Diagnosis.rewrite(diagnostic, call, facts) : diagnostic)
       end
@@ -206,18 +299,21 @@ module Probe
   end
 
   # What sigfactory unchecked reports on the given Ruby.
-  def self.unchecked(ruby, rbs: "", facts: Shop.facts, app: Shop.app_signatures)
-    project(ruby, rbs: rbs, facts: facts, app: app) { Sigfactory::Unchecked.of(_1.queries, facts) }
+  def self.unchecked(ruby, rbs: "", collection: false, facts: shop(collection), app: Shop.app_signatures)
+    project(ruby, rbs: rbs, facts: facts, app: app, collection: collection) { Sigfactory::Unchecked.of(_1.queries, facts) }
   end
 
-  def self.project(ruby, rbs:, facts:, app:, outlined: false)
+  def self.shop(collection) = collection ? Shop::Collection.facts : Shop.facts
+
+  def self.project(ruby, rbs:, facts:, app:, outlined: false, collection: false)
     Dir.mktmpdir do |dir|
       app.each { write(dir, _1, _2) }
-      write(dir, "sig/rails.rbs", File.read(Shop::STUB))
+      write(dir, "sig/rails.rbs", File.read(Shop::Collection::STUB)) if collection
       write(dir, "sig/probe.rbs", rbs)
       write(dir, "app/probe.rb", ruby)
-      write(dir, "Steepfile", STEEPFILE)
+      write(dir, "Steepfile", collection ? COLLECTION_STEEPFILE : STEEPFILE)
       project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || []) unless collection
       declared = Sigfactory::Declarations.read(dir, project.libraries("sig/sigfactory/x.rbs"))
       outlines = outlined ? Sigfactory::Outline.of(ruby) : []
       Sigfactory::Signatures.of(facts, declared, outlines).each { write(dir, File.join("sig/sigfactory", _1), _2) }

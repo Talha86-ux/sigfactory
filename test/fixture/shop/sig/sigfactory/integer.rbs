@@ -2,4 +2,11 @@
 class ::Integer
   include ::Tracking::Weight
   include ::ActiveSupport::NumericWithFormat
+  def month: () ?{ (untyped) -> untyped } -> untyped
+  def months: () ?{ (untyped) -> untyped } -> untyped
+  def multiple_of?: (untyped number) ?{ (untyped) -> untyped } -> untyped
+  def ordinal: () ?{ (untyped) -> untyped } -> untyped
+  def ordinalize: () ?{ (untyped) -> untyped } -> untyped
+  def year: () ?{ (untyped) -> untyped } -> untyped
+  def years: () ?{ (untyped) -> untyped } -> untyped
 end

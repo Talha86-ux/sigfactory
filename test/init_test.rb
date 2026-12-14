@@ -4,10 +4,13 @@ require "test_helper"
 require "digest"
 
 # The files sigfactory init writes when an app has none of them, and what it
-# prints. The shop has an RBS collection of its own, which init leaves as
-# it is; one test takes it away, as an app that never had one. The runs on
-# a copy of the booted shop skip until the fixture's bundle and collection
-# are installed; SIGFACTORY_FIXTURE=required turns the skip into a failure.
+# prints. The shop has no RBS collection, and init gives it none; some
+# tests give the copy the collection first, as an app that keeps one of
+# its own, which init leaves as it is. The runs on a copy of the booted
+# shop skip until the fixture's bundle is installed, and the ones that
+# check against the collection until that is installed too;
+# SIGFACTORY_FIXTURE=required and SIGFACTORY_COLLECTION=required turn the
+# skips into failures.
 class InitTest < Minitest::Test
   # What sigfactory writes for itself or reads from the app, which a copy
   # that has not met sigfactory yet does not have.
@@ -62,11 +65,12 @@ class InitTest < Minitest::Test
 
   # The standard libraries the app leans on are known once the app is
   # read, so a Steepfile init wrote then reads them, and no class of one
-  # is left untyped.
+  # is left untyped. With a collection, the one to add is the one its lock
+  # does not name.
   def test_a_steepfile_init_writes_reads_the_standard_libraries_the_app_leans_on
-    Shop.require!(self)
+    Shop::Collection.require!(self)
     Dir.mktmpdir do |dir|
-      bare(dir)
+      bare(dir, collection: true)
       File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
       status, out, = Shop.sigfactory(dir, "init")
       assert_equal 0, status
@@ -79,10 +83,13 @@ class InitTest < Minitest::Test
     end
   end
 
-  def test_a_bare_app_gets_its_first_check_and_a_second_run_writes_nothing
-    Shop.require!(self)
+  # An app that keeps a collection gets its first check against it: the
+  # Rails signatures declare the gems' classes, so sigfactory writes far
+  # fewer files, and init leaves the collection's files as they are.
+  def test_an_app_with_a_collection_gets_its_first_check_and_a_second_run_writes_nothing
+    Shop::Collection.require!(self)
     Dir.mktmpdir do |dir|
-      bare(dir)
+      bare(dir, collection: true)
       status, out, err = Shop.sigfactory(dir, "init")
       assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (35 in the baseline)\n"], [status, out, err]
         wrote Steepfile
@@ -132,11 +139,13 @@ class InitTest < Minitest::Test
       steepfile = %(target :app do\n  signature "sig/app"\n  check "app"\nend\n)
       File.write(File.join(dir, "Steepfile"), steepfile)
       status, out, err = Shop.sigfactory(dir, "init")
+      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
       assert_equal [1, <<~TEXT + NEXT, ""], [status, out, err]
         Steepfile reads no signature in sig/sigfactory; add this line to a target: signature "sig/sigfactory"
         wrote config/sigfactory.rb
+        Steepfile does not name every standard library the app can call; sigfactory reads them all the same. For plain Steep, add this line to a target: library #{libraries.loaded.map(&:inspect).join(", ")}
         wrote .sigfactory/facts.json (8 models)
-        wrote 83 files in sig/sigfactory
+        wrote #{NO_COLLECTION_FILES} files in sig/sigfactory
         skipped .sigfactory/baseline.json: the Steepfile reads no signature in sig/sigfactory; once that is fixed, run sigfactory baseline
 
         Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -175,7 +184,6 @@ class InitTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       bare(dir)
-      COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       status, out, err = Shop.sigfactory(dir, "init")
       libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
       assert_includes libraries.loaded, "json"
@@ -216,7 +224,7 @@ class InitTest < Minitest::Test
   def test_a_collection_that_is_not_installed_is_left_to_the_app
     Shop.require!(self)
     Dir.mktmpdir do |dir|
-      bare(dir)
+      bare(dir, collection: true)
       FileUtils.rm_f(File.join(dir, "rbs_collection.lock.yaml"))
       FileUtils.rm_f(File.join(dir, ".gem_rbs_collection"))
       status, out, err = Shop.sigfactory(dir, "init")
@@ -246,11 +254,13 @@ class InitTest < Minitest::Test
 
   private
 
-  # A copy of the shop as it was before sigfactory: its bundle, database,
-  # and RBS collection, and none of what sigfactory writes.
-  def bare(dir)
+  # A copy of the shop as it was before sigfactory: its bundle and
+  # database, and none of what sigfactory writes. With collection, the app
+  # keeps an RBS collection of its own.
+  def bare(dir, collection: false)
     Shop.copy(dir, database: true)
     SET_UP.each { FileUtils.rm_rf(File.join(dir, _1)) }
+    Shop::Collection.name_in(dir) if collection
   end
 
   # Every file's text and modification time, so a rewrite of the same text

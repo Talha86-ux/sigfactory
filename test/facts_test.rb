@@ -58,15 +58,20 @@ class FactsTest < Minitest::Test
     assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
   end
 
-  # The shop reads its collection, whose lock names most of the standard
-  # libraries the shop can call, and names none that the bundle has no gem
-  # for and no gem's signatures lean on, such as zlib.
+  # With no collection, sigfactory reads every standard library the shop
+  # can call. A collection's lock names most of them, and names none that
+  # the bundle has no gem for and no gem's signatures lean on, such as
+  # zlib: the shop with a collection reads what the lock names.
   def test_the_shop_names_the_standard_libraries_it_can_call
     libraries = Shop.facts.libraries or flunk
+    some = %w[abbrev bigdecimal date json logger minitest pty tmpdir zlib]
     assert_equal Sigfactory::Signatures::STANDARD_LIBRARIES.sort, libraries.asked
-    assert_equal %w[bigdecimal date json logger minitest tmpdir zlib], libraries.loaded & %w[abbrev bigdecimal date json logger minitest pty tmpdir zlib]
-    assert_equal %w[bigdecimal date json logger minitest tmpdir], libraries.read & %w[abbrev bigdecimal date json logger minitest pty tmpdir zlib]
-    assert_empty libraries.read - libraries.loaded
+    assert_equal %w[bigdecimal date json logger minitest tmpdir zlib], libraries.loaded & some
+    assert_equal libraries.loaded, libraries.read
+    collected = Shop::Collection.facts.libraries or flunk
+    assert_equal libraries.loaded, collected.loaded
+    assert_equal %w[bigdecimal date json logger minitest tmpdir], collected.read & some
+    assert_empty collected.read - collected.loaded
     assert_equal "facts.libraries.loaded[0]: expected string, got 1", refusal { _1["libraries"]["loaded"] = [1] }
   end
 
@@ -94,7 +99,15 @@ class FactsTest < Minitest::Test
                     UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/blank_errors_override.rb", "app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
-    assert_equal({ "name" => "ActiveModel::Errors", "includes" => ["Enumerable", "ErrorSummary"], "extends" => ["BlankErrors"], "prepends" => ["DistinctMessages"], "defined_methods" => [Sigfactory::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])] }, Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s))
+    # A class of Rails that the shop's files change is a class outside
+    # the app where no signature declares it, and a patch where the
+    # collection's signatures do.
+    mixed = { "name" => "ActiveModel::Errors", "includes" => ["Enumerable", "ErrorSummary"], "extends" => ["BlankErrors"], "prepends" => ["DistinctMessages"] }
+    count_text = [Sigfactory::Facts::Method.new(name: "count_text", singleton: false, visibility: "public", parameters: [])]
+    errors = (Shop.facts.outside || []).find { _1.namespace.name == "ActiveModel::Errors" } or flunk
+    assert_equal ["activemodel", mixed, count_text], [errors.library, errors.namespace.to_h.slice(:name, :includes, :extends, :prepends).transform_keys(&:to_s), errors.app_methods]
+    assert_nil Shop.facts.patches.find { _1.name == "ActiveModel::Errors" }
+    assert_equal mixed.merge("defined_methods" => count_text), Shop::Collection.facts.patches.find { _1.name == "ActiveModel::Errors" }&.to_h&.slice(:name, :includes, :extends, :prepends, :defined_methods)&.transform_keys(&:to_s)
     helper = Shop.facts.namespace("ReceiptsHelper") or flunk
     assert_equal ["ActionView::Base", "paths"], [helper.self_type, helper.url_helpers]
     payments = Shop.facts.namespace("Payments") or flunk
@@ -110,10 +123,12 @@ class FactsTest < Minitest::Test
   end
 
   # A class outside the app's code names the methods that a file of the
-  # app defines on it, which the checker may read. No file of the shop
-  # defines one on a class that its collection does not declare.
+  # app defines on it, which the checker may read: the shop's file defines
+  # one on the errors of Active Model. No file of the shop defines one on
+  # a class that its collection does not declare.
   def test_a_class_outside_the_app_names_the_methods_the_apps_files_define_on_it
-    assert_empty (Shop.facts.outside || []).flat_map(&:app_methods)
+    assert_equal [["ActiveModel::Errors", %w[count_text]]], (Shop.facts.outside || []).reject { _1.app_methods.empty? }.map { [_1.namespace.name, _1.app_methods.map(&:name)] }
+    assert_empty (Shop::Collection.facts.outside || []).flat_map(&:app_methods)
     json = committed
     json["outside"][0]["app_methods"] = [{ "name" => "rows", "singleton" => false, "visibility" => "public", "parameters" => [] }]
     first = Sigfactory::Facts.parse(JSON.generate(json)).outside&.first or flunk
@@ -126,6 +141,7 @@ class FactsTest < Minitest::Test
   # nothing Ruby itself defines there.
   def test_a_class_of_rubys_is_reported_with_what_libraries_add_to_it
     patches = Shop.facts.patches.to_h { [_1.name, _1] }
+    collected = Shop::Collection.facts.patches.to_h { [_1.name, _1] }
     string = patches.fetch("String")
     assert_equal ["class", nil, true], [string.kind, string.library, string.ruby]
     assert_includes string.library_methods.map(&:name), "tracking_number?"
@@ -140,7 +156,9 @@ class FactsTest < Minitest::Test
     assert_equal ["module", true], [patches.fetch("Kernel").kind, patches.fetch("Kernel").ruby]
     assert_empty patches.fetch("Object").includes & %w[Kernel PP::ObjectMixin]
     refute patches.key?("KeyError")
-    assert_equal ["class", "activerecord", false], patches.fetch("ActiveRecord::Base").then { [_1.kind, _1.library, _1.ruby] }
+    # A class of a library is a patch only where a signature declares it.
+    refute patches.key?("ActiveRecord::Base")
+    assert_equal ["class", "activerecord", false], collected.fetch("ActiveRecord::Base").then { [_1.kind, _1.library, _1.ruby] }
     # The module the library mixed into Integer is asked about, as any
     # module a patch mixes in is.
     assert_includes (Shop.facts.outside || []).map { _1.namespace.name }, "Tracking::Weight"
@@ -201,14 +219,21 @@ class FactsTest < Minitest::Test
   # adds to every mailer through a module with no name, and answer its
   # helper_method, so each helper may call the others' methods.
   # ActionMailer::Base's own views, which the library's templates use, are
-  # not among them.
+  # not among them. The helper Action Mailer gives every mailer is, where
+  # no signature declares it.
   def test_the_mailers_views_name_its_helpers_and_its_helper_methods
     assert_equal 1, Shop.facts.views.size
     view = Shop.facts.views.find { _1.helpers.include?("ReceiptsHelper") } || flunk
-    assert_equal [%w[MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper], true],
+    assert_equal [%w[ActionMailer::MailHelper MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper], true],
                  [view.helpers, view.helper_methods.map(&:name).include?("store_name")]
+    assert_equal [%w[MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper]], Shop::Collection.facts.views.map(&:helpers)
     assert_includes File.read(File.join(Shop::DIR, "sig/sigfactory/receipts_helper.rbs")), <<~RBS
       interface ::ReceiptsHelper::_View
+        def attachments: () ?{ (?) -> untyped } -> untyped
+        def block_format: (untyped text) ?{ (?) -> untyped } -> untyped
+        def format_paragraph: (untyped text, ?untyped len, ?untyped indent) ?{ (?) -> untyped } -> untyped
+        def mailer: () ?{ (?) -> untyped } -> untyped
+        def message: () ?{ (?) -> untyped } -> untyped
         def amount: (untyped cents) ?{ (?) -> untyped } -> untyped
         def store_name: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
         def tracking_link: (untyped number) ?{ (?) -> untyped } -> untyped

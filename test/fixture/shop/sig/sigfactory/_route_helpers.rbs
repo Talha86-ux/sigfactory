@@ -29,8 +29,3 @@ end
 interface ::_RouteMountedHelpers
   def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)
 end
-
-module ::ActionDispatch::Routing::RouteSet::RouteSet_AnonymousModule
-  extend ::_RoutePathHelpers
-  extend ::_RouteUrlHelpers
-end

@@ -4,7 +4,10 @@ require "test_helper"
 
 # Plain Steep on a module the app mixes into a library class, as an
 # initializer does with `ActiveSupport.on_load(:active_record) { include M }`:
-# its methods run on that class, so a call in one is checked on it.
+# its methods run on that class, so a call in one is checked on it. The
+# facts are those of the shop with an RBS collection, where a signature
+# declares the library class and the facts hold what was mixed in as a
+# patch.
 class PatchedModuleTest < Minitest::Test
   PATCH = Sigfactory::Facts::Patch.new(name: "ActiveRecord::Base", kind: "class", library: "activerecord", includes: ["Archivable"], extends: ["Archivable::ClassMethods"], prepends: [], defined_methods: [],
                                      library_methods: [], ruby: false, ancestors: [], superclasses: [], extended: [])
@@ -19,7 +22,7 @@ class PatchedModuleTest < Minitest::Test
         Sigfactory::Facts::Method.new(name: "archived_by", singleton: false, visibility: "public", parameters: [Sigfactory::Facts::Parameter.new(kind: "req", name: "name")])
       ]
     )
-    facts = Shop.facts.with(patches: [*Shop.facts.patches, PATCH], namespaces: [*Shop.facts.namespaces, class_methods].sort_by(&:name))
+    facts = Shop::Collection.facts.with(patches: [*Shop::Collection.facts.patches, PATCH], namespaces: [*Shop::Collection.facts.namespaces, class_methods].sort_by(&:name))
     ruby = <<~RUBY
       module Archivable
         extend ActiveSupport::Concern
@@ -41,12 +44,12 @@ class PatchedModuleTest < Minitest::Test
       end
     RUBY
     assert_equal ["app/probe.rb:7:6: [error] Type `singleton(::ActiveRecord::Base)` does not have method `has_mny`"],
-                 Probe.check(ruby, facts: facts, outlined: true).map(&:to_s)
+                 Probe.check(ruby, facts: facts, outlined: true, collection: true).map(&:to_s)
   end
 
   # Its included block runs on that class too.
   def test_the_included_block_of_a_module_mixed_into_a_library_class_runs_on_it
-    facts = Shop.facts.with(patches: [*Shop.facts.patches, PATCH.with(extends: [])])
+    facts = Shop::Collection.facts.with(patches: [*Shop::Collection.facts.patches, PATCH.with(extends: [])])
     ruby = <<~RUBY
       module Archivable
         extend ActiveSupport::Concern
@@ -58,13 +61,15 @@ class PatchedModuleTest < Minitest::Test
       end
     RUBY
     assert_equal ["app/probe.rb:6:4: [error] Type `singleton(::ActiveRecord::Base)` does not have method `has_mny`"],
-                 Probe.check(ruby, facts: facts, outlined: true).map(&:to_s)
+                 Probe.check(ruby, facts: facts, outlined: true, collection: true).map(&:to_s)
   end
 end
 
 # Plain Steep on the class methods of a concern that several classes
 # include: they run on the class, which the concern's self type stands
 # for, and which each of those classes extends with the concern's module.
+# The first concern stands on a controller class that the Rails signatures
+# declare, so its facts are those of the shop with an RBS collection.
 class ConcernClassMethodsTest < Minitest::Test
   def namespace(name, **fields)
     Sigfactory::Facts::Namespace.new(
@@ -79,7 +84,7 @@ class ConcernClassMethodsTest < Minitest::Test
       namespace("Gate", extends: ["ActiveSupport::Concern"], self_type: "ActionController::Base"),
       namespace("Gate::ClassMethods", defined_methods: methods)
     ]
-    facts = Shop.facts.with(namespaces: [*Shop.facts.namespaces, *added].sort_by(&:name))
+    facts = Shop::Collection.facts.with(namespaces: [*Shop::Collection.facts.namespaces, *added].sort_by(&:name))
     ruby = <<~RUBY
       module Gate
         extend ActiveSupport::Concern
@@ -97,7 +102,7 @@ class ConcernClassMethodsTest < Minitest::Test
       end
     RUBY
     assert_equal ["app/probe.rb:8:6: [error] Type `(singleton(::ActionController::Base) & ::Gate::ClassMethods)` does not have method `clos_gate`"],
-                 Probe.check(ruby, facts: facts, outlined: true).map(&:to_s)
+                 Probe.check(ruby, facts: facts, outlined: true, collection: true).map(&:to_s)
   end
 end
 

@@ -11,6 +11,11 @@ module ::ReceiptsHelper : ::ActionView::Base, ::ReceiptsHelper::_View
 end
 
 interface ::ReceiptsHelper::_View
+  def attachments: () ?{ (?) -> untyped } -> untyped
+  def block_format: (untyped text) ?{ (?) -> untyped } -> untyped
+  def format_paragraph: (untyped text, ?untyped len, ?untyped indent) ?{ (?) -> untyped } -> untyped
+  def mailer: () ?{ (?) -> untyped } -> untyped
+  def message: () ?{ (?) -> untyped } -> untyped
   def amount: (untyped cents) ?{ (?) -> untyped } -> untyped
   def store_name: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
   def tracking_link: (untyped number) ?{ (?) -> untyped } -> untyped

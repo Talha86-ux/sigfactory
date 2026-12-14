@@ -2,10 +2,11 @@
 
 require "test_helper"
 
-# The booted shop through exe/sigfactory, type checked against the real Rails
-# signatures of its collection. These skip until the fixture's bundle and
-# collection are installed; SIGFACTORY_FIXTURE=required turns the skip into a
-# failure.
+# The booted shop through exe/sigfactory, type checked with no signature of
+# Rails but the ones sigfactory writes from the booted app. These skip until
+# the fixture's bundle is installed; SIGFACTORY_FIXTURE=required turns the
+# skip into a failure. CollectedShopTest, below, holds what an installed RBS
+# collection changes.
 class ShopTest < Minitest::Test
   PLANTED = <<~RUBY
     # frozen_string_literal: true
@@ -30,12 +31,10 @@ class ShopTest < Minitest::Test
 
   ORDER_COLUMNS = "(columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"
 
-  # What Steep cannot follow in the shop. In the concern: the lambda a
-  # scope runs on the including model's relation, a method defined in a
-  # block that Ruby runs in another module. In Order: a
-  # method defined in a scope's block, which Steep reads as the model's.
+  # What Steep cannot follow in the shop. In the concern: a method defined
+  # in a block that Ruby runs in another module. In Order: a method defined
+  # in a scope's block, which Steep reads as the model's.
   STEEP = <<~TEXT
-    app/models/concerns/labelled.rb:8:30: [error] Type `singleton(::ApplicationRecord)` does not have method `order`
     app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
     app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
     app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
@@ -54,24 +53,22 @@ class ShopTest < Minitest::Test
     end
   end
 
-  # A class of a standard library that RBS ships signatures for is the
-  # Steepfile's to name, so sigfactory writes no shape for it and says which
-  # library to add.
-  def test_a_class_of_a_standard_library_is_left_to_the_steepfile
+  # With no collection, sigfactory reads the signatures RBS ships for each
+  # standard library the booted app loaded, so a class of one needs no line
+  # in the Steepfile and nothing of it is left untyped.
+  def test_a_class_of_a_standard_library_the_app_loads_needs_no_line_in_the_steepfile
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
       assert_equal [0, "wrote sig/sigfactory/carrier_link.rbs\n", ""], Shop.sigfactory(dir, "rbs")
+      assert_includes File.read(File.join(dir, "sig/sigfactory/carrier_link.rbs")), "class ::CarrierLink < ::Net::HTTP\n"
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_includes out, <<~TEXT
-        CarrierLink superclass Net::HTTP: the signatures the app reads do not declare Net::HTTP, so sigfactory leaves it out
-          fix: add library "net-http" to the Steepfile's target; RBS ships its signatures
-      TEXT
+      refute_includes out, "CarrierLink"
     end
   end
 
-  def test_the_signatures_validate_against_the_collection
+  def test_the_signatures_validate_with_the_libraries_the_app_loaded
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
       assert_equal "", Shop.validation(dir)
@@ -83,11 +80,11 @@ class ShopTest < Minitest::Test
   def test_check_reports_what_steep_cannot_follow_and_names_each_planted_mistake
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "9 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "8 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -123,16 +120,17 @@ class ShopTest < Minitest::Test
     end
   end
 
-  # What the shelf holds for the shop: the five diagnostics Steep cannot
-  # follow, and the 28 calls it cannot check because their receivers are
-  # untyped.
+  # What the shelf holds for the shop: the diagnostics Steep cannot
+  # follow, and the calls it cannot check because their receivers are
+  # untyped. With no signature of Rails, those are also the calls on what
+  # Rails hands back untyped, such as `Rails.application` in ReceiptLink.
   SHELF = <<~JSON
     {
       "sigfactory": 2,
       "diagnostics": [
         {"path":"app/mailers/receipt_mailer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `id`: its receiver is untyped","count":1},
-        {"path":"app/models/concerns/labelled.rb","id":"Ruby::NoMethod","message":"Type `singleton(::ApplicationRecord)` does not have method `order`","count":1},
         {"path":"app/models/concerns/labelled.rb","id":"Ruby::UndeclaredMethodDefinition","message":"Method `::Labelled#label_prefix` is not declared in RBS","count":1},
+        {"path":"app/models/concerns/labelled.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `human`: its receiver is untyped","count":1},
         {"path":"app/models/current.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `name`: its receiver is untyped","count":1},
         {"path":"app/models/customer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `downcase`: its receiver is untyped","count":1},
         {"path":"app/models/customer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `strip`: its receiver is untyped","count":1},
@@ -145,9 +143,15 @@ class ShopTest < Minitest::Test
         {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `instance_of?`: its receiver is untyped","count":1},
         {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
         {"path":"app/models/upcase_string.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `upcase`: its receiver is untyped","count":1},
+        {"path":"app/services/delivery_status.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `scanned_at`: its receiver is untyped","count":1},
         {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `join`: its receiver is untyped","count":1},
         {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `uniq`: its receiver is untyped","count":1},
         {"path":"app/services/payments/card_charge.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
+        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `config`: its receiver is untyped","count":1},
+        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `order_path`: its receiver is untyped","count":1},
+        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `receipt_host`: its receiver is untyped","count":1},
+        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `routes`: its receiver is untyped","count":2},
+        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `url_helpers`: its receiver is untyped","count":2},
         {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":1},
         {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `orders`: its receiver is untyped","count":1},
         {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":1},
@@ -161,6 +165,8 @@ class ShopTest < Minitest::Test
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `min_by`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `price`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `zone`: its receiver is untyped","count":1},
+        {"path":"test/models/order_test.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":1},
+        {"path":"test/models/order_test.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `cents`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `count`: its receiver is untyped","count":1},
@@ -182,15 +188,15 @@ class ShopTest < Minitest::Test
   def test_the_baseline_hides_what_was_there_and_check_prints_what_is_new
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (59 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       assert_equal SHELF, File.read(File.join(dir, ".sigfactory/baseline.json"))
-      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (59 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       labelled = File.join(dir, "app/models/concerns/labelled.rb")
       File.write(labelled, "\n#{File.read(labelled)}")
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED.sub("  end\nend\n", "    1 + \"a\"\n  end\nend\n"))
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "6 diagnostics (59 in the baseline)\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
         app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
@@ -219,10 +225,10 @@ class ShopTest < Minitest::Test
       gone = %(    {"path":"app/models/order.rb","id":"Ruby::NoMethod","message":"Type `::Order` does not have method `staus`","count":2},\n)
       File.write(File.join(dir, ".sigfactory/baseline.json"), SHELF.sub(%(  "diagnostics": [\n), %(  "diagnostics": [\n#{gone})))
       stale = "sigfactory: .sigfactory/baseline.json holds 2 diagnostics that no longer occur; run sigfactory baseline\n"
-      assert_equal [0, "", "#{stale}0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "check")
-      assert_equal [2, "", "#{stale}0 diagnostics (49 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, "", "#{stale}0 diagnostics (59 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [2, "", "#{stale}0 diagnostics (59 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
       assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/models/order.rb")
-      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
       File.write(File.join(dir, ".sigfactory/baseline.json"), "{")
       status, out, err = Shop.sigfactory(dir, "check")
@@ -321,7 +327,7 @@ class ShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       LIES.each { |path, text| File.write(File.join(dir, path), text) }
-      assert_equal [1, <<~TEXT, "17 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "16 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/inventory.rb:3:7: [error] ::Inventory is declared as a class in RBS
         app/services/stockroom.rb:11:11: [error] Method parameters are incompatible with declaration `(::String, ?::Integer) -> ::Integer`
@@ -335,10 +341,10 @@ class ShopTest < Minitest::Test
                      "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments" },
                    JSON.parse(out.lines.fetch(4)))
 
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (62 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (72 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       signature = File.join(dir, "sig/stockroom.rbs")
       File.write(signature, File.read(signature).sub("  AISLES: Integer\n", ""))
-      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (61 in the baseline)\n"],
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (71 in the baseline)\n"],
                    Shop.sigfactory(dir, "check")
     end
   end
@@ -348,13 +354,15 @@ class ShopTest < Minitest::Test
   # and no signature of the shop types any of them. What the code calls on
   # each narrows down which models it can be: ReceiptPrinter#heading's
   # customer to one, #lines's order to two, and #latest reassigns its
-  # order, so nothing is said of it.
+  # order, so nothing is said of it. The shop's own test reads a record
+  # with `first!`, which no signature of Rails types here.
   def test_unchecked_names_each_query_sigfactory_could_not_check_and_why
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
-      assert_equal [0, <<~TEXT, "checked 22 of 28 query calls\n"], Shop.sigfactory(dir, "unchecked")
+      assert_equal [0, <<~TEXT, "checked 21 of 28 query calls\n"], Shop.sigfactory(dir, "unchecked")
         app/services/restock.rb:10:33: where is not checked: @customer.orders is untyped; Restock declares no type for @customer; Coupon, Customer, and GiftCoupon answer orders
         app/services/restock.rb:12:37: pluck is not checked: order.line_items is untyped; order is a parameter of Restock#skus, and sigfactory's skeleton leaves it untyped; Customer, LineItem, and Order answer line_items
+        test/models/order_test.rb:16:66: pluck is not checked: Order.where(status: "pending").first!.line_items is untyped; ActiveRecord::FinderMethods#first! returns untyped
         test/support/receipt_printer.rb:6:64: where is not checked: customer.orders is untyped; customer is a parameter of ReceiptPrinter#heading, and sigfactory's skeleton leaves it untyped; Customer is the only model that answers email and orders
         test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is untyped; order is a parameter of ReceiptPrinter#lines, and sigfactory's skeleton leaves it untyped; LineItem and Order answer line_items and total
         test/support/receipt_printer.rb:8:57: pluck is not checked: order.line_items.where(quantity: 1) is untyped; order is a parameter of ReceiptPrinter#lines, and sigfactory's skeleton leaves it untyped; LineItem and Order answer line_items and total
@@ -380,39 +388,6 @@ class ShopTest < Minitest::Test
     end
   end
 
-  def test_check_without_the_collection_says_so_and_checks_nothing
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      File.delete(File.join(dir, ".gem_rbs_collection"))
-      assert_equal [2, "", "sigfactory: the RBS collection is not installed; run bundle exec rbs collection install\n"], Shop.sigfactory(dir, "check")
-    end
-  end
-
-  # A gem whose own signatures declare Ractor a module, as an unfinished
-  # `bundle gem` template does, keeps every signature from loading.
-  def test_a_gem_that_declares_a_core_name_again_is_named_with_the_way_out
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      collection = File.join(dir, ".gem_rbs_collection")
-      File.delete(collection)
-      FileUtils.mkdir_p(File.join(collection, "stray/1.0"))
-      Dir.children(File.join(Shop::DIR, ".gem_rbs_collection")).each { File.symlink(File.join(Shop::DIR, ".gem_rbs_collection", _1), File.join(collection, _1)) }
-      File.write(File.join(collection, "stray/1.0/stray.rbs"), "module Ractor\nend\n")
-      lock = File.join(dir, "rbs_collection.lock.yaml")
-      locked = YAML.load_file(lock)
-      source = locked.fetch("gems").find { _1["name"] == "activesupport" }.fetch("source")
-      stray = { "name" => "stray", "version" => "1.0", "source" => source.dup }
-      locked["gems"] << stray
-      File.write(File.join(collection, "stray/1.0/.rbs_meta.yaml"), YAML.dump(stray))
-      File.write(lock, YAML.dump(locked))
-
-      core = File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "core/ractor.rbs")
-      assert_equal [2, "", "sigfactory: the gem stray and Ruby's own signatures both declare ::Ractor (#{collection}/stray/1.0/stray.rbs:1, #{core}:207), " \
-                           "so the signatures cannot load; to leave stray's out, list it under gems: in rbs_collection.yaml with ignore: true and run rbs collection install\n"],
-                   Shop.sigfactory(dir, "check")
-    end
-  end
-
   def test_a_removed_model_takes_its_facts_and_its_signature
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -431,6 +406,123 @@ class ShopTest < Minitest::Test
       assert_equal [1, ""], [status, out]
       assert_includes err, "the shop is closed (RuntimeError)"
       assert err.end_with?("sigfactory: bin/rails runner failed while sigfactory read the app's models (exit 1)\n"), err
+    end
+  end
+end
+
+# The shop with an RBS collection installed: the same commands, type checked
+# against the collection's signatures of Rails. These skip until the
+# collection is installed under test/fixture/collection;
+# SIGFACTORY_COLLECTION=required turns the skip into a failure.
+class CollectedShopTest < Minitest::Test
+  # With the collection's signatures, Steep also refuses the lambda a
+  # scope of the concern runs on the including model's relation.
+  STEEP = <<~TEXT
+    app/models/concerns/labelled.rb:8:30: [error] Type `singleton(::ApplicationRecord)` does not have method `order`
+    #{ShopTest::STEEP.chomp}
+  TEXT
+
+  def setup = Shop::Collection.require!(self)
+
+  # The kept facts are the ones the booted shop gives once it has the
+  # collection's two files and the collection installed.
+  def test_the_booted_shop_with_the_collection_gives_the_kept_facts
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Shop::Collection.name_in(dir)
+      status, out, err = Shop.sigfactory(dir, "facts", "--json")
+      assert_equal [0, ""], [status, err]
+      assert_equal File.read(File.join(Shop::Collection::DIR, "facts.json")), out
+    end
+  end
+
+  def test_the_signatures_validate_against_the_collection
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, collection: true)
+      assert_equal "", Shop.validation(dir)
+    end
+  end
+
+  # An app that keeps its collection gets the same words for each planted
+  # mistake, and one more diagnostic from the signatures of Rails.
+  def test_check_names_each_planted_mistake_as_it_does_with_no_collection
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true, collection: true)
+      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
+
+      File.write(File.join(dir, "app/services/planted.rb"), ShopTest::PLANTED)
+      File.write(File.join(dir, "sig/planted.rbs"), ShopTest::PLANTED_RBS)
+      assert_equal [1, <<~TEXT, "9 diagnostics\n"], Shop.sigfactory(dir, "check")
+        #{STEEP.chomp}
+        app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ShopTest::ORDER_COLUMNS}
+        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
+        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
+        app/services/planted.rb:8:19: [error] Customer has no column nmae. Did you mean name? (columns: id, name, email, preferences, settings, invite_token, created_at, updated_at)
+        app/services/planted.rb:9:28: [error] Order has no column totl. Did you mean total? #{ShopTest::ORDER_COLUMNS}
+      TEXT
+    end
+  end
+
+  # With a collection, a class of a standard library that RBS ships
+  # signatures for is the Steepfile's to name, so sigfactory writes no shape
+  # for it and says which library to add.
+  def test_a_class_of_a_standard_library_is_left_to_the_steepfile
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true, collection: true)
+      File.write(File.join(dir, "app/services/carrier_link.rb"), "require \"net/http\"\n\nclass CarrierLink < Net::HTTP\nend\n")
+      assert_equal [0, "wrote sig/sigfactory/carrier_link.rbs\n", ""], Shop.sigfactory(dir, "rbs")
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal [0, ""], [status, err]
+      assert_includes out, <<~TEXT
+        CarrierLink superclass Net::HTTP: the signatures the app reads do not declare Net::HTTP, so sigfactory leaves it out
+          fix: add library "net-http" to the Steepfile's target; RBS ships its signatures
+      TEXT
+    end
+  end
+
+  # Dropping the collection changes what the facts were read with, so the
+  # next check boots the app again and writes the signatures the shop with
+  # no collection has.
+  def test_an_app_that_drops_its_collection_is_read_again
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true, collection: true)
+      [*Shop::Collection::FILES, ".gem_rbs_collection"].each { FileUtils.rm_f(File.join(dir, _1)) }
+      assert_equal [1, ShopTest::STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check")
+      signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
+      assert_equal signatures.call(Shop::DIR), signatures.call(dir)
+    end
+  end
+
+  def test_check_without_the_collection_says_so_and_checks_nothing
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true, collection: true)
+      File.delete(File.join(dir, ".gem_rbs_collection"))
+      assert_equal [2, "", "sigfactory: the RBS collection is not installed; run bundle exec rbs collection install\n"], Shop.sigfactory(dir, "check")
+    end
+  end
+
+  # A gem whose own signatures declare Ractor a module, as an unfinished
+  # `bundle gem` template does, keeps every signature from loading.
+  def test_a_gem_that_declares_a_core_name_again_is_named_with_the_way_out
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true, collection: true)
+      collection = File.join(dir, ".gem_rbs_collection")
+      File.delete(collection)
+      FileUtils.mkdir_p(File.join(collection, "stray/1.0"))
+      Dir.children(Shop::Collection::INSTALLED).each { File.symlink(File.join(Shop::Collection::INSTALLED, _1), File.join(collection, _1)) }
+      File.write(File.join(collection, "stray/1.0/stray.rbs"), "module Ractor\nend\n")
+      lock = File.join(dir, "rbs_collection.lock.yaml")
+      locked = YAML.load_file(lock)
+      source = locked.fetch("gems").find { _1["name"] == "activesupport" }.fetch("source")
+      stray = { "name" => "stray", "version" => "1.0", "source" => source.dup }
+      locked["gems"] << stray
+      File.write(File.join(collection, "stray/1.0/.rbs_meta.yaml"), YAML.dump(stray))
+      File.write(lock, YAML.dump(locked))
+
+      core = File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "core/ractor.rbs")
+      assert_equal [2, "", "sigfactory: the gem stray and Ruby's own signatures both declare ::Ractor (#{collection}/stray/1.0/stray.rbs:1, #{core}:207), " \
+                           "so the signatures cannot load; to leave stray's out, list it under gems: in rbs_collection.yaml with ignore: true and run rbs collection install\n"],
+                   Shop.sigfactory(dir, "check")
     end
   end
 end

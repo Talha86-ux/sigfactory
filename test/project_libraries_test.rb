@@ -65,14 +65,27 @@ class ProjectLibrariesTest < Minitest::Test
   # by signatures of its own, as it does logger: the same library from the
   # lock and from RBS is declared twice, and nothing loads.
   def test_a_target_that_uses_a_collection_gets_none
+    Dir.mktmpdir do |dir|
+      Shop::Collection.name_in(Shop.copy(dir))
+      project = Sigfactory::Project.open(dir)
+      project.reading(%w[json logger tmpdir])
+      assert_equal [], project.added_libraries
+    end
+  end
+
+  # The shop itself has no collection, so its one target gets each.
+  def test_a_target_that_uses_no_collection_gets_each
     project = Sigfactory::Project.open(Shop::DIR)
     project.reading(%w[json logger tmpdir])
-    assert_equal [], project.added_libraries
+    assert_equal %w[json logger tmpdir], project.added_libraries
   end
 
   # What the lock names is read, whoever wrote the signatures.
   def test_a_library_a_collection_locks_is_read
-    Shop.require!(self)
-    assert_equal %w[json logger], Sigfactory::Project.open(Shop::DIR).read_libraries(%w[json logger zlib])
+    Shop::Collection.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop::Collection.name_in(Shop.copy(dir))
+      assert_equal %w[json logger], Sigfactory::Project.open(dir).read_libraries(%w[json logger zlib])
+    end
   end
 end

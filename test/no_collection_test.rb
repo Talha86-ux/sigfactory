@@ -2,17 +2,16 @@
 
 require "test_helper"
 
-# The shop once it drops its RBS collection: sigfactory reads the core
+# The shop, which has no RBS collection: sigfactory reads the core
 # signatures, the standard libraries the booted app says it can call, and
 # the app's own files, and asks the booted app for every class of Rails its
 # signatures name. The run boots a copy of the shop, so it skips until the fixture's
 # bundle is installed; SIGFACTORY_FIXTURE=required turns the skip into a
 # failure.
 class NoCollectionTest < Minitest::Test
-  COLLECTION = ["rbs_collection.yaml", "rbs_collection.lock.yaml", ".gem_rbs_collection"].freeze
-
-  # The shop's own Steepfile. It names no library: the collection named
-  # the standard ones, such as Minitest, which the tests stand on.
+  # The shop's own Steepfile. It names no library: sigfactory reads the
+  # standard ones the booted app loaded, such as Minitest, which the tests
+  # stand on.
   STEEPFILE = <<~RUBY
     target :app do
       signature "sig"
@@ -140,15 +139,12 @@ class NoCollectionTest < Minitest::Test
     test/models/probe_test.rb:11:4: [error] Type `::ProbeTest` does not have method `travel_too`
   TEXT
 
-  # The copy starts with the facts and signatures the shop committed with
-  # its collection, so the check also has to see that they no longer fit.
   # No diagnostic sits in a signature file: every name the signatures use
   # is declared by something the checker reads.
   def test_the_shop_without_its_collection_is_held_to_its_columns_and_associations
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
       Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\n  def library: (String number) -> untyped\n  def blocks: () -> untyped\n  def relations: (Customer customer) -> untyped\nend\n")
       Probe.write(dir, "app/probe.rb", PROBE)
@@ -286,7 +282,6 @@ class NoCollectionTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
       application = File.read(File.join(dir, "config/application.rb"))
       application = application.sub(%(require "action_cable/engine"\n)) { "#{_1}require \"action_controller/railtie\"\n" }
@@ -334,7 +329,6 @@ class NoCollectionTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")

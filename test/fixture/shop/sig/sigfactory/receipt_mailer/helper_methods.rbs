@@ -12,6 +12,11 @@ module ::ReceiptMailer::HelperMethods : ::ActionView::Base, ::ReceiptMailer::Hel
 end
 
 interface ::ReceiptMailer::HelperMethods::_View
+  def attachments: () ?{ (?) -> untyped } -> untyped
+  def block_format: (untyped text) ?{ (?) -> untyped } -> untyped
+  def format_paragraph: (untyped text, ?untyped len, ?untyped indent) ?{ (?) -> untyped } -> untyped
+  def mailer: () ?{ (?) -> untyped } -> untyped
+  def message: () ?{ (?) -> untyped } -> untyped
   def amount: (untyped cents) ?{ (?) -> untyped } -> untyped
   def order_link: (untyped order) ?{ (?) -> untyped } -> untyped
   def total_line: (untyped cents) ?{ (?) -> untyped } -> untyped

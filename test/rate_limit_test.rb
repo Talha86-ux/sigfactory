@@ -4,7 +4,9 @@ require "test_helper"
 
 # Plain Steep on the lambdas of rate_limit, protect_from_forgery, and
 # content_security_policy: Rails runs them on the controller that takes the
-# request, so a call in one is checked on it.
+# request, so a call in one is checked on it. The shop has no controller,
+# so the facts are those of the shop with an RBS collection and two
+# controllers added, on the controller class the Rails signatures declare.
 class RateLimitTest < Minitest::Test
   CONTROLLERS = [
     Sigfactory::Facts::Namespace.new(
@@ -19,7 +21,7 @@ class RateLimitTest < Minitest::Test
   ].freeze
 
   def test_a_lambda_of_rate_limit_runs_on_the_controller
-    facts = Shop.facts.with(namespaces: (Shop.facts.namespaces + CONTROLLERS).sort_by(&:name))
+    facts = Shop::Collection.facts.with(namespaces: (Shop::Collection.facts.namespaces + CONTROLLERS).sort_by(&:name))
     ruby = <<~RUBY
       class ApplicationController < ActionController::Base
       end
@@ -35,13 +37,13 @@ class RateLimitTest < Minitest::Test
       end
     RUBY
     assert_equal ["app/probe.rb:6:43: [error] Type `::OrdersController` does not have method `too_mny`"],
-                 Probe.check(ruby, facts: facts).map(&:to_s)
+                 Probe.check(ruby, facts: facts, collection: true).map(&:to_s)
   end
 
   # Rails runs allow_browser's if: and unless: as a before_action's, and
   # each etag block with instance_exec, on the controller.
   def test_allow_browser_and_etag_run_on_the_controller
-    facts = Shop.facts.with(namespaces: (Shop.facts.namespaces + CONTROLLERS).sort_by(&:name))
+    facts = Shop::Collection.facts.with(namespaces: (Shop::Collection.facts.namespaces + CONTROLLERS).sort_by(&:name))
     ruby = <<~RUBY
       class ApplicationController < ActionController::Base
       end
@@ -60,7 +62,7 @@ class RateLimitTest < Minitest::Test
     RUBY
     assert_equal ["app/probe.rb:6:48: [error] Type `::OrdersController` does not have method `too_mny`",
                   "app/probe.rb:9:19: [error] Type `::OrdersController` does not have method `too_mny`"],
-                 Probe.check(ruby, facts: facts).map(&:to_s)
+                 Probe.check(ruby, facts: facts, collection: true).map(&:to_s)
   end
 
   # A concern of one controller runs its included block on it, so the
@@ -72,7 +74,7 @@ class RateLimitTest < Minitest::Test
       record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
     )
     controllers = CONTROLLERS.map { _1.name == "OrdersController" ? _1.with(includes: ["Guarded"]) : _1 }
-    facts = Shop.facts.with(namespaces: (Shop.facts.namespaces + controllers + [concern]).sort_by(&:name))
+    facts = Shop::Collection.facts.with(namespaces: (Shop::Collection.facts.namespaces + controllers + [concern]).sort_by(&:name))
     ruby = <<~RUBY
       module Guarded
         extend ActiveSupport::Concern
@@ -91,6 +93,6 @@ class RateLimitTest < Minitest::Test
       end
     RUBY
     assert_equal ["app/probe.rb:6:52: [error] Type `::OrdersController` does not have method `ap?`"],
-                 Probe.check(ruby, facts: facts, outlined: true).map(&:to_s)
+                 Probe.check(ruby, facts: facts, outlined: true, collection: true).map(&:to_s)
   end
 end

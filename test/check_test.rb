@@ -101,21 +101,36 @@ class CheckTest < Minitest::Test
 
   # delegate_missing_to hands a record every method its target answers
   # and the record does not. An association to one class names the target
-  # class, so the record answers exactly that class's methods.
+  # class, so the record answers exactly that class's methods. The record
+  # here comes from a parameter: with no collection, `first` on an
+  # association is Active Record's own method and returns untyped, so a
+  # record read that way is checked only in the shop with a collection.
   def test_a_record_answers_what_it_delegates_missing_methods_to
-    found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)
-      class Probe
-        def run(customer, order)
-          item = order.line_items.first or return
-          item.summary
+    calls = <<~RUBY
+      item.summary
           item.paid?
           item.annotate("wrapped", pinned: true)
           item.sku.upcase
           item.sumary
+    RUBY
+    found = Probe.check(<<~RUBY, rbs: "class Probe\n  def run: (::LineItem item) -> untyped\nend\n").map(&:to_s)
+      class Probe
+        def run(item)
+          #{calls.chomp}
         end
       end
     RUBY
-    assert_equal ["app/probe.rb:8:9: [error] Type `::LineItem` does not have method `sumary`"], found
+    assert_equal ["app/probe.rb:7:9: [error] Type `::LineItem` does not have method `sumary`"], found
+    read = <<~RUBY
+      class Probe
+        def run(customer, order)
+          item = order.line_items.first or return
+          #{calls.chomp}
+        end
+      end
+    RUBY
+    assert_equal ["app/probe.rb:8:9: [error] Type `::LineItem` does not have method `sumary`"], Probe.check(read, rbs: PROBE_RBS, collection: true).map(&:to_s)
+    assert_empty Probe.check(read, rbs: PROBE_RBS)
   end
 
   # A method the app defines on a library class, in a file no checked
@@ -216,9 +231,12 @@ class CheckTest < Minitest::Test
   end
 
   # in_batches without a block returns the batches, which take delete_all
-  # and the rest, and with a block yields a relation of the model.
+  # and the rest, and with a block yields a relation of the model. The
+  # Rails signatures say what the block gets; with no collection the
+  # method is Active Record's own and its block takes untyped, so the
+  # mistake in the block is not seen.
   def test_in_batches_without_a_block_returns_the_batches
-    found = Probe.check(<<~PROBE, rbs: PROBE_RBS).map(&:to_s)
+    code = <<~PROBE
       class Probe
         def run(customer, order)
           Order.paid.in_batches(of: 10).delete_all
@@ -227,7 +245,9 @@ class CheckTest < Minitest::Test
         end
       end
     PROBE
-    assert_equal ["app/probe.rb:5:43: [error] Order has no column nte. Did you mean note? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"], found
+    assert_equal ["app/probe.rb:5:43: [error] Order has no column nte. Did you mean note? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"],
+                 Probe.check(code, rbs: PROBE_RBS, collection: true).map(&:to_s)
+    assert_empty Probe.check(code, rbs: PROBE_RBS)
   end
 
   # The module of the named routes includes Rails' polymorphic routes.
@@ -304,9 +324,12 @@ class CheckTest < Minitest::Test
 
   # A method that writes a record's columns past its writers names each
   # column as a literal or a keyword, and an attribute with no column is
-  # not one. A change in memory, such as toggle, takes any attribute.
+  # not one. A change in memory, such as toggle, takes any attribute. The
+  # last line reads its records in the block of `each`, which says what
+  # it yields only in the Rails signatures: with no collection that one
+  # mistake is not seen.
   def test_a_record_write_that_skips_the_writers_names_columns
-    found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)
+    code = <<~RUBY
       class Probe
         def run(customer, order)
           order.update_columns(note: "x", remark: nil)
@@ -325,15 +348,17 @@ class CheckTest < Minitest::Test
         end
       end
     RUBY
-    assert_equal [
+    seen = [
       "app/probe.rb:9:25: [error] Order has no column nte. Did you mean note? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)",
       "app/probe.rb:10:31: [error] Order.note takes String, not Integer.",
       "app/probe.rb:11:24: [error] Order has no column placd_at. Did you mean placed_at? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)",
       "app/probe.rb:12:24: [error] Order has no column gift_wrap. (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)",
       "app/probe.rb:13:17: [error] Order has no column gift_wrp. Did you mean gift_wrap? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)",
-      "app/probe.rb:14:21: [error] Order has no column stauts. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)",
-      "app/probe.rb:15:42: [error] LineItem has no column quantty. Did you mean quantity? (columns: id, order_id, sku, quantity, unit_price, created_at, updated_at)"
-    ], found
+      "app/probe.rb:14:21: [error] Order has no column stauts. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"
+    ]
+    in_each = "app/probe.rb:15:42: [error] LineItem has no column quantty. Did you mean quantity? (columns: id, order_id, sku, quantity, unit_price, created_at, updated_at)"
+    assert_equal seen, Probe.check(code, rbs: PROBE_RBS).map(&:to_s)
+    assert_equal seen + [in_each], Probe.check(code, rbs: PROBE_RBS, collection: true).map(&:to_s)
   end
 
   # where with no argument starts a chain: its not takes what where takes,

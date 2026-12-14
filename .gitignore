@@ -2,5 +2,5 @@
 /test/fixture/shop/db/*.sqlite3*
 /test/fixture/shop/log/
 /test/fixture/shop/tmp/
-/test/fixture/shop/.gem_rbs_collection/
+/test/fixture/collection/.gem_rbs_collection/
 /tmp/

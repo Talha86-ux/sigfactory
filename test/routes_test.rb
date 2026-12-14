@@ -12,9 +12,9 @@ class RoutesTest < Minitest::Test
     end
   RBS
 
-  def check(body, facts: Shop.facts, app: Shop.app_signatures)
+  def check(body, collection: false, facts: Probe.shop(collection), app: Shop.app_signatures)
     ruby = "class Probe\n  def run(order, link)\n#{body}  end\nend\n"
-    Probe.check(ruby, rbs: PROBE_RBS, facts: facts, app: app).map(&:to_s)
+    Probe.check(ruby, rbs: PROBE_RBS, facts: facts, app: app, collection: collection).map(&:to_s)
   end
 
   def test_a_class_with_the_url_helpers_answers_each_helper_with_a_string
@@ -30,13 +30,18 @@ class RoutesTest < Minitest::Test
     RUBY
   end
 
+  # The module is what `url_helpers` returns in the Rails signatures.
+  # With no collection that call returns untyped, so nothing is known of
+  # the module and a misspelled helper on it is not seen.
   def test_the_module_of_url_helpers_answers_each_helper_itself
+    body = <<~RUBY
+      helpers = Rails.application.routes.url_helpers
+      helpers.order_path(order).upcase + helpers.order_url(order)
+      helpers.ordr_path(order)
+    RUBY
     assert_equal ["app/probe.rb:5:8: [error] Type `singleton(::ActionDispatch::Routing::RouteSet::RouteSet_AnonymousModule)` does not have method `ordr_path`"],
-      check(<<~RUBY)
-        helpers = Rails.application.routes.url_helpers
-        helpers.order_path(order).upcase + helpers.order_url(order)
-        helpers.ordr_path(order)
-      RUBY
+                 check(body, collection: true)
+    assert_empty check(body)
   end
 
   def test_a_mailer_has_only_the_url_helpers

@@ -38,6 +38,12 @@ replay_bundle() {
 }
 cd "$(dirname "$0")/../.."
 root=$(pwd)
+# Each replay loads the app's gems, so each leaves what it stood on in
+# $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
+# script: the generators load none of the app's gems and need no evidence.
+replay() {
+  SIGFACTORY_RUN_EVIDENCE="$output/evidence" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
+}
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
 bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$output/route_plan.json"
 (
@@ -50,27 +56,27 @@ bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$out
   else
     replay_bundle
   fi
-  bundle exec ruby "$root"/verification/web/route_plan_replay.rb "$output/route_plan.json"
+  replay "$root"/verification/web/route_plan_replay.rb "$output/route_plan.json"
 ) > "$output/route_observations.json"
 bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/web/cookie_replay.rb "$output/cookie_plan.json"
+  replay "$root"/verification/web/cookie_replay.rb "$output/cookie_plan.json"
 ) > "$output/cookie_observations.json"
 bundle exec ruby verification/web/portable_redirects.rb "$app/Gemfile.lock" "$cache" > "$output/redirect_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/web/redirect_replay.rb "$output/redirect_plan.json"
+  replay "$root"/verification/web/redirect_replay.rb "$output/redirect_plan.json"
 ) > "$output/redirect_observations.json"
 bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile.lock" "$cache" > "$output/controller_response_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/web/controller_response_replay.rb "$output/controller_response_plan.json"
+  replay "$root"/verification/web/controller_response_replay.rb "$output/controller_response_plan.json"
 ) > "$output/controller_response_observations.json"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/queries/model_query_replay.rb "$output/model_query_plan.json"
+  replay "$root"/verification/queries/model_query_replay.rb "$output/model_query_plan.json"
 ) > "$output/model_query_observations.json"
 # The writers a model's own class and mixins define above Active Record, read
 # from a booted copy of the target; without one, no column writer is typed
@@ -78,7 +84,7 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
 (
   if [[ -n $target_gemfile ]]; then
     target_bundle
-    bundle exec ruby "$root"/verification/models/writer_replay.rb "${target_gemfile%/*}" 2>/dev/null ||
+    replay "$root"/verification/models/writer_replay.rb "${target_gemfile%/*}" 2>/dev/null ||
       echo '{"unresolved": "the copy of the target did not boot"}'
   else
     echo '{"unresolved": "no booted copy of the target"}'
@@ -87,79 +93,80 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
 bundle exec ruby verification/models/portable_typed_ids.rb "$app" "$cache" > "$output/typed_id_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/models/typed_id_replay.rb "$output/typed_id_plan.json"
+  replay "$root"/verification/models/typed_id_replay.rb "$output/typed_id_plan.json"
 ) > "$output/typed_id_observations.json"
 bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$output/money_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/models/money_replay.rb "$output/money_plan.json"
+  replay "$root"/verification/models/money_replay.rb "$output/money_plan.json"
 ) > "$output/money_observations.json"
 (
   target_bundle
-  bundle exec ruby "$root"/verification/testing/nokogiri_replay.rb "$app/Gemfile.lock"
+  replay "$root"/verification/testing/nokogiri_replay.rb "$app/Gemfile.lock"
 ) > "$output/nokogiri_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/testing/portable_capybara"; puts JSON.pretty_generate(PortableCapybara.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/capybara_plan.json"
 (
   target_bundle
-  bundle exec ruby "$root"/verification/testing/capybara_replay.rb "$output/capybara_plan.json"
+  replay "$root"/verification/testing/capybara_replay.rb "$output/capybara_plan.json"
 ) > "$output/capybara_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/web/portable_devise"; plan = PortableDevise.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)); plan[:requests] = PortableDevise.mappings(File.binread(ARGV.fetch(2))) unless plan[:unresolved]; puts JSON.pretty_generate(plan)' \
   "$app/Gemfile.lock" "$cache" "$app/config/routes.rb" > "$output/devise_plan.json"
 (
   target_bundle
-  bundle exec ruby "$root"/verification/web/devise_replay.rb "$output/devise_plan.json"
+  replay "$root"/verification/web/devise_replay.rb "$output/devise_plan.json"
 ) > "$output/devise_observations.json"
 bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
 (
   target_bundle
-  bundle exec ruby "$root"/verification/dependencies/gem_constant_replay.rb "$output/gem_constant_plan.json"
+  replay "$root"/verification/dependencies/gem_constant_replay.rb "$output/gem_constant_plan.json"
 ) > "$output/gem_constant_observations.json"
 (
   target_bundle
-  bundle exec ruby "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app"
+  replay "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app"
 ) > "$output/library_surface_observations.json"
 bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$cache" > "$output/application_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/web/application_replay.rb "$output/application_plan.json"
+  replay "$root"/verification/web/application_replay.rb "$output/application_plan.json"
 ) > "$output/application_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/values/portable_duration"; puts JSON.pretty_generate(PortableDuration.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/duration_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/values/duration_replay.rb "$output/duration_plan.json"
+  replay "$root"/verification/values/duration_replay.rb "$output/duration_plan.json"
 ) > "$output/duration_observations.json"
 bundle exec ruby verification/values/portable_core_ext.rb "$app/Gemfile.lock" "$cache" > "$output/core_ext_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/values/core_ext_replay.rb "$output/core_ext_plan.json"
+  replay "$root"/verification/values/core_ext_replay.rb "$output/core_ext_plan.json"
 ) > "$output/core_ext_observations.json"
-bundle exec ruby verification/testing/assertion_calls_replay.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
-bundle exec ruby verification/testing/cable_assertion_replay.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
-bundle exec ruby verification/models/global_id_replay.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
+replay verification/testing/assertion_calls_replay.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
+replay verification/testing/cable_assertion_replay.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
+replay verification/models/global_id_replay.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/queries/portable_transaction"; puts JSON.pretty_generate(PortableTransaction.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/transaction_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/queries/transaction_replay.rb "$output/transaction_plan.json"
+  replay "$root"/verification/queries/transaction_replay.rb "$output/transaction_plan.json"
 ) > "$output/transaction_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/dependencies/inventory"; require_relative "verification/models/portable_reader_expressions"; puts JSON.pretty_generate(PortableReaderExpressions.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)))' \
   "$app/Gemfile.lock" "$cache" > "$output/reader_expression_plan.json"
 (
   replay_bundle
-  bundle exec ruby "$root"/verification/models/reader_expression_replay.rb "$output/reader_expression_plan.json"
+  replay "$root"/verification/models/reader_expression_replay.rb "$output/reader_expression_plan.json"
 ) > "$output/reader_expression_observations.json"
 bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
 (
   target_bundle
-  bundle exec ruby "$root"/verification/queries/temporal_postgres_replay.rb "$output/temporal_postgres_plan.json"
+  replay "$root"/verification/queries/temporal_postgres_replay.rb "$output/temporal_postgres_plan.json"
 ) > "$output/temporal_postgres_observations.json"
+bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence"
 if [[ -n $dependency_bundle ]]; then
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache" "$dependency_bundle"
   bundle exec rbs --no-collection -I "$output/combined.rbs" validate

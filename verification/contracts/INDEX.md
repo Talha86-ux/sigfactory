@@ -358,6 +358,20 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: only normal return values
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
+## After the stage `queried`
+
+### named_scopes
+
+Named scopes of a model: each gives the model's query on the class and on the query, and a nil filter with an extension block of ordering methods gives a narrowed query.
+
+- Folder: [gems/activerecord/named_scopes](gems/activerecord/named_scopes/)
+- Reads the signatures after: `queried`
+- Conformance: none
+- Takes for true: The scope facts (scope, reserved_relation_methods) are the model query stage's: its marker lines and its conformance stand for them
+- Takes for true: A scope's lambda runs on the model's relation and a nil body gives that relation back
+- Takes for true: The methods of an extension block are added to the relation the scope gives
+- Lean model: [NamedScopes.lean](gems/activerecord/named_scopes/NamedScopes.lean)
+
 ## After the stage `model_queries`
 
 ### application_surface

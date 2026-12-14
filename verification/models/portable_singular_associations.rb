@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../queries/portable_named_scopes"
+require_relative "../queries/portable_model_queries"
 
 module PortableSingularAssociations
   def self.sort(lambda)

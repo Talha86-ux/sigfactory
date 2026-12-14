@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../queries/portable_named_scopes"
+require_relative "portable_association_extensions"
 
 module PortableConcerns
   STI_OVERRIDES = %w[inheritance_column inheritance_column= store_full_class_name= store_full_sti_class=

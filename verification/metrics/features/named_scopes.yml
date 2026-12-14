@@ -1,4 +1,4 @@
 feature: Named scopes
 calls: [scope]
-lean: [NamedScope]
+lean: [NamedScopes]
 checked_on: []

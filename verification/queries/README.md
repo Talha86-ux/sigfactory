@@ -502,7 +502,7 @@ run scoped to it, as the conformance checks. The model's own signature for
 them is an untyped skeleton, so the query declares each one untyped too,
 unless a relation method of that name answers first.
 
-[NamedScope.lean](../lean/NamedScope.lean) models the selected relation, the
+[The named scope contract](../contracts/gems/activerecord/named_scopes/) models the selected relation, the
 fallback for a nil scope body and the addition of scope methods.
 The conformance also compares filtered results with an independent
 relation. The RBS certificate checks the generated scope reader,

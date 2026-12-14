@@ -30,7 +30,7 @@ bundle exec ruby dependencies/installed_archives_test.rb
 bundle exec ruby dependencies/loaded_gems_test.rb
 bundle exec ruby dependencies/conformance_cache_test.rb
 build=$(mktemp -d)
-trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
 lean lean/Association.lean
 lean lean/Migration.lean
 lean -o "$build/LiteralMethod.olean" lean/LiteralMethod.lean
@@ -70,8 +70,7 @@ done 3<<< "$folder_contracts"
 lean lean/ModelQuery.lean
 lean lean/TypedIdentifier.lean
 lean lean/MoneyAggregate.lean
-lean -o "$build/AssociationExtension.olean" lean/AssociationExtension.lean
-LEAN_PATH="$build" lean lean/NamedScope.lean
+lean lean/AssociationExtension.lean
 lean lean/GemConstant.lean
 lean lean/Guard.lean
 lean lean/QueryBody.lean

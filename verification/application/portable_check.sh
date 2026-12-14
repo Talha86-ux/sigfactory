@@ -246,7 +246,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Finder.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Finder.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -299,9 +299,6 @@ LEAN_PATH="$build" lean "$output/MoneyChecks.lean"
 bundle exec ruby verification/models/association_extension_certificates.rb "$output"
 lean -o "$build/AssociationExtension.olean" verification/lean/AssociationExtension.lean
 LEAN_PATH="$build" lean "$output/AssociationExtensionChecks.lean"
-bundle exec ruby verification/queries/named_scope_certificates.rb "$output"
-LEAN_PATH="$build" lean -o "$build/NamedScope.olean" verification/lean/NamedScope.lean
-LEAN_PATH="$build" lean "$output/NamedScopeChecks.lean"
 bundle exec ruby verification/models/portable_concern_certificates.rb "$output"
 lean -o "$build/Concern.olean" verification/lean/Concern.lean
 LEAN_PATH="$build" lean "$output/PortableConcernChecks.lean"

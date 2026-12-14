@@ -3,7 +3,8 @@
 # Runs the core extensions on the bundle's own Active Support, and hands
 # the contract what it saw: what blank? gives for each kind of value, the
 # class of html_safe, to_sentence, Time.zone, the calendar helpers,
-# pluralize, and delegate, and how a TimeWithZone compares. It checks here
+# pluralize, and delegate, how a TimeWithZone compares, and the class of
+# each call of a time that the signatures type. It checks here
 # that each method refuses an argument the signatures do not take. It
 # loads Active Support alone, and no application.
 
@@ -68,9 +69,24 @@ Contracts::Conformance.run("core_ext", application: false, plan: :required) do |
   early = Time.utc(2020, 1, 1)
   compare = check.observing { { "time" => [early < zoned, early > zoned], "zoned" => [zoned < early, zoned > early] } }
 
+  # 2025-01-06 is a Monday and 2025-01-01 a Wednesday.
+  monday = Time.utc(2025, 1, 6).in_time_zone("UTC")
+  later = Time.utc(2030, 1, 1)
+  calls = check.observing do
+    { "httpdate" => zoned.httpdate.class.name, "month" => zoned.month.class.name, "day" => zoned.day.class.name,
+      "monday" => [monday.monday?, zoned.monday?],
+      "between" => [zoned.between?(early, later), zoned.between?(later, monday)],
+      "zoned_minus_time" => (zoned - early).class.name, "zoned_minus_zoned" => (zoned - monday).class.name,
+      "time_minus_zoned" => (later - zoned).class.name }
+  end
+  check.holds("the readers and httpdate take no argument") do
+    %i[httpdate month day monday?].all? { |name| raises.call(ArgumentError) { zoned.public_send(name, 1) } }
+  end
+  check.holds("between? takes two times") { raises.call(ArgumentError) { zoned.between?(early) } }
+
   check.saw(blank:, zoned_blank_owner: zoned.method(:blank?).owner.name,
     html_safe: safe.class.name, sentence:, zone_unset:, zone_set:,
     calendar: calendar.transform_values { _1.class.name }, plural:,
-    compare:, compare_owner: zoned.method(:<).owner.name,
+    compare:, compare_owner: zoned.method(:<).owner.name, zoned: calls,
     delegate: delegated.map { _1.class.name }, delegate_owner: holder.method(:delegate).owner.name)
 end

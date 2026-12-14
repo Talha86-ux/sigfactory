@@ -445,11 +445,13 @@ Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_
 
 ### core_ext
 
-Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes.
+Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, as do its httpdate, month, day, monday?, between?, and the difference of two times.
 
 - Folder: [gems/activesupport/core_ext](gems/activesupport/core_ext/)
 - Reads the signatures after: `duration`
-- Stands on activesupport: 27 lines of 10 files
+- Stands on activesupport: 43 lines of 10 files
+- Reads from the locked code on each run: the readers that ActiveSupport::TimeWithZone hands to its time, read from the locked loop that defines them
+- Reads from the locked code on each run: the methods that Time#- runs, read from the order of the locked aliases
 - Conformance: runs on the gems that the conformances share
 - Lean model: [CoreExt.lean](gems/activesupport/core_ext/CoreExt.lean)
 

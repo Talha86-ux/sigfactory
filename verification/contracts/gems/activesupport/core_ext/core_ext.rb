@@ -10,13 +10,15 @@
 # what the conformance saw, and writes signatures. It loads no gem of the
 # application; core_ext_conformance.rb does.
 
+require "prism"
 require_relative "../../../contract"
 require_relative "../../../../dependencies/dependency_composition"
 
 module Contracts
   class CoreExt < Contract
     about "Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, " \
-      "and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes."
+      "and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, " \
+      "as do its httpdate, month, day, monday?, between?, and the difference of two times."
     # Where the chain declared it, after the durations.
     after "duration"
 
@@ -33,19 +35,38 @@ module Contracts
       "lib/active_support/core_ext/time/zones.rb" => [
         "def zone", "::ActiveSupport::IsolatedExecutionState[:time_zone] || zone_default"
       ],
-      "lib/active_support/time_with_zone.rb" => [
-        "# An instance of ActiveSupport::TimeWithZone is never blank", "def blank?",
-        "def change(options)", "new_time = time.change(options)", "def method_missing(...)",
-        "wrap_with_time_zone time.__send__(...)", ["include Comparable, DateAndTime::Compatibility", "include Comparable"], "def <=>(other)",
-        "utc <=> other"
-      ],
       "lib/active_support/core_ext/string/inflections.rb" => [
         "def pluralize(count = nil, locale = :en)", "dup", "ActiveSupport::Inflector.pluralize(self, locale)"
       ],
       "lib/active_support/core_ext/module/delegation.rb" => [
         "def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"
-      ],
-      "lib/active_support/core_ext/time/calculations.rb" => ["def change(options)", "def beginning_of_day", "change(hour: 0)"]
+      ]
+    # A method that method_missing forwards gives a TimeWithZone for a time
+    # and the value itself for anything else, such as the bool of monday?.
+    # The readers that a string eval defines, such as month and day, are no
+    # def that a marker can name, so the block reads the loop that defines them.
+    stands_on "activesupport", "lib/active_support/time_with_zone.rb" => [
+      "# An instance of ActiveSupport::TimeWithZone is never blank", "def blank?",
+      "def change(options)", "new_time = time.change(options)", "def method_missing(...)",
+      "wrap_with_time_zone time.__send__(...)", ["include Comparable, DateAndTime::Compatibility", "include Comparable"], "def <=>(other)",
+      "utc <=> other", "def httpdate", "utc.httpdate", "def between?(min, max)", "utc.between?(min, max)",
+      "def -(other)", "if other.acts_like?(:time)", "getutc - other.getutc",
+      "def wrap_with_time_zone(time)", "if time.acts_like?(:time)", "elsif time.is_a?(Range)"
+    ] do |source|
+      { zoned_readers: zoned_readers(Prism.parse(source).value) }
+    end
+    derives "the readers that ActiveSupport::TimeWithZone hands to its time, read from the locked loop that defines them"
+    # Time#- is the last of two wrappers that the file puts in front of Ruby's
+    # own, and the block reads that order from the aliases.
+    stands_on "activesupport", "lib/active_support/core_ext/time/calculations.rb" => [
+      "def change(options)", "def beginning_of_day", "change(hour: 0)",
+      "def minus_with_duration(other) # :nodoc:", "Time#minus_with_duration: if ActiveSupport::Duration === other", "minus_without_duration(other)",
+      "def minus_with_coercion(other)", "other = other.comparable_time if other.respond_to?(:comparable_time)",
+      "other.is_a?(DateTime) ? to_f - other.to_f : minus_without_coercion(other)"
+    ] do |source|
+      { time_minus: time_minus(Prism.parse(source).value) }
+    end
+    derives "the methods that Time#- runs, read from the order of the locked aliases"
     # It runs each method on the bundle's own Active Support.
     observed_by "core_ext_conformance"
 
@@ -59,12 +80,19 @@ module Contracts
       "time_change" => "Time", "zoned_change" => "ActiveSupport::TimeWithZone",
       "time_change_hash" => "Time", "zoned_change_hash" => "ActiveSupport::TimeWithZone" }.freeze
     PLURAL = { "one" => "Doc", "two" => "Docs", "none" => "Docs", "locale" => "Docs", "safe" => "Docs" }.freeze
+    # What each call of a time gives: the class, or the bools for a time
+    # that is a Monday and one that is not, or one inside and one outside.
+    ZONED_CALLS = { "httpdate" => "String", "month" => "Integer", "day" => "Integer", "monday" => [true, false],
+      "between" => [true, false], "zoned_minus_time" => "Float", "zoned_minus_zoned" => "Float",
+      "time_minus_zoned" => "Float" }.freeze
+    # The readers that the contract types, of the ones the locked loop defines.
+    READERS = %w[month day].freeze
     # What the gems must show before the signatures say it.
     SEEN = { "blank" => BLANK, "zoned_blank_owner" => "ActiveSupport::TimeWithZone",
       "html_safe" => "ActiveSupport::SafeBuffer", "sentence" => SENTENCE,
       "zone_unset" => "nil", "zone_set" => "ActiveSupport::TimeZone", "calendar" => CALENDAR, "plural" => PLURAL,
       "compare" => { "time" => [true, false], "zoned" => [false, true] }, "compare_owner" => "Comparable",
-      "delegate" => %w[Symbol Symbol], "delegate_owner" => "Module" }.freeze
+      "delegate" => %w[Symbol Symbol], "delegate_owner" => "Module", "zoned" => ZONED_CALLS }.freeze
 
     def self.write(page)
       page.observed(**SEEN)
@@ -106,6 +134,63 @@ module Contracts
         page.add(reopen(methods, "::ActiveSupport::TimeWithZone",
           ["def #{operator}: (::Time | ::ActiveSupport::TimeWithZone) -> bool"]))
       end
+      zoned(page, methods)
+    end
+
+    # The methods of a TimeWithZone that hand the call to its UTC time or
+    # its local time, and Time#- with a TimeWithZone, which the wrapper
+    # turns into the UTC time first.
+    def self.zoned(page, methods)
+      found = page.sources.values
+      readers = READERS & found.flat_map { _1.fetch(:zoned_readers, []) }
+      zoned = ["def httpdate: () -> ::String", "def monday?: () -> bool",
+        "def between?: (::Time | ::ActiveSupport::TimeWithZone, ::Time | ::ActiveSupport::TimeWithZone) -> bool",
+        "def -: (::Time | ::ActiveSupport::TimeWithZone) -> ::Float"] + readers.map { "def #{_1}: () -> ::Integer" }
+      zoned.each { page.add(reopen(methods, "::ActiveSupport::TimeWithZone", [_1])) }
+      return unless found.any? { _1[:time_minus] == MINUS }
+      page.add(reopen(methods, "::Time", ["def -: (::Time | ::ActiveSupport::TimeWithZone) -> ::Float", "    | ..."]))
+    end
+
+    # The methods that Time#- runs, outermost first, when the file puts them
+    # in front of Ruby's own in this order.
+    MINUS = %w[minus_with_coercion minus_with_duration].freeze
+
+    # Each alias_method in the body of class Time, in order, read as which
+    # method each name runs; nil unless Time#- runs MINUS and then Ruby's own.
+    def self.time_minus(tree)
+      time = tree.statements.body.grep(Prism::ClassNode).find { _1.constant_path.slice == "Time" } or return
+      runs = { "-" => "Time#-" }
+      time.body&.body&.each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name == :alias_method && !node.receiver
+        names = node.arguments&.arguments || []
+        next unless names.size == 2 && names.all?(Prism::SymbolNode)
+        added, original = names.map(&:unescaped)
+        runs[added] = runs.fetch(original, original)
+      end
+      chain = [runs["-"], runs["minus_without_coercion"], runs["minus_without_duration"]]
+      chain == MINUS + ["Time#-"] ? MINUS : nil
+    end
+
+    # The names of the loop in class TimeWithZone that defines each reader
+    # as one call of the same name on its local time; [] without that loop.
+    def self.zoned_readers(tree)
+      found = []
+      tree.breadth_first_search do |node|
+        next false unless node.is_a?(Prism::CallNode) && node.name == :each && node.receiver.is_a?(Prism::ArrayNode)
+        names = node.receiver.elements
+        parameter = node.block&.parameters&.parameters&.requireds
+        next false unless names.all?(Prism::StringNode) && parameter&.one?
+        variable = parameter.first.name
+        body = node.block.body&.body
+        evaluated = body&.one? && body.first.is_a?(Prism::CallNode) && body.first.name == :class_eval &&
+          body.first.arguments&.arguments&.first
+        next false unless evaluated.is_a?(Prism::InterpolatedStringNode)
+        lines = evaluated.parts.map(&:slice).join.lines.map { _1.sub(/\s+# .*/, "").strip }.reject(&:empty?)
+        next false unless lines == ["def \#{#{variable}}", "time.\#{#{variable}}", "end"]
+        found.concat(names.map(&:unescaped))
+        false
+      end
+      found
     end
 
     # A class that declares the method already keeps its own declaration.
@@ -150,6 +235,13 @@ module Contracts
       probe.refuses "time.beginning_of_day", time: ZONED, as: "::Time"
       probe.refuses "time.change(2000)", time: "::Time", as: "::Time", because: "Ruby::ArgumentTypeMismatch"
       probe.accepts "time < other", time: EITHER, other: "::Time", as: "bool"
+      probe.accepts "time.httpdate", time: ZONED, as: "::String"
+      probe.accepts "time.month + time.day", time: EITHER, as: "::Integer"
+      probe.accepts "time.monday?", time: EITHER, as: "bool"
+      probe.accepts "time.between?(first, last)", time: ZONED, first: "::Time", last: ZONED, as: "bool"
+      probe.accepts "now - time", now: EITHER, time: EITHER, as: "::Float"
+      probe.refuses "time.month", time: ZONED, as: "::String"
+      probe.refuses "time.between?(other)", time: ZONED, other: "::Time", as: "bool", because: "Ruby::InsufficientPositionalArguments"
     end
 
     # The constructors of the Lean model, by the names the conformance uses.

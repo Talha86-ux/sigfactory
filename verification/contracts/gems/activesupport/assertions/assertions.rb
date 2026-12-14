@@ -15,6 +15,7 @@ require "prism"
 require_relative "../../../contract"
 require_relative "../../../../models/portable_schema"
 require_relative "../../../../../lib/sigfactory/outline"
+require_relative "tails"
 
 module Contracts
   class Assertions < Contract
@@ -77,22 +78,36 @@ module Contracts
       "that ActionDispatch::IntegrationTest and each Rails base test case the application uses descend from ActiveSupport::TestCase, read from the locked files"
     assumes "Standard Rails testing mixins and callbacks", "Spec guard permits test registration",
       "No assertion overrides or nonlocal exits", "Only normal return values"
+    # It calls each assertion that this contract would type on the locked
+    # gems, with an argument that passes, and reads the structure facts
+    # from the loaded classes.
+    observed_by "assertions_conformance", on: :archives
 
     TEST_CASE = ["class TestCase < ::Minitest::Test", "extend ActiveSupport::Testing::Declarative",
       "include ActiveSupport::Testing::Assertions"].freeze
-    # The collection assertions have their own, narrower signatures in
-    # contracts/gems/minitest/assertion_calls; a second definition here would clash.
-    CALL_CONTRACTS = %i[assert_match assert_empty assert_includes assert_no_match].freeze
     PARENTS = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].freeze
 
     def self.write(page)
       sources = page.sources
-      mt = resolve(sources.fetch("lib/minitest/assertions.rb").fetch(:candidates), {})
-      rails = resolve(sources.fetch("lib/active_support/testing/assertions.rb").fetch(:candidates), mt)
-      rails.merge!(resolve_aliases(sources.fetch("lib/active_support/test_case.rb").fetch(:aliases), mt.merge(rails)))
+      mt, rails = AssertionTails.typed(sources.fetch("lib/minitest/assertions.rb").fetch(:candidates),
+        sources.fetch("lib/active_support/testing/assertions.rb").fetch(:candidates), sources.fetch("lib/active_support/test_case.rb").fetch(:aliases))
       page.stop("no assert_equal in Minitest or no assert_not in Active Support") unless mt.key?(:assert_equal) && rails.key?(:assert_not)
-      [mt, rails].each { |rows| CALL_CONTRACTS.each { rows.delete(_1) } }
-      page.stop("an assertion ends in a call contract") if (mt.values + rails.values).any? { CALL_CONTRACTS.include?(_1[:via].to_sym) }
+      page.stop("an assertion ends in a call contract") if (mt.values + rails.values).any? { AssertionTails::CALL_CONTRACTS.include?(_1[:via].to_sym) }
+      # An assertion is typed only where the conformance saw it give true.
+      # It runs each one the list above holds, so one it did not see is a
+      # conformance of another version, and is left out with the reason.
+      # One whose tail calls a left-out assertion goes too: the certificate
+      # follows the tail calls.
+      returned = page.observed.fetch("returned")
+      unobserved = (mt.keys + rails.keys).reject { returned[_1.to_s] == "true" }.to_h { [_1, "the conformance did not see it give true"] }
+      loop do
+        [mt, rails].each { |rows| unobserved.each_key { rows.delete(_1) } }
+        known = mt.merge(rails)
+        broken = known.select { |_, row| row[:via] != "true" && !known.key?(row[:via].to_sym) }
+        break if broken.empty?
+        broken.each { |name, row| unobserved[name] = "it ends in #{row[:via]}, which is left out" }
+      end
+      page.stop("the conformance saw no assert_equal or assert_not give true") unless mt.key?(:assert_equal) && rails.key?(:assert_not)
       files = page.files
       classes, text = test_classes(files.select { |path, _| path.start_with?("test/") }, files.select { |path, _| path.start_with?("app/", "lib/") })
       bases = classes.map { _1[:parent] }.uniq & BASES.keys
@@ -104,7 +119,7 @@ module Contracts
       end
       page.add(signatures(mt, rails, bases) + text)
       # Later contracts read the test classes; certify reads the rows.
-      page.note(minitest: mt, rails:, classes:, bases: evidence)
+      page.note(minitest: mt, rails:, classes:, bases: evidence, unobserved:)
     end
 
     # Each definition of an assertion with the shape of the rule, in the
@@ -132,24 +147,6 @@ module Contracts
       end
     end
 
-    # The candidates whose tail reaches true, with the method each calls,
-    # in the order the tail calls resolve.
-    def self.resolve(candidates, known)
-      results = {}
-      loop do
-        size = results.size
-        candidates.each do |row|
-          name = row.fetch(:name).to_sym
-          next if results.key?(name)
-          via = row.fetch(:ends)
-          next unless via == "true" || known.key?(via.to_sym) || results.key?(via.to_sym)
-          results[name] = { line: row.fetch(:line), arity: row.fetch(:arity), via: }
-        end
-        break if results.size == size
-      end
-      results
-    end
-
     # Plain aliases, such as assert_not_nil for refute_nil in
     # ActiveSupport::TestCase, in the order of the file.
     def self.aliases(source)
@@ -163,15 +160,6 @@ module Contracts
         false
       end
       rows
-    end
-
-    # An alias of a known assertion runs the same body, so it is one more
-    # tail call to it.
-    def self.resolve_aliases(rows, known)
-      rows.each_with_object({}) do |row, found|
-        target = known[row.fetch(:old).to_sym]
-        found[row.fetch(:name).to_sym] = { line: row.fetch(:line), arity: target[:arity], via: row.fetch(:old) } if target
-      end
     end
 
     def self.members(rows)

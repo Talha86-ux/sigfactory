@@ -10,7 +10,9 @@ The assertions of Minitest and Active Support that return true when they pass, t
 - `ActionDispatch::IntegrationTest`, and each Rails base test case that a test class of the application uses (`ActionController::TestCase`, `ActiveJob::TestCase`, `ActionMailer::TestCase`, `ActionView::TestCase`, `ActionDispatch::SystemTestCase`, `ActionCable::Connection::TestCase`), descend from `ActiveSupport::TestCase`. They get its assertions and test blocks, and none of the helpers each base adds.
 - Each test class of the application on one of those bases, or on an application test case that reaches one, is declared with its superclass. A top-level class written in one of the application's own modules, such as `class GithubFetcher::RepoTest`, counts too, and that module is declared with it. A class written in several test files counts once, when every file names the same superclass.
 
-Its report holds the assertion rows (`minitest`, `rails`), the test classes (`classes`), which later contracts read, and the base test cases with the file each stands on (`bases`).
+- An assertion is written only where the conformance saw it give `true`. One it did not see, and one whose tail call is to such an assertion, is left out and named in the report with the reason (`unobserved`).
+
+Its report holds the assertion rows (`minitest`, `rails`), the test classes (`classes`), which later contracts read, the base test cases with the file each stands on (`bases`), and the assertions left out (`unobserved`).
 
 ## What it stands on
 
@@ -23,6 +25,8 @@ It reads whole locked files and derives what it needs from them, with no marker 
 - `lib/action_dispatch/testing/integration.rb`, and the file of each base test case: that the class descends from `ActiveSupport::TestCase`. The file of a base is a part (`stands_on ..., part:`): a base of a gem the lock does not hold is left out, and a test class on it stops the contract.
 
 Where one of these files does not say what the contract needs, the contract stops and writes nothing.
+
+`assertions_conformance.rb` runs on the archives: the locked gems the contract stands on, with the locked dependencies of Active Support and Action Pack, in a child Ruby with no application. It takes the list of assertions from the plan, as `tails.rb` resolves the candidates and aliases that the evidence blocks derived, and calls each one on an `ActiveSupport::TestCase` with an argument that passes. An assertion on the list with no passing argument in the conformance's table stops the run. It hands the contract what each one gave back (`returned`). It also checks on the loaded classes the structure that the contract reads as text: the superclass of `ActiveSupport::TestCase` and of `ActionDispatch::IntegrationTest`, the two mixins, that `Minitest::Test` includes `Minitest::Assertions`, that a test block becomes a method and a setup block a before callback, and that a failing assertion raises `Minitest::Assertion` and gives nothing back.
 
 ## Why it is right
 

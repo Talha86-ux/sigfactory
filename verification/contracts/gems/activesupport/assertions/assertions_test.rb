@@ -152,8 +152,17 @@ class AssertionsTest < Minitest::Test
     end.to_h
   end
 
-  def run_on(files: APP, parts: %i[active_job system_test])
-    written("assertions", files:, sources: sources, parts:)
+  # What the conformance saw: each assertion the contract would type gave
+  # true, unless `left` names it.
+  def returned(left = [])
+    found = sources
+    mt, rails = Contracts::AssertionTails.typed(found.dig("lib/minitest/assertions.rb", :candidates),
+      found.dig("lib/active_support/testing/assertions.rb", :candidates), found.dig("lib/active_support/test_case.rb", :aliases))
+    (mt.keys + rails.keys).to_h { [_1.to_s, left.include?(_1) ? "nil" : "true"] }
+  end
+
+  def run_on(files: APP, parts: %i[active_job system_test], seen: { returned: returned })
+    written("assertions", files:, sources: sources, parts:, seen:)
   end
 
   def test_the_test_helpers_get_the_signatures_the_module_wrote
@@ -165,6 +174,21 @@ class AssertionsTest < Minitest::Test
     assert_equal ["lib/active_job/test_case.rb", "lib/action_dispatch/system_test_case.rb"], report.fetch(:bases).values.map { _1[:path] }
   end
 
+  def test_an_assertion_the_conformance_did_not_see_give_true_is_left_out
+    text, report = run_on(seen: { returned: returned(%i[refute_nil]) })
+    refute_includes text, "def refute_nil:"
+    # Its alias in Active Support ends in it, so it goes too.
+    refute_includes text, "def assert_not_nil:"
+    assert_includes text, "def assert_not:"
+    assert_equal({ refute_nil: "the conformance did not see it give true", assert_not_nil: "it ends in refute_nil, which is left out" },
+      report.fetch(:unobserved))
+    assert_equal({}, run_on.last.fetch(:unobserved))
+  end
+
+  def test_no_conformance_writes_nothing
+    assert_equal ["", { unresolved: "no conformance ran" }], written("assertions", files: APP, sources: sources, parts: %i[active_job system_test])
+  end
+
   def test_a_test_class_on_a_base_that_stands_on_no_file_stops_it
     assert_equal ["", { unresolved: "ActiveJob::TestCase stands on no locked file" }], run_on(parts: %i[system_test])
     # With no test class on it, the base is not needed.
@@ -173,7 +197,7 @@ class AssertionsTest < Minitest::Test
   end
 
   def test_an_assertion_with_a_return_is_left_out
-    rows = Contracts::Assertions.resolve(Contracts::Assertions.candidates(<<~RUBY), {})
+    rows = Contracts::AssertionTails.resolve(Contracts::Assertions.candidates(<<~RUBY), {})
       def assert_equal(a, b, msg = nil) = assert(a == b)
       def assert(a, msg = nil) = true
       def refute(a, msg = nil)

@@ -28,7 +28,7 @@ The assertions of Minitest and Active Support that return true, the setup and te
 - Reads from the locked code on each run: that a test block is defined as a method of the test, read from the locked Declarative
 - Reads from the locked code on each run: that a setup block is a before callback of the test, read from the locked SetupAndTeardown
 - Reads from the locked code on each run: that ActionDispatch::IntegrationTest and each Rails base test case the application uses descend from ActiveSupport::TestCase, read from the locked files
-- Conformance: none
+- Conformance: runs on gems installed from the locked archives
 - Takes for true: Standard Rails testing mixins and callbacks
 - Takes for true: Spec guard permits test registration
 - Takes for true: No assertion overrides or nonlocal exits

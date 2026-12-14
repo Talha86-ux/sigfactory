@@ -12,6 +12,8 @@ module Sigfactory
 
     @known: ^(String) -> bool
 
+    @steepfile: String
+
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
     ARGUMENT_DIAGNOSTICS: Array[String]
@@ -54,8 +56,29 @@ module Sigfactory
 
     attr_reader root: String
 
+    # The libraries the project reads that its Steepfile does not name.
+    attr_reader added_libraries: Array[String]
+
     # @rbs root: String
     def initialize: (String root) -> void
+
+    # Reads the signatures of the libraries named too, as if the Steepfile
+    # named them, in each target that uses no RBS collection: the booted
+    # app says which standard libraries it has loaded, and the Steepfile,
+    # which init writes once, cannot. A collection's lock already names the
+    # standard libraries of the bundle, some by signatures of its own, and
+    # the same library from two places is declared twice. The file on disk
+    # stays as it is: both checkers read the text made here.
+    # @rbs libraries: Array[String]
+    # : (Array[String]) -> void
+    def reading: (Array[String]) -> void
+
+    # Of the libraries named, the ones some target reads the signatures of:
+    # the Steepfile names it, reading added it, or the target's RBS
+    # collection locks it.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Array[String]
+    def read_libraries: (Array[String]) -> Array[String]
 
     # Names the classes and modules the signatures declare, so the checker
     # reads a def in a block that Ruby runs on one of them as that one's
@@ -123,6 +146,12 @@ module Sigfactory
     def queries: (?Array[String]) -> Array[Query]
 
     private
+
+    # The Steep project of a Steepfile's text. Untyped here: the signatures
+    # sigfactory ships name nothing of Steep's.
+    # @rbs text: String
+    # : (String) -> untyped
+    def steep_of: (String) -> untyped
 
     # Built on first use: it reads every signature of the Steepfile's
     # libraries, which a project that only answers about the Steepfile, or

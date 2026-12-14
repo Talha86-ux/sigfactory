@@ -120,6 +120,9 @@ module Sigfactory
         text = source(file)
         changed[file] = text unless text == File.read(File.join(@root, file), encoding: "UTF-8")
       end
+      # scarp reads the Steepfile of its folder, so the libraries the
+      # project reads beyond the ones the file names go there.
+      changed["Steepfile"] = @steepfile unless @steepfile == File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
       return yield @root if changed.empty?
 
       Dir.mktmpdir("sigfactory-scarp") do |dir|

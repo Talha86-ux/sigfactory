@@ -6,6 +6,7 @@ require_relative "implements"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "signatures"
+require_relative "steepfile"
 require_relative "unchecked"
 
 module Sigfactory
@@ -14,6 +15,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    # @rbs @steepfile: String
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
@@ -62,19 +64,61 @@ module Sigfactory
 
     attr_reader :root #: String
 
+    # The libraries the project reads that its Steepfile does not name.
+    attr_reader :added_libraries #: Array[String]
+
     # @rbs root: String
     def initialize(root) #: void
       @root = File.expand_path(root)
-      steepfile = File.join(@root, "Steepfile")
-      raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(steepfile)
+      raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
       # Steep logs its own reasoning; sigfactory prints diagnostics only.
       Steep.logger.level = ::Logger::FATAL
-      @steep = Steep::Project.new(steepfile_path: Pathname(steepfile))
-      Steep::Project::DSL.parse(@steep, File.read(steepfile, encoding: "UTF-8"), filename: steepfile)
+      @steepfile = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      @steep = steep_of(@steepfile)
+      @added_libraries = []
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
+    end
+
+    # Reads the signatures of the libraries named too, as if the Steepfile
+    # named them, in each target that uses no RBS collection: the booted
+    # app says which standard libraries it has loaded, and the Steepfile,
+    # which init writes once, cannot. A collection's lock already names the
+    # standard libraries of the bundle, some by signatures of its own, and
+    # the same library from two places is declared twice. The file on disk
+    # stays as it is: both checkers read the text made here.
+    # @rbs libraries: Array[String]
+    #: (Array[String]) -> void
+    def reading(libraries)
+      written = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      plain = steep_of(written)
+      missing = lambda do |options|
+        named = options.libraries.map { _1.split(":").first }
+        options.collection_config_path ? [] : libraries - named
+      end #: ^(untyped) -> Array[String]
+      shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
+      own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
+      @steepfile = Steepfile.with_libraries(written, shared, own)
+      @steep = steep_of(@steepfile)
+      @service = nil
+      # A target the text does not show under its name got none.
+      @added_libraries = (@steep.targets.flat_map { _1.options.libraries } - plain.targets.flat_map { _1.options.libraries }).uniq.sort
+    end
+
+    # Of the libraries named, the ones some target reads the signatures of:
+    # the Steepfile names it, reading added it, or the target's RBS
+    # collection locks it.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Array[String]
+    def read_libraries(names)
+      read = @steep.targets.flat_map do |target|
+        lock = target.options.load_collection_lock
+        locked = lock.is_a?(RBS::Collection::Config::Lockfile) ? lock.gems.keys : [] #: Array[String]
+        target.options.libraries.map { _1.split(":").first } + locked
+      end
+      names & read
     end
 
     # Names the classes and modules the signatures declare, so the checker
@@ -187,6 +231,17 @@ module Sigfactory
     end
 
     private
+
+    # The Steep project of a Steepfile's text. Untyped here: the signatures
+    # sigfactory ships name nothing of Steep's.
+    # @rbs text: String
+    #: (String) -> untyped
+    def steep_of(text)
+      path = File.join(@root, "Steepfile")
+      project = Steep::Project.new(steepfile_path: Pathname(path))
+      Steep::Project::DSL.parse(project, text, filename: path)
+      project
+    end
 
     # Built on first use: it reads every signature of the Steepfile's
     # libraries, which a project that only answers about the Steepfile, or

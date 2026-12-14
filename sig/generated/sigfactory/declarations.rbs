@@ -175,6 +175,13 @@ module Sigfactory
     # : (String) -> bool
     def superclass?: (String) -> bool
 
+    # Whether a signature declares the name as a module. No class can name
+    # it as its superclass then, whatever the name is in Ruby: RBS refuses a
+    # class that inherits from a module.
+    # @rbs name: String
+    # : (String) -> bool
+    def module?: (String) -> bool
+
     # @rbs name: String
     # : (String) -> bool
     def self_type?: (String) -> bool

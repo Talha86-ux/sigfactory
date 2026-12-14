@@ -102,6 +102,18 @@ class ReflectTest < Minitest::Test
     assert_same Lookup, reader.send(:named, Lookup, "ReflectTest::Lookup")
   end
 
+  # A file nothing requires defines a class the booted app does not hold.
+  # A name written in it still means what Ruby would find once the file is
+  # loaded: the class holds no constant yet, so the ones around it and the
+  # top answer.
+  def test_a_name_in_a_class_the_app_has_not_loaded_means_the_one_further_out
+    reader = Sigfactory::Reflect::Namespaces.allocate
+    assert_equal "ReflectTest::Shelf::Label", reader.resolve("Label", ["ReflectTest::Shelf::Unloaded::Deeper", "ReflectTest::Shelf::Unloaded", "ReflectTest::Shelf"])
+    assert_equal "File::Stat", reader.resolve("File::Stat", ["ReflectTest::Unloaded"])
+    assert_equal "ReflectTest::Shelf", reader.resolve("Shelf::BLANK", ["ReflectTest::Unloaded", "ReflectTest"])
+    assert_nil reader.resolve("Missing", ["ReflectTest::Unloaded"])
+  end
+
   def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read

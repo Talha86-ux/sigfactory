@@ -159,6 +159,18 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.autoload_roots: (String) -> Array[String]
 
+    # Which of the standard libraries asked about the app can call: one
+    # with a file among Ruby's own that the app has loaded, as tmpdir is
+    # once anything requires it, and one that is a gem of the bundle, as
+    # bigdecimal is, whether or not anything has required it yet. Reflect
+    # cannot say which libraries have signatures, so it answers about the
+    # names it is given: a feature's name is every folder above its file
+    # and the file, joined as RBS joins them, so net/http/header.rb is
+    # asked as net, net-http, and net-http-header.
+    # @rbs request: Hash[String, untyped]?
+    # : (Hash[String, untyped]?) -> Hash[Symbol, untyped]?
+    def self.libraries: (Hash[String, untyped]?) -> Hash[Symbol, untyped]?
+
     # @rbs path: String
     # : (String) -> String?
     def self.real: (String) -> String?
@@ -512,8 +524,7 @@ module Sigfactory
       # the top; each later part of a path is looked up in the one before.
       # A path that ends in a value, such as Options::DEFAULT, means the
       # module that holds the value, whose signature declares it. nil when
-      # it means none, or something that is not a named class or module, or
-      # when a name around it is not one.
+      # it means none, or something that is not a named class or module.
       # @rbs path: String
       # @rbs nesting: Array[String]
       # : (String, Array[String]) -> String?

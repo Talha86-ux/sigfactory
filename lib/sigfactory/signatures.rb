@@ -266,11 +266,21 @@ module Sigfactory
     def self.standard_libraries(facts, declared)
       (facts.outside || []).filter_map do |found|
         library = found.library
-        next unless library && STANDARD_LIBRARIES.include?(library)
+        next unless library && unread_library?(facts, library)
         next if declared.declared?(found.namespace.name) || facts.namespace(found.namespace.name)
 
         library
       end.uniq.sort
+    end
+
+    # Whether the library named is a standard library of RBS's whose
+    # signatures were not read when the facts were. A class of one that
+    # was read, and that is still not declared, has no signature anywhere.
+    # @rbs facts: Facts
+    # @rbs library: String?
+    #: (Facts, String?) -> bool
+    def self.unread_library?(facts, library)
+      !library.nil? && STANDARD_LIBRARIES.include?(library) && !(facts.libraries&.read || []).include?(library)
     end
 
     # Whether the signatures the app reads, sigfactory's own among them,
@@ -561,10 +571,11 @@ module Sigfactory
       def initialize(facts, declared, outlines = []) #: void
         merged = Signatures.merge(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
-        # of RBS's declares is the Steepfile's to name: a skeleton would
-        # stand in the way of the real signature.
+        # of RBS's declares, where the check does not read that library, is
+        # the Steepfile's to name: a skeleton would stand in the way of the
+        # real signature.
         outside, @standard = (merged.outside || []).reject { declared.declared?(_1.namespace.name) || merged.namespace(_1.namespace.name) }
-                                                   .partition { !STANDARD_LIBRARIES.include?(_1.library) }
+                                                   .partition { !Signatures.unread_library?(merged, _1.library) }
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name))
         @declared = declared
@@ -1067,12 +1078,13 @@ module Sigfactory
 
       # The declaration line. A superclass or a self type that another
       # signature already gives is left to that one; one that no signature
-      # knows is left out, with the reason.
+      # knows is left out, with the reason, and so is a superclass that a
+      # signature declares as a module.
       # @rbs superclass: String?
       #: (?superclass: String?) -> String
       def header(superclass: @namespace.superclass)
         if @namespace.kind == "class"
-          parent = superclass && !@writer.declared.superclass?(@name) && known(superclass, "superclass")
+          parent = superclass && !@writer.declared.superclass?(@name) && inheritable(superclass)
           parent ? "#{head} < #{parent}" : head
         else
           self_type = @namespace.self_type && !@writer.declared.self_type?(@name) && known(@namespace.self_type.to_s, "self type")
@@ -1206,6 +1218,18 @@ module Sigfactory
         return @writer.instance(name) if @writer.known?(name)
 
         @writer.leave(@name, "#{role} #{name}", "the signatures the app reads do not declare #{name}, so sigfactory leaves it out", @writer.undeclared_fix(name))
+      end
+
+      # The superclass as a type. A signature the app reads may declare a
+      # class of a library as a module, and RBS refuses the whole signature
+      # of a class that inherits from one, so the class is written with no
+      # superclass then.
+      # @rbs name: String
+      #: (String) -> String?
+      def inheritable(name)
+        return known(name, "superclass") unless @writer.declared.module?(name)
+
+        leave("superclass #{name}", "a signature the app reads declares #{name} as a module, and a class cannot inherit from a module in RBS, so sigfactory leaves it out")
       end
 
       # @rbs kind: Symbol

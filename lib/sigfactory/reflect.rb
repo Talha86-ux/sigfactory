@@ -159,6 +159,10 @@ module Sigfactory
       eager_load(root, roots)
 
       asked = JSON.parse(File.read(request, encoding: "UTF-8"))
+      # Before anything below looks a constant up: a lookup can load a
+      # library, and which ones are looked up depends on what is declared,
+      # which in turn depends on this answer.
+      libraries = libraries(asked["libraries"])
       declared = asked.fetch("declared")&.to_set
       own = ActiveRecord::Base.descendants.select { own?(_1, root) }.sort_by(&:name)
       models, tableless = own.reject(&:abstract_class?).partition(&:table_exists?)
@@ -188,7 +192,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 18,
+        sigfactory: 19,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
@@ -200,6 +204,7 @@ module Sigfactory
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     views.flat_map { _1[:helpers] } + value_classes(read.map(&:last))),
         referenced: referenced,
+        libraries: libraries,
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
@@ -292,6 +297,36 @@ module Sigfactory
         relative = dir.delete_prefix("#{root}/")
         relative unless relative == "vendor" || relative.start_with?("vendor/")
       end.uniq.sort
+    end
+
+    # Which of the standard libraries asked about the app can call: one
+    # with a file among Ruby's own that the app has loaded, as tmpdir is
+    # once anything requires it, and one that is a gem of the bundle, as
+    # bigdecimal is, whether or not anything has required it yet. Reflect
+    # cannot say which libraries have signatures, so it answers about the
+    # names it is given: a feature's name is every folder above its file
+    # and the file, joined as RBS joins them, so net/http/header.rb is
+    # asked as net, net-http, and net-http-header.
+    # @rbs request: Hash[String, untyped]?
+    #: (Hash[String, untyped]?) -> Hash[Symbol, untyped]?
+    def self.libraries(request)
+      return nil unless request
+
+      roots = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
+      features = $LOADED_FEATURES.flat_map do |feature|
+        file = real(feature) or next []
+        # The folder of compiled files is inside the library's.
+        root = roots.select { file.start_with?(_1) }.max_by(&:size) or next []
+        parts = file.delete_prefix(root).sub(/\.[^.\/]+\z/, "").split("/")
+        (1..parts.size).map { parts.take(_1).join("-") }
+      end
+      loaded = features.to_set.merge(Gem.loaded_specs.keys)
+      asked = request.fetch("asked") #: Array[String]
+      read = request.fetch("read").to_set #: Set[String]
+      # Of the ones read, only those the app can call: a library a
+      # collection locks and the app never loads changes nothing here.
+      can = asked.select { loaded.include?(_1) }
+      { asked: asked, loaded: can, read: can.select { read.include?(_1) } }
     end
 
     # @rbs path: String
@@ -1119,8 +1154,7 @@ module Sigfactory
       # the top; each later part of a path is looked up in the one before.
       # A path that ends in a value, such as Options::DEFAULT, means the
       # module that holds the value, whose signature declares it. nil when
-      # it means none, or something that is not a named class or module, or
-      # when a name around it is not one.
+      # it means none, or something that is not a named class or module.
       # @rbs path: String
       # @rbs nesting: Array[String]
       #: (String, Array[String]) -> String?
@@ -1132,8 +1166,10 @@ module Sigfactory
           if path.start_with?("::")
             Object.const_get(head, false)
           else
-            scopes = nesting.map { lookup(_1) }
-            return nil if scopes.include?(nil)
+            # A class or module around it that the booted app has not
+            # loaded, as one in a file nothing requires, holds no constant
+            # there: Ruby would go on to the next one, and to the top.
+            scopes = nesting.filter_map { lookup(_1) }
 
             around = scopes.find { _1.const_defined?(head, false) }
             around ? around.const_get(head, false) : (scopes.first || Object).const_get(head)

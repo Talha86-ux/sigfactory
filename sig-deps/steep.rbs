@@ -7,6 +7,7 @@ module Steep
   class Project
     def initialize: (steepfile_path: Pathname) -> void
     def targets: () -> Array[untyped]
+    def global_options: () -> untyped
     def target_for_source_path: (Pathname) -> untyped
 
     class DSL

@@ -129,6 +129,8 @@ class SignaturesPropertyTest < Minitest::Test
     )
   end
 
+  LIBRARIES = %w[date json tmpdir].freeze
+
   def draw_facts(tc)
     names = tc.draw(arrays(sampled_from(MODELS), min_size: 1, max_size: 3, unique: true))
     models = names.map { model(tc, _1, names) }
@@ -141,6 +143,7 @@ class SignaturesPropertyTest < Minitest::Test
       namespaces: namespaces.sort_by(&:name), models: models,
       tableless: tc.draw(subsequences(others)).map { Sigfactory::Facts::Tableless.new(name: _1, table: _1.downcase) },
       unloaded: [], outside: [], referenced: [], views: [], config_options: [], load_hooks: [], patches: [],
+      libraries: tc.draw(booleans) ? nil : Sigfactory::Facts::Libraries.new(asked: LIBRARIES, loaded: tc.draw(subsequences(LIBRARIES)), read: tc.draw(subsequences(LIBRARIES))),
       answers: []
     )
   end
@@ -300,7 +303,7 @@ class SignaturesPropertyTest < Minitest::Test
       ]
       facts = Sigfactory::Facts.new(rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
                                  route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
-                                 referenced: [], views: [], config_options: [], load_hooks: [], patches: [], answers: [])
+                                 referenced: [], libraries: nil, views: [], config_options: [], load_hooks: [], patches: [], answers: [])
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
       decl = RBS::Parser.parse_signature(text)[2].find { _1.is_a?(RBS::AST::Declarations::Interface) && _1.name.to_s == "::Order::_Record" }
       member = decl.members.find { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == :customer }

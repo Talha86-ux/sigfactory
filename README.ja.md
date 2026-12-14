@@ -112,7 +112,12 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
   3. `config/sigfactory.rb` が無ければ、sigfactory が知らない属性の型ごとに、コメントにした `Sigfactory.attribute_type` の行を持つファイルを書きます。
      アプリはクラスを二つ埋めて、コメントを外します。
   4. `sigfactory rbs` と同じように facts と RBS を書きます。
-     手順 1 で Steepfile を書いていて、アプリが `Net::HTTP` のような、RBS がシグネチャを持つ標準ライブラリのクラスを使っていれば、そのライブラリを `library "net-http"` のように Steepfile に足し、その一行を出します。
+     手順 1 で Steepfile を書いていれば、アプリに要る標準ライブラリを `library "net-http"` のように Steepfile に足し、その一行を出します。
+     RBS コレクションがあるときは、RBS がシグネチャを持つのにコレクションに無く、アプリがそのクラスを使っているライブラリ、たとえば `Net::HTTP` のものを足します。
+     コレクションが無いときは、起動したアプリが呼べるライブラリをすべて足すので、素の Steep も sigfactory と同じものを読みます。
+     くわしくは `sigfactory rbs` の説明を見てください。
+     もとからあった Steepfile は変えません。
+     コレクションを読まないターゲットには、素の Steep に要る `library` の行を出します。
   5. `.sigfactory/baseline.json` が無ければ、`sigfactory baseline` と同じように書き、sigfactory が言い直した診断と数を出します。
      すでにあれば、`sigfactory check` が出すものを出します。
      コレクションが入っていないか、Steepfile が `sig/sigfactory` の RBS を一つも読まないときは、ベースラインを書かずに、その理由を出します。
@@ -134,6 +139,12 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
   `sig/sigfactory/` は sigfactory のものです。
   もうどのクラスからも出てこないファイルは消し、二回目は何も書きません。
   Steepfile が名前を挙げるライブラリの RBS を読むので、Steepfile が要ります。
+  RBS コレクションを読まないターゲットでは、起動したアプリが呼べる標準ライブラリの RBS も、Steepfile に名前が無くても読みます。
+  RBS に同梱されているシグネチャです。
+  対象は、`json` や `tmpdir` のようにアプリがファイルを読み込んだライブラリと、`bigdecimal` のようにアプリの bundle にある gem です。
+  ディスク上の Steepfile は変えず、`sigfactory check` も同じライブラリを読みます。
+  アプリにはそのライブラリを宣言済みとして問い合わせるので、コレクションの無いアプリを最初に読むときは、アプリを二回起動します。
+  コレクションを読むターゲットでは、コレクションの lock が標準ライブラリの名前を挙げます。
   そのライブラリの RBS が宣言するものは、`.sigfactory/cache/` にキャッシュします。
   キャッシュのキーは、読んだライブラリの RBS ファイルそれぞれのパスと中身です。
   そのため、`rbs_collection.lock.yaml` を変えたときなど、どれかが変わったときだけ読み直します。

@@ -105,11 +105,15 @@ module Sigfactory
     # referenced lists the constants the app's checked code names that
     # nothing sigfactory read defines, and the classes and modules it
     # defines that no signature declares, which the app is asked about too.
+    # read names the standard libraries whose signatures are among the
+    # declared ones. With declared, the app is asked which of RBS's
+    # standard libraries it can call.
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?) -> Facts
-    def reflect(claims, declared = nil, referenced = nil)
+    # @rbs read: Array[String]
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [])
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
 
@@ -118,7 +122,8 @@ module Sigfactory
       scratch = File.join(@root, ".sigfactory", "facts.#{Process.pid}.json")
       request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
       begin
-        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h) }),
+        libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
+        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -156,23 +161,32 @@ module Sigfactory
     # defines are asked about too, and facts that were not asked about one
     # of them are read again: the checked files include ones, such as the
     # tests, that are no input of the facts.
+    # reading names the standard libraries whose signatures the
+    # declarations hold. Facts read with others of the ones the app can
+    # call are read again: the app says what a gem added to a class of
+    # Ruby's only for a class that was declared when it was asked, as Date
+    # is once the date library is read. So are facts that were not asked
+    # about a standard library this RBS ships.
     # @rbs declared: Declarations
     # @rbs libraries: bool
     # @rbs checked: Array[String]
-    #: (Declarations, libraries: bool, ?checked: Array[String]) -> Facts
-    def fresh_facts(declared, libraries:, checked: [])
+    # @rbs reading: Array[String]
+    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    def fresh_facts(declared, libraries:, checked: [], reading: [])
       claims = declared.claims
       names = (declared.names if libraries)
       current = facts
       referenced = (unknown_references(checked, declared, current) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
-      return reflect(claims, names, referenced) if current.nil? || (libraries && current.outside.nil?) || unasked || claims.unanswered(current.answers)
+      known = current&.libraries
+      unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
+      return reflect(claims, names, referenced, reading) if current.nil? || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       File.write(File.join(@root, FACTS), refreshed.to_json)

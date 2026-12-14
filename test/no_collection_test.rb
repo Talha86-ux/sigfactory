@@ -3,20 +3,19 @@
 require "test_helper"
 
 # The shop once it drops its RBS collection: sigfactory reads the core
-# signatures, the standard libraries the Steepfile names, and the app's own
-# files, and asks the booted app for every class of Rails its signatures
-# name. The run boots a copy of the shop, so it skips until the fixture's
+# signatures, the standard libraries the booted app says it can call, and
+# the app's own files, and asks the booted app for every class of Rails its
+# signatures name. The run boots a copy of the shop, so it skips until the fixture's
 # bundle is installed; SIGFACTORY_FIXTURE=required turns the skip into a
 # failure.
 class NoCollectionTest < Minitest::Test
   COLLECTION = ["rbs_collection.yaml", "rbs_collection.lock.yaml", ".gem_rbs_collection"].freeze
 
-  # The shop's own Steepfile, with the standard libraries its collection
-  # named. The tests stand on Minitest, whose signatures RBS ships.
+  # The shop's own Steepfile. It names no library: the collection named
+  # the standard ones, such as Minitest, which the tests stand on.
   STEEPFILE = <<~RUBY
     target :app do
       signature "sig"
-      library "date", "json", "minitest"
       check "app", "test"
     end
   RUBY
@@ -39,6 +38,11 @@ class NoCollectionTest < Minitest::Test
         Order.where(note: "x").order(:placed_at).pluck(:total)
         [2.days.ago, Time.current, "PCL-1".blank?, 3.kilograms, Time.next_pickup]
       end
+
+      def standard
+        [JSON.parse("{}"), Dir.mktmpdir, BigDecimal("1"), Date.current, Logger.new($stdout)]
+        JSON.prase("{}")
+      end
     end
   RUBY
 
@@ -46,9 +50,12 @@ class NoCollectionTest < Minitest::Test
   ASSOCIATIONS = "(associations: customer, coupon, line_items)"
 
   # Each planted mistake comes back in the model's words, as it does with
-  # the collection, and the right calls on the last two lines pass: a
-  # query, and what Active Support and the shop's library add to Integer,
-  # String, and Time, which the booted app reports.
+  # the collection, and the right calls on the last two lines of run pass:
+  # a query, and what Active Support and the shop's library add to Integer,
+  # String, and Time, which the booted app reports. So do the calls into
+  # the standard libraries: the booted app has loaded json, tmpdir, date,
+  # and logger, its bundle holds bigdecimal, and RBS ships the signatures
+  # of each, with what Active Support adds to Date beside them.
   MISTAKES = <<~TEXT
     app/probe.rb:3:16: [error] Order has no column nte. Did you mean note? #{COLUMNS}
     app/probe.rb:4:29: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -62,6 +69,7 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:12:16: [error] Order has no association custmer. Did you mean customer? #{ASSOCIATIONS}
     app/probe.rb:13:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String.
     app/probe.rb:14:10: [error] Type `::Order` does not have method `staus`
+    app/probe.rb:21:9: [error] Type `singleton(::JSON)` does not have method `prase`
   TEXT
 
   # What the shop's own code gets with the collection too: a method defined
@@ -107,12 +115,21 @@ class NoCollectionTest < Minitest::Test
       Shop.copy(dir, database: true)
       COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
-      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\nend\n")
+      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\nend\n")
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = (MISTAKES + KNOWN + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+
+      # The facts were read with those libraries declared, and name them,
+      # so the next check needs no boot: it runs with no bin/rails.
+      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
+      assert_equal %w[bigdecimal date json logger minitest tmpdir], libraries.read & %w[bigdecimal date json logger minitest tmpdir]
+      assert_equal libraries.loaded, libraries.read
+      assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
+      FileUtils.rm(File.join(dir, "bin/rails"))
+      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       refute_match(/ClassMethods\[|Relation::Methods|Arel::Nodes::t\b/, order)

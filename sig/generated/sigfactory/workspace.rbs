@@ -70,11 +70,15 @@ module Sigfactory
     # referenced lists the constants the app's checked code names that
     # nothing sigfactory read defines, and the classes and modules it
     # defines that no signature declares, which the app is asked about too.
+    # read names the standard libraries whose signatures are among the
+    # declared ones. With declared, the app is asked which of RBS's
+    # standard libraries it can call.
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?) -> Facts
+    # @rbs read: Array[String]
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
 
     # Why sigfactory cannot boot an app here, nil when it can try.
     # : () -> String?
@@ -97,11 +101,18 @@ module Sigfactory
     # defines are asked about too, and facts that were not asked about one
     # of them are read again: the checked files include ones, such as the
     # tests, that are no input of the facts.
+    # reading names the standard libraries whose signatures the
+    # declarations hold. Facts read with others of the ones the app can
+    # call are read again: the app says what a gem added to a class of
+    # Ruby's only for a class that was declared when it was asked, as Date
+    # is once the date library is read. So are facts that were not asked
+    # about a standard library this RBS ships.
     # @rbs declared: Declarations
     # @rbs libraries: bool
     # @rbs checked: Array[String]
-    # : (Declarations, libraries: bool, ?checked: Array[String]) -> Facts
-    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String]) -> Facts
+    # @rbs reading: Array[String]
+    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
 
     # The constants the checked files name that neither a signature, the
     # facts, nor the source sigfactory reads defines, by where they are

@@ -206,6 +206,14 @@ module Sigfactory
     # : (Facts, Declarations) -> Array[String]
     def self.standard_libraries: (Facts, Declarations) -> Array[String]
 
+    # Whether the library named is a standard library of RBS's whose
+    # signatures were not read when the facts were. A class of one that
+    # was read, and that is still not declared, has no signature anywhere.
+    # @rbs facts: Facts
+    # @rbs library: String?
+    # : (Facts, String?) -> bool
+    def self.unread_library?: (Facts, String?) -> bool
+
     # Whether the signatures the app reads, sigfactory's own among them,
     # declare the class or module named; and, by the module a block of
     # methods defines, the self that runs them: for a concern's
@@ -585,7 +593,8 @@ module Sigfactory
 
       # The declaration line. A superclass or a self type that another
       # signature already gives is left to that one; one that no signature
-      # knows is left out, with the reason.
+      # knows is left out, with the reason, and so is a superclass that a
+      # signature declares as a module.
       # @rbs superclass: String?
       # : (?superclass: String?) -> String
       def header: (?superclass: String?) -> String
@@ -684,6 +693,14 @@ module Sigfactory
       # @rbs role: String
       # : (String, String) -> String?
       def known: (String, String) -> String?
+
+      # The superclass as a type. A signature the app reads may declare a
+      # class of a library as a module, and RBS refuses the whole signature
+      # of a class that inherits from one, so the class is written with no
+      # superclass then.
+      # @rbs name: String
+      # : (String) -> String?
+      def inheritable: (String) -> String?
 
       # @rbs kind: Symbol
       # @rbs name: String

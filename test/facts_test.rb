@@ -58,6 +58,18 @@ class FactsTest < Minitest::Test
     assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
   end
 
+  # The shop reads its collection, whose lock names most of the standard
+  # libraries the shop can call, and names none that the bundle has no gem
+  # for and no gem's signatures lean on, such as zlib.
+  def test_the_shop_names_the_standard_libraries_it_can_call
+    libraries = Shop.facts.libraries or flunk
+    assert_equal Sigfactory::Signatures::STANDARD_LIBRARIES.sort, libraries.asked
+    assert_equal %w[bigdecimal date json logger minitest tmpdir zlib], libraries.loaded & %w[abbrev bigdecimal date json logger minitest pty tmpdir zlib]
+    assert_equal %w[bigdecimal date json logger minitest tmpdir], libraries.read & %w[abbrev bigdecimal date json logger minitest pty tmpdir zlib]
+    assert_empty libraries.read - libraries.loaded
+    assert_equal "facts.libraries.loaded[0]: expected string, got 1", refusal { _1["libraries"]["loaded"] = [1] }
+  end
+
   def test_the_shop_reads_as_its_models_say
     order = Shop.facts.model("Order")
     assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order], Shop.facts.models.map(&:name)
@@ -215,7 +227,7 @@ class FactsTest < Minitest::Test
   end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 18", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 19", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[35].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][35]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

@@ -119,7 +119,17 @@ module Sigfactory
       # signature, and the facts describe those.
       project, declared = library_declarations
       facts = if project && declared
-                @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared, nil))
+                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared, nil), standard_libraries(project))
+                # The app is read again with the libraries it says it can
+                # call declared, as fresh_facts would.
+                added = project.added_libraries
+                project.reading(read.libraries&.loaded || [])
+                if project.added_libraries == added
+                  read
+                else
+                  declared = declarations(project)
+                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared, nil), standard_libraries(project))
+                end
               else
                 @workspace.reflect(Declarations.read(@workspace.root, []).claims)
               end
@@ -131,8 +141,7 @@ module Sigfactory
     #: () -> Integer
     def rbs
       project = Project.open(@workspace.root)
-      declared = declarations(project)
-      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files)
+      declared, facts = declared_facts(project)
       @workspace.write_signatures(facts, declared, outlines(project, facts)).each do |path|
         @out.puts "#{File.file?(File.join(@workspace.root, path)) ? "wrote" : "removed"} #{path}"
       end
@@ -147,8 +156,43 @@ module Sigfactory
       return nil unless File.file?(File.join(@workspace.root, Init::STEEPFILE))
 
       project = Project.open(@workspace.root)
-      project.missing_collection ? nil : [project, declarations(project)]
+      return nil if project.missing_collection
+
+      project.reading(@workspace.facts&.libraries&.loaded || [])
+      [project, declarations(project)]
     end
+
+    # What the project's signatures declare and the app's facts, each read
+    # with what the other says of the standard libraries: the facts name
+    # the ones the app can call, the project reads their signatures, and
+    # the app is asked with those declared. The facts as written name them
+    # before any boot, so only the first read of an app with no RBS
+    # collection, and the one after its libraries changed, boots it twice.
+    # @rbs project: Project
+    #: (Project) -> [Declarations, Facts]
+    def declared_facts(project)
+      project.reading(@workspace.facts&.libraries&.loaded || [])
+      declared = declarations(project)
+      facts = fresh_facts(project, declared)
+      added = project.added_libraries
+      project.reading(facts.libraries&.loaded || [])
+      return [declared, facts] if project.added_libraries == added
+
+      declared = declarations(project)
+      [declared, fresh_facts(project, declared)]
+    end
+
+    # @rbs project: Project
+    # @rbs declared: Declarations
+    #: (Project, Declarations) -> Facts
+    def fresh_facts(project, declared)
+      @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
+    end
+
+    # The standard libraries of RBS's whose signatures the project reads.
+    # @rbs project: Project
+    #: (Project) -> Array[String]
+    def standard_libraries(project) = project.read_libraries(Signatures::STANDARD_LIBRARIES.sort)
 
     # What the signatures outside sig/sigfactory/ declare, read before
     # anything is written, so a file that does not parse stops sigfactory.
@@ -269,27 +313,30 @@ module Sigfactory
       missing = project.missing_collection
 
       before = text_of(Workspace::FACTS)
+      project.reading(@workspace.facts&.libraries&.loaded || [])
       declared = declarations(project)
-      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files)
-      if write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types) }
-        @out.puts "wrote #{Init::CONFIG}"
-        # The config is an input of the facts. Read again, they record it,
-        # so check --frozen does not call them stale.
-        facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files)
-      else
-        @out.puts "#{Init::CONFIG} is already there"
-      end
-      # Which standard libraries the app leans on is known once the app is
-      # read. A Steepfile sigfactory wrote just now is sigfactory's to finish;
-      # one the app had stays as it is, and sigfactory untyped names them.
-      libraries = wrote_steepfile && missing.nil? ? Signatures.standard_libraries(facts, declared) : [] #: Array[String]
-      unless libraries.empty?
+      facts = fresh_facts(project, declared)
+      # The config is an input of the facts, and so are the standard
+      # libraries they were read with. The facts are read again below, once
+      # both are settled, so a first init boots the app twice and no more.
+      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types) } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
+      # Which standard libraries the app can call, and which it leans on
+      # beyond what its collection locks, is known once the app is read. A
+      # Steepfile sigfactory wrote just now is sigfactory's to finish, so
+      # plain Steep reads what sigfactory reads. One the app had stays as it
+      # is: sigfactory reads the libraries the app can call all the same,
+      # and sigfactory untyped names the ones a collection leaves out.
+      project.reading(facts.libraries&.loaded || [])
+      libraries = missing.nil? ? (project.added_libraries | Signatures.standard_libraries(facts, declared)).sort : [] #: Array[String]
+      if wrote_steepfile && !libraries.empty?
         File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked, libraries))
         @out.puts "added library #{libraries.map(&:inspect).join(", ")} to #{Init::STEEPFILE}"
         project = Project.open(root)
-        declared = declarations(project)
-        facts = @workspace.fresh_facts(declared, libraries: true, checked: project.checked_files)
+      elsif !project.added_libraries.empty?
+        @out.puts "#{Init::STEEPFILE} does not name every standard library the app can call; sigfactory reads them all the same. " \
+                  "For plain Steep, add this line to a target: library #{project.added_libraries.map(&:inspect).join(", ")}"
       end
+      declared, facts = declared_facts(project)
       @out.puts(facts.to_json == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
       sources = outlines(project, facts)
       touched = @workspace.write_signatures(facts, declared, sources)
@@ -420,9 +467,15 @@ module Sigfactory
         @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install"
         return nil
       end
-      declared = declarations(project)
-      claims = declared.claims
-      facts = frozen ? frozen_facts(claims) : @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files)
+      if frozen
+        # The committed facts name the standard libraries the signatures
+        # were written with.
+        project.reading(@workspace.facts&.libraries&.loaded || [])
+        declared = declarations(project)
+        facts = frozen_facts(declared.claims)
+      else
+        declared, facts = declared_facts(project)
+      end
       return nil unless facts
 
       sources = outlines(project, facts)
@@ -550,8 +603,7 @@ module Sigfactory
     #: (json: bool) -> Integer
     def untyped(json:)
       project = Project.open(@workspace.root)
-      declared = declarations(project)
-      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files)
+      declared, facts = declared_facts(project)
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
       entries = owned + Signatures.untyped(facts, declared, outlines(project, facts))
       entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|

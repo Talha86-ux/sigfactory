@@ -19,6 +19,7 @@ module Sigfactory
     :unloaded, #: Array[String]
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
+    :libraries, #: Facts::Libraries?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
     :config_options, #: Array[String]
@@ -28,7 +29,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 18 #: Integer
+    FORMAT = 19 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -211,6 +212,19 @@ module Sigfactory
       :nesting #: Array[String]
     )
 
+    # The standard libraries sigfactory asked the booted app about, by the
+    # names RBS ships their signatures under; the ones the app can call,
+    # because it has loaded a file of the library or its bundle holds the
+    # gem; and, of those, the ones whose signatures sigfactory read when it
+    # asked, so the classes they declare were among the declared ones: the
+    # Steepfile named it, a collection locked it, or sigfactory read it
+    # because earlier facts said the app can call it.
+    Libraries = Data.define(
+      :asked, #: Array[String]
+      :loaded, #: Array[String]
+      :read #: Array[String]
+    )
+
     # A class or module outside the app's own code that one of the app's
     # mixes in, descends from, takes as its self type, or names, or that
     # holds one of those, which the signatures the app read when sigfactory asked did
@@ -355,6 +369,7 @@ module Sigfactory
         unloaded: unloaded,
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace) } },
         referenced: referenced&.map(&:to_h),
+        libraries: libraries&.to_h,
         patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
                                      library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
         config_options: config_options,
@@ -412,6 +427,7 @@ module Sigfactory
           unloaded: each("unloaded") { _1.as(String) },
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
+          libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
                                          library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },
                                          superclasses: _1.each("superclasses") { |name| name.as(String) }, extended: _1.each("extended") { |name| name.as(String) }) },

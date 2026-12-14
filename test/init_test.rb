@@ -144,6 +144,27 @@ class InitTest < Minitest::Test
     end
   end
 
+  # A target that turns the collection off gets the standard libraries the
+  # app can call from sigfactory, whatever its Steepfile names. The file is
+  # the app's, so init says which line plain Steep needs and leaves it.
+  def test_a_steepfile_with_no_collection_is_told_the_libraries_plain_steep_needs
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      bare(dir)
+      steepfile = %(target :app do\n  signature "sig"\n  disable_collection\n  library "json"\n  check "app"\nend\n)
+      File.write(File.join(dir, "Steepfile"), steepfile)
+      status, out, = Shop.sigfactory(dir, "init")
+      assert_equal 0, status
+      line = out.lines.find { _1.start_with?("Steepfile does not name") } or flunk(out)
+      assert_match(/\ASteepfile does not name every standard library the app can call; sigfactory reads them all the same\. For plain Steep, add this line to a target: library "base64", "bigdecimal", /, line)
+      assert_includes line, %("date")
+      refute_includes line, %("json")
+      assert_equal steepfile, File.read(File.join(dir, "Steepfile"))
+      libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
+      assert_equal libraries.loaded, libraries.read
+    end
+  end
+
   # The install reaches the network, so a stand-in takes its place: first
   # an offline failure, then a signal, then a command that puts the
   # fixture's lock and collection where `rbs collection install` puts them,

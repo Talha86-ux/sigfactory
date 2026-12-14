@@ -327,6 +327,23 @@ class SignaturesTest < Minitest::Test
       .select { _1.first == "StubQuote" }
   end
 
+  # A signature of a library may declare a class of the library as a module.
+  # RBS refuses a class that inherits from a module, and the checker then
+  # reads nothing, so the class is written with no superclass.
+  def test_a_superclass_that_a_signature_declares_as_a_module_is_left_out
+    outlines = Sigfactory::Outline.of("class StubQuote < Unknown::Quote\nend\n")
+    Dir.mktmpdir do |dir|
+      Shop.app_signatures.merge("sig/unknown.rbs" => "module Unknown\n  module Quote\n  end\nend\n").each { Probe.write(dir, _1, _2) }
+      declared = Sigfactory::Declarations.read(dir, [Shop.library])
+      assert_equal "#{Sigfactory::Signatures::HEADER}class ::StubQuote\nend\n", Sigfactory::Signatures.of(Shop.facts, declared, outlines).fetch("stub_quote.rbs")
+      assert_equal [["StubQuote", Sigfactory::Facts::Untyped.new(
+        subject: "superclass Unknown::Quote",
+        reason: "a signature the app reads declares Unknown::Quote as a module, and a class cannot inherit from a module in RBS, so sigfactory leaves it out",
+        fix: nil
+      )]], Sigfactory::Signatures.untyped(Shop.facts, declared, outlines).select { _1.first == "StubQuote" }
+    end
+  end
+
   # Two files that define one method in two ways leave which one wins to
   # the order they load in, which the text does not say.
   def test_a_method_two_files_define_differently_takes_anything

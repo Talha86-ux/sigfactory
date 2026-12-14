@@ -48,6 +48,26 @@ module Sigfactory
     # : () -> [Project, Declarations]?
     def library_declarations: () -> [ Project, Declarations ]?
 
+    # What the project's signatures declare and the app's facts, each read
+    # with what the other says of the standard libraries: the facts name
+    # the ones the app can call, the project reads their signatures, and
+    # the app is asked with those declared. The facts as written name them
+    # before any boot, so only the first read of an app with no RBS
+    # collection, and the one after its libraries changed, boots it twice.
+    # @rbs project: Project
+    # : (Project) -> [Declarations, Facts]
+    def declared_facts: (Project) -> [ Declarations, Facts ]
+
+    # @rbs project: Project
+    # @rbs declared: Declarations
+    # : (Project, Declarations) -> Facts
+    def fresh_facts: (Project, Declarations) -> Facts
+
+    # The standard libraries of RBS's whose signatures the project reads.
+    # @rbs project: Project
+    # : (Project) -> Array[String]
+    def standard_libraries: (Project) -> Array[String]
+
     # What the signatures outside sig/sigfactory/ declare, read before
     # anything is written, so a file that does not parse stops sigfactory.
     # @rbs project: Project

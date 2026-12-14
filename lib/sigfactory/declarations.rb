@@ -144,10 +144,11 @@ module Sigfactory
       return unless entry.is_a?(Hash)
 
       params, superclass, self_type, aliased, members = entry.values_at("type_params", "superclass", "self_type", "alias", "members")
-      return unless params.is_a?(Array) && params.all?(String) && [superclass, self_type, aliased].all? { [true, false].include?(_1) }
+      mod = entry["module"]
+      return unless params.is_a?(Array) && params.all?(String) && [superclass, self_type, aliased, mod].all? { [true, false].include?(_1) }
       return unless members.is_a?(Array) && members.all? { _1.is_a?(Array) && _1.size == 2 && KINDS.key?(_1[0]) && _1[1].is_a?(String) }
 
-      { type_params: params, superclass: superclass, self_type: self_type, alias: aliased,
+      { type_params: params, superclass: superclass, self_type: self_type, alias: aliased, module: mod,
         members: Set.new(members.map { [KINDS.fetch(_1), _2] }) }
     end
 
@@ -217,9 +218,10 @@ module Sigfactory
     def absorb(others)
       others.each do |name, other|
         params = [] #: Array[String]
-        entry = @entries[name] ||= { type_params: params, superclass: false, self_type: false, alias: false, members: Set.new }
+        entry = @entries[name] ||= { type_params: params, superclass: false, self_type: false, alias: false, module: false, members: Set.new }
         entry[:type_params] = other[:type_params] unless other[:type_params].empty?
         entry[:superclass] ||= other[:superclass]
+        entry[:module] ||= other[:module]
         entry[:self_type] ||= other[:self_type]
         entry[:alias] ||= other[:alias]
         entry[:members] = entry[:members] | other[:members]
@@ -288,6 +290,13 @@ module Sigfactory
     # @rbs name: String
     #: (String) -> bool
     def superclass?(name) = @entries.dig(name, :superclass) || false
+
+    # Whether a signature declares the name as a module. No class can name
+    # it as its superclass then, whatever the name is in Ruby: RBS refuses a
+    # class that inherits from a module.
+    # @rbs name: String
+    #: (String) -> bool
+    def module?(name) = @entries.dig(name, :module) || false
 
     # @rbs name: String
     #: (String) -> bool
@@ -527,7 +536,7 @@ module Sigfactory
     #: (RBS::TypeName) -> Hash[Symbol, untyped]
     def entry(name)
       params = [] #: Array[String]
-      @entries[name.to_s.delete_prefix("::")] ||= { type_params: params, superclass: false, self_type: false, alias: false, members: Set.new }
+      @entries[name.to_s.delete_prefix("::")] ||= { type_params: params, superclass: false, self_type: false, alias: false, module: false, members: Set.new }
     end
 
     # @rbs decl: untyped
@@ -541,6 +550,7 @@ module Sigfactory
         entry[:type_params] = decl.type_params.map(&:to_s) unless decl.type_params.empty?
         entry[:superclass] ||= decl.is_a?(RBS::AST::Declarations::Class) && !decl.super_class.nil?
         entry[:self_type] ||= decl.is_a?(RBS::AST::Declarations::Module) && !decl.self_types.empty?
+        entry[:module] ||= decl.is_a?(RBS::AST::Declarations::Module)
         decl.members.each { member(entry, _1, name.to_namespace) }
       when RBS::AST::Declarations::Interface
         name = decl.name.with_prefix(namespace)

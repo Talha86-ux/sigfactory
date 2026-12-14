@@ -533,11 +533,13 @@ module Portable
     was = web
     web, report[:integration] = PortableIntegration.render(File.binread("#{root}/Gemfile.lock"), cache, web, output,
       report.fetch(:assertions), report.fetch(:routes))
+    RBS::Parser.parse_signature(web)
+    # The route and integration certificates read this file, so it holds
+    # what the stage wrote and nothing of the contracts after it.
+    File.write("#{output}/integrated.rbs", web)
     stood[:integration] = web
     measured = measure(summarized, web) unless web == was
     web, measured = contracts.stage("integration", web, measured) { measure(summarized, _1) }
-    RBS::Parser.parse_signature(web)
-    File.write("#{output}/integrated.rbs", web)
     report[:integrated] = measured
 
     was = web

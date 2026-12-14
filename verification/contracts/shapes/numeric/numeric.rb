@@ -31,7 +31,6 @@ module Contracts
       objects = page.report.dig(:contracts, :objects, :rows) || []
       parsers = page.wrote("numeric_parsers")&.fetch(:parsers) || []
       rows = []
-      noted = Hash.new { |hash, path| hash[path] = [] }
       objects.each do |object|
         path = object[:path]
         own = parsers.select { _1[:owner] == object[:owner] }
@@ -39,15 +38,13 @@ module Contracts
         source = page.checked.fetch(path)
         klass = PortableSchema.parse(source).grep(Prism::ClassNode).find { _1.constant_path.slice == object[:owner] }
         helper = klass.body.body.grep(Prism::DefNode).find { _1.name.to_s == object[:helper] }
-        lines = source.lines
         own.flat_map { _1[:uses] }.each do |use|
           PortableNumeric.annotation_sites(helper, use).each do |statement, type, via|
             line = statement.location.end_line
-            # A line that ends in more than the statement, a comment too,
-            # or that took a note already, takes none.
-            next if noted[path].include?(line) || !lines.fetch(line - 1).byteslice(statement.location.end_column..).strip.empty?
+            # A line that ends in more than the statement, a comment or a
+            # note of this contract too, takes none.
+            next unless page.takes_note?(path, line, after: statement.location.end_column)
             page.annotate(path, line, "#: #{type}")
-            noted[path] << line
             rows << { path:, line:, type:, via: }
           end
         end

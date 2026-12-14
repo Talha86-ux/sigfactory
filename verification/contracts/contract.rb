@@ -295,18 +295,30 @@ module Contracts
 
     # The files as the checker reads them at this contract: the checked
     # files with the notes that the stages and contracts before put in
-    # them.
+    # them, and the notes of this contract so far.
     def checked
-      run.checked or raise "#{@contract.name}: the pipeline hands on no checked files at this place (stage ..., checked:)"
+      handed = run.checked or raise "#{@contract.name}: the pipeline hands on no checked files at this place (stage ..., checked:)"
+      @annotations.empty? ? handed : Contracts.annotated(handed, @annotations)
+    end
+
+    # Whether one line of a checked file can take a note: nothing but
+    # space follows the column, a byte of the line as Prism counts it. A
+    # line that ends in a comment takes none, and neither does a line that
+    # this contract put a note in, so two facts about one line give one
+    # note.
+    def takes_note?(path, line, after:)
+      source = checked.fetch(path) { raise ArgumentError, "#{@contract.name}: #{path} is not a checked file" }
+      text = source.lines.fetch(line - 1) { raise ArgumentError, "#{@contract.name}: #{path} has no line #{line}" }
+      text.byteslice(after..).to_s.strip.empty?
     end
 
     # Puts a note for the checker at the end of one line of a checked
     # file: a type assertion (`#: T`) or an annotation (`# @type ...`).
     # The note is a comment, so it moves no line and no column, and the
     # checker of the stages after this contract reads it. Whether the
-    # line can take the note is the contract's to see first: the line may
-    # end in a comment already. The report holds the notes as
-    # `annotations`.
+    # line can take the note is the contract's to see first
+    # (`takes_note?`): the line may end in a comment already. The report
+    # holds the notes as `annotations`.
     def annotate(path, line, note)
       raise ArgumentError, "#{@contract.name}: a note for the checker is one comment, not #{note.inspect}" unless note.match?(/\A#[^\r\n]+\z/)
       source = checked.fetch(path) { raise ArgumentError, "#{@contract.name}: #{path} is not a checked file" }

@@ -190,6 +190,7 @@ module Contracts
       @report[:contracts] = {}
       @signatures = {}
       @measures = {}
+      @checked = {}
       @staged = []
     end
 
@@ -223,6 +224,7 @@ module Contracts
         @signatures[contract] = written
         notes = report[:annotations]
         checked = Contracts.annotated(checked, notes) if notes
+        @checked[contract.name] = checked if handed
         measured = @measures[contract.name] = yield(written, checked) unless written == text && !notes
         text = written
       end
@@ -239,6 +241,12 @@ module Contracts
     # contract did not run: for a stage of the chain that reads them in
     # the middle of a place.
     def signatures(name) = @signatures.find { |contract, _| contract.name == name }&.last
+
+    # The checked files as they stood after one contract, with its notes
+    # and the notes before it, or nil where the contract did not run at a
+    # place that hands files on: for a reader in the middle of a place,
+    # where the place gives the files after its last contract.
+    def checked(name) = @checked[name]
 
     # How many calls each contract's probe saw refused, by contract. A
     # probe checks a small class against the signatures as they stood

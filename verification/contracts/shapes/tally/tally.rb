@@ -34,29 +34,27 @@ module Contracts
     def self.write(page)
       # The object contract notes its rows, an empty list where it typed no class.
       rows = page.report.dig(:contracts, :objects, :rows) || []
-      facts = facts(page.checked, rows)
-      facts.each { page.annotate(_1.fetch(:path), _1.fetch(:line), "#: #{_1.fetch(:type)}") }
+      # Each max_by line that can take the note, with what the contract
+      # read there. A line that already ends in other text, such as a
+      # comment or the note of an earlier row, takes none.
+      facts = rows.filter_map do |row|
+        fact = fact(page.checked, row)
+        next unless fact && page.takes_note?(fact[:path], fact[:line], after: fact[:column])
+        page.annotate(fact[:path], fact[:line], "#: #{fact[:type]}")
+        fact
+      end
       page.note(facts:)
     end
 
-    # Each max_by line that can take the note, with what the contract read
-    # there. A line that already ends in other text, such as a comment or
-    # the note of an earlier row, takes none.
-    def self.facts(checked, rows)
-      noted = []
-      rows.filter_map do |row|
-        element = row[:input][/\A::Array\[(.+)\]\z/, 1]
-        next unless element && ELEMENT.match?(element)
-        path = row.fetch(:path)
-        source = checked.fetch(path)
-        klass = PortableSchema.parse(source).grep(Prism::ClassNode).find { _1.constant_path.slice == row[:owner] }
-        helper = klass&.body&.body&.grep(Prism::DefNode)&.find { _1.name.to_s == row[:helper] }
-        fact = extract(helper, element) or next
-        line = source.lines.fetch(fact[:line] - 1)
-        next unless line.byteslice(fact[:column]..).strip.empty? && !noted.include?([path, fact[:line]])
-        noted << [path, fact[:line]]
-        fact.merge(path:, owner: row[:owner], helper: row[:helper])
-      end
+    # What the contract reads in the helper of one row of the object
+    # contract, or nil where the helper is not the guarded tally.
+    def self.fact(checked, row)
+      element = row[:input][/\A::Array\[(.+)\]\z/, 1]
+      return unless element && ELEMENT.match?(element)
+      path = row.fetch(:path)
+      klass = PortableSchema.parse(checked.fetch(path)).grep(Prism::ClassNode).find { _1.constant_path.slice == row[:owner] }
+      helper = klass&.body&.body&.grep(Prism::DefNode)&.find { _1.name.to_s == row[:helper] }
+      extract(helper, element)&.merge(path:, owner: row[:owner], helper: row[:helper])
     end
 
     def self.read_only_test?(node, arrays, hashes)

@@ -447,9 +447,9 @@ module Portable
     # and the stages after the formatting contract read them as
     # `summarized`.
     formatted, _, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
-    # The action probe at the end reads the files with the notes of the
-    # action contract alone, as it did before the tally contract.
-    checked = Contracts.annotated(files, report.dig(:contracts, :actions, :annotations) || [])
+    # The action probe at the end reads the files as they stood after the
+    # action contract, without the notes of the contracts after it.
+    checked = contracts.checked("actions") || files
     report[:propagated] = contracts.measured("flow") || report[:testing]
     report[:updated] = contracts.measured("updates") || report[:propagated]
     report[:linked] = contracts.measured("predicates") || report[:updated]

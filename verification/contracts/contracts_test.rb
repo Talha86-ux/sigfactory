@@ -373,6 +373,9 @@ class ContractsTest < Minitest::Test
       assert_equal({ read: "size = size.to_i #: ::Integer\r\n", written: true }, report[:contracts][:note_reader])
       assert_equal({ unresolved: "nothing to say" }, report[:contracts][:note_stop])
       assert_equal 1, pipeline.measured("note_first")
+      # The files after a contract in the middle of the place, by its name.
+      assert_equal [noted, noted, "#{noted} #: ::String"], %w[note_first note_stop note_wide].map { pipeline.checked(_1).fetch("app/stamp.rb") }
+      assert_nil pipeline.checked("note_code")
       # A place that hands on no files gives two values, as before.
       assert_equal ["", nil], Contracts::Pipeline.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("formatted", "", nil) { nil }
     end
@@ -381,6 +384,14 @@ class ContractsTest < Minitest::Test
     assert_match(/hands on no checked files/, assert_raises(RuntimeError) { run.call(nil) }.message)
     assert_match(%r{app/stamp.rb is not a checked file}, assert_raises(ArgumentError) { run.call({}) }.message)
     assert_match(%r{app/stamp.rb has no line 2}, assert_raises(ArgumentError) { run.call("app/stamp.rb" => "one\n") }.message)
+    # A line takes a note where nothing follows the column, and one note
+    # of a contract: the contract reads the files with its own notes.
+    asking = "    def self.write(page)\n      room = -> { [page.takes_note?(\"app/stamp.rb\", 1, after: 4), page.takes_note?(\"app/stamp.rb\", 1, after: 12), page.takes_note?(\"app/stamp.rb\", 2, after: 3)] }\n" \
+      "      before = room.call\n      page.annotate(\"app/stamp.rb\", 1, \"#: ::Integer\")\n      page.note(before:, after: room.call, read: page.checked.fetch(\"app/stamp.rb\"))\n    end"
+    twice = Contracts.all(root("shapes/note_twice" => asking)).first.implementation
+    _, told = twice.render(Contracts::Run.new(files: {}, report: {}, text: "", checked: { "app/stamp.rb" => "size = count  \nname # kept\n" }))
+    assert_equal [[false, true, false], [false, false, false], "size = count   #: ::Integer\nname # kept\n"], told.values_at(:before, :after, :read)
+    assert_match(%r{app/seal.rb is not a checked file}, assert_raises(ArgumentError) { Contracts::Page.new(first, Contracts::Run.new(checked: {})).takes_note?("app/seal.rb", 1, after: 0) }.message)
     bad = Contracts.all(root("shapes/note_code" => format(note, 1, "\"size = 1\"", ""))).first.implementation
     assert_match(/is one comment, not "size = 1"/, assert_raises(ArgumentError) { bad.render(Contracts::Run.new(files: {}, report: {}, text: "", checked: { "app/stamp.rb" => "one\n" })) }.message)
   end

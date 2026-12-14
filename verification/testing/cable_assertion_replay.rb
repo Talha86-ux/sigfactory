@@ -8,8 +8,12 @@ module CableAssertionReplay
   def self.replay(plan, turbo_root)
     minitest_id = plan.fetch("sources").fetch("lib/minitest/assertions.rb").fetch("gem")
     cable_id = plan.fetch("sources").fetch("lib/action_cable/test_helper.rb").fetch("gem")
-    gem "minitest", "= #{minitest_id.delete_prefix('minitest-')}"
-    gem "actioncable", "= #{cable_id.delete_prefix('actioncable-')}"
+    begin
+      gem "minitest", "= #{minitest_id.delete_prefix('minitest-')}"
+      gem "actioncable", "= #{cable_id.delete_prefix('actioncable-')}"
+    rescue Gem::LoadError => error
+      return { unresolved: "the locked #{error.name} #{error.requirement} is not installed as a gem" }
+    end
     require "active_support/all"
     require "action_cable"
     require "action_cable/subscription_adapter/test"
@@ -91,11 +95,16 @@ module CableAssertionReplay
     require "tmpdir"
     require "rubygems/installer"
     require_relative "../dependencies/inventory"
+    require_relative "../dependencies/archive_dependency"
     require_relative "../dependencies/installed_archives"
     require_relative "portable_cable_assertions"
-    plan = PortableCableAssertions.plan(File.binread(lock_file), cache)
+    lock = File.binread(lock_file)
+    plan = PortableCableAssertions.plan(lock, cache)
     return plan if plan[:unresolved]
     id = plan.fetch(:sources).fetch(PortableCableAssertions::MINITEST).fetch(:gem)
+    # Action Cable and its Rails gems come from the archive cache when the
+    # lock names versions this Ruby does not have, as minitest does.
+    archives = [File.join(cache, "#{id}.gem"), *ArchiveDependency.closure_archives(lock, cache, ["actioncable"])]
     # Turbo's helper goes to a folder of this run: the folder of installed
     # gems may be shared with another run, so nothing is written there.
     Dir.mktmpdir("sigfactory-cable-") do |scratch|
@@ -104,7 +113,7 @@ module CableAssertionReplay
         package = turbo.fetch(PortableCableAssertions::ENGINE).fetch(:gem)
         Gem::Package.new(File.join(cache, "#{package}.gem")).extract_files(turbo_root)
       end
-      output, status = InstalledArchives.within([File.join(cache, "#{id}.gem")]) do |root|
+      output, status = InstalledArchives.within(archives) do |root|
         Bundler.with_unbundled_env do
           # The methods the child runs count for this replay (run_evidence.rb).
           command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },

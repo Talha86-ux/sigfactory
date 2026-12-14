@@ -58,6 +58,10 @@ ActiveSupport.on_load(:action_mailer) { include ActionMailer::TrackedDelivery }
 # classes, and none of them knows what a library added.
 class String
   def tracking_number? = match?(/\A[A-Z]{3}-\d+\z/)
+
+  # Another name for a method Ruby wrote in C, which has no file to say
+  # who wrote the alias.
+  alias_method :begins_with?, :start_with?
 end
 
 module Tracking

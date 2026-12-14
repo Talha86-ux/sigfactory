@@ -1060,8 +1060,14 @@ module Sigfactory
             # A method written in C or in a file Ruby ships is Ruby's,
             # which RBS's core declares and which differs between Ruby
             # versions; one of a standard library is the Steepfile's to name.
+            # An alias of a method written in C or in the prelude has the
+            # same place, and anyone can have written it, as Active
+            # Support writes String#starts_with?: where it is Ruby's own,
+            # RBS declares it and Signatures leaves it out. An alias of a
+            # method in a library Ruby ships stays Ruby's: those libraries
+            # alias their own methods more often than their signatures say.
             file, = method.source_location
-            next if file.nil? || app_file?(file) || shipped?(file)
+            next if file.nil? || file.start_with?("<internal:") ? method.original_name == method.name : app_file?(file) || shipped?(file)
 
             Reflect.method_fact(name, singleton, :public, method)
           end

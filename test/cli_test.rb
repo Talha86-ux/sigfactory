@@ -151,6 +151,8 @@ class CLITest < Minitest::Test
           fix: declare a method in one of the app's signature files to give it a type
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
+        Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
+          fix: declare a method in one of the app's signature files to give it a type
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
         Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
@@ -158,7 +160,7 @@ class CLITest < Minitest::Test
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         SQLite3::ForkSafety::CoreExt methods: the signatures the app reads do not declare SQLite3::ForkSafety::CoreExt, so sigfactory writes its methods untyped, as the booted app reports them (it comes from sqlite3)
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        String added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
+        String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
@@ -184,7 +186,7 @@ class CLITest < Minitest::Test
       assert_equal({ "owner" => "Comment", "subject" => "association commentable",
                      "reason" => "a polymorphic association can hold a record of any model", "fix" => nil },
                    JSON.parse(out.lines.fetch(11)))
-      assert_equal 31, out.lines.size
+      assert_equal 32, out.lines.size
     end
   end
 

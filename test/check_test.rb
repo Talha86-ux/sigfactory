@@ -149,8 +149,9 @@ class CheckTest < Minitest::Test
 
   # What a library adds to a class of Ruby's own, as Active Support adds
   # `blank?` to every object, is answered untyped: a method on String, a
-  # module mixed into Integer, and a method on Time itself. Ruby's class
-  # stays closed to every other name.
+  # module mixed into Integer, a method on Time itself, and another name
+  # for a method of String that Ruby wrote in C. Ruby's class stays
+  # closed to every other name.
   def test_a_class_of_rubys_answers_what_a_library_adds_to_it
     found = Probe.check(<<~PROBE, rbs: "class Probe\n  def run: () -> untyped\nend\n").map(&:to_s)
       class Probe
@@ -161,6 +162,7 @@ class CheckTest < Minitest::Test
           3.kilogram
           Time.next_pickup
           Time.next_pikup
+          "PCL-1".begins_with?("PCL")
         end
       end
     PROBE

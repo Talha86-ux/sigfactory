@@ -36,6 +36,9 @@ class ReflectTest < Minitest::Test
     def label = "parcel"
 
     def weight = 1
+
+    # Another name for a method Ruby wrote in C.
+    alias_method :kind, :class
   end
 
   # A reader with no booted app behind it: no file is the app's.
@@ -49,8 +52,11 @@ class ReflectTest < Minitest::Test
   # Ruby lists what a prepended module defines among the class's own
   # methods and answers with the module's definition. The class's own is
   # the one below it, and a method of the module alone is not the class's.
-  def test_a_method_under_a_prepended_module_is_still_the_classes_own
-    assert_equal %w[label weight], reader.send(:library_methods, Parcel).map { _1[:name] }
+  # An alias of a method written in C has no file, as that method has
+  # none, and is the class's own all the same.
+  def test_a_method_under_a_prepended_module_and_an_alias_of_a_c_method_are_the_classes_own
+    assert_equal %w[kind label weight], reader.send(:library_methods, Parcel).map { _1[:name] }
+    assert_empty reader.send(:library_methods, Comparable)
   end
 
   # A class of Ruby's own has no file, a file Ruby ships, or line 0 of

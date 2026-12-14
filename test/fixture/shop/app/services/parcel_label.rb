@@ -17,7 +17,7 @@ class ParcelLabel
 
   # The library adds to Ruby's own classes too: a String, an Integer, and
   # Time answer what it added.
-  def self.number?(text) = String(text).tracking_number?
+  def self.number?(text) = String(text).tracking_number? && String(text).begins_with?(PREFIX)
 
   def self.limit = 20.kilograms
 

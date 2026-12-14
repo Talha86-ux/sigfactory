@@ -106,6 +106,8 @@ class FactsTest < Minitest::Test
     assert_equal ["class", nil, true], [string.kind, string.library, string.ruby]
     assert_includes string.library_methods.map(&:name), "tracking_number?"
     assert_includes string.library_methods.map(&:name), "squish"
+    # Another name the library gave a method Ruby wrote in C has no file.
+    assert_includes string.library_methods.map(&:name), "begins_with?"
     assert_empty string.library_methods.map(&:name) & %w[upcase unicode_normalize pretty_print]
     assert_includes patches.fetch("Integer").includes, "Tracking::Weight"
     assert_equal [["next_pickup", true]], patches.fetch("Time").library_methods.map { [_1.name, _1.singleton] }.select { _1.first == "next_pickup" }

@@ -60,8 +60,21 @@ module PortableRedirects
       "def assert_operator o1, op, o2 = UNDEFINED, msg = nil", "assert o1.__send__(op, o2), msg"] }
   }.freeze
 
+  # The flash types as the locked source adds them, or nil when the source
+  # does not add them in one call of plain symbols. The certificate hands this
+  # list to Lean beside the keywords of the written RBS, so the two sides of
+  # that check do not come from the one list the generator writes from.
+  def self.flash_types(source)
+    calls = source.lines.filter_map { _1[/\A\s*add_flash_types\(((?::\w+,\s*)*:\w+)\)\s*\z/, 1] }
+    calls.one? ? calls.first.scan(/:(\w+)/).flatten : nil
+  end
+
   def self.plan(lock, cache)
-    sources = PortableParameters.sources(lock, cache, files: MARKERS)
+    sources = PortableParameters.sources(lock, cache, files: MARKERS) do |path, source|
+      next {} unless path.end_with?("/metal/flash.rb")
+      types = flash_types(source)
+      { flash_types: types } if types
+    end
     return { unresolved: "missing matching redirect sources" } unless sources
     { lock: Digest::SHA256.hexdigest(lock), sources:, assertion_sources: PortableParameters.sources(lock, cache, files: ASSERTION_MARKERS) }
   end

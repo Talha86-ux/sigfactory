@@ -38,9 +38,6 @@ theorem default_assertion_requires_redirection (status : Nat) (matched : Bool)
 theorem successful_assignment_need_not_pass_default_assertion :
     (redirect false "/records" 200).isSome = true ∧ assertion 200 none true = false := by decide
 
-/-- The flash types Action Controller adds itself. -/
-def defaultFlashTypes : List String := ["alert", "notice"]
-
 /-- The option keys a redirect hands on to the response, once the flash took its own. -/
 def responseKeys (flashTypes : List String) (keys : List String) : List String :=
   keys.filter fun key => !(flashTypes.contains key) && key != "flash"
@@ -64,5 +61,145 @@ theorem unknown_symbol_is_refused :
 
 theorem required_route_is_not_a_symbol_destination :
     namedUrl ["root"] "user" = none := by decide
+
+/-! The symbol destinations of a redirect, for every application.
+
+`rows` is what the route conformance observed of each path helper: the
+number of parts it requires, and whether the contract left it untyped.
+`written` is the symbols that the written alias names. -/
+
+/-- One path helper the route conformance observed. -/
+structure PathHelper where
+  name : String
+  required : Nat
+  unresolved : Bool
+
+/-- The form of a symbol the contract writes for a helper: a lower-case letter
+or an underscore, then letters, digits, or underscores. A helper whose stem
+has another form never becomes a destination. -/
+def plainName : List Char → Bool
+  | [] => false
+  | c :: rest => (c.isLower || c == '_') && rest.all fun d => d.isAlphanum || d == '_'
+
+/-- The symbol that redirects to this helper, when there is one: a path
+helper with no required part, which the contract typed, with a plain name. -/
+def destination (row : PathHelper) : Option String :=
+  let chars := row.name.toList
+  let stem := chars.take (chars.length - 5)
+  if row.required == 0 && !row.unresolved && "_path".toList.isSuffixOf chars && plainName stem
+  then some (String.ofList stem) else none
+
+/-- The symbols the observation allows, in the order of the rows. -/
+def destinations (rows : List PathHelper) : List String := rows.filterMap destination
+
+/-- Both lists name the same symbols, whatever their order. -/
+def sameNames (listed written : List String) : Bool :=
+  listed.all (fun s => written.contains s) && written.all (fun s => listed.contains s)
+
+/-- The checker of the written alias of destinations: it names every symbol
+that the observed helpers allow, and nothing else. -/
+def acceptsSymbols (rows : List PathHelper) (written : List String) : Bool :=
+  sameNames (destinations rows) written
+
+theorem accepted_symbols_cover (rows : List PathHelper) (written : List String)
+    (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ destinations rows) :
+    s ∈ written := by
+  simp only [acceptsSymbols, sameNames, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.1 s hs
+  simpa using this
+
+theorem accepted_symbols_exact (rows : List PathHelper) (written : List String)
+    (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ written) :
+    s ∈ destinations rows := by
+  simp only [acceptsSymbols, sameNames, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.2 s hs
+  simpa using this
+
+theorem destination_needs_no_part (row : PathHelper) (s : String)
+    (h : destination row = some s) : row.required = 0 ∧ row.unresolved = false := by
+  unfold destination at h
+  dsimp only at h
+  split at h
+  · rename_i c
+    simp at c
+    exact ⟨c.1.1.1, by simpa using c.1.1.2⟩
+  · simp at h
+
+theorem accepted_symbol_is_url_helper (rows : List PathHelper) (written : List String)
+    (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ written) :
+    namedUrl (destinations rows) s = some (s ++ "_url") := by
+  have := accepted_symbols_exact rows written h s hs
+  simp [namedUrl, this]
+
+theorem root_is_a_destination :
+    acceptsSymbols [⟨"root_path", 0, false⟩, ⟨"user_path", 1, false⟩] ["root"] = true := by decide
+
+
+/-! The keywords of a redirect, for every application.
+
+`flashTypes` is the list the locked source gives the flash, and `written` is
+the keywords of one written signature: the options hash, or an overload that
+takes them as keywords. -/
+
+/-- One keyword as the written RBS holds it. -/
+structure Keyword where
+  name : String
+  optional : Bool
+  type : String
+  deriving DecidableEq
+
+/-- What a redirect takes: the two options of the response, one keyword for
+each flash type, and `flash`. A flash type takes any value, because the flash
+stores what it is given. The types of `status` and `allow_other_host` are the
+contract's own: Rack accepts an Integer or a Symbol as a status. -/
+def takenKeywords (flashTypes : List String) : List Keyword :=
+  [⟨"status", true, "redirect_status"⟩, ⟨"allow_other_host", true, "boolish"⟩] ++
+  flashTypes.map (fun t => ⟨t, true, "untyped"⟩) ++
+  [⟨"flash", true, "::Hash[untyped, untyped]"⟩]
+
+/-- The checker of the written keywords: it names every keyword a redirect
+takes, with its type, and nothing else. -/
+def acceptsKeywords (flashTypes : List String) (written : List Keyword) : Bool :=
+  (takenKeywords flashTypes).all (fun k => written.contains k) &&
+  written.all (fun k => (takenKeywords flashTypes).contains k)
+
+theorem accepted_keywords_cover (flashTypes : List String) (written : List Keyword)
+    (h : acceptsKeywords flashTypes written = true) (k : Keyword)
+    (hk : k ∈ takenKeywords flashTypes) : k ∈ written := by
+  simp only [acceptsKeywords, Bool.and_eq_true, List.all_eq_true] at h
+  simpa using h.1 k hk
+
+theorem accepted_keywords_exact (flashTypes : List String) (written : List Keyword)
+    (h : acceptsKeywords flashTypes written = true) (k : Keyword)
+    (hk : k ∈ written) : k ∈ takenKeywords flashTypes := by
+  simp only [acceptsKeywords, Bool.and_eq_true, List.all_eq_true] at h
+  simpa using h.2 k hk
+
+/-- Of the keywords an accepted signature writes, only the two options of the
+response reach the response. The flash types and `flash` stay with the flash. -/
+theorem accepted_keywords_reach_response (flashTypes : List String) (written : List Keyword)
+    (h : acceptsKeywords flashTypes written = true) (key : String)
+    (reaches : key ∈ responseKeys flashTypes (written.map (·.name))) :
+    key = "status" ∨ key = "allow_other_host" := by
+  simp [responseKeys] at reaches
+  obtain ⟨⟨k, hk, rfl⟩, hflash, hkey⟩ := reaches
+  have taken := accepted_keywords_exact flashTypes written h k hk
+  simp [takenKeywords] at taken
+  rcases taken with rfl | rfl | ⟨a, ha, rfl⟩ | rfl
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+  · exact absurd ha hflash
+  · exact absurd rfl hkey
+
+theorem alert_and_notice_are_flash_keywords :
+    acceptsKeywords ["alert", "notice"]
+      [⟨"status", true, "redirect_status"⟩, ⟨"allow_other_host", true, "boolish"⟩,
+       ⟨"notice", true, "untyped"⟩, ⟨"alert", true, "untyped"⟩,
+       ⟨"flash", true, "::Hash[untyped, untyped]"⟩] = true := by decide
+
+theorem a_keyword_that_lost_its_type_is_refused :
+    acceptsKeywords ["alert", "notice"]
+      [⟨"status", true, "redirect_status"⟩, ⟨"allow_other_host", true, "boolish"⟩,
+       ⟨"notice", true, "untyped"⟩, ⟨"flash", true, "::Hash[untyped, untyped]"⟩] = false := by decide
 
 end Sigfactory.Redirect

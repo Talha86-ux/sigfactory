@@ -4,6 +4,9 @@
 require_relative "../web/portable_parameters"
 
 module PortableGlobalID
+  # The conformance makes and parses global ids in a child process.
+  OBSERVED_BY = %w[global_id_conformance].freeze
+
   ID = "lib/global_id/identification.rb"
   VALUE = "lib/global_id/global_id.rb"
   URI = "lib/global_id/uri/gid.rb"

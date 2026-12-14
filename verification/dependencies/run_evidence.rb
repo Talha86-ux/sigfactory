@@ -70,9 +70,20 @@ module RunEvidence
   # define_method made is noted at its block, and counts for the def
   # around that block.
   class Trace
+    SETUP = 1
+    OBSERVED = 2
+
+    # True once the conformance marked calls it observes (RunEvidence.observing).
+    attr_reader :marked
+
+    # Each line holds the phases it ran in: SETUP, OBSERVED, or both.
     def initialize
       @seen = {}
-      @point = TracePoint.new(:call) { (@seen[_1.path] ||= {})[_1.lineno] = true }
+      @phase = SETUP
+      @point = TracePoint.new(:call) do |point|
+        lines = @seen[point.path] ||= {}
+        lines[point.lineno] = lines.fetch(point.lineno, 0) | @phase
+      end
     end
 
     def start = @point.enable
@@ -81,6 +92,22 @@ module RunEvidence
       @point.disable
       @seen
     end
+
+    def observing
+      @marked = true
+      @phase = OBSERVED
+      yield
+    ensure
+      @phase = SETUP
+    end
+  end
+
+  # Marks the calls a conformance observes, apart from what it does to set
+  # them up. For a measurement of a smaller unit than the whole closure: the
+  # phase of each method of the closure goes to <conformance>.phases.
+  # A conformance without evidence runs the block as it is.
+  def self.observing(&)
+    @trace ? @trace.observing(&) : yield
   end
 
   # { "gem path Owner#name@n" => body digest } for the noted lines that are
@@ -193,7 +220,7 @@ module RunEvidence
 
   def self.parts_folder(folder, name) = File.join(folder, PARTS, name)
 
-  def self.write(folder, name, seen, reached_file = nil)
+  def self.write(folder, name, seen, reached_file = nil, marked = false)
     # A body digest is in a form (tree_digest.rb) that does not move with the
     # Prism version; the child still loads the Prism of the conformance, so a
     # parser with fields the form does not know cannot stand in for it. The
@@ -229,6 +256,21 @@ module RunEvidence
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
     File.write(File.join(folder, "#{name}.closure"), lines.join)
+    if marked
+      names = { Trace::SETUP => "setup", Trace::OBSERVED => "observed", Trace::SETUP | Trace::OBSERVED => "both" }
+      phases = {}
+      seen.each do |file, lines|
+        gem, path = ActiveDefinitions.place(file, ActiveDefinitions.roots)
+        next unless gem && File.file?(file)
+        source = File.read(file)
+        lines.each do |line, phase|
+          method = MethodDigests.around(source, line) or next
+          key = "#{gem} #{path} #{method.key}"
+          phases[key] = phases.fetch(key, 0) | phase
+        end
+      end
+      File.write(File.join(folder, "#{name}.phases"), phases.sort.map { |key, phase| "#{key} #{names.fetch(phase)}\n" }.join)
+    end
     FileUtils.rm_rf(parts)
     FileUtils.rmdir(File.join(folder, PARTS)) if Dir.exist?(File.join(folder, PARTS)) && Dir.empty?(File.join(folder, PARTS))
     facts.dig("definitions", "displaced").each do |key, detail|
@@ -271,11 +313,11 @@ module RunEvidence
       # Parts that an earlier run of this conformance left do not count.
       Dir[File.join(parts_folder(folder, name), "*.json")].each { File.delete(_1) }
     end
-    trace = Trace.new
+    trace = @trace = Trace.new
     pid = Process.pid
     # Registered first, so it runs after the conformance's own at_exit blocks,
     # such as a test run. A forked child leaves no evidence of its own.
-    at_exit { write(folder, name, trace.stop, reached) if Process.pid == pid }
+    at_exit { write(folder, name, trace.stop, reached, trace.marked) if Process.pid == pid }
     trace.start
   end
 end

@@ -127,7 +127,8 @@ if $PROGRAM_NAME == __FILE__
                assertions = plan.dig("assertion_sources", "lib/minitest/assertions.rb")
                exact_assertions = assertions && assertions.fetch("gem") == minitest.full_name &&
                  Digest::SHA256.file(File.join(minitest.full_gem_path, "lib/minitest/assertions.rb")).hexdigest == assertions.fetch("sha256")
-               RedirectConformance.run.merge(plan, minitest: minitest.full_name, exact_assertion_source: !!exact_assertions)
+               observe = defined?(RunEvidence) ? RunEvidence.method(:observing) : ->(&block) { block.call }
+               observe.call { RedirectConformance.run }.merge(plan, minitest: minitest.full_name, exact_assertion_source: !!exact_assertions)
              else
                { unresolved: "redirect conformance requires matching locked sources" }
              end

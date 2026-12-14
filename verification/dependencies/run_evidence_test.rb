@@ -103,6 +103,23 @@ class RunEvidenceTest < Minitest::Test
     assert_equal [crease], facts.dig("closure", "ran_unlisted")
   end
 
+  def test_the_calls_a_conformance_marks_as_observed_get_their_phase
+    conformance = File.join(@dir, "mark_conformance.rb")
+    File.write(conformance, <<~RUBY)
+      require "set"
+      kept = Set.new([1])
+      RunEvidence.observing { puts Set[2].include?(2) && kept.include?(1) }
+    RUBY
+    out = File.join(@dir, "evidence")
+    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), conformance)
+    assert status.success?
+    assert_equal "true\n", stdout
+    phases = File.readlines(File.join(out, "mark_conformance.phases"), chomp: true).to_h { _1.split(" ", 4).values_at(2, 3) }
+    assert_equal "both", phases.fetch("Set#initialize@0")
+    assert_equal "observed", phases.fetch("Set#include?@0")
+    assert_equal File.readlines(File.join(out, "mark_conformance.closure")).size, phases.size
+  end
+
   def test_a_conformance_that_loads_it_first_leaves_its_evidence_when_it_ends
     conformance = File.join(@dir, "fold_conformance.rb")
     File.write(conformance, "require 'set'\nputs Set[1].sum\nexit 0 if fork.nil?\nProcess.wait\nDir.chdir('/')\n")

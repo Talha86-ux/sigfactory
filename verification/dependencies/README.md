@@ -531,6 +531,8 @@ For each line it finds the gem's locked version, reads the method from that vers
 A line is `same`, `differs`, or `unsourced` with the reason: not in the lock, a path gem, no archive, an archive that does not match the lock, no such file, or no such def. It prints the lines that are not the same and exits 1 when there is one.
 `metrics/README.md` has what it found on the targets.
 
+A conformance can mark the calls it observes with `RunEvidence.observing { ... }`; the evidence then also holds `<conformance>.phases`, each method of the closure with the phase it ran in (`setup`, `observed`, or `both`). The checks do not read it; it is for the measurement in `metrics/README.md` ("A smaller unit than the closure").
+
 ### A conformance in place of a reader
 
 Each release of a library with another body of a listed method would wait for a reader. A conformance does not wait: it calls the public API on the app's own gems, and its result must fit the contract's model. So a contract names the conformances that observe it:

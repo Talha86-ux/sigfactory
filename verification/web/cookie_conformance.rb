@@ -87,8 +87,9 @@ if $PROGRAM_NAME == __FILE__
       gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == row.fetch("sha256")
     end
     result = if matched
-               data = CookieConformance.observe.merge(plan)
-               data[:hex] = CookieConformance.observe_hex(plan.fetch("hex_sources")) if plan["hex_sources"]
+               observe = defined?(RunEvidence) ? RunEvidence.method(:observing) : ->(&block) { block.call }
+               data = observe.call { CookieConformance.observe }.merge(plan)
+               data[:hex] = observe.call { CookieConformance.observe_hex(plan.fetch("hex_sources")) } if plan["hex_sources"]
                data
              else
                { unresolved: "cookie conformance requires matching locked source files" }

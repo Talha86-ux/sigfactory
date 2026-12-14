@@ -206,3 +206,33 @@ Read back from the lock, with no run:
 - With token digests, the digest depended on the Prism that made it. On Lobsters, whose lock holds Prism 2.1, the conformances in the target's bundle digested with 2.1 and those in the shop's bundle with 1.9; outside the three child conformances, 50 lines differ when read with 1.9 alone and 37 with 2.1 alone, and 0 when each line is read with the Prism of its run. The tree digest (form `tree-1`) gives one digest under both Prism versions for all but 2 of the 21,237 defs of the locked gems (two ERB templates of devise that do not parse, which get no digest under 2.1), so a record names its form, not its Prism.
 - What cannot be read: sigfactory itself, a path gem (63 lines; 183 on Writebook, whose bundle loads it in every conformance), and on Writebook the Bundler of the run (4.0.18), which is not the one the lock was bundled with (2.5.18).
 - A closure holds only methods with a Ruby def in a file: a method written in C, made by `define_method` (it counts for the def around the block), or made by a string eval is never a line, and a second def of a name is its own key (`@1`). So none of those reasons occurs.
+
+## A smaller unit than the closure
+
+A closure is every method a conformance ran, setup included, so most of a closure is not what the conformance observes.
+Two smaller units were measured against the neighbour lock of CodeTriage (Rails 8.1.4.1 and 8.1.4), on `portable_check.sh` runs of 2026-12-14 with tree digests. Neither changes which contracts apply.
+
+- By phase (A): a conformance marks the calls it observes with `RunEvidence.observing { ... }`, and `run_evidence.rb` writes each method of the closure with its phase (`setup`, `observed`, or `both`) to `<conformance>.phases`. The unit is the methods that ran while observing. Three conformances are marked: `cookie`, `parameters`, `redirect`.
+- By reach (B): from the calls in the conformance's own files, the methods of the closure whose names are reached through the bodies of the closure, by name. A body that calls `send`, `public_send`, `__send__`, `method_missing`, `instance_eval`, `instance_exec`, `class_eval`, `module_eval`, `define_method`, or `run_callbacks` stops the walk there.
+
+The three marked closures:
+
+| conformance | closure | setup only / observed only / both | A | B | A and B | lines that differ: closure / A / B |
+|---|---|---|---|---|---|---|
+| cookie | 1,248 | 806 / 281 / 161 | 442 | 848 | 347 | 11 / 7 / 11 |
+| parameters | 1,511 | 921 / 432 / 158 | 590 | 1,060 | 492 | 12 / 9 / 12 |
+| redirect | 1,543 | 774 / 540 / 229 | 769 | 1,109 | 596 | 4 / 0 / 4 |
+
+Over the 25 closures that run on both locks:
+
+| | closure | A | B | A and B |
+|---|---|---|---|---|
+| the same line for line | 12 of 25 | 13 of 25 | 12 of 25 | 13 of 25 |
+| median size | 1,248 | 590 (the 3 marked) | 832 | 492 (the 3 marked) |
+
+- Of the 11 methods that differ between the two locks, A keeps in its unit the ones the observed calls read: `CookieJar#initialize`, `CookieJar#[]=`, `SerializedCookieJars#parse`, `Set#delete` (cookie), and `Parameters#each_key`, the three vary-header methods, and `Inflector#safe_constantize` (parameters). It drops `CookieStore#initialize` and `Session::Compatibility#initialize`, which run when the app boots. So `redirect` is the same under A, and the other two still differ for the methods they observe.
+- One line differs under A and not in the closure: `NilClass#blank?` ran while observing on one lock and only in setup on the other. A phase depends on the order of the calls, not only on the code.
+- B drops none of the 11: their names are common (`initialize` through `new`, `[]=`, `parse`, `each_key`), so a walk by name reaches them. B shrinks the unit by a third and leaves the same closures equal.
+- What a smaller unit misses by design: a value that setup made and the observed call reads. On CodeTriage, `ActiveSupport::CachingKeyGenerator#initialize` runs in setup only, and the signed cookie the conformance observes reads the key that generator caches (`generate_key` runs in both phases). A change in setup that the observed call reads through such a value is outside A.
+- And a method reached only through a dynamic call: `ActionDispatch::Integration::Runner#method_missing` is in the `redirect` closure, and no walk by name reaches it.
+- Methods that hold `__LINE__` (their digest moves when lines are added above them, see `dependencies/README.md`): 47 of the 7,896 methods in the union of the CodeTriage closures, 37 of 7,231 on Lobsters, and 34 of 6,929 on Writebook (by name; 7 to 9% of the methods could not be read from an installed gem).

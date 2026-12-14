@@ -6,6 +6,8 @@ require "rack/test"
 require "tempfile"
 require "date"
 
+observe = defined?(RunEvidence) ? RunEvidence.method(:observing) : ->(&block) { block.call }
+
 Tempfile.create(["parcel", ".txt"]) do |file|
   file.write("sample")
   file.rewind
@@ -24,9 +26,9 @@ Tempfile.create(["parcel", ".txt"]) do |file|
     seen << key
     records = key == "missing" ? [{}] : values.map { { value: _1 } }
     records.each do |record|
-      params = ActionController::Parameters.new(record)
+      params = observe.call { ActionController::Parameters.new(record) }
       actual = begin
-        returned = params.expect(:value)
+        returned = observe.call { params.expect(:value) }
         raise "Value changed" unless record.fetch(:value).equal?(returned)
         "present"
       rescue ActionController::ParameterMissing
@@ -37,9 +39,11 @@ Tempfile.create(["parcel", ".txt"]) do |file|
     end
   end
   raise unless seen.sort == inputs.keys.sort
-  items = ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" })
-  raise unless items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)
-  raise unless items[:unknown].nil? && false.presence.nil? && "ok".presence == "ok"
+  observe.call do
+    items = ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" })
+    raise unless items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)
+    raise unless items[:unknown].nil? && false.presence.nil? && "ok".presence == "ok"
+  end
   puts "#{count} strong parameter cases matched Rails"
 end
 
@@ -52,7 +56,7 @@ end
 query = Rack::MockRequest.env_for("/?value=12")
 json = Rack::MockRequest.env_for("/", method: "POST", input: '{"value":12}', "CONTENT_TYPE" => "application/json")
 [[query, "String"], [json, "Integer"]].each do |request, expected|
-  status, _, body = ParameterProbeController.action(:show).call(request)
+  status, _, body = observe.call { ParameterProbeController.action(:show).call(request) }
   begin
     actual = body.each.to_a.join
     raise "Unexpected request result #{status}: #{actual}" unless status == 200 && actual == expected

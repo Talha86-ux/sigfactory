@@ -2,13 +2,24 @@
 
 [sigfactory](../../README.md)
 
-## The rules
+## Reads and writes
 
-**Reads and writes.** An attribute has two types: what a read returns, and what an assignment or a query condition accepts. An enum reads its labels as strings and also takes them as symbols. A time reads as `ActiveSupport::TimeWithZone` and also takes a `Time`. A decimal reads as `BigDecimal` and also takes an `Integer`. A query condition also takes nil, an array, a Set, and a range of what the column takes.
+An attribute has two types: what a read returns, and what an assignment or a query condition accepts.
 
-**Saved records.** A reader assumes a record that was saved. The primary key reads as present, and a `NOT NULL` column reads as non-nil. A `belongs_to` reads as its record or nil, required or not: the foreign key can point at a row that is gone, a scope can hide the target, and assigning nil returns nil before the record is saved. `optional:` says whether that key may be null, not whether the reader can return nil.
+- An enum reads its labels as `String` and also accepts them as `Symbol`.
+- A time reads as `ActiveSupport::TimeWithZone` and also accepts `Time`.
+- A decimal reads as `BigDecimal` and also accepts `Integer`.
+- A query condition also accepts `nil`, an `Array`, a `Set`, and a `Range` of what the column accepts.
 
-**Custom types.** An attribute type class the app defines is untyped until `config/sigfactory.rb` declares its Ruby types. Give a class or an RBS type string, or an array of them. A block receives the type object, for a type class that serves many columns:
+## Saved records
+
+Readers assume a saved record: the primary key reads as present, and a `NOT NULL` column reads as non-nil.
+
+A `belongs_to` association reads as its record or `nil`, whether required or not: the foreign key can point at a deleted row, a scope can hide the target, and assigning `nil` returns `nil` before the record is saved. `optional:` specifies whether the foreign key may be null, not whether the reader can return `nil`.
+
+## Custom types
+
+An attribute type class defined by the app stays `untyped` until `config/sigfactory.rb` declares its Ruby types. Pass a class, an RBS type string, or an array of them. For a type class shared across many columns, pass a block that receives the type object:
 
 ```ruby
 # config/sigfactory.rb
@@ -20,29 +31,35 @@ Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
 
 The app still needs RBS for those classes themselves (here `TypedId` and `Money`), as for any class of its own.
 
-**What stays untyped.** A type is exact or `untyped`, never close. `sigfactory untyped` lists each of these with its reason:
+## What stays untyped
+
+A type is exact or `untyped`, never close. `sigfactory untyped` lists each of these with its reason:
 
 - a JSON or serialized column, which has no declared shape;
-- an attribute type sigfactory does not know, such as a type of the app's own or of an adapter, until `config/sigfactory.rb` declares it;
-- a model whose table does not exist: its class answers the query methods untyped, and a record answers no column;
-- the target of `delegate_missing_to` that is not an association to one model: the model declares none of the methods it hands to it, so a call to one is an error until a signature file declares it;
-- a scope whose name cannot end an RBS interface name: the relation it returns answers none of the methods of its block;
-- the keys of a store and an Active Storage attachment, whose methods are written to take and return `untyped`;
-- a polymorphic association, and an association whose model sigfactory does not read: an abstract class, a model with no table, or a gem's model that no signature the app reads declares;
-- a composite primary key, or none;
-- an enum whose model was loaded before sigfactory could read the enum's options, such as from an initializer;
-- a column whose name RBS cannot spell as a keyword, such as `first name`: conditions and assignments leave it out;
-- each parameter and each return of a method of the app's own classes, until one of the app's signature files declares it;
-- a superclass, a module mixed in, or a self type that no signature the app reads declares: the skeleton is written without it;
-- a protected method, which RBS cannot say: it is written public;
-- a class, a method, or a constant whose name RBS cannot spell: it is left out;
-- a method that a model's own files define over the one Rails generates: what the app wrote is what runs, so the method is written untyped, as in a skeleton, and not with Rails' type.
+- an attribute type sigfactory does not know (such as an app-defined or adapter type), until `config/sigfactory.rb` declares it;
+- a model whose table does not exist: its class answers query methods untyped, and a record answers no column;
+- a `delegate_missing_to` target that is not an association to one model: the model declares none of the delegated methods, so calling one is an error until a signature file declares it;
+- a scope whose name cannot end an RBS interface name: the relation it returns answers none of its block's methods;
+- store keys and Active Storage attachments, whose methods take and return `untyped`;
+- a polymorphic association, and an association whose target model sigfactory does not read (an abstract class, a model with no table, or a gem model not declared by any signature the app reads);
+- a composite primary key, or no primary key;
+- an enum whose model was loaded before sigfactory could read its options (such as from an initializer);
+- a column whose name RBS cannot spell as a keyword (such as `first name`): omitted from conditions and assignments;
+- parameters and return types of methods in the app's own classes, until declared in the app's own signature files;
+- a superclass, mixin module, or self type not declared by any signature the app reads: omitted from the skeleton;
+- a `protected` method, which RBS cannot express: written as `public`;
+- a class, method, or constant whose name RBS cannot spell: omitted;
+- a method defined in the model's own files that overrides a Rails-generated method: written as `untyped` like a skeleton, not with Rails' type.
 
-A method whose parameters come in an order RBS cannot write, such as a required one after an optional one, takes any positional arguments there, and one with a keyword RBS cannot spell takes any keywords.
+A method whose parameters appear in an order RBS cannot express (such as a required parameter after an optional one) accepts any positional arguments there, and one with a keyword RBS cannot spell accepts any keywords.
 
-The signatures also leave these untyped by design: the attributes of `build_x` and `create_x`, the arguments of a scope, a nested condition on an association or a table, raw SQL, the result of `group`, `sum`, and `average`, `pluck` of more than one column, and the values of an enum's mapping.
+The signatures also leave these `untyped` by design: attributes of `build_x` and `create_x`, scope arguments, nested conditions on an association or table, raw SQL, results of `group`, `sum`, and `average`, `pluck` of more than one column, and values of an enum's mapping.
 
-sigfactory reads the models the app's own files define: under `app/models`, and elsewhere under the root but `vendor/`, such as a model in `lib/` that extends a library's namespace. Such a model stands on its nearest superclass that sigfactory reads or a signature declares, such as `ActionText::Record`. It skips abstract classes, and a model whose table does not exist gets the query methods untyped. It also reads a library's model that a signature the app reads declares as a plain class, such as `ActiveStorage::Attachment`, and writes it the same signature, less what that signature declares, so its query methods and the columns the app adds to its table are found. A library signature that already gives the model its `ActiveRecord_Relation` types it, and sigfactory leaves that model to it.
+## Which models are read
+
+sigfactory reads models defined in the app's own files: under `app/models` and elsewhere under the app root except `vendor/` (such as a model in `lib/` extending a library namespace). Such a model inherits from its nearest superclass that sigfactory reads or a signature declares (such as `ActionText::Record`). Abstract classes are skipped, and models without a table get untyped query methods.
+
+sigfactory also reads a library model declared as a plain class by a signature the app reads (such as `ActiveStorage::Attachment`), writing the same model signature minus what that signature already declares, so its query methods and any columns the app adds to its table are checked. If a library signature already gives the model its `ActiveRecord_Relation`, sigfactory leaves that model to it.
 
 ---
 

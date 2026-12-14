@@ -38,6 +38,10 @@
 #       that are not on the list; only for locks whose replays pass
 #   baseline LOCKFILE CACHE
 #       the same from the contracts' sources, with no run
+#   reads LOCKFILE CACHE [CONTRACT...]
+#       for each contract, what the methods its markers sit in read that is
+#       neither an argument nor the object's own state: the candidates for
+#       the contract's RUN_TIME_VALUES (see metrics/premises.rb)
 #
 # The list grows with changed bodies, not with releases: a release that
 # leaves a method alone adds nothing.
@@ -227,6 +231,43 @@ module MethodReview
     rows.size
   end
 
+  SETTINGS = /\A(?:config|self\.class|Rails\.application\.config|Rails\.configuration)\z/
+
+  # The names a body reads from outside its arguments and its object: each
+  # constant, and each call with no argument on a constant, on config, or
+  # on self.class, which is how a library reads an option.
+  def self.reads(body)
+    names = []
+    walk = lambda do |node|
+      case node
+      when Prism::ConstantPathNode, Prism::ConstantReadNode
+        next names << node.slice
+      when Prism::CallNode
+        receiver = node.receiver
+        option = receiver && node.arguments.nil? && node.block.nil? &&
+                 (receiver.is_a?(Prism::ConstantPathNode) || receiver.is_a?(Prism::ConstantReadNode) || receiver.slice.match?(SETTINGS))
+        next names << "#{receiver.slice}.#{node.name}" if option
+      end
+      node.compact_child_nodes.each(&walk)
+    end
+    walk.(Prism.parse(body).value)
+    names.uniq
+  end
+
+  # { contract file => { method key => names } } for the methods of a lock
+  # that read something.
+  def self.reads_by_contract(lockfile, cache, contracts = [])
+    by_contract = Hash.new { |hash, key| hash[key] = {} }
+    reached(lockfile, cache).first.each_value do |row|
+      names = reads(row.body)
+      next if names.empty?
+      row.contracts.map { _1.sub(/:\d+\z/, "") }.uniq.each do |contract|
+        by_contract[contract][row.key] = names if contracts.empty? || contracts.include?(contract)
+      end
+    end
+    by_contract.sort.to_h
+  end
+
   def self.sentence!(name, text)
     abort "#{name} is one line that says something" if text.to_s.strip.size < 12 || text.include?("\n")
     text.strip
@@ -315,7 +356,13 @@ if $PROGRAM_NAME == __FILE__
   when "claim"
     abort "usage: method_review.rb claim KEY TEXT" unless rest.size == 2
     MethodReview.claim(*rest)
+  when "reads"
+    abort "usage: method_review.rb reads LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
+    MethodReview.reads_by_contract(rest[0], rest[1], rest.drop(2)).each do |contract, methods|
+      puts "== #{contract}"
+      methods.sort.each { |key, names| puts "   #{key.split(' ', 3).last}: #{names.join(', ')}" }
+    end
   else
-    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE"
+    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | reads LOCKFILE CACHE [CONTRACT...] | check"
   end
 end

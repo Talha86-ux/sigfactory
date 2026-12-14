@@ -190,6 +190,24 @@ class MethodReviewTest < Minitest::Test
     assert_includes rows.first.body, "dup"
   end
 
+  def test_the_reads_of_a_body_are_its_constants_and_its_option_calls
+    body = <<~RUBY
+      def fold(times, style: Paper.default_style)
+        return TABLE.fetch(times) if self.class.strict && config.fast
+        raise Paper::TooThick, times unless Limits::MAX.fetch(style) > times.size
+        @folds = Array(times).map { crease(_1) }
+      end
+    RUBY
+    assert_equal ["Paper.default_style", "self.class.strict", "config.fast", "TABLE", "Limits::MAX", "Paper::TooThick"],
+                 MethodReview.reads(body)
+    MethodReview.premises = Premises.of("paper/contract.rb", CONTRACT)
+    assert_empty MethodReview.reads_by_contract(@locks.fetch("1.0.0"), @cache)
+    release("2.0.0", SHEET.sub("size / 2", "size / Paper::HALF"))
+    MethodReview.premises = Premises.of("paper/contract.rb", CONTRACT.sub("size / 2", "size / Paper::HALF"))
+    assert_equal({ "paper/contract.rb" => { KEY => ["Paper::HALF"] } },
+                 MethodReview.reads_by_contract(File.join(@dir, "Gemfile-2.0.0.lock"), @cache))
+  end
+
   def test_the_list_is_checked_as_a_record
     sound = { "markers" => ["halves = size / 2"], "reviewed" => { "a" * 64 => "paper-1.0.0" } }
     assert_empty MethodReview.faults("k" => sound)

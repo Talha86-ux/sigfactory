@@ -3,6 +3,14 @@
 require_relative "portable_parameters"
 
 module PortableRedirects
+  RUN_TIME_VALUES = {
+    "ActionController::Base._flash_types" =>
+      "guarded: [:alert, :notice], the two keys the contract types; no contract is given when a file of the app calls add_flash_types",
+    "Rack::Utils::SYMBOL_TO_STATUS_CODE" =>
+      "free: the contract takes any Symbol or Integer as a status and types no entry of the table; an unknown symbol raises, which a type does not say",
+    "Rack::Utils::OBSOLETE_SYMBOLS_TO_STATUS_CODES" => "free: an obsolete symbol is a Symbol, and the contract takes any Symbol",
+    "Rack::Utils::OBSOLETE_SYMBOL_MAPPINGS" => "free: it names the new symbol in a warning and changes no result"
+  }.freeze
   MARKERS = {
     "actionpack" => {
       "lib/action_controller/base.rb" => ["include Redirecting", "include Flash", "include Instrumentation"],

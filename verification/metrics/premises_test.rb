@@ -77,6 +77,38 @@ class PremisesTest < Minitest::Test
     end
   end
 
+  def test_a_contract_names_what_its_methods_read_at_run_time
+    contract = <<~RUBY
+      module Contract
+        MARKERS = { "gem" => { "lib/x/a.rb" => ["X::A#a: TABLE.fetch(key)"] } }.freeze
+        RUN_TIME_VALUES = {
+          "X::A::TABLE" => "argument",
+          "X.strict" => "guarded: true, the default; the contract stops when the app's facts say false",
+          "X.locale" => "assumed: :en, which no check reads from the app",
+          "X.logger" => "free: the logger changes no value that the method returns"
+        }.freeze
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "contract.rb"), contract)
+      File.write(File.join(dir, "bare.rb"), 'module Bare; MARKERS = { "gem" => { "lib/x/b.rb" => ["def b"] } }.freeze; end')
+      File.write(File.join(dir, "none.rb"), 'module None; MARKERS = { "gem" => { "lib/x/c.rb" => ["def c"] } }.freeze; RUN_TIME_VALUES = {}.freeze; end')
+      File.write(File.join(dir, "plain.rb"), "module Plain; end")
+      assert_equal({ "held" => { "argument" => 1, "guarded" => 1, "assumed" => 1, "free" => 1 }, "undeclared" => ["bare.rb"], "malformed" => [] },
+                   Premises.run_time(dir))
+      ratchet = File.join(dir, "ratchet.json")
+      File.write(ratchet, JSON.generate(undeclared: 1))
+      assert Premises.check(dir, ratchet, {}).first
+      File.write(ratchet, JSON.generate(undeclared: 0))
+      assert_match(/undeclared rose from 0 to 1: give each new contract a RUN_TIME_VALUES/, Premises.check(dir, ratchet, {}).last)
+
+      File.write(File.join(dir, "bare.rb"), 'module Bare; MARKERS = { "gem" => { "lib/x/b.rb" => ["def b"] } }.freeze; RUN_TIME_VALUES = { "X.mode" => "fine" }.freeze; end')
+      ok, message = Premises.check(dir, ratchet, {})
+      refute ok
+      assert_match(/RUN_TIME_VALUES entries that are not .*: bare.rb: X.mode/, message)
+    end
+  end
+
   def test_the_committed_ratchet_holds
     ok, message = Premises.check
     assert ok, message

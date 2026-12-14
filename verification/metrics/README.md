@@ -69,4 +69,7 @@ A marker line that sits in a method with a reviewed body counts as the kind `met
 What stays a `marker` is a line in a class body, or a line that no reviewed method holds.
 `ruby verification/metrics/premises.rb` prints the counts per file and the methods of the list, `--json` every premise, and `--check` compares two counts with `premises.ratchet.json`, which `check.sh` runs: the bare markers, and the listed methods that have no claim. Each may only go down.
 `measure.rb` puts the four counts in each history line, and the page shows their shares.
-On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 bare markers; 288 methods on the list, 235 with no claim yet.
+A reviewed body can read a value that is set when the app runs, such as a table in a constant or an option of the library, and the types can differ with it.
+So a contract with marker premises names those values in a `RUN_TIME_VALUES` constant, each with how its model holds it: `"argument"` (the model takes the value, read from the app), `"guarded: ..."` (the model takes one value for granted, and a check stops the contract when the app has another), `"assumed: ..."` (one value for granted, unchecked), or `"free: ..."` (no value changes what the contract types, and why).
+An empty hash says that the methods read none. `--check` also fails when more contracts have no `RUN_TIME_VALUES` than the ratchet holds, and on an entry of another form.
+On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 bare markers; 288 methods on the list, 235 with no claim yet; 3 contracts name their run-time values (2 guarded, 4 free) and 30 name none yet.

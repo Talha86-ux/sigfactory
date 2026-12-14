@@ -378,3 +378,34 @@ The command also lists each marker whose file is in the lock's gems while its li
 On 2026-12-14, Ruby 3.4.10: the list holds 288 methods. `diff` gives 0 methods to review for the shop, CodeTriage `b1041cb`, Lobsters `264d589` (all three on Rails 8.1.4.1), and Writebook `45422f2` (Rails `439aad5`, the 8.2 alpha).
 Writebook's lock changed 53 of the methods; each was read against its contract and has a claim and a note.
 Nine markers have no line in the alpha's files, in Action Cable's async and test adapters, the polymorphic routes, the route mapper, and the polymorphic `belongs_to`; their contracts do not apply to Writebook.
+
+## What a replay stood on
+
+A reviewed body says what the archive holds, not what Ruby runs.
+`run_evidence.rb`, loaded before a replay in the bundle the replay runs in, writes what the run stood on when the replay ends:
+
+```sh
+SIGFACTORY_RUN_EVIDENCE="$out/evidence" bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/web/parameters_replay.rb
+```
+
+`<folder>/<replay name>.json` holds the Ruby that ran, the active definitions, and a summary of the closure.
+`<folder>/<replay name>.closure` holds the closure: each method of a gem or of the standard library that ran, with its body digest, one a line, sorted.
+Two runs of one replay on two locks compare with `diff`; the same closure digest says that both ran the same Ruby code.
+The file requires nothing until the replay ends, and with no folder set it does nothing.
+
+`active_definitions.rb` gives each method on the reviewed list one state in the process:
+
+- `active`: the owner answers the name with the listed def, and its body is on the list.
+- `displaced`: a prepended module answers first, or the name is defined again in another place. The contracts that read the method do not hold in this process. The run prints `premise stopped: ... is not the active definition` for each.
+- `unlisted`: the listed def answers with a body that is not on the list. Either no marker sits in the method in this release, which `method_review.rb diff` tells from the archive, or the installed file is not the archive's.
+- `inactive`: the file defines the name more than once, and another of those defs answers.
+- `absent`: the process did not load the owner. The check loads nothing to find out.
+- `unsettled`: the key's nesting does not say which object owns the method, as for a def in a block.
+
+The closure's `ran_unlisted` names each listed method that ran with a body that is not on the list.
+
+On 2026-12-14, Ruby 3.4.10, in the booted shop with every class loaded: 171 of the 288 listed methods are active, none is displaced, 114 are in gems the shop does not load (Capybara, Devise, Action Cable, and others), 1 is unlisted (a method that only the 8.2 alpha's markers reach), and 2 are unsettled.
+A shop boot with one `params.expect` call and one `Rack::Utils.status_code` call takes 0.9 s alone and 2.4 s with the evidence; its closure holds 983 methods, 22 of them on the list.
+
+`method_review.rb reads LOCKFILE CACHE [CONTRACT...]` lists, for each contract, the constants and the option calls in the bodies its markers sit in.
+They are the candidates for the contract's `RUN_TIME_VALUES`: keep each that holds data or an option, and leave out a class or a module that the body only constructs, raises, or tests with `is_a?`.

@@ -19,6 +19,21 @@
 # is a line in a class body, or one that no reviewed method holds. It is
 # the weakest kind; `--check` fails when its count rises above the ratchet,
 # and when more methods of the list have no claim than the ratchet holds.
+#
+# A reviewed body can read a value that is set when the app runs: a table
+# in a constant, an option of the library. The body is the same and the
+# types can still differ with the value. So a contract with marker premises
+# names those values in RUN_TIME_VALUES, each with how its model holds it:
+#
+#   "argument"       the model takes the value, read from the app
+#   "guarded: ..."   the model takes one value for granted, and a check
+#                    stops the contract when the app has another
+#   "assumed: ..."   the model takes one value for granted, unchecked
+#   "free: ..."      no value changes what the contract types, and why
+#
+# An empty RUN_TIME_VALUES says that the methods read none. `--check`
+# fails on an entry of another form, and when more contracts have no
+# RUN_TIME_VALUES than the ratchet holds.
 require "json"
 require "prism"
 
@@ -142,13 +157,45 @@ module Premises
     { "listed" => lock.size, "unclaimed" => lock.count { |_, entry| !entry["claim"] } }
   end
 
+  HOLDS = /\A(?:argument\z|(?:guarded|assumed|free): \S.{11,})/
+
+  # The RUN_TIME_VALUES of each contract that has one: { file => { value
+  # name => how the model holds it } }.
+  def self.run_time_values(root = ROOT)
+    files(root).filter_map do |path|
+      tree = Prism.parse(File.read(path, encoding: "UTF-8")).value
+      node = tree.breadth_first_search { _1.is_a?(Prism::ConstantWriteNode) && _1.name == :RUN_TIME_VALUES } or next
+      value = node.value
+      value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze
+      next unless value.is_a?(Prism::HashNode)
+      [path.delete_prefix("#{root}/"), value.elements.to_h { [text(_1.key), text(_1.value)] }]
+    end.to_h
+  end
+
+  # How the contracts hold what their reviewed methods read at run time:
+  # the values by the way each is held, the contracts with marker premises
+  # that name none yet, and the entries that are not in one of the forms.
+  def self.run_time(root = ROOT)
+    declared = run_time_values(root)
+    contracts = list(root).select { _1.kind == "marker" }.map(&:file).uniq
+    entries = declared.flat_map { |file, values| values.map { |name, how| [file, name, how] } }
+    { "held" => %w[argument guarded assumed free].to_h { |way| [way, entries.count { _3.start_with?(way) && _3.match?(HOLDS) }] },
+      "undeclared" => (contracts - declared.keys).sort,
+      "malformed" => entries.reject { _3.match?(HOLDS) }.map { "#{_1}: #{_2}" } }
+  end
+
   # Fails when a count rises above the ratchet, and asks for the ratchet to
   # come down when one falls below it.
   def self.check(root = ROOT, ratchet = RATCHET, lock = locked)
     held = JSON.parse(File.read(ratchet))
-    now = { "marker" => counts(root, lock).fetch("marker"), "unclaimed" => methods(lock).fetch("unclaimed") }
+    values = run_time(root)
+    malformed = values.fetch("malformed")
+    return [false, "RUN_TIME_VALUES entries that are not \"argument\", \"guarded: ...\", \"assumed: ...\", or \"free: ...\": #{malformed.join(', ')}"] unless malformed.empty?
+    now = { "marker" => counts(root, lock).fetch("marker"), "unclaimed" => methods(lock).fetch("unclaimed"),
+            "undeclared" => values.fetch("undeclared").size }
     advice = { "marker" => "write the marker as \"Owner#name: line\" and put the method on the list, or derive the premise",
-               "unclaimed" => "give each new method a claim with method_review.rb claim" }
+               "unclaimed" => "give each new method a claim with method_review.rb claim",
+               "undeclared" => "give each new contract a RUN_TIME_VALUES; method_review.rb reads lists what its methods read" }
     held.each do |name, limit|
       count = now.fetch(name)
       return [false, "#{name} rose from #{limit} to #{count}: #{advice.fetch(name)}"] if count > limit
@@ -175,5 +222,7 @@ if $PROGRAM_NAME == __FILE__
     end
     puts "total: #{Premises.counts.map { |kind, n| "#{kind} #{n}" }.join(', ')}"
     puts "methods: #{Premises.methods.map { |name, n| "#{name} #{n}" }.join(', ')}"
+    values = Premises.run_time
+    puts "run-time values: #{values.fetch('held').map { |way, n| "#{way} #{n}" }.join(', ')}; #{values.fetch('undeclared').size} contracts name none yet"
   end
 end

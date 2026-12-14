@@ -15,6 +15,8 @@ ruby dependencies/method_review.rb check
 bundle exec ruby metrics/premises_test.rb
 bundle exec ruby dependencies/method_digests_test.rb
 bundle exec ruby dependencies/method_review_test.rb
+bundle exec ruby dependencies/active_definitions_test.rb
+bundle exec ruby dependencies/run_evidence_test.rb
 build=$(mktemp -d)
 trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
 lean lean/Association.lean

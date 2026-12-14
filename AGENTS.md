@@ -8,6 +8,14 @@ Read [the research goals](docs/goals.md) and [the verification plan](verificatio
 Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactory-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, replaying a counterexample, or measuring generated RBS.
 The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
 
+A contract under `verification/` is keyed on premises about the library's code, never on a gem version, and no list of versions lives in the code.
+The rules, which the skill gives in full:
+
+- A marker line names its method (`"Owner#name: line"`), and that method's body is on the reviewed list, `verification/metrics/premises.lock.json`, with a claim: one sentence on what the contracts take from the method.
+- A changed body gets on the list only after someone read its diff against the claim (`verification/dependencies/method_review.rb`), with a note that says why the claim holds. Never add a body unread.
+- A contract names what its reviewed methods read at run time in `RUN_TIME_VALUES`, and a replay runs with `verification/dependencies/run_evidence.rb`, which says when another definition displaced a reviewed method.
+- `verification/metrics/premises.rb --check` holds the counts that may only go down: bare markers, methods with no claim, and contracts with no `RUN_TIME_VALUES`.
+
 ## What this is
 
 sigfactory reads the models of a booted Rails app and writes RBS that names every column and association, so plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table.

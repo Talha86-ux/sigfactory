@@ -5,6 +5,10 @@ require_relative "../web/portable_parameters"
 require "prism"
 
 module PortableTransaction
+  RUN_TIME_VALUES = {
+    "ActiveRecord.default_transaction_isolation_level" =>
+      "free: the level changes when a transaction raises, not what it returns; the contract types the block's value"
+  }.freeze
   FORWARD = "lib/active_record/transactions.rb"
   ADAPTER = "lib/active_record/connection_adapters/abstract/database_statements.rb"
   MANAGER = "lib/active_record/connection_adapters/abstract/transaction.rb"

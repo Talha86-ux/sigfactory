@@ -4,6 +4,10 @@ require_relative "portable_actions"
 require_relative "../dependencies/method_digests"
 
 module PortableParameters
+  RUN_TIME_VALUES = {
+    "ActionController::Parameters::PERMITTED_SCALAR_TYPES" =>
+      "guarded: the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app"
+  }.freeze
   SCALARS = %w[String Symbol NilClass Numeric TrueClass FalseClass Date Time StringIO IO ActionDispatch::Http::UploadedFile Rack::Test::UploadedFile].freeze
   FILES = {
     "actionpack" => {

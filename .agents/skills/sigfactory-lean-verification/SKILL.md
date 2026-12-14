@@ -97,11 +97,36 @@ Record each result as one record per unit, one item per line, so the counts in [
 
 Keep declarations grounded in evidence. Record unknowns and excluded cases with a reason. Keep Lean and replay tooling under `verification/` unless the task calls for a product change. Use the conventions in [AGENTS.md](../../../AGENTS.md) for changes that reach `lib/`.
 
+## Tie a contract to the code by premises
+
+A contract is keyed on premises about the library's code, never on a gem version. Its Lean proof is written once, for every code that meets the premises. When a locked gem changes, a machine checks the premises again, and a contract whose premise fails goes back to `untyped` and names the premise. Write no list of versions in the code. [The plan](../../../verification/PLAN.md#current-decision) has the decision, and [the notes](../../../verification/README.md#what-a-contract-stands-on) have the checks.
+
+When you write or change a contract:
+
+- **Prefer a stronger premise.** Derive the fact from the locked code where you can (`DERIVED_PREMISES`). Next, hold a marker line to its method. Use a digest of a whole file only where neither works, and say why. Add no bare marker: `check.sh` fails when their count rises.
+- **Write each marker with its method**, as `"Owner#name: line"` with the whole nesting as the owner. The lookup then reads that method alone. Without the owner, the first line of the file that is the text wins, and that line can be in another method.
+- **Give each method a claim.** The reviewed list, `verification/metrics/premises.lock.json`, holds one sentence for each method: what the contracts take from it. Write it when the method gets on the list (`method_review.rb claim KEY TEXT`). Say what the contract uses, such as "returns the block's value when the block does not raise", not what the method is for.
+- **Name what the methods read at run time** in the contract's `RUN_TIME_VALUES`: each table in a constant and each option of the library, with how the model holds it (`argument`, `guarded: ...`, `assumed: ...`, `free: ...`). `method_review.rb reads <lock> <cache> <contract>` lists the candidates. Prefer `argument`: a model that takes the table holds for every app.
+- **Prefer a rule for any type to a rule for each type.** Where the code does not look at the element (`first`, `map`, a reader of an instance variable), state the rule with a type variable in the RBS and a variable in the Lean statement, and prove it once.
+- **Run each replay with the run evidence**, `-r verification/dependencies/run_evidence.rb` and `SIGFACTORY_RUN_EVIDENCE=<folder>`. A `premise stopped` line means that another definition displaced a method the contracts read; the contract does not hold for that app until someone reads the other definition.
+
+When a lock changes (a new Rails, a new target):
+
+1. Run `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache> [<cache of the gems reviewed before> ...]`. It needs no run of the app. It prints each method that a marker sits in and whose body is not on the list, with the claim, the contracts, and the diff from a reviewed body.
+2. For each method, read the diff against the claim, the contract, and the contract's Lean model. The question is only: does the diff touch the claim?
+3. Record one decision. `accept ... --note` when the claim holds for the new body; the note says why, in one sentence. `refuse ... --note` when it does not; the contracts then stop on that body until someone changes the contract or the model. When the marker hit the wrong method, do neither: write the marker with its owner.
+4. Never put a body on the list unread. No command does it for a changed body, and a note such as "looks the same" is not a reason.
+5. A marker that the command reports as not in the lock's gems means that its contract does not apply to this lock. Read the new code before you add another form of the line.
+
+`ruby verification/metrics/premises.rb` prints the counts, and `--check` holds the ratchet: bare markers, listed methods with no claim, and contracts with no `RUN_TIME_VALUES` may only go down. Lower `premises.ratchet.json` in the change that lowers a count.
+
 ## Choose a verification command
 
 | Task | Command or starting point |
 | --- | --- |
 | Core Lean models and Ruby replays | `bash verification/check.sh` |
+| The methods to read after a lock changed | `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache>`. See [the review notes](../../../verification/dependencies/README.md#reviewed-method-bodies). |
+| The premises by kind, and the ratchet | `ruby verification/metrics/premises.rb` and `ruby verification/metrics/premises.rb --check` |
 | Ruby tests for verification | `bundle exec ruby -e 'Dir["verification/*/*_test.rb"].sort.each { |file| require_relative file }'` |
 | Dependencies from a locked archive closure | See [the archive replay recipe](../../../verification/dependencies/README.md#replaying-a-locked-archive-closure) for the inventory, JSON entry-point plan, and command. |
 | Static check of another Rails application | See [the portable check recipe](../../../verification/application/README.md#static-evaluation-on-another-rails-application) for the required cache and optional dependency bundle. |

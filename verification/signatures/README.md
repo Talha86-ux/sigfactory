@@ -70,3 +70,23 @@ end
 ```
 
 `errors` gave an `ActiveModel::Errors` in each of 4 calls, and is written on `ActiveRecord::Base`. `response` and `request` gave nil on a controller outside a request, so both stay `untyped`.
+
+## Two texts that declare the same
+
+A stage that moves into a contract folder is held to the bytes it wrote before.
+That is too strict where several contracts add members to one class: the members are the same and their order is not.
+[declared.rb](declared.rb) reads an RBS text into one entry per class, module, interface, constant, global, or alias, however many times the text opens it, with the members of each by name:
+
+```sh
+bundle exec ruby verification/signatures/declared.rb /path/to/output/model_queries.rbs
+bundle exec ruby verification/signatures/declared.rb /path/to/old/model_queries.rbs /path/to/new/model_queries.rbs
+```
+
+With two files it prints each entry that the two declare unlike, the lines only the old one has after `-` and the lines only the new one has after `+`, and exits 1 when there is any.
+
+It keeps the orders that change what a checker reads: the overloads of one method, the definitions of one method name (a later one may add to an earlier one with `| ...`), and the mixins of one class or module.
+A member after a bare `private` line carries the word.
+
+It reads the text alone and resolves no name, so it does not say that two texts check the same.
+A move that is held to it is also held to the checker's diagnostics on the applications, which must not change.
+[declared_test.rb](declared_test.rb) holds it to texts cut and dealt at random; `bash verification/check.sh` runs it.

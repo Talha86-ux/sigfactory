@@ -35,6 +35,9 @@ module ReaderExpressionConformance
       difference_reread: raises?(NoMethodError) { difference(7, nil, 2, 0) }
     }
     raise "Unexpected reader expression behavior #{examples}" unless examples.values.all?
+    # The classes above define their own blank?; a plain object reads
+    # Object's present? and blank?, as a reader that returns a record does.
+    raise "A plain object was not present" unless Object.new.present? == true
     plan.merge(checks: examples)
   end
 

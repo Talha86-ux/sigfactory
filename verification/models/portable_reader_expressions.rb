@@ -4,6 +4,9 @@
 require_relative "../web/portable_parameters"
 
 module PortableReaderExpressions
+  # The conformance reads present? on the values a reader returns.
+  OBSERVED_BY = %w[reader_expression_conformance].freeze
+
   MARKERS = { "activesupport" => { "lib/active_support/core_ext/object/blank.rb" => [
     "def present?", "!blank?", "alias_method :blank?, :empty?"
   ] } }.freeze

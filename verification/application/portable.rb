@@ -51,6 +51,7 @@ require_relative "../queries/portable_transaction"
 require_relative "../testing/portable_cable_assertions"
 require_relative "../models/portable_global_id"
 require_relative "../models/portable_reader_expressions"
+require_relative "portable_standard_libraries"
 require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
@@ -73,7 +74,7 @@ module Portable
   LOADED_LIBRARY_ASSUMPTIONS = [
     "the app boots every framework its lock holds",
     "a library's signature is the rbs gem's, written for the Ruby it came with; a newer copy of the library in the lock is not compared with it",
-    "a method a gem adds to a class of a standard library is not listed and stays refused"
+    "a class of a library is the one the frameworks loaded: what the app's other gems add to it at boot is not listed and stays refused"
   ].freeze
 
   # The standard libraries a process with the app's gems has once the
@@ -597,12 +598,17 @@ module Portable
     File.write("#{output}/application_surface.rbs", application)
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
     loaded, report[:standard_libraries] = loaded_libraries(output)
-    report[:with_standard_libraries] = loaded.empty? ? report[:with_application] : measure(response_files, application, loaded)
+    # What the loaded classes of those libraries answer beyond the rbs
+    # gem's closed declarations, untyped.
+    standard, report[:standard_library_surface] = loaded.empty? ? [application, {}] :
+      PortableStandardLibraries.render(application, output, required_libraries(files) | loaded)
+    File.write("#{output}/standard_libraries.rbs", standard) unless standard == application
+    report[:with_standard_libraries] = loaded.empty? ? report[:with_application] : measure(response_files, standard, loaded)
     # The candidates a run named, after every stage sigfactory's own
     # signatures stand on, so those stages are the same with and without.
-    hinted, report[:candidates] = Candidates.render(application, output, loaded)
-    report[:with_candidates] = hinted == application ? report[:with_standard_libraries] : measure(response_files, hinted, loaded)
-    File.write("#{output}/candidates.rbs", hinted) unless hinted == application
+    hinted, report[:candidates] = Candidates.render(standard, output, loaded)
+    report[:with_candidates] = hinted == standard ? report[:with_standard_libraries] : measure(response_files, hinted, loaded)
+    File.write("#{output}/candidates.rbs", hinted) unless hinted == standard
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)
       combined, composition = DependencyComposition.link(application, signature)

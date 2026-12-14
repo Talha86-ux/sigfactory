@@ -191,9 +191,10 @@ bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$
   target_bundle
   replay "$root"/verification/dependencies/gem_constant_replay.rb "$output/gem_constant_plan.json"
 ) > "$output/gem_constant_observations.json"
+bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
 (
   target_bundle
-  replay "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app"
+  replay "$root"/verification/application/library_surface_replay.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
 ) > "$output/library_surface_observations.json"
 if [[ ${#candidate_paths[@]} -gt 0 ]]; then
   bundle exec ruby verification/signatures/candidates.rb plan "${candidate_paths[@]}" > "$output/candidate_plan.json"
@@ -249,12 +250,14 @@ else
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache"
 fi
 bundle exec rbs --no-collection -I "$output/application_surface.rbs" validate
-if [[ -f "$output/candidates.rbs" ]]; then
-  # A candidate may return a class of a standard library, so the libraries
-  # of the last stage are read too.
-  mapfile -t candidate_libraries < <(bundle exec ruby -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("standard_libraries").fetch("libraries", [])' "$output/portable.json")
-  bundle exec rbs --no-collection "${candidate_libraries[@]/#/-r}" -I "$output/candidates.rbs" validate
-fi
+# The last stages read the standard libraries too, and a candidate may
+# return a class of one, so their signatures are validated with them.
+mapfile -t stage_libraries < <(bundle exec ruby -rjson -e 'puts JSON.parse(File.read(ARGV.fetch(0))).fetch("standard_libraries").fetch("libraries", [])' "$output/portable.json")
+for stage in standard_libraries candidates; do
+  if [[ -f "$output/$stage.rbs" ]]; then
+    bundle exec rbs --no-collection "${stage_libraries[@]/#/-r}" -I "$output/$stage.rbs" validate
+  fi
+done
 bundle exec rbs -I "$output/portable.rbs" -I "$output/tests.rbs" validate
 bundle exec ruby verification/application/portable_certificates.rb "$output"
 if [[ -f "$output/CapybaraChecks.lean" ]]; then

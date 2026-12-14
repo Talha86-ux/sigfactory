@@ -209,9 +209,26 @@ signatures of `with_application`, and `checked/` keeps that stage. It
 holds three assumptions, which the report lists under
 `standard_libraries`: the app boots every framework its lock holds; a
 signature is the rbs gem's, for the Ruby it came with, and a newer copy of
-a default gem in the lock is not compared with it; and a method a gem
-adds to a class of a standard library is not listed and stays refused,
-such as Active Support's `ERB::Util.html_escape_once`.
+a default gem in the lock is not compared with it; and a class of a
+library is the one the frameworks loaded, so what the app's other gems
+add to it at boot is not listed and stays refused.
+
+The rbs gem's declaration of a library class is closed, and a gem adds
+methods to such classes: Active Support adds `html_escape_once` to
+`ERB::Util`, and `BigDecimal` answers the `minutes` it adds to `Numeric`.
+So [the generator](portable_standard_libraries.rb) writes a plan of every
+class and module the rbs gem declares for a library, the surface replay
+lists what each loaded one answers, and the stage adds each method that
+no signature declares, untyped (`standard_library_surface` in the report,
+`standard_libraries.rbs` in the output). It types nothing. A class of
+Ruby's core that a library's signature reopens, such as `Array` for json,
+is left out: what a gem adds to a core class belongs to the contracts on
+core extensions. A method that the library's signature declares and
+another gem defines again keeps the signature's type, since RBS takes no
+second declaration; the report names each one under `displaced`. With
+Rails 8.1 those are `+`, `-`, `to_time`, and `xmlschema` of `Date`, the
+first three of `DateTime`, `h` and `html_escape` of `ERB::Util`, and
+`to_json` of `OpenSSL::Buffering`.
 On 2026-12-14 each of the three targets got the same 35 libraries. The
 errors and the untyped calls of the stage before and of this one:
 CodeTriage 94 and 1,335, then 94 and 1,330; Lobsters 309 and 4,048, then
@@ -221,7 +238,11 @@ that gets a type shows new errors and removes others. Writebook loses 12
 that `URI.parse` returns (5), `origin` on a `URI::Generic` (2), a `String?`
 such as `URI#host` used as a String (8), and the one `html_escape_once`.
 Lobsters loses 4 and gets 4, one of them `BigDecimal#minutes`, which the
-duration contract does not declare on `Numeric`.
+duration contract does not declare on `Numeric`. Those counts are from
+before the stage added what the loaded classes answer. With that, about
+1,590 untyped methods on 257 classes and modules, the one
+`html_escape_once` and the one `BigDecimal#minutes` are gone and nothing
+else moves: Writebook has 259 errors at this stage and Lobsters 308.
 
 A run that names signatures sigfactory did not make in
 `SIGFACTORY_CANDIDATES` gets one more stage after that one,

@@ -235,6 +235,7 @@ So the order of work:
 3. Then the gem writes the dependency signatures itself and `init` stops writing `rbs_collection.yaml`.
 
 Done of step 1 (2026-12-14): the pipeline's last stage, `with_standard_libraries`, names the standard libraries the frameworks loaded ([how](application/README.md#static-evaluation-on-another-rails-application)). The standard library rows left the gap on all three targets: the calls only the collection's side checks went from 100, 290, and 1,251 to 95, 215, and 1,194. The released gem does not do this yet, and the gem's signatures of the app still stand on the collection.
+The stage also adds, untyped, each method a loaded class of those libraries answers that no signature declares, so a method a gem added to such a class is not refused: the two wrong errors of the first run are gone (Writebook 259 errors at this stage, Lobsters 308, CodeTriage 94).
 
 ### A candidate signature
 

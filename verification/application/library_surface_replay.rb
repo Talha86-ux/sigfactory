@@ -8,6 +8,10 @@
 # and the frameworks loaded, which says which standard libraries a process
 # with these gems has before the app requires one itself. So this file
 # requires nothing of its own before that list is taken.
+# With a plan of the names the rbs gem declares for the standard library
+# (portable_standard_libraries.rb), it lists what each loaded one answers.
+#
+#   bundle exec ruby library_surface_replay.rb Gemfile.lock [APP [standard_library_plan.json]]
 
 lock = File.read(ARGV.fetch(0))
 # The app root, whose sources name the other framework constants to list.
@@ -124,4 +128,21 @@ interfaces = {
   query: names.(ActiveRecord::Relation.public_instance_methods - Object.public_instance_methods),
   rows: names.(ActiveRecord::Associations::CollectionProxy.public_instance_methods - Object.public_instance_methods)
 }
-puts JSON.pretty_generate(versions: loaded, classes:, referenced:, interfaces:, features:)
+# The classes and modules of the standard library that this process has,
+# by the names the plan gives: the rbs gem declares each one closed, and
+# the generator adds what the loaded one answers beyond that. A gem whose
+# name is not a library's is another gem, and a method it defines here is
+# listed apart, since it may stand over one the signature declares.
+standard_libraries = {}
+if ARGV[2]
+  plan = JSON.parse(File.read(ARGV[2])).fetch("names")
+  libraries = plan.values.map { _1.fetch("library") }.uniq
+  own = (libraries + libraries.map { _1.split("-").first }).uniq
+  other_gems = Gem.loaded_specs.values.reject { own.include?(_1.name) }.map { File.join(_1.full_gem_path, "") }
+  plan.each do |name, row|
+    value = ClassSurface.loaded(name) or next
+    next unless (value.is_a?(Class) ? "class" : "module") == row.fetch("kind")
+    standard_libraries[name] = surface.(value).merge(library: row.fetch("library"), outside: ClassSurface.defined_under(value, other_gems))
+  end
+end
+puts JSON.pretty_generate(versions: loaded, classes:, referenced:, interfaces:, features:, standard_libraries:)

@@ -10,7 +10,6 @@ require_relative "../models/portable_schema"
 require_relative "../testing/portable_tests"
 require_relative "portable_probes"
 require_relative "../web/portable_actions"
-require_relative "portable_effects"
 require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
@@ -454,21 +453,17 @@ module Portable
     # From here the measure reads the files with the actions' notes, so a
     # contract that follows the predicates and is measured with those
     # files runs at this place.
-    predicates, report[:dispatched] = contracts.stage("actions", predicates, report[:dispatched]) { measure(checked, _1) }
-    transport = PortableEffects.sources(root, cache)
-    effects, report[:effects] = PortableEffects.render(files, report, predicates, transport)
-    RBS::Parser.parse_signature(effects)
-    File.write("#{output}/effects.rbs", effects)
-    report[:commands] = effects == predicates ? report[:dispatched] : measure(checked, effects)
-    # The value stages from here to `formatted` each have a place after
-    # them, so each can leave the chain for a folder alone. A contract at
-    # a place adds to the signatures and to the measure that the stage
-    # before it left, under that stage's names.
-    objects, report[:constructed] = contracts.stage("effects", effects, report[:commands]) { measure(checked, _1) }
+    # The effect contract (contracts/shapes/effects) runs here, and the
+    # value contracts after it. A contract at a place adds to the
+    # signatures and to the measure that the stage before it left, under
+    # that stage's names; the chain asks for the measures in the middle.
+    objects, report[:constructed] = contracts.stage("actions", predicates, report[:dispatched]) { measure(checked, _1) }
+    report[:commands] = contracts.measured("effects") || report[:dispatched]
     report[:refined] = contracts.measured("scalars") || report[:commands]
     report[:declared] = contracts.measured("constants") || report[:refined]
     # The action probe at the end reads the signatures as they stood after
     # the scalar contract, as it read them after the scalar stage.
+    effects = contracts.signatures("effects") || predicates
     scalars = contracts.signatures("scalars") || effects
     # The object contract (contracts/shapes/objects) notes its rows, an
     # empty list where it typed no class; the stages up to `formatted` read them.

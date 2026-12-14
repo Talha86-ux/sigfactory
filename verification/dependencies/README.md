@@ -419,7 +419,7 @@ From 8.1.4.1 to the alpha, 1468 of 1686 (87.1%) stay the same.
 
 Of the marker and digest premises that hold on 8.1.4.1, none stop on any patch step.
 `queries/portable_model_queries.rb` stops between 8.0.5.2 and 8.1.0.
-On the alpha, that contract stops, and so do `application/portable_effects.rb` and the routes contract (`contracts/gems/actionpack/routes`).
+On the alpha, that contract stops, and so do the effects contract (`contracts/shapes/effects`) and the routes contract (`contracts/gems/actionpack/routes`).
 The lines are in `body_versions.jsonl`, and the pairs are in `body_versions_summary.json`.
 
 ## Reviewed method bodies

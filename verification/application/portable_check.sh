@@ -260,7 +260,6 @@ if [[ -n $dependency_bundle ]]; then
 fi
 lean -o "$build/AssertionPath.olean" verification/lean/AssertionPath.lean
 LEAN_PATH="$build" lean "$output/PortableChecks.lean"
-bundle exec rbs -I "$output/effects.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   # A contract at a place the chain calls open wrote signatures that name

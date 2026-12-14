@@ -82,7 +82,22 @@ A one-line model method that compares a foreign key of a has_many item with the 
 - Takes for true: a foreign-key comparison gives a candidate parameter class, not the one class a caller passes at run time
 - Lean model: none
 
-## After the stage `effects`
+## After the stage `actions`
+
+### effects
+
+A model method ending in true after false exits returns bool, and one ending in a Turbo broadcast of self returns the subscribers or nil where the test adapter is Action Cable's.
+
+- Folder: [shapes/effects](shapes/effects/), a rule about the shape of any application's code
+- Reads the signatures after: `actions`
+- Its part `cable` stands on turbo-rails: 6 lines of 2 files
+- Its part `cable` stands on actioncable: 11 lines of 5 files
+- Conformance: runs on the gems that the conformances share
+- Asks the application: `config/cable.yml`
+- Takes for true: test adapter and ordinary Turbo, Action Cable and notification dispatch
+- Takes for true: no overrides, nonlocal control transfers or dynamic redefinition
+- Takes for true: test input classes are hypotheses, not exhaustive domains
+- Lean model: [Effects.lean](shapes/effects/Effects.lean)
 
 ### scalars
 

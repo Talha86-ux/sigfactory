@@ -65,7 +65,9 @@ module PortableProbes
     code = ["class EffectProbe"]
     rbs = ["class EffectProbe"]
     errors = []
-    report[:effects][:rows].select { _1[:emitted] }.each do |fact|
+    # The effect contract (contracts/shapes/effects) notes its rows, an
+    # empty list where it typed no method.
+    (report.dig(:contracts, :effects, :rows) || []).select { _1[:emitted] }.each do |fact|
       types = fact[:arity].zero? ? [] : fact[:witnesses].first[:args]
       params = types.each_index.map { "a#{_1}" }
       [fact[:result], "::String"].each do |result|

@@ -32,7 +32,6 @@ module Contracts
     assertions
     testing
     actions
-    effects
     numeric
     formatted
     model_queries

@@ -341,10 +341,10 @@ source markers in the locked archive are evidence, not a semantics proof.
 
 ### Values returned by broadcast commands
 
-[The portable effect experiment](portable_effects.rb) follows calls in
+[The effect contract](../contracts/shapes/effects/) follows calls in
 tail position to a fixed point. It keeps explicit early nil returns and
 separately recognizes true tails with false exits. The commands stage
-uses effects.rbs in a **test environment only**. It requires a literal
+uses its signatures in a **test environment only**. It requires a literal
 test adapter configuration and evidence in the locked Turbo and Action
 Cable sources for the broadcast rule. It never runs the target tests.
 The input types are hypotheses from literal and fixture arguments in
@@ -352,9 +352,9 @@ test source. Missing or conflicting arguments leave the result in the
 report without emitting a method. Private helpers can propagate return
 information without becoming public declarations.
 
-[Broadcast.lean](../lean/Broadcast.lean) proves the condition for an array
+[Effects.lean](../contracts/shapes/effects/Effects.lean) proves the condition for an array
 result in a chain of guards ending in a subscriber lookup. The conformance
-in projections.sh uses synthetic guards and real inline, async and test
+in the contract's folder uses synthetic guards and real inline, async and test
 servers. It waits for subscription acknowledgement before publishing.
 A channel with no subscribers can return nil. With subscribers the
 adapter can return a copy of the callback list. Array[top] leaves the

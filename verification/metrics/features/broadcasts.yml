@@ -1,4 +1,4 @@
 feature: Turbo broadcasts
 calls: [broadcast_replace_to, broadcast_append_to, broadcast_prepend_to, broadcast_remove_to, broadcast_refresh_to]
-lean: [Broadcast]
+lean: [Effects]
 checked_on: []

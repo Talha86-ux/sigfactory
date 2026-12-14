@@ -120,11 +120,9 @@ module MethodReview
     added.size
   end
 
-  # The contracts whose lookup takes a marker as a part of a line. A
-  # contract class says so itself, beside the lines (`partial: true`).
-  PARTS = %w[application/portable_effects.rb].freeze
-
-  def self.part?(premise) = PARTS.include?(premise.file) || premise.partial == true
+  # Whether a lookup takes a marker as a part of a line: a contract class
+  # says so itself, beside the lines (`partial: true`).
+  def self.part?(premise) = premise.partial == true
 
   # The 0-based line a lookup finds a marker premise on: the first of its
   # texts that is a line, in the order the premise lists them, as

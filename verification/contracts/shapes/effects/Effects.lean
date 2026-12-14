@@ -1,6 +1,9 @@
+-- What a command that ends in an Action Cable broadcast returns: the
+-- subscribers when no guard stops it and a subscriber listens, and nil
+-- otherwise. The effects contract types such a command from this.
 import Std
 
-namespace Sigfactory.Broadcast
+namespace Sigfactory.Effects
 
 -- Normal exits of a chain of methods ending in a test transport.
 -- A guard can abandon the command with nil at any layer.
@@ -23,9 +26,9 @@ theorem no_subscribers (guards : List Bool) : run guards false = .absent := by
   | nil => rfl
   | cons stop rest ih => cases stop <;> simp [run, ih]
 
-end Sigfactory.Broadcast
+end Sigfactory.Effects
 
-open Sigfactory.Broadcast
+open Sigfactory.Effects
 
 def main : IO Unit := do
   for adapter in ["inline", "async", "test"] do

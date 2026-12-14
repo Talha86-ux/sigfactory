@@ -50,6 +50,9 @@ lean lean/Finder.lean
 lean lean/Update.lean
 lean lean/Action.lean
 lean lean/Parameters.lean
+# The certificate of the parameter contract must fail when its subject is
+# taken away; the test runs Lean on made-up output folders.
+bundle exec ruby web/parameter_certificates_test.rb
 lean lean/Routes.lean
 lean lean/Integration.lean
 lean lean/Capybara.lean

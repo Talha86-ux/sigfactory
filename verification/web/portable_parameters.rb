@@ -8,7 +8,7 @@ module PortableParameters
   OBSERVED_BY = %w[parameters_conformance].freeze
   RUN_TIME_VALUES = {
     "ActionController::Parameters::PERMITTED_SCALAR_TYPES" =>
-      "guarded: the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app"
+      "guarded: the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
   }.freeze
   SCALARS = %w[String Symbol NilClass Numeric TrueClass FalseClass Date Time StringIO IO ActionDispatch::Http::UploadedFile Rack::Test::UploadedFile].freeze
   FILES = {
@@ -56,7 +56,12 @@ module PortableParameters
       return unless scalars == SCALARS
     end
     return unless MethodDigests.reviewed?(gem, path, source, markers, found.map(&:succ))
-    { gem:, sha256: Digest::SHA256.hexdigest(source), lines: found.map(&:succ) }
+    evidence = { gem:, sha256: Digest::SHA256.hexdigest(source), lines: found.map(&:succ) }
+    # The table as this read of the source gives it. The certificate hands
+    # it to Lean beside the alias decoded from the written RBS, so the two
+    # sides of that check do not come from one constant.
+    evidence[:table] = scalars if scalars
+    evidence
   end
 
   BASES = %w[ActionController::Base ActionController::API].freeze

@@ -22,6 +22,9 @@ class PortableParametersTest < Minitest::Test
     path = "lib/action_controller/metal/strong_parameters.rb"
     proof = PortableParameters.source_evidence(path, source, ["BEGIN_MARKER"], "actionpack-example")
     assert_equal [1], proof[:lines]
+    # The certificate hands Lean the table as this read gave it.
+    assert_equal PortableParameters::SCALARS, proof[:table]
+    refute PortableParameters.source_evidence("lib/other.rb", source, ["BEGIN_MARKER"], "actionpack-example").key?(:table)
     assert_nil PortableParameters.source_evidence(path, source.sub("  Numeric,", "  Object,"), ["BEGIN_MARKER"], "actionpack-example")
   end
 end

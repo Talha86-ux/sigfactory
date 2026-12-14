@@ -10,13 +10,20 @@ root = ARGV.fetch(0)
 report = JSON.parse(File.read("#{root}/scopes.json"))
 source = File.readlines("#{DSL::ROOT}/app/models/customer.rb")
 coupon = File.readlines("#{DSL::ROOT}/app/models/coupon.rb")
+# The block the annotation is checked on. A line number here went stale
+# when comments were added above the association, and the truncated block
+# then had no def for Implements to mark.
+coupon_block = coupon.drop_while { !_1.lstrip.start_with?("has_many :orders do") }.take(5)
+raise "coupon association block moved" unless coupon_block.map(&:strip) == [
+  "has_many :orders do", "def paid_total", 'where(status: "paid").sum(:total)', "end", "end"
+]
 code = <<~RUBY
   class Customer
   #{source.fetch(8).strip}
   #{source.fetch(9).strip}
   end
   class Coupon
-  #{coupon[9, 5].join.rstrip}
+  #{coupon_block.join.rstrip}
   end
   class Uses
     def total(c) = (amount = c.orders.paid_total; amount.is_a?(Integer) ? amount : amount.cents)

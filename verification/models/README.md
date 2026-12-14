@@ -20,9 +20,14 @@ Assigning nil leaves the order persisted. Reload restores the customer.
 A restricted association hides the existing customer. Deleting the target
 leaves the cached association populated, but a fresh find on the unchanged
 order returns nil for customer even though customer_id is present. The shop
-has no foreign key constraint on that column. This case exposed a violation
-of the original non-optional reader. The generated reader now accepts both
-a customer and nil. The replay also checks that it rejects an order.
+has no foreign key constraint on that column.
+
+A required `belongs_to` reads as its record or nil. `optional:` records
+whether the foreign key may be null, and the reader does not follow it:
+the target row can be gone, a scope can hide it, and an assignment of nil
+returns nil before the record is saved. `Order#customer` is
+`() -> ::Customer?`. The replay accepts a customer and nil, and rejects
+an order.
 
 ## Record state
 

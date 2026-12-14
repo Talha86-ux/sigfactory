@@ -1757,7 +1757,11 @@ module Sigfactory
           return methods.map { |pattern, _| define(format(pattern, association.name), [untyped_method(pattern)]) }
         end
 
-        reads = association.optional ? "#{target}?" : target
+        # optional: says whether the foreign key may be null. The reader is
+        # nil either way: a saved record can point at a row that is gone, a
+        # scope can hide the target, and assigning nil returns nil before
+        # the record is saved.
+        reads = "#{target}?"
         methods.map { |pattern, type| define(format(pattern, association.name), [format(type, reads: reads, target: target)]) }
       end
 

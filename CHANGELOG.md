@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A `belongs_to` reader returns its record or nil, whether or not the association is required. A present foreign key can point at a missing row, a scope can hide the target, and assigning nil returns nil before the record is saved. `optional:` still says whether that key may be null.
+
 - sigfactory needs Ruby 3.4 or later. Ruby 3.3 is no longer supported.
 
 ## [0.3.0] - 2026-12-13

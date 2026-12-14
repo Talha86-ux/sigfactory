@@ -370,7 +370,7 @@ class CheckTest < Minitest::Test
           Order.where(customer: customer, placed_at: Time.now..)
           Order.joins(:customer).where(customer: { name: "Ann" })
           Order.find_by(id: 1)&.status
-          Order.find(1).customer.name
+          Order.find(1).customer&.name
           Order.exists?
           Order.order(placed_at: :desc, id: :asc).pick(:note)
           Order.includes(:customer, line_items: :order).joins(:coupon).left_joins(:line_items)
@@ -401,6 +401,20 @@ class CheckTest < Minitest::Test
       end
     RUBY
     assert_equal [], found.map(&:to_s)
+  end
+
+  # A required belongs_to still returns nil when the target row is gone.
+  def test_a_required_belongs_to_reader_may_be_nil
+    found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)
+      class Probe
+        def run(customer, order)
+          Order.find(1).customer.name
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:3:27: [error] Type `(::Customer | nil)` does not have method `name`"
+    ], found
   end
 
   def test_each_planted_mistake_is_reported_in_the_models_words

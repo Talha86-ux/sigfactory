@@ -309,7 +309,7 @@ interface ::Order::_Record
   alias remark note
   alias remark= note=
   alias remark? note?
-  def customer: () -> ::Customer
+  def customer: () -> ::Customer?
   def customer=: (::Customer?) -> ::Customer?
   def build_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
   def create_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer

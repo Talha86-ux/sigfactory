@@ -219,7 +219,7 @@ The first new contract, `Rack::Utils.status_code`, passes with `bash verificatio
 - On the same two probe files, the untyped signature gives 0 errors and 7 unchecked calls. The contract gives 5 errors, one on each negative line, and 0 unchecked calls.
 - The remaining premises: `to_i` returns an Integer, `is_a?` and `Symbol#to_i` are not redefined, and the table does not change after load. The `module_function` instance method and the Rails callers through Action Dispatch are not covered.
 
-`bash verification/shop/shop_check.sh` stops in `shop/runtime.rb` at line 46: the generated `Order#customer` is `() -> ::Customer`, and the booted shop shows `nil` for an order without a customer. The required-association rule has to decide that case before the full shop run can pass again.
+`bash verification/shop/shop_check.sh` passes. A required `belongs_to` reader is nilable: `Order#customer` is `() -> ::Customer?`. The booted shop returns nil for an order whose customer row is gone, for a scope that hides the customer, and for an assignment of nil that has not been saved. `optional:` still says whether the foreign key may be null. The replay accepts a customer and nil, and rejects an order. Run on 2026-12-14 with Ruby 3.4.8, scarp 0.1.0, and the shop lock.
 
 ## Next exit test
 
@@ -228,6 +228,6 @@ The first milestone was on Writebook, before CodeTriage moved to the front:
 1. Done: the inventory reads all 132 anchored packages. The two ERB templates in jbuilder's generators are listed as `generator_templates`, not as parse errors.
 2. Done: the static portable check passes on Writebook ([numbers](#writebook)), and the call contracts for parameters, cookies, redirects, controller responses and model queries now apply to Writebook's calls on its own Rails. The route helpers, the uniqueness validation, and the integration tests followed. Next, transactions and cable assertions.
 3. Done on Writebook: [the Rails layer contract of a status Symbol](web/README.md#status-codes-through-rails) for `rack_status_code` and `head`. Writebook's 27 `head` calls pass and its own diagnostics do not change. Run the same check on Campfire. The `status:` option of `render` stays unchecked, because the collection types `render`'s options as `untyped`.
-4. Decide `Order#customer` against the booted shop and get `shop_check.sh` to pass again.
+4. Done: `Order#customer` is `() -> ::Customer?`. A required `belongs_to` reader returns the record or nil, and `shop_check.sh` passes.
 
 Keep absent, rejected, or unsupported entries visible, and update this plan when a new rule has an exit test. Put detailed results in [the experiment notes](README.md).

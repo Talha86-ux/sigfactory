@@ -227,7 +227,7 @@ interface ::LineItem::_Record
   def clear_updated_at_change: () -> void
   def updated_at_before_type_cast: () -> untyped
   def updated_at_for_database: () -> untyped
-  def order: () -> ::Order
+  def order: () -> ::Order?
   def order=: (::Order?) -> ::Order?
   def build_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order
   def create_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order

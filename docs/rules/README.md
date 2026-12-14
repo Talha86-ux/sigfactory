@@ -6,7 +6,7 @@
 
 **Reads and writes.** An attribute has two types: what a read returns, and what an assignment or a query condition accepts. An enum reads its labels as strings and also takes them as symbols. A time reads as `ActiveSupport::TimeWithZone` and also takes a `Time`. A decimal reads as `BigDecimal` and also takes an `Integer`. A query condition also takes nil, an array, a Set, and a range of what the column takes.
 
-**Saved records.** A reader assumes a record that was saved. The primary key reads as present, a `NOT NULL` column reads as non-nil, and a required `belongs_to` reads as its record, not nil.
+**Saved records.** A reader assumes a record that was saved. The primary key reads as present, and a `NOT NULL` column reads as non-nil. A `belongs_to` reads as its record or nil, required or not: the foreign key can point at a row that is gone, a scope can hide the target, and assigning nil returns nil before the record is saved. `optional:` says whether that key may be null, not whether the reader can return nil.
 
 **Custom types.** An attribute type class the app defines is untyped until `config/sigfactory.rb` declares its Ruby types. Give a class or an RBS type string, or an array of them. A block receives the type object, for a type class that serves many columns:
 

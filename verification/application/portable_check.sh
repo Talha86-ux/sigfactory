@@ -230,8 +230,13 @@ for stage in standard_libraries candidates; do
     bundle exec rbs --no-collection "${stage_libraries[@]/#/-r}" -I "$output/$stage.rbs" validate
   fi
 done
-bundle exec rbs -I "$output/portable.rbs" -I "$output/tests.rbs" validate
-bundle exec ruby verification/application/portable_certificates.rb "$output"
+# The test helpers reopen model classes, so they are validated with the
+# models' signatures too.
+tests=()
+if [[ -f "$output/contracts/assertions/signature.rbs" ]]; then
+  tests=(-I "$output/contracts/assertions/signature.rbs")
+fi
+bundle exec rbs -I "$output/portable.rbs" "${tests[@]}" validate
 if [[ -f "$output/GemConstantChecks.lean" ]]; then
   gem_constant_build=$(mktemp -d)
   (
@@ -241,13 +246,11 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Finder.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
 fi
-lean -o "$build/AssertionPath.olean" verification/lean/AssertionPath.lean
-LEAN_PATH="$build" lean "$output/PortableChecks.lean"
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   # A contract at a place the chain calls open wrote signatures that name
   # what a later stage declares; application_surface.rbs, validated

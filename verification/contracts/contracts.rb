@@ -29,7 +29,7 @@ module Contracts
   # application/portable.rb in the same change. One name a line, so two
   # sessions that take two places out change two lines.
   PLACES = %w[
-    assertions
+    tests
     testing
     formatted
     routed

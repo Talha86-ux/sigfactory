@@ -2,7 +2,7 @@
 -- fail, but cannot return normally from the enclosing method on its own.
 import Std
 
-namespace Sigfactory.AssertionPath
+namespace Sigfactory.Assertions
 
 inductive Body where
   | literal (value : Bool)
@@ -29,4 +29,4 @@ theorem attainable (b : Body) : Execution b (some (result b)) := by
   | literal value => exact .done _
   | call callee ih => exact .tail ih
 
-end Sigfactory.AssertionPath
+end Sigfactory.Assertions

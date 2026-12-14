@@ -3,9 +3,7 @@
 # Exercise the static adapter on invented names without loading Rails.
 require "minitest/autorun"
 require_relative "../models/portable_schema"
-require_relative "../testing/portable_tests"
 require_relative "portable_probes"
-require_relative "portable_certificates"
 require_relative "portable"
 
 class PortableTest < Minitest::Test
@@ -187,20 +185,6 @@ class PortableTest < Minitest::Test
     ["attribute :title, SomeType.new", "def title = nil", "enum :title, { a: 1 }"].each do |body|
       refute_includes PortableSchema.render(scan(body)), "def title:"
     end
-  end
-
-  def test_assertion_chain_rejects_early_return
-    rows = PortableTests.assertions(<<~RUBY)
-      def assert_equal(a, b, msg = nil) = assert(a == b)
-      def assert(a, msg = nil) = true
-      def refute(a, msg = nil)
-        return false if a
-        assert(!a)
-      end
-    RUBY
-    assert_equal %i[assert assert_equal], rows.keys
-    assert_equal "assert", rows[:assert_equal][:via]
-    assert_raises(RuntimeError) { PortableCertificates.chain("a", { "a" => { "via" => "a" } }) }
   end
 
   def test_injection_preserves_non_ascii_source

@@ -7,7 +7,6 @@ require "fileutils"
 require "tmpdir"
 require "rbs"
 require_relative "../models/portable_schema"
-require_relative "../testing/portable_tests"
 require_relative "portable_probes"
 require_relative "../web/portable_actions"
 require_relative "../values/portable_numeric"
@@ -422,16 +421,14 @@ module Portable
     File.write("#{output}/portable.rbs", text)
     report[:core] = measure(files, "")
     report[:generated] = measure(files, text)
-    test_rbs, report[:assertions] = PortableTests.generate(files.select { |path, _| path.start_with?("test/") }, File.read("#{root}/Gemfile.lock"), cache,
-      files.select { |path, _| path.start_with?("app/", "lib/") })
     # The contracts that live in folders of their own (contracts/README.md)
     # run between the stages of this chain, each at the place it names. A
     # place that takes no measure is one where no stage reads a measure.
-    # The place here holds the signatures of the test helpers alone.
+    # The place here holds the signatures of the test helpers alone: the
+    # test case contract (contracts/gems/activesupport/assertions) writes
+    # them from nothing.
     contracts = Contracts::Pipeline.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
-    test_rbs, = contracts.stage("assertions", test_rbs, nil) { nil }
-    RBS::Parser.parse_signature(test_rbs)
-    File.write("#{output}/tests.rbs", test_rbs)
+    test_rbs, = contracts.stage("tests", "", nil) { nil }
     # The stages from here to `effects` each have a place after them, as
     # the value stages below have, so each can leave the chain for a
     # folder alone. The first place holds the signatures of the models

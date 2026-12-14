@@ -16,7 +16,7 @@ class EffectsTest < Minitest::Test
   include Contracts::ContractCase
 
   TEST_ADAPTER = "test:\n  adapter: test\n"
-  REPORT = { models: [{ owner: "Parcel" }], assertions: { classes: [] } }.freeze
+  REPORT = { models: [{ owner: "Parcel" }], contracts: { assertions: { classes: [] } } }.freeze
 
   def infer(body, cable = true, config: TEST_ADAPTER, report: REPORT, files: {})
     files = files.merge("app/models/parcel.rb" => "class Parcel < ApplicationRecord\n#{body}\nend")
@@ -57,8 +57,8 @@ class EffectsTest < Minitest::Test
   # An argument's type is the one class every call of the tests gives.
   def test_an_argument_from_the_calls_of_the_tests
     files = { "test/models/parcel_test.rb" => "class ParcelTest < ActiveSupport::TestCase\n  test \"ships\" do\n    @parcel.ship_to(\"dock\")\n  end\nend\n" }
-    report = REPORT.merge(assertions: { classes: [{ name: "ParcelTest", path: "test/models/parcel_test.rb", line: 1 }] },
-      contracts: { flow: { fixtures: {}, bindings: { "ParcelTest" => { :@parcel => { owner: "Parcel", optional: false } } } } })
+    report = REPORT.merge(contracts: { assertions: { classes: [{ name: "ParcelTest", path: "test/models/parcel_test.rb", line: 1 }] },
+      flow: { fixtures: {}, bindings: { "ParcelTest" => { :@parcel => { owner: "Parcel", optional: false } } } } })
     text, = infer("def ship_to(place)\n  broadcast_append_to self\nend", report:, files:)
     assert_equal "class ::Parcel\n  def ship_to: (::String) -> ::Array[top]?\nend\n", text
   end

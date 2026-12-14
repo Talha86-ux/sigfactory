@@ -4,7 +4,36 @@ Every contract of this folder, in the order the pipeline runs them, from the hea
 `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes this page, and a test holds the page to the heads: do not edit it.
 [README.md](README.md) says how a contract is written.
 
-## After the stage `assertions`
+## After the stage `tests`
+
+### assertions
+
+The assertions of Minitest and Active Support that return true, the setup and test blocks of ActiveSupport::TestCase, and the application's test classes on the Rails base test cases.
+
+- Folder: [gems/activesupport/assertions](gems/activesupport/assertions/)
+- Reads the signatures after: `tests`
+- Stands on minitest: 0 lines of 2 files
+- Stands on activesupport: 0 lines of 4 files
+- Stands on actionpack: 0 lines of 1 file
+- Its part `action_controller` stands on actionpack: 0 lines of 1 file
+- Its part `active_job` stands on activejob: 0 lines of 1 file
+- Its part `action_mailer` stands on actionmailer: 0 lines of 1 file
+- Its part `action_view` stands on actionview: 0 lines of 1 file
+- Its part `system_test` stands on actionpack: 0 lines of 1 file
+- Its part `action_cable` stands on actioncable: 0 lines of 1 file
+- Reads from the locked code on each run: the assertions of Minitest whose body ends in true or in a tail call to one that does, read from the locked bodies
+- Reads from the locked code on each run: the assertions of Active Support that end the same way, and its plain aliases of them, read from the locked bodies
+- Reads from the locked code on each run: that ActiveSupport::TestCase is a Minitest::Test that extends Declarative and includes Testing::Assertions, read from the locked file
+- Reads from the locked code on each run: that Minitest::Test includes Minitest::Assertions, read from the locked file
+- Reads from the locked code on each run: that a test block is defined as a method of the test, read from the locked Declarative
+- Reads from the locked code on each run: that a setup block is a before callback of the test, read from the locked SetupAndTeardown
+- Reads from the locked code on each run: that ActionDispatch::IntegrationTest and each Rails base test case the application uses descend from ActiveSupport::TestCase, read from the locked files
+- Conformance: none
+- Takes for true: Standard Rails testing mixins and callbacks
+- Takes for true: Spec guard permits test registration
+- Takes for true: No assertion overrides or nonlocal exits
+- Takes for true: Only normal return values
+- Lean model: [Assertions.lean](gems/activesupport/assertions/Assertions.lean)
 
 ### assertion_calls
 

@@ -9,7 +9,7 @@ The match and collection assertions of a test: `assert_match`, `assert_empty`, `
 - `assert_includes` takes a collection with an `include?` that accepts the element, and gives `true`.
 - `ActiveSupport::TestCase#assert_no_match`, the Rails alias of `refute_match`, takes the same as `assert_match` and gives `true`.
 
-The signatures of the other test helpers (`portable_tests.rb`) leave these four out, so this contract writes them.
+The signatures of the other test helpers ([assertions](../../activesupport/assertions/README.md)) leave these four out, so this contract writes them.
 
 ## What it stands on
 

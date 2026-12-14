@@ -15,7 +15,8 @@ module Contracts
   class AssertionCalls < Contract
     about "The match and collection assertions of a test: assert_match, assert_empty, assert_includes, and assert_no_match."
     # After the signatures of the test helpers, which leave these four
-    # out (portable_tests.rb) so that this contract writes them.
+    # out (contracts/gems/activesupport/assertions) so that this contract
+    # writes them.
     after "assertions"
 
     stands_on "minitest", "lib/minitest/assertions.rb" => ["def assert_match matcher, obj, msg = nil",

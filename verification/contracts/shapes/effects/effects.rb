@@ -112,7 +112,7 @@ module Contracts
       # contract in the run there are none.
       flow = report.dig(:contracts, :flow) || {}
       fixtures = flow.fetch(:fixtures, {})
-      report[:assertions][:classes].each do |row|
+      (report.dig(:contracts, :assertions, :classes) || []).each do |row|
         bindings = flow.fetch(:bindings, {})[row[:name]] or next
         klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
         reads = local_reads(klass, fixtures)

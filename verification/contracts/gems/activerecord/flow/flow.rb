@@ -195,7 +195,7 @@ module Contracts
         page.add(added << "end\n")
       end
       bindings = {}
-      page.report.fetch(:assertions).fetch(:classes).each do |row|
+      (page.report.dig(:contracts, :assertions, :classes) || []).each do |row|
         klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
         vars = setup(klass, fixtures, models)
         next if vars.empty?

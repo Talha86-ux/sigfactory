@@ -40,7 +40,7 @@ module Contracts
     end
 
     def self.write(page)
-      classes = page.report.fetch(:assertions).fetch(:classes).select { _1[:parent] == "ActionController::TestCase" }
+      classes = (page.report.dig(:contracts, :assertions, :classes) || []).select { _1[:parent] == "ActionController::TestCase" }
       page.stop("no controller test subclasses") if classes.empty?
       keywords = process_keywords - ["method"]
       raise "Unexpected process keywords #{keywords}" unless keywords == KEYWORDS.keys

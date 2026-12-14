@@ -104,7 +104,7 @@ module Contracts
     end
 
     def self.write(page)
-      classes = page.report.fetch(:assertions).fetch(:classes).select { _1[:parent] == "ActionDispatch::IntegrationTest" }
+      classes = (page.report.dig(:contracts, :assertions, :classes) || []).select { _1[:parent] == "ActionDispatch::IntegrationTest" }
       page.stop("no integration test subclasses") if classes.empty?
       keywords = page.sources.fetch(INTEGRATION)[:process_keywords]
       page.stop("Session#process of another shape") unless keywords

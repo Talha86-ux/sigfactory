@@ -82,28 +82,7 @@ Even a required column can be nil on an unsaved record. A collection
 interface only models the listed overloads. Missing calls can be coverage
 gaps. Conditional readers are not certified facts about a running app.
 
-[Test contracts](../testing/portable_tests.rb) inspect locked Minitest and Rails
-sources and direct subclasses. Every `assert_*` and `refute_*` method
-whose body ends in `true` or in a tail call to another such method counts,
-and so does a plain alias of one, such as `assert_not_nil` for
-`refute_nil`. The collection assertions keep their own signatures.
-The top type on assertion inputs permits
-arbitrary observed values, without supplying a type for their own calls.
-The return true describes normal completion only. [AssertionPath](../lean/AssertionPath.lean)
-proves propagation through finite tail-call chains, assuming no early
-normal return. [Certificates](portable_certificates.rb) compare these
-results with the emitted assertion types. Guard selection, test loading,
-method lookup and syntax extraction remain assumptions. The test adapter
-requires minitest, activesupport and actionpack.
-Direct subclasses of `ActionController::TestCase`, `ActiveJob::TestCase`,
-`ActionMailer::TestCase` and `ActionView::TestCase` count too, once the
-locked archive shows that base descending from `ActiveSupport::TestCase`.
-They get its assertions and test blocks, and none of the helpers each base
-adds.
-A top-level class written in one of the app's own modules, such as
-`class GithubFetcher::RepoTest`, counts too, and that module is declared
-with it. A class written in several test files counts once, when every
-file names the same superclass.
+The test helpers are a folder contract: [contracts/gems/activesupport/assertions](../contracts/gems/activesupport/assertions/README.md).
 
 [Skeletons](portable_skeletons.rb) declare the app's own plain Ruby
 classes under `app/` and `lib/` that no other contract declares, with the

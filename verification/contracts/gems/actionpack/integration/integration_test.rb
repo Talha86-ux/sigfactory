@@ -65,7 +65,7 @@ class IntegrationTest < Minitest::Test
   end
 
   def run_on(classes: CLASSES, keywords: KEYWORDS, seen: SEEN)
-    written("integration", text: BEFORE, report: { assertions: { classes: }, contracts: { routes: ROUTES } }, sources: sources(keywords), seen:)
+    written("integration", text: BEFORE, report: { contracts: { assertions: { classes: }, routes: ROUTES } }, sources: sources(keywords), seen:)
   end
 
   def test_one_integration_test_gets_the_signature_the_module_wrote

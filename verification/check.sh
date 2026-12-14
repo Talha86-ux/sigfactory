@@ -46,7 +46,6 @@ lean lean/Aggregate.lean
 lean lean/Keys.lean
 lean lean/Concern.lean
 lean lean/Assertions.lean
-lean lean/AssertionPath.lean
 lean lean/Finder.lean
 lean lean/Update.lean
 # The contracts that live in folders of their own (contracts/README.md):

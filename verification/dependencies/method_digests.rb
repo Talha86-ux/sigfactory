@@ -101,9 +101,20 @@ module MethodDigests
 
   def self.key(gem, path, method) = "#{gem_name(gem)} #{path} #{method.key}"
 
-  def self.lock
-    @lock ||= File.exist?(LOCK) ? JSON.parse(File.read(LOCK)) : {}
+  class << self
+    # The file of the reviewed list; a test points it at a list of its own.
+    attr_writer :lock_path
+
+    def lock_path = @lock_path || LOCK
   end
+
+  def self.lock
+    @locks ||= {}
+    @locks[lock_path] ||= File.exist?(lock_path) ? JSON.parse(File.read(lock_path)) : {}
+  end
+
+  # Drops what was read of the list, after a tool wrote it.
+  def self.reload = @locks = {}
 
   # The defs that found markers sit in, each with the texts of its markers.
   # markers and lines run in step: lines are the 1-based lines each marker

@@ -31,6 +31,8 @@
 #       keep the locked body of the method off the list, with the reason
 #   claim KEY TEXT
 #       write or correct the claim of a method on the list
+#   check
+#       fail when an entry of the list is not sound as a record
 #   absorb RECORD...
 #       add the methods that runs with SIGFACTORY_METHOD_RECORD reached and
 #       that are not on the list; only for locks whose replays pass
@@ -51,12 +53,13 @@ module MethodReview
 
   Row = Struct.new(:key, :digest, :gem, :path, :markers, :body, :contracts, keyword_init: true)
 
-  def self.read = File.exist?(MethodDigests::LOCK) ? JSON.parse(File.read(MethodDigests::LOCK)) : {}
+  def self.read = File.exist?(MethodDigests.lock_path) ? JSON.parse(File.read(MethodDigests.lock_path)) : {}
 
   # One method a line, sorted, so two agents adding methods touch two lines.
   def self.write(lock)
     lines = lock.sort.map { |key, entry| "  #{JSON.generate(key)}: #{JSON.generate(entry.slice(*FIELDS))}" }
-    File.write(MethodDigests::LOCK, "{\n#{lines.join(",\n")}\n}\n")
+    File.write(MethodDigests.lock_path, "{\n#{lines.join(",\n")}\n}\n")
+    MethodDigests.reload
   end
 
   # Adds methods that are not on the list, with the body a passing run
@@ -109,11 +112,19 @@ module MethodReview
   # path key names its file. One in a list with no path key names none, so
   # its files are those of the methods on the list that hold one of its
   # texts: a run has to reach it once before it is seen here.
-  def self.premises_by_path
+  class << self
+    # The contracts' premises; a test gives the premises of a contract of
+    # its own.
+    attr_writer :premises
+
+    def premises = @premises || Premises.list
+  end
+
+  def self.premises_by_path(premises = self.premises)
     by_path = Hash.new { |hash, key| hash[key] = [] }
     listed = Hash.new { |hash, key| hash[key] = [] }
     read.each { |key, entry| entry.fetch("markers").each { listed[_1] |= [key.split(" ", 3)[1]] } }
-    Premises.list.each do |premise|
+    premises.each do |premise|
       next unless premise.kind == "marker"
       paths = premise.key&.match?(Premises::PATH_KEY) ? [premise.key] : premise.values.flat_map { listed[_1] }.uniq
       # A text that several files hold does not say which file lost it.
@@ -281,10 +292,10 @@ if $PROGRAM_NAME == __FILE__
   command, *rest = args
   stops = options.fetch("--stops", [])
   case command
-  when "absorb" then puts "#{MethodReview.absorb(rest)} methods in #{MethodDigests::LOCK}"
+  when "absorb" then puts "#{MethodReview.absorb(rest)} methods in #{MethodDigests.lock_path}"
   when "baseline"
     abort "usage: method_review.rb baseline LOCKFILE CACHE" unless rest.size == 2
-    puts "#{MethodReview.baseline(*rest)} methods added to #{MethodDigests::LOCK}"
+    puts "#{MethodReview.baseline(*rest)} methods added to #{MethodDigests.lock_path}"
   when "diff"
     abort "usage: method_review.rb diff LOCKFILE CACHE [CACHE...] [--stops FILE]" if rest.size < 2
     exit(MethodReview.diff(rest.first, rest.drop(1), stops).zero? ? 0 : 1)
@@ -292,6 +303,11 @@ if $PROGRAM_NAME == __FILE__
     lockfile, cache, key = rest
     abort "usage: method_review.rb accept LOCKFILE CACHE KEY --note TEXT [--claim TEXT] [--stops FILE]" unless rest.size == 3 && options["--note"]
     MethodReview.accept(lockfile, cache, key, note: options["--note"].last, claim: options["--claim"]&.last, stops:)
+  when "check"
+    faults = MethodReview.faults
+    faults.each { warn _1 }
+    puts "#{MethodReview.read.size} methods on the list, #{faults.size} faults"
+    exit(faults.empty? ? 0 : 1)
   when "refuse"
     lockfile, cache, key = rest
     abort "usage: method_review.rb refuse LOCKFILE CACHE KEY --note TEXT [--stops FILE]" unless rest.size == 3 && options["--note"]

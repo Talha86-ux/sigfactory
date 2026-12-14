@@ -86,7 +86,7 @@ The list and its reasons are in <a href="https://github.com/meganemura/sigfactor
 <ul class="shares" id="shares-lean"></ul>
 <div id="chart-theorems"></div>
 <h2>Premises</h2>
-<p class="note">What each contract's Lean model assumes about the locked code, by kind. A derived premise is read from the code itself and holds on any version; a reviewed digest stops the contract when the file differs; a marker line only asks that a line be somewhere in the file, so it is the weakest, and its count may only go down.</p>
+<p class="note">What each contract's Lean model assumes about the locked code, by kind. A derived premise is read from the code itself and holds on any version; a reviewed digest stops the contract when the file differs; a marker line in a reviewed method stops the contract when that method's body differs; a bare marker line only asks that a line be somewhere in the file, so it is the weakest, and its count may only go down.</p>
 <ul class="shares" id="shares-premises"></ul>
 
 <details>
@@ -199,11 +199,14 @@ fetch('history.jsonl').then(r => r.text()).then(text => {
   }
   const premises = [...runs].reverse().find(row => row.premises)?.premises;
   if (premises) {
-    const all = premises.derived + premises.digest + premises.marker;
+    // A line written before markers were held to methods has no method count.
+    const held = premises.method || 0;
+    const all = premises.derived + premises.digest + held + premises.marker;
     document.getElementById('shares-premises').innerHTML =
       `<li><span class="app">Derived from the locked code</span><span class="value">${pct(premises.derived, all)}%</span><span class="count">${of(premises.derived, all, 'premises')}</span></li>` +
       `<li><span class="app">Reviewed digests</span><span class="value">${pct(premises.digest, all)}%</span><span class="count">${of(premises.digest, all, 'premises')}</span></li>` +
-      `<li><span class="app">Marker lines</span><span class="value">${pct(premises.marker, all)}%</span><span class="count">${of(premises.marker, all, 'premises')}</span></li>`;
+      `<li><span class="app">Marker lines in a reviewed method</span><span class="value">${pct(held, all)}%</span><span class="count">${of(held, all, 'premises')}</span></li>` +
+      `<li><span class="app">Bare marker lines</span><span class="value">${pct(premises.marker, all)}%</span><span class="count">${of(premises.marker, all, 'premises')}</span></li>`;
   }
   chart('chart-theorems', runs, [{ name: 'Theorems', color: '--s1', value: row => row.lean?.theorems }]);
 

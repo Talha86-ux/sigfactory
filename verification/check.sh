@@ -8,8 +8,13 @@ if [[ -n $flat ]]; then
   printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
   exit 1
 fi
-# A marker line is the weakest premise; their count may only go down.
+# A marker that no reviewed method holds is the weakest premise; their count
+# may only go down, and so may the listed methods that have no claim.
 ruby metrics/premises.rb --check
+ruby dependencies/method_review.rb check
+bundle exec ruby metrics/premises_test.rb
+bundle exec ruby dependencies/method_digests_test.rb
+bundle exec ruby dependencies/method_review_test.rb
 build=$(mktemp -d)
 trap 'rm -f "$build/AssociationExtension.olean" "$build/LocalReturn.olean" "$build/DependencyTuple.olean" "$build/LiteralMethod.olean" "$build/Positionals.olean" "$build/Projection.olean" && rmdir "$build"' EXIT
 lean lean/Association.lean

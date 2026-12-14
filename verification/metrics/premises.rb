@@ -12,14 +12,20 @@
 # - derived: a premise the contract reads from the locked code itself, named
 #   in the contract's DERIVED_PREMISES constant.
 #
-# A marker can stay while another line of the method changes, so it is the
-# weakest kind; `--check` fails when their count rises above the ratchet.
+# A marker can stay while another line of its method changes. So a marker
+# that sits in a def is held to that def's body: premises.lock.json lists
+# the bodies that were reviewed (dependencies/method_review.rb keeps it),
+# and such a marker counts as the kind `method`. What is left as `marker`
+# is a line in a class body, or one that no reviewed method holds. It is
+# the weakest kind; `--check` fails when its count rises above the ratchet,
+# and when more methods of the list have no claim than the ratchet holds.
 require "json"
 require "prism"
 
 module Premises
   ROOT = File.expand_path("..", __dir__)
   RATCHET = File.join(__dir__, "premises.ratchet.json")
+  LOCK = File.join(__dir__, "premises.lock.json")
   PATH_KEY = %r{\A(?:lib|app|exe|ext)/[\w./-]+\.rb\z}
   DIGEST = /\A\h{64}\z/
   HOLDER = /(?:MARKERS|SOURCES)\z/
@@ -103,19 +109,52 @@ module Premises
     node.is_a?(Prism::StringNode) ? node.unescaped : node.slice
   end
 
-  def self.counts(root = ROOT)
-    premises = list(root)
-    %w[derived digest marker].to_h { |kind| [kind, premises.count { _1.kind == kind }] }
+  def self.locked(path = LOCK) = File.exist?(path) ? JSON.parse(File.read(path)) : {}
+
+  # The marker premises that a method with a reviewed body holds: one of
+  # the premise's texts is a marker of such a method, in the premise's file
+  # when it names one.
+  def self.held(premises, lock)
+    paths = {}
+    lock.each do |key, entry|
+      next if entry.fetch("reviewed").empty?
+      entry.fetch("markers").each { (paths[_1] ||= []) << key.split(" ", 3)[1] }
+    end
+    premises.select do |premise|
+      premise.kind == "marker" && premise.values.any? do |text|
+        found = paths[text] or next false
+        !premise.key&.match?(PATH_KEY) || found.include?(premise.key)
+      end
+    end
   end
 
-  # Fails when the markers rise above the ratchet, and asks for the ratchet
-  # to come down when they fall below it.
-  def self.check(root = ROOT, ratchet = RATCHET)
-    held = JSON.parse(File.read(ratchet)).fetch("marker")
-    markers = counts(root).fetch("marker")
-    return [false, "marker premises rose from #{held} to #{markers}: derive the premise, or keep a reviewed digest"] if markers > held
-    return [false, "marker premises fell from #{held} to #{markers}: lower #{File.basename(ratchet)} to #{markers}"] if markers < held
-    [true, "#{markers} marker premises, as the ratchet holds"]
+  def self.counts(root = ROOT, lock = locked)
+    premises = list(root)
+    counts = %w[derived digest marker].to_h { |kind| [kind, premises.count { _1.kind == kind }] }
+    held = held(premises, lock).size
+    { "derived" => counts["derived"], "digest" => counts["digest"], "method" => held, "marker" => counts["marker"] - held }
+  end
+
+  # The methods of the list, and those with no claim yet: a claim says what
+  # the contracts take from the method, which a reader of a changed body
+  # needs.
+  def self.methods(lock = locked)
+    { "listed" => lock.size, "unclaimed" => lock.count { |_, entry| !entry["claim"] } }
+  end
+
+  # Fails when a count rises above the ratchet, and asks for the ratchet to
+  # come down when one falls below it.
+  def self.check(root = ROOT, ratchet = RATCHET, lock = locked)
+    held = JSON.parse(File.read(ratchet))
+    now = { "marker" => counts(root, lock).fetch("marker"), "unclaimed" => methods(lock).fetch("unclaimed") }
+    advice = { "marker" => "write the marker as \"Owner#name: line\" and put the method on the list, or derive the premise",
+               "unclaimed" => "give each new method a claim with method_review.rb claim" }
+    held.each do |name, limit|
+      count = now.fetch(name)
+      return [false, "#{name} rose from #{limit} to #{count}: #{advice.fetch(name)}"] if count > limit
+      return [false, "#{name} fell from #{limit} to #{count}: lower #{File.basename(ratchet)} to #{count}"] if count < limit
+    end
+    [true, "#{held.map { |name, limit| "#{limit} #{name}" }.join(', ')}, as the ratchet holds"]
   end
 end
 
@@ -128,11 +167,13 @@ if $PROGRAM_NAME == __FILE__
   when "--json"
     puts JSON.pretty_generate(Premises.list.map { _1.to_h.compact })
   else
-    by_file = Premises.list.group_by(&:file)
-    by_file.each do |file, premises|
-      counts = premises.map(&:kind).tally.sort.map { |kind, n| "#{kind} #{n}" }.join(", ")
+    all = Premises.list
+    held = Premises.held(all, Premises.locked).to_h { [_1, true] }.compare_by_identity
+    all.group_by(&:file).each do |file, premises|
+      counts = premises.map { held[_1] ? "method" : _1.kind }.tally.sort.map { |kind, n| "#{kind} #{n}" }.join(", ")
       puts "#{file}: #{counts}"
     end
     puts "total: #{Premises.counts.map { |kind, n| "#{kind} #{n}" }.join(', ')}"
+    puts "methods: #{Premises.methods.map { |name, n| "#{name} #{n}" }.join(', ')}"
   end
 end

@@ -64,5 +64,9 @@ It loads the schema rather than running `db:prepare`, because CodeTriage's seeds
 
 ## Premises
 
-`premises.rb` lists what each contract assumes about the locked code, read from the contract's source with Prism: a derived premise (named in `DERIVED_PREMISES`, read from the locked code at run time), a reviewed digest (a SHA-256 of a locked file), or a marker line (a line under a locked file's path, or in a `*MARKERS` or `*SOURCES` constant, or in a local `markers` list). `ruby verification/metrics/premises.rb` prints the counts per file, `--json` every premise, and `--check` compares the marker count with `premises.ratchet.json`, which `check.sh` runs. `measure.rb` puts the three counts in each history line, and the page shows their shares.
-On 2026-12-14, at main with this change: 2 derived, 18 digests, 594 markers.
+`premises.rb` lists what each contract assumes about the locked code, read from the contract's source with Prism: a derived premise (named in `DERIVED_PREMISES`, read from the locked code at run time), a reviewed digest (a SHA-256 of a locked file), or a marker line (a line under a locked file's path, or in a `*MARKERS` or `*SOURCES` constant, or in a local `markers` list).
+A marker line that sits in a method with a reviewed body counts as the kind `method`: `premises.lock.json` lists those methods, one a line, each with its marker texts, its claim, and its reviewed bodies ([how it is kept](../dependencies/README.md#reviewed-method-bodies)).
+What stays a `marker` is a line in a class body, or a line that no reviewed method holds.
+`ruby verification/metrics/premises.rb` prints the counts per file and the methods of the list, `--json` every premise, and `--check` compares two counts with `premises.ratchet.json`, which `check.sh` runs: the bare markers, and the listed methods that have no claim. Each may only go down.
+`measure.rb` puts the four counts in each history line, and the page shows their shares.
+On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 bare markers; 288 methods on the list, 235 with no claim yet.

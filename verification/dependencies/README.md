@@ -328,3 +328,53 @@ Of the marker and digest premises that hold on 8.1.4.1, none stop on any patch s
 `queries/portable_model_queries.rb` stops between 8.0.5.2 and 8.1.0.
 On the alpha, that contract stops, and so do `application/portable_effects.rb` and `web/portable_routes.rb`.
 The lines are in `body_versions.jsonl`, and the pairs are in `body_versions_summary.json`.
+
+## Reviewed method bodies
+
+A marker premise asks that a line be in a locked file.
+The line can stay while another line of its method changes: between Rails 8.1.3 and 8.1.4.1, 6 of the 184 methods that the markers sit in changed that way.
+So `method_digests.rb` holds each marker to the method it sits in.
+The digest of a method is the SHA-256 of the def's tokens, with comments and line breaks left out.
+A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`.
+A marker in a class body names no method and stays a bare marker.
+The digest covers the method, not what it calls; the replays on the app's locked gems are the check for callees.
+
+A marker written as `"Owner#name: line"` is looked up in that method alone, with the whole nesting as the owner: `"ActiveSupport::Notifications::Instrumenter#instrument: yield payload if block_given?"`.
+`@1` after the name picks the second def of that name in the file.
+A plain marker is the first line of the file that is the text, which can be a line of another method.
+That happened four times in the Rails gems the targets lock, so write each new marker in the scoped form.
+
+The list has one method a line, so two agents that add methods change two lines. An entry holds:
+
+- `markers`: the marker texts that sit in the method.
+- `claim`: what the contracts take from the method, in one sentence.
+- `reviewed`: each body digest that may stand, with the gem it was read in.
+- `notes`: for a body accepted from a diff, why the claim holds for it. A body with no note came from a lock whose replays pass.
+- `refused`: each body that was read and does not keep the claim, with the reason. The contracts stop on it until a contract changes.
+
+When a lock changes, list the methods to read. This needs the lock and its archive cache, not a run of the app, and takes 2 to 4 seconds for one target:
+
+```sh
+ruby verification/dependencies/method_review.rb diff "$app/Gemfile.lock" "$cache" [cache of the gems reviewed before ...]
+```
+
+Each method comes with its claim, the contracts that hold its markers, and its diff from a reviewed body.
+Read the diff against the claim, the contract, and the contract's Lean model. Then record one decision for each method:
+
+```sh
+ruby verification/dependencies/method_review.rb accept "$app/Gemfile.lock" "$cache" KEY --note "Why the claim holds for this body." [--claim "What the contracts take from the method."]
+ruby verification/dependencies/method_review.rb refuse "$app/Gemfile.lock" "$cache" KEY --note "What the body does that the contract does not allow."
+```
+
+`accept` needs a note, and a claim when the method has none. No command adds a changed body without them.
+When the marker hit the wrong method, do not accept: write the marker in the scoped form.
+The command also lists each marker whose file is in the lock's gems while its line is not. A contract that needs that line does not apply to the lock.
+`--stops FILE` adds the stops of a run, which the run writes when `SIGFACTORY_PREMISE_STOPS=FILE` is set; a marker in a list with no path key is seen only that way, until a run has reached it once.
+
+`baseline LOCKFILE CACHE` adds each reached method that is not on the list, for a lock whose replays pass, and leaves every changed body for `diff`.
+`claim KEY TEXT` writes the claim of a listed method.
+`check` fails when an entry is not sound as a record, and `check.sh` runs it.
+
+On 2026-12-14, Ruby 3.4.10: the list holds 288 methods. `diff` gives 0 methods to review for the shop, CodeTriage `b1041cb`, Lobsters `264d589` (all three on Rails 8.1.4.1), and Writebook `45422f2` (Rails `439aad5`, the 8.2 alpha).
+Writebook's lock changed 53 of the methods; each was read against its contract and has a claim and a note.
+Nine markers have no line in the alpha's files, in Action Cable's async and test adapters, the polymorphic routes, the route mapper, and the polymorphic `belongs_to`; their contracts do not apply to Writebook.

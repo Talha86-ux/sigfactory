@@ -32,11 +32,53 @@ class PremisesTest < Minitest::Test
       File.write(File.join(dir, "contract.rb"), source)
       ratchet = File.join(dir, "ratchet.json")
       File.write(ratchet, JSON.generate(marker: 5))
-      assert Premises.check(dir, ratchet).first
+      assert Premises.check(dir, ratchet, {}).first
       File.write(ratchet, JSON.generate(marker: 4))
-      refute Premises.check(dir, ratchet).first
+      refute Premises.check(dir, ratchet, {}).first
       File.write(ratchet, JSON.generate(marker: 6))
-      refute Premises.check(dir, ratchet).first
+      refute Premises.check(dir, ratchet, {}).first
     end
+  end
+
+  def test_a_marker_that_a_reviewed_method_holds_is_counted_as_a_method
+    source = <<~RUBY
+      module Contract
+        MARKERS = { "gem" => {
+          "lib/x/a.rb" => ["X::A#a: halves = size / 2", "attr_reader :size", ["one line", "X::A#b: or another"]],
+          "lib/x/b.rb" => ["X::A#a: halves = size / 2"]
+        } }.freeze
+        LIST_MARKERS = ["X::A#a: halves = size / 2"].freeze
+      end
+    RUBY
+    reviewed = { "markers" => ["X::A#a: halves = size / 2"], "reviewed" => { "a" * 64 => "gem-1.0.0" } }
+    lock = {
+      "gem lib/x/a.rb X::A#a@0" => reviewed.merge("claim" => "a halves the size."),
+      "gem lib/x/a.rb X::A#b@0" => reviewed.merge("markers" => ["X::A#b: or another"]),
+      # A method with only a refused body holds nothing.
+      "gem lib/x/a.rb X::A#c@0" => { "markers" => ["attr_reader :size"], "reviewed" => {}, "refused" => { "b" * 64 => "It is the wrong method." } }
+    }
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "contract.rb"), source)
+      # The marker under lib/x/b.rb is held by no method of that file; the
+      # one in the list with no path is held by the method of any file.
+      assert_equal({ "derived" => 0, "digest" => 0, "method" => 3, "marker" => 2 }, Premises.counts(dir, lock))
+      assert_equal({ "listed" => 3, "unclaimed" => 2 }, Premises.methods(lock))
+      ratchet = File.join(dir, "ratchet.json")
+      File.write(ratchet, JSON.generate(marker: 2, unclaimed: 2))
+      assert_equal [true, "2 marker, 2 unclaimed, as the ratchet holds"], Premises.check(dir, ratchet, lock)
+      File.write(ratchet, JSON.generate(marker: 2, unclaimed: 1))
+      ok, message = Premises.check(dir, ratchet, lock)
+      refute ok
+      assert_match(/unclaimed rose from 1 to 2: give each new method a claim/, message)
+      File.write(ratchet, JSON.generate(marker: 1, unclaimed: 2))
+      assert_match(/marker rose from 1 to 2: write the marker as/, Premises.check(dir, ratchet, lock).last)
+      File.write(ratchet, JSON.generate(marker: 2, unclaimed: 3))
+      assert_match(/unclaimed fell from 3 to 2: lower ratchet.json to 2/, Premises.check(dir, ratchet, lock).last)
+    end
+  end
+
+  def test_the_committed_ratchet_holds
+    ok, message = Premises.check
+    assert ok, message
   end
 end

@@ -620,7 +620,7 @@ module PortableModelQueries
       PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
     construction = observation["construction"] &&
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
-    parameters = !!report.dig(:parameters, :sources)
+    parameters = !!report.dig(:contracts, :strong_parameters, :sources)
     quiet_base = PortableModelWriters.quiet_base?(files)
     validates = observation["validation"] && observation["validation_observation"] == PortableValidations::OBSERVATIONS.to_h { [_1, true] }
     regexps = validates ? RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Constant)

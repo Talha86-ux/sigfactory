@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.Parameters
+namespace Sigfactory.StrongParameters
 
 inductive Input where
   | missing | null | blankText | text | falseValue | trueValue | number
@@ -79,9 +79,9 @@ def name : Input → String
   | .mapping => "hash"
   | .array => "array"
 
-end Sigfactory.Parameters
+end Sigfactory.StrongParameters
 
-open Sigfactory.Parameters
+open Sigfactory.StrongParameters
 
 def main : IO Unit := do
   for input in [.missing, .null, .blankText, .text, .falseValue, .trueValue, .number, .symbol,

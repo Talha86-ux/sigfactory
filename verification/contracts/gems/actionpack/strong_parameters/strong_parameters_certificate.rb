@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Writes the certificate of the parameter contract for one run: a Lean file
-# that hands the checker of `lean/Parameters.lean` the table of scalar
+# that hands the checker of `StrongParameters.lean` the table of scalar
 # classes as the locked source lists it and the alias as the written RBS
 # holds it. Lean decides whether the alias is the table's; this file only
 # decodes the two sides and compares nothing of them itself.
@@ -13,11 +13,13 @@
 require "json"
 require "rbs"
 
+# The contract's own folder of a run: report.json and signature.rbs in,
+# Checks.lean out.
 output = ARGV.fetch(0)
-report = JSON.parse(File.read(File.join(output, "portable.json"))).fetch("parameters")
-lean = ["import Parameters", "open Sigfactory.Parameters"]
+report = JSON.parse(File.read(File.join(output, "report.json")))
+lean = ["import StrongParameters", "open Sigfactory.StrongParameters"]
 if report["sources"]
-  declarations = RBS::Parser.parse_signature(File.read(File.join(output, "parameters.rbs"))).last
+  declarations = RBS::Parser.parse_signature(File.read(File.join(output, "signature.rbs"))).last
   mod = declarations.find { _1.name.to_s == "::ActionController" && !_1.members.empty? }
   aliases = mod.members.grep(RBS::AST::Declarations::TypeAlias).to_h { [_1.name.to_s, _1.type.types.map(&:to_s)] }
   # The shape around the alias, which no theorem speaks of: where the alias
@@ -38,4 +40,4 @@ if report["sources"]
   end
   lean << "theorem emitted_alias : accepts #{list.call(table.first)} #{list.call(aliases.fetch("scalar_parameter"))} = true := by decide"
 end
-File.write(File.join(output, "ParameterChecks.lean"), lean.join("\n") + "\n")
+File.write(File.join(output, "Checks.lean"), lean.join("\n") + "\n")

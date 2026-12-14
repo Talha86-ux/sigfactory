@@ -220,8 +220,8 @@ module PortableRoutes
       report.fetch(:lock) == observation.fetch("lock")
     expected_queries = PortableRouteQueries.call_sites(files)
     raise "Different route query candidates" unless JSON.parse(JSON.generate(expected_queries)) == observation.fetch("query_candidates")
-    controllers = report.fetch(:parameters).fetch(:controllers)
-    return [text, { unresolved: "no verified controller ancestry", observation: }] unless report[:parameters][:sources]
+    controllers = report[:contracts].fetch(:strong_parameters).fetch(:controllers)
+    return [text, { unresolved: "no verified controller ancestry", observation: }] unless report[:contracts][:strong_parameters][:sources]
     helpers = helper_signatures(files, controllers, observation.fetch("paths"))
     return [text, { unresolved: "no inferred helpers", observation: }] if helpers.empty?
     models = model_parameter(files, report.fetch(:models))

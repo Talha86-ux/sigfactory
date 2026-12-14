@@ -18,6 +18,7 @@ The rules, which the skill gives in full:
 - A conformance writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data.
 - A signature from outside, such as a line of an RBS collection or of a gem's own signature files, is a candidate for the pipeline and never a premise, and `verification/` holds no such file. `verification/signatures/candidates.rb` writes one only when a conformance on the app's gems saw it hold, and never makes it wider to fit.
 - A Lean theorem is written for every application first, over the inputs the contract reads, and Lean proves the checker of a plan that Ruby makes. A certificate for the shop or a target is a test that runs where sigfactory is built, it fails when its subject is taken away, and no type a gem user gets stands on it. A new contract becomes a row of an existing certificate writer where the evidence has the same shape.
+- A new contract is one folder under `verification/contracts/`, `gems/<gem name>/<contract>/` or `shapes/<rule>/`, and the pipeline finds it there: it adds no line to a shared script. `verification/contracts/README.md` has the layout, and nothing about one application goes into it.
 - `verification/metrics/premises.rb --check` holds the counts that may only go down: bare markers, methods with no claim, contracts with no `RUN_TIME_VALUES`, and contracts with no `OBSERVED_BY`.
 
 ## What this is

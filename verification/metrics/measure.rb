@@ -23,14 +23,19 @@ module Metrics
   FEATURE_STAGES = %w[open shop target].freeze
 
   def self.lean(root = VERIFICATION)
+    # A folder contract keeps its model in its folder (contracts/README.md).
     # Before the area layout every model sat directly in verification/.
-    models = Dir[File.join(root, "lean", "*.lean")].sort
+    models = (Dir[File.join(root, "lean", "*.lean")] + Dir[File.join(root, "contracts", "**", "*.lean")]).sort
     models = Dir[File.join(root, "*.lean")].sort if models.empty?
     sources = Dir[File.join(root, "**", "*.{rb,sh}")].reject { _1.include?("/targets/") || _1.end_with?("_test.rb") }
     texts = sources.to_h { [_1, File.read(_1, encoding: "UTF-8")] }
     stages = models.to_h do |path|
       name = File.basename(path, ".lean")
-      [name, stage_of(name, texts)]
+      stage = stage_of(name, texts)
+      # The pipeline runs the conformance of a folder contract on the cases
+      # of its model, and no script names either.
+      folder = path.start_with?(File.join(root, "contracts", "")) && !Dir[File.join(File.dirname(path), "*_conformance.rb")].empty?
+      [name, stage == "modeled" && folder ? "conformed" : stage]
     end
     bodies = models.map { File.read(_1, encoding: "UTF-8") }
     {

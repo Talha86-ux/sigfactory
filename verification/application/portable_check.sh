@@ -159,11 +159,21 @@ lean --run verification/lean/Action.lean > "$output/action_cases.txt"
   conformance_bundle
   conformance "$root"/verification/web/action_conformance.rb "$output/action_cases.txt"
 ) > "$output/action_observations.txt"
-lean --run verification/lean/Parameters.lean > "$output/parameter_cases.txt"
-(
-  conformance_bundle
-  conformance "$root"/verification/web/parameters_conformance.rb "$output/parameter_cases.txt"
-) > "$output/parameter_observations.txt"
+# The contracts that live in folders of their own (verification/contracts).
+# No line here names one: the list gives those that the app's lock calls
+# for, each with its folder and its Lean model. A conformance runs on the
+# cases its model prints.
+bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/contracts.txt"
+while IFS=$'\t' read -r -u 3 contract folder model; do
+  mkdir -p "$output/contracts/$contract"
+  if [[ -f $folder/${contract}_conformance.rb ]]; then
+    lean --run "$model" > "$output/contracts/$contract/cases.txt"
+    (
+      conformance_bundle
+      conformance "$folder/${contract}_conformance.rb" "$output/contracts/$contract/cases.txt"
+    ) > "$output/contracts/$contract/observations.txt"
+  fi
+done 3< "$output/contracts.txt"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
 (
   conformance_bundle
@@ -333,7 +343,7 @@ if [[ -f "$output/CoreExtChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Redirect.olean" "$build/CookieWriter.olean" "$build/Cookie.olean" "$build/Integration.olean" "$build/ControllerTest.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Parameters.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Redirect.olean" "$build/CookieWriter.olean" "$build/Cookie.olean" "$build/Integration.olean" "$build/ControllerTest.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -376,7 +386,11 @@ bundle exec rbs -I "$output/constants.rbs" validate
 bundle exec rbs -I "$output/objects.rbs" validate
 bundle exec rbs -I "$output/numeric.rbs" validate
 bundle exec rbs -I "$output/formatted.rbs" validate
-bundle exec rbs -I "$output/parameters.rbs" validate
+while IFS=$'\t' read -r -u 3 contract folder model; do
+  if [[ -f $output/contracts/$contract/signature.rbs ]]; then
+    bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate
+  fi
+done 3< "$output/contracts.txt"
 bundle exec rbs -I "$output/routed.rbs" validate
 bundle exec rbs -I "$output/integrated.rbs" validate
 bundle exec rbs -I "$output/cookies.rbs" validate
@@ -399,9 +413,20 @@ LEAN_PATH="$build" lean "$output/ObjectChecks.lean"
 bundle exec ruby verification/values/numeric_certificates.rb "$output"
 lean -o "$build/Numeric.olean" verification/lean/Numeric.lean
 LEAN_PATH="$build" lean "$output/NumericChecks.lean"
-bundle exec ruby verification/web/parameter_certificates.rb "$output"
-lean -o "$build/Parameters.olean" verification/lean/Parameters.lean
-LEAN_PATH="$build" lean "$output/ParameterChecks.lean"
+# The certificate of each folder contract: its writer reads the contract's
+# folder of this run, and Lean checks what it wrote against the model.
+while IFS=$'\t' read -r -u 3 contract folder model; do
+  if [[ -f $folder/${contract}_certificate.rb ]]; then
+    bundle exec ruby "$folder/${contract}_certificate.rb" "$output/contracts/$contract"
+    contract_build=$(mktemp -d)
+    (
+      compiled=$contract_build/$(basename "$model" .lean).olean
+      trap 'rm -f "$compiled"; rmdir "$contract_build"' EXIT
+      lean -o "$compiled" "$model"
+      LEAN_PATH="$contract_build" lean "$output/contracts/$contract/Checks.lean"
+    )
+  fi
+done 3< "$output/contracts.txt"
 bundle exec ruby verification/web/route_certificates.rb "$output"
 lean -o "$build/Routes.olean" verification/lean/Routes.lean
 LEAN_PATH="$build" lean "$output/RouteChecks.lean"

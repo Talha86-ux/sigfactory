@@ -133,10 +133,10 @@ module PortableControllerResponses
     return [signature, checked, { unresolved: conformance["unresolved"] }] if conformance["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
     raise "Different controller response sources" unless conformance.slice("lock", "sources", "turbo") == expected
-    return [signature, checked, { observations: conformance, wrappers: [] }] unless report[:parameters][:sources]
+    return [signature, checked, { observations: conformance, wrappers: [] }] unless report[:contracts][:strong_parameters][:sources]
     formats = conformance.fetch("formats").keys
     helpers = report[:routes].fetch(:helpers, []).map { _1.fetch("name") } if report[:redirects][:controller]
-    inferred = wrappers(files, report[:parameters].fetch(:controllers), formats, helpers)
+    inferred = wrappers(files, report[:contracts][:strong_parameters].fetch(:controllers), formats, helpers)
     rbs = +<<~RBS
       module ::ActionController::MimeResponds
         class Collector

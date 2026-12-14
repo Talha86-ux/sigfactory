@@ -11,20 +11,19 @@ require "json"
 require "open3"
 require "rbconfig"
 require "tmpdir"
-require_relative "portable_parameters"
+require_relative "strong_parameters"
 
-class ParameterCertificatesTest < Minitest::Test
-  ROOT = File.expand_path("..", __dir__)
+class StrongParametersCertificateTest < Minitest::Test
   STRONG = "lib/action_controller/metal/strong_parameters.rb"
-  TABLE = PortableParameters::SCALARS
+  TABLE = Contracts::StrongParameters::SCALARS
   ALIAS = (TABLE - %w[NilClass TrueClass FalseClass]).map { "::#{_1}" } + ["bool"]
 
   def self.model
     @model ||= begin
       build = Dir.mktmpdir
       Minitest.after_run { FileUtils.remove_entry(build) }
-      output, status = Open3.capture2e("lean", "-o", File.join(build, "Parameters.olean"), File.join(ROOT, "lean/Parameters.lean"))
-      raise "lean/Parameters.lean does not build:\n#{output}" unless status.success?
+      output, status = Open3.capture2e("lean", "-o", File.join(build, "StrongParameters.olean"), File.join(__dir__, "StrongParameters.lean"))
+      raise "StrongParameters.lean does not build:\n#{output}" unless status.success?
       build
     end
   end
@@ -33,9 +32,9 @@ class ParameterCertificatesTest < Minitest::Test
   # report and an RBS file with these lists, with what Lean printed.
   def certified(table: TABLE, scalars: TABLE, names: ALIAS)
     Dir.mktmpdir do |output|
-      report = { parameters: { sources: { STRONG => { table: table } }, scalars: scalars } }
-      File.write(File.join(output, "portable.json"), JSON.generate(report))
-      File.write(File.join(output, "parameters.rbs"), <<~RBS)
+      report = { sources: { STRONG => { table: table } }, scalars: scalars }
+      File.write(File.join(output, "report.json"), JSON.generate(report))
+      File.write(File.join(output, "signature.rbs"), <<~RBS)
         module ::ActionController
           type scalar_parameter = #{names.join(" | ")}
           type parameter_value = scalar_parameter | ::ActionController::Parameters | ::Array[::Object] | nil
@@ -45,9 +44,9 @@ class ParameterCertificatesTest < Minitest::Test
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
         end
       RBS
-      written, status = Open3.capture2e(RbConfig.ruby, File.join(__dir__, "parameter_certificates.rb"), output)
+      written, status = Open3.capture2e(RbConfig.ruby, File.join(__dir__, "strong_parameters_certificate.rb"), output)
       raise "the writer failed:\n#{written}" unless status.success?
-      printed, status = Open3.capture2e({ "LEAN_PATH" => self.class.model }, "lean", File.join(output, "ParameterChecks.lean"))
+      printed, status = Open3.capture2e({ "LEAN_PATH" => self.class.model }, "lean", File.join(output, "Checks.lean"))
       [status.success?, printed]
     end
   end

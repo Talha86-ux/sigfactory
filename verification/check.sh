@@ -49,10 +49,22 @@ lean lean/AssertionPath.lean
 lean lean/Finder.lean
 lean lean/Update.lean
 lean lean/Action.lean
-lean lean/Parameters.lean
-# The certificate of the parameter contract must fail when its subject is
-# taken away; the test runs Lean on made-up output folders.
-bundle exec ruby web/parameter_certificates_test.rb
+# The contracts that live in folders of their own (contracts/README.md):
+# each Lean model, then each test of the folder. A certificate must fail
+# when its subject is taken away, and such a test runs Lean on made-up
+# output folders.
+bundle exec ruby contracts/contracts_test.rb
+folder_contracts=$(bundle exec ruby contracts/list.rb)
+while IFS=$'\t' read -r -u 3 contract folder model; do
+  if [[ -n $model ]]; then
+    lean "$model"
+  fi
+  for test in "$folder"/*_test.rb; do
+    if [[ -f $test ]]; then
+      bundle exec ruby "$test"
+    fi
+  done
+done 3<<< "$folder_contracts"
 lean lean/Routes.lean
 lean lean/Integration.lean
 lean lean/Capybara.lean

@@ -23,14 +23,19 @@ class MeasureTest < Minitest::Test
       "lean/Alone.lean" => "theorem c : True := trivial -- sorry is a word here\n",
       "web/kept_certificates.rb" => %(lines = ["import Kept"]\n),
       "check.sh" => "lean lean/Alone.lean\nlean --run lean/Run.lean | ruby web/run_conformance.rb\n",
-      "web/kept_certificates_test.rb" => %(# import Alone\n)
+      "web/kept_certificates_test.rb" => %(# import Alone\n),
+      # A folder contract keeps its model beside its certificate writer.
+      "contracts/gems/parcel_post/stamp_reader/StampReader.lean" => "theorem d : True := trivial\n",
+      "contracts/gems/parcel_post/stamp_reader/stamp_reader_certificate.rb" => %(lines = ["import StampReader"]\n),
+      "contracts/shapes/plain_reader/PlainReader.lean" => "def main : IO Unit := pure ()\n",
+      "contracts/shapes/plain_reader/plain_reader_conformance.rb" => ""
     }
     tree(files) do |dir|
       lean = Metrics.lean(dir)
-      assert_equal({ "Alone" => "modeled", "Kept" => "certified", "Run" => "conformed" }, lean[:by_model])
-      assert_equal 3, lean[:theorems]
+      assert_equal({ "Alone" => "modeled", "Kept" => "certified", "PlainReader" => "conformed", "Run" => "conformed", "StampReader" => "certified" }, lean[:by_model])
+      assert_equal 4, lean[:theorems]
       assert_equal 1, lean[:sorry]
-      assert_equal({ "modeled" => 1, "conformed" => 1, "certified" => 1 }, lean[:stages])
+      assert_equal({ "modeled" => 1, "conformed" => 2, "certified" => 2 }, lean[:stages])
     end
   end
 

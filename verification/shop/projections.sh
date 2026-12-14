@@ -46,9 +46,9 @@ lean --run verification/lean/Broadcast.lean | (
   cd test/fixture/shop
   bundle exec ruby ../../../verification/web/broadcast_conformance.rb
 )
-lean --run verification/lean/Parameters.lean | (
+lean --run verification/contracts/gems/actionpack/strong_parameters/StrongParameters.lean | (
   cd test/fixture/shop
-  bundle exec ruby ../../../verification/web/parameters_conformance.rb
+  bundle exec ruby ../../../verification/contracts/gems/actionpack/strong_parameters/strong_parameters_conformance.rb
 )
 lean --run verification/lean/Action.lean | (
   cd test/fixture/shop

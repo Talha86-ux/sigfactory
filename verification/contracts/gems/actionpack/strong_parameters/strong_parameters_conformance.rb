@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
-require_relative "../../test/fixture/shop/config/environment"
+# Runs each case that StrongParameters.lean prints through the gems' own
+# Parameters, and a request through a controller, and stops when one
+# differs from the model. It runs in the root of a booted application,
+# as every conformance of a folder contract does.
+
+require File.expand_path("config/environment")
 require "action_controller"
 require "rack/test"
 require "tempfile"

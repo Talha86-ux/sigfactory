@@ -61,7 +61,7 @@ module PortableCookies
   end
 
   def self.render(lock, cache, text, output, report)
-    return [text, { unresolved: "no verified controller ancestry" }] unless report[:parameters][:sources]
+    return [text, { unresolved: "no verified controller ancestry" }] unless report[:contracts][:strong_parameters][:sources]
     conformance = File.join(output, "cookie_observations.json")
     return [text, { unresolved: "no cookie conformance" }] unless File.file?(conformance)
     observation = JSON.parse(File.read(conformance))

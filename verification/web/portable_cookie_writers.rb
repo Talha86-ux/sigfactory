@@ -145,7 +145,7 @@ module PortableCookieWriters
     raise "Different formatter lock" unless observation.fetch("lock") == Digest::SHA256.hexdigest(lock)
     expected = JSON.parse(JSON.generate(formatter_plan(lock, cache)))
     raise "Different formatter evidence" unless observation.fetch("hex_sources") == expected
-    controllers = report[:parameters][:sources] ? report[:parameters].fetch(:controllers) : []
+    controllers = report[:contracts][:strong_parameters][:sources] ? report[:contracts][:strong_parameters].fetch(:controllers) : []
     config = Dir.glob("config/**/*.rb", base: root).sort.to_h do |name|
       path = File.realpath(File.join(root, name))
       raise "Source outside root" unless path.start_with?(root + "/")

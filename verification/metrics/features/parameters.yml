@@ -1,4 +1,4 @@
 feature: Request parameters
 calls: [params, permit, expect]
-lean: [Parameters]
+lean: [StrongParameters]
 checked_on: [writebook, codetriage]

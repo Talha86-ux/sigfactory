@@ -21,6 +21,7 @@ require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../values/portable_format"
 require_relative "../web/portable_parameters"
+require_relative "../contracts/contracts"
 require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
 require_relative "../testing/portable_capybara"
@@ -415,6 +416,7 @@ module Portable
       [name, File.binread(path)]
     end
     schema = File.binread("#{root}/db/schema.rb")
+    lock = File.binread("#{root}/Gemfile.lock")
     report = PortableSchema.scan(files.select { |name, _| name.start_with?("app/") }, schema, booted_tables(output, files))
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)
@@ -506,10 +508,10 @@ module Portable
     RBS::Parser.parse_signature(formatted)
     File.write("#{output}/formatted.rbs", formatted)
     report[:formatted] = formatted == numeric ? report[:aggregated] : measure(summarized, formatted)
-    parameters, report[:parameters] = PortableParameters.render(files, File.read("#{root}/Gemfile.lock"), cache, formatted)
-    RBS::Parser.parse_signature(parameters)
-    File.write("#{output}/parameters.rbs", parameters)
-    report[:parameterized] = parameters == formatted ? report[:formatted] : measure(summarized, parameters)
+    # The contracts that live in folders of their own (contracts/README.md)
+    # run between the stages of this chain, each at the place it names.
+    contracts = Contracts::Pipeline.new(Contracts.for(lock), root:, files:, lock:, cache:, output:, report:)
+    parameters, report[:parameterized] = contracts.stage("formatted", formatted, report[:formatted]) { measure(summarized, _1) }
     routed, report[:routes] = PortableRoutes.render(root, files, report, output, parameters, cache)
     RBS::Parser.parse_signature(routed)
     File.write("#{output}/routed.rbs", routed)
@@ -597,6 +599,7 @@ module Portable
     RBS::Parser.parse_signature(application)
     File.write("#{output}/application_surface.rbs", application)
     report[:with_application] = application == queries ? report[:with_model_queries] : measure(response_files, application)
+    application, report[:with_application] = contracts.stage("with_application", application, report[:with_application]) { measure(response_files, _1) }
     loaded, report[:standard_libraries] = loaded_libraries(output)
     # What the loaded classes of those libraries answer beyond the rbs
     # gem's closed declarations, untyped.
@@ -621,7 +624,7 @@ module Portable
         combined_sha256: Digest::SHA256.hexdigest(combined), observed_coverage_gaps: gaps)
     end
     report[:probes] = {
-      parameters: PortableParameters.probe(parameters, report[:parameters]),
+      contracts: contracts.probes,
       routes: PortableRoutes.probe(routed, report[:routes]),
       integration: PortableIntegration.probe(integrated, report[:integration]),
       capybara: PortableCapybara.probe(application, report[:capybara]),

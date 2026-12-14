@@ -1,0 +1,153 @@
+# frozen_string_literal: true
+
+# The contracts that live in folders of their own: which there are, which
+# of them the lock of an application calls for, in which order they run,
+# and the one way the pipeline runs each. A contract is added as a folder,
+# and no line here or in the pipeline names it. README.md beside this file
+# has the layout and the file names.
+#
+# Boundary: this file knows the layout and the order. It knows no gem and
+# no Lean, and nothing of what a contract writes or proves.
+
+require "json"
+require "fileutils"
+require "rbs"
+
+module Contracts
+  ROOT = __dir__
+
+  # The places of the pipeline where folder contracts run, by the name of
+  # the stage whose signatures they read. A contract names one in AFTER, or
+  # the name of another folder contract; with no AFTER it runs at the last
+  # place, where every earlier stage is declared.
+  PLACES = %w[formatted with_application].freeze
+
+  Refused = Class.new(StandardError)
+
+  # What a contract's render gets: the application's root, its checked
+  # files by path, the text of its Gemfile.lock, the folder of locked gem
+  # archives, the run's output folder, the contract's own folder in it, the
+  # report of the stages before it, and the signatures written so far.
+  Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, keyword_init: true)
+
+  # gem is nil for a rule about the shape of any application's code.
+  Contract = Struct.new(:name, :gem, :folder, keyword_init: true) do
+    def source = File.join(folder, "#{name}.rb")
+
+    def constant = name.split("_").map(&:capitalize).join
+
+    # The Lean model, named as Lean imports it.
+    def model
+      path = File.join(folder, "#{constant}.lean")
+      path if File.file?(path)
+    end
+
+    def implementation
+      require source
+      raise Refused, "#{source} defines no Contracts::#{constant}" unless Contracts.const_defined?(constant, false)
+      Contracts.const_get(constant, false)
+    end
+
+    def after = implementation.const_defined?(:AFTER, false) ? implementation::AFTER : PLACES.last
+  end
+
+  # A name is a file name, a Ruby constant, a Lean module and the name of a
+  # conformance in the evidence, so it is one plain word list.
+  NAME = /\A[a-z][a-z0-9]*(?:_[a-z0-9]+)*\z/
+
+  def self.all(root = ROOT)
+    of_gems = Dir[File.join(root, "gems", "*", "*", "")].map do |folder|
+      Contract.new(name: File.basename(folder), gem: File.basename(File.dirname(folder)), folder: folder.chomp("/"))
+    end
+    of_shapes = Dir[File.join(root, "shapes", "*", "")].map do |folder|
+      Contract.new(name: File.basename(folder), gem: nil, folder: folder.chomp("/"))
+    end
+    list = (of_gems + of_shapes).sort_by(&:name)
+    list.each do |contract|
+      raise Refused, "#{contract.folder}: a contract is named in lower case with underscores" unless contract.name.match?(NAME)
+      raise Refused, "#{contract.folder} holds no #{contract.name}.rb" unless File.file?(contract.source)
+    end
+    # Two gems may not share a name: the evidence of a conformance and the
+    # folder of the output are named after the contract alone.
+    twice = list.group_by(&:name).select { _2.size > 1 }
+    raise Refused, "two contracts are named #{twice.keys.first}: #{twice.values.first.map(&:folder).join(', ')}" unless twice.empty?
+    list
+  end
+
+  # The gems of a Gemfile.lock: each spec line sits four spaces deep.
+  def self.locked(lock) = lock.scan(/^ {4}([A-Za-z0-9][\w.-]*) \(/).flatten.uniq
+
+  # The contracts an application with this lock gets: every rule of
+  # shape, and the contracts of the gems its lock holds.
+  def self.for(lock, root = ROOT)
+    gems = locked(lock)
+    all(root).select { _1.gem.nil? || gems.include?(_1.gem) }
+  end
+
+  # The contracts in the order they run, by place. A contract runs after
+  # the one it names; two that name the same one run by name.
+  def self.ordered(contracts, places = PLACES)
+    by_place = places.to_h { [_1, []] }
+    names = contracts.map(&:name)
+    contracts.each do |contract|
+      known = places.include?(contract.after) || names.include?(contract.after)
+      raise Refused, "#{contract.name} runs after #{contract.after}, which is no place of the pipeline (#{places.join(', ')}) and no contract here" unless known
+    end
+    places.each do |place|
+      reached = [place]
+      loop do
+        ready = contracts.select { reached.include?(_1.after) && !by_place.fetch(place).include?(_1) }
+        break if ready.empty?
+        by_place.fetch(place).concat(ready.sort_by(&:name))
+        reached = ready.map(&:name)
+      end
+    end
+    left = contracts - by_place.values.flatten
+    raise Refused, "these contracts wait for each other: #{left.map(&:name).join(', ')}" unless left.empty?
+    by_place
+  end
+
+  # One run of the folder contracts of an application, held by the
+  # pipeline between its stages.
+  class Pipeline
+    def initialize(contracts, root:, files:, lock:, cache:, output:, report:)
+      @order = Contracts.ordered(contracts)
+      @base = { root:, files:, lock:, cache:, output: }
+      @report = report
+      @report[:contracts] = {}
+      @signatures = {}
+    end
+
+    # Runs the contracts of one place on the signatures of that stage.
+    # Gives the signatures after the last of them and the measure of
+    # those: the block measures a text, and is not asked when no contract
+    # changed the text, as the stages of the chain do.
+    def stage(place, text, measured)
+      @order.fetch(place).each do |contract|
+        folder = File.join(@base.fetch(:output), "contracts", contract.name)
+        FileUtils.mkdir_p(folder)
+        written, report = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:))
+        RBS::Parser.parse_signature(written)
+        File.write(File.join(folder, "signature.rbs"), written)
+        File.write(File.join(folder, "report.json"), JSON.pretty_generate(report))
+        @report[:contracts][contract.name.to_sym] = report
+        @signatures[contract] = written
+        measured = yield(written) unless written == text
+        text = written
+      end
+      [text, measured]
+    end
+
+    # How many calls each contract's probe saw refused, by contract. A
+    # probe checks a small class against the signatures as they stood
+    # after its contract, and raises when the refusals are not the ones it
+    # expects.
+    def probes
+      @signatures.to_h do |contract, text|
+        implementation = contract.implementation
+        count = implementation.respond_to?(:probe) ? implementation.probe(text, @report[:contracts].fetch(contract.name.to_sym)) : 0
+        [contract.name.to_sym, count]
+      end
+    end
+  end
+end

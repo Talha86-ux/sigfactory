@@ -4,22 +4,8 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 
 ## Parameters in controllers
 
-The parameterized stage recognizes conventional controller ancestors
-and checks the locked Action Pack source for the params reader,
-strong parameter methods and permitted scalar table. It checks the
-Active Support source for presence. The emitted signatures model
-raw parameter reads separately from a single-symbol expect call.
-Raw request values may include an array or parameter mapping. Expect
-filters to a scalar and raises for a missing or blank value, while
-retaining false.
-
-The runtime conformance checks the scalar table against Rails and
-confirms the wrapping of hashes and nested array values.
-[Parameters.lean](../lean/Parameters.lean) proves that a successful modeled
-expect call returns a scalar other than nil. The certificate reads
-back the scalar alternatives and the expect signature. The rule
-assumes standard HTTP values and ordinary Rails dispatch, including
-the standard strong parameter implementation.
+This contract has a folder of its own: [contracts/gems/actionpack/strong_parameters](../contracts/gems/actionpack/strong_parameters/README.md).
+`portable_parameters.rb` here keeps what the other contracts of this directory share with it: the read of a locked gem's files by marker lines, and the controllers of an application with their ancestry.
 
 ## Named route helpers
 

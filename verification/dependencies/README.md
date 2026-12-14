@@ -485,7 +485,7 @@ A reviewed body says what the archive holds, not what Ruby runs.
 ```sh
 bundle exec ruby verification/dependencies/method_review.rb reached "$lock" "$cache" > "$out/reached"
 SIGFACTORY_RUN_EVIDENCE="$out/evidence" SIGFACTORY_REACHED="$out/reached" \
-  bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/web/parameters_conformance.rb
+  bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/contracts/gems/actionpack/strong_parameters/strong_parameters_conformance.rb
 ```
 
 The first command runs once for a lock, in sigfactory's own bundle. It prints each method that a marker sits in on that lock, with the digest of its body in the gem's archive, one a line.

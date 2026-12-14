@@ -176,7 +176,7 @@ module PortableRedirects
 
     symbols = observations.dig("symbols", "known") && observations.dig("symbols", "required") && observations.dig("symbols", "missing")
     raise "Symbol redirect dispatch was not checked" unless symbols
-    controller = !!report[:parameters][:sources] && !flash_types_added?(files)
+    controller = !!report[:contracts][:strong_parameters][:sources] && !flash_types_added?(files)
     integration = !!observations["assertion_sources"] && !!report[:integration][:sources]
     destinations = controller ? symbol_destinations(report[:routes]) : []
     rbs = +""

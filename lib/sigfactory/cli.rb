@@ -111,7 +111,7 @@ module Sigfactory
       # signature, and the facts describe those.
       project, declared = library_declarations
       facts = if project && declared
-                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared, nil), standard_libraries(project))
+                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project))
                 # The app is read again with the libraries it says it can
                 # call declared, as fresh_facts would.
                 added = project.added_libraries
@@ -120,7 +120,7 @@ module Sigfactory
                   read
                 else
                   declared = declarations(project)
-                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared, nil), standard_libraries(project))
+                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project))
                 end
               else
                 @workspace.reflect(Declarations.read(@workspace.root, []).claims)

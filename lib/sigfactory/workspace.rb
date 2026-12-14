@@ -184,7 +184,7 @@ module Sigfactory
       claims = declared.claims
       names = (declared.names if libraries)
       current = facts
-      referenced = (unknown_references(checked, declared, current) if libraries)
+      referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
@@ -201,33 +201,33 @@ module Sigfactory
       refreshed
     end
 
-    # The constants the checked files name that neither a signature, the
-    # facts, nor the source sigfactory reads defines, by where they are
-    # written. A name in a path counts once it means a class or module
-    # that one of those defines, as Signatures resolves it. The outside
-    # classes and modules the facts describe are asked about again, or a
-    # new read of the app would drop them.
+    # The constants the checked files name that neither a signature nor
+    # the source sigfactory reads defines, by where they are written. A
+    # name in a path counts once it means a class or module that one of
+    # those defines, as Signatures resolves it.
+    # The facts do not count as defining a name. A constant that means a
+    # model of a library was left out of a later request once the facts
+    # held the model, so two reads of one app wrote facts that differed
+    # by the command that ran, and a later read dropped what an earlier
+    # one had asked. The request follows from the files alone, so every
+    # read of the same files asks the same, and the outside classes and
+    # modules the facts describe are asked about again. The price is one
+    # more read of the app when a checked file first names a class that
+    # only the booted app defines.
     # The classes of Rails that a model's signature names are asked about
     # in the same way where no signature declares them, as in an app with
     # no RBS collection.
     # So is every class and module the source defines that no signature
     # declares: the text does not say whether `class ActiveSupport::TestCase`
     # in a test helper opens a class of a library or makes a new one, and
-    # the booted app does. All of them are asked, and not only the ones the
-    # facts do not hold, so the request is the same on a first read and on
-    # a later one.
+    # the booted app does.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
-    # @rbs facts: Facts?
-    #: (Array[String], Declarations, Facts?) -> Array[Facts::Reference]
-    def unknown_references(checked, declared, facts)
+    #: (Array[String], Declarations) -> Array[Facts::Reference]
+    def unknown_references(checked, declared)
       sources = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
       outlined = sources.flat_map { Outline.of(_1, hooks: HOOKS).map(&:name) }.uniq
       defined = Set.new(outlined)
-      if facts
-        defined.merge(facts.namespaces.map(&:name))
-        defined.merge(facts.models.map(&:name))
-      end
       known = ->(name) { defined.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       written = sources.flat_map { Outline.references(_1) }.uniq.filter_map do |reference|
         next if known.call(Signatures.resolve(reference, known).delete_prefix("::"))

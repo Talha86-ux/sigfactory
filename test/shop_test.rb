@@ -54,6 +54,19 @@ class ShopTest < Minitest::Test
     end
   end
 
+  # check reads an app with no collection twice, the second time with the
+  # standard libraries the app can call declared. Both commands write the
+  # facts that the files give, whichever read came first.
+  def test_check_gives_the_facts_that_facts_gives
+    Shop.ruby!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal File.read(File.join(Shop::DIR, ".sigfactory/facts.json")), File.read(File.join(dir, ".sigfactory/facts.json"))
+    end
+  end
+
   # A Ruby upgrade changes what the facts say and changes no input file,
   # so the facts name the Ruby that wrote them.
   def test_facts_that_another_ruby_wrote_are_read_again
@@ -500,8 +513,8 @@ class CollectedShopTest < Minitest::Test
   end
 
   # Dropping the collection changes what the facts were read with, so the
-  # next check boots the app again and writes the signatures the shop with
-  # no collection has.
+  # next check boots the app again and writes the facts and the signatures
+  # the shop with no collection has.
   def test_an_app_that_drops_its_collection_is_read_again
     Shop.ruby!(self)
     Dir.mktmpdir do |dir|
@@ -510,6 +523,7 @@ class CollectedShopTest < Minitest::Test
       assert_equal [1, ShopTest::STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check")
       signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
       assert_equal signatures.call(Shop::DIR), signatures.call(dir)
+      assert_equal File.read(File.join(Shop::DIR, ".sigfactory/facts.json")), File.read(File.join(dir, ".sigfactory/facts.json"))
     end
   end
 

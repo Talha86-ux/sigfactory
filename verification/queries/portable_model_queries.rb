@@ -106,11 +106,6 @@ module PortableModelQueries
       ["unless subclass == self || descendants.include?(subclass)", "unless subclass <= self"]],
     "lib/active_record/persistence.rb" => ["klass = discriminate_class_for_record(attributes)"]
   } }.freeze
-  PRIMARY_ABSTRACT_MARKERS = { "activerecord" => {
-    "lib/active_record/inheritance.rb" => ["def primary_abstract_class", "self.abstract_class = true",
-      "ActiveRecord.application_record_class = self",
-      "if ActiveRecord.application_record_class && ActiveRecord.application_record_class.name != name"]
-  } }.freeze
   ITERATION_MARKERS = { "activerecord" => {
     "lib/active_record/relation/delegation.rb" => ["delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,",
       ":shuffle, :split, :slice, :index, :rindex, to: :records"],
@@ -177,18 +172,17 @@ module PortableModelQueries
     optional_markers.each do |markers|
       sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})
     end
-    primary_sources = PortableParameters.sources(lock, cache, files: PRIMARY_ABSTRACT_MARKERS)
     iteration_sources = PortableParameters.sources(lock, cache, files: ITERATION_MARKERS)
     ordered_sources = PortableParameters.sources(lock, cache, files: PortableOrderedFinders::MARKERS)
     temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
     validation_sources = PortableParameters.sources(lock, cache, files: PortableValidations::MARKERS)
     construction_sources = PortableParameters.sources(lock, cache, files: CONSTRUCTION_MARKERS)
-    [primary_sources, iteration_sources, ordered_sources, temporal_sources, validation_sources, construction_sources].compact.each do |extra|
+    [iteration_sources, ordered_sources, temporal_sources, validation_sources, construction_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
       end
     end
-    { lock: Digest::SHA256.hexdigest(lock), sources:, primary_abstract_class: !!primary_sources,
+    { lock: Digest::SHA256.hexdigest(lock), sources:,
       relation_iteration: !!iteration_sources, ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
       validation: !!validation_sources, construction: !!construction_sources }
   end
@@ -562,7 +556,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources primary_abstract_class relation_iteration ordered_finders datetime validation construction]
+    flags = %w[lock sources relation_iteration ordered_finders datetime validation construction]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -571,7 +565,7 @@ module PortableModelQueries
   # observation and what it stands for, the models and their class bodies,
   # and what the models say of one another.
   Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
-    :safe_collections, :queried, :booted_writers, :primary_abstract_class, :iteration, :ordered_finders,
+    :safe_collections, :queried, :booted_writers, :iteration, :ordered_finders,
     :construction, :parameters, :quiet_base, :validates, :regexps, keyword_init: true)
 
   def self.survey(text, files, report, observation, conformance_path)
@@ -604,9 +598,6 @@ module PortableModelQueries
     end
     # The models that get a query interface.
     queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
-    primary_abstract_class = observation["primary_abstract_class"] &&
-      observation["primary_abstract_observation"] == { "same_class" => true, "abstract" => true,
-        "registered" => true, "repeat" => true, "conflict_preserved" => true }
     iteration = observation["relation_iteration"] && observation["relation_iteration_observation"] ==
       { "relation" => true, "collection" => true, "empty" => true, "extra_argument_rejected" => true }
     ordered_finders = observation["ordered_finders"] && observation["ordered_finder_observation"] ==
@@ -618,7 +609,7 @@ module PortableModelQueries
       .select { _1.type.to_s == "::Regexp" }.map { _1.name.to_s } : []
     held(observation) if queried.any?
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
-      safe_collections:, queried:, booted_writers:, primary_abstract_class:, iteration:, ordered_finders:, construction:,
+      safe_collections:, queried:, booted_writers:, iteration:, ordered_finders:, construction:,
       parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files),
       validates:, regexps:)
   end
@@ -653,7 +644,6 @@ module PortableModelQueries
     survey = survey(text, files, report, observation, conformance_path)
     sheets = survey.models.keys.filter_map { collect(survey, _1) }
     rbs = text.dup
-    add_methods(rbs, "class ::ActiveRecord::Base", "  def self.primary_abstract_class: () -> self\n") if survey.primary_abstract_class
     sheets.each { write(rbs, _1) }
     # Declared once, after the models, for their order overloads. No
     # earlier contract declares Arel; one that did would need merging.
@@ -667,7 +657,7 @@ module PortableModelQueries
       rbs << "class ::Date\nend\nclass ::DateTime < ::Date\nend\n"
     end
     [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
-      primary_abstract_class: survey.primary_abstract_class, iteration: survey.iteration, ordered_finders: survey.ordered_finders,
+      iteration: survey.iteration, ordered_finders: survey.ordered_finders,
       temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
@@ -1099,28 +1089,6 @@ module PortableModelQueries
         :aliases, :nested_attributes, :validations, :factories, :string_builders),
       sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
       joins: sheet.facts.fetch(:left_arms).map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }
-  end
-
-  def self.probe_primary_abstract(signature, report)
-    return { accepted: 0, rejected: 0 } unless report[:primary_abstract_class]
-    source = <<~RUBY
-      class SigfactoryAbstractRecordProbe < ActiveRecord::Base
-        def self.valid = primary_abstract_class
-        def self.wrong_result = primary_abstract_class
-        def self.wrong_argument = primary_abstract_class(:extra)
-      end
-    RUBY
-    types = <<~RBS
-      class ::SigfactoryAbstractRecordProbe < ::ActiveRecord::Base
-        def self.valid: () -> singleton(::SigfactoryAbstractRecordProbe)
-        def self.wrong_result: () -> ::Integer
-        def self.wrong_argument: () -> singleton(::SigfactoryAbstractRecordProbe)
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/primary_abstract_probe.rb" => source }, signature + types).fetch(:diagnostics)
-    expected = [[3, "Ruby::MethodBodyTypeMismatch"], [4, "Ruby::UnexpectedPositionalArgument"]]
-    raise "Unexpected primary abstract class diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 1, rejected: expected.size }
   end
 
   def self.probe_iteration(signature, report)

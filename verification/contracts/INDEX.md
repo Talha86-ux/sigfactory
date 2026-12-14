@@ -372,6 +372,18 @@ Named scopes of a model: each gives the model's query on the class and on the qu
 - Takes for true: The methods of an extension block are added to the relation the scope gives
 - Lean model: [NamedScopes.lean](gems/activerecord/named_scopes/NamedScopes.lean)
 
+### primary_abstract_class
+
+ActiveRecord::Base.primary_abstract_class takes no argument and gives its receiver.
+
+- Folder: [gems/activerecord/primary_abstract_class](gems/activerecord/primary_abstract_class/)
+- Reads the signatures after: `queried`
+- Stands on activerecord: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary schema decoding, association scopes and model construction
+- Takes for true: no custom method dispatch or later overrides
+- Lean model: [PrimaryAbstractClass.lean](gems/activerecord/primary_abstract_class/PrimaryAbstractClass.lean)
+
 ## After the stage `concerns`
 
 ### missing_delegation

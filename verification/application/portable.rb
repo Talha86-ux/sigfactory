@@ -540,7 +540,6 @@ module Portable
       contracts: contracts.probes,
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),
-      primary_abstract_class: PortableModelQueries.probe_primary_abstract(queries, report[:model_queries]),
       relation_iteration: PortableModelQueries.probe_iteration(queries, report[:model_queries]),
       temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
       validations: PortableValidations.probe(queries, report.fetch(:model_queries)),

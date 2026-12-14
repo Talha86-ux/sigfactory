@@ -183,15 +183,6 @@ module ModelQueryCertificates
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]
-    if report["primary_abstract_class"]
-      evidence = source.fetch("primary_abstract_observation")
-      flags = %w[same_class abstract registered repeat conflict_preserved]
-      raise "Changed primary record conformance" unless source.fetch("primary_abstract_class") && evidence == flags.to_h { [_1, true] }
-      method = definition(members(declarations, "::ActiveRecord::Base"), :primary_abstract_class, :singleton)
-      raise "Changed primary abstract class signature" unless method.map(&:to_s) == ["() -> self"]
-      observations << 'theorem observed_primary_record : registerPrimary none "ApplicationRecord" = .ok "ApplicationRecord" := rfl'
-      observations << 'theorem observed_primary_conflict : registerPrimary (some "ApplicationRecord") "OtherRecord" = .error "ApplicationRecord" := primary_registration_preserves_conflict _ _ (by decide)'
-    end
     if report["iteration"]
       expected = %w[relation collection empty extra_argument_rejected].to_h { [_1, true] }
       raise "Changed Active Record iteration conformance" unless source.fetch("relation_iteration") && source.fetch("relation_iteration_observation") == expected

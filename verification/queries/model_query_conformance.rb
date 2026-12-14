@@ -185,29 +185,6 @@ module ModelQueryConformance
       plain.is_a?(ActiveRecord::Relation) && plain.model == model && plain.last.id == ids.first && lower.last.id == ids.first && refused
   end
 
-  def self.primary_abstract_class
-    old = ActiveRecord.application_record_class
-    source = ActiveRecord::Base.method(:primary_abstract_class).source_location&.first
-    expected = File.join(Gem.loaded_specs.fetch("activerecord").full_gem_path, "lib/active_record/inheritance.rb")
-    raise "Unexpected primary abstract class implementation" unless source == expected
-    first = const_set(:PrimaryAbstractRecord, Class.new(ActiveRecord::Base))
-    other = const_set(:CompetingAbstractRecord, Class.new(ActiveRecord::Base))
-    ActiveRecord.application_record_class = nil
-    result = first.primary_abstract_class
-    evidence = { same_class: result.equal?(first), abstract: first.abstract_class?,
-      registered: ActiveRecord.application_record_class.equal?(first), repeat: first.primary_abstract_class.equal?(first) }
-    evidence[:conflict_preserved] = begin
-      other.primary_abstract_class
-      false
-    rescue ArgumentError
-      ActiveRecord.application_record_class.equal?(first) && !other.abstract_class?
-    end
-    raise "Unexpected primary abstract class result" unless evidence.values.all?
-    evidence
-  ensure
-    ActiveRecord.application_record_class = old
-  end
-
   module Taggable
     extend ActiveSupport::Concern
 
@@ -854,9 +831,7 @@ if $PROGRAM_NAME == __FILE__
                ModelQueryConformance.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
                  alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
                  ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
-                 validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan).tap do |observed|
-                   observed[:primary_abstract_observation] = ModelQueryConformance.primary_abstract_class if plan["primary_abstract_class"]
-                 end
+                 validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }
              end

@@ -312,11 +312,8 @@ A relation's `destroy_all` can still return a record whose callback
 cancelled the deletion. The signatures describe the returned values.
 They make no persistence claim.
 
-For a locked implementation of `primary_abstract_class`, the conformance checks
-that registering an abstract application root returns the receiver class,
-that repeating the call on that class succeeds, and that a different class
-raises while the original registration survives. The generated class
-method preserves the nominal receiver type on normal completion.
+`primary_abstract_class` is a contract of its own:
+[contracts/gems/activerecord/primary_abstract_class](../contracts/gems/activerecord/primary_abstract_class/README.md).
 
 For the locked `Relation#each` delegation, iteration yields the relation's
 record type. On normal block completion it returns the records array.

@@ -177,24 +177,6 @@ theorem nested_edit_retains_owner (owner id : Nat) (children : List NestedChild)
     List.find?_some (p := fun (candidate : NestedChild) => candidate.owner == owner && candidate.id == id) found
   simpa using linked
 
-def registerPrimary (current : Option String) (candidate : String) : Except String String :=
-  match current with
-  | none => .ok candidate
-  | some existing => if existing = candidate then .ok candidate else .error existing
-
-theorem primary_registration_returns_receiver (current : Option String) (candidate result : String)
-    (successful : registerPrimary current candidate = .ok result) : result = candidate := by
-  cases current with
-  | none => simpa [registerPrimary, eq_comm] using successful
-  | some existing =>
-    by_cases same : existing = candidate
-    · simpa [registerPrimary, same, eq_comm] using successful
-    · simp [registerPrimary, same] at successful
-
-theorem primary_registration_preserves_conflict (existing candidate : String) (different : existing ≠ candidate) :
-    registerPrimary (some existing) candidate = .error existing := by
-  simp [registerPrimary, different]
-
 inductive RowIteration (α : Type) where
   | block (yielded returned : List α)
   | enumerator (records : List α)

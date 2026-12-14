@@ -217,4 +217,48 @@ class NoCollectionTest < Minitest::Test
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
+
+  # A file that reopens the helpers module of Rails to add a class to it,
+  # as an app does under lib/ or in an override, and a helper that calls
+  # the view helpers of Rails.
+  REOPENED = {
+    "app/services/overrides/amount_tag_override.rb" => <<~RUBY,
+      module ActionView::Helpers
+        class AmountTag
+          def to_s = "amount"
+        end
+      end
+    RUBY
+    "app/helpers/money_helper.rb" => <<~RUBY
+      module MoneyHelper
+        def amount(cents) = format("%d cents", cents)
+
+        def badge(cents) = content_tag(:b, number_with_delimiter(cents))
+
+        def bdge(cents) = contnt_tag(:b, cents)
+      end
+    RUBY
+  }.freeze
+
+  VIEW = "(::Object & ::ActionView::Base & ::MoneyHelper::_View & ::MoneyHelper)"
+
+  MISSPELLED_HELPERS = <<~TEXT
+    app/helpers/money_helper.rb:6:20: [error] Type `#{VIEW}` does not have method `contnt_tag`
+  TEXT
+
+  # With no collection, the booted app reports the helpers module of Rails
+  # with every module it includes. The file that reopens it adds to that,
+  # so a helper still answers the view helpers.
+  def test_a_module_of_rails_that_the_app_reopens_keeps_its_helpers
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
+      Probe.write(dir, "Steepfile", STEEPFILE)
+      REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
+      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = (MISSPELLED_HELPERS + KNOWN + WRONG).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+    end
+  end
 end

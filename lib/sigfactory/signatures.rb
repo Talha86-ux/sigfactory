@@ -337,6 +337,13 @@ module Sigfactory
     # their namespaces, each written name resolved first. A class or module
     # the facts already hold keeps the shape Reflect read, which Ruby itself
     # reported, and gains the methods and constants only the source has.
+    # So does a class or module outside the app's code that the source
+    # reopens and no signature declares, such as a module of Rails that a
+    # file under lib/ adds a class to: it stays one of the outside ones.
+    # Read from the source alone it would be only what that file writes,
+    # and would lose every mixin and method the library gave it. One that
+    # no library defines is the app's own, loaded from a file the
+    # autoloaders do not read, and stays as its source reads.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
@@ -347,12 +354,23 @@ module Sigfactory
       names = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *outlines.map(&:name)])
       known = ->(name) { names.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
+      outside = (facts.outside || []).select { _1.library && !declared.declared?(_1.namespace.name) }.to_h { [_1.namespace.name, _1] }
       outlines.group_by(&:name).each do |name, parts|
         read = combine(parts.map { resolved(_1, known) })
         own = namespaces.fetch(name, nil)
-        namespaces[name] = own ? gain(own, read) : read.with(self_type: patched_base(facts, declared, read))
+        library = outside.fetch(name, nil)
+        if own
+          namespaces[name] = gain(own, read)
+        elsif library
+          # The booted app may not have loaded the file, as with a test
+          # helper, so a mixin the source writes there is added too.
+          grown = gain(library.namespace, read)
+          outside[name] = library.with(namespace: grown.with(includes: grown.includes | read.includes, extends: grown.extends | read.extends))
+        else
+          namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
+        end
       end
-      facts.with(namespaces: namespaces.values.sort_by(&:name))
+      facts.with(namespaces: namespaces.values.sort_by(&:name), outside: facts.outside&.map { outside.fetch(_1.namespace.name, _1) })
     end
 
     # The self type of a module read from source that the app mixes into

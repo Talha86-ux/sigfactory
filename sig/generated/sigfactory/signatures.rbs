@@ -225,6 +225,13 @@ module Sigfactory
     # their namespaces, each written name resolved first. A class or module
     # the facts already hold keeps the shape Reflect read, which Ruby itself
     # reported, and gains the methods and constants only the source has.
+    # So does a class or module outside the app's code that the source
+    # reopens and no signature declares, such as a module of Rails that a
+    # file under lib/ adds a class to: it stays one of the outside ones.
+    # Read from the source alone it would be only what that file writes,
+    # and would lose every mixin and method the library gave it. One that
+    # no library defines is the app's own, loaded from a file the
+    # autoloaders do not read, and stays as its source reads.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]

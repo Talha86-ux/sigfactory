@@ -18,7 +18,6 @@ require_relative "../queries/portable_model_queries"
 require_relative "../models/portable_typed_ids"
 require_relative "../models/portable_association_extensions"
 require_relative "../models/portable_association_blocks"
-require_relative "../models/portable_concerns"
 require_relative "../models/portable_singular_associations"
 require_relative "../models/portable_through_associations"
 require_relative "../models/portable_polymorphic_associations"
@@ -486,8 +485,6 @@ module Portable
     # its bytes: a contract there runs `after` the place before its stage,
     # or after the contract that took that place's name.
     queries, _, response_files = contracts.stage("queried", queries, nil, checked: response_files) { nil }
-    queries, response_files, report[:concerns] = PortableConcerns.render(queries, files, response_files, report[:model_queries])
-    queries, _, response_files = contracts.stage("concerns", queries, nil, checked: response_files) { nil }
     RBS::Parser.parse_signature(queries)
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
@@ -550,7 +547,6 @@ module Portable
       money: PortableMoney.probe(queries, report[:money]),
       association_extensions: PortableAssociationExtensions.probe(queries, report.fetch(:association_extensions), report[:model_queries].fetch(:models, [])),
       association_blocks: PortableAssociationExtensions.probe(queries, report.fetch(:association_blocks), report[:model_queries].fetch(:models, [])),
-      concerns: PortableConcerns.probe(queries, report.fetch(:concerns)),
       singular_associations: PortableSingularAssociations.probe(queries, report.fetch(:singular_associations)),
       through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
       polymorphic_associations: PortablePolymorphicAssociations.probe(queries, report.fetch(:polymorphic_associations)),

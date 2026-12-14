@@ -51,7 +51,7 @@ module ConcernCertificates
 
   def self.render(text, trace)
     decls = RBS::Parser.parse_signature(text).last
-    proofs = ["import Concern", "open Sigfactory.Concern"]
+    proofs = ["import Concerns", "open Sigfactory.Concerns"]
     rows = trace.fetch("concerns")
     expected = { "Labelled" => %w[id], "Order::Printable" => %w[note status] }
     raise unless rows.map { _1["name"] }.sort == expected.keys.sort

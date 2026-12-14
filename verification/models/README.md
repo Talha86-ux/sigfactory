@@ -145,7 +145,7 @@ name returns the array, and interpolation still produces a String. The RBS uses 
 `label_prefix`, and Steep rejects a consumer that promises String for it.
 The experiment assumes the observed hosts, model attributes and standard
 model name dispatch.
-[Concern](../lean/Concern.lean) proves a coverage test for optional reader
+[Concerns](../contracts/gems/activesupport/concerns/Concerns.lean) proves a coverage test for optional reader
 definitions and the need to include each host's possible return tags.
 [The bridge](concern_certificates.rb) checks the shared id, note and
 status signatures, the missing email reader on two hosts and the

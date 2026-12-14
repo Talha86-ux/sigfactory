@@ -48,7 +48,7 @@ lean --run verification/lean/Update.lean | (
 )
 cd verification
 build=$(mktemp -d)
-trap 'rm -f "$build/IndexedReturn.olean" "$build/LocalReturn.olean" "$build/DependencyRecord.olean" "$build/DependencyTuple.olean" "$build/BranchReturn.olean" "$build/ReturningSelf.olean" "$build/LiteralMethod.olean" "$build/Receivers.olean" "$build/Joins.olean" "$build/Selection.olean" "$build/QueryBody.olean" "$build/Positionals.olean" "$build/Delegates.olean" "$build/Guard.olean" "$build/Assertions.olean" "$build/Concern.olean" "$build/Aggregate.olean" "$build/Scopes.olean" "$build/Commands.olean" "$build/Enum.olean" "$build/Projection.olean" "$build/Constructor.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/IndexedReturn.olean" "$build/LocalReturn.olean" "$build/DependencyRecord.olean" "$build/DependencyTuple.olean" "$build/BranchReturn.olean" "$build/ReturningSelf.olean" "$build/LiteralMethod.olean" "$build/Receivers.olean" "$build/Joins.olean" "$build/Selection.olean" "$build/QueryBody.olean" "$build/Positionals.olean" "$build/Delegates.olean" "$build/Guard.olean" "$build/Assertions.olean" "$build/Concerns.olean" "$build/Aggregate.olean" "$build/Scopes.olean" "$build/Commands.olean" "$build/Enum.olean" "$build/Projection.olean" "$build/Constructor.olean" && rmdir "$build"' EXIT
 lean -o "$build/Projection.olean" lean/Projection.lean
 lean -o "$build/LiteralMethod.olean" lean/LiteralMethod.lean
 LEAN_PATH="$build" lean "$output/LiteralChecks.lean"
@@ -90,7 +90,7 @@ if [[ -f "$output/id_trace.json" ]]; then
   lean --run lean/Keys.lean | bundle exec ruby models/id_conformance.rb "$output"
 fi
 if [[ -f "$output/concerns.json" ]]; then
-  lean -o "$build/Concern.olean" lean/Concern.lean
+  lean -o "$build/Concerns.olean" contracts/gems/activesupport/concerns/Concerns.lean
   LEAN_PATH="$build" lean "$output/ShopConcern.lean"
 fi
 if [[ -f "$output/testing.rbs" ]]; then

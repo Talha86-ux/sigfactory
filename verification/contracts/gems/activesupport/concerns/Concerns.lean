@@ -2,7 +2,7 @@
 -- A shared reader must work on every host and cover every observed result.
 import Std
 
-namespace Sigfactory.Concern
+namespace Sigfactory.Concerns
 
 abbrev Host := Option (List Nat)
 
@@ -62,4 +62,4 @@ theorem loaded_record_is_compatible (model : String) (descendants : List String)
       simpa using member
     · simp [loadRecord, member] at loaded
 
-end Sigfactory.Concern
+end Sigfactory.Concerns

@@ -85,20 +85,6 @@ module PortableModelQueries
       "raise ActiveModel::ForbiddenAttributesError if !attributes.permitted?"]
   } }.freeze
   CONSTRUCTION_OBSERVATIONS = %i[record block subclass unknown_rejected unpermitted_rejected permitted writer].freeze
-  CONCERN_MARKERS = {
-    "activemodel" => { "lib/active_model/naming.rb" => [
-      "def human(options = {})",
-      "translation = I18n.translate(key, scope: i18n_scope, count: 1, **options, default: defaults)",
-      "translation = @human if translation == MISSING_TRANSLATION"
-    ] },
-    "activesupport" => { "lib/active_support/concern.rb" => [
-      "base.extend const_get(:ClassMethods) if const_defined?(:ClassMethods)",
-      "base.class_eval(&@_included_block) if instance_variable_defined?(:@_included_block)",
-      "mod.module_eval(&class_methods_module_definition)"
-    ] },
-    "i18n" => { "lib/i18n/backend/base.rb" => ["def translate(locale, key, options = EMPTY_HASH)",
-      "entry = lookup(locale, key, options[:scope], options) unless key.nil?"] }
-  }.freeze
   STI_MARKERS = { "activerecord" => {
     "lib/active_record/core.rb" => ["if finder_needs_type_condition? && !ignore_default_scope?", ["relation.where!(type_condition)", "relation._where!(type_condition)"]],
     "lib/active_record/inheritance.rb" => ["sti_names  = ([self] + descendants).map(&:sti_name)",
@@ -166,7 +152,7 @@ module PortableModelQueries
   def self.plan(lock, cache)
     sources = PortableParameters.sources(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
-    optional_markers = [CONCERN_MARKERS, STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
+    optional_markers = [STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
       THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS,
       ATTRIBUTE_ALIAS_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|

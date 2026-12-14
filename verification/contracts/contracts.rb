@@ -34,7 +34,6 @@ module Contracts
     formatted
     routed
     queried
-    concerns
     model_queries
     model_surface
     with_application

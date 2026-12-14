@@ -185,26 +185,11 @@ module ModelQueryConformance
       plain.is_a?(ActiveRecord::Relation) && plain.model == model && plain.last.id == ids.first && lower.last.id == ids.first && refused
   end
 
-  module Taggable
-    extend ActiveSupport::Concern
-
-    included do
-      scope :by_latest, -> { order(id: :desc) }
-    end
-
-    class_methods do
-      def prefix = model_name.human
-    end
-
-    def tag = "#{self.class.prefix} #{id}"
-  end
-
   module ShelfListing
     def heading = "Shelf parcels"
   end
 
   class Shelf < ActiveRecord::Base
-    include Taggable
     self.table_name = "conformance_shelves"
     has_many :parcels, -> { order(:label, :id) }, class_name: "ModelQueryConformance::Parcel", dependent: :destroy, extend: ShelfListing
     has_many :tags, through: :parcels
@@ -268,7 +253,6 @@ module ModelQueryConformance
   end
 
   class Keeper < ActiveRecord::Base
-    include Taggable
     self.table_name = "conformance_keepers"
     has_one :latest_parcel, -> { order(seen_at: :desc) }, class_name: "ModelQueryConformance::Parcel"
   end
@@ -292,62 +276,6 @@ module ModelQueryConformance
   end
 
   class SpecialShelf < Shelf
-  end
-
-  class SpecializedShelf < SpecialShelf
-  end
-
-  class ReserveShelf < Shelf
-  end
-
-  def self.inherited_scope(shelf)
-    child = SpecialShelf.create!
-    descendant = SpecializedShelf.create!
-    sibling = ReserveShelf.create!
-    scoped = SpecialShelf.by_latest
-    chained = scoped.where.not(id: descendant.id).order(:id).limit(1)
-    decoder_rejects_sibling = begin
-      SpecialShelf.instantiate(sibling.attributes)
-      false
-    rescue ActiveRecord::SubclassNotFound
-      true
-    end
-    evidence = {
-      filtered: scoped.ids.sort == [child.id, descendant.id].sort,
-      parent_excluded: !scoped.where(id: shelf.id).exists?,
-      sibling_excluded: !scoped.where(id: sibling.id).exists?,
-      descendant_loaded: scoped.where(id: descendant.id).first!.instance_of?(SpecializedShelf),
-      direct_loaded: scoped.where(id: child.id).first!.instance_of?(SpecialShelf),
-      decoder_rejects_sibling:,
-      chained: chained.model == SpecialShelf && chained.first! == child
-    }
-    raise "Unexpected inherited scope results" unless evidence.values.all?
-    evidence
-  end
-
-  def self.concern(shelf, keeper)
-    hosts = [Shelf, Keeper, SpecialShelf]
-    ordinary = I18n.backend
-    backend = I18n::Backend::Simple.new
-    backend.store_translations(:en, activerecord: { models: { "model_query_conformance/shelf" => ["shelf", "rack"] } })
-    translated = I18n.with_locale(:en) do
-      I18n.backend = backend
-      [shelf.class.prefix, shelf.tag]
-    ensure
-      I18n.backend = ordinary
-    end
-    result = {
-      class_methods: hosts.all? { _1.method(:prefix).owner == Taggable::ClassMethods },
-      instance_methods: hosts.all? { _1.instance_method(:tag).owner == Taggable },
-      scopes: hosts.all? { _1.by_latest.model == _1 && _1.by_latest.ids == _1.ids.sort.reverse },
-      unrelated: Parcel.respond_to?(:by_latest) || Parcel.new.respond_to?(:tag),
-      translation: translated.first.class.name,
-      interpolation: translated.last.class.name
-    }
-    raise "Unexpected Concern conformance" unless result == {
-      class_methods: true, instance_methods: true, scopes: true, unrelated: false, translation: "Array", interpolation: "String"
-    } && translated.last == "#{translated.first} #{shelf.id}" && keeper.tag.end_with?(" #{keeper.id}")
-    result.merge(reserved_scope_names: ActiveRecord::Base.methods.map(&:to_s).uniq.sort)
   end
 
   class Parcel < ActiveRecord::Base
@@ -552,7 +480,7 @@ module ModelQueryConformance
     { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative:, forms: }
   end
 
-  def self.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
+  def self.run(singular_sources:, through_sources:, polymorphic_sources:,
     alias_sources:, nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
@@ -609,8 +537,6 @@ module ModelQueryConformance
     raise "Counter or touch changed the reader" unless Mark.find(mark.id).tally.instance_of?(Tally) &&
       tally.reload.marks_count == 1 && tally.updated_at > Time.at(0)
     construction = construction(shelf, keeper) if construction_sources
-    concern = concern(shelf, keeper) if concern_sources
-    inherited_scope = inherited_scope(shelf) if concern_sources && sti_sources
     single = Parcel.create!(shelf:, keeper:, label: "base")
     batch = Parcel.create!([{ shelf:, keeper:, label: "first" }, { shelf:, keeper:, label: "second" }])
     zoned = Time.find_zone!("UTC").at(0)
@@ -799,8 +725,8 @@ module ModelQueryConformance
     end.map(&:to_s).uniq.sort
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
-      exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:, concern:,
-      inherited_scope:, singular:, through:, polymorphic:, attribute_alias:, nested_attributes: nested_observation,
+      exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
+      singular:, through:, polymorphic:, attribute_alias:, nested_attributes: nested_observation,
       reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
@@ -820,15 +746,13 @@ if $PROGRAM_NAME == __FILE__
       gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }
       gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == row.fetch("sha256")
     end
-    concern_sources = plan.fetch("sources").key?("lib/active_support/concern.rb")
-    sti_sources = %w[lib/active_record/inheritance.rb lib/active_record/core.rb].all? { plan.fetch("sources").key?(_1) }
     singular_sources = plan.fetch("sources").key?("lib/active_record/associations/singular_association.rb")
     through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
     polymorphic_sources = plan.fetch("sources").key?("lib/active_record/associations/belongs_to_polymorphic_association.rb")
     alias_sources = plan.fetch("sources").key?("lib/active_record/attribute_methods.rb")
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
-               ModelQueryConformance.run(concern_sources:, sti_sources:, singular_sources:, through_sources:, polymorphic_sources:,
+               ModelQueryConformance.run(singular_sources:, through_sources:, polymorphic_sources:,
                  alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
                  ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
                  validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan)

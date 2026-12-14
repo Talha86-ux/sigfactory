@@ -382,7 +382,22 @@ ActiveRecord::Base.primary_abstract_class takes no argument and gives its receiv
 - Takes for true: no custom method dispatch or later overrides
 - Lean model: [PrimaryAbstractClass.lean](gems/activerecord/primary_abstract_class/PrimaryAbstractClass.lean)
 
-## After the stage `concerns`
+### concerns
+
+A model concern whose included block installs one ordered scope, with a class method that gives model_name.human and an instance method that interpolates it with a reader: its module and interfaces, each host's scope, and a single-table subclass's narrowed query.
+
+- Folder: [gems/activesupport/concerns](gems/activesupport/concerns/)
+- Reads the signatures after: `named_scopes`
+- Stands on activemodel: 3 lines of 1 file
+- Stands on activesupport: 3 lines of 1 file
+- Stands on i18n: 2 lines of 1 file
+- Its part `single_table` stands on activerecord: 7 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Literal model hosts in the scanned source
+- Takes for true: Standard Concern, schema and model name dispatch
+- Takes for true: No later overrides or dynamically loaded hosts
+- Takes for true: Narrowing requires ordinary single-table inheritance
+- Lean model: [Concerns.lean](gems/activesupport/concerns/Concerns.lean)
 
 ### missing_delegation
 

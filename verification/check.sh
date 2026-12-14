@@ -47,7 +47,6 @@ lean lean/Commands.lean
 lean lean/Scopes.lean
 lean lean/Aggregate.lean
 lean lean/Keys.lean
-lean lean/Concern.lean
 lean lean/Assertions.lean
 lean lean/Finder.lean
 lean lean/Update.lean

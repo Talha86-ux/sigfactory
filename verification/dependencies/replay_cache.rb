@@ -25,14 +25,17 @@
 # argument, a file by its content and anything else as text; and the
 # environment the replay reads. The gems: an entry holds the gems the
 # replay loaded (run_evidence.rb, "loaded"), and it is a hit only while
-# each has the same archive digest in this run's inventory. A gem the
-# replay did not load can change and still give a hit.
+# each is the same now (loaded_gems.rb): the same archive digest in this
+# run's inventory or in the lock the replay runs on, the same git
+# revision, or a default gem of the same Ruby. A gem the replay did not
+# load can change and still give a hit.
 require "digest"
 require "fileutils"
 require "json"
 require "prism"
 require "time"
 require "tmpdir"
+require_relative "loaded_gems"
 
 module ReplayCache
   VARIABLE = "SIGFACTORY_REPLAY_CACHE"
@@ -63,7 +66,7 @@ module ReplayCache
   }.freeze
   # Variables Ruby, Bundler or Rails read in the replay's process, which no
   # walk of this repository finds.
-  PROCESS = %w[BUNDLE_GEMFILE BUNDLE_PATH GEM_HOME GEM_PATH RUBYOPT RUBYLIB RAILS_ENV DATABASE_URL].freeze
+  PROCESS = %w[BUNDLE_GEMFILE BUNDLE_LOCKFILE BUNDLE_PATH GEM_HOME GEM_PATH RUBYOPT RUBYLIB RAILS_ENV DATABASE_URL].freeze
   # Parts of an application's folder that Ruby does not read when it boots.
   APP_SKIPPED = %w[tmp log .gem_rbs_collection node_modules].freeze
 
@@ -178,10 +181,14 @@ module ReplayCache
 
   def relative(path, root) = path.delete_prefix("#{root}/")
 
-  def inventory(env)
+  # What each gem is now, as run_evidence.rb names the gems a replay loaded
+  # (loaded_gems.rb): the inventory, the lock the replay will run on, and
+  # the default gems of this Ruby.
+  def inventory(env, ruby: RUBY_DESCRIPTION)
     file = env[INVENTORY].to_s
     return {} if file.empty?
-    JSON.parse(File.read(file, encoding: "UTF-8")).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
+    gems = JSON.parse(File.read(file, encoding: "UTF-8")).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
+    LoadedGems.known(gems, LoadedGems.lockfile(env), ruby:)
   end
 
   def entries(cache, name, fixed)
@@ -199,7 +206,7 @@ module ReplayCache
 
   def fetch(cache, key_file, replay, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION)
     name, fixed, parts = key(replay, arguments, env:, root:, harness:, ruby:)
-    entry = find(cache, name, fixed, inventory(env))
+    entry = find(cache, name, fixed, inventory(env, ruby:))
     unless entry
       File.write(key_file, JSON.generate("name" => name, "fixed" => fixed, "parts" => parts))
       return MISS

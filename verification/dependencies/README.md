@@ -320,11 +320,18 @@ in this repository, walked with Prism; of every file of an app whose
 as text; the Gemfile and lock of the bundle; and each variable the walked
 files read, a file by its content. An entry also holds the gems the
 replay loaded, from its evidence, and it is a hit only while each of them
-has the same archive digest in this run's inventory. A gem that the
-replay did not load can change and still give a hit.
+is the same now. `loaded_gems.rb` says what a gem is, by its name, version,
+and platform: the archive digest in this run's inventory, else the
+checksum in the lock the replay runs on (the shop's own bundle, or the one
+that `SIGFACTORY_REPLAY_GEMFILE` names), the revision of a git gem in that
+lock, or the Ruby of a default gem. When the inventory and that lock name
+one gem with two digests, the gem is none of these. The evidence names the
+SHA-256 of each lock a process ran on (`locks`). A gem that the replay did
+not load can change and still give a hit.
 
 A run is not kept when it failed, printed a premise stop on stderr, or
-loaded a gem that the lock does not hold (`loaded_outside`), and a replay
+loaded a gem that none of these name, such as a path gem
+(`loaded_outside`), and a replay
 is never kept when a walked file loads a file, requires a computed path or
 one outside the repository, or reads a variable by a computed name, or
 when a variable it reads names a folder. `writer_replay`,

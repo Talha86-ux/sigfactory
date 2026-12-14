@@ -28,11 +28,14 @@
 #                the lock reaches, the digest of them all, and each judged
 #                method that ran with a body that is not on the list or,
 #                for a reached method, is not the body in the gem's archive
-#   loaded       each gem the run loaded a file of, by its id, with the
-#                SHA-256 of its archive from the inventory that
-#                SIGFACTORY_INVENTORY names (null without it)
-#   loaded_outside  the loaded gems the inventory does not know, by root
-#                folder, with a count of files
+#   loaded       each gem the run loaded a file of, by its id, with what
+#                it is (loaded_gems.rb): the SHA-256 of its archive from
+#                the inventory that SIGFACTORY_INVENTORY names or from the
+#                lock the process ran on, its git revision, or the Ruby of
+#                a default gem (null without an inventory)
+#   loaded_outside  the loaded gems none of those name, by root folder,
+#                with a count of files
+#   locks        the SHA-256 of each lock a process of the run ran on
 #
 # and the closure itself in <folder>/<replay name>.closure, one method a
 # line with its body digest, sorted, so two runs compare with diff. A
@@ -151,10 +154,10 @@ module RunEvidence
   # The gems a process loaded: each gem with a file in $LOADED_FEATURES, by
   # its id (name-version, with the platform, as the inventory names it),
   # with the SHA-256 of its archive from the inventory, or nil without one.
-  # A loaded gem that the inventory does not know, such as a default gem of
-  # Ruby or a path gem, goes to the second hash, by its root folder with a
-  # count of its loaded files: a result that stood on it cannot be kept by
-  # the digests of the lock, so it is never dropped.
+  # A loaded gem that inventory does not name, such as a path gem, goes to
+  # the second hash, by its root folder with a count of its loaded files: a
+  # result that stood on it cannot be kept by what the gems are, so it is
+  # never dropped.
   #
   # specs is { root folder => id } of the activated gems, inventory is
   # { id => archive digest } or nil.
@@ -171,12 +174,15 @@ module RunEvidence
     loaded($LOADED_FEATURES, specs, inventory)
   end
 
-  # { id => archive digest } from the inventory that SIGFACTORY_INVENTORY
-  # names (inventory.rb), or nil.
+  # { id => value } of the gems this process can name (loaded_gems.rb): the
+  # inventory that SIGFACTORY_INVENTORY names (inventory.rb), the lock the
+  # process ran on, and the default gems of this Ruby. nil without an
+  # inventory.
   def self.inventory
     file = ENV[INVENTORY].to_s
     return nil if file.empty?
-    JSON.parse(File.read(file, encoding: "UTF-8")).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
+    gems = JSON.parse(File.read(file, encoding: "UTF-8")).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
+    LoadedGems.known(gems, @lockfile)
   end
 
   # A child's part waits in PARTS/<replay>/ for the replay to end. The
@@ -202,7 +208,8 @@ module RunEvidence
       FileUtils.mkdir_p(parts)
       gems, outside = loaded_here(inventory)
       File.write(File.join(parts, "#{Process.pid}.json"),
-        JSON.generate(part(seen, reached:).merge("prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside)))
+        JSON.generate(part(seen, reached:).merge("prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside,
+          "locks" => [LoadedGems.digest(@lockfile)].compact)))
       return
     end
     children = Dir[File.join(parts, "*.json")].sort.map { JSON.parse(File.read(_1)) }
@@ -210,11 +217,13 @@ module RunEvidence
     raise "#{name}: a child digested its methods with Prism #{other.join(', ')}, not #{Prism::VERSION}" unless other.empty?
     facts, lines = facts(seen, reached:, children:)
     gems, outside = loaded_here(inventory)
+    locks = [LoadedGems.digest(@lockfile)].compact
     children.each do |child|
       gems = gems.merge(child.fetch("loaded"))
       outside = outside.merge(child.fetch("loaded_outside")) { _2 + _3 }
+      locks |= child.fetch("locks")
     end
-    facts = facts.merge("loaded" => gems.sort.to_h, "loaded_outside" => outside.sort.to_h)
+    facts = facts.merge("loaded" => gems.sort.to_h, "loaded_outside" => outside.sort.to_h, "locks" => locks.sort)
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
     File.write(File.join(folder, "#{name}.closure"), lines.join)
@@ -248,6 +257,10 @@ module RunEvidence
     reached = reached.empty? ? nil : File.expand_path(reached)
     abort "#{REACHED} names #{reached}, which is not a file" unless reached.nil? || File.file?(reached)
     ENV[INVENTORY] = File.expand_path(ENV[INVENTORY]) unless ENV[INVENTORY].to_s.empty?
+    # The lock this process runs on, found now, from the directory it
+    # starts in, as Bundler found it.
+    require_relative "loaded_gems"
+    @lockfile = LoadedGems.lockfile(ENV)
     # A child writes its part under the replay's name, not its own: it can
     # be the replay's own file run again, or -e.
     name = ENV[PART].to_s.empty? ? File.basename($PROGRAM_NAME, ".rb") : ENV[PART]

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "digest"
 require "json"
 require "open3"
 require "rbconfig"
@@ -178,6 +179,34 @@ class RunEvidenceTest < Minitest::Test
     assert_equal({ "#{@dir}/glue-0.1.0/" => 2 }, outside)
     # Without the inventory, the ids are kept with no digest.
     assert_equal [{ "glue-0.1.0" => nil, "paper-1.0.0" => nil }, {}], RunEvidence.loaded(features, specs, nil)
+  end
+
+  # minitest is in the lock of this repository's bundle, not in the
+  # inventory: the process names it by the lock it ran on.
+  def test_a_gem_of_the_lock_the_process_ran_on_carries_its_checksum
+    gemfile = File.expand_path("../../Gemfile", __dir__)
+    lock = "#{gemfile}.lock"
+    version = File.read(lock)[/^  minitest \((\S+)\) sha256=/, 1]
+    checksum = File.read(lock)[/^  minitest \(#{Regexp.escape(version)}\) sha256=(\h{64})$/, 1]
+    inventory = File.join(@dir, "gems.json")
+    run = lambda do |gems|
+      File.write(inventory, JSON.generate("gems" => gems.map { { "id" => _1, "sha256" => _2 } }))
+      out = File.join(@dir, "evidence-#{gems.size}")
+      env = { RunEvidence::FOLDER => out, RunEvidence::INVENTORY => inventory, "BUNDLE_GEMFILE" => gemfile }
+      _, status = Open3.capture2(env, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__),
+        "-e", "gem 'minitest', '= #{version}'; require 'minitest'", chdir: @dir)
+      assert status.success?
+      JSON.parse(File.read(File.join(out, "-e.json")))
+    end
+    facts = run.call({})
+    assert_equal checksum, facts.fetch("loaded").fetch("minitest-#{version}")
+    assert_equal [Digest::SHA256.file(lock).hexdigest], facts.fetch("locks")
+    refute facts.fetch("loaded_outside").keys.any? { _1.include?("/minitest-#{version}/") }
+    # When the inventory names the same gem with another digest, neither
+    # is taken: the gem is outside, and no result that stood on it is kept.
+    facts = run.call({ "minitest-#{version}" => "0" * 64 })
+    refute facts.fetch("loaded").key?("minitest-#{version}")
+    assert facts.fetch("loaded_outside").keys.any? { _1.include?("/minitest-#{version}/") }
   end
 
   def test_parts_merge_into_one_closure_and_the_strongest_finding

@@ -19,8 +19,12 @@ class ReplayCacheTest < Minitest::Test
     gems = JSON.parse(File.read(ENV.fetch("SIGFACTORY_INVENTORY"))).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
     folder = ENV.fetch("SIGFACTORY_RUN_EVIDENCE")
     outside = ENV["SIGFACTORY_OUTSIDE"].to_s.empty? ? {} : { "/opt/vendored/" => 1 }
+    loaded = { "paper-1.0" => gems.fetch("paper-1.0") }
+    # glue is in the lock of the bundle the replay runs on, as
+    # run_evidence.rb names it from there.
+    loaded["glue-0.1.0"] = ENV.fetch("SIGFACTORY_GLUE") if ENV["SIGFACTORY_GLUE"]
     File.write(File.join(folder, "paper_replay.json"),
-      JSON.generate("ruby" => "invented", "loaded" => { "paper-1.0" => gems.fetch("paper-1.0") }, "loaded_outside" => outside))
+      JSON.generate("ruby" => "invented", "loaded" => loaded, "loaded_outside" => outside))
     File.write(File.join(folder, "paper_replay.closure"), "Paper#fold #{"0" * 64}\\n")
     warn ENV["SIGFACTORY_WARN"] if ENV["SIGFACTORY_WARN"]
     exit 1 if ENV["SIGFACTORY_FAIL"]
@@ -113,6 +117,31 @@ class ReplayCacheTest < Minitest::Test
     assert_equal :reused, run_replay.first
     inventory("paper-1.0" => "a" * 64)
     assert_equal :reused, run_replay.first, "with the gem gone from the lock"
+  end
+
+  def test_a_gem_of_the_replays_lock_is_judged_by_its_checksum_there
+    bundle = File.join(@dir, "bundle")
+    FileUtils.mkdir_p(bundle)
+    File.write(File.join(bundle, "Gemfile"), "gem \"glue\"\n")
+    lock = File.join(bundle, "Gemfile.lock")
+    File.write(lock, "CHECKSUMS\n  glue (0.1.0) sha256=#{"e" * 64}\n")
+    # No bundler/setup from the test's own bundle: the replay does not
+    # need the invented Gemfile installed.
+    extra = { "BUNDLE_GEMFILE" => File.join(bundle, "Gemfile"), "RUBYOPT" => nil, "BUNDLER_SETUP" => nil,
+               "BUNDLE_LOCKFILE" => nil, "SIGFACTORY_GLUE" => "e" * 64 }
+    assert_equal :ran, run_replay(extra).first
+    assert_nil @reason
+    assert_equal :reused, run_replay(extra).first
+    # Another archive of glue is another key.
+    File.write(lock, "CHECKSUMS\n  glue (0.1.0) sha256=#{"f" * 64}\n")
+    assert_equal :ran, run_replay(extra).first
+    File.write(lock, "CHECKSUMS\n  glue (0.1.0) sha256=#{"e" * 64}\n")
+    assert_equal :reused, run_replay(extra).first
+    # A kept run that stood on another glue than the lock names is never a
+    # hit.
+    other = extra.merge("SIGFACTORY_GLUE" => "0" * 64)
+    assert_equal :ran, run_replay(other).first
+    assert_equal :ran, run_replay(other).first
   end
 
   def test_a_failed_run_is_not_kept

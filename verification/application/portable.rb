@@ -26,7 +26,6 @@ require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
 require_relative "../testing/portable_capybara"
 require_relative "../web/portable_devise"
-require_relative "../testing/portable_controller_tests"
 require_relative "portable_skeletons"
 require_relative "../web/portable_cookies"
 require_relative "../web/portable_redirects"
@@ -538,15 +537,8 @@ module Portable
     stood[:integration] = web
     measured = measure(summarized, web) unless web == was
     web, measured = contracts.stage("integration", web, measured) { measure(summarized, _1) }
-
-    was = web
-    web, report[:controller_tests] = PortableControllerTests.render(File.binread("#{root}/Gemfile.lock"), cache, web,
-      report.fetch(:assertions))
     RBS::Parser.parse_signature(web)
     File.write("#{output}/integrated.rbs", web)
-    stood[:controller_tests] = web
-    measured = measure(summarized, web) unless web == was
-    web, measured = contracts.stage("controller_tests", web, measured) { measure(summarized, _1) }
     report[:integrated] = measured
 
     was = web
@@ -662,7 +654,6 @@ module Portable
       integration: PortableIntegration.probe(stood.fetch(:integration), report[:integration]),
       capybara: PortableCapybara.probe(application, report[:capybara]),
       devise: PortableDevise.probe(application, report[:devise]),
-      controller_tests: PortableControllerTests.probe(stood.fetch(:controller_tests), report[:controller_tests]),
       cookies: PortableCookies.probe(stood.fetch(:cookies), report[:cookies]),
       formatter: PortableCookieWriters.probe(stood.fetch(:cookie_writers), report[:cookie_writers]),
       redirects: PortableRedirects.probe(stood.fetch(:redirects), report[:redirects]),

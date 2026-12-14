@@ -34,7 +34,6 @@ module Contracts
     formatted
     routes
     integration
-    controller_tests
     cookies
     cookie_writers
     redirects

@@ -426,7 +426,10 @@ The lines are in `body_versions.jsonl`, and the pairs are in `body_versions_summ
 A marker premise asks that a line be in a locked file.
 The line can stay while another line of its method changes: between Rails 8.1.3 and 8.1.4.1, 6 of the 184 methods that the markers sit in changed that way.
 So `method_digests.rb` holds each marker to the method it sits in.
-The digest of a method is the SHA-256 of the def's tokens, with comments and line breaks left out.
+The digest of a method is the SHA-256 of the def's syntax tree, read through the frozen table of `tree_digest_form.json` (form `tree-1`): node types and their fields, without locations, so comments, whitespace, and the place of the def do not count, except the line of `__LINE__` and the source encoding, and the path of `__FILE__` never counts.
+The list's first entry, `form`, names the form its digests are in, with the Prism version it was written with as a note; a list of another form is refused whole, and so is run evidence of another form.
+A def with syntax the table does not know gets no digest, and a contract that reads it stops with that reason.
+The test of the form lists what the bundle's Prism reads that the table lacks; the answer is a new form, written with `ruby verification/dependencies/tree_digest.rb write` and carried to the list in one commit.
 A contract stops when a marker sits in a method whose digest is not on the reviewed list, `metrics/premises.lock.json`, unless [a conformance stands in place of the reader](#a-conformance-in-place-of-a-reader).
 A marker in a class body names no method and stays a bare marker.
 The digest covers the method, not what it calls; the conformances on the app's locked gems are the check for callees.
@@ -526,7 +529,7 @@ ruby verification/dependencies/closure_sources.rb "$lock" "$cache" "$out/evidenc
 
 For each line it finds the gem's locked version, reads the method from that version's archive in the cache (after the lock's checksum), from the checkout of a git gem, or from Ruby's own library for `ruby`, and digests it as `method_digests.rb` does.
 A line is `same`, `differs`, or `unsourced` with the reason: not in the lock, a path gem, no archive, an archive that does not match the lock, no such file, or no such def. It prints the lines that are not the same and exits 1 when there is one.
-The digest depends on the Prism that makes it, so run it on the Prism the conformance ran with. `metrics/README.md` has what it found on the targets.
+`metrics/README.md` has what it found on the targets.
 
 ### A conformance in place of a reader
 
@@ -551,7 +554,7 @@ Nothing else changes. Without `SIGFACTORY_OBSERVED`, a body that nobody read sto
 On 2026-12-14, Ruby 3.4.10, on the shop: with every body on the list, the pipeline asks no question and its results are those of the run before. With the reviewed body of `ActionController::Redirecting#_compute_redirect_to_location` taken off the list, the run passes with the same results and prints the method as observed by `redirect_conformance`. With the body of `ActiveRecord::Persistence::ClassMethods#create` taken off, it stops with the line above. `method_review.rb observed` on that lock: the named conformances run 166 of the 235 methods that the markers reach; 15 contracts name their conformances, and 12 of the 27 contracts that reach a method there name none.
 
 A conformance that runs its cases in a child Ruby, on gems installed from the archives (`assertion_calls_conformance`, `cable_assertion_conformance`, `global_id_conformance`), starts the child with `RunEvidence.child`. The child loads `run_evidence.rb` too and leaves its part under the conformance's name in `parts/<conformance>/`; the conformance merges the parts with its own when it ends and removes them. The merged closure is the union, a method that ran with two bodies in two processes stops the run (`two_bodies`), and for each judged method the strongest finding of the processes counts, so a parent that never loaded an owner does not hide what its child found.
-The child digests with the Prism of the conformance (`SIGFACTORY_RUN_EVIDENCE_PRISM`): the newest Prism on its gem path can be another one, and Prism 2.1 gives `Gem.suffixes` another digest than Prism 1.9, which was the first stop on Lobsters.
+The child loads the Prism of the conformance (`SIGFACTORY_RUN_EVIDENCE_PRISM`), not the newest on its gem path, and the conformance refuses a part digested in another form. With token digests, Prism 2.1 gave `Gem.suffixes` another digest than Prism 1.9, which was the first stop on Lobsters; the tree form gives one digest under both.
 The evidence then showed that `global_id_conformance` ran its synthetic app on the Rails 8.1.4.1 of the system on Writebook, whose lock takes Rails 8.2 from git. The conformance now activates the locked Rails gems first and leaves its plan unresolved when one is not installed as a gem; Writebook's counts do not move. On the shop, the three closures now hold the methods their contracts read (minitest, actioncable, globalid, activerecord), with the same states for the other conformances and the same results.
 
 On 2026-12-14, Ruby 3.4.10, the shop smoke run and the three targets run in parallel on one cloud container, no conformance stopped, and the error counts are those of the runs without the evidence:

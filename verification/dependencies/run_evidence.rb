@@ -59,7 +59,8 @@ module RunEvidence
   REACHED = "SIGFACTORY_REACHED"
   # Set by RunEvidence.child: the name of the conformance whose child this is.
   PART = "SIGFACTORY_RUN_EVIDENCE_PART"
-  # Set by RunEvidence.child: the Prism version the conformance digests with.
+  # Set by RunEvidence.child: the Prism version the conformance loaded, so a
+  # child loads the same one and not the newest on its gem path.
   PRISM = "SIGFACTORY_RUN_EVIDENCE_PRISM"
   # The inventory of the lock (inventory.rb), for the archive digest of
   # each loaded gem.
@@ -144,7 +145,7 @@ module RunEvidence
     definitions = ActiveDefinitions.summary(findings)
     [{ "ruby" => RUBY_DESCRIPTION,
        "definitions" => { "judged" => reached ? "reached" : "listed" }.merge(definitions),
-       "closure" => { "digest" => Digest::SHA256.hexdigest(lines.join), "methods" => methods.size,
+       "closure" => { "form" => TreeDigest.form_name, "digest" => Digest::SHA256.hexdigest(lines.join), "methods" => methods.size,
                       "listed" => methods.count { lock.key?(_1.first) },
                       "reached" => reached && methods.count { reached.key?(_1.first) },
                       "ran_unlisted" => unlisted, "two_bodies" => two_bodies, "in_no_def" => unnamed } },
@@ -193,9 +194,10 @@ module RunEvidence
   def self.parts_folder(folder, name) = File.join(folder, PARTS, name)
 
   def self.write(folder, name, seen, reached_file = nil)
-    # A body digest is made of Prism's tokens, so a child digests with the
-    # Prism of the conformance, not the newest one on its gem path: Prism 2.1
-    # gives Gem.suffixes another digest than Prism 1.9.
+    # A body digest is in a form (tree_digest.rb) that does not move with the
+    # Prism version; the child still loads the Prism of the conformance, so a
+    # parser with fields the form does not know cannot stand in for it. The
+    # parent holds each part to its own form.
     pin = ENV[PRISM].to_s
     gem "prism", "= #{pin}" unless pin.empty? || defined?(Prism)
     require "json"
@@ -208,13 +210,13 @@ module RunEvidence
       FileUtils.mkdir_p(parts)
       gems, outside = loaded_here(inventory)
       File.write(File.join(parts, "#{Process.pid}.json"),
-        JSON.generate(part(seen, reached:).merge("prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside,
+        JSON.generate(part(seen, reached:).merge("form" => TreeDigest.form_name, "prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside,
           "locks" => [LoadedGems.digest(@lockfile)].compact)))
       return
     end
     children = Dir[File.join(parts, "*.json")].sort.map { JSON.parse(File.read(_1)) }
-    other = children.map { _1["prism"] }.uniq - [Prism::VERSION]
-    raise "#{name}: a child digested its methods with Prism #{other.join(', ')}, not #{Prism::VERSION}" unless other.empty?
+    other = children.map { _1["form"] }.uniq - [TreeDigest.form_name]
+    raise "#{name}: a child digested its methods in the form #{other.join(', ')}, not #{TreeDigest.form_name}" unless other.empty?
     facts, lines = facts(seen, reached:, children:)
     gems, outside = loaded_here(inventory)
     locks = [LoadedGems.digest(@lockfile)].compact

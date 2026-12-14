@@ -72,7 +72,7 @@ class RunEvidenceTest < Minitest::Test
     assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
     assert_equal "listed", facts.dig("definitions", "judged")
     assert_equal({ "active" => 1, "unlisted" => 1 }, facts.dig("definitions", "states"))
-    assert_equal({ "methods" => 2, "listed" => 2, "reached" => nil, "ran_unlisted" => [crease], "two_bodies" => [], "in_no_def" => 0 },
+    assert_equal({ "form" => TreeDigest.form_name, "methods" => 2, "listed" => 2, "reached" => nil, "ran_unlisted" => [crease], "two_bodies" => [], "in_no_def" => 0 },
                  facts.fetch("closure").except("digest"))
     assert_equal ["#{crease} #{@digests.fetch(crease)}\n", "#{fold} #{@digests.fetch(fold)}\n"], lines
     same, = RunEvidence.facts(seen, lock:, roots: @roots)
@@ -91,7 +91,7 @@ class RunEvidenceTest < Minitest::Test
     facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: @digests.slice(fold))
     assert_equal "reached", facts.dig("definitions", "judged")
     assert_equal({ "active" => 1, "unreached" => 2 }, facts.dig("definitions", "states"))
-    assert_equal({ "methods" => 2, "listed" => 2, "reached" => 1, "ran_unlisted" => [], "two_bodies" => [], "in_no_def" => 0 },
+    assert_equal({ "form" => TreeDigest.form_name, "methods" => 2, "listed" => 2, "reached" => 1, "ran_unlisted" => [], "two_bodies" => [], "in_no_def" => 0 },
                  facts.fetch("closure").except("digest"))
     # The installed file is not the archive's.
     facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: { fold => "b" * 64 })

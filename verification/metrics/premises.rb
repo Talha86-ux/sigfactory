@@ -49,6 +49,7 @@
 # conformance than the ratchet holds.
 require "json"
 require "prism"
+require_relative "../dependencies/method_digests"
 
 module Premises
   ROOT = File.expand_path("..", __dir__)
@@ -166,7 +167,7 @@ module Premises
     node.is_a?(Prism::StringNode) ? node.unescaped : node.slice
   end
 
-  def self.locked(path = LOCK) = File.exist?(path) ? JSON.parse(File.read(path)) : {}
+  def self.locked(path = LOCK) = MethodDigests.read_list(path)
 
   # The marker premises that a method with a reviewed body holds: one of
   # the premise's texts is a marker of such a method, in the premise's file

@@ -28,6 +28,7 @@
 # The questions are FOLDER/questions.jsonl when the file is there.
 # --json prints the sums for the daily metrics and does not fail.
 require "json"
+require_relative "tree_digest"
 
 module EvidenceCheck
   STATES = %w[active displaced unreached unlisted inactive absent unsettled].freeze
@@ -67,6 +68,10 @@ module EvidenceCheck
       stops << "#{name}: judged #{judged.inspect}, not \"reached\": SIGFACTORY_REACHED was not set" unless judged == "reached"
       facts.dig("definitions", "states").each { |state, count| states[state] = states.fetch(state, 0) + count }
       facts.dig("definitions", "displaced").each { |key, detail| stops << "#{name}: #{key}: #{detail}" }
+      # Digests of another form never equal the list's, so each would read as
+      # a body nobody read; one line says why instead.
+      form = facts.dig("closure", "form")
+      next stops << "#{name}: digested in the form #{form || 'of tokens'}, not #{TreeDigest.form_name}" unless form == TreeDigest.form_name
       Array(facts.dig("closure", "two_bodies")).each { stops << "#{name}: #{_1}: ran with two bodies in the conformance's processes" }
       facts.dig("closure", "ran_unlisted").each do |key|
         next if questions.key?([key, closures.dig(name, key)])

@@ -75,11 +75,12 @@ module MethodReview
 
   Row = Struct.new(:key, :digest, :gem, :path, :markers, :body, :contracts, keyword_init: true)
 
-  def self.read = File.exist?(MethodDigests.lock_path) ? JSON.parse(File.read(MethodDigests.lock_path)) : {}
+  def self.read = MethodDigests.read_list(MethodDigests.lock_path)
 
   # One method a line, sorted, so two agents adding methods touch two lines.
   def self.write(lock)
-    lines = lock.sort.map { |key, entry| "  #{JSON.generate(key)}: #{JSON.generate(entry.slice(*FIELDS))}" }
+    lines = ["  #{JSON.generate(MethodDigests::FORM)}: #{JSON.generate(MethodDigests.form_entry)}"] +
+            lock.sort.map { |key, entry| "  #{JSON.generate(key)}: #{JSON.generate(entry.slice(*FIELDS))}" }
     File.write(MethodDigests.lock_path, "{\n#{lines.join(",\n")}\n}\n")
     MethodDigests.reload
   end

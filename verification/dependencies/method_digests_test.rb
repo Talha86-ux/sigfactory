@@ -60,7 +60,7 @@ class MethodDigestsTest < Minitest::Test
   def digests(source) = MethodDigests.methods(source).to_h { [_1.key, _1.digest] }
 
   def list(entries)
-    File.write(@list, JSON.generate(entries))
+    File.write(@list, JSON.generate({ MethodDigests::FORM => MethodDigests.form_entry }.merge(entries)))
     MethodDigests.reload
   end
 

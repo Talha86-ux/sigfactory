@@ -8,10 +8,10 @@
 # metrics/premises.lock.json. A marker in a class body names no method and
 # stays a bare marker: it is a fact about the class's shape.
 #
-# The digest is the SHA-256 of the def's tokens with comments and line
-# breaks left out, so whitespace and comments do not count. Tokens and not
-# the printed Prism tree: the printed tree changes with Prism's version, and
-# the reviewed list must not.
+# The digest is the def's syntax tree read through a frozen form
+# (tree_digest.rb), so whitespace and comments do not count, and another
+# Prism version does not move it. The list names the form it was written
+# in; a list of another form is refused, not read.
 #
 # The digest covers the method, not what it calls. The conformances on the app's
 # locked gems are the check for callees.
@@ -28,6 +28,7 @@
 require "digest"
 require "json"
 require "prism"
+require_relative "tree_digest"
 
 module MethodDigests
   LOCK = File.expand_path("../metrics/premises.lock.json", __dir__)
@@ -42,17 +43,17 @@ module MethodDigests
   # evidence. Without it nobody answers the question, so an unreviewed
   # body stops.
   OBSERVED = "SIGFACTORY_OBSERVED"
-  SKIPPED = %i[COMMENT EMBDOC_BEGIN EMBDOC_LINE EMBDOC_END NEWLINE IGNORED_NEWLINE EOF __END__].freeze
 
-  Method = Struct.new(:key, :digest, :first, :last, :range, keyword_init: true)
+  # digest is nil for a def that holds syntax the form does not know, and
+  # reason says which.
+  Method = Struct.new(:key, :digest, :first, :last, :range, :reason, keyword_init: true)
 
   # Every def of a source, keyed by its nesting, its name, and its place
   # among defs of the same name: "ActionController::Parameters#[]@0".
   def self.methods(source)
     @methods ||= {}
     @methods[Digest::SHA256.hexdigest(source)] ||= begin
-      result = Prism.parse_lex(source)
-      tokens = result.value.last.filter_map { |token, _| token unless SKIPPED.include?(token.type) }
+      result = Prism.parse(source)
       found = []
       walk = lambda do |node, nesting|
         case node
@@ -68,27 +69,18 @@ module MethodDigests
           base = "#{nesting.join('::')}#{node.receiver ? '.' : '#'}#{node.name}"
           index = found.count { _1.key.sub(/@\d+\z/, "") == base }
           location = node.location
-          found << Method.new(key: "#{base}@#{index}", first: location.start_line, last: location.end_line,
+          method = Method.new(key: "#{base}@#{index}", first: location.start_line, last: location.end_line,
                               range: location.start_offset...location.end_offset)
+          begin
+            method.digest = TreeDigest.of(node, result.source.encoding)
+          rescue TreeDigest::Unknown => e
+            method.reason = e.message
+          end
+found << method
         end
         node.compact_child_nodes.each { walk.(_1, nesting) }
       end
-      walk.(result.value.first, [])
-      # The tokens come in the order of the source, so the tokens of a def
-      # are one run of them. A file of Rails has thousands of tokens and a
-      # run evidence digests every file that ran, so a scan of all tokens
-      # for each def costs seconds.
-      offsets = tokens.map { _1.location.start_offset }
-      ordered = offsets.each_cons(2).all? { _1 <= _2 }
-      found.each do |method|
-        inside = if ordered
-          from = offsets.bsearch_index { _1 >= method.range.begin } || tokens.size
-          tokens[from...(offsets.bsearch_index { _1 >= method.range.end } || tokens.size)]
-        else
-          tokens.select { method.range.cover?(_1.location.start_offset) }
-        end
-        method.digest = Digest::SHA256.hexdigest(inside.map(&:value).join("\0"))
-      end
+      walk.(result.value, [])
       found
     end
   end
@@ -133,10 +125,30 @@ module MethodDigests
     def lock_path = @lock_path || LOCK
   end
 
+  # The first entry of the list names the form its digests are in, with
+  # the Prism version it was written with as a note. Not a method key.
+  FORM = "form"
+
+  # The list in another form holds digests no lookup can give, so it is
+  # refused whole rather than read as a list of unreviewed bodies.
+  WrongForm = Class.new(StandardError)
+
+  # The methods of the list, without its form entry.
   def self.lock
     @locks ||= {}
-    @locks[lock_path] ||= File.exist?(lock_path) ? JSON.parse(File.read(lock_path)) : {}
+    @locks[lock_path] ||= read_list(lock_path)
   end
+
+  def self.read_list(path)
+    return {} unless File.exist?(path)
+    list = JSON.parse(File.read(path))
+    form = list.delete(FORM)
+    return list if list.empty? || form&.fetch("name") == TreeDigest.form_name
+    raise WrongForm, "#{path} holds digests in the form #{form ? form.fetch('name') : 'of tokens (no form entry)'}, " \
+                     "not #{TreeDigest.form_name}; carry it to #{TreeDigest.form_name} before it is read"
+  end
+
+  def self.form_entry = { "name" => TreeDigest.form_name, "prism" => Prism::VERSION }
 
   # Drops what was read of the list, after a tool wrote it.
   def self.reload = @locks = {}
@@ -175,6 +187,10 @@ module MethodDigests
     observed = ENV[OBSERVED].to_s
     reached(source, markers, lines).map do |method, texts|
       name = key(gem, path, method)
+      unless method.digest
+        warn "premise stopped: #{name} in #{gem} has no body digest: #{method.reason}"
+        next false
+      end
       unless record.empty?
         append(record, name, method, gem, texts)
         next true

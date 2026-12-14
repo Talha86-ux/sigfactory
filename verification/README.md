@@ -36,6 +36,11 @@ scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the 
 A contract ties a Lean model to library code by premises about that code, not by a gem version ([the decision](PLAN.md#current-decision)).
 The first premise is the body of each method the contract read: [a marker line in a method whose body is on the reviewed list](dependencies/README.md#reviewed-method-bodies).
 A body that nobody read can stand too, at a lower grade: the contract names the conformances that observe it (`OBSERVED_BY`), and in a pipeline [one of them must have run the method with that body](dependencies/README.md#a-conformance-in-place-of-a-reader). The conformance shows the behavior for the inputs it tried; the reading moves the claim toward every input.
+"The same body" means the same syntax tree, not the same text.
+The body digest walks the def's Prism tree through a frozen table of node types and fields ([`dependencies/tree_digest.rb`](dependencies/tree_digest.rb), form `tree-1`), so whitespace and comments do not count and another Prism version does not move it.
+A digest of the tokens was not enough: `return 1` and `return` with `1` on the next line hold the same tokens, but the second returns nil and never reaches the `1`.
+Values that a place carries do count: the line of `__LINE__`, and the source's encoding.
+A def with syntax the table does not know gets no digest, and its contract stops with that reason; a new table is a new form, and the reviewed list names the form it is in.
 In Ruby the same body can still take or return other types, for four reasons. Each has its own check.
 
 | The body is the same, but | The check | Where it is |

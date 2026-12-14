@@ -16,7 +16,7 @@ class EvidenceCheckTest < Minitest::Test
   def facts(states, displaced: {}, ran_unlisted: [], methods: 10, judged: "reached")
     { "ruby" => "ruby 3.4.10",
       "definitions" => { "judged" => judged, "states" => states, "displaced" => displaced },
-      "closure" => { "digest" => "0" * 64, "methods" => methods, "listed" => 1, "ran_unlisted" => ran_unlisted, "in_no_def" => 0 } }
+      "closure" => { "form" => TreeDigest.form_name, "digest" => "0" * 64, "methods" => methods, "listed" => 1, "ran_unlisted" => ran_unlisted, "in_no_def" => 0 } }
   end
 
   def folder(runs)
@@ -33,6 +33,13 @@ class EvidenceCheckTest < Minitest::Test
     run["closure"]["two_bodies"] = [FOLD]
     stops = EvidenceCheck.summary({ "fold_conformance" => run })["stops"]
     assert_equal ["fold_conformance: #{FOLD}: ran with two bodies in the conformance's processes"], stops
+  end
+
+  def test_evidence_digested_in_another_form_stops_with_one_line
+    run = facts({ "active" => 1 }, ran_unlisted: [FOLD])
+    run["closure"].delete("form")
+    stops = EvidenceCheck.summary({ "fold_conformance" => run })["stops"]
+    assert_equal ["fold_conformance: digested in the form of tokens, not #{TreeDigest.form_name}"], stops
   end
 
   def test_sums_the_states_and_passes_when_every_method_is_covered

@@ -36,6 +36,7 @@ require "prism"
 require "time"
 require "tmpdir"
 require_relative "loaded_gems"
+require_relative "tree_digest"
 
 module ConformanceCache
   VARIABLE = "SIGFACTORY_CONFORMANCE_CACHE"
@@ -170,6 +171,8 @@ module ConformanceCache
     parts = {
       "conformance" => name,
       "ruby" => ruby,
+      # The digests of the stored evidence are in this form.
+      "digest_form" => TreeDigest.form_name,
       "files" => files.to_h { [relative(_1, root), digest(_1)] },
       "apps" => apps.to_h { |app| [relative(app, root), app_files(app).to_h { [_1, digest(File.join(app, _1))] }] },
       "arguments" => arguments.map { File.file?(_1) ? { "file" => digest(_1) } : _1 },

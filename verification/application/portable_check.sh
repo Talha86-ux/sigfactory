@@ -137,11 +137,6 @@ bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$out
   fi
   conformance "$root"/verification/web/route_helper_conformance.rb
 ) > "$output/route_helper_observations.json"
-bundle exec ruby verification/web/portable_redirects.rb "$app/Gemfile.lock" "$cache" > "$output/redirect_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/web/redirect_conformance.rb "$output/redirect_plan.json"
-) > "$output/redirect_observations.json"
 bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile.lock" "$cache" > "$output/controller_response_plan.json"
 (
   conformance_bundle
@@ -300,7 +295,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Redirect.olean" "$build/Integration.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/ApplicationSurface.olean" "$build/DependencyCoverage.olean" "$build/Concern.olean" "$build/NamedScope.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Integration.olean" "$build/Skeleton.olean" "$build/Routes.olean" "$build/Numeric.olean" "$build/ObjectTuple.olean" "$build/Scalar.olean" "$build/Action.olean" "$build/Finder.olean" "$build/AssertionPath.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -329,7 +324,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
 done 3< "$output/contracts.txt"
 bundle exec rbs -I "$output/routed.rbs" validate
 bundle exec rbs -I "$output/integrated.rbs" validate
-bundle exec rbs -I "$output/redirects.rbs" validate
 bundle exec rbs -I "$output/controller_responses.rbs" validate
 bundle exec rbs -I "$output/model_queries.rbs" validate
 bundle exec ruby verification/queries/finder_certificates.rb "$output"
@@ -370,9 +364,6 @@ LEAN_PATH="$build" lean "$output/IntegrationChecks.lean"
 bundle exec ruby verification/application/skeleton_certificates.rb "$output"
 lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
 LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"
-bundle exec ruby verification/web/redirect_certificates.rb "$output"
-lean -o "$build/Redirect.olean" verification/lean/Redirect.lean
-LEAN_PATH="$build" lean "$output/RedirectChecks.lean"
 bundle exec ruby verification/web/controller_response_certificates.rb "$output"
 lean -o "$build/ControllerResponse.olean" verification/lean/ControllerResponse.lean
 LEAN_PATH="$build" lean "$output/ControllerResponseChecks.lean"

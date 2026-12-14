@@ -70,8 +70,6 @@ done 3<<< "$folder_contracts"
 lean lean/Routes.lean
 lean lean/Integration.lean
 lean lean/Devise.lean
-lean lean/Redirect.lean
-bundle exec ruby web/redirect_certificates_test.rb
 lean lean/ControllerResponse.lean
 bundle exec ruby web/application_certificates_test.rb
 lean lean/ModelQuery.lean

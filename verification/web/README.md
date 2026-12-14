@@ -87,30 +87,7 @@ This contract has a folder of its own: [contracts/gems/securerandom/cookie_write
 
 ## Redirect returns and assertions
 
-The redirect stage models ordinary string targets and integer or symbol
-status options. A symbol target is a named route the route conformance typed
-with no required parts: `url_for` sends that symbol to the route's url
-helper with no arguments, and a route that needs a part is not a
-destination. A normal `redirect_to` returns the status assigned to the
-response. An already-performed response raises on a second redirect.
-`assert_redirected_to` returns true after checking the status and
-destination. Its default status check uses the 300 through 399 range.
-An explicit status can also match a response outside that range.
-The options also take the two flash types Rails adds (`notice:` and
-`alert:`), `flash:` with a hash, and `allow_other_host:`. Rails moves
-the flash keys to the flash before the response reads the rest, and
-drops any other key without a word, so the contract refuses it. An app
-that calls `add_flash_types` gets no redirect contract.
-
-[Redirect.lean](../lean/Redirect.lean) models status assignment, the keys the flash
-takes, and the default and explicit assertion checks. The conformance exercises the redirect
-controller and integration assertions with a local in-memory endpoint.
-It also runs with a notification subscriber to check the instrumented
-return path. The report records which Minitest source ran and whether it
-matches the locked assertion source. To conformance with the full locked
-closure, prepare an activation file as in the archive conformance section
-using the `actionpack`, `rack-test` and `minitest` roots, then run
-`ruby verification/web/redirect_conformance.rb "$output/redirect_plan.json" "$state/activation.tsv"`.
+These contracts have folders of their own: [contracts/gems/actionpack/redirects](../contracts/gems/actionpack/redirects/README.md) and [contracts/gems/actionpack/redirect_assertions](../contracts/gems/actionpack/redirect_assertions/README.md).
 
 ## Controller response blocks
 

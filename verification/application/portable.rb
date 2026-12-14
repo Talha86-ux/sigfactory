@@ -26,7 +26,6 @@ require_relative "../web/portable_routes"
 require_relative "../testing/portable_integration"
 require_relative "../web/portable_devise"
 require_relative "portable_skeletons"
-require_relative "../web/portable_redirects"
 require_relative "portable_library_surface"
 require_relative "../web/portable_controller_responses"
 require_relative "../queries/portable_model_queries"
@@ -539,15 +538,6 @@ module Portable
     web, measured = contracts.stage("integration", web, measured) { measure(summarized, _1) }
     report[:integrated] = measured
 
-    was = web
-    web, report[:redirects] = PortableRedirects.render(File.binread("#{root}/Gemfile.lock"), cache, web, output, report, files)
-    RBS::Parser.parse_signature(web)
-    File.write("#{output}/redirects.rbs", web)
-    stood[:redirects] = web
-    measured = measure(summarized, web) unless web == was
-    web, measured = contracts.stage("redirects", web, measured) { measure(summarized, _1) }
-    report[:with_redirects] = measured
-
     # The stages from here on check copies of the files that they
     # annotated, which no folder contract can hand on yet, so they have
     # no place.
@@ -617,7 +607,6 @@ module Portable
       routes: PortableRoutes.probe(stood.fetch(:routes), report[:routes]),
       integration: PortableIntegration.probe(stood.fetch(:integration), report[:integration]),
       devise: PortableDevise.probe(application, report[:devise]),
-      redirects: PortableRedirects.probe(stood.fetch(:redirects), report[:redirects]),
       controller_responses: PortableControllerResponses.probe(responses, report[:controller_responses]),
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),
@@ -655,7 +644,7 @@ module Portable
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
     keep_checked(response_files, hinted, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
-    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_redirects with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
+    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed integrated with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
     puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle
   end

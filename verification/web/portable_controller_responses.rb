@@ -135,7 +135,7 @@ module PortableControllerResponses
     raise "Different controller response sources" unless conformance.slice("lock", "sources", "turbo") == expected
     return [signature, checked, { observations: conformance, wrappers: [] }] unless report[:contracts][:strong_parameters][:sources]
     formats = conformance.fetch("formats").keys
-    helpers = report[:routes].fetch(:helpers, []).map { _1.fetch("name") } if report[:redirects][:controller]
+    helpers = report[:routes].fetch(:helpers, []).map { _1.fetch("name") } if report[:contracts].dig(:redirects, :written)
     inferred = wrappers(files, report[:contracts][:strong_parameters].fetch(:controllers), formats, helpers)
     rbs = +<<~RBS
       module ::ActionController::MimeResponds

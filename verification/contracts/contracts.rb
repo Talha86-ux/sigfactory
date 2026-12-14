@@ -34,7 +34,6 @@ module Contracts
     formatted
     routes
     integration
-    redirects
     application_surface
     model_surface
     with_application

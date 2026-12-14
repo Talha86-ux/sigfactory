@@ -1,6 +1,9 @@
+-- What `redirect_to` does: it assigns the status and the location to the
+-- response and returns the status, the flash takes its own keys, and a
+-- symbol destination is a named route with no required parts.
 import Std
 
-namespace Sigfactory.Redirect
+namespace Sigfactory.Redirects
 
 structure Response where
   status : Nat
@@ -10,14 +13,6 @@ structure Response where
 
 def redirect (performed : Bool) (target : String) (status : Nat) : Option (Nat × Response) :=
   if performed then none else some (status, ⟨status, target, ""⟩)
-
-def statusMatches (actual : Nat) (expected : Option Nat) : Bool :=
-  match expected with
-  | none => decide (300 ≤ actual ∧ actual < 400)
-  | some code => actual == code
-
-def assertion (status : Nat) (expected : Option Nat) (locationMatches : Bool) : Bool :=
-  locationMatches && statusMatches status expected
 
 theorem normal_return_sets_status (performed : Bool) (location : String) (status : Nat)
     (code : Nat) (response : Response)
@@ -30,13 +25,21 @@ theorem normal_return_sets_status (performed : Bool) (location : String) (status
 theorem no_second_redirect (location : String) (status : Nat) :
     redirect true location status = none := rfl
 
-theorem default_assertion_requires_redirection (status : Nat) (matched : Bool)
-    (success : assertion status none matched = true) : 300 ≤ status ∧ status < 400 := by
-  simp [assertion, statusMatches] at success
-  exact success.2
+/-- A redirect assigns any status it is given, also one outside 300 to 399,
+    which the default check of `assert_redirected_to` then refuses. -/
+theorem assignment_takes_any_status :
+    (redirect false "/records" 200).isSome = true := by decide
 
-theorem successful_assignment_need_not_pass_default_assertion :
-    (redirect false "/records" 200).isSome = true ∧ assertion 200 none true = false := by decide
+/-- The checker of one observed redirect: a first redirect to the target
+    with this status returned `code`, and left that status, the target, and
+    an empty body on the response. -/
+def checkRedirect (status code : Nat) : Bool :=
+  decide (redirect false "/records" status = some (code, ⟨status, "/records", ""⟩))
+
+theorem accepted_redirect_returns_its_status (status code : Nat)
+    (h : checkRedirect status code = true) : code = status := by
+  simp [checkRedirect, redirect] at h
+  exact h.symm
 
 /-- The option keys a redirect hands on to the response, once the flash took its own. -/
 def responseKeys (flashTypes : List String) (keys : List String) : List String :=
@@ -202,4 +205,4 @@ theorem a_keyword_that_lost_its_type_is_refused :
       [⟨"status", true, "redirect_status"⟩, ⟨"allow_other_host", true, "boolish"⟩,
        ⟨"notice", true, "untyped"⟩, ⟨"flash", true, "::Hash[untyped, untyped]"⟩] = false := by decide
 
-end Sigfactory.Redirect
+end Sigfactory.Redirects

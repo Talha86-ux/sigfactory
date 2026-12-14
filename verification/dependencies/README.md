@@ -524,7 +524,7 @@ The generators load none of the app's gems and run without it.
 `closure_sources.rb` reads a closure back from a lock, with no gem loaded:
 
 ```sh
-ruby verification/dependencies/closure_sources.rb "$lock" "$cache" "$out/evidence/redirect_conformance.closure" --git /tmp/oss/bundle/ruby/3.4.0/bundler/gems
+ruby verification/dependencies/closure_sources.rb "$lock" "$cache" "$out/evidence/redirects_conformance.closure" --git /tmp/oss/bundle/ruby/3.4.0/bundler/gems
 ```
 
 For each line it finds the gem's locked version, reads the method from that version's archive in the cache (after the lock's checksum), from the checkout of a git gem, or from Ruby's own library for `ruby`, and digests it as `method_digests.rb` does.
@@ -538,7 +538,7 @@ A conformance can mark the calls it observes with `RunEvidence.observing { ... }
 Each release of a library with another body of a listed method would wait for a reader. A conformance does not wait: it calls the public API on the app's own gems, and its result must fit the contract's model. So a contract names the conformances that observe it:
 
 ```ruby
-OBSERVED_BY = %w[redirect_conformance].freeze
+observed_by "redirects_conformance"
 ```
 
 The names are those of the conformance scripts, as their run evidence is named. A contract whose markers another contract looks up names that contract's conformance.

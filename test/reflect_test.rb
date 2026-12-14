@@ -10,6 +10,24 @@ class ReflectTest < Minitest::Test
   class Item < Class.new(Class.new(Product)); end
   class CustomType; end
 
+  # A library module whose own `name` is not Module's, as REXML::Functions
+  # has for the XPath function of that name: it takes an argument and
+  # raises outside a query.
+  module Lookup
+    def self.name(node) = node.fetch(:name)
+  end
+
+  class Catalog
+    include Lookup
+    include Comparable
+  end
+
+  def test_a_module_with_a_name_method_of_its_own_is_read_by_the_name_ruby_gave_it
+    assert Sigfactory::Reflect.public_constant?(Lookup)
+    reader = Sigfactory::Reflect::Namespaces.allocate
+    assert_equal ["Comparable", "ReflectTest::Lookup"], reader.send(:direct, Catalog.ancestors - Object.ancestors - [Catalog]).sort
+  end
+
   def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read

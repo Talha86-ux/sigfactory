@@ -445,9 +445,13 @@ module Sigfactory
     # @rbs mod: untyped
     #: (untyped) -> bool
     def self.public_constant?(mod)
-      return false unless mod.name
+      # A library module can define a `name` of its own, as REXML's table of
+      # XPath functions does, and that one raises here. Module's cannot be
+      # redefined away.
+      name = Namespaces::MODULE_NAME.bind_call(mod)
+      return false unless name
 
-      *path, last = mod.name.split("::")
+      *path, last = name.split("::")
       parent = path.empty? ? Object : Object.const_get(path.join("::"))
       parent.constants(false).include?(last.to_sym) && parent.const_get(last, false).equal?(mod)
     rescue StandardError, ScriptError
@@ -712,7 +716,7 @@ module Sigfactory
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
     def self.extensions(reflection, untyped)
       reflection.extensions.filter_map do |mod|
-        next mod.name if public_constant?(mod)
+        next Namespaces::MODULE_NAME.bind_call(mod) if public_constant?(mod)
 
         untyped << { subject: "association #{reflection.name}", reason: "it extends a module with no name, so its proxy answers none of that module's methods", fix: "name the module with a constant" }
         nil
@@ -1341,8 +1345,8 @@ module Sigfactory
       def direct(ancestors)
         # A module with no name, such as the one a Rails engine's `helpers`
         # gives, cannot be written, so it covers none of what it includes.
-        modules = ancestors.reject { _1.is_a?(Class) }.select { |mod| mod.name && Reflect.public_constant?(mod) }
-        modules.reject { |mod| modules.any? { !_1.equal?(mod) && _1.include?(mod) } }.reverse.map(&:name)
+        modules = ancestors.reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
+        modules.reject { |mod| modules.any? { !_1.equal?(mod) && _1.include?(mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
       end
 
       # Every class that includes the module descends from this one, and

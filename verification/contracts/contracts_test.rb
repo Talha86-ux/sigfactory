@@ -126,6 +126,45 @@ class ContractsTest < Minitest::Test
     end
   end
 
+  def test_a_contract_names_the_facts_it_is_written_for
+    body = <<~'RUBY'
+          observed_by "plain_namer_conformance"
+          def self.write(page)
+            page.observed(stamps: %i[red blue], count: 2)
+            page.add("class ::Namer\nend\n")
+          end
+    RUBY
+    dir = root("shapes/plain_namer" => body)
+    File.write(File.join(dir, "shapes/plain_namer/plain_namer_conformance.rb"), "")
+    namer = Contracts.all(dir).first.implementation
+    Dir.mktmpdir do |folder|
+      run = Contracts::Run.new(files: {}, lock: LOCK, cache: folder, folder:, report: {}, text: "")
+      saw = ->(seen) { File.write(File.join(folder, "observations.json"), JSON.generate(namer.plan(LOCK, folder).merge(seen:))) }
+      saw.call(stamps: %w[red blue], count: 2, more: true)
+      text, report = namer.render(run)
+      assert_equal "class ::Namer\nend\n", text
+      # What the contract read is in its report, for its certificate.
+      assert_equal({ "stamps" => %w[red blue], "count" => 2, "more" => true }, report.fetch(:observations))
+      saw.call(stamps: %w[red], count: 3)
+      error = assert_raises(RuntimeError) { namer.render(run) }
+      assert_match(/the conformance saw another value of stamps, count than the contract is written for/, error.message)
+    end
+  end
+
+  def test_a_contract_asks_whether_one_before_it_wrote
+    body = <<~'RUBY'
+          def self.write(page)
+            before = page.wrote("stamp_reader") or page.stop("no stamps")
+            page.add("class ::Follower\n  STAMPS: #{before.fetch(:stamps)}\nend\n")
+          end
+    RUBY
+    follower = Contracts.all(root("shapes/plain_follower" => body)).first.implementation
+    run = ->(earlier) { follower.render(Contracts::Run.new(files: {}, report: { contracts: earlier }, text: "")) }
+    assert_equal "class ::Follower\n  STAMPS: 2\nend\n", run.call(stamp_reader: { written: true, stamps: 2 }).first
+    assert_equal ["", { unresolved: "no stamps" }], run.call(stamp_reader: { unresolved: "no locked source", stamps: 2 })
+    assert_equal ["", { unresolved: "no stamps" }], run.call({})
+  end
+
   def test_a_contract_runs_after_the_one_it_names
     dir = root("shapes/order_last" => idle, "shapes/order_early" => idle("    after \"formatted\""),
                "shapes/order_b" => idle("    after \"order_early\""), "shapes/order_a" => idle("    after \"order_early\""),
@@ -250,5 +289,35 @@ class ContractsTest < Minitest::Test
     assert_equal %i[code ink], written.members("ParcelPost::Stamp").map(&:name)
     assert_equal 1, written.methods("::ParcelPost::Stamp", :code).size
     assert_empty written.members("Stamp")
+  end
+
+  def test_written_answers_for_one_method_as_rbs_prints_it
+    written = Contracts::Written.new(<<~RBS)
+      class ::Stamp
+        def code: () -> ::String
+        def self.code: (::Integer) -> ::Stamp
+        def ink: () -> ::Symbol
+               | (::String) -> ::Symbol?
+      end
+      class ::Stamp
+        def press: () -> void
+        def press: (::Integer) -> void
+      end
+    RBS
+    assert_equal ["() -> ::String", "(::Integer) -> ::Stamp"], written.overloads("Stamp", :code)
+    assert_equal ["(::Integer) -> ::Stamp"], written.overloads("Stamp", "code", kind: :singleton)
+    assert_equal "::String", written.returns("Stamp", :code, kind: :instance)
+    # One answer or none: a second declaration, of any kind, and a second overload give nil.
+    assert_nil written.returns("Stamp", :code)
+    assert_nil written.returns("Stamp", :ink)
+    assert_nil written.returns("Stamp", :press)
+    assert_nil written.returns("Stamp", :missing)
+  end
+
+  def test_a_lean_tag_is_the_name_as_lean_writes_it
+    lean = Contracts::Lean.new("Stamp")
+    assert_equal ".readOnly", lean.tag("read_only")
+    assert_equal "[.minute, .filledArray]", lean.tags(%w[minute filled_array])
+    assert_raises(RuntimeError) { lean.tag("Read only") }
   end
 end

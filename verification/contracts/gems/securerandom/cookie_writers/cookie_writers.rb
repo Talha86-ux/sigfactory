@@ -44,7 +44,7 @@ module Contracts
       # The conformance saw no hex when Ruby's formatter was another file than the planned one.
       page.stop("missing formatter conformance") unless seen["hex"]
       root = page.run.root
-      controllers = page.report.dig(:contracts, :strong_parameters, :sources) ? page.report[:contracts][:strong_parameters].fetch(:controllers) : []
+      controllers = page.wrote("strong_parameters")&.fetch(:controllers) || []
       config = Dir.glob("config/**/*.rb", base: root).sort.to_h do |name|
         path = File.realpath(File.join(root, name))
         raise "Source outside root" unless path.start_with?(root + "/")
@@ -162,7 +162,7 @@ module Contracts
     end
 
     def self.certify(lean, report, signatures)
-      methods = signatures.methods("SecureRandom", :hex).select { _1.kind == :singleton }
+      methods = signatures.methods("SecureRandom", :hex, kind: :singleton)
       method = methods.first
       # The shape around the return type, which no theorem speaks of: one
       # singleton method, and an optional integer argument. A change here is
@@ -180,7 +180,7 @@ module Contracts
         lean.tuple(bytes, length)
       end
       lean.decide "checkLengths", lean.list(lengths), about: "The length of hex for each count of bytes, as the conformance measured it."
-      lean.decide "accepts", lean.word(hex.fetch("fresh_class")), lean.word(method.overloads.first.method_type.type.return_type.to_s),
+      lean.decide "accepts", lean.word(hex.fetch("fresh_class")), lean.word(signatures.returns("SecureRandom", :hex, kind: :singleton)),
         about: "The class of a fresh value against the return type the RBS writes."
     end
   end

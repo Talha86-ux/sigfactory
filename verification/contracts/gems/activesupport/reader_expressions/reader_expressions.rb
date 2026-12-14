@@ -184,7 +184,7 @@ module Contracts
         owner, name, operation = row.values_at("owner", "name", "operation")
         # The operation is what the read of the model file found; the
         # result is what the written RBS declares. Lean compares them.
-        written = signatures.methods(owner, name.to_sym).flat_map(&:overloads).map { _1.method_type.to_s }
+        written = signatures.overloads(owner, name)
         raise "The written RBS declares #{owner}##{name} #{written.size} times" unless written.one?
         shape = SHAPES.fetch(written.first) { raise "#{owner}##{name} is written as #{written.first}, which is no result of the model" }
         lean.decide "checkResult", lean.tuple(lean.tag(OPERATIONS.fetch(operation)), lean.tag(shape)), about: "#{owner}##{name}"

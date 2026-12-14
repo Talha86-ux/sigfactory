@@ -15,7 +15,7 @@ class CookiesTest < Minitest::Test
   include Contracts::ContractCase
 
   BEFORE = "class ::Parcel\nend\n"
-  ANCESTRY = { contracts: { strong_parameters: { sources: {} } } }.freeze
+  ANCESTRY = { contracts: { strong_parameters: { written: true } } }.freeze
   # Made-up evidence, for a run with no lock and no archives.
   SOURCES = { "lib/rack/utils.rb" => { gem: "rack-0.0.0", sha256: "f" * 64 } }.freeze
   SEEN = { initial: ["parcel", nil, nil], in_memory: 42, after_wire: "42", signed_false: false, encrypted: ["stamp", 42],

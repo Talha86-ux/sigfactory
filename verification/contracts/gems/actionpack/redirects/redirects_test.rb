@@ -35,7 +35,7 @@ ROUTES = { observation: { "paths" => [{ "name" => "root_path", "required" => [] 
 
   # The run stands on no file, and its conformance ran on the same.
   def test_a_controller_with_named_routes_gets_the_signature_the_module_wrote
-    text, report = written("redirects", text: BEFORE, report: { contracts: { strong_parameters: { sources: {} } }, routes: ROUTES },
+    text, report = written("redirects", text: BEFORE, report: { contracts: { strong_parameters: { written: true } }, routes: ROUTES },
       sources: {}, seen: SEEN)
     assert_equal WRITTEN, text
     assert_equal [%w[root stamps], "parcel"], report.values_at(:destinations, :refused_symbol)
@@ -83,6 +83,6 @@ ROUTES = { observation: { "paths" => [{ "name" => "root_path", "required" => [] 
   def test_a_file_that_adds_flash_types_leaves_the_signatures_as_they_are
     files = { "app/controllers/stamps_controller.rb" => "class StampsController < ApplicationController\n  add_flash_types :warning\nend\n" }
     assert_equal [BEFORE, { unresolved: "a file of the application calls add_flash_types" }],
-      written("redirects", text: BEFORE, files:, report: { contracts: { strong_parameters: { sources: {} } } })
+      written("redirects", text: BEFORE, files:, report: { contracts: { strong_parameters: { written: true } } })
   end
 end

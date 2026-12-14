@@ -21,7 +21,7 @@ class CookiesCertificateTest < Minitest::Test
     changed.each { |line, written| signatures.sub!(line, written) || raise("no line #{line}") }
     observation = { initial: ["parcel", nil, nil], in_memory: 42, after_wire: "42", signed_false: false,
       encrypted: ["stamp", 42], invalid: [nil, nil], jars: }
-    certified("cookies", report: { observation: }, signatures: "class ::Parcel\nend\n#{signatures}")
+    certified("cookies", report: { observations: observation }, signatures: "class ::Parcel\nend\n#{signatures}")
   end
 
   PERMANENT = "    def permanent: () -> ::ActionDispatch::Cookies::PermanentCookieJar\n"

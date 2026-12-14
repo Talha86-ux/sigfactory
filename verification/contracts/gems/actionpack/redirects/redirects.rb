@@ -115,7 +115,7 @@ module Contracts
     end
 
     def self.write(page)
-      page.stop("no matching controller sources") unless page.report[:contracts][:strong_parameters][:sources]
+      page.stop("no matching controller sources") unless page.wrote("strong_parameters")
       # A controller that adds flash types takes more keys than the two Rails adds.
       page.stop("a file of the application calls add_flash_types") if page.files.any? { |_, text| text.match?(/\badd_flash_types\b/) }
       seen = page.observed
@@ -137,7 +137,7 @@ module Contracts
         #{body.chomp}
         end
       RBS
-      page.note(destinations:, refused_symbol: refused_symbol(routes, destinations), helpers: helpers(routes), observations: seen)
+      page.note(destinations:, refused_symbol: refused_symbol(routes, destinations), helpers: helpers(routes))
       page.note(destination_rule: "a symbol destination is a named route with no required parts") unless destinations.empty?
     end
 
@@ -180,7 +180,7 @@ module Contracts
       options = aliases["redirect_options"]
       raise "Changed redirect options" unless options.is_a?(RBS::Types::Record)
       route = aliases["redirect_route"]
-      definitions = signatures.methods("ActionController::Base", :redirect_to).select { _1.kind == :instance }
+      definitions = signatures.methods("ActionController::Base", :redirect_to, kind: :instance)
       raise "Missing or ambiguous redirect method" unless definitions.one?
       shapes = definitions.first.overloads.map { split(_1.method_type) }
       # What stays in Ruby is the shape around the types: the positional

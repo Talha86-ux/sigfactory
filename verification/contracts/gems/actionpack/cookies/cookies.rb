@@ -77,11 +77,10 @@ module Contracts
     def self.write(page)
       # The controllers are declared with their parents by the parameter
       # contract; with no such ancestry there is no controller to type.
-      page.stop("no verified controller ancestry") unless page.report.dig(:contracts, :strong_parameters, :sources)
-      seen = page.observed
+      page.stop("no verified controller ancestry") unless page.wrote("strong_parameters")
+      page.observed
       page.add(SIGNATURES)
-      page.note(observation: seen,
-        unresolved_values: ["in-memory jar writes can hold arbitrary Ruby objects", "decoded values depend on the serializer and writers"])
+      page.note(unresolved_values: ["in-memory jar writes can hold arbitrary Ruby objects", "decoded values depend on the serializer and writers"])
     end
 
     SIGNED = "::ActionDispatch::Cookies::SignedKeyRotatingCookieJar"
@@ -108,15 +107,9 @@ module Contracts
       end
     end
 
-    # The return type of the one overload of a method, or nil.
-    def self.returns(signatures, owner, name)
-      methods = signatures.methods(owner, name)
-      methods.first.overloads.first.method_type.type.return_type.to_s if methods.one? && methods.first.overloads.one?
-    end
-
     def self.certify(lean, report, signatures)
       option = ->(value) { value.nil? ? "none" : "(some #{lean.word(value)})" }
-      seen = report.fetch("observation")
+      seen = report.fetch("observations")
       wire, absent = seen.fetch("initial")
       jar, permanent, signed, encrypted, permanent_signed = Array(seen["jars"])
       observed = lean.record(wire: kind(wire), absent: kind(absent), raw: kind(seen["in_memory"]), roundTrip: kind(seen["after_wire"]),
@@ -125,14 +118,14 @@ module Contracts
         encryptedClass: option.(encrypted), permanentSignedClass: option.(permanent_signed))
       chain = "ActionDispatch::Cookies::ChainedCookieJars"
       written = lean.record(
-        requestCookies: option.(returns(signatures, "ActionDispatch::Request", :cookies)),
-        requestCookieJar: option.(returns(signatures, "ActionDispatch::Request", :cookie_jar)),
-        controllerCookies: option.(returns(signatures, "ActionController::Base", :cookies)),
-        cookieJarRead: option.(returns(signatures, "ActionDispatch::Cookies::CookieJar", :[])),
-        abstractJarRead: option.(returns(signatures, "ActionDispatch::Cookies::AbstractCookieJar", :[])),
-        permanent: option.(returns(signatures, chain, :permanent)),
-        signed: option.(returns(signatures, chain, :signed)),
-        encrypted: option.(returns(signatures, chain, :encrypted)))
+        requestCookies: option.(signatures.returns("ActionDispatch::Request", :cookies)),
+        requestCookieJar: option.(signatures.returns("ActionDispatch::Request", :cookie_jar)),
+        controllerCookies: option.(signatures.returns("ActionController::Base", :cookies)),
+        cookieJarRead: option.(signatures.returns("ActionDispatch::Cookies::CookieJar", :[])),
+        abstractJarRead: option.(signatures.returns("ActionDispatch::Cookies::AbstractCookieJar", :[])),
+        permanent: option.(signatures.returns(chain, :permanent)),
+        signed: option.(signatures.returns(chain, :signed)),
+        encrypted: option.(signatures.returns(chain, :encrypted)))
       lean.decide "accepts", observed, written, about: "The written cookie signatures against what the conformance saw."
     end
   end

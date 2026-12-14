@@ -84,11 +84,11 @@ The three methods:
 
 - `write(page)` adds the signatures. `page.add(text)` adds RBS, `page.note(facts)` keeps facts of this run for the report, and `page.stop(reason)` ends the contract for this run with nothing added and the reason in the report (`unresolved:`).
   `page.rewrite { |text| ... }` changes the signatures of the stages before, for a contract that adds a member to an interface that one of them declared. Use `add` where a class can be opened again.
-  `page.files` is the application's checked files by path, `page.report` what the stages before found (a folder contract's own report is at `report[:contracts][:its_name]`), `page.text` the signatures so far, `page.written` those signatures to ask about one declaration (a class declared inside a module is found by its full name), and `page.sources` the evidence of the files the contract stands on.
+  `page.files` is the application's checked files by path, `page.report` what the stages before found, `page.wrote("its_name")` the report of a folder contract before this one when it wrote in this run and nil when it did not, `page.text` the signatures so far, `page.written` those signatures to ask about one declaration (a class declared inside a module is found by its full name), and `page.sources` the evidence of the files the contract stands on.
   A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
 - `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
   `probe.inherits "::Some::TestCase"` puts the uses in a class that inherits, for calls of its own methods, and `probe.with(ruby:, rbs:)` adds declarations that the uses need.
-- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.word`, `lean.words`, `lean.tag`, `lean.tags`, `lean.list`, `lean.tuple`, and `lean.record` write Ruby values as Lean terms: a word is a string, and a tag a constructor of the model, such as `.minute`. `lean.state "statement", by: "proof term"` writes a theorem that a theorem of the model proves for values of this run, where `decide` cannot. `signatures` is the written RBS, so the two sides of a check come from two places.
+- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.word`, `lean.words`, `lean.tag`, `lean.tags`, `lean.list`, `lean.tuple`, and `lean.record` write Ruby values as Lean terms: a word is a string, and a tag a constructor of the model, such as `.minute`. `lean.state "statement", by: "proof term"` writes a theorem that a theorem of the model proves for values of this run, where `decide` cannot. A tag takes the name as Ruby writes it: `read_only` is `.readOnly`. `signatures` is the written RBS, so the two sides of a check come from two places: `signatures.returns("Owner", :name)` is what a method returns where it is declared once with one overload (nil for any other), `signatures.overloads("Owner", :name)` each overload as RBS prints it, both with `kind: :instance` or `:singleton` where the kind matters, and `signatures.methods`, `members`, and `aliases` give the declarations themselves. What the conformance saw is in the report as `observations` whenever `write` read it.
 
 `examples` and `certify` are asked only for a run where the contract added signatures, so neither asks that itself. Both get the contract's report of the run as `report.json` holds it, with strings for keys: `report.fetch("kinds")`.
 
@@ -130,8 +130,7 @@ end
 
 ```ruby
 def self.write(page)
-  seen = page.observed                     # { "kinds" => [...] }
-  page.stop("the gem has other kinds") unless seen.fetch("kinds") == KINDS
+  seen = page.observed(kinds: KINDS)       # { "kinds" => [...], ... }
   page.add(...)
 end
 ```
@@ -141,6 +140,7 @@ end
 - `check.sources` gives the evidence of each file in the plan, by path: what the block of `stands_on` gave beside the digest, such as the evidence of a file that is in no gem.
 - Where the cases depend on the application, the contract says `asks("config/parcels.rb") { |text| ... }` in its head: the block reads the question from the text of that file of the application, such as the names a routes file gives. The plan holds the answer of the block, the conformance finds it as `check.asked.fetch("config/parcels.rb")` and reads no file of the application itself, and `write` finds it as `page.asked`. A file the application does not have gives nil. The run stops when the conformance answered another question than this run's.
 - `page.observed` gives the facts in `write`. The contract stops there, with the reason in its report, when no conformance ran or when it ran on other files, and the run stops when the conformance ran on another lock than this run's.
+  A keyword names a fact that the signatures are written for, with its value: `page.observed(kinds: KINDS)`. The run stops with an error when the conformance saw another value, and the error names the fact. That is an error and not a `page.stop`: the signatures would say what the gems do not do, so someone must read the gem and change the contract. Use `page.stop` where the application gives no reason to write.
 
 ## What the pipeline does with a folder
 

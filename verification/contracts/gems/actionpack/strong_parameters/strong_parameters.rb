@@ -135,7 +135,7 @@ module Contracts
       # alias is used. A change here is a change of the contract, not of an app.
       raise "Raw alternatives changed" unless aliases.fetch("parameter_value").sort ==
         ["scalar_parameter", "::ActionController::Parameters", "::Array[::Object]", "nil"].sort
-      expect = signatures.methods("ActionController::Parameters", :expect).flat_map(&:overloads).map { _1.method_type.to_s }
+      expect = signatures.overloads("ActionController::Parameters", :expect)
       raise "Expect signature changed" unless expect == ["(::Symbol) -> ::ActionController::scalar_parameter"]
       table = report.fetch("sources").each_value.filter_map { _1["table"] }
       raise "The report holds #{table.size} tables of scalar classes" unless table.one?

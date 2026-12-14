@@ -30,4 +30,4 @@ The two sides come from two places: the generator writes the alias from `SCALARS
 - Request values are standard parsed HTTP parameters or permitted scalar objects.
 - No custom parameter parser, no forced replacement of the parameters, and no overriding dispatch.
 
-The other contracts about controllers ask this one whether the controllers stand: `report[:contracts][:strong_parameters][:sources]`.
+The other contracts about controllers ask this one whether the controllers stand: `page.wrote("strong_parameters")`.

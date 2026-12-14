@@ -234,9 +234,7 @@ module Contracts
       included = signatures.members("ActionDispatch::IntegrationTest").grep(RBS::AST::Members::Include).map { _1.name.to_s }
       raise "IntegrationTest does not include only the DSL" unless included == ["::Capybara::DSL"]
       DSL_EXACT.each_key do |name|
-        written = signatures.methods("Capybara::DSL", name.to_sym)
-        raise "The written RBS declares Capybara::DSL##{name} #{written.size} times" unless written.one?
-        type = written.first.overloads.first.method_type.type.return_type.to_s
+        type = signatures.returns("Capybara::DSL", name) or raise "The written RBS does not declare Capybara::DSL##{name} once with one overload"
         lean.decide "returns", lean.word(name), lean.tag(KINDS.fetch(type)), about: "What Capybara::DSL##{name} gives, as the RBS writes it."
       end
       listed = lean.words(dsl)

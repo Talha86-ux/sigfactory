@@ -38,7 +38,7 @@ module Contracts
 
     def self.write(page)
       page.stop("no matching integration sources") unless page.report[:integration][:sources]
-      seen = page.observed
+      page.observed
       page.add(<<~RBS)
         class ::ActionDispatch::IntegrationTest
           type redirect_match = ::String | ::Regexp
@@ -46,7 +46,6 @@ module Contracts
           def assert_redirected_to: #{OVERLOADS.join("\n                          | ")}
         end
       RBS
-      page.note(observations: seen)
     end
 
     def self.examples(probe, _report)
@@ -59,9 +58,8 @@ module Contracts
     end
 
     def self.certify(lean, report, signatures)
-      written = signatures.methods("ActionDispatch::IntegrationTest", :assert_redirected_to).select { _1.kind == :instance }
-      raise "Missing or ambiguous redirect assertion" unless written.one?
-      raise "Changed redirect assertion" unless written.first.overloads.map { _1.method_type.to_s }.sort == OVERLOADS.sort
+      written = signatures.overloads("ActionDispatch::IntegrationTest", :assert_redirected_to, kind: :instance)
+      raise "Changed redirect assertion" unless written.sort == OVERLOADS.sort
       report.fetch("observations").fetch("assertions").each do |row|
         lean.decide "checkAssertion", Integer(row.fetch("status")), row.fetch("default"),
           about: "One response the conformance asserted on: the default check passes only on a redirection."

@@ -39,9 +39,7 @@ module Contracts
     ORIGINS = %w[time zoned].freeze
 
     def self.write(page)
-      seen = page.observed
-      raise "Different duration observations" unless seen.fetch("units") == UNITS && seen.fetch("explicit") == ORIGINS &&
-        seen.fetch("implicit") == ORIGINS && seen.fetch("later") == { "explicit" => ORIGINS, "implicit" => ORIGINS }
+      page.observed(units: UNITS, explicit: ORIGINS, implicit: ORIGINS, later: { "explicit" => ORIGINS, "implicit" => ORIGINS })
       page.add(<<~RBS)
         module ::ActiveSupport
         end
@@ -62,7 +60,6 @@ module Contracts
       RBS
       UNITS.each_key { |method| page.add("  def #{method}: () -> ::ActiveSupport::Duration\n") }
       page.add("end\n")
-      page.note(observations: seen)
     end
 
     EITHER = "::Time | ::ActiveSupport::TimeWithZone"

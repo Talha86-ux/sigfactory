@@ -67,9 +67,7 @@ module Contracts
       "delegate" => %w[Symbol Symbol], "delegate_owner" => "Module" }.freeze
 
     def self.write(page)
-      seen = page.observed
-      differing = SEEN.keys.reject { seen.fetch(_1) == SEEN.fetch(_1) }
-      raise "Different core extension observations: #{differing.join(', ')}" unless differing.empty?
+      page.observed(**SEEN)
       before = page.text
       methods = DependencyComposition.methods(DependencyComposition.declarations(before))
       page.rewrite { relations(_1) }
@@ -108,7 +106,6 @@ module Contracts
         page.add(reopen(methods, "::ActiveSupport::TimeWithZone",
           ["def #{operator}: (::Time | ::ActiveSupport::TimeWithZone) -> bool"]))
       end
-      page.note(observations: seen)
     end
 
     # A class that declares the method already keeps its own declaration.

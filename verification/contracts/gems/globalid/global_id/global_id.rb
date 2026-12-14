@@ -48,8 +48,8 @@ module Contracts
     KINDS = { "::GlobalID" => "gid", "::String" => "text", "::Array[::String]" => "texts" }.freeze
 
     def self.write(page)
-      seen = page.observed
-      raise "Different GlobalID observations" unless seen.fetch("kinds") == GIVES && seen.fetch("samples").size == 3
+      seen = page.observed(kinds: GIVES)
+      raise "Different GlobalID observations" unless seen.fetch("samples").size == 3
       page.add(<<~RBS)
         class ::GlobalID
           def self.parse: (::String | ::GlobalID) -> ::GlobalID?

@@ -38,9 +38,7 @@ module Contracts
     OWNERS = { "assert_no_match" => "ActiveSupport::TestCase" }.freeze
 
     def self.write(page)
-      seen = page.observed
-      raise "Different assertion conformance outcomes" unless seen.fetch("passed") == RESULTS &&
-        seen.fetch("failed") == RESULTS.keys.to_h { [_1, "raised"] }
+      seen = page.observed(passed: RESULTS, failed: RESULTS.keys.to_h { [_1, "raised"] })
       page.add(<<~RBS)
         module ::Minitest::Assertions
           interface _AssertionIncludes[A]
@@ -70,9 +68,8 @@ module Contracts
 
     def self.certify(lean, report, signatures)
       RESULTS.each_key do |name|
-        types = signatures.methods(OWNERS.fetch(name, "Minitest::Assertions"), name.to_sym).flat_map(&:overloads)
-        raise "#{name} is written with #{types.size} overloads" unless types.one?
-        written = OUTCOMES.fetch(types.first.method_type.type.return_type.to_s)
+        returns = signatures.returns(OWNERS.fetch(name, "Minitest::Assertions"), name) or raise "#{name} is not written once with one overload"
+        written = OUTCOMES.fetch(returns)
         lean.decide "checkAssertion", lean.tuple(lean.tag(report.fetch("passed").fetch(name)),
           lean.tag(report.fetch("failed").fetch(name)), lean.tag(written)),
           about: "What #{name} gave when it passed and when it failed, and what it gives back as written."

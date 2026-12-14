@@ -194,7 +194,30 @@ module Contracts
     # run stops here when no conformance ran, when it found other files
     # loaded than the ones the contract stands on, or when it ran on
     # another lock or answered another question than this run's.
-    def observed
+    #
+    # Each keyword names a fact that the contract's signatures are written
+    # for, with its value. Where the conformance saw another value the
+    # signatures would say what the gems do not do, so that is an error
+    # of the run and not a reason to write nothing.
+    #
+    # A contract that writes has what it read here in its report as
+    # `observations`, for `certify`.
+    def observed(**written_for)
+      seen = conformance
+      differing = written_for.reject { |fact, value| seen[fact.to_s] == JSON.parse(JSON.generate(value)) }.keys
+      return seen if differing.empty?
+      raise "#{@contract.name}: the conformance saw another value of #{differing.join(', ')} than the contract is written for"
+    end
+
+    # The report of a contract before this one, when it wrote in this
+    # run, and nil when it did not: what a contract asks before it adds
+    # to what the other declared.
+    def wrote(name)
+      earlier = report.dig(:contracts, name.to_sym)
+      earlier if earlier && earlier[:written]
+    end
+
+    private def conformance
       @observed ||= begin
         path = File.join(run.folder, "observations.json")
         stop("no conformance ran") unless File.file?(path)
@@ -235,6 +258,7 @@ module Contracts
       catch(:stopped) { sources } unless @contract.premises.empty?
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
       report = @notes.merge(written: true)
+      report[:observations] ||= @observed if @observed
       report[:sources] = @sources if @sources
       report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
       [text + @added, report]
@@ -251,8 +275,23 @@ module Contracts
     # declared inside a module (`module ::A` with `class B` in it is `A::B`).
     def members(owner) = named("::#{owner.delete_prefix('::')}", @declarations, "").flat_map(&:members)
 
-    # Every declaration of a method of one class or module, by kind.
-    def methods(owner, name) = members(owner).select { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == name }
+    # Every declaration of a method of one class or module: of one kind
+    # (`:instance` or `:singleton`), or of any kind with none named.
+    def methods(owner, name, kind: nil)
+      members(owner).select { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == name.to_sym && (kind.nil? || _1.kind == kind) }
+    end
+
+    # Each overload of a method of one class or module, as RBS prints it,
+    # over every declaration of the method.
+    def overloads(owner, name, kind: nil) = methods(owner, name, kind:).flat_map(&:overloads).map { _1.method_type.to_s }
+
+    # What a method returns, as RBS prints it, where the class or module
+    # declares the method once with one overload; nil for any other, so a
+    # certificate that holds a return to a value fails on a second one.
+    def returns(owner, name, kind: nil)
+      declared = methods(owner, name, kind:)
+      declared.first.overloads.first.method_type.type.return_type.to_s if declared.one? && declared.first.overloads.one?
+    end
 
     # The alternatives of each type alias of a module, by the alias's name.
     def aliases(owner)
@@ -358,9 +397,11 @@ module Contracts
     end
 
     # A constructor of the model, such as `.minute`, from a plain name.
+    # A name that Ruby writes with underscores is the same name as Lean
+    # writes it: `read_only` is `.readOnly`.
     def tag(name)
       raise "Not a name of Lean: #{name.inspect}" unless name.to_s.match?(/\A[a-z][A-Za-z0-9_]*\z/)
-      ".#{name}"
+      ".#{name.to_s.gsub(/_+([A-Za-z0-9])/) { Regexp.last_match(1).upcase }}"
     end
 
     def words(texts) = list(texts.map { word(_1) })

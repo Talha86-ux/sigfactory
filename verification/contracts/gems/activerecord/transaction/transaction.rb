@@ -58,8 +58,7 @@ module Contracts
     }.freeze
 
     def self.write(page)
-      seen = page.observed
-      raise "Different transaction conformance" unless seen.fetch("cases") == CASES && seen.fetch("handles") == HANDLES
+      page.observed(cases: CASES, handles: HANDLES)
       states = page.sources.values.flat_map { _1.fetch(:closed_states, []) }.uniq
       page.add(<<~RBS)
         class ::ActiveRecord::Transaction
@@ -71,7 +70,6 @@ module Contracts
           def transaction: [A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?
         end
       RBS
-      page.note(observations: seen)
     end
 
     def self.examples(probe, _report)
@@ -87,7 +85,7 @@ module Contracts
       seen = report.fetch("observations")
       rows = CASES.keys.map do |name|
         result, persists = seen.fetch("cases").fetch(name)
-        lean.tuple(lean.tag(name.gsub(/_([a-z])/) { Regexp.last_match(1).upcase }), lean.tag(result), persists)
+        lean.tuple(lean.tag(name), lean.tag(result), persists)
       end
       lean.decide "List.all", lean.list(rows), "checkCase", about: "What each case of the conformance returned, and whether its write stayed."
       closed = signatures.methods("ActiveRecord::Transaction", :closed?).last.overloads.first.method_type.type.return_type

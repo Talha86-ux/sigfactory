@@ -30,7 +30,7 @@ class AssertionCallsTest < Minitest::Test
     error = assert_raises(RuntimeError) do
       written("assertion_calls", text: BEFORE, sources: SOURCES, seen: { passed: PASSED.merge("assert_match" => "passed"), failed: FAILED })
     end
-    assert_equal "Different assertion conformance outcomes", error.message
+    assert_match(/the conformance saw another value of passed than the contract is written for/, error.message)
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

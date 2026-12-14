@@ -24,6 +24,23 @@ has no foreign key constraint on that column. This case exposed a violation
 of the original non-optional reader. The generated reader now accepts both
 a customer and nil. The replay also checks that it rejects an order.
 
+## Record state
+
+[RecordState.lean](../lean/RecordState.lean) is one reader across build,
+assignment, a refused save, a successful save, reload, and destroy. `id`
+is absent until a save succeeds, and destroy leaves it. `customer_id` is
+absent until it is assigned, which can be before the row exists. `status`
+is the enum default, so it is present in every one of those phases. That
+is not what NOT NULL says.
+
+A refused save is the validation `Customer must exist`. No row is written.
+Inserting a null `customer_id` is a different refusal, from the database.
+[record_state_replay.rb](record_state_replay.rb) runs both on the shop.
+`::Order::Id` accepts the id from a saved order and refuses nil.
+`::Order::Id?` accepts nil. One return type for every phase is the
+optional one. `::Order::Id` describes only the phases after a successful
+save, destroy included.
+
 ## Model declaration commands
 
 [DSL tracing](dsl_trace.rb) observes the shop boot in a separate process.

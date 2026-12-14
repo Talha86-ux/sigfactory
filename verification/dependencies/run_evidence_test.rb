@@ -69,8 +69,10 @@ class RunEvidenceTest < Minitest::Test
     seen = ran { PaperRun::Sheet.new.fold(1) }
     facts, lines = RunEvidence.facts(seen, lock:, roots: @roots)
     assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
+    assert_equal "listed", facts.dig("definitions", "judged")
     assert_equal({ "active" => 1, "unlisted" => 1 }, facts.dig("definitions", "states"))
-    assert_equal({ "methods" => 2, "listed" => 2, "ran_unlisted" => [crease], "in_no_def" => 0 }, facts.fetch("closure").except("digest"))
+    assert_equal({ "methods" => 2, "listed" => 2, "reached" => nil, "ran_unlisted" => [crease], "in_no_def" => 0 },
+                 facts.fetch("closure").except("digest"))
     assert_equal ["#{crease} #{@digests.fetch(crease)}\n", "#{fold} #{@digests.fetch(fold)}\n"], lines
     same, = RunEvidence.facts(seen, lock:, roots: @roots)
     assert_equal facts.dig("closure", "digest"), same.dig("closure", "digest")
@@ -78,9 +80,31 @@ class RunEvidenceTest < Minitest::Test
     refute_equal facts.dig("closure", "digest"), other.dig("closure", "digest")
   end
 
+  def test_with_the_reached_methods_the_facts_are_about_those_alone
+    fold, crease, tear = %w[fold crease tear].map { "paper #{PATH} PaperRun::Sheet##{_1}@0" }
+    entry = ->(digest) { { "markers" => ["a line"], "reviewed" => { digest => "paper-1.0.0" } } }
+    # crease is on the list with the body of another release, where a
+    # marker sits in it.
+    lock = { fold => entry.(@digests.fetch(fold)), crease => entry.("a" * 64), tear => entry.(@digests.fetch(tear)) }
+    seen = ran { PaperRun::Sheet.new.fold(1) }
+    facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: @digests.slice(fold))
+    assert_equal "reached", facts.dig("definitions", "judged")
+    assert_equal({ "active" => 1, "unreached" => 2 }, facts.dig("definitions", "states"))
+    assert_equal({ "methods" => 2, "listed" => 2, "reached" => 1, "ran_unlisted" => [], "in_no_def" => 0 },
+                 facts.fetch("closure").except("digest"))
+    # The installed file is not the archive's.
+    facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: { fold => "b" * 64 })
+    assert_equal [fold], facts.dig("definitions", "displaced").keys
+    assert_equal [fold], facts.dig("closure", "ran_unlisted")
+    # The lock reaches a body that nobody reviewed.
+    facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: @digests.slice(fold, crease))
+    assert_equal({ "active" => 1, "unlisted" => 1, "unreached" => 1 }, facts.dig("definitions", "states"))
+    assert_equal [crease], facts.dig("closure", "ran_unlisted")
+  end
+
   def test_a_replay_that_loads_it_first_leaves_its_evidence_when_it_ends
     replay = File.join(@dir, "fold_replay.rb")
-    File.write(replay, "require 'set'\nputs Set[1].sum\nexit 0 if fork.nil?\nProcess.wait\n")
+    File.write(replay, "require 'set'\nputs Set[1].sum\nexit 0 if fork.nil?\nProcess.wait\nDir.chdir('/')\n")
     out = File.join(@dir, "evidence")
     stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
     assert status.success?
@@ -90,6 +114,21 @@ class RunEvidenceTest < Minitest::Test
     assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
     assert_equal File.readlines(File.join(out, "fold_replay.closure")).size, facts.dig("closure", "methods")
     assert_empty facts.dig("definitions", "displaced")
+    assert_equal "listed", facts.dig("definitions", "judged")
+
+    reached = File.join(@dir, "reached")
+    File.write(reached, "")
+    # The paths are relative, and the replay ends in another directory.
+    _, status = Open3.capture2({ RunEvidence::FOLDER => "evidence", RunEvidence::REACHED => "reached" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay, chdir: @dir)
+    assert status.success?
+    facts = JSON.parse(File.read(File.join(out, "fold_replay.json")))
+    assert_equal "reached", facts.dig("definitions", "judged")
+    assert_equal ["unreached"], facts.dig("definitions", "states").keys
+
+    stdout, stderr, status = Open3.capture3({ RunEvidence::FOLDER => out, RunEvidence::REACHED => "#{reached}.gone" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
+    refute status.success?
+    assert_empty stdout, "the replay must not run"
+    assert_match(/SIGFACTORY_REACHED names .*reached\.gone, which is not a file/, stderr)
 
     stdout, = Open3.capture2({ RunEvidence::FOLDER => "" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "puts defined?(JSON).inspect")
     assert_equal "nil\n", stdout, "with no folder it must load nothing"

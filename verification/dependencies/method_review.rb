@@ -31,6 +31,11 @@
 #       keep the locked body of the method off the list, with the reason
 #   claim KEY TEXT
 #       write or correct the claim of a method on the list
+#   reached LOCKFILE CACHE
+#       print each method of the lock's gems that a marker premise sits in,
+#       with the digest of its body in the archive, one a line. A replay
+#       takes the file as SIGFACTORY_REACHED (see run_evidence.rb), so the
+#       check at its end is about the methods this lock reaches
 #   check
 #       fail when an entry of the list is not sound as a record
 #   absorb RECORD...
@@ -169,6 +174,11 @@ module MethodReview
       end
     end
     [rows, lost]
+  end
+
+  # The reached methods as the lines ActiveDefinitions.reached reads.
+  def self.reached_lines(lockfile, cache)
+    reached(lockfile, cache).first.values.sort_by(&:key).map { "#{_1.key} #{_1.digest}\n" }
   end
 
   def self.body(caches, gem, path, method_key)
@@ -399,6 +409,9 @@ if $PROGRAM_NAME == __FILE__
   when "claim"
     abort "usage: method_review.rb claim KEY TEXT" unless rest.size == 2
     MethodReview.claim(*rest)
+  when "reached"
+    abort "usage: method_review.rb reached LOCKFILE CACHE" unless rest.size == 2
+    print MethodReview.reached_lines(*rest).join
   when "unclaimed"
     abort "usage: method_review.rb unclaimed LOCKFILE CACHE [CONTRACT...]" if rest.size < 2
     rows = MethodReview.unclaimed(rest[0], rest[1], rest.drop(2))
@@ -418,6 +431,6 @@ if $PROGRAM_NAME == __FILE__
       methods.sort.each { |key, names| puts "   #{key.split(' ', 3).last}: #{names.join(', ')}" }
     end
   else
-    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | unclaimed LOCKFILE CACHE [CONTRACT...] | scoped LOCKFILE CACHE [CONTRACT...] | reads LOCKFILE CACHE [CONTRACT...] | check"
+    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE | reached LOCKFILE CACHE | unclaimed LOCKFILE CACHE [CONTRACT...] | scoped LOCKFILE CACHE [CONTRACT...] | reads LOCKFILE CACHE [CONTRACT...] | check"
   end
 end

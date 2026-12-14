@@ -387,27 +387,37 @@ A reviewed body says what the archive holds, not what Ruby runs.
 `run_evidence.rb`, loaded before a replay in the bundle the replay runs in, writes what the run stood on when the replay ends:
 
 ```sh
-SIGFACTORY_RUN_EVIDENCE="$out/evidence" bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/web/parameters_replay.rb
+bundle exec ruby verification/dependencies/method_review.rb reached "$lock" "$cache" > "$out/reached"
+SIGFACTORY_RUN_EVIDENCE="$out/evidence" SIGFACTORY_REACHED="$out/reached" \
+  bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/web/parameters_replay.rb
 ```
+
+The first command runs once for a lock, in sigfactory's own bundle. It prints each method that a marker sits in on that lock, with the digest of its body in the gem's archive, one a line.
+The reviewed list holds the methods of every lock that was read. On one lock, a listed name can be made in another way: Rails 8.1 makes `ActionDispatch::Integration::Runner#get` with a string eval, and the alpha writes a def. No contract reads such a method on that lock, so the facts at the end of a replay are about the reached methods alone.
+Without `SIGFACTORY_REACHED` they are about every method on the list, and `definitions.judged` in the evidence is `listed` in place of `reached`. A pipeline requires `reached`.
+A `SIGFACTORY_REACHED` that names no file stops the process before the replay runs.
 
 `<folder>/<replay name>.json` holds the Ruby that ran, the active definitions, and a summary of the closure.
 `<folder>/<replay name>.closure` holds the closure: each method of a gem or of the standard library that ran, with its body digest, one a line, sorted.
 Two runs of one replay on two locks compare with `diff`; the same closure digest says that both ran the same Ruby code.
 The file requires nothing until the replay ends, and with no folder set it does nothing.
 
-`active_definitions.rb` gives each method on the reviewed list one state in the process:
+`active_definitions.rb` gives each method on the reviewed list, and each reached method, one state in the process:
 
-- `active`: the owner answers the name with the listed def, and its body is on the list.
-- `displaced`: a prepended module answers first, or the name is defined again in another place. The contracts that read the method do not hold in this process. The run prints `premise stopped: ... is not the active definition` for each.
-- `unlisted`: the listed def answers with a body that is not on the list. Either no marker sits in the method in this release, which `method_review.rb diff` tells from the archive, or the installed file is not the archive's.
-- `inactive`: the file defines the name more than once, and another of those defs answers.
+- `active`: the owner answers the name with the listed def, and its body is on the list. For a reached method, the body is also the one in the gem's archive.
+- `displaced`: a prepended module answers first, the name is defined again in another place, or the installed body of a reached method is not the archive's. The contracts that read the method do not hold in this process. The run prints `premise stopped: ... is not the active definition` for each.
+- `unreached`: no marker sits in the method on this lock. It is never a stop.
+- `unlisted`: the listed def answers with a body that is not on the list. For a reached method, `method_review.rb diff` shows the same body to review.
+- `inactive`: the file defines the name more than once, and another of those defs answers. A reached method is `displaced` in this case, because its marker sits in a def that does not run.
 - `absent`: the process did not load the owner. The check loads nothing to find out.
 - `unsettled`: the key's nesting does not say which object owns the method, as for a def in a block.
 
-The closure's `ran_unlisted` names each listed method that ran with a body that is not on the list.
+The closure's `ran_unlisted` names each reached method that ran with a body that is not on the list or is not the archive's. A replay stands when `displaced` and `ran_unlisted` are both empty.
 
-On 2026-12-14, Ruby 3.4.10, in the booted shop with every class loaded: 171 of the 288 listed methods are active, none is displaced, 114 are in gems the shop does not load (Capybara, Devise, Action Cable, and others), 1 is unlisted (a method that only the 8.2 alpha's markers reach), and 2 are unsettled.
-A shop boot with one `params.expect` call and one `Rack::Utils.status_code` call takes 0.9 s alone and 2.4 s with the evidence; its closure holds 983 methods, 22 of them on the list.
+On 2026-12-14, Ruby 3.4.10, the locks reach 235 methods for the shop, 269 for CodeTriage, 265 for Lobsters, and 262 for Writebook, and each of those bodies is on the list.
+In the booted shop with every class loaded, 168 of the 235 are active, none is displaced, 66 are in gems the shop does not load (Capybara, Devise, Action Cable, and others), and 1 is unsettled. The other 53 methods on the list are unreached.
+A shop boot with one `params.expect` call and one `Rack::Utils.status_code` call takes 0.9 s alone and 2.4 s with the evidence; its closure holds 983 methods, 21 of them reached, and `ran_unlisted` is empty.
+A module prepended to `ActionController::Parameters` in that boot, with an `expect` that only calls `super`, gives one `displaced` method and the `premise stopped` line.
 
 `method_review.rb reads LOCKFILE CACHE [CONTRACT...]` lists, for each contract, the constants and the option calls in the bodies its markers sit in.
 They are the candidates for the contract's `RUN_TIME_VALUES`: keep each that holds data or an option, and leave out a class or a module that the body only constructs, raises, or tests with `is_a?`.

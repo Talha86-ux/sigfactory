@@ -13,7 +13,7 @@ The rules, which the skill gives in full:
 
 - A marker line names its method (`"Owner#name: line"`), and that method's body is on the reviewed list, `verification/metrics/premises.lock.json`, with a claim: one sentence on what the contracts take from the method.
 - A changed body gets on the list only after someone read its diff against the claim (`verification/dependencies/method_review.rb`), with a note that says why the claim holds. Never add a body unread.
-- A contract names what its reviewed methods read at run time in `RUN_TIME_VALUES`, and a replay runs with `verification/dependencies/run_evidence.rb`, which says when another definition displaced a reviewed method.
+- A contract names what its reviewed methods read at run time in `RUN_TIME_VALUES`, and a replay runs with `verification/dependencies/run_evidence.rb` and the methods the markers reach on the app's lock (`SIGFACTORY_REACHED`), which says when another definition displaced a method the contracts read there.
 - `verification/metrics/premises.rb --check` holds the counts that may only go down: bare markers, methods with no claim, and contracts with no `RUN_TIME_VALUES`.
 
 ## What this is

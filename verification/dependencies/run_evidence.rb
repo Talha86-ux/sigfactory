@@ -3,7 +3,15 @@
 # Writes what a replay stood on when the replay ends. Load it before the
 # replay, in the bundle the replay runs in:
 #
-#   SIGFACTORY_RUN_EVIDENCE=<folder> bundle exec ruby -r <this file> <replay> ...
+#   SIGFACTORY_RUN_EVIDENCE=<folder> SIGFACTORY_REACHED=<file> \
+#     bundle exec ruby -r <this file> <replay> ...
+#
+# SIGFACTORY_REACHED names the methods that the markers reach on the lock
+# of this bundle, as `method_review.rb reached LOCKFILE CACHE` prints
+# them. The facts about the reviewed list are then about those methods
+# alone. Without it they are about every method on the list, and a method
+# that only another lock's markers sit in can read as displaced; the
+# evidence says which of the two was judged.
 #
 # A reviewed method body (method_digests.rb) does not say what ran. The
 # same body can act in another way when another definition answers for
@@ -11,12 +19,15 @@
 # run leaves three facts, in <folder>/<replay name>.json:
 #
 #   ruby         the Ruby that ran
-#   definitions  for the methods on the reviewed list, how many are the
-#                active definition here, and each one that another
-#                definition displaced (active_definitions.rb)
+#   definitions  which methods were judged ("reached", or "listed" with no
+#                SIGFACTORY_REACHED), how many are the active definition
+#                here, and each one that another definition displaced
+#                (active_definitions.rb)
 #   closure      the methods of gems and of the standard library that ran:
-#                how many, the digest of them all, and each listed method
-#                that ran with a body that is not on the list
+#                how many, how many of them are on the list and how many
+#                the lock reaches, the digest of them all, and each judged
+#                method that ran with a body that is not on the list or,
+#                for a reached method, is not the body in the gem's archive
 #
 # and the closure itself in <folder>/<replay name>.closure, one method a
 # line with its body digest, sorted, so two runs compare with diff. A
@@ -30,6 +41,7 @@
 # version of a gem before the replay does.
 module RunEvidence
   FOLDER = "SIGFACTORY_RUN_EVIDENCE"
+  REACHED = "SIGFACTORY_REACHED"
 
   # Notes the def line of each Ruby method that is called. A method that
   # define_method made is noted at its block, and counts for the def
@@ -66,22 +78,30 @@ module RunEvidence
     [methods.sort.to_h, unnamed]
   end
 
-  def self.facts(seen, lock: MethodDigests.lock, roots: ActiveDefinitions.roots)
+  # reached is the reached methods of this lock by key, each with its body
+  # in the archive, or nil to judge every method on the list.
+  def self.facts(seen, lock: MethodDigests.lock, roots: ActiveDefinitions.roots, reached: nil)
     methods, unnamed = closure(seen, roots)
     lines = methods.map { |key, digest| "#{key} #{digest}\n" }
-    unlisted = methods.select { |key, digest| lock.key?(key) && !lock.dig(key, "reviewed")&.key?(digest) }.keys
+    judged = reached || lock
+    unlisted = methods.select do |key, digest|
+      judged.key?(key) && !(lock.dig(key, "reviewed")&.key?(digest) && (reached.nil? || reached[key] == digest))
+    end.keys
+    definitions = ActiveDefinitions.summary(ActiveDefinitions.findings(lock, roots:, reached:))
     [{ "ruby" => RUBY_DESCRIPTION,
-       "definitions" => ActiveDefinitions.summary(ActiveDefinitions.findings(lock, roots:)),
+       "definitions" => { "judged" => reached ? "reached" : "listed" }.merge(definitions),
        "closure" => { "digest" => Digest::SHA256.hexdigest(lines.join), "methods" => methods.size,
-                      "listed" => methods.count { lock.key?(_1.first) }, "ran_unlisted" => unlisted, "in_no_def" => unnamed } },
+                      "listed" => methods.count { lock.key?(_1.first) },
+                      "reached" => reached && methods.count { reached.key?(_1.first) },
+                      "ran_unlisted" => unlisted, "in_no_def" => unnamed } },
      lines]
   end
 
-  def self.write(folder, name, seen)
+  def self.write(folder, name, seen, reached_file = nil)
     require "json"
     require "fileutils"
     require_relative "active_definitions"
-    facts, lines = facts(seen)
+    facts, lines = facts(seen, reached: reached_file && ActiveDefinitions.reached(reached_file))
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
     File.write(File.join(folder, "#{name}.closure"), lines.join)
@@ -90,12 +110,18 @@ module RunEvidence
     end
   end
 
-  def self.watch(folder)
+  def self.watch(folder, reached = ENV[REACHED].to_s)
+    # Both paths are settled now: the replay can change the directory
+    # before it ends. A missing file is said before the replay runs,
+    # because at its end the replay's exit status is already chosen.
+    folder = File.expand_path(folder)
+    reached = reached.empty? ? nil : File.expand_path(reached)
+    abort "#{REACHED} names #{reached}, which is not a file" unless reached.nil? || File.file?(reached)
     trace = Trace.new
     pid = Process.pid
     # Registered first, so it runs after the replay's own at_exit blocks,
     # such as a test run. A forked child leaves no evidence of its own.
-    at_exit { write(folder, File.basename($PROGRAM_NAME, ".rb"), trace.stop) if Process.pid == pid }
+    at_exit { write(folder, File.basename($PROGRAM_NAME, ".rb"), trace.stop, reached) if Process.pid == pid }
     trace.start
   end
 end

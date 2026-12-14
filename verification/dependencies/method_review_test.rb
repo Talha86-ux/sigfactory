@@ -163,6 +163,12 @@ class MethodReviewTest < Minitest::Test
     assert_includes out, "1 methods to review"
   end
 
+  def test_the_reached_methods_of_a_lock_are_printed_with_the_bodies_of_its_archives
+    assert_equal ["#{KEY} #{digest(SHEET)}\n"], MethodReview.reached_lines(@locks.fetch("1.0.0"), @cache)
+    assert_equal ["#{KEY} #{digest(CHANGED)}\n"], MethodReview.reached_lines(@locks.fetch("1.1.0"), @cache)
+    assert_empty MethodReview.reached_lines(@locks.fetch("1.2.0"), @cache)
+  end
+
   def test_a_marker_whose_line_is_gone_is_lost_and_reaches_no_method
     MethodReview.baseline(@locks.fetch("1.0.0"), @cache)
     open, lost, = MethodReview.unreviewed(@locks.fetch("1.2.0"), @cache)

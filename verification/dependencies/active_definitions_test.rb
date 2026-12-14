@@ -100,6 +100,45 @@ class ActiveDefinitionsTest < Minitest::Test
     assert_match(/the installed body \h{12} at .*sheet\.rb:3 is not on the list/, finding.detail)
   end
 
+  # The list also holds what another lock's markers sit in. On this lock
+  # the name can be made in another way, which displaces nothing.
+  def test_a_listed_method_that_the_lock_does_not_reach_is_unreached_whatever_answers
+    patch = File.join(@dir, "patch.rb")
+    File.write(patch, PATCH)
+    load patch
+    blank = "paper #{PATH} PaperTrial::Sheet.blank@0"
+    reached = { blank => @lock.fetch(blank).fetch("reviewed").keys.first }
+    findings = ActiveDefinitions.findings(@lock, roots: @roots, reached:)
+    assert_equal({ "active" => 1, "unreached" => 6 }, ActiveDefinitions.summary(findings).fetch("states"))
+    assert_empty ActiveDefinitions.summary(findings).fetch("displaced")
+  end
+
+  def test_a_reached_method_is_active_only_with_the_body_of_the_archive
+    fold, crease, first, second = %w[#fold@0 #crease@0 #weigh@0 #weigh@1].map { "paper #{PATH} PaperTrial::Sheet#{_1}" }
+    digest = ->(key) { @lock.fetch(key).fetch("reviewed").keys.first }
+    reached = { fold => digest.(fold), crease => "b" * 64, second => digest.(second) }
+    found = ActiveDefinitions.findings(@lock, roots: @roots, reached:).to_h { [_1.key, _1] }
+    assert_equal "active", found.fetch(fold).state
+    assert_equal "displaced", found.fetch(crease).state
+    assert_match(/the installed body \h{12} at .*sheet\.rb:5 is not the body b{12} of the gem's archive/, found.fetch(crease).detail)
+    # The marker sits in the second def of the name, and the first one runs.
+    assert_equal "displaced", found.fetch(second).state
+    assert_equal "#{first.split(' ', 3).last} answers", found.fetch(second).detail
+    assert_equal "unreached", found.fetch(first).state
+  end
+
+  def test_a_reached_method_that_is_not_on_the_list_yet_has_a_finding
+    fold = "paper #{PATH} PaperTrial::Sheet#fold@0"
+    reached = { fold => @lock.fetch(fold).fetch("reviewed").keys.first }
+    assert_equal [[fold, "unlisted"]], ActiveDefinitions.findings({}, roots: @roots, reached:).map { [_1.key, _1.state] }
+  end
+
+  def test_the_reached_methods_are_read_from_lines_of_key_and_digest
+    file = File.join(@dir, "reached")
+    File.write(file, @lock.map { |key, entry| "#{key} #{entry.fetch('reviewed').keys.first}\n" }.join)
+    assert_equal @lock.transform_values { _1.fetch("reviewed").keys.first }, ActiveDefinitions.reached(file)
+  end
+
   def test_the_same_path_in_another_gem_is_not_the_listed_file
     assert_equal "displaced", ActiveDefinitions.finding("paper #{PATH} PaperTrial::Sheet#fold@0", @lock, [["#{@root}/", "cardboard"]]).state
   end

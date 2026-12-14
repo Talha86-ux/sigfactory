@@ -37,6 +37,7 @@ end.grep(%r{\A[a-z0-9_]+(?:/[a-z0-9_]+)?\z}).uniq.sort
 # The test cases load more of the standard library, such as what Minitest
 # needs. A booted app has none of that, so they come after the list.
 require "json"
+require_relative "class_surface"
 require "action_controller/test_case"
 require "action_dispatch/testing/integration"
 require "active_support/test_case"
@@ -86,18 +87,7 @@ CLASSES = {
   "ActionController::Parameters" => ActionController::Parameters, "ActionDispatch::Request" => ActionDispatch::Request,
   "ActionController::MimeResponds::Collector" => ActionController::MimeResponds::Collector
 }.freeze
-surface = lambda do |value|
-  klass = value.is_a?(Class)
-  base = klass ? Object : Module.new
-  # The nearest superclass Ruby itself defines, which RBS core declares.
-  core = klass ? value.ancestors.grep(Class).drop(1).find { _1.name && !_1.name.include?("::") && Object.const_source_location(_1.name) == [] } : nil
-  { kind: klass ? "class" : "module", superclass: klass ? value.superclass&.name : nil, core_superclass: core&.name,
-    instance: names.(value.public_instance_methods - base.public_instance_methods),
-    private_instance: names.(value.private_instance_methods - base.private_instance_methods),
-    singleton: names.(value.singleton_class.public_instance_methods - (klass ? Class : Module).public_instance_methods),
-    # A class whose own initialize is not Object's takes what new passes it.
-    initializes: klass && ![Object, BasicObject].include?(value.instance_method(:initialize).owner) }
-end
+surface = ClassSurface.method(:of)
 classes = CLASSES.transform_values(&surface)
 # An integration test hands a message it does not answer to its session
 # when the session answers it (Integration::Runner#method_missing), so it

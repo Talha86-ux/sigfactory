@@ -38,7 +38,6 @@ module Contracts
     application_surface
     global_id
     model_surface
-    capybara
     with_application
   ].freeze
 

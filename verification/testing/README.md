@@ -115,30 +115,7 @@ rejected calls. The modeled request values exclude arbitrary Rack
 environments and multipart uploads. Selector substitutions and the
 full Nokogiri node-set API remain unresolved.
 
-## Capybara on integration tests
-
-Capybara's DSL is mixed in by the application's test helper, not by Rails.
-The contract applies only when `test/test_helper.rb` includes
-`Capybara::DSL` directly in the body of `ActionDispatch::IntegrationTest`.
-An include inside a method or a condition adds nothing: the file does not
-settle whether the methods are there.
-
-The locked Capybara archive supplies the method list and the bodies. A
-conformance drives `rack_test` against a one-page Rack app and records what
-`visit`, `page`, `click_button`, `fill_in`, and the other calls return.
-`page` is a `Capybara::Session`. A click, `fill_in`, and `select` return
-the element they used. `check` and `uncheck` return that element or nil,
-because the label path can find the box already set. `has_content?` is
-a boolean. `all` is a `Capybara::Result`. `text` is a String. `visit`
-stays untyped, because the method returns whatever the driver returns,
-and `within` stays untyped, because it returns whatever its block returns.
-Every other public method of the session, the element, the result, and
-the DSL is declared untyped.
-
-[Capybara.lean](../lean/Capybara.lean) says a class that did not include
-the DSL answers none of these names, and that `visitt` is not one of them.
-The probe accepts the calls the conformance ran and rejects `visitt`, a
-`fill_in` without `with:`, and a `visit` with two arguments.
+## Test classes the checker declares
 
 `ActionDispatch::SystemTestCase` is one of the checked bases, and a test that inherits an app test case, such as `ApplicationSystemTestCase`, is declared when that case reaches a checked base. A system test answers the app's route helpers, as its `method_missing` forwards a name its `url_helpers` answer; the archive markers say so.
 

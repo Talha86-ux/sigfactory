@@ -20,6 +20,16 @@ def result (method : String) : Kind :=
   | "text" => .string
   | _ => .untyped
 
+/-- A return as the RBS writes it, held to the model: true when the kind is the one
+the locked bodies give. -/
+def returns (method : String) (kind : Kind) : Bool := result method == kind
+
+theorem returns_is_result (method : String) (kind : Kind) :
+    returns method kind = true → kind = result method := by
+  intro h
+  simp [returns] at h
+  exact h.symm
+
 /-- The DSL methods are answered only by a test class that includes the DSL. -/
 def answers (included : Bool) (methods : List String) (method : String) : Bool :=
   included && methods.contains method

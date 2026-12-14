@@ -32,7 +32,6 @@ module Contracts
     assertions
     effects
     scalars
-    constants
     numeric
     formatted
     routes

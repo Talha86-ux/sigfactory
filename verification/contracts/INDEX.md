@@ -41,7 +41,19 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Lean model: none
 
-## After the stage `constants`
+## After the stage `scalars`
+
+### constants
+
+A constant of a model bound to a literal, or to a frozen array or hash of one kind of literal, is declared with that type.
+
+- Folder: [shapes/constants](shapes/constants/), a rule about the shape of any application's code
+- Reads the signatures after: `scalars`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary literal and freeze behavior
+- Takes for true: no dynamic namespace writes or monkey patches
+- Takes for true: container contents have nominal element types, without fixed lengths or values
+- Lean model: [Constants.lean](shapes/constants/Constants.lean)
 
 ### objects
 

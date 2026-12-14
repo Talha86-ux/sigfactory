@@ -77,7 +77,6 @@ LEAN_PATH="$build" lean lean/NamedScope.lean
 lean lean/Broadcast.lean
 lean lean/Scalar.lean
 lean lean/GemConstant.lean
-lean --run lean/Constant.lean | bundle exec ruby values/constant_conformance.rb
 lean --run lean/Numeric.lean | bundle exec ruby values/numeric_conformance.rb
 lean --run lean/Tally.lean | bundle exec ruby values/tally_conformance.rb
 lean lean/Guard.lean

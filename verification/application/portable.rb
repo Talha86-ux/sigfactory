@@ -15,7 +15,6 @@ require_relative "portable_predicates"
 require_relative "../web/portable_actions"
 require_relative "portable_effects"
 require_relative "../values/portable_scalars"
-require_relative "../values/portable_constants"
 require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
@@ -473,12 +472,8 @@ module Portable
     RBS::Parser.parse_signature(scalars)
     File.write("#{output}/scalars.rbs", scalars)
     report[:refined] = scalars == effects ? report[:commands] : measure(checked, scalars)
-    scalars, report[:refined] = contracts.stage("scalars", scalars, report[:refined]) { measure(checked, _1) }
-    constants, report[:constants] = PortableConstants.render(files, report[:models], scalars)
-    RBS::Parser.parse_signature(constants)
-    File.write("#{output}/constants.rbs", constants)
-    report[:declared] = constants == scalars ? report[:refined] : measure(checked, constants)
-    objects, report[:constructed] = contracts.stage("constants", constants, report[:declared]) { measure(checked, _1) }
+    objects, report[:constructed] = contracts.stage("scalars", scalars, report[:refined]) { measure(checked, _1) }
+    report[:declared] = contracts.measured("constants") || report[:refined]
     # The object contract (contracts/shapes/objects) notes its rows, an
     # empty list where it typed no class; the stages up to `formatted` read them.
     rows = report.dig(:contracts, :objects, :rows) || []
@@ -595,7 +590,6 @@ module Portable
       missing_delegation: PortableMissingDelegation.probe(queries, report.fetch(:missing_delegation)),
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-      constants: PortableConstants.probe(constants, report[:constants]),
       scalars: PortableScalars.probe(scalars, report[:scalars]),
       effects: PortableProbes.effects(report, effects),
       actions: PortableActions.probe(checked, scalars, report[:actions]),

@@ -1,6 +1,9 @@
+-- What a constant bound to a literal or a frozen container holds after the
+-- application runs: a step that does not rebind it keeps the kind of each
+-- element, and a frozen array takes no new element.
 import Std
 
-namespace Sigfactory.Constant
+namespace Sigfactory.Constants
 
 inductive Atom where
   | int (value : Int)
@@ -56,9 +59,9 @@ def label (binding : Binding) : String :=
     | .integer => "integer"
     | .string => "string")
 
-end Sigfactory.Constant
+end Sigfactory.Constants
 
-open Sigfactory.Constant
+open Sigfactory.Constants
 
 def main : IO Unit := do
   for frozen in [false, true] do

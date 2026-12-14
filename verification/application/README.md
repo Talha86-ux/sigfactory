@@ -395,7 +395,7 @@ qualified writes or reflective calls could refer to the same constant.
 The rule assumes the ordinary implementation of freeze and stable
 bindings outside those sources.
 
-[Constant.lean](../lean/Constant.lean) models a frozen array of strings and
+[Constants.lean](../contracts/shapes/constants/Constants.lean) models a frozen array of strings and
 integers. It proves that appending to the frozen array or editing a
 string in place preserves the sequence of element classes. The CRuby
 conformance also demonstrates how rebinding the constant changes those

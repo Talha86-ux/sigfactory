@@ -472,18 +472,26 @@ module Portable
     RBS::Parser.parse_signature(effects)
     File.write("#{output}/effects.rbs", effects)
     report[:commands] = effects == predicates ? report[:dispatched] : measure(checked, effects)
+    # The value stages from here to `formatted` each have a place after
+    # them, so each can leave the chain for a folder alone. A contract at
+    # a place adds to the signatures and to the measure that the stage
+    # before it left, under that stage's names.
+    effects, report[:commands] = contracts.stage("effects", effects, report[:commands]) { measure(checked, _1) }
     scalars, report[:scalars] = PortableScalars.render(files, File.read("#{root}/Gemfile.lock"), cache, effects)
     RBS::Parser.parse_signature(scalars)
     File.write("#{output}/scalars.rbs", scalars)
     report[:refined] = scalars == effects ? report[:commands] : measure(checked, scalars)
+    scalars, report[:refined] = contracts.stage("scalars", scalars, report[:refined]) { measure(checked, _1) }
     constants, report[:constants] = PortableConstants.render(files, report[:models], scalars)
     RBS::Parser.parse_signature(constants)
     File.write("#{output}/constants.rbs", constants)
     report[:declared] = constants == scalars ? report[:refined] : measure(checked, constants)
+    constants, report[:declared] = contracts.stage("constants", constants, report[:declared]) { measure(checked, _1) }
     objects, report[:objects] = PortableObjects.render(files, constants)
     RBS::Parser.parse_signature(objects)
     File.write("#{output}/objects.rbs", objects)
     report[:constructed] = objects == constants ? report[:declared] : measure(checked, objects)
+    objects, report[:constructed] = contracts.stage("objects", objects, report[:constructed]) { measure(checked, _1) }
     narrowed, report[:tallies] = PortableTally.annotate(checked, report[:objects])
     report[:tallied] = narrowed == checked ? report[:constructed] : measure(narrowed, objects)
     numeric, report[:numeric] = PortableNumeric.render(files, report[:objects], objects)
@@ -492,6 +500,7 @@ module Portable
     report[:parsed] = numeric == objects ? report[:tallied] : measure(narrowed, numeric)
     summarized, report[:numeric][:collections] = PortableNumeric.annotate(narrowed, report[:objects], report[:numeric])
     report[:aggregated] = summarized == narrowed ? report[:parsed] : measure(summarized, numeric)
+    numeric, report[:aggregated] = contracts.stage("numeric", numeric, report[:aggregated]) { measure(summarized, _1) }
     formatted, report[:formatting] = PortableFormat.render(files, report[:objects], report[:numeric], numeric)
     RBS::Parser.parse_signature(formatted)
     File.write("#{output}/formatted.rbs", formatted)

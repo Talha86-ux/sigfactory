@@ -30,6 +30,11 @@ module Contracts
   # sessions that take two places out change two lines.
   PLACES = %w[
     assertions
+    effects
+    scalars
+    constants
+    objects
+    numeric
     formatted
     routes
     model_queries

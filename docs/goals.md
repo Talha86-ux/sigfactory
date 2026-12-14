@@ -41,7 +41,16 @@ Four rules keep the work near the ideal:
 
 A conformance writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It does not read or write the application's data.
 
-These rules are the direction. [The verification plan](../verification/PLAN.md) says which of them the pipeline holds today.
+**Where a conformance runs** (decided 2026-12-14). A user's machine runs no conformance by default.
+A conformance runs where sigfactory is built, once for each method body that no run has seen, and leaves an observation record: the methods it ran, each with a digest of its body.
+The key of a record is those bodies, never a gem version.
+On the user's machine sigfactory reads the gems of the application's lock as text and compares.
+A contract applies there when every body its record names is the same body in those gems, so the application's own gems still decide (rule 2), by what they hold and not by a run.
+Where a body differs, the contract's types become `untyped`, and sigfactory names the methods that changed.
+A comparison cannot stand for everything, and the rest is said plainly: a method written in C and a value a database returns are keyed on the Ruby and on the adapter; the application's configuration, schema, and routes are facts read from the booted application; and a new body that fits no shape rule needs one run somewhere before its contract applies again.
+sigfactory designs no way to run a conformance on a user's machine until a measurement shows the need for one.
+
+These rules are the direction. [The verification plan](../verification/PLAN.md) says which of them the pipeline holds today; the comparison on a user's machine is not built yet.
 
 ### How far from the ideal
 

@@ -5,8 +5,10 @@
 # hands the contract what each gave back. The list comes from the plan:
 # the candidates and aliases that the contract's evidence blocks derived
 # from the locked files, resolved as the contract resolves them. It also
-# checks, on the loaded classes, the structure that the contract reads as
-# text, and that a failing assertion raises and gives nothing back.
+# checks, on the loaded classes, the structure that the contract reads from
+# the class bodies, that a failing assertion raises and gives nothing back,
+# and that a test class runs its setup block and then its test block on
+# the test.
 #
 # It runs on the archives: the form installs the locked gems the contract
 # stands on, and the locked dependencies of Active Support and Action
@@ -89,6 +91,10 @@ Contracts::Conformance.run("assertions", on: :archives, dependencies_of: %w[acti
   check.holds("ActiveSupport::TestCase includes ActiveSupport::Testing::Assertions") do
     ActiveSupport::TestCase.include?(ActiveSupport::Testing::Assertions)
   end
+  check.holds("ActiveSupport::TestCase prepends ActiveSupport::Testing::SetupAndTeardown") do
+    ancestors = ActiveSupport::TestCase.ancestors
+    (at = ancestors.index(ActiveSupport::Testing::SetupAndTeardown)) && at < ancestors.index(ActiveSupport::TestCase)
+  end
   check.holds("Minitest::Test includes Minitest::Assertions") { Minitest::Test.include?(Minitest::Assertions) }
   check.holds("ActionDispatch::IntegrationTest is an ActiveSupport::TestCase") do
     ActionDispatch::IntegrationTest.superclass == ActiveSupport::TestCase
@@ -102,5 +108,25 @@ Contracts::Conformance.run("assertions", on: :archives, dependencies_of: %w[acti
     check.observing { probe.setup { nil } }
     probe.__callbacks[:setup].map(&:kind) == [:before]
   end
-  check.saw(returned:)
+  # The written test and setup take a block run on the test: a test class
+  # of its own runs one of each, and a second test of the same name.
+  seen = []
+  runner = Class.new(ActiveSupport::TestCase) { def self.name = "SigfactoryAssertionRunTest" }
+  blocks = check.observing do
+    runner.setup { seen << [:setup, self] }
+    runner.test("records a visit") { seen << [:test, self] }
+    run = runner.new("test_records_a_visit")
+    result = run.run
+    duplicate_refused = begin
+      runner.test("records a visit") { nil }
+      false
+    rescue RuntimeError
+      true
+    end
+    { test_method: runner.public_method_defined?(:test_records_a_visit, false), passed: result.passed?,
+      runs_on_test: seen.assoc(:test)&.last.equal?(run),
+      setup_first: seen.map(&:first) == %i[setup test] && seen.all? { _2.equal?(run) }, duplicate_refused: }
+  end
+  blocks.each { |fact, value| check.holds("a test class #{fact.to_s.tr("_", " ")}") { value } }
+  check.saw(returned:, **blocks)
 end

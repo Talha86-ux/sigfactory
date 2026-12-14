@@ -16,17 +16,20 @@ Its report holds the assertion rows (`minitest`, `rails`), the test classes (`cl
 
 ## What it stands on
 
-It reads whole locked files and derives what it needs from them, with no marker line:
+It reads whole locked files and derives what it needs from them. A class body holds no method, so it is read from the tree: a word counts only as a statement of the body of the class the contract names, never in a method, a block, a condition, or a comment.
 
 - `lib/minitest/assertions.rb` and `lib/active_support/testing/assertions.rb`: the assertions and their tail calls.
-- `lib/active_support/test_case.rb`: the plain aliases, and that `TestCase` is a `Minitest::Test` that extends `Declarative` and includes `Testing::Assertions`.
+- `lib/active_support/test_case.rb`: the plain aliases, and that `TestCase` is a `Minitest::Test` that extends `Declarative`, includes `Testing::Assertions`, and prepends `SetupAndTeardown`.
 - `lib/minitest/test.rb`: that `Minitest::Test` includes `Minitest::Assertions`.
-- `lib/active_support/testing/declarative.rb` and `setup_and_teardown.rb`: that a test block becomes a method and a setup block a before callback.
 - `lib/action_dispatch/testing/integration.rb`, and the file of each base test case: that the class descends from `ActiveSupport::TestCase`. The file of a base is a part (`stands_on ..., part:`): a base of a gem the lock does not hold is left out, and a test class on it stops the contract.
 
 Where one of these files does not say what the contract needs, the contract stops and writes nothing.
 
-`assertions_conformance.rb` runs on the archives: the locked gems the contract stands on, with the locked dependencies of Active Support and Action Pack, in a child Ruby with no application. It takes the list of assertions from the plan, as `tails.rb` resolves the candidates and aliases that the evidence blocks derived, and calls each one on an `ActiveSupport::TestCase` with an argument that passes. An assertion on the list with no passing argument in the conformance's table stops the run. It hands the contract what each one gave back (`returned`). It also checks on the loaded classes the structure that the contract reads as text: the superclass of `ActiveSupport::TestCase` and of `ActionDispatch::IntegrationTest`, the two mixins, that `Minitest::Test` includes `Minitest::Assertions`, that a test block becomes a method and a setup block a before callback, and that a failing assertion raises `Minitest::Assertion` and gives nothing back.
+Two lines run in methods, so they are marker lines, and the bodies of their methods are on the reviewed list: `define_method(test_name, &block)` in `ActiveSupport::Testing::Declarative#test`, and `set_callback(:setup, :before, *args, &block)` in `ActiveSupport::Testing::SetupAndTeardown::ClassMethods#setup`. At run time they read the methods the test class already defines and its setup callback chain, which decide whether and when a block runs, never the test it runs on.
+
+## What its conformance sees
+
+`assertions_conformance.rb` runs on the archives: the locked gems the contract stands on, with the locked dependencies of Active Support and Action Pack, in a child Ruby with no application. It takes the list of assertions from the plan, as `tails.rb` resolves the candidates and aliases that the evidence blocks derived, and calls each one on an `ActiveSupport::TestCase` with an argument that passes. An assertion on the list with no passing argument in the conformance's table stops the run. It hands the contract what each one gave back (`returned`). It also checks on the loaded classes the structure that the contract reads from the class bodies: the superclass of `ActiveSupport::TestCase` and of `ActionDispatch::IntegrationTest`, its three mixins, that `Minitest::Test` includes `Minitest::Assertions`, that a test block becomes a method and a setup block a before callback, and that a failing assertion raises `Minitest::Assertion` and gives nothing back. A test class of its own runs a setup block and a test block: the conformance sees that the test block becomes a method, that the block runs on the test, that the setup block runs on the same test before it, and that a second test of the same name is refused. The contract is written for each of these, and the run stops where the conformance saw another value.
 
 ## Why it is right
 

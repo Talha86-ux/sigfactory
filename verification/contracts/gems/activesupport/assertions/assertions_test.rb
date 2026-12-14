@@ -63,13 +63,14 @@ class AssertionsTest < Minitest::Test
       class TestCase < ::Minitest::Test
         extend ActiveSupport::Testing::Declarative
         include ActiveSupport::Testing::Assertions
+        prepend ActiveSupport::Testing::SetupAndTeardown
         alias :assert_not_nil :refute_nil
         alias :assert_raise :assert_raises
       end
     end
   R
-  DECLARATIVE = "def test(name, &block)\n  define_method(test_name, &block)\nend\n"
-  SETUP = "def setup(*args, &block)\n  set_callback(:setup, :before, *args, &block)\nend\n"
+  # What the conformance sees on the locked gems.
+  FACTS = { test_method: true, passed: true, runs_on_test: true, setup_first: true, duplicate_refused: true }.freeze
   INTEGRATION = "module ActionDispatch\n  class IntegrationTest < ActiveSupport::TestCase\n  end\nend\n"
   JOB = "module ActiveJob\n  class TestCase < ActiveSupport::TestCase\n  end\nend\n"
   SYSTEM = "module ActionDispatch\n  class SystemTestCase < ActiveSupport::TestCase\n  end\nend\n"
@@ -86,8 +87,7 @@ class AssertionsTest < Minitest::Test
 
   FILES = {
     "minitest" => { "lib/minitest/assertions.rb" => MINITEST, "lib/minitest/test.rb" => TEST },
-    "activesupport" => { "lib/active_support/testing/assertions.rb" => RAILS, "lib/active_support/test_case.rb" => TEST_CASE,
-      "lib/active_support/testing/declarative.rb" => DECLARATIVE, "lib/active_support/testing/setup_and_teardown.rb" => SETUP },
+    "activesupport" => { "lib/active_support/testing/assertions.rb" => RAILS, "lib/active_support/test_case.rb" => TEST_CASE },
     "actionpack" => { "lib/action_dispatch/testing/integration.rb" => INTEGRATION, "lib/action_dispatch/system_test_case.rb" => SYSTEM },
     "activejob" => { "lib/active_job/test_case.rb" => JOB }
   }.freeze
@@ -161,7 +161,7 @@ class AssertionsTest < Minitest::Test
     (mt.keys + rails.keys).to_h { [_1.to_s, left.include?(_1) ? "nil" : "true"] }
   end
 
-  def run_on(files: APP, parts: %i[active_job system_test], seen: { returned: returned })
+  def run_on(files: APP, parts: %i[active_job system_test], seen: FACTS.merge(returned: returned))
     written("assertions", files:, sources: sources, parts:, seen:)
   end
 
@@ -175,7 +175,7 @@ class AssertionsTest < Minitest::Test
   end
 
   def test_an_assertion_the_conformance_did_not_see_give_true_is_left_out
-    text, report = run_on(seen: { returned: returned(%i[refute_nil]) })
+    text, report = run_on(seen: FACTS.merge(returned: returned(%i[refute_nil])))
     refute_includes text, "def refute_nil:"
     # Its alias in Active Support ends in it, so it goes too.
     refute_includes text, "def assert_not_nil:"
@@ -215,5 +215,36 @@ class AssertionsTest < Minitest::Test
     assert_nil blocks.fetch("lib/active_support/test_case.rb").call(TEST_CASE.sub("include ActiveSupport::Testing::Assertions", ""))
     assert_nil blocks.fetch("lib/active_job/test_case.rb").call(JOB.sub("< ActiveSupport::TestCase", "< Minitest::Test"))
     assert_nil blocks.fetch("lib/minitest/assertions.rb").call("def broken(")
+  end
+
+  # The class bodies are read from the tree, so the words must be a
+  # statement of the body, and the class the one the contract names.
+  def test_each_class_body_reading_holds_only_for_a_statement_of_the_body
+    blocks = Contracts::Assertions.instance_variable_get(:@evidence)
+    test_case = blocks.fetch("lib/active_support/test_case.rb")
+    minitest = blocks.fetch("lib/minitest/test.rb")
+    integration = blocks.fetch("lib/action_dispatch/testing/integration.rb")
+    nested = "class Minitest::Test < Minitest::Runnable\n  include Minitest::Assertions\nend\n"
+    assert_equal({}, minitest.call(nested))
+    assert_equal({}, integration.call("class ActionDispatch::IntegrationTest < ::ActiveSupport::TestCase\nend\n"))
+    prepend = "    prepend ActiveSupport::Testing::SetupAndTeardown\n"
+    {
+      "the prepend in a comment" => TEST_CASE.sub(prepend, "    # prepend ActiveSupport::Testing::SetupAndTeardown\n"),
+      "the prepend in a method" => TEST_CASE.sub(prepend, "    def self.later\n      prepend ActiveSupport::Testing::SetupAndTeardown\n    end\n"),
+      "the prepend under a condition" => TEST_CASE.sub(prepend, "    prepend ActiveSupport::Testing::SetupAndTeardown if ENV[\"SETUP\"]\n"),
+      "another superclass" => TEST_CASE.sub("< ::Minitest::Test", "< ::Minitest::Runnable")
+    }.each do |miss, text|
+      refute_equal TEST_CASE, text, miss
+      assert_nil test_case.call(text), miss
+    end
+    assert_nil minitest.call(TEST.sub("    include Minitest::Assertions\n", "    def setup\n      include Minitest::Assertions\n    end\n"))
+    assert_nil minitest.call(TEST.sub("    include", "    # include"))
+    assert_nil integration.call(INTEGRATION.sub("< ActiveSupport::TestCase", "< ActionDispatch::Runner"))
+    assert_nil integration.call("# class IntegrationTest < ActiveSupport::TestCase\n")
+  end
+
+  def test_a_fact_the_conformance_did_not_see_stops_the_run
+    error = assert_raises(RuntimeError) { run_on(seen: FACTS.merge(returned: returned, setup_first: false)) }
+    assert_match "setup_first", error.message
   end
 end

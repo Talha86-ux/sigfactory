@@ -13,6 +13,7 @@
 
 require "prism"
 require_relative "../../../contract"
+require_relative "../../../class_body"
 require_relative "../../../../models/portable_schema"
 require_relative "../../../../../lib/sigfactory/outline"
 require_relative "tails"
@@ -30,8 +31,10 @@ module Contracts
       found = candidates(source)
       { candidates: found } if found
     end
+    # The class bodies below hold no method, so their lines are read from
+    # the tree: a line of text says only that it is somewhere in the file.
     stands_on "minitest", { "lib/minitest/test.rb" => [] } do |source|
-      {} if source.include?("include Minitest::Assertions")
+      {} if ClassBody.says?(source, "Minitest::Test", :include, "Minitest::Assertions")
     end
     stands_on "activesupport", { "lib/active_support/testing/assertions.rb" => [] } do |source|
       found = candidates(source)
@@ -39,16 +42,20 @@ module Contracts
     end
     stands_on "activesupport", { "lib/active_support/test_case.rb" => [] } do |source|
       found = aliases(source)
-      { aliases: found } if found && TEST_CASE.all? { source.include?(_1) }
+      { aliases: found } if found && test_case?(source)
     end
-    stands_on "activesupport", { "lib/active_support/testing/declarative.rb" => [] } do |source|
-      {} if source.include?("define_method(test_name, &block)")
-    end
-    stands_on "activesupport", { "lib/active_support/testing/setup_and_teardown.rb" => [] } do |source|
-      {} if source.include?("set_callback(:setup, :before, *args, &block)")
-    end
+    # These two lines run in methods, whose bodies are on the reviewed list.
+    stands_on "activesupport",
+      "lib/active_support/testing/declarative.rb" => ["ActiveSupport::Testing::Declarative#test: define_method(test_name, &block)"],
+      "lib/active_support/testing/setup_and_teardown.rb" => [
+        "ActiveSupport::Testing::SetupAndTeardown::ClassMethods#setup: set_callback(:setup, :before, *args, &block)"
+      ]
+    at_run_time "the instance methods the test class already defines",
+      free: "test raises on a name the class already defines, so a block it keeps always becomes a new method"
+    at_run_time "the setup callback chain of the test class and the options given to setup",
+      free: "the chain and its options decide when and whether the block runs, never the test it runs on"
     stands_on "actionpack", { "lib/action_dispatch/testing/integration.rb" => [] } do |source|
-      {} if source.include?("class IntegrationTest < ActiveSupport::TestCase")
+      {} if ClassBody.superclass(source, "ActionDispatch::IntegrationTest") == "ActiveSupport::TestCase"
     end
     # A Rails base test case adds helpers on top of ActiveSupport::TestCase.
     # A test class on one gets the same assertions and test blocks, once
@@ -65,17 +72,14 @@ module Contracts
     }.freeze
     BASES.each do |name, (gem, file, part)|
       stands_on gem, { file => [] }, part: do |source|
-        {} if source.include?("module #{name.split('::').first}") &&
-              source.include?("  class #{name.split('::').last} < ActiveSupport::TestCase")
+        {} if ClassBody.superclass(source, name) == "ActiveSupport::TestCase"
       end
     end
     derives "the assertions of Minitest whose body ends in true or in a tail call to one that does, read from the locked bodies",
       "the assertions of Active Support that end the same way, and its plain aliases of them, read from the locked bodies",
-      "that ActiveSupport::TestCase is a Minitest::Test that extends Declarative and includes Testing::Assertions, read from the locked file",
-      "that Minitest::Test includes Minitest::Assertions, read from the locked file",
-      "that a test block is defined as a method of the test, read from the locked Declarative",
-      "that a setup block is a before callback of the test, read from the locked SetupAndTeardown",
-      "that ActionDispatch::IntegrationTest and each Rails base test case the application uses descend from ActiveSupport::TestCase, read from the locked files"
+      "that ActiveSupport::TestCase is a Minitest::Test that extends Declarative, includes Testing::Assertions, and prepends SetupAndTeardown, read from the locked class body",
+      "that Minitest::Test includes Minitest::Assertions, read from the locked class body",
+      "that ActionDispatch::IntegrationTest and each Rails base test case the application uses descend from ActiveSupport::TestCase, read from the locked class declarations"
     assumes "Standard Rails testing mixins and callbacks", "Spec guard permits test registration",
       "No assertion overrides or nonlocal exits", "Only normal return values"
     # It calls each assertion that this contract would type on the locked
@@ -83,11 +87,17 @@ module Contracts
     # from the loaded classes.
     observed_by "assertions_conformance", on: :archives
 
-    TEST_CASE = ["class TestCase < ::Minitest::Test", "extend ActiveSupport::Testing::Declarative",
-      "include ActiveSupport::Testing::Assertions"].freeze
+    # What ActiveSupport::TestCase says at the top of its body: the test and
+    # setup blocks come from Declarative and SetupAndTeardown, and the
+    # assertions from Testing::Assertions.
+    TEST_CASE = [[:extend, "ActiveSupport::Testing::Declarative"], [:include, "ActiveSupport::Testing::Assertions"],
+      [:prepend, "ActiveSupport::Testing::SetupAndTeardown"]].freeze
     PARENTS = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].freeze
 
     def self.write(page)
+      # The conformance stops the run where a fact of the test and setup
+      # blocks is not so, so each is written for true.
+      seen = page.observed(test_method: true, passed: true, runs_on_test: true, setup_first: true, duplicate_refused: true)
       sources = page.sources
       mt, rails = AssertionTails.typed(sources.fetch("lib/minitest/assertions.rb").fetch(:candidates),
         sources.fetch("lib/active_support/testing/assertions.rb").fetch(:candidates), sources.fetch("lib/active_support/test_case.rb").fetch(:aliases))
@@ -98,7 +108,7 @@ module Contracts
       # conformance of another version, and is left out with the reason.
       # One whose tail calls a left-out assertion goes too: the certificate
       # follows the tail calls.
-      returned = page.observed.fetch("returned")
+      returned = seen.fetch("returned")
       unobserved = (mt.keys + rails.keys).reject { returned[_1.to_s] == "true" }.to_h { [_1, "the conformance did not see it give true"] }
       loop do
         [mt, rails].each { |rows| unobserved.each_key { rows.delete(_1) } }
@@ -145,6 +155,13 @@ module Contracts
                end
         { name: node.name, line: node.location.start_line, arity: params.requireds.size, ends: } if ends
       end
+    end
+
+    # Whether ActiveSupport::TestCase is a Minitest::Test whose body says
+    # each mixin of TEST_CASE as a statement of its own.
+    def self.test_case?(source)
+      ClassBody.superclass(source, "ActiveSupport::TestCase") == "Minitest::Test" &&
+        TEST_CASE.all? { |verb, mixin| ClassBody.says?(source, "ActiveSupport::TestCase", verb, mixin) }
     end
 
     # Plain aliases, such as assert_not_nil for refute_nil in

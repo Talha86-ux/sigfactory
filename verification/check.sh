@@ -21,6 +21,7 @@ bundle exec ruby dependencies/method_digests_test.rb
 bundle exec ruby dependencies/method_review_test.rb
 bundle exec ruby dependencies/active_definitions_test.rb
 bundle exec ruby dependencies/run_evidence_test.rb
+bundle exec ruby dependencies/closure_sources_test.rb
 bundle exec ruby dependencies/evidence_check_test.rb
 bundle exec ruby dependencies/installed_archives_test.rb
 bundle exec ruby dependencies/loaded_gems_test.rb

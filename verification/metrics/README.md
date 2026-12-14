@@ -150,3 +150,47 @@ The conformances that boot the shop load the shop's own Rails, so move the shop 
 The cable conformance installs the locked Action Cable from `OUT/cache` when the Ruby that runs it does not have that version.
 Then `measure.rb --bump PINNED_LOG,PINNED_OUT,MOVED_LOG,MOVED_OUT` adds the `bump` field to the line.
 On 2026-12-14, at `531c021` with the route change, CodeTriage on Rails 8.1.4 gave the same 94 errors and 1,335 untyped calls as on 8.1.4.1: every call stayed typed. The two changed cookie methods stood on the cookie conformance alone (2 questions, 2 observed), with no stop.
+
+## Closures compared without a run
+
+A conformance's closure (`run_evidence.rb`) names each method of a gem or of Ruby's own library that ran, with its body digest.
+`dependencies/closure_sources.rb LOCKFILE CACHE CLOSURE [--git DIR]` reads each of those methods from the archive of the gem's locked version, or from Ruby's own library, and says whether the body is the same; it loads no gem.
+These numbers decide whether a machine that holds only a lock and its archives can compare bodies in place of running the conformances.
+They come from `portable_check.sh` at `1d74aae` on 2026-12-14, Ruby 3.4.10: 26 conformances on each target (25 on the shop).
+
+Closure size, in methods:
+
+| target | smallest | median | largest | all closures | in the target's lock | Ruby's own library | other |
+|---|---|---|---|---|---|---|---|
+| CodeTriage | 48 (nokogiri) | 1,265 | 3,862 (route_helper) | 36,536 | 88% | 9% | 3% |
+| Lobsters | 7 (devise) | 1,248 | 3,350 (route_helper) | 33,195 | 88% | 10% | 3% |
+| Writebook | 8 (devise) | 1,269 | 3,822 (model_query) | 30,665 | 92% | 8% | 1% |
+| shop | 7 (capybara) | 969 | 3,226 (model_query) | 27,966 | 87% | 10% | 3% |
+
+A conformance that skips (Devise or PostgreSQL absent) leaves a closure of a few methods. "Other" is Bundler, sigfactory (a path gem), and default gems that the lock does not name.
+
+On a neighbour lock (Rails 8.1.4.1 moved to 8.1.4, as in "A neighbour release", on CodeTriage and on Lobsters, the shop moved too):
+
+| | CodeTriage | Lobsters |
+|---|---|---|
+| closures the same line for line | 12 of 25 | 10 of 25 |
+| closures that differ | 13, by 2 to 12 lines | 15, by 1 to 12 lines |
+| did not run on the new lock | global_id (the locked railties is not installed as a gem) | global_id |
+
+The lines that differ are 11 methods, the same on both targets: in actionpack, `CookieStore#initialize`, `Session::Compatibility#initialize`, `CookieJar#initialize`, `CookieJar#[]=`, `SerializedCookieJars#parse`, `MimeNegotiation#should_apply_vary_header?` and `#vary_headers`, `Rendering#_set_vary_header`, and `Parameters#each_key`; in activesupport, `Inflector#safe_constantize`; and Ruby's `Set#delete`, reached on one side only. Lobsters also differs by one Bundler line in two conformances.
+
+Across targets, a conformance that runs in the shop's bundle has the same closure on CodeTriage and on Lobsters (14 of 26 have 0 lines of difference), so a record made on one app serves the other. On Writebook, which runs on Rails 8.2, every closure differs from the other targets', by 1 to 3,058 lines. Two runs of the same commit differ by a few lines too: `route_helper` gained 5 `mime-types` methods on CodeTriage, and `controller_response` lost `Mime::Type#eql?` on Lobsters, from the order of a hash.
+
+Read back from the lock, with no run:
+
+| target | time | same | differs | cannot read |
+|---|---|---|---|---|
+| CodeTriage | 25 s | 36,450 | 20 | 66 |
+| Lobsters | 28 s | 32,961 | 168 (155 with Prism 2.1) | 66 |
+| Writebook | 16 s | 30,405 | 53 | 207 |
+| shop | 14 s | 27,903 | 0 | 63 |
+
+- Every line that differs, and every line that cannot be read but sigfactory's own, is in the three conformances that run a child process (`assertion_calls`, `cable_assertion`, `global_id`). Their evidence names only the lock of the parent, sigfactory's own, while the child runs on the app's gems, so the lock to read `json`, `prism`, and Bundler from is not known.
+- The digest depends on the Prism that makes it. On Lobsters, whose lock holds Prism 2.1, the conformances in the target's bundle digested with 2.1 and those in the shop's bundle with 1.9; outside the three child conformances, 50 lines differ when read with 1.9 alone and 37 with 2.1 alone, and 0 when each line is read with the Prism of its run. A record must name its Prism, or a comparison must use the same one.
+- What cannot be read: sigfactory itself, a path gem (63 lines; 183 on Writebook, whose bundle loads it in every conformance), and on Writebook the Bundler of the run (4.0.18), which is not the one the lock was bundled with (2.5.18).
+- A closure holds only methods with a Ruby def in a file: a method written in C, made by `define_method` (it counts for the def around the block), or made by a string eval is never a line, and a second def of a name is its own key (`@1`). So none of those reasons occurs.

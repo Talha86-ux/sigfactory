@@ -518,6 +518,16 @@ That check sums the states over the conformances and fails when a conformance ju
 The generators load none of the app's gems and run without it.
 `metrics/measure.rb --evidence DIR` puts the sums in the history line, with the count of methods that stand on a conformance alone.
 
+`closure_sources.rb` reads a closure back from a lock, with no gem loaded:
+
+```sh
+ruby verification/dependencies/closure_sources.rb "$lock" "$cache" "$out/evidence/redirect_conformance.closure" --git /tmp/oss/bundle/ruby/3.4.0/bundler/gems
+```
+
+For each line it finds the gem's locked version, reads the method from that version's archive in the cache (after the lock's checksum), from the checkout of a git gem, or from Ruby's own library for `ruby`, and digests it as `method_digests.rb` does.
+A line is `same`, `differs`, or `unsourced` with the reason: not in the lock, a path gem, no archive, an archive that does not match the lock, no such file, or no such def. It prints the lines that are not the same and exits 1 when there is one.
+The digest depends on the Prism that makes it, so run it on the Prism the conformance ran with. `metrics/README.md` has what it found on the targets.
+
 ### A conformance in place of a reader
 
 Each release of a library with another body of a listed method would wait for a reader. A conformance does not wait: it calls the public API on the app's own gems, and its result must fit the contract's model. So a contract names the conformances that observe it:

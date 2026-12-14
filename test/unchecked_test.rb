@@ -187,7 +187,7 @@ class UncheckedTest < Minitest::Test
     assert_equal %w[Coupon Customer GiftCoupon], answering.("label")
     assert_equal %w[Customer], answering.("theme", "comment_ids=", "reload_last_order")
     assert_equal %w[LineItem Order], answering.("remark_was", "coupon_changed?", "build_customer", "line_item_ids=", "shipped?", "gift_wrap", "summary")
-    assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order], answering.("id")
+    assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order Tracking::Scan Tracking::Shipment], answering.("id")
     assert_equal [], answering.("save")
     assert_equal [], answering.()
   end

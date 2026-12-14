@@ -41,4 +41,15 @@ ActiveRecord::Schema[8.1].define(version: 1) do
     t.text "body", null: false
     t.datetime "created_at", null: false
   end
+
+  create_table "tracking_shipments", force: :cascade do |t|
+    t.string "number", null: false
+    t.string "carrier"
+  end
+
+  create_table "tracking_scans", force: :cascade do |t|
+    t.integer "shipment_id", null: false
+    t.string "place", null: false
+    t.datetime "scanned_at"
+  end
 end

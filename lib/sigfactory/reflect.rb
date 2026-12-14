@@ -166,10 +166,12 @@ module Sigfactory
       declared = asked.fetch("declared")&.to_set
       own = ActiveRecord::Base.descendants.select { own?(_1, root) }.sort_by(&:name)
       models, tableless = own.reject(&:abstract_class?).partition(&:table_exists?)
-      # A library's model that a signature declares as a plain class, such
-      # as ActiveStorage::Attachment, gets the same signature as the app's,
-      # less what the library's signature declares, so its query methods and
-      # the columns the app adds to its table are found.
+      # A library's model with a table in the app's database, such as
+      # ActiveStorage::Attachment, gets the same signature as the app's, so
+      # its query methods and the columns the app adds to its table are
+      # found: less what the library's signature declares where one
+      # declares it as a plain class, and around the methods the booted app
+      # reports on it where no signature declares it.
       library = declared ? ActiveRecord::Base.descendants.select { library_model?(_1, root, declared) }.sort_by(&:name) : [] #: Array[untyped]
       own += library
       models += library
@@ -202,7 +204,8 @@ module Sigfactory
         unloaded: unloaded(root, inputs),
         outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
-                                                                    views.flat_map { _1[:helpers] } + value_classes(read.map(&:last))),
+                                                                    views.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
+                                                                    library.map { Namespaces::MODULE_NAME.bind_call(_1) }),
         referenced: referenced,
         libraries: libraries,
         patches: patches,
@@ -369,13 +372,17 @@ module Sigfactory
       File.basename(file)
     end
 
+    # Whether the class is a model of a library that sigfactory writes as
+    # one: not the app's own, not abstract, and with a table. The table is
+    # what the signature is read from, and a library the app does not use
+    # has none here.
     # @rbs klass: untyped
     # @rbs root: String
     # @rbs declared: Set[String]
     #: (untyped, String, Set[String]) -> bool
     def self.library_model?(klass, root, declared)
       name = Namespaces::MODULE_NAME.bind_call(klass)
-      return false unless name && declared.include?(name) && !own?(klass, root) && !klass.abstract_class?
+      return false unless name && !own?(klass, root) && !klass.abstract_class?
       # A signature that gives the model its relation types it as a model.
       return false if declared.include?("#{name}::ActiveRecord_Relation")
 

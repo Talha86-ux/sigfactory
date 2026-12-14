@@ -75,3 +75,8 @@ Integer.include(Tracking::Weight)
 class Time
   def self.next_pickup = now + 3600
 end
+
+# The library's own models, as an engine's would be: the shop's database
+# holds their tables, and no signature knows them. They load with Active
+# Record, from a file of their own.
+ActiveSupport.on_load(:active_record) { require_relative "records" }

@@ -2,7 +2,7 @@
   "sigfactory": 19,
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "a46835ae6a3095f91a136c2077fb5df0eca3d3f51983b34f041b4f6e796deae5",
+    "digest": "91bad0dbfd3eb93898830ecad8ef2c5c9de2c4b7d558070197878ab82cba7b09",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -52,6 +52,7 @@
       "app/models/typed_id.rb": "0ea523f0874b33bcc75dcfb70d0fe7996e23454c46df7ed146285706a34b99e9",
       "app/models/upcase_string.rb": "f2685bfb39a86020bd75382e6116bd9cfbcf7691c93e796c626516d8a635e5aa",
       "app/services/checkout.rb": "648fd639054a7f2716fc5484d618a8424720e42ba3a62badb46d78304f7cff2e",
+      "app/services/delivery_status.rb": "4fe78702d2b39fbedd4b3d3c34b9786f0182a15d18666fd080c2e5551f62be75",
       "app/services/overrides/blank_errors_override.rb": "cffc1d282fc5735fdbc12819ee1b4698a1a6ed3061a2e42b1df9eb8a9c5492b1",
       "app/services/overrides/error_summary_override.rb": "96a874ecfbba04378adbdab796e3fe56b4d86cfb772a2eec4a9b680e62cd9b02",
       "app/services/overrides/list_sentence_override.rb": "e975b9aec1faab45587fd7ffec9c43bde74e746a8b3a5736378f17fbabbfadc6",
@@ -68,7 +69,7 @@
       "config/application.rb": "128d1c93d0c5568a4c4eb0fd321f1b7bed34ed2247c28330416d953ed06bba99",
       "config/routes.rb": "e683c705530196e7522de90c1e9a04ec8802be050562172a9e14a41aa2887d1e",
       "config/sigfactory.rb": "f134a0ac28244c46678bc142d992d5c0ca2da796c7c11185e318c84ca87d22c7",
-      "db/schema.rb": "e1ead65c85037ab2fb7f63f02f493f350832a5318f07b2edb38debed0a0b0914",
+      "db/schema.rb": "6fe4ce8b2d2d8818f97e2fe628a9602883533151cabe26b545447f9e6c6bb292",
       "rbs_collection.lock.yaml": "9fc6fa3d13e763ad3079b68a4adcab417c423179a4da48788fffed04ff8cf130",
       "sig/checkout.rbs": "ca8526cff14916e4bd4ab214ec982d99c09cb8cb5506701b9484b108db25afa0",
       "sig/order.rbs": "440f5648405e9cea4db8fc6758de75065c77161bea6970925ec9079d7b7f2648",
@@ -413,6 +414,66 @@
       "self_type": null,
       "constants": [],
       "defined_methods": [],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
+      "name": "DeliveryStatus",
+      "kind": "class",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "carrier_of",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "number"
+            ]
+          ]
+        },
+        {
+          "name": "delivered?",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "number"
+            ]
+          ]
+        },
+        {
+          "name": "last_seen",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "number"
+            ]
+          ]
+        },
+        {
+          "name": "places_of",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "number"
+            ]
+          ]
+        }
+      ],
       "record": null,
       "url_helpers": null,
       "generated_methods": [],
@@ -4740,6 +4801,128 @@
       ],
       "accessors": [],
       "untyped": []
+    },
+    {
+      "name": "Tracking::Scan",
+      "superclass": "ActiveRecord::Base",
+      "table": "tracking_scans",
+      "primary_key": "id",
+      "path": "vendor/tracking/records.rb",
+      "attributes": [
+        {
+          "name": "id",
+          "null": false,
+          "reads": "::Integer",
+          "writes": "::Integer",
+          "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+        },
+        {
+          "name": "shipment_id",
+          "null": false,
+          "reads": "::Integer",
+          "writes": "::Integer",
+          "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+        },
+        {
+          "name": "place",
+          "null": false,
+          "reads": "::String",
+          "writes": "::String",
+          "type": "ActiveModel::Type::String"
+        },
+        {
+          "name": "scanned_at",
+          "null": true,
+          "reads": "::ActiveSupport::TimeWithZone",
+          "writes": "::ActiveSupport::TimeWithZone | ::Time",
+          "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
+        }
+      ],
+      "virtual_attributes": [],
+      "aliases": {},
+      "associations": [
+        {
+          "name": "shipment",
+          "macro": "belongs_to",
+          "model": "Tracking::Shipment",
+          "foreign_key": "shipment_id",
+          "optional": false,
+          "scoped": false,
+          "defaulted": false,
+          "collection": false,
+          "ids": null,
+          "extensions": []
+        }
+      ],
+      "enums": [],
+      "scopes": [],
+      "scope_extensions": [],
+      "relation_methods": [],
+      "proxy_methods": [],
+      "generated_methods": [],
+      "accessors": [],
+      "untyped": []
+    },
+    {
+      "name": "Tracking::Shipment",
+      "superclass": "ActiveRecord::Base",
+      "table": "tracking_shipments",
+      "primary_key": "id",
+      "path": "vendor/tracking/records.rb",
+      "attributes": [
+        {
+          "name": "id",
+          "null": false,
+          "reads": "::Integer",
+          "writes": "::Integer",
+          "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
+        },
+        {
+          "name": "number",
+          "null": false,
+          "reads": "::String",
+          "writes": "::String",
+          "type": "ActiveModel::Type::String"
+        },
+        {
+          "name": "carrier",
+          "null": true,
+          "reads": "::String",
+          "writes": "::String",
+          "type": "ActiveModel::Type::String"
+        }
+      ],
+      "virtual_attributes": [],
+      "aliases": {},
+      "associations": [
+        {
+          "name": "scans",
+          "macro": "has_many",
+          "model": "Tracking::Scan",
+          "foreign_key": "shipment_id",
+          "optional": false,
+          "scoped": false,
+          "defaulted": false,
+          "collection": true,
+          "ids": "scan_ids",
+          "extensions": []
+        }
+      ],
+      "enums": [],
+      "scopes": [],
+      "scope_extensions": [],
+      "relation_methods": [],
+      "proxy_methods": [],
+      "generated_methods": [
+        {
+          "name": "delivered?",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "accessors": [],
+      "untyped": []
     }
   ],
   "tableless": [
@@ -5052,6 +5235,350 @@
     {
       "library": null,
       "namespace": {
+        "name": "Tracking::Record",
+        "kind": "class",
+        "superclass": "ActiveRecord::Base",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "__class_attr__validators",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr__validators=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr_defined_enums",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_defined_enums=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      }
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "Tracking::Scan",
+        "kind": "class",
+        "superclass": "Tracking::Record",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "_run_save_callbacks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "autosave_associated_records_for_shipment",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr___callbacks",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr___callbacks=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr__reflections",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr__reflections=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr__validators",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr__validators=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr_counter_cached_association_names",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_counter_cached_association_names=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr_defined_enums",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_defined_enums=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      }
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "Tracking::Shipment",
+        "kind": "class",
+        "superclass": "Tracking::Record",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "_run_create_callbacks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "_run_save_callbacks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "_run_update_callbacks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "autosave_associated_records_for_scans",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ]
+            ]
+          },
+          {
+            "name": "delivered?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "validate_associated_records_for_scans",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr___callbacks",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr___callbacks=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr__reflections",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr__reflections=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr__validators",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr__validators=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr_counter_cached_association_names",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_counter_cached_association_names=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr_defined_enums",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_defined_enums=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      }
+    },
+    {
+      "library": null,
+      "namespace": {
         "name": "Tracking::Weight",
         "kind": "module",
         "superclass": null,
@@ -5114,6 +5641,10 @@
     },
     {
       "path": "::Customer",
+      "nesting": []
+    },
+    {
+      "path": "::DeliveryStatus",
       "nesting": []
     },
     {
@@ -5268,6 +5799,18 @@
       "path": "Tracking::Page",
       "nesting": [
         "ParcelLabel"
+      ]
+    },
+    {
+      "path": "Tracking::Scan",
+      "nesting": [
+        "DeliveryStatus"
+      ]
+    },
+    {
+      "path": "Tracking::Shipment",
+      "nesting": [
+        "DeliveryStatus"
       ]
     },
     {

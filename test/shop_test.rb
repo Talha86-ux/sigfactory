@@ -352,7 +352,7 @@ class ShopTest < Minitest::Test
   def test_unchecked_names_each_query_sigfactory_could_not_check_and_why
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
-      assert_equal [0, <<~TEXT, "checked 16 of 22 query calls\n"], Shop.sigfactory(dir, "unchecked")
+      assert_equal [0, <<~TEXT, "checked 22 of 28 query calls\n"], Shop.sigfactory(dir, "unchecked")
         app/services/restock.rb:10:33: where is not checked: @customer.orders is untyped; Restock declares no type for @customer; Coupon, Customer, and GiftCoupon answer orders
         app/services/restock.rb:12:37: pluck is not checked: order.line_items is untyped; order is a parameter of Restock#skus, and sigfactory's skeleton leaves it untyped; Customer, LineItem, and Order answer line_items
         test/support/receipt_printer.rb:6:64: where is not checked: customer.orders is untyped; customer is a parameter of ReceiptPrinter#heading, and sigfactory's skeleton leaves it untyped; Customer is the only model that answers email and orders

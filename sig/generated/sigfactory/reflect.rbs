@@ -190,6 +190,10 @@ module Sigfactory
     # : (String, String) -> String
     def self.model_path: (String, String) -> String
 
+    # Whether the class is a model of a library that sigfactory writes as
+    # one: not the app's own, not abstract, and with a table. The table is
+    # what the signature is read from, and a library the app does not use
+    # has none here.
     # @rbs klass: untyped
     # @rbs root: String
     # @rbs declared: Set[String]

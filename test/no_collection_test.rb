@@ -43,6 +43,14 @@ class NoCollectionTest < Minitest::Test
         [JSON.parse("{}"), Dir.mktmpdir, BigDecimal("1"), Date.current, Logger.new($stdout)]
         JSON.prase("{}")
       end
+
+      def library(number)
+        shipment = Tracking::Shipment.find_by!(number: number)
+        [shipment.carrier, shipment.scans.first&.place, shipment.delivered?, Tracking::Scan.where(shipment: shipment).pluck(:place)]
+        shipment.carier
+        Tracking::Scan.where(plce: "door")
+        Tracking::Scan.includes(:shipmnt)
+      end
     end
   RUBY
 
@@ -55,7 +63,10 @@ class NoCollectionTest < Minitest::Test
   # String, and Time, which the booted app reports. So do the calls into
   # the standard libraries: the booted app has loaded json, tmpdir, date,
   # and logger, its bundle holds bigdecimal, and RBS ships the signatures
-  # of each, with what Active Support adds to Date beside them.
+  # of each, with what Active Support adds to Date beside them. The last
+  # method reads the models of the shop's tracking library, which no
+  # signature declares: the shop's database holds their tables, so each is
+  # held to its columns and associations as the shop's own models are.
   MISTAKES = <<~TEXT
     app/probe.rb:3:16: [error] Order has no column nte. Did you mean note? #{COLUMNS}
     app/probe.rb:4:29: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -70,6 +81,9 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:13:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String.
     app/probe.rb:14:10: [error] Type `::Order` does not have method `staus`
     app/probe.rb:21:9: [error] Type `singleton(::JSON)` does not have method `prase`
+    app/probe.rb:27:13: [error] Type `::Tracking::Shipment` does not have method `carier`
+    app/probe.rb:28:25: [error] Tracking::Scan has no column plce. Did you mean place? (columns: id, shipment_id, place, scanned_at)
+    app/probe.rb:29:28: [error] Tracking::Scan has no association shipmnt. Did you mean shipment? (associations: shipment)
   TEXT
 
   # What the shop's own code gets with the collection too: a method defined
@@ -115,7 +129,7 @@ class NoCollectionTest < Minitest::Test
       Shop.copy(dir, database: true)
       COLLECTION.each { FileUtils.rm_f(File.join(dir, _1)) }
       Probe.write(dir, "Steepfile", STEEPFILE)
-      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\nend\n")
+      Probe.write(dir, "sig/probe.rbs", "class Probe\n  def run: (Customer customer, Order order) -> untyped\n  def standard: () -> untyped\n  def library: (String number) -> untyped\nend\n")
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")

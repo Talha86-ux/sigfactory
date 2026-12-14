@@ -83,8 +83,8 @@ class InitTest < Minitest::Test
         wrote Steepfile
         rbs_collection.yaml is already there
         wrote config/sigfactory.rb
-        wrote .sigfactory/facts.json (6 models)
-        wrote 79 files in sig/sigfactory
+        wrote .sigfactory/facts.json (8 models)
+        wrote 83 files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -133,8 +133,8 @@ class InitTest < Minitest::Test
         Steepfile reads no signature in sig/sigfactory; add this line to a target: signature "sig/sigfactory"
         rbs_collection.yaml is already there
         wrote config/sigfactory.rb
-        wrote .sigfactory/facts.json (6 models)
-        wrote 79 files in sig/sigfactory
+        wrote .sigfactory/facts.json (8 models)
+        wrote 83 files in sig/sigfactory
         skipped .sigfactory/baseline.json: the Steepfile reads no signature in sig/sigfactory; once that is fixed, run sigfactory baseline
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -183,7 +183,7 @@ class InitTest < Minitest::Test
         wrote rbs_collection.yaml
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (6 models)
-        wrote 46 files in sig/sigfactory
+        wrote 47 files in sig/sigfactory
         skipped .sigfactory/baseline.json: rbs_collection.lock.yaml is missing; once that is fixed, run sigfactory baseline
 
         Commit Steepfile, rbs_collection.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
@@ -217,8 +217,8 @@ class InitTest < Minitest::Test
         rbs_collection.yaml is already there
         installed the RBS collection
         config/sigfactory.rb is already there
-        wrote .sigfactory/facts.json (6 models)
-        wrote 54 files in sig/sigfactory
+        wrote .sigfactory/facts.json (8 models)
+        wrote 57 files in sig/sigfactory
         wrote .sigfactory/baseline.json
 
         Commit Steepfile, rbs_collection.yaml, rbs_collection.lock.yaml, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.

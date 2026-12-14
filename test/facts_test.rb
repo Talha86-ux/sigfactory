@@ -72,7 +72,7 @@ class FactsTest < Minitest::Test
 
   def test_the_shop_reads_as_its_models_say
     order = Shop.facts.model("Order")
-    assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order], Shop.facts.models.map(&:name)
+    assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order Tracking::Scan Tracking::Shipment], Shop.facts.models.map(&:name)
     assert_equal [["id", "::Order::Id", "::Order::Id | ::Integer | ::String"],
                   ["status", %("pending" | "paid" | "shipped"), %("pending" | "paid" | "shipped" | :pending | :paid | :shipped)],
                   ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"]],
@@ -88,7 +88,7 @@ class FactsTest < Minitest::Test
   # them, and the directory that defines no file of its own.
   def test_the_shop_names_each_class_and_module_its_own_files_define
     assert_equal %w[Address ApplicationCable ApplicationCable::Channel ApplicationCable::Connection ApplicationRecord Checkout Comment Coupon Coupon::OrdersAssociationExtension Current
-                    Customer Customer::Id Dimensions GiftCoupon Labelled Labelled::ClassMethods LineItem Money Money::Type MoneyHelper Order Order::Id Order::Printable
+                    Customer Customer::Id DeliveryStatus Dimensions GiftCoupon Labelled Labelled::ClassMethods LineItem Money Money::Type MoneyHelper Order Order::Id Order::Printable
                     Order::Printable::ClassMethods OrderChannel OrderListing OrderMention Parcel ParcelLabel
                     Payments Payments::CardCharge Payments::Declined ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptsHelper Report Restock RoundedPrice ShippingQuote Tracking Tracking::Route TypedId TypedId::Type
                     UpcaseString],
@@ -228,8 +228,8 @@ class FactsTest < Minitest::Test
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
     assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 19", refusal { _1["sigfactory"] = 1 }
-    assert_equal %(facts.namespaces[35].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
-                 refusal { _1["namespaces"][35]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
+    assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
+                 refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),
                  refusal { _1["namespaces"][0]["kind"] = "struct" }
     assert_equal "facts.models[0].associations[0].macro: missing", refusal { _1["models"][0]["associations"][0].delete("macro") }

@@ -586,7 +586,10 @@ module Sigfactory
         outside.each do |found|
           name = found.namespace.name
           from = found.library ? " (it comes from #{found.library})" : ""
-          leave(name, "methods", "the signatures the app reads do not declare #{name}, so sigfactory writes its methods untyped, as the booted app reports them#{from}",
+          # A library's model has its columns and associations typed from
+          # its table, so only the methods the library wrote are untyped.
+          methods = merged.model(name) ? "the methods its library defines untyped, around its columns and associations" : "its methods untyped"
+          leave(name, "methods", "the signatures the app reads do not declare #{name}, so sigfactory writes #{methods}, as the booted app reports them#{from}",
                 UNDECLARED_FIX)
         end
         @standard.group_by(&:library).each do |library, found|
@@ -1972,7 +1975,10 @@ module Sigfactory
         return true if @skeleton.declares?(owner, kind, name)
         return false unless owner == @model.name && @skeleton.defines?(kind == :singleton, name)
 
-        @skeleton.leave("method #{name}", "the app's own files define it, so the type Rails gives it does not hold", "declare its type in a signature file under sig/")
+        # A model of a library that no signature declares has the methods
+        # the library's own files define on it, not the app's.
+        by = @skeleton.outside?(@model.name) ? "the library's own files define it" : "the app's own files define it"
+        @skeleton.leave("method #{name}", "#{by}, so the type Rails gives it does not hold", "declare its type in a signature file under sig/")
         true
       end
 
@@ -2015,6 +2021,9 @@ module Sigfactory
       def generated_methods
         @model.generated_methods.map do |method|
           next if method.name.include?("`") || @written.include?([@model.name, method.singleton, method.name])
+          # For a library's model that no signature declares, these are
+          # the methods the library wrote, and its skeleton has each.
+          next if @skeleton.outside?(@model.name) && @skeleton.defines?(method.singleton, method.name)
 
           line = define(method.name, ["#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"], singleton: method.singleton)
           line && method.visibility == "private" ? "private #{line}" : line

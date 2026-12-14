@@ -174,6 +174,12 @@ class CLITest < Minitest::Test
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         Tracking::Page methods: the signatures the app reads do not declare Tracking::Page, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        Tracking::Record methods: the signatures the app reads do not declare Tracking::Record, so sigfactory writes its methods untyped, as the booted app reports them
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        Tracking::Scan methods: the signatures the app reads do not declare Tracking::Scan, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+        Tracking::Shipment methods: the signatures the app reads do not declare Tracking::Shipment, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
+          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
           fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
       TEXT
@@ -186,7 +192,7 @@ class CLITest < Minitest::Test
       assert_equal({ "owner" => "Comment", "subject" => "association commentable",
                      "reason" => "a polymorphic association can hold a record of any model", "fix" => nil },
                    JSON.parse(out.lines.fetch(11)))
-      assert_equal 32, out.lines.size
+      assert_equal 35, out.lines.size
     end
   end
 

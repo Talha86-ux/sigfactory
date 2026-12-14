@@ -34,7 +34,11 @@ module PortableRedirects
     },
     "activesupport" => {
       "lib/active_support/notifications.rb" => [["instrumenter.instrument(name, payload) { yield payload if block_given? }", "instrumenter.instrument(name, payload, &block)"]],
-      "lib/active_support/notifications/instrumenter.rb" => ["def instrument(name, payload = {})", "yield payload if block_given?"]
+      # Rails 8.2 puts a NullInstrumenter with the same two lines first in the file.
+      "lib/active_support/notifications/instrumenter.rb" => [
+        "ActiveSupport::Notifications::Instrumenter#instrument: def instrument(name, payload = {})",
+        "ActiveSupport::Notifications::Instrumenter#instrument: yield payload if block_given?"
+      ]
     },
     "rack" => {
       "lib/rack/utils.rb" => ["def status_code(status)", "SYMBOL_TO_STATUS_CODE.fetch(status) do"],

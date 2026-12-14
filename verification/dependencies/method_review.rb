@@ -10,6 +10,9 @@
 #   notes     for a digest accepted from a diff, why the claim holds for
 #             that body. A digest with no note came from a run whose
 #             replays passed.
+#   refused   each body that was read and found not to keep the claim, or
+#             to be the wrong method for the marker, with the reason. The
+#             contracts stop on it, on purpose, until a contract changes.
 #
 # The claim is what makes a changed body a bounded question: the reader
 # asks whether the diff touches the claim, not what the method means. So a
@@ -24,6 +27,8 @@
 #   accept LOCKFILE CACHE KEY --note TEXT [--claim TEXT] [--stops FILE]
 #       add the locked body of the method, after its diff was read against
 #       the contracts and their Lean models
+#   refuse LOCKFILE CACHE KEY --note TEXT [--stops FILE]
+#       keep the locked body of the method off the list, with the reason
 #   claim KEY TEXT
 #       write or correct the claim of a method on the list
 #   absorb RECORD...
@@ -42,7 +47,7 @@ require_relative "method_digests"
 require_relative "../metrics/premises"
 
 module MethodReview
-  FIELDS = %w[markers claim reviewed notes].freeze
+  FIELDS = %w[markers claim reviewed notes refused].freeze
 
   Row = Struct.new(:key, :digest, :gem, :path, :markers, :body, :contracts, keyword_init: true)
 
@@ -75,24 +80,29 @@ module MethodReview
   end
 
   # Adds each reached method of a lock that is not on the list, for a lock
-  # whose replays pass. Bodies that differ from a reviewed one stay for diff.
+  # whose replays pass, and the new marker texts of a method whose body is
+  # reviewed. Bodies that differ from a reviewed one stay for diff.
   def self.baseline(lockfile, cache)
     lock = read
-    added = reached(lockfile, cache).first.values.reject { lock.key?(_1.key) }.each do |row|
-      lock[row.key] = { "markers" => row.markers.sort, "reviewed" => { row.digest => row.gem } }
+    known, added = reached(lockfile, cache).first.values.partition { lock.key?(_1.key) }
+    added.each { lock[_1.key] = { "markers" => _1.markers.sort, "reviewed" => { _1.digest => _1.gem } } }
+    known.each do |row|
+      entry = lock.fetch(row.key)
+      entry["markers"] = (entry["markers"] | row.markers).sort if entry["reviewed"].key?(row.digest)
     end
     write(lock)
     added.size
   end
 
-  # The 0-based line a lookup finds a marker premise on: the first line
-  # that is one of its texts, in the order the premise lists them, as
-  # PortableParameters.source_evidence reads. A lookup that takes a text as
-  # a part of a line (PortableEffects) is the second try.
-  def self.line(lines, texts)
-    stripped = lines.map(&:strip)
-    texts.filter_map { stripped.index(_1) }.first ||
-      texts.filter_map { |text| lines.index { !_1.lstrip.start_with?("#") && _1.include?(text) } }.first
+  # The contracts whose lookup takes a marker as a part of a line.
+  PARTS = %w[application/portable_effects.rb].freeze
+
+  # The 0-based line a lookup finds a marker premise on: the first of its
+  # texts that is a line, in the order the premise lists them, as
+  # PortableParameters.source_evidence reads.
+  def self.line(source, premise)
+    part = PARTS.include?(premise.file)
+    premise.values.filter_map { MethodDigests.find(source, _1, part:) }.first
   end
 
   # The marker premises by the file each is looked up in. A premise under a
@@ -124,9 +134,8 @@ module MethodReview
       Inventory.sources(File.join(cache, "#{id}.gem")) do |path, entry|
         wanted = premises[path] or next
         source = entry.read
-        lines = source.lines
         wanted.each do |premise, sure|
-          index = line(lines, premise.values)
+          index = line(source, premise)
           next (lost << [id, path, premise] if sure && !premise.computed) unless index
           method = MethodDigests.around(source, index + 1) or next
           key = MethodDigests.key(id, path, method)
@@ -152,7 +161,7 @@ module MethodReview
   end
 
   # The reached methods, and the stops of a run, whose body is not on the
-  # list: [rows, lost].
+  # list, the refused ones among them last: [rows, lost, refused].
   def self.unreviewed(lockfile, cache, stops = [])
     lock = read
     rows, lost = reached(lockfile, cache)
@@ -166,16 +175,18 @@ module MethodReview
         row.markers |= stop.fetch("markers")
       end
     end
-    [rows.values.reject { lock.dig(_1.key, "reviewed")&.key?(_1.digest) }.sort_by(&:key), lost]
+    open = rows.values.reject { lock.dig(_1.key, "reviewed")&.key?(_1.digest) }.sort_by(&:key)
+    refused, open = open.partition { lock.dig(_1.key, "refused")&.key?(_1.digest) }
+    [open, lost, refused]
   end
 
   def self.diff(lockfile, caches, stops = [])
-    rows, lost = unreviewed(lockfile, caches.first, stops)
+    rows, lost, refused = unreviewed(lockfile, caches.first, stops)
     lock = read
     rows.each do |row|
       entry = lock[row.key]
       puts "== #{row.key}"
-      puts entry ? "   #{row.gem}: the body #{row.digest[0, 12]} is not reviewed" : "   #{row.gem}: no contract reached this method before"
+      puts entry&.fetch("reviewed")&.any? ? "   #{row.gem}: the body #{row.digest[0, 12]} is not reviewed" : "   #{row.gem}: no contract reached this method before"
       puts "   claim: #{entry&.fetch('claim', nil) || 'none yet. Pass --claim: what the contracts take from this method.'}"
       puts "   markers: #{row.markers.map(&:inspect).join(', ')}"
       puts "   contracts: #{row.contracts.join(', ')}" unless row.contracts.empty?
@@ -197,6 +208,10 @@ module MethodReview
       puts "-- not in #{gem} #{path}: #{premise.values.map(&:inspect).join(' or ')} (#{premise.file}:#{premise.line})"
     end
     puts "#{lost.size} markers are not in this lock's gems; a contract that needs one does not apply" unless lost.empty?
+    refused.each do |row|
+      puts "-- refused #{row.key} (#{row.digest[0, 12]} in #{row.gem}): #{lock.dig(row.key, 'refused', row.digest)}"
+    end
+    puts "#{refused.size} bodies are refused; a contract that reaches one stops on this lock" unless refused.empty?
     puts "#{rows.size} methods to review"
     rows.size
   end
@@ -216,6 +231,18 @@ module MethodReview
     entry["markers"] = (entry["markers"] | row.markers).sort
     entry["reviewed"][row.digest] = row.gem
     (entry["notes"] ||= {})[row.digest] = sentence!("--note", note)
+    entry["refused"]&.delete(row.digest)
+    entry.delete("refused") if entry["refused"]&.empty?
+    write(lock)
+  end
+
+  def self.refuse(lockfile, cache, key, note:, stops: [])
+    row = unreviewed(lockfile, cache, stops).first.find { _1.key == key } or
+      abort "not an unreviewed method of #{lockfile}: #{key}"
+    lock = read
+    entry = lock[key] ||= { "markers" => [], "reviewed" => {} }
+    entry["markers"] = (entry["markers"] | row.markers).sort
+    (entry["refused"] ||= {})[row.digest] = sentence!("--note", note)
     write(lock)
   end
 
@@ -230,7 +257,8 @@ module MethodReview
   def self.faults(lock = read)
     lock.flat_map do |key, entry|
       faults = []
-      faults << "#{key}: no reviewed body" if entry.fetch("reviewed", {}).empty?
+      faults << "#{key}: no reviewed or refused body" if entry.fetch("reviewed", {}).empty? && entry.fetch("refused", {}).empty?
+      faults << "#{key}: a body both reviewed and refused" unless (entry.fetch("reviewed", {}).keys & entry.fetch("refused", {}).keys).empty?
       faults << "#{key}: no marker" if entry.fetch("markers", []).empty?
       notes = entry.fetch("notes", {})
       faults << "#{key}: a note for a body that is not reviewed" unless (notes.keys - entry.fetch("reviewed", {}).keys).empty?
@@ -264,10 +292,14 @@ if $PROGRAM_NAME == __FILE__
     lockfile, cache, key = rest
     abort "usage: method_review.rb accept LOCKFILE CACHE KEY --note TEXT [--claim TEXT] [--stops FILE]" unless rest.size == 3 && options["--note"]
     MethodReview.accept(lockfile, cache, key, note: options["--note"].last, claim: options["--claim"]&.last, stops:)
+  when "refuse"
+    lockfile, cache, key = rest
+    abort "usage: method_review.rb refuse LOCKFILE CACHE KEY --note TEXT [--stops FILE]" unless rest.size == 3 && options["--note"]
+    MethodReview.refuse(lockfile, cache, key, note: options["--note"].last, stops:)
   when "claim"
     abort "usage: method_review.rb claim KEY TEXT" unless rest.size == 2
     MethodReview.claim(*rest)
   else
-    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE"
+    abort "usage: method_review.rb diff LOCKFILE CACHE... | accept LOCKFILE CACHE KEY --note TEXT | refuse LOCKFILE CACHE KEY --note TEXT | claim KEY TEXT | absorb RECORD... | baseline LOCKFILE CACHE"
   end
 end

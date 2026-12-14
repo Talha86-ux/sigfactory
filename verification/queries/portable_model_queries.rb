@@ -35,7 +35,9 @@ module PortableModelQueries
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
     "lib/active_record/associations/collection_proxy.rb" => ["def create!(attributes = {}, &block)", "@association.create!(attributes, &block)", "delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
     "lib/active_record/associations/collection_association.rb" => [
-      "record = build_record(attributes, &block)", "attributes.collect { |attr| _create_record(attr, raise, &block) }", "record"
+      "record = build_record(attributes, &block)", "attributes.collect { |attr| _create_record(attr, raise, &block) }",
+      # merge_target_lists has a line that is only `record` before this one.
+      "ActiveRecord::Associations::CollectionAssociation#_create_record: record"
     ],
     "lib/active_record/associations/has_many_association.rb" => ["update_counter_if_success(super, 1)", "saved_successfully"],
     "lib/active_record/persistence.rb" => ["def create!(attributes = nil, &block)", "attributes.collect { |attr| create!(attr, &block) }", "object.save!", "object"],

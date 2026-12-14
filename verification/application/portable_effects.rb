@@ -10,14 +10,18 @@ module PortableEffects
   MARKERS = {
     "turbo-rails" => {
       "app/models/concerns/turbo/broadcastable.rb" => %w[replace append].map { "Turbo::StreamsChannel.broadcast_#{_1}_to(" } + ["unless suppressed_turbo_broadcasts?"],
-      "app/channels/turbo/streams/broadcasts.rb" => ["action: :replace,", "action: :append,", "broadcast_stream_to(*streamables, content:", "ActionCable.server.broadcast "]
+      "app/channels/turbo/streams/broadcasts.rb" => ["action: :replace,", "action: :append,", "Turbo::Streams::Broadcasts#broadcast_action_to: broadcast_stream_to(*streamables, content:", "ActionCable.server.broadcast "]
     },
     "actioncable" => {
       "lib/action_cable/server/broadcasting.rb" => ["broadcaster_for(broadcasting, coder: coder).broadcast(message)", "server.pubsub.broadcast broadcasting, encoded"],
       "lib/action_cable/subscription_adapter/test.rb" => ["class Test < Async", "broadcasts(channel) << payload", "super"],
       "lib/action_cable/subscription_adapter/async.rb" => ["class Async < Inline", "class AsyncSubscriberMap < SubscriberMap"],
       "lib/action_cable/subscription_adapter/inline.rb" => ["subscriber_map.broadcast(channel, payload)"],
-      "lib/action_cable/subscription_adapter/subscriber_map.rb" => ["return if !@subscribers.key?(channel)", "@subscribers[channel].dup", "list.each do |subscriber|"]
+      "lib/action_cable/subscription_adapter/subscriber_map.rb" => [
+        # remove_subscriber holds the same guard since Rails 8.2.
+        "ActionCable::SubscriptionAdapter::SubscriberMap#broadcast: return if !@subscribers.key?(channel)",
+        "@subscribers[channel].dup", "list.each do |subscriber|"
+      ]
     }
   }.freeze
 
@@ -36,8 +40,7 @@ module PortableEffects
       Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |file, entry|
         patterns = paths[file] or next
         source = entry.read
-        lines = source.lines
-        offsets = patterns.map { |p| lines.index { |line| !line.lstrip.start_with?("#") && line.include?(p) } }
+        offsets = patterns.map { MethodDigests.find(source, _1, part: true) }
         return if offsets.include?(nil)
         return unless MethodDigests.reviewed?(gem.fetch(:id), file, source, patterns, offsets.map(&:succ))
         evidence[file] = { gem: gem[:id], digest: Digest::SHA256.hexdigest(source), lines: offsets.map(&:succ) }

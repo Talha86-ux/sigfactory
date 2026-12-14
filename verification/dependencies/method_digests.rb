@@ -73,6 +73,28 @@ module MethodDigests
     methods(source).select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
   end
 
+  # A marker written as "Owner#name: line" is looked up in that method
+  # alone, so the same line in another method of the file is not taken for
+  # it. Owner is the whole nesting, as in a key of the reviewed list; "@1"
+  # after the name picks the second def of that name.
+  SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.][^\s@:]+)(@\d+)?: (.+)\z/m
+
+  # The 0-based line a marker is on, or nil. A plain marker is the first
+  # line that is the text, anywhere in the file. With part, a line that
+  # holds the text and is not a comment counts.
+  def self.find(source, marker, part: false)
+    lines = source.lines
+    first, last, text = 0, lines.size - 1, marker
+    if (scoped = SCOPED.match(marker))
+      method = methods(source).find { _1.key == "#{scoped[1]}#{scoped[2] || '@0'}" } or return
+      first, last, text = method.first - 1, method.last - 1, scoped[3]
+    end
+    (first..last).find do |index|
+      line = lines[index]
+      part ? !line.lstrip.start_with?("#") && line.include?(text) : line.strip == text
+    end
+  end
+
   def self.gem_name(gem)
     gem[/\A(.+?)-\d[^-]*(?:-.+)?\z/, 1] || gem
   end

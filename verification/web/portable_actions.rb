@@ -12,13 +12,12 @@ module PortableActions
     Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
       next unless path == "lib/abstract_controller/callbacks.rb"
       source = entry.read
-      lines = source.lines.map(&:strip)
       markers = ["define_callbacks :process_action,",
                  "terminator: ->(controller, result_lambda) { result_lambda.call; controller.performed? },",
                  "_normalize_callback_option(options, :only, :if)",
                  "_normalize_callback_option(options, :except, :unless)",
                  "run_callbacks(:process_action) do"]
-      offsets = markers.map { lines.index(_1) }
+      offsets = markers.map { MethodDigests.find(source, _1) }
       return if offsets.include?(nil)
       return unless MethodDigests.reviewed?(gem.fetch(:id), path, source, markers, offsets.map(&:succ))
       return { path:, digest: Digest::SHA256.hexdigest(source), lines: offsets.map(&:succ) }

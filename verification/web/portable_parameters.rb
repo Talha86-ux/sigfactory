@@ -41,9 +41,8 @@ module PortableParameters
   end
 
   def self.source_evidence(path, source, markers, gem)
-    lines = source.lines.map(&:strip)
     # A marker is one line, or the lines one Rails version or another writes.
-    found = markers.map { |marker| Array(marker).filter_map { lines.index(_1) }.first }
+    found = markers.map { |marker| Array(marker).filter_map { MethodDigests.find(source, _1) }.first }
     return if found.include?(nil)
     if path.end_with?("/strong_parameters.rb")
       table = source[/PERMITTED_SCALAR_TYPES = \[\n(.*?)^\s*\]/m, 1]

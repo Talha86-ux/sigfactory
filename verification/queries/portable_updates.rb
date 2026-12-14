@@ -4,6 +4,7 @@
 # and supported by one model. Never infer an input type from its value.
 require_relative "../models/portable_schema"
 require_relative "../dependencies/inventory"
+require_relative "../dependencies/method_digests"
 require_relative "../models/portable_validations"
 
 module PortableUpdates
@@ -25,8 +26,10 @@ module PortableUpdates
       Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
         requirements = expected.delete(path) or next
         source = entry.read
-        lines = source.lines.map(&:strip)
-        evidence[path] = { digest: Digest::SHA256.hexdigest(source), lines: requirements.map { lines.index(_1).succ } }
+        lines = requirements.map { MethodDigests.find(source, _1)&.succ }
+        raise "premise stopped: #{path} lacks a marker or holds an unreviewed body" unless
+          lines.all? && MethodDigests.reviewed?(gem.fetch(:id), path, source, requirements, lines)
+        evidence[path] = { digest: Digest::SHA256.hexdigest(source), lines: }
       end
       raise unless expected.empty?
     end

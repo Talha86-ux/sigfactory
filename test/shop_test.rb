@@ -464,6 +464,10 @@ class CollectedShopTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
       assert_equal File.read(File.join(Shop::Collection::DIR, "facts.json")), out
+      # rbs reads the app with the same request, so it writes the same facts.
+      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
+      assert_equal out, File.read(File.join(dir, ".sigfactory/facts.json"))
     end
   end
 

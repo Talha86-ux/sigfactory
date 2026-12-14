@@ -12,9 +12,15 @@ require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 require_relative "portable_model_sheet"
+require_relative "../web/portable_application"
 
 module PortableModelQueries
   OBSERVED_BY = %w[model_query_conformance].freeze
+  # The query methods of a collection that the conformance tries
+  # (model_query_conformance.rb, COLLECTION_QUERIES), and the joins among
+  # them, which the class types.
+  COLLECTION_QUERIES = %i[includes eager_load preload joins left_joins left_outer_joins group regroup reorder reselect].freeze
+  JOIN_METHODS = %i[joins left_joins left_outer_joins].freeze
   MARKERS = { "activerecord" => {
     "lib/active_record/associations.rb" => [
       "def has_many(name, scope = nil, **options, &extension)", "def belongs_to(name, scope = nil, **options)",
@@ -423,7 +429,7 @@ module PortableModelQueries
   end
 
   def self.probe_extra(signature, report)
-    [probe_joins(signature, report), probe_pluck(signature, report)].reduce({ accepted: 0, rejected: 0 }) do |sum, part|
+    [probe_joins(signature, report), probe_pluck(signature, report), probe_collection_queries(signature, report)].reduce({ accepted: 0, rejected: 0 }) do |sum, part|
       { accepted: sum[:accepted] + part[:accepted], rejected: sum[:rejected] + part[:rejected] }
     end
   end
@@ -496,6 +502,41 @@ module PortableModelQueries
     expected = [[5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected join diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     { accepted: 3, rejected: expected.size }
+  end
+
+  # On a collection, joins takes the class's association names and nothing
+  # else, and a query method the class answers untyped takes anything.
+  def self.probe_collection_queries(signature, report)
+    model = report.fetch(:models, []).find do |row|
+      row[:collection] && row[:collection_joins] && row[:joins].is_a?(Array) && row[:joins].any? && row[:collection_untyped].include?("group")
+    end
+    return { accepted: 0, rejected: 0 } unless model
+    owner = "::#{model.fetch(:name)}"
+    name = model[:joins].first.fetch("name")
+    ruby = <<~RUBY
+      class SigfactoryCollectionQueryProbe
+        def joined(rows) = rows.joins(:#{name})
+        def bare(rows) = rows.joins
+        def unknown(rows) = rows.joins(:missing_sigfactory_join)
+        def grouped(rows) = rows.group(:id)
+        def bare_group(rows) = rows.group
+        def any_group(rows) = rows.group(:missing_sigfactory_column)
+      end
+    RUBY
+    rbs = <<~RBS
+      class SigfactoryCollectionQueryProbe
+        def joined: (#{owner}::_Rows) -> #{owner}::_Query
+        def bare: (#{owner}::_Rows) -> #{owner}::_Query
+        def unknown: (#{owner}::_Rows) -> #{owner}::_Query
+        def grouped: (#{owner}::_Rows) -> untyped
+        def bare_group: (#{owner}::_Rows) -> untyped
+        def any_group: (#{owner}::_Rows) -> untyped
+      end
+    RBS
+    diagnostics = Portable.measure({ "app/collection_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    expected = [[3, "Ruby::UnresolvedOverloading"], [4, "Ruby::UnresolvedOverloading"]]
+    raise "Unexpected collection query diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
+    { accepted: 4, rejected: expected.size }
   end
 
   def self.probe_enum(signature, report)
@@ -884,6 +925,16 @@ module PortableModelQueries
     join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
     sheet.member(:joins, on_class(join_text), on: %i[model]) unless sheet.overridden.intersect?(%i[joins left_joins left_outer_joins])
     sheet.member(:joins, join_text, on: %i[relation])
+    # A collection takes the class's joins where the conformance saw each
+    # of them give a relation of the model on a collection.
+    seen = observation["collection_queries"] || {}
+    collection_joins = !join_text.empty? && !sheet.overridden.intersect?(JOIN_METHODS) && JOIN_METHODS.all? { seen[_1.to_s] == true }
+    sheet.member(:joins, join_text, on: %i[collection]) if collection_joins
+    # The class answers the other query methods untyped, so the collection
+    # does too, for each one the conformance saw there.
+    untyped = (COLLECTION_QUERIES - JOIN_METHODS).select { seen[_1.to_s] == true }.map(&:to_s)
+    sheet.member(:query_methods, PortableApplication.untyped(untyped, []), on: %i[collection])
+    sheet.facts.merge!(collection_joins:, collection_untyped: untyped)
     sheet.member(:distinct, "  def distinct: (?boolish) -> self\n", on: %i[relation]) if observation["joins"]
     sheet.member(:distinct, "  def distinct: (?boolish) -> self\n", on: %i[left])
     # includes preloads any association the model declares, several at
@@ -1070,7 +1121,7 @@ module PortableModelQueries
     { name: sheet.name, fields: sheet.write, query_types: sheet.where,
       **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key),
       pluck_types: sheet.pluck, **found.(:enums), macros: survey.contracts.fetch(sheet.name),
-      **found.(:collection, :class_pluck, :includes, :class_where, :class_create, :class_construct, :construct_parameters,
+      **found.(:collection, :class_pluck, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :class_order, :class_last, :money_fields, :class_aggregates,
         :aliases, :nested_attributes, :validations, :factories, :string_builders),
       sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },

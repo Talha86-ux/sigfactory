@@ -26,6 +26,31 @@ class PortableModelQueriesTest < Minitest::Test
     assert_includes text, "| (::String, *untyped) -> ::Parcel::_Query"
   end
 
+  # A collection gets the class's joins and the query methods the class
+  # answers untyped, each only where the conformance saw it on a collection.
+  def test_a_collection_takes_only_the_query_methods_the_conformance_saw
+    body = Prism.parse("class Parcel < ApplicationRecord\nend\n").value.statements.body.first
+    model = { associations: [{ name: "shelf", target: "Shelf", type: "::Shelf?" }], columns: [] }
+    models = { "Shelf" => { table: "conformance_shelves", columns: [{ name: "id", type: "::Integer?" }] } }
+    seen = PortableModelQueries::COLLECTION_QUERIES.to_h { [_1.to_s, true] }
+    collection = lambda do |queries|
+      sheet = PortableModelSheet.new("Parcel", model, body)
+      survey = PortableModelQueries::Survey.new(observation: { "joins" => true, "collection_queries" => queries }, models:)
+      PortableModelQueries.joins(sheet, survey)
+      sheet.members(:collection)
+    end
+    all = collection.(seen)
+    assert_includes all, "  def joins: (:shelf) -> ::Parcel::_Query\n"
+    assert_includes all, "  def left_outer_joins: (:shelf) -> ::Parcel::_Left\n"
+    assert_includes all, "  def group: #{PortableApplication::UNTYPED}\n"
+    assert_includes all, "  def includes: #{PortableApplication::UNTYPED}\n"
+    partial = collection.(seen.merge("left_joins" => false, "reselect" => false))
+    refute_includes partial, "def joins:"
+    refute_includes partial, "def reselect:"
+    assert_includes partial, "  def reorder: #{PortableApplication::UNTYPED}\n"
+    assert_equal "", collection.({})
+  end
+
   def test_where_adds_a_range_and_a_set_for_a_scalar_and_not_for_an_association
     assert_equal "::Integer? | ::Array[::Integer?] | ::Set[::Integer?] | ::Range[(::Integer | nil)]",
       PortableModelQueries.where_column("::Integer?", true)

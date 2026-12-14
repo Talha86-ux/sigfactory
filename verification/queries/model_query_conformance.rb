@@ -6,6 +6,30 @@ require "set"
 require_relative "../../test/fixture/shop/config/environment"
 
 module ModelQueryConformance
+  # The query methods a has_many collection is tried with. Each takes the
+  # name of an association of the collection's model, or one of its
+  # columns. The stage types a collection member only for a method seen
+  # here.
+  COLLECTION_QUERIES = {
+    includes: :association, eager_load: :association, preload: :association,
+    joins: :association, left_joins: :association, left_outer_joins: :association,
+    group: :id, regroup: :id, reorder: :id, reselect: :column
+  }.freeze
+
+  # Each method of COLLECTION_QUERIES on the collection gives a relation
+  # of the collection's model, which still answers where, the next query
+  # method, and pluck, and reads rows of that model. A method the
+  # collection does not answer is false.
+  def self.collection_queries(collection, model, association:, column:)
+    COLLECTION_QUERIES.to_h do |name, argument|
+      next [name.to_s, false] unless collection.respond_to?(name)
+      relation = collection.public_send(name, { association:, id: :id, column: }.fetch(argument))
+      follow = relation.where(column => "nested").order(:id)
+      [name.to_s, relation.is_a?(ActiveRecord::Relation) && relation.model == model && follow.model == model &&
+        follow.pluck(:id).is_a?(Array) && relation.to_a.all?(model)]
+    end
+  end
+
   def self.string_builder
     letters = ("a".."z").to_a
     random = Random.new(17)
@@ -720,6 +744,10 @@ module ModelQueryConformance
     polymorphic = polymorphic_association(shelf, keeper) if polymorphic_sources
     attribute_alias = attribute_alias(shelf, keeper) if alias_sources
     nested_observation = nested_attributes(keeper) if nested_sources
+    # A through collection is a collection too, and must answer the same.
+    on_has_many = collection_queries(shelf.parcels, Parcel, association: :keeper, column: :label)
+    on_through = collection_queries(shelf.tags, Tag, association: :parcel, column: :description)
+    collection_queries = on_has_many.to_h { |name, seen| [name, seen && on_through.fetch(name)] }
     reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
       klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
     end.map(&:to_s).uniq.sort
@@ -727,7 +755,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, attribute_alias:, nested_attributes: nested_observation,
-      reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      collection_queries:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,

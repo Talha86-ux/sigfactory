@@ -26,7 +26,7 @@ class PortableModelSheet
   ORDER = {
     model: %i[types macros aliases nested_attributes validations enums aggregates pluck where joins create
       construction writers index predicates dirty order last factories string_builders],
-    collection: %i[where create pluck aggregates each order last],
+    collection: %i[where create pluck aggregates each joins query_methods order last],
     chain: %i[where],
     relation: %i[where finders pluck aggregates each distinct joins includes order last class_methods],
     left: %i[where distinct pluck]

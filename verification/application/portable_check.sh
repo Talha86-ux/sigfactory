@@ -253,7 +253,6 @@ bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$
   conformance_bundle
   conformance "$root"/verification/web/application_conformance.rb "$output/application_plan.json"
 ) > "$output/application_observations.json"
-conformance verification/testing/assertion_calls_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
 conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
 bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
 (
@@ -302,9 +301,6 @@ if [[ -n $dependency_bundle ]]; then
 fi
 lean -o "$build/AssertionPath.olean" verification/lean/AssertionPath.lean
 LEAN_PATH="$build" lean "$output/PortableChecks.lean"
-if [[ -f "$output/AssertionCallChecks.lean" ]]; then
-  LEAN_PATH="$build" lean "$output/AssertionCallChecks.lean"
-fi
 if [[ -f "$output/CableAssertionChecks.lean" ]]; then
   LEAN_PATH="$build" lean "$output/CableAssertionChecks.lean"
 fi

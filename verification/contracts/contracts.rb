@@ -30,7 +30,6 @@ module Contracts
   # sessions that take two places out change two lines.
   PLACES = %w[
     assertions
-    assertion_calls
     formatted
     routes
     integration

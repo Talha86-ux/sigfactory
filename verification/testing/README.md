@@ -42,21 +42,9 @@ will pass, or that arbitrary user predicates terminate.
 
 ## Test assertions for matches and collections
 
-The portable checker checks the locked Minitest archive in an isolated
-process with the corresponding Rails test case. It verifies the Rails
-alias for `assert_no_match` and tests matching and nonmatching strings,
-empty and nonempty collections, and membership. The match assertion
-returns `MatchData` on success for a string or regular expression
-pattern. String patterns are escaped before matching.
+This contract has a folder of its own: [contracts/gems/minitest/assertion_calls](../contracts/gems/minitest/assertion_calls/README.md).
 
-The membership declaration requires an `include?` method that accepts
-the element type. The empty assertion accepts any test subject and
-reports a failed assertion for a subject without `empty?`. The conformance
-checks failure as well as normal results. Lean checks that the emitted
-result type agrees with the conformance, and Steep rejects an incorrect
-result type and a non-pattern argument.
-
-### Action Cable broadcasts
+## Action Cable broadcasts
 
 The portable checker conformances Action Cable's test helper on a private test
 adapter with the locked Minitest version. It verifies the count of

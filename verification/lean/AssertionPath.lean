@@ -33,11 +33,6 @@ inductive AssertionOutcome where
   | passed | matchData | raised
   deriving DecidableEq
 
-def checkAssertion (entry : AssertionOutcome × AssertionOutcome × AssertionOutcome) : Bool :=
-  entry.1 != .raised && entry.2.1 == .raised && entry.1 == entry.2.2
-
-theorem match_data_is_not_boolean : checkAssertion (.matchData, .raised, .passed) = false := by decide
-
 def assertCount (expected actual : Nat) : AssertionOutcome :=
   if expected == actual then .passed else .raised
 

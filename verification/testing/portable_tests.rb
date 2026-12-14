@@ -146,7 +146,7 @@ def self.generate(files, lock, cache, app_files = {})
     rails.merge!(aliases(sources.fetch("lib/active_support/test_case.rb"), mt.merge(rails)))
     raise unless mt.key?(:assert_equal) && rails.key?(:assert_not)
     # The collection assertions have their own, narrower signatures in
-    # portable_assertion_calls.rb; a second definition here would clash.
+    # contracts/gems/minitest/assertion_calls; a second definition here would clash.
     [mt, rails].each { |rows| CALL_CONTRACTS.each { rows.delete(_1) } }
     raise "Tail through a call contract" if (mt.values + rails.values).any? { CALL_CONTRACTS.include?(_1[:via].to_sym) }
     test_case = sources.fetch("lib/active_support/test_case.rb")

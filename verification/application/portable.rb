@@ -41,7 +41,6 @@ require_relative "../queries/portable_missing_delegation"
 require_relative "../dependencies/dependency_composition"
 require_relative "../web/portable_application"
 require_relative "../dependencies/portable_gem_constants"
-require_relative "../testing/portable_assertion_calls"
 require_relative "../testing/portable_cable_assertions"
 require_relative "portable_standard_libraries"
 require_relative "../signatures/candidates"
@@ -443,15 +442,9 @@ module Portable
     # The contracts that live in folders of their own (contracts/README.md)
     # run between the stages of this chain, each at the place it names. A
     # place that takes no measure is one where no stage reads a measure.
-    # The two places here hold the signatures of the test helpers alone.
+    # The place here holds the signatures of the test helpers alone.
     contracts = Contracts::Pipeline.new(Contracts.for(lock), root:, files:, lock:, cache:, output:, report:)
     test_rbs, = contracts.stage("assertions", test_rbs, nil) { nil }
-    test_rbs, report[:assertion_calls] = PortableAssertionCalls.render(test_rbs, "#{output}/assertion_call_observations.json",
-      File.binread("#{root}/Gemfile.lock"), cache)
-    if (certificate = report[:assertion_calls].delete(:certificate))
-      File.write("#{output}/AssertionCallChecks.lean", certificate)
-    end
-    test_rbs, = contracts.stage("assertion_calls", test_rbs, nil) { nil }
     test_rbs, report[:cable_assertions] = PortableCableAssertions.render(test_rbs, "#{output}/cable_assertion_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:cable_assertions].delete(:certificate))

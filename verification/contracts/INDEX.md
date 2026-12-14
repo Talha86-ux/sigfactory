@@ -63,9 +63,14 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Reads the signatures after: `cable_assertions`
 - Stands on minitest: 1 line of 1 file
 - Stands on actioncable: 1 line of 1 file
-- Stands on turbo-rails: 5 lines of 3 files
+- Stands on activesupport: 0 lines of 1 file
+- Stands on turbo-rails: 0 lines of 3 files
+- Reads from the locked code on each run: that ActiveSupport::TestCase runs the load hooks named active_support_test_case on itself, read from the locked class body
+- Reads from the locked code on each run: that Turbo's engine includes Turbo::Broadcastable::TestHelper in one place: in an initializer, in the load hook of Action Cable, in the load hook of the test case, where Active Job is defined, and on no other condition, read from the locked engine
+- Reads from the locked code on each run: that Turbo::Broadcastable::TestHelper is a concern that includes ActionCable::TestHelper in the class that includes it, read from the locked module
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
+- Takes for true: the test process loads Action Cable's server class before a test runs, as drawing the routes of an application that mounts the cable does
 - Lean model: none
 
 ## After the stage `testing`

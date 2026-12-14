@@ -146,6 +146,17 @@ A plain class whose constructor sets its instance variables at once from a priva
 - Takes for true: no code outside the class sets the instance variables that its readers read
 - Lean model: [Objects.lean](shapes/objects/Objects.lean)
 
+### tally
+
+After an early return on an empty input and a tally of that input, max_by on the counts gives a key of the input's element type and its Integer count.
+
+- Folder: [shapes/tally](shapes/tally/), a rule about the shape of any application's code
+- Reads the signatures after: `objects`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary Array, Hash and Enumerable dispatch with a homogeneous input
+- Takes for true: no external mutation between the guard and tally or on the fresh hash
+- Lean model: [Tally.lean](shapes/tally/Tally.lean)
+
 ## After the stage `numeric`
 
 ### formatting

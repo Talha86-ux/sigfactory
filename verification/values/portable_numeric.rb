@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../models/portable_schema"
+require_relative "portable_objects"
 require_relative "portable_tally"
 
 module PortableNumeric

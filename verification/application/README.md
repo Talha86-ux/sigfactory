@@ -380,19 +380,7 @@ database column has a NOT NULL constraint.
 
 ### Selecting from a nonempty tally
 
-The tallied stage recognizes an early return on an empty array,
-followed by tally and selection with max_by. Between tally and
-selection it accepts empty local array assignments and early exits
-whose conditions only read the collection sizes. It records the
-guard and selection locations and adds the tuple type to the checker
-copy. The target file retains its original contents.
-
-[Tally.lean](../lean/Tally.lean) proves that tallying a nonempty input supplies
-a pair for selection and models the nil result after clearing the
-counts. The CRuby conformance also covers ties and an Array subclass that
-overrides empty?. The inference relies on ordinary dispatch and stable
-inputs through the guard and tally. It supplies no global max_by
-overload.
+The tally contract moved to [contracts/shapes/tally](../contracts/shapes/tally/README.md). It puts its notes in the checked files that the place `effects` hands on, and the numeric stages read those files.
 
 ### Optional numeric results
 

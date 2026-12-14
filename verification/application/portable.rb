@@ -10,7 +10,6 @@ require_relative "../models/portable_schema"
 require_relative "../testing/portable_tests"
 require_relative "portable_probes"
 require_relative "../web/portable_actions"
-require_relative "../values/portable_tally"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
@@ -444,8 +443,12 @@ module Portable
     # follow one another at this place; the chain keeps the measure after
     # each under its old name. The action contract puts notes in the
     # checked files, and from there the measure reads the files with them
-    # (`checked`).
-    objects, report[:constructed], checked = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
+    # (`checked`). The tally contract (contracts/shapes/tally) puts notes in
+    # them too, and the numeric stages after it read them as `narrowed`.
+    objects, _, narrowed = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
+    # The action probe at the end reads the files with the notes of the
+    # action contract alone, as it did before the tally contract.
+    checked = Contracts.annotated(files, report.dig(:contracts, :actions, :annotations) || [])
     report[:propagated] = contracts.measured("flow") || report[:testing]
     report[:updated] = contracts.measured("updates") || report[:propagated]
     report[:linked] = contracts.measured("predicates") || report[:updated]
@@ -453,6 +456,8 @@ module Portable
     report[:commands] = contracts.measured("effects") || report[:dispatched]
     report[:refined] = contracts.measured("scalars") || report[:commands]
     report[:declared] = contracts.measured("constants") || report[:refined]
+    report[:constructed] = contracts.measured("objects") || report[:declared]
+    report[:tallied] = contracts.measured("tally") || report[:constructed]
     # The action probe at the end reads the signatures as they stood after
     # the scalar contract, as it read them after the scalar stage.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
@@ -460,8 +465,6 @@ module Portable
     # The object contract (contracts/shapes/objects) notes its rows, an
     # empty list where it typed no class; the stages up to `formatted` read them.
     rows = report.dig(:contracts, :objects, :rows) || []
-    narrowed, report[:tallies] = PortableTally.annotate(checked, rows)
-    report[:tallied] = narrowed == checked ? report[:constructed] : measure(narrowed, objects)
     numeric, report[:numeric] = PortableNumeric.render(files, rows, objects)
     RBS::Parser.parse_signature(numeric)
     File.write("#{output}/numeric.rbs", numeric)

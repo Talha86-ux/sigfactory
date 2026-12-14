@@ -3,6 +3,9 @@
 require_relative "portable_route_plan"
 
 module PortableRoutes
+  # route_helper_conformance calls a named route where an app does.
+  OBSERVED_BY = %w[route_helper_conformance].freeze
+
   PATH_ARGUMENT = "(::String | ::Integer | ::ActionDispatch::Routing::_PathParameter)"
   FORMAT_ARGUMENT = "(::String | ::Symbol)?"
 

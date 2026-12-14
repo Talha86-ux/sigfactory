@@ -126,6 +126,17 @@ bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$out
   fi
   conformance "$root"/verification/web/route_plan_conformance.rb "$output/route_plan.json"
 ) > "$output/route_observations.json"
+# A named route helper in a view, a controller test, and a system test, on
+# the same boot as the route conformance.
+(
+  if [[ -n $target_gemfile && $target_gemfile != "$conformance_gemfile" ]]; then
+    target_bundle
+    export SIGFACTORY_ROUTE_APP=${target_gemfile%/*}
+  else
+    conformance_bundle
+  fi
+  conformance "$root"/verification/web/route_helper_conformance.rb
+) > "$output/route_helper_observations.json"
 bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"
 (
   conformance_bundle

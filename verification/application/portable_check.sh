@@ -38,6 +38,15 @@ replay_bundle() {
 }
 cd "$(dirname "$0")/../.."
 root=$(pwd)
+# The replays that run a child Ruby on gems installed from the archives keep
+# each installed folder for the next run (dependencies/installed_archives.rb).
+# A caller names their root with SIGFACTORY_INSTALL_CACHE. Without it they
+# go to .installed/ in the cache argument when that folder can be written:
+# no archive changes there, only a folder beside them. Otherwise each run
+# installs into a temporary folder, as before.
+if [[ -z ${SIGFACTORY_INSTALL_CACHE:-} && -w $cache ]]; then
+  export SIGFACTORY_INSTALL_CACHE=$cache/.installed
+fi
 # Each replay loads the app's gems, so each leaves what it stood on in
 # $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
 # script: the generators load none of the app's gems and need no evidence.

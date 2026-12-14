@@ -285,6 +285,23 @@ selected gems against their active Ruby definitions. The runner emits
 `sig/dependency_storage.json`, and validates the generic readers with
 Steep and Lean alongside the ordinary reader signatures.
 
+### Installed gems kept between runs
+
+The assertion call, cable assertion and global ID replays run their
+cases in a child Ruby over gems installed from the archive cache.
+`installed_archives.rb` installs them. With
+`SIGFACTORY_INSTALL_CACHE` set, it keeps each install in a folder under
+that root, named by the SHA-256 of the archive files and by
+`RUBY_DESCRIPTION`, so another archive or another Ruby gives another
+folder. It installs into a temporary sibling and renames it into place
+only when the install is complete, so a killed run or two runs at the
+same time never leave a half folder. Without the variable it installs
+into a temporary folder and removes it at the end.
+
+`application/portable_check.sh` sets the variable to `.installed`
+under the archive cache argument when that folder is writable and the
+caller did not set it. Remove the folder to install again.
+
 ## Anchoring a lock without checksums
 
 Campfire's lock has no `CHECKSUMS` section, and the inventory refuses an archive it cannot check.

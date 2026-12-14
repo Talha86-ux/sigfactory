@@ -91,23 +91,27 @@ module CableAssertionReplay
     require "tmpdir"
     require "rubygems/installer"
     require_relative "../dependencies/inventory"
+    require_relative "../dependencies/installed_archives"
     require_relative "portable_cable_assertions"
     plan = PortableCableAssertions.plan(File.binread(lock_file), cache)
     return plan if plan[:unresolved]
     id = plan.fetch(:sources).fetch(PortableCableAssertions::MINITEST).fetch(:gem)
-    Dir.mktmpdir("sigfactory-cable-") do |root|
-      Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
-      turbo_root = File.join(root, "turbo")
+    # Turbo's helper goes to a folder of this run: the folder of installed
+    # gems may be shared with another run, so nothing is written there.
+    Dir.mktmpdir("sigfactory-cable-") do |scratch|
+      turbo_root = File.join(scratch, "turbo")
       if (turbo = plan[:turbo])
         package = turbo.fetch(PortableCableAssertions::ENGINE).fetch(:gem)
         Gem::Package.new(File.join(cache, "#{package}.gem")).extract_files(turbo_root)
       end
-      output, status = Bundler.with_unbundled_env do
-        # The methods the child runs count for this replay (run_evidence.rb).
-        command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
-          RbConfig.ruby, __FILE__, "--replay", turbo_root]
-        command = RunEvidence.child(*command) if defined?(RunEvidence)
-        Open3.capture2(*command, stdin_data: JSON.generate(plan))
+      output, status = InstalledArchives.within([File.join(cache, "#{id}.gem")]) do |root|
+        Bundler.with_unbundled_env do
+          # The methods the child runs count for this replay (run_evidence.rb).
+          command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
+            RbConfig.ruby, __FILE__, "--replay", turbo_root]
+          command = RunEvidence.child(*command) if defined?(RunEvidence)
+          Open3.capture2(*command, stdin_data: JSON.generate(plan))
+        end
       end
       raise "Locked cable assertion replay failed" unless status.success?
       JSON.parse(output)

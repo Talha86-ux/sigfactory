@@ -68,14 +68,15 @@ module AssertionCallsReplay
     require "rubygems/installer"
     require_relative "../dependencies/inventory"
     require_relative "../dependencies/archive_dependency"
+    require_relative "../dependencies/installed_archives"
     require_relative "portable_assertion_calls"
     lock = File.binread(lock_file)
     plan = PortableAssertionCalls.plan(lock, cache)
     return plan if plan[:unresolved]
     id = plan.fetch(:sources).fetch(PortableAssertionCalls::MINITEST).fetch(:gem)
-    Dir.mktmpdir("sigfactory-minitest-") do |root|
-      spec = Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
-      ArchiveDependency.install_closure(lock, cache, ["activesupport"], root)
+    archives = [File.join(cache, "#{id}.gem"), *ArchiveDependency.closure_archives(lock, cache, ["activesupport"])]
+    InstalledArchives.within(archives) do |root|
+      spec = Gem::Specification.load(File.join(root, "specifications", "#{id}.gemspec"))
       output, status = Bundler.with_unbundled_env do
         # The methods the child runs count for this replay (run_evidence.rb).
         command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },

@@ -82,9 +82,11 @@ The head says what the contract stands on, in words that every tool reads from t
 The three methods:
 
 - `write(page)` adds the signatures. `page.add(text)` adds RBS, `page.note(facts)` keeps facts of this run for the report, and `page.stop(reason)` ends the contract for this run with nothing added and the reason in the report (`unresolved:`).
+  `page.rewrite { |text| ... }` changes the signatures of the stages before, for a contract that adds a member to an interface that one of them declared. Use `add` where a class can be opened again.
   `page.files` is the application's checked files by path, `page.report` what the stages before found (a folder contract's own report is at `report[:contracts][:its_name]`), `page.text` the signatures so far, `page.written` those signatures to ask about one declaration, and `page.sources` the evidence of the files the contract stands on.
   A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
 - `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
+  `probe.inherits "::Some::TestCase"` puts the uses in a class that inherits, for calls of its own methods, and `probe.with(ruby:, rbs:)` adds declarations that the uses need.
 - `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.word`, `lean.words`, `lean.tag`, `lean.tags`, `lean.list`, `lean.tuple`, and `lean.record` write Ruby values as Lean terms: a word is a string, and a tag a constructor of the model, such as `.minute`. `signatures` is the written RBS, so the two sides of a check come from two places.
 
 `examples` and `certify` are asked only for a run where the contract added signatures, so neither asks that itself. Both get the contract's report of the run as `report.json` holds it, with strings for keys: `report.fetch("kinds")`.
@@ -114,6 +116,7 @@ end
 - `check.observing { ... }` runs a block where the run evidence notes each method of a gem that runs. A call of a method the contract reads belongs in one.
 - `check.table` makes a table of the conformance's own, and only in a database in memory (`database: :memory`). A conformance never reads or writes the application's data.
 - `application: false` is for a conformance that loads the gems it needs itself and boots no application.
+- A conformance runs on the gems that the pipeline's conformances share, where the shop boots. For a gem that the shop does not hold, or one that the shop cannot boot with, the contract says `observed_by "stamp_reader_conformance", on: :target`: the conformance then runs in the target's own bundle, and boots no application.
 
 A conformance can also hand the contract facts about the gems, for a contract that writes only when the gems do what its signatures say:
 
@@ -139,7 +142,7 @@ end
 
 `application/portable_check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
 
-1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest and the evidence of each file), and the conformance runs on both in the root of the shop, in the bundle the run names, with the run evidence. Its output is `observations.json`. It stops the run when the gems disagree with the model.
+1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest and the evidence of each file), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. Its output is `observations.json`. It stops the run when the gems disagree with the model.
 2. `application/portable.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
 3. `rbs validate` reads `signature.rbs`.
 4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name. Lean builds the model and checks the file.
@@ -155,12 +158,25 @@ A contract reads the signatures of the stages before it. `after` names the stage
 
 | Place | What is declared there |
 | --- | --- |
+| `assertions` | The test helpers alone, with no model. For a contract that types an assertion. |
 | `formatted` | Models, the test helpers, and the value stages. Before routes, cookies, redirects, and responses. |
 | `application_surface` | The routes, the model queries, and the application's own surface. Before the stages that type calls into the gems. |
 | `with_application` | Everything the chain in `application/portable.rb` writes. This is the place of a contract with no `after`. |
 
 Two contracts at the same place run by name.
 An `after` that names neither a place nor a contract stops the run before any conformance.
+
+`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`core_ext`, `transaction`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
+
+## Moving a contract here
+
+A contract that moves from an area directory writes the same signatures after the move, byte for byte, on the shop and on a target. The steps:
+
+1. Name the contract as its stage is named in the chain of `application/portable.rb` (the key of its report, such as `core_ext`).
+2. Say `after` the element that runs just before the stage in the chain: a place, or a contract that has moved. For a stage that is still a module, that is the place named as the stage.
+3. Take the stage's lines out of `application/portable.rb`, `application/portable_check.sh`, and `check.sh`. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before.
+4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`.
+5. Compare the `.rbs` files of two runs of the pipeline, before and after.
 
 ## A certificate
 
@@ -171,7 +187,8 @@ In short: the model proves a checker for every application, `certify` decodes th
 
 Ask on the ticket before you work around one of these. Each is a change to the shared files, and one session makes it.
 
-- A conformance that must run on the target's own bundle because the shop does not hold the gem.
+- A conformance that runs a child Ruby on gems installed from the locked archives.
+- A plan that holds more than the files the contract stands on, such as what the conformance must ask about one application.
 - A Lean model that imports another model.
-- A place in the order between two stages that the table above does not name. A contract that moves here from an area directory keeps its place, so that the pipeline writes the same bytes: one session adds the place to `PLACES` and to `application/portable.rb`.
+- A place in the order that `PLACES` does not name, and a place where a stage reads a measure. One session adds the place to `PLACES` and to `application/portable.rb`.
 - Annotated copies of the checked files (a contract that changes what the checker reads, not the signatures).

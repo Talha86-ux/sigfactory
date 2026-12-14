@@ -37,10 +37,15 @@ module Contracts
         contract.instance_variable_set(:@evidence, {})
         contract.instance_variable_set(:@run_time_values, {})
         contract.instance_variable_set(:@observers, [])
+        contract.instance_variable_set(:@conformance_gems, nil)
         contract.instance_variable_set(:@assumptions, [])
       end
 
       attr_reader :premises, :run_time_values, :observers, :assumptions
+
+      # Whose gems the contract's own conformance runs on: nil for the gems
+      # the pipeline's conformances share, :target for the target's own.
+      attr_reader :conformance_gems
 
       # One sentence on what the contract types.
       def about(sentence = nil) = sentence ? @about = sentence : @about
@@ -65,8 +70,17 @@ module Contracts
         @run_time_values[value] = how ? "argument" : "#{held.keys.first}: #{held.values.first}"
       end
 
-      # The conformances that run the methods the contract reads.
-      def observed_by(*names) = @observers.concat(names)
+      # The conformances that run the methods the contract reads. The
+      # contract's own conformance runs on the gems that the pipeline's
+      # conformances share, where the shop boots. `on: :target` says it
+      # needs the target's own bundle instead, for a gem the shop does not
+      # hold or one that the shop cannot boot with; such a conformance
+      # boots no application.
+      def observed_by(*names, on: nil)
+        raise ArgumentError, "a conformance runs on: :target, or on the shared gems with no `on`" unless [nil, :target].include?(on)
+        @conformance_gems = on if on
+        @observers.concat(names)
+      end
 
       # What the contract takes for true of an application without a check.
       def assumes(*sentences) = @assumptions.concat(sentences)
@@ -134,8 +148,13 @@ module Contracts
     def files = run.files
     def report = run.report
     # The signatures of the stages before this contract.
-    def text = run.text
+    def text = @text || run.text
     def written = Written.new(text)
+
+    # Changes the signatures of the stages before, such as a member for an
+    # interface that one of them declared. The block gets those signatures
+    # and gives them back changed. What `add` adds comes after them.
+    def rewrite = @text = yield(text)
 
     # What the contract's conformance saw the application's gems do. The
     # run stops here when no conformance ran, when it found other files
@@ -171,11 +190,11 @@ module Contracts
     end
 
     def result
-      return [text, @notes.merge(unresolved: @stopped)] if @stopped
-      return [text, @notes] if @added.empty?
+      return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
+      return [run.text, @notes] if @added.empty? && text == run.text
       # A contract may not add a line that its premises do not hold.
       catch(:stopped) { sources } unless @contract.premises.empty?
-      return [text, @notes.merge(unresolved: @stopped)] if @stopped
+      return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
       report = @notes.merge(written: true)
       report[:sources] = @sources if @sources
       report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
@@ -221,7 +240,12 @@ module Contracts
       @uses = []
       @ruby = +""
       @rbs = +""
+      @superclass = nil
     end
+
+    # The class that the probe's class inherits from, for uses that are
+    # calls of its own methods, such as an assertion in a test case.
+    def inherits(superclass) = @superclass = superclass.delete_prefix("::")
 
     # A use that the signatures must take: the expression has this type.
     def accepts(expression, as:, **values) = @uses << [expression, values, as, nil]
@@ -240,9 +264,9 @@ module Contracts
     def run(signature)
       return 0 if @uses.empty?
       head = @ruby.lines.size + 1
-      ruby = "#{@ruby}class #{@name}Probe\n" + @uses.each_with_index.map { |(expression, values), index| "  def use_#{index}(#{values.keys.join(', ')}) = #{expression}\n" }.join + "end\n"
+      ruby = "#{@ruby}class #{@name}Probe#{" < #{@superclass}" if @superclass}\n" + @uses.each_with_index.map { |(expression, values), index| "  def use_#{index}(#{values.keys.join(', ')}) = #{expression}\n" }.join + "end\n"
       # The type is in parentheses, so a union needs none where it is written.
-      rbs = "#{@rbs}class #{@name}Probe\n" + @uses.each_with_index.map { |(_, values, type), index| "  def use_#{index}: (#{values.values.join(', ')}) -> (#{type})\n" }.join + "end\n"
+      rbs = "#{@rbs}class #{@name}Probe#{" < ::#{@superclass}" if @superclass}\n" + @uses.each_with_index.map { |(_, values, type), index| "  def use_#{index}: (#{values.values.join(', ')}) -> (#{type})\n" }.join + "end\n"
       seen = Portable.measure({ "app/#{@name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}_probe.rb" => ruby }, signature + rbs)[:diagnostics]
       expected = @uses.each_with_index.filter_map { |(_, _, _, refused), index| [head + 1 + index, refused] if refused }
       unless seen.map { _1.values_at(:line, :id) }.sort == expected.sort

@@ -5,11 +5,13 @@
 #
 #   ruby list.rb [Gemfile.lock]
 #     a line for each contract: its name, its folder, its Lean model or
-#     "-", and what its conformance reads ("cases", "plan", both with a
-#     comma, or "-" for a contract with no conformance or one that reads
-#     neither), with a tab between two. With a lock, a contract of a gem
-#     the lock does not hold is left out, and an order that cannot be
-#     kept stops the run here, before any conformance.
+#     "-", and what its conformance needs, with a tab between two. The
+#     needs are words with a comma between two: "cases" (the cases its
+#     model prints), "plan" (the files the contract stands on), and
+#     "target" (the target's own bundle), or "-" for a contract with no
+#     conformance or one that needs none of them. With a lock, a contract
+#     of a gem the lock does not hold is left out, and an order that
+#     cannot be kept stops the run here, before any conformance.
 
 require_relative "contracts"
 
@@ -24,6 +26,7 @@ contracts.each do |contract|
   if contract.conformance
     reads << "cases" if contract.cases?
     reads << "plan" unless contract.implementation.premises.empty?
+    reads << "target" if contract.implementation.conformance_gems == :target
   end
   # Bash's read folds an empty field between two tabs, so none is empty.
   puts [contract.name, contract.folder, contract.model || "-", reads.empty? ? "-" : reads.join(",")].join("\t")

@@ -162,7 +162,8 @@ lean --run verification/lean/Action.lean > "$output/action_cases.txt"
 # The contracts that live in folders of their own (verification/contracts).
 # No line here names one: the list gives those that the app's lock calls
 # for, each with its folder, its Lean model, and what its conformance
-# reads: the cases its model prints, the plan of the files it stands on.
+# needs: the cases its model prints, the plan of the files it stands on,
+# the target's own bundle in place of the one the conformances share.
 bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/contracts.txt"
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   mkdir -p "$output/contracts/$contract"
@@ -177,7 +178,11 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
       given+=(--plan "$output/contracts/$contract/plan.json")
     fi
     (
-      conformance_bundle
+      if [[ ,$reads, == *,target,* ]]; then
+        target_bundle
+      else
+        conformance_bundle
+      fi
       conformance "$folder/${contract}_conformance.rb" "${given[@]}"
     ) > "$output/contracts/$contract/observations.json"
   fi

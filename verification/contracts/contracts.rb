@@ -21,7 +21,25 @@ module Contracts
   # the stage whose signatures they read. A contract names one with `after`, or
   # the name of another folder contract; with no `after` it runs at the last
   # place, where every earlier stage is declared.
-  PLACES = %w[formatted application_surface with_application].freeze
+  #
+  # A stage that is still a module of an area directory has a place after
+  # it, named as the stage, so the contract that runs next can move into a
+  # folder before the stage does. When the stage moves too, its contract
+  # takes the name: the place goes from this list and from the chain in
+  # application/portable.rb in the same change. One name a line, so two
+  # sessions that take two places out change two lines.
+  PLACES = %w[
+    assertions
+    assertion_calls
+    formatted
+    application_surface
+    core_ext
+    transaction
+    global_id
+    model_surface
+    capybara
+    with_application
+  ].freeze
 
   Refused = Class.new(StandardError)
 
@@ -63,6 +81,7 @@ module Contracts
       own = "#{name}_conformance"
       raise Refused, "#{folder} holds #{own}.rb, and Contracts::#{constant} does not name it with `observed_by`" if conformance && !written.observers.include?(own)
       raise Refused, "Contracts::#{constant} names #{own} with `observed_by`, and #{folder} holds no #{own}.rb" if !conformance && written.observers.include?(own)
+      raise Refused, "Contracts::#{constant} says where a conformance runs, and #{folder} holds no #{own}.rb" if !conformance && written.conformance_gems
       written
     end
 
@@ -107,6 +126,9 @@ module Contracts
   def self.ordered(contracts, places = PLACES)
     by_place = places.to_h { [_1, []] }
     names = contracts.map(&:name)
+    # A contract that follows such a name would run twice, or not at all.
+    both = names & places
+    raise Refused, "#{both.first} is a contract and a place of the pipeline: take the place out of PLACES and out of application/portable.rb" unless both.empty?
     contracts.each do |contract|
       known = places.include?(contract.after) || names.include?(contract.after)
       raise Refused, "#{contract.name} runs after #{contract.after}, which is no place of the pipeline (#{places.join(', ')}) and no contract here" unless known
@@ -134,6 +156,7 @@ module Contracts
       @report = report
       @report[:contracts] = {}
       @signatures = {}
+      @staged = []
     end
 
     # Runs the contracts of one place on the signatures of that stage.
@@ -141,6 +164,7 @@ module Contracts
     # those: the block measures a text, and is not asked when no contract
     # changed the text, as the stages of the chain do.
     def stage(place, text, measured)
+      @staged << place
       @order.fetch(place).each do |contract|
         folder = File.join(@base.fetch(:output), "contracts", contract.name)
         FileUtils.mkdir_p(folder)
@@ -161,6 +185,10 @@ module Contracts
     # after its contract, and raises when the refusals are not the ones it
     # expects.
     def probes
+      # A place that the chain never reached would leave its contracts out
+      # of the run without a word.
+      missed = @order.reject { |place, contracts| contracts.empty? || @staged.include?(place) }
+      raise Refused, "the pipeline ran no contract at #{missed.keys.join(', ')}: #{missed.values.flatten.map(&:name).join(', ')}" unless missed.empty?
       @signatures.to_h do |contract, text|
         implementation = contract.implementation
         count = implementation.respond_to?(:probe) ? implementation.probe(text, @report[:contracts].fetch(contract.name.to_sym)) : 0

@@ -448,11 +448,18 @@ module Portable
     report[:generated] = measure(files, text)
     test_rbs, report[:assertions] = PortableTests.generate(files.select { |path, _| path.start_with?("test/") }, File.read("#{root}/Gemfile.lock"), cache,
       files.select { |path, _| path.start_with?("app/", "lib/") })
+    # The contracts that live in folders of their own (contracts/README.md)
+    # run between the stages of this chain, each at the place it names. A
+    # place that takes no measure is one where no stage reads a measure.
+    # The two places here hold the signatures of the test helpers alone.
+    contracts = Contracts::Pipeline.new(Contracts.for(lock), root:, files:, lock:, cache:, output:, report:)
+    test_rbs, = contracts.stage("assertions", test_rbs, nil) { nil }
     test_rbs, report[:assertion_calls] = PortableAssertionCalls.render(test_rbs, "#{output}/assertion_call_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:assertion_calls].delete(:certificate))
       File.write("#{output}/AssertionCallChecks.lean", certificate)
     end
+    test_rbs, = contracts.stage("assertion_calls", test_rbs, nil) { nil }
     test_rbs, report[:cable_assertions] = PortableCableAssertions.render(test_rbs, "#{output}/cable_assertion_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:cable_assertions].delete(:certificate))
@@ -507,9 +514,6 @@ module Portable
     RBS::Parser.parse_signature(formatted)
     File.write("#{output}/formatted.rbs", formatted)
     report[:formatted] = formatted == numeric ? report[:aggregated] : measure(summarized, formatted)
-    # The contracts that live in folders of their own (contracts/README.md)
-    # run between the stages of this chain, each at the place it names.
-    contracts = Contracts::Pipeline.new(Contracts.for(lock), root:, files:, lock:, cache:, output:, report:)
     parameters, report[:parameterized] = contracts.stage("formatted", formatted, report[:formatted]) { measure(summarized, _1) }
     routed, report[:routes] = PortableRoutes.render(root, files, report, output, parameters, cache)
     RBS::Parser.parse_signature(routed)
@@ -551,24 +555,25 @@ module Portable
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
     application, report[:application_surface] = PortableApplication.render(root, files, report, output, queries, cache)
-    # The folder contracts that sit beside the application's surface. No
-    # stage reads a measure here, so none is taken.
     application, = contracts.stage("application_surface", application, nil) { nil }
     application, report[:core_ext] = PortableCoreExt.render(application, "#{output}/core_ext_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:core_ext].delete(:certificate))
       File.write("#{output}/CoreExtChecks.lean", certificate)
     end
+    application, = contracts.stage("core_ext", application, nil) { nil }
     application, report[:transaction] = PortableTransaction.render(application, "#{output}/transaction_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:transaction].delete(:certificate))
       File.write("#{output}/TransactionChecks.lean", certificate)
     end
+    application, = contracts.stage("transaction", application, nil) { nil }
     application, report[:global_id] = PortableGlobalID.render(application, "#{output}/global_id_observations.json",
       File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:global_id].delete(:certificate))
       File.write("#{output}/GlobalIDChecks.lean", certificate)
     end
+    application, = contracts.stage("global_id", application, nil) { nil }
     application, report[:reader_expressions] = PortableReaderExpressions.render(application, files, report.fetch(:models),
       "#{output}/reader_expression_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:reader_expressions].delete(:certificate))
@@ -580,10 +585,12 @@ module Portable
     application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
     application, report[:library_surface] = PortableLibrarySurface.render(application, output)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files))
+    application, = contracts.stage("model_surface", application, nil) { nil }
     application, report[:capybara] = PortableCapybara.render(application, files, output, File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:capybara].delete(:certificate))
       File.write("#{output}/CapybaraChecks.lean", certificate)
     end
+    application, = contracts.stage("capybara", application, nil) { nil }
     application, report[:devise] = PortableDevise.render(application, files, root, output, File.binread("#{root}/Gemfile.lock"), cache)
     if (certificate = report[:devise].delete(:certificate))
       File.write("#{output}/DeviseChecks.lean", certificate)

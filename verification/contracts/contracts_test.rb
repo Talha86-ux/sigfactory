@@ -76,6 +76,19 @@ class ContractsTest < Minitest::Test
     # A conformance of another contract can observe this one too.
     other = root("shapes/plain_guest" => "    observed_by \"stamp_conformance\"\n#{WRITE % 'Guest'}")
     assert_equal ["stamp_conformance"], Contracts.all(other).first.implementation.observers
+    away = root("shapes/plain_away" => "    observed_by \"stamp_conformance\", on: :target\n#{WRITE % 'Away'}")
+    assert_match(/says where a conformance runs, and .* holds no plain_away_conformance\.rb/, refusal.call(away))
+  end
+
+  # The contract says whose gems its conformance runs on, and the list
+  # hands that to the script that runs it.
+  def test_a_conformance_can_ask_for_the_gems_of_the_target
+    dir = root("shapes/plain_far" => "    observed_by \"plain_far_conformance\", on: :target\n#{WRITE % 'Far'}",
+               "shapes/plain_near" => "    observed_by \"plain_near_conformance\"\n#{WRITE % 'Near'}")
+    %w[plain_far plain_near].each { File.write(File.join(dir, "shapes/#{_1}/#{_1}_conformance.rb"), "") }
+    far, near = Contracts.all(dir).map(&:implementation)
+    assert_equal [:target, nil], [far.conformance_gems, near.conformance_gems]
+    assert_match(/on: :target/, assert_raises(ArgumentError) { far.observed_by("x", on: :moon) }.message)
   end
 
   def test_a_contract_runs_after_the_one_it_names
@@ -92,6 +105,20 @@ class ContractsTest < Minitest::Test
     assert_match(/lost_place runs after nowhere/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(unknown)) }.message)
     circle = root("shapes/circle_a" => idle("    after \"circle_b\""), "shapes/circle_b" => idle("    after \"circle_a\""))
     assert_match(/wait for each other: circle_a, circle_b/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(circle)) }.message)
+    # A stage that moved into a folder took its name with it.
+    moved = root("shapes/formatted" => idle)
+    assert_match(/formatted is a contract and a place/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(moved)) }.message)
+  end
+
+  # A contract can follow a stage that has not moved yet, and the stage's
+  # own contract takes that name when it moves.
+  def test_a_contract_keeps_its_place_when_the_stage_before_it_moves
+    late = "shapes/late_stage"
+    before = Contracts.ordered(Contracts.all(root(late => idle("    after \"early_stage\""))), %w[first_place early_stage])
+    assert_equal({ "first_place" => [], "early_stage" => %w[late_stage] }, before.transform_values { _1.map(&:name) })
+    both = root(late => idle("    after \"early_stage\""), "shapes/early_stage" => idle("    after \"first_place\""))
+    after = Contracts.ordered(Contracts.all(both), %w[first_place])
+    assert_equal({ "first_place" => %w[early_stage late_stage] }, after.transform_values { _1.map(&:name) })
   end
 
   def test_each_contract_runs_the_same_way
@@ -117,6 +144,31 @@ class ContractsTest < Minitest::Test
     assert_equal "class ::Start\nend\nclass ::First\nend\n", File.read(File.join(output, "contracts/run_first/signature.rbs"))
     assert_equal({ "seen" => %w[summary contracts], "written" => true }, JSON.parse(File.read(File.join(output, "contracts/run_second/report.json"))))
     assert_equal({ run_first: 6, run_second: 0, run_silent: 0 }, pipeline.probes)
+  end
+
+  def test_a_contract_can_change_what_the_stages_before_wrote
+    change = "    def self.write(page)\n      page.rewrite { |text| text.sub(\"class ::Start\\n\", \"class ::Start\\n  def size: () -> ::Integer\\n\") }\n%s    end"
+    dir = root("shapes/change_only" => format(change, ""),
+               "shapes/change_more" => "    after \"change_only\"\n" + format(change.sub("size", "count"), "      page.add(\"class ::More\\nend\\n\")\n"),
+               "shapes/change_stop" => "    after \"change_more\"\n" + format(change, "      page.stop(\"nothing to say\")\n"))
+    Dir.mktmpdir do |output|
+      report = {}
+      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      text, = pipeline.stage("with_application", "class ::Start\nend\n", nil) { nil }
+      assert_equal "class ::Start\n  def count: () -> ::Integer\n  def size: () -> ::Integer\nend\nclass ::More\nend\n", text
+      # A contract that stops keeps nothing of what it changed.
+      assert_equal({ change_only: { written: true }, change_more: { written: true }, change_stop: { unresolved: "nothing to say" } }, report[:contracts])
+    end
+  end
+
+  # A place that the chain does not reach would leave its contracts out.
+  def test_a_place_that_never_ran_stops_the_run
+    dir = root("shapes/left_out" => idle("    after \"formatted\""))
+    Dir.mktmpdir do |output|
+      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
+      pipeline.stage("with_application", "", nil) { nil }
+      assert_match(/ran no contract at formatted: left_out/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+    end
   end
 
   def test_signatures_that_do_not_parse_stop_the_run

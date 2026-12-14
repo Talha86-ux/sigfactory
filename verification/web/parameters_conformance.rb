@@ -18,7 +18,7 @@ Tempfile.create(["parcel", ".txt"]) do |file|
              "hash" => [{ key: "value" }], "array" => [["sample"], []] }
   seen = []
   count = 0
-  STDIN.each_line do |line|
+  ARGF.each_line do |line|
     key, expected = line.split
     values = inputs.fetch(key)
     seen << key

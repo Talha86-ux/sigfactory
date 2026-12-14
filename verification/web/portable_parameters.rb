@@ -4,6 +4,8 @@ require_relative "portable_actions"
 require_relative "../dependencies/method_digests"
 
 module PortableParameters
+  # parameters_conformance reads each Lean case through Parameters and a controller.
+  OBSERVED_BY = %w[parameters_conformance].freeze
   RUN_TIME_VALUES = {
     "ActionController::Parameters::PERMITTED_SCALAR_TYPES" =>
       "guarded: the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app"

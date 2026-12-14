@@ -202,6 +202,15 @@ bundle exec ruby -e \
   target_bundle
   conformance "$root"/verification/testing/capybara_conformance.rb "$output/capybara_plan.json"
 ) > "$output/capybara_observations.json"
+# The integration test's requests and assertions need no app: the
+# conformance runs them on the target's gems against a Rack lambda.
+bundle exec ruby -e \
+  'require_relative "verification/testing/portable_integration"; puts JSON.pretty_generate(PortableIntegration.evidence(File.binread(ARGV.fetch(0)), ARGV.fetch(1)) || { unresolved: "no verified integration sources" })' \
+  "$app/Gemfile.lock" "$cache" > "$output/integration_evidence.json"
+(
+  target_bundle
+  conformance "$root"/verification/testing/integration_conformance.rb - "$output/integration_evidence.json"
+) > "$output/integration_observations.json"
 bundle exec ruby -e \
   'require_relative "verification/web/portable_devise"; plan = PortableDevise.plan(File.binread(ARGV.fetch(0)), ARGV.fetch(1)); plan[:requests] = PortableDevise.mappings(File.binread(ARGV.fetch(2))) unless plan[:unresolved]; puts JSON.pretty_generate(plan)' \
   "$app/Gemfile.lock" "$cache" "$app/config/routes.rb" > "$output/devise_plan.json"

@@ -7,6 +7,9 @@ require "json"
 require "prism"
 
 module PortableIntegration
+  # The conformance runs requests and assertions against a Rack lambda.
+  OBSERVED_BY = %w[integration_conformance].freeze
+
   INTEGRATION = "lib/action_dispatch/testing/integration.rb"
   # get and post forward their keywords to Session#process, so the helpers
   # take the keywords the locked process takes, whatever the version.

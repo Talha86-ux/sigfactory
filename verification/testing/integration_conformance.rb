@@ -1,8 +1,15 @@
 # frozen_string_literal: true
 
-require_relative "../dependencies/archive_activation"
 activation, evidence_path = ARGV
-pins = ArchiveActivation.activate(activation)
+# With "-" the process stands on the bundle it runs in, as the portable
+# check runs it on the app's gems; otherwise it activates the archived
+# closure that integration_check.sh installs.
+if activation == "-"
+  pins = {}
+else
+  require_relative "../dependencies/archive_activation"
+  pins = ArchiveActivation.activate(activation)
+end
 require "json"
 require "digest"
 require "active_support"
@@ -57,6 +64,10 @@ module IntegrationConformance
 end
 
 evidence = JSON.parse(File.read(evidence_path))
+if evidence["unresolved"]
+  puts JSON.pretty_generate(evidence)
+  exit
+end
 evidence.each do |path, row|
   gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }
   raise "Missing pinned source #{path}" unless gem

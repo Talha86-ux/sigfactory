@@ -17,6 +17,7 @@ The rules, which the skill gives in full:
 - A contract names the conformances that observe it in `OBSERVED_BY`. In a pipeline, a body that nobody read then stands when one of those conformances ran the method with that body, and the run stops when none did. A reviewed body is the stronger grade, not the only gate.
 - A conformance writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It never reads or writes the app's data.
 - A signature from outside, such as a line of an RBS collection or of a gem's own signature files, is a candidate for the pipeline and never a premise, and `verification/` holds no such file. `verification/signatures/candidates.rb` writes one only when a conformance on the app's gems saw it hold, and never makes it wider to fit.
+- A Lean theorem is written for every application first, over the inputs the contract reads, and Lean proves the checker of a plan that Ruby makes. A certificate for the shop or a target is a test that runs where sigfactory is built, it fails when its subject is taken away, and no type a gem user gets stands on it. A new contract becomes a row of an existing certificate writer where the evidence has the same shape.
 - `verification/metrics/premises.rb --check` holds the counts that may only go down: bare markers, methods with no claim, contracts with no `RUN_TIME_VALUES`, and contracts with no `OBSERVED_BY`.
 
 ## What this is

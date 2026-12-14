@@ -97,6 +97,16 @@ Record each result as one record per unit, one item per line, so the counts in [
 
 Keep declarations grounded in evidence. Record unknowns and excluded cases with a reason. Keep Lean and conformance tooling under `verification/` unless the task calls for a product change. Use the conventions in [AGENTS.md](../../../AGENTS.md) for changes that reach `lib/`.
 
+## Say what a Lean proof holds for
+
+The machine of a gem user has no Lean. A proof helps that user only when it holds for every application: sigfactory then ships what the proof allows, and not the proof.
+
+- **Write the theorem for every application first.** State it over what the contract reads: the facts, each table of `RUN_TIME_VALUES` as an argument, and the premises as hypotheses. It names no value of the shop or of a target. `success_has_scalar` in `verification/lean/Parameters.lean` is such a theorem: it holds for every input.
+- **Prove a checker, and let Ruby make the plan.** Some rules decide per application: which keys, which columns, which methods. For such a rule, Lean defines a function from the facts and a proposed plan to accept or refuse, and proves that an accepted plan has the property. Ruby makes the plan. Ruby is checked, never trusted. When a contract moves into the gem, tests hold its Ruby check to the Lean function on the same cases, because the gem cannot call Lean.
+- **A certificate is a test.** A generated Lean file for the shop or a target says that the pipeline wrote, for that application, what the theorem allows. It runs where sigfactory is built. No type that a user gets stands on a certificate of another application.
+- **Show that a certificate can fail.** For a new or changed certificate, run it with its subject taken away: once with the type removed from both the report and the RBS, and once with the type changed in one of the two. Each run must fail. A certificate that passes with nothing to check says nothing. Keep the two cases as a test.
+- **Give a writer a table before you write another.** Each contract came with a certificate writer of its own, and `ls verification/*/*certificate*.rb` listed 44 on 2026-12-14. Before you add one, find a writer whose evidence has the same shape and give it the new contract as a row. That count goes down, not up.
+
 ## Tie a contract to the code by premises
 
 A contract is keyed on premises about the library's code, never on a gem version. Its Lean proof is written once, for every code that meets the premises. When a locked gem changes, a machine checks the premises again, and a contract whose premise fails goes back to `untyped` and names the premise. Write no list of versions in the code. [The plan](../../../verification/PLAN.md#current-decision) has the decision, and [the notes](../../../verification/README.md#what-a-contract-stands-on) have the checks.

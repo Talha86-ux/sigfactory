@@ -39,6 +39,10 @@ printf 'gems:\n  - name: ractor-dispatch\n    ignore: true\n' >> rbs_collection.
 if [ ! -e config/database.yml ] && [ -e config/database.ci.yml ]; then
   cp config/database.ci.yml config/database.yml
 fi
+# Lobsters commits a sample only, with SQLite files inside the copy.
+if [ ! -e config/database.yml ] && [ -e config/database.yml.sample ]; then
+  cp config/database.yml.sample config/database.yml
+fi
 bundle "_${bundler}_" install --quiet
 # db:prepare would also run the seeds, and CodeTriage's seeds enqueue jobs
 # into Redis, so only the schema is loaded.

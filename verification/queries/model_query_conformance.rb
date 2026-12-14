@@ -329,6 +329,7 @@ module ModelQueryConformance
     enum :stage, %i[queued dispatched], default: :queued
     enum :delivery, { first_stop: 20, final_stop: 20, recalled: -4 }
     attribute :amount, Money::Type.new
+    # For `[]` by the name of an alias; the alias contract observes the alias itself.
     alias_attribute :remarks, :description
     scope :observed, -> { where.not(seen_at: nil) } do
       def newest_first = order(seen_at: :desc)
@@ -337,27 +338,6 @@ module ModelQueryConformance
     def self.labelled = where.not(label: nil)
     before_create { raise ActiveRecord::Rollback if label == "rollback" }
     before_destroy { throw :abort if label == "blocked" }
-  end
-
-  def self.attribute_alias(shelf, keeper)
-    fresh = Parcel.create!(shelf:, keeper:, label: "annotated", remarks: "initial")
-    read = [fresh.description, fresh.remarks] == ["initial", "initial"]
-    fresh.remarks = "changed"
-    fresh.save!
-    setter = fresh.reload.description == "changed" && fresh.remarks == "changed"
-    scope = Parcel.where(remarks: "changed")
-    sql_pluck = scope.pluck(:remarks) == ["changed"]
-    loaded_pluck = scope.load.pluck(:remarks) == ["changed"]
-    fresh.remarks = nil
-    fresh.save!
-    actual = { read:, setter: setter && fresh.reload.description.nil?,
-      query: Parcel.where(id: fresh.id, remarks: nil).exists?,
-      sql_pluck:, loaded_pluck:, nullable: fresh.remarks.nil? }
-    raise "Unexpected attribute alias results" unless actual.values.all?
-    reserved = [ActiveRecord::Base, ApplicationRecord].flat_map do |klass|
-      klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
-    end.map(&:to_s).uniq.sort
-    actual.merge(reserved:)
   end
 
   class Tag < ActiveRecord::Base
@@ -523,7 +503,7 @@ module ModelQueryConformance
   end
 
   def self.run(singular_sources:, through_sources:, polymorphic_sources:,
-    alias_sources:, nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:,
+    nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
@@ -760,7 +740,6 @@ module ModelQueryConformance
     singular = singular_association(shelf) if singular_sources
     through = through_association(shelf, keeper) if through_sources
     polymorphic = polymorphic_association(shelf, keeper) if polymorphic_sources
-    attribute_alias = attribute_alias(shelf, keeper) if alias_sources
     nested_observation = nested_attributes(keeper) if nested_sources
     # A through collection is a collection too, and must answer the same.
     on_has_many = collection_queries(shelf.parcels, Parcel, association: :keeper, column: :label)
@@ -773,7 +752,7 @@ module ModelQueryConformance
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
-      singular:, through:, polymorphic:, attribute_alias:, nested_attributes: nested_observation,
+      singular:, through:, polymorphic:, nested_attributes: nested_observation,
       collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
@@ -796,11 +775,10 @@ if $PROGRAM_NAME == __FILE__
     singular_sources = plan.fetch("sources").key?("lib/active_record/associations/singular_association.rb")
     through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
     polymorphic_sources = plan.fetch("sources").key?("lib/active_record/associations/belongs_to_polymorphic_association.rb")
-    alias_sources = plan.fetch("sources").key?("lib/active_record/attribute_methods.rb")
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
                ModelQueryConformance.run(singular_sources:, through_sources:, polymorphic_sources:,
-                 alias_sources:, nested_sources:, iteration_sources: plan["relation_iteration"],
+                 nested_sources:, iteration_sources: plan["relation_iteration"],
                  ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
                  validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan)
              else

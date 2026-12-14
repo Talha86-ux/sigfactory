@@ -9,6 +9,7 @@ require "minitest/autorun"
 require "tmpdir"
 require_relative "contracts"
 require_relative "index"
+require_relative "../queries/portable_model_sheet"
 
 class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
@@ -467,6 +468,45 @@ class ContractsTest < Minitest::Test
   end
 
   # A place that the chain does not reach would leave its contracts out.
+  # At a place of the model queries a contract writes no line: it puts
+  # keys and members on the sheets, and its signatures are the text that
+  # the chain wrote from the sheets.
+  def test_a_contract_puts_keys_and_members_on_the_sheets_of_the_models
+    put = "    def self.write(page)\n      page.models.each do |sheet|\n        sheet.key(\"label\", write: \"::String\", pluck: \"::String?\")\n        sheet.member(:aliases, \"  def label: () -> ::String?\\n\", on: %i[model])\n      end\n      page.note(models: page.models.map(&:name))\n    end"
+    dir = root("shapes/sheet_key" => "    after \"model_keys\"\n#{put}",
+               "shapes/sheet_reader" => "    after \"sheet_key\"\n    def self.write(page) = page.note(keys: page.models.flat_map { _1.write.keys })")
+    sheet = PortableModelSheet.new("Parcel", {}, Prism.parse("class Parcel\nend\n").value.statements.body.first)
+    Dir.mktmpdir do |output|
+      report = {}
+      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      before = "class ::Start\nend\n"
+      text, = pipeline.stage("model_keys", before, nil, models: [sheet]) { flunk }
+      assert_equal before, text
+      assert_equal [{ "label" => "::String" }, {}, { "label" => "::String?" }, "  def label: () -> ::String?\n"], [sheet.write, sheet.where, sheet.pluck, sheet.members(:model)]
+      # What a contract put on a sheet counts as written, and what one
+      # read there does not.
+      assert_equal({ sheet_key: { models: ["Parcel"], written: true }, sheet_reader: { keys: ["label"] } }, report[:contracts])
+      # Until the chain says what it wrote from the sheets, the examples
+      # and the certificates would read signatures without the members.
+      assert_match(/did not say what it wrote from the sheets of the models, which sheet_key, sheet_reader/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+      whole = "#{before}class ::Parcel\n#{sheet.members(:model)}end\n"
+      pipeline.sheets_written(whole)
+      assert_equal [whole, whole], [pipeline.signatures("sheet_key"), File.read(File.join(output, "contracts/sheet_key/signature.rbs"))]
+      pipeline.probes
+      assert_raises(RBS::ParsingError) { pipeline.sheets_written("class ::Open\n") }
+    end
+    key = Contracts.all(dir).find { _1.name == "sheet_key" }.implementation
+    assert_match(/hands on no models/, assert_raises(RuntimeError) { key.render(Contracts::Run.new(files: {}, report: {}, text: "")) }.message)
+    # A sheet cannot give back what stands on it, so a contract that
+    # stops after it put something there is an error.
+    late = Contracts.all(root("shapes/sheet_stop" => put.sub("      page.note", "      page.stop(\"nothing to say\")\n      page.note"))).first.implementation
+    fresh = PortableModelSheet.new("Parcel", {}, Prism.parse("class Parcel\nend\n").value.statements.body.first)
+    assert_match(/SheetStop stopped \(nothing to say\) after it put a key or a member on a model's sheet/,
+      assert_raises(RuntimeError) { late.render(Contracts::Run.new(files: {}, report: {}, text: "", models: [fresh])) }.message)
+    early = Contracts.all(root("shapes/sheet_wait" => "    def self.write(page)\n      page.models\n      page.stop(\"nothing to say\")\n    end")).first.implementation
+    assert_equal ["", { unresolved: "nothing to say" }], early.render(Contracts::Run.new(files: {}, report: {}, text: "", models: [fresh]))
+  end
+
   def test_a_place_that_never_ran_stops_the_run
     dir = root("shapes/left_out" => idle("    after \"formatted\""))
     Dir.mktmpdir do |output|

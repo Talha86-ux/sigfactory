@@ -176,6 +176,7 @@ A contract reads the signatures of the stages before it. `after` names the stage
 | `assertions` | The test helpers alone, with no model. For a contract that types an assertion. |
 | `formatted` | Models, the test helpers, and the value stages. Before routes, cookies, redirects, and responses. |
 | `application_surface` | The routes, the model queries, and the application's own surface. Before the stages that type calls into the gems. |
+| `model_keys`, `model_members` | The sheets of the models, inside the model query stage. See "A contract of the model queries". |
 | `with_application` | Everything the chain in `application/portable.rb` writes. This is the place of a contract with no `after`. |
 
 Two contracts at the same place run by name.
@@ -185,6 +186,34 @@ The order is that of every contract here, and an application runs the ones its l
 `PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it, or will have one when its neighbour moves (`testing`, `routed`, `model_queries`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
 
 Between `formatted` and `application_surface` the pipeline measures the application after each stage that wrote, and after each contract that wrote at a place there. A contract at such a place needs no word for it.
+
+## A contract of the model queries
+
+The model query stage ([`queries/portable_model_queries.rb`](../queries/portable_model_queries.rb)) writes one set of declarations a model: its class, its relation, its collection, and more. Many rules add to the same declarations, so no rule there writes a line. Each puts what it found on the model's sheet ([`queries/portable_model_sheet.rb`](../queries/portable_model_sheet.rb)), and the stage writes the sheets at its end. [`queries/README.md`](../queries/README.md) has the steps under "How the stage writes".
+
+A contract joins that stage at one of two places:
+
+| Place | What stands on the sheets there |
+| --- | --- |
+| `model_keys` | The keys of the columns, the associations, and the enums of each model, with the type each has in `create!`, in `where`, and in `pluck`. For a contract that adds a key. |
+| `model_members` | Every key, and the members of every rule that is still a method of the stage. For a contract that reads the keys and adds members. |
+
+A contract at `model_keys` that reads the keys of another says `after` that contract.
+
+`page.models` gives the sheets, one a model that gets a query interface. The contract uses the words of a sheet:
+
+- `sheet.key(name, write:, where:, pluck:)` adds a key, with its type in each use. A use that is left out does not take the key.
+- `sheet.member(family, text, on: [...])` adds the lines of the contract to the declarations it names (`:model`, `:relation`, `:collection`, `:chain`, `:left`). `ORDER` in the sheet's file says where the lines of each family stand in a declaration, and a new family gets its place in that list in the same change.
+- `sheet.found(name: value)` says what the contract found for the model, for the rules after it. The model's class body is there as `sheet.statements`, `sheet.calls`, and `sheet.defs`, and its schema facts as `sheet.model`.
+
+The rules that differ from another contract:
+
+- What stands on a sheet cannot be taken off again. So `page.models` stops the contract when a file it stands on does not stand on this lock, and the contract calls `page.observed` before it puts the first key or member on a sheet. A contract that calls `page.stop` after that stops the run with an error.
+- The contract's `signature.rbs` is the text after the stage wrote the sheets, and `examples` and `certify` read that text: a member on a sheet is no signature yet. The chain says so with `contracts.sheets_written(text)`, and the run stops when it does not.
+- `page.add` still adds text. It stands before the declarations that the sheets give.
+- `page.note` holds the report as before, and a test gives the sheets as `written(..., models: [...])`.
+
+A rule of the stage moves into a folder once every rule that is still a method there and reads what it found has moved: the methods run between the two places, so they cannot read what a contract at `model_members` finds. [`attribute_aliases`](gems/activerecord/attribute_aliases/) is the first such contract. Its part of the stage's conformance, of the certificate writer, and of the Lean model moved with it, each into the folder.
 
 ## Moving a contract here
 

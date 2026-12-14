@@ -147,21 +147,6 @@ theorem polymorphic_row_preserves_tag_and_key (tag : String) (key : Nat)
 theorem missing_encoded_key_matches_no_row (tag : String) (rows : List PolymorphicRow) :
     polymorphicRows tag none rows = [] := rfl
 
-def resolveAlias (name column supplied : String) : String :=
-  if supplied == name then column else supplied
-
-theorem alias_reads_column {α : Type} (name column : String) (read : String → Option α) :
-    read (resolveAlias name column name) = read column := by
-  simp [resolveAlias]
-
-def writeAlias {α : Type} (name column : String) (value : Option α) (row : String → Option α) :
-    String → Option α :=
-  fun key => if key == resolveAlias name column name then value else row key
-
-theorem alias_writes_column {α : Type} (name column : String) (value : Option α)
-    (row : String → Option α) : writeAlias name column value row column = value := by
-  simp [writeAlias, resolveAlias]
-
 structure NestedChild where
   owner : Nat
   id : Nat

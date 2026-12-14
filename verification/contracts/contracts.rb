@@ -33,6 +33,8 @@ module Contracts
     testing
     formatted
     routed
+    model_keys
+    model_members
     queried
     model_queries
     model_surface
@@ -47,8 +49,9 @@ module Contracts
   # report of the stages before it, and the signatures written so far.
   # `checked` is the files as the checker reads them at the contract's
   # place, with the notes of the stages and contracts before, or nil at a
-  # place that hands none on.
-  Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, :checked, keyword_init: true)
+  # place that hands none on. `models` is the sheet of each model at a
+  # place that hands the sheets on, or nil.
+  Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, :checked, :models, keyword_init: true)
 
   # The files with each note at the end of its line. A note is a comment,
   # so no line and no column of the code moves.
@@ -206,6 +209,7 @@ module Contracts
       @measures = {}
       @checked = {}
       @staged = []
+      @sheeted = []
     end
 
     # Runs the contracts of one place on the signatures of that stage.
@@ -223,14 +227,21 @@ module Contracts
     # place, for a contract that puts a note for the checker in one
     # (`page.annotate`). The block then gets those files with the notes
     # as its second argument, and they are the third value given back.
-    def stage(place, text, measured, open: nil, checked: nil)
+    #
+    # `models:` hands on the sheet of each model (`page.models`). A
+    # contract there puts keys and members on the sheets, and the chain
+    # writes the sheets into the signatures after the last such place. So
+    # the signatures of a contract of this place are not whole until the
+    # chain says what it wrote (`sheets_written`).
+    def stage(place, text, measured, open: nil, checked: nil, models: nil)
       @staged << place
       handed = !checked.nil?
       @order.fetch(place).each do |contract|
         folder = File.join(@base.fetch(:output), "contracts", contract.name)
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "open"), "#{open}\n") if open
-        written, report = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:, checked:))
+        written, report = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:, checked:, models:))
+        @sheeted << contract if models
         RBS::Parser.parse_signature(written)
         File.write(File.join(folder, "signature.rbs"), written)
         File.write(File.join(folder, "report.json"), JSON.pretty_generate(report))
@@ -243,6 +254,19 @@ module Contracts
         text = written
       end
       handed ? [text, measured, checked] : [text, measured]
+    end
+
+    # The signatures with the sheets of the models written into them.
+    # They are the signatures of each contract that ran at a place with
+    # sheets since the last call: its examples and its certificate read
+    # what the checker reads, and a member on a sheet is no signature yet.
+    def sheets_written(text)
+      RBS::Parser.parse_signature(text)
+      @sheeted.each do |contract|
+        File.write(File.join(@base.fetch(:output), "contracts", contract.name, "signature.rbs"), text)
+        @signatures[contract] = text
+      end
+      @sheeted = []
     end
 
     # The measure of the signatures as they stood after one contract, or
@@ -271,6 +295,7 @@ module Contracts
       # of the run without a word.
       missed = @order.reject { |place, contracts| contracts.empty? || @staged.include?(place) }
       raise Refused, "the pipeline ran no contract at #{missed.keys.join(', ')}: #{missed.values.flatten.map(&:name).join(', ')}" unless missed.empty?
+      raise Refused, "the chain did not say what it wrote from the sheets of the models, which #{@sheeted.map(&:name).join(', ')} put members on" unless @sheeted.empty?
       @signatures.to_h do |contract, text|
         implementation = contract.implementation
         count = implementation.respond_to?(:probe) ? implementation.probe(text, @report[:contracts].fetch(contract.name.to_sym)) : 0

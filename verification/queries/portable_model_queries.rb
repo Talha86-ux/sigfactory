@@ -3,7 +3,6 @@
 require_relative "../web/portable_parameters"
 require_relative "../models/portable_enum"
 require_relative "../models/portable_money"
-require_relative "../models/portable_attribute_aliases"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
@@ -129,19 +128,6 @@ module PortableModelQueries
     "lib/active_record/inheritance.rb" => ["store_full_class_name ? base_class.name : base_class.name.demodulize",
       "def polymorphic_class_for(name)"]
   } }.freeze
-  ATTRIBUTE_ALIAS_MARKERS = {
-    "activerecord" => {
-      "lib/active_record/attribute_methods.rb" => [
-        "def alias_attribute(new_name, old_name)",
-        "define_attribute_method_pattern(pattern, old_name, owner: code_generator, as: new_name, override: true)"
-      ],
-      "lib/active_record/relation/query_methods.rb" => [["model.attribute_aliases[key] || key", "attribute_aliases[key] || key"], "field = model.attribute_aliases[field] || field"]
-    },
-    "activemodel" => {
-      "lib/active_model/attribute_methods.rb" => [["self.attribute_aliases = attribute_aliases.merge(new_name => old_name)", "self.attribute_aliases = attribute_aliases.merge(new_name => old_name).freeze"]],
-      "lib/active_model/attribute_assignment.rb" => ["public_send(setter, v)"]
-    }
-  }.freeze
   NESTED_ATTRIBUTE_MARKERS = { "activerecord" => {
     "lib/active_record/nested_attributes.rb" => [
       "def accepts_nested_attributes_for(*attr_names)", "reflection.autosave = true",
@@ -159,8 +145,7 @@ module PortableModelQueries
     sources = PortableParameters.sources(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
     optional_markers = [STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
-      THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS,
-      ATTRIBUTE_ALIAS_MARKERS, NESTED_ATTRIBUTE_MARKERS]
+      THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|
       sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})
     end
@@ -659,18 +644,46 @@ module PortableModelQueries
     end
   end
 
+  # The families that are methods of this file, in the order they run.
+  # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
+  # the whole tables and add members to the model's declarations.
+  KEYS = %i[own_keys].freeze
+  MEMBERS = %i[conditions macros nested_members validations enum_members aggregates joins plucks iteration construction
+    column_writers index predicates orders factories string_builders class_methods].freeze
+
   # The stage in two steps. It first collects a sheet a model
-  # (portable_model_sheet.rb): the families below fill the sheet's three
-  # tables of keys and then add their members to the model's declarations.
-  # Then it writes each sheet. No family writes into the signatures, and
-  # the order of the members is the sheet's.
-  def self.render(text, files, report, conformance_path, lock, cache)
+  # (portable_model_sheet.rb): the families fill the sheet's three tables
+  # of keys and then add their members to the model's declarations. Then
+  # it writes each sheet. No family writes into the signatures, and the
+  # order of the members is the sheet's.
+  #
+  # A family is a method of this file or a contract of a folder
+  # (contracts/README.md, "A contract of the model queries"). The folder
+  # contracts run at two places. `model_keys` comes after the columns and
+  # enums are on the sheets, for a contract that adds keys, and before the
+  # families of KEYS, which read the keys so far. `model_members` comes
+  # after the families of MEMBERS, when the tables are whole. So a family
+  # moves into a folder once every family here that reads what it found
+  # has moved.
+  def self.render(text, files, report, conformance_path, lock, cache, contracts)
     observation = observation(conformance_path, lock, cache)
-    return [text, { unresolved: observation["unresolved"] }] if observation["unresolved"]
-    return [text, { observation:, models: [] }] if report.fetch(:models).empty?
+    # The places are run with no model, so their contracts write nothing
+    # and say so in their reports.
+    without = lambda do |result|
+      contracts.stage("model_keys", text, nil, models: []) { nil }
+      contracts.stage("model_members", text, nil, models: []) { nil }
+      contracts.sheets_written(text)
+      [text, result]
+    end
+    return without.({ unresolved: observation["unresolved"] }) if observation["unresolved"]
+    return without.({ observation:, models: [] }) if report.fetch(:models).empty?
     survey = survey(text, files, report, observation, conformance_path)
-    sheets = survey.models.keys.filter_map { collect(survey, _1) }
-    rbs = text.dup
+    sheets = survey.models.keys.filter_map { sheet(survey, _1) }
+    added, = contracts.stage("model_keys", text, nil, models: sheets) { nil }
+    KEYS.each { |family| sheets.each { send(family, _1, survey) } }
+    MEMBERS.each { |family| sheets.each { send(family, _1, survey) } }
+    added, = contracts.stage("model_members", added, nil, models: sheets) { nil }
+    rbs = added.dup
     sheets.each { write(rbs, _1) }
     # Declared once, after the models, for their order overloads. No
     # earlier contract declares Arel; one that did would need merging.
@@ -683,6 +696,7 @@ module PortableModelQueries
     if sheets.any? && rbs.include?("::DateTime | ::String | nil") && !text.match?(/^class ::DateTime\b/)
       rbs << "class ::Date\nend\nclass ::DateTime < ::Date\nend\n"
     end
+    contracts.sheets_written(rbs)
     [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
       iteration: survey.iteration, ordered_finders: survey.ordered_finders,
       temporal: report[:temporal],
@@ -690,43 +704,18 @@ module PortableModelQueries
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
   end
 
-  # One model's sheet, or nil for a model with no key to write or to ask
-  # for. The tables are whole before a family adds a member, because a
-  # member such as create_attributes reads every key.
-  def self.collect(survey, name)
-    sheet = PortableModelSheet.new(name, survey.models.fetch(name), survey.groups.fetch(name).first.last)
-    keys(sheet, survey) or return
-    conditions(sheet, survey)
-    macros(sheet, survey)
-    sheet.member(:aliases, PortableAttributeAliases.members(sheet.facts.fetch(:aliases)), on: %i[model])
-    sheet.member(:nested_attributes, PortableNestedAttributes.members(sheet.facts.fetch(:nested_attributes)), on: %i[model])
-    validations(sheet, survey)
-    enum_members(sheet)
-    aggregates(sheet)
-    joins(sheet, survey)
-    plucks(sheet)
-    iteration(sheet, survey)
-    construction(sheet, survey)
-    column_writers(sheet, survey)
-    index(sheet, survey)
-    predicates(sheet, survey)
-    orders(sheet, survey)
-    factories(sheet, survey)
-    string_builders(sheet, survey)
-    class_methods(sheet, survey)
-    sheet
-  end
-
   # The same members on the class as the relation has: the class answers
   # a query method as its relation of every row does.
   def self.on_class(members) = members.gsub(/^  def /, "  def self.")
 
-  # The three tables: each column and belongs_to that has a type, each
-  # enum, each alias, each nested attribute, and each writer of the model's
-  # own, with the wider types that the conformance saw a key take.
-  def self.keys(sheet, survey)
-    name, model, klass = sheet.name, sheet.model, sheet.klass
-    observation, keyed = survey.observation, survey.keyed
+  # One model's sheet with the first keys of its three tables: each
+  # column and belongs_to that has a type and each enum, with the wider
+  # types that the conformance saw a key take. Nil for a model with no
+  # such key: it gets no query interface.
+  def self.sheet(survey, name)
+    sheet = PortableModelSheet.new(name, survey.models.fetch(name), survey.groups.fetch(name).first.last)
+    model = sheet.model
+    keyed = survey.keyed
     enumerations = survey.enums.fetch(name)
     fields = survey.attributes.fetch(name).merge(enumerations.to_h { [_1.fetch(:name), _1.fetch(:write)] })
     return if fields.empty?
@@ -751,23 +740,29 @@ module PortableModelQueries
     end
     pluck_types = model.fetch(:columns).filter_map { |col| [col[:name], col[:type]] if col[:type] }.to_h
     pluck_types.merge!(enumerations.to_h { [_1.fetch(:name), _1.fetch(:read)] })
-    aliases = PortableAttributeAliases.scan(model, klass, observation)
-    aliases.each do |row|
-      name_alias, underlying = row.values_at(:name, :column)
-      fields[name_alias] = fields.fetch(underlying)
-      query_types[name_alias] = query_types.fetch(underlying)
-      pluck_types[name_alias] = pluck_types.fetch(underlying)
-    end
-    nested_attributes = PortableNestedAttributes.scan(model, klass, survey.models, survey.contracts.fetch(name), observation)
+    sheet.write.replace(fields)
+    sheet.where.replace(query_types)
+    sheet.pluck.replace(pluck_types)
+    # A model has no alias until the alias contract finds one.
+    sheet.found(enums: enumerations, aliases: [], collection: survey.safe_collections.key?(name))
+    sheet
+  end
+
+  # The keys of the model's own: each nested attribute, and each writer
+  # that its class body defines. They come after the keys of the folder
+  # contracts, so a nested attribute leaves a key that an alias took.
+  def self.own_keys(sheet, survey)
+    name, model, klass, fields = sheet.name, sheet.model, sheet.klass, sheet.write
+    nested_attributes = PortableNestedAttributes.scan(model, klass, survey.models, survey.contracts.fetch(name), survey.observation)
     nested_attributes.reject! { fields.key?(_1.fetch(:field)) }
     nested_attributes.each { fields[_1.fetch(:field)] = _1.fetch(:input) }
     writers, complete = PortableModelWriters.scan(klass, model, fields, survey.quiet_base)
     fields.merge!(writers)
-    sheet.write.replace(fields)
-    sheet.where.replace(query_types)
-    sheet.pluck.replace(pluck_types)
-    sheet.facts.merge!(enums: enumerations, aliases:, nested_attributes:, writers_complete: complete,
-      collection: survey.safe_collections.key?(name))
+    sheet.found(nested_attributes:, writers_complete: complete)
+  end
+
+  def self.nested_members(sheet, _survey)
+    sheet.member(:nested_attributes, PortableNestedAttributes.members(sheet.facts.fetch(:nested_attributes)), on: %i[model])
   end
 
   # create_attributes and query_attributes, and the methods that take
@@ -892,7 +887,7 @@ module PortableModelQueries
     sheet.facts[:validations] = validations
   end
 
-  def self.enum_members(sheet)
+  def self.enum_members(sheet, _survey)
     enum_members = sheet.facts.fetch(:enums).flat_map { PortableEnum.members(_1) }
     macro_overloads = enum_members.grep(/def self\.enum:/).map { _1.delete_prefix("  def self.enum: ") }
     enum_members.reject! { _1.include?("def self.enum:") }
@@ -901,7 +896,7 @@ module PortableModelQueries
   end
 
   # The aggregates of a money column, which give the column's value back.
-  def self.aggregates(sheet)
+  def self.aggregates(sheet, _survey)
     money_fields = sheet.model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
     signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
       next if money_fields.empty?
@@ -948,7 +943,7 @@ module PortableModelQueries
     sheet.facts.merge!(includes: association_names, left_arms:)
   end
 
-  def self.plucks(sheet)
+  def self.plucks(sheet, _survey)
     # A column no type is read for plucks untyped values.
     pluck_untyped = sheet.model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
       .select { _1.match?(PortableSchema::IDENT) && !sheet.pluck.key?(_1) }.uniq

@@ -530,8 +530,19 @@ The stage works in two steps ([portable_model_queries.rb](portable_model_queries
 It first collects one sheet a model ([portable_model_sheet.rb](portable_model_sheet.rb)).
 A sheet holds three tables by key, a key being a column, an enum, an alias, a nested attribute, or a writer of the model's own: the type `create!` and `new` take for the key, the type `where` takes, and the type `pluck` gives.
 It also holds the members of each declaration the model gets, by the family that adds them: the class, the relation (`_Query`), the collection (`_Rows`), the where chain, and the relation after a left join.
-Each family is one method of the stage (`conditions`, `macros`, `aggregates`, `joins`, `plucks`, `orders`, and the rest): it reads the sheet's tables, adds its members, and says what it found, which becomes the model's row of the report.
+A family reads the sheet's tables, adds its keys or its members, and says what it found, which becomes the model's row of the report.
 Then the stage writes each sheet.
+
+A family is one method of the stage (`conditions`, `macros`, `aggregates`, `joins`, `plucks`, `orders`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
+The first that moved is the attribute alias contract, [contracts/gems/activerecord/attribute_aliases](../contracts/gems/activerecord/attribute_aliases/README.md).
+The stage runs the families by turn, each over every sheet, in this order:
+
+1. `sheet` makes a model's sheet with the keys of its columns, its `belongs_to` associations, and its enums.
+2. The place `model_keys`: the folder contracts that add keys.
+3. The families of `KEYS`: the keys of the model's own, which leave a name that an earlier key took.
+4. The families of `MEMBERS`: they read the whole tables.
+5. The place `model_members`: the folder contracts that read the whole tables.
 
 No family writes into the signatures, and the order of the members in a declaration is one list in the sheet (`PortableModelSheet::ORDER`).
 So a family can move into a contract folder of its own without the others changing, and [declared.rb](../signatures/declared.rb) compares the signatures before and after such a move with the order of writing aside.
+A family moves once every family that is still a method here and reads what it found has moved: the folder contracts of `model_members` run after the methods.

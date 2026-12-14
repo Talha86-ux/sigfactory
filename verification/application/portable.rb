@@ -408,7 +408,7 @@ module Portable
     # puts its notes in them there.
     responses, report[:with_controller_responses], response_files = contracts.stage("routed", web, measured, checked: summarized) { |text, files| measure(files, text) }
     queries, report[:model_queries] = PortableModelQueries.render(responses, files, report,
-      "#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
+      "#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache, contracts)
     queries = PortableAssociationExtensions.specialize(queries, extensions, report[:model_queries].fetch(:models, []))
     queries = PortableThroughAssociations.specialize(queries, report.fetch(:through_associations), report[:model_queries].fetch(:models, []))
     response_files = PortableAssociationBlocks.annotate(response_files, report.fetch(:association_blocks))
@@ -486,7 +486,6 @@ module Portable
       singular_associations: PortableSingularAssociations.probe(queries, report.fetch(:singular_associations)),
       through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
       polymorphic_associations: PortablePolymorphicAssociations.probe(queries, report.fetch(:polymorphic_associations)),
-      attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + report.fetch(:through_associations)),
       effects: PortableProbes.effects(report, effects),

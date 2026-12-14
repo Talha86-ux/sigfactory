@@ -294,7 +294,6 @@ module ModelQueryCertificates
         "theorem inferred_string_builder_#{index}_#{builder_index} : inferStringBuild #{term} = some .string := by decide"
       end
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
-      alias_proofs = verify_attribute_aliases(row, model, source["attribute_alias"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
       verify_where(model, name, :singleton) if row.fetch("class_where")
       verify_create(model, name, :singleton) if row.fetch("class_create")
@@ -340,7 +339,7 @@ module ModelQueryCertificates
       enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{actual.keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
-        enum_proofs + singular_proofs + alias_proofs + nested_proofs + builders +
+        enum_proofs + singular_proofs + nested_proofs + builders +
         (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])
     end
   end
@@ -387,33 +386,6 @@ module ModelQueryCertificates
       "theorem nested_edit_#{model_index}_#{index} (owner id : Nat) (children : List NestedChild) (child : NestedChild) " \
         "(found : findNestedChild owner id children = some child) : child.owner = owner ∧ child.id = id := " \
         "nested_edit_retains_owner _ _ _ _ found"
-    end
-  end
-
-  def self.verify_attribute_aliases(row, members, evidence, model_index)
-    aliases = row.fetch("aliases")
-    return [] if aliases.empty?
-    facts = %w[read setter query sql_pluck loaded_pluck nullable]
-    raise "Changed attribute alias conformance" unless evidence.slice(*facts) == facts.to_h { [_1, true] }
-    expected = aliases.map { "(:#{_1.fetch('name')}, :#{_1.fetch('column')}) -> void" }.sort
-    actual = definition(members, :alias_attribute, :singleton).map(&:to_s).sort
-    raise "Changed attribute alias declaration" unless actual == expected
-    aliases.each_with_index.flat_map do |alias_row, index|
-      name, column = alias_row.values_at("name", "column")
-      read = definition(members, name.to_sym, :instance).map(&:to_s)
-      canonical = definition(members, column.to_sym, :instance).map(&:to_s)
-      written = definition(members, :"#{name}=", :instance).map(&:to_s)
-      raise "Changed alias attribute methods" unless read == canonical && read == ["() -> ::String?"] &&
-        written == ["(::String?) -> void"]
-      %w[fields query_types pluck_types].each do |section|
-        attributes = row.fetch(section)
-        raise "Changed alias attribute #{section}" unless attributes.fetch(name) == attributes.fetch(column)
-      end
-      suffix = "#{model_index}_#{index}"
-      ["theorem read_alias_#{suffix} (read : String → Option String) : " \
-        "read (resolveAlias #{name.dump} #{column.dump} #{name.dump}) = read #{column.dump} := alias_reads_column _ _ read",
-        "theorem write_alias_#{suffix} (value : Option String) (row : String → Option String) : " \
-        "writeAlias #{name.dump} #{column.dump} value row #{column.dump} = value := alias_writes_column _ _ _ _"]
     end
   end
 

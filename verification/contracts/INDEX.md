@@ -361,6 +361,21 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: only normal return values
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
+## After the stage `model_keys`
+
+### attribute_aliases
+
+A model's alias_attribute of a string or text column: the alias is a key of create!, where, and pluck with the column's types, and its reader and writer are the column's.
+
+- Folder: [gems/activerecord/attribute_aliases](gems/activerecord/attribute_aliases/)
+- Reads the signatures after: `model_keys`
+- Stands on activerecord: 4 lines of 2 files
+- Stands on activemodel: 2 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record attribute methods and alias lookup
+- Takes for true: Direct aliases of physical string or text columns without later overrides
+- Lean model: [AttributeAliases.lean](gems/activerecord/attribute_aliases/AttributeAliases.lean)
+
 ## After the stage `queried`
 
 ### named_scopes

@@ -67,10 +67,12 @@ module Contracts
     # place, for a contract that puts notes in them; the report gives the
     # notes as `annotations`, and `Contracts.annotated(checked,
     # annotations)` the files with them.
-    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil, checked: nil)
+    # `models` is the sheets of the models at a place of the model
+    # queries; the contract puts its keys and members on them.
+    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil, checked: nil, models: nil)
       contract = contract(name).implementation
       Dir.mktmpdir do |folder|
-        run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "", checked:)
+        run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "", checked:, models:)
         ContractCase.standing(contract, sources, parts) do
           observations ||= contract.plan(run.lock, run.cache, root).merge(seen:) if seen
           File.write(File.join(folder, "observations.json"), JSON.generate(observations)) if observations

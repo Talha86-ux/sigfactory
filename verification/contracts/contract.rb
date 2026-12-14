@@ -249,6 +249,7 @@ module Contracts
       @added = +""
       @notes = {}
       @annotations = []
+      @entries = entries
     end
 
     def files = run.files
@@ -308,6 +309,26 @@ module Contracts
 
     def add(signatures) = @added << signatures
 
+    # The sheet of each model that gets a query interface, at a place of
+    # the model queries: a contract there puts keys and members on the
+    # sheets (`key`, `member`), says what it found for a model (`found`),
+    # and the chain writes the sheets after the last contract. What `add`
+    # adds comes before the interfaces that the sheets give.
+    #
+    # What stands on a sheet cannot be taken off again. So the contract
+    # stops here when a file it stands on does not stand on this lock,
+    # and it asks its conformance (`observed`) before it puts the first
+    # key or member on a sheet.
+    def models
+      handed = run.models or raise "#{@contract.name}: the pipeline hands on no models at this place (stage ..., models:)"
+      sources unless @contract.premises.empty? && @contract.parts.empty?
+      handed
+    end
+
+    # How much stands on the sheets, to see whether this contract put
+    # something there.
+    private def entries = (run.models || []).sum(&:entries)
+
     # The files as the checker reads them at this contract: the checked
     # files with the notes that the stages and contracts before put in
     # them, and the notes of this contract so far.
@@ -366,8 +387,9 @@ module Contracts
     private def standing = @standing ||= @contract.standing(run.lock, run.cache)
 
     def result
+      raise "#{@contract.name} stopped (#{@stopped}) after it put a key or a member on a model's sheet" if @stopped && entries != @entries
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
-      return [run.text, @notes] if @added.empty? && text == run.text && @annotations.empty?
+      return [run.text, @notes] if @added.empty? && text == run.text && @annotations.empty? && entries == @entries
       # A contract may not add a line that its premises do not hold.
       catch(:stopped) { sources } unless @contract.premises.empty? && @contract.parts.empty?
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped

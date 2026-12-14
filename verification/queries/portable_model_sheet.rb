@@ -19,6 +19,10 @@ require "prism"
 # So the order of the members in the signatures is here, in one list a
 # declaration, and no family knows where another family's members go.
 #
+# A family that is a contract of a folder fills the sheet with the same
+# words (`page.models` gives the sheets). The sheet counts what was put
+# on it, so the pipeline knows which contract wrote for a model.
+#
 # A sheet reads the model's class body and nothing else: no library code,
 # no conformance, no signature text.
 class PortableModelSheet
@@ -34,6 +38,9 @@ class PortableModelSheet
 
   attr_reader :name, :model, :klass, :target, :write, :where, :pluck, :facts
 
+  # How many keys and members were put on the sheet so far.
+  attr_reader :entries
+
   def initialize(name, model, klass)
     @name = name
     @model = model
@@ -43,6 +50,7 @@ class PortableModelSheet
     @where = {}
     @pluck = {}
     @facts = {}
+    @entries = 0
     @members = ORDER.to_h { |declaration, families| [declaration, families.to_h { [_1, +""] }] }
   end
 
@@ -55,6 +63,16 @@ class PortableModelSheet
   def overridden = defs.select(&:receiver).map(&:name)
   def instance_defs = defs.reject(&:receiver).map { _1.name.to_s }
 
+  # Puts one key in the tables: the type `create!` and `new` take for it,
+  # the type `where` takes, and the type `pluck` gives. A table that the
+  # call does not name does not get the key.
+  def key(name, write: nil, where: nil, pluck: nil)
+    @write[name] = write if write
+    @where[name] = where if where
+    @pluck[name] = pluck if pluck
+    @entries += 1
+  end
+
   # Adds the text of one family to the declarations named. A family may
   # add to a declaration more than once; the texts stay in that order.
   def member(family, text, on:)
@@ -62,7 +80,12 @@ class PortableModelSheet
       slot = @members.fetch(declaration).fetch(family) { raise ArgumentError, "#{family} has no place in the #{declaration} of a model" }
       slot << text
     end
+    @entries += 1 unless text.empty?
   end
+
+  # What a family found for the model, by the name the families after it
+  # and the model's row of the report read it by.
+  def found(**facts) = @facts.merge!(facts)
 
   # The members of one declaration, in its order.
   def members(declaration) = @members.fetch(declaration).values.join

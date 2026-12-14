@@ -66,17 +66,17 @@ theorem below (s : Overload) (n : Nat) (keys : Bool) (hc : callOk s n keys) :
   rcases hc with ⟨hn, _, hk⟩
   cases hkeys : s.keys with
   | none =>
-    cases hkb : keys with
-    | false => unfold least seen; simp [hkeys, hkb]; omega
-    | true => simp [hkeys, hkb] at hk
+    cases keys with
+    | false => unfold least seen; simp [hkeys]; omega
+    | true => simp [hkeys] at hk
   | required =>
-    cases hkb : keys with
-    | true => unfold least seen; simp [hkeys, hkb]; omega
-    | false => simp [hkeys, hkb] at hk
+    cases keys with
+    | true => unfold least seen; simp [hkeys]; omega
+    | false => simp [hkeys] at hk
   | optional =>
-    cases hkb : keys with
-    | false => unfold least seen; simp [hkeys, hkb]; omega
-    | true => unfold least seen; simp [hkeys, hkb]; omega
+    cases keys with
+    | false => unfold least seen; simp [hkeys]; omega
+    | true => unfold least seen; simp [hkeys]; omega
 
 theorem above (s : Overload) (n : Nat) (keys : Bool) (hc : callOk s n keys)
     (hrest : s.rest = false) : seen n keys ≤ allowed s := by
@@ -87,17 +87,17 @@ theorem above (s : Overload) (n : Nat) (keys : Bool) (hc : callOk s n keys)
     · exact hu
   cases hkeys : s.keys with
   | none =>
-    cases hkb : keys with
-    | false => unfold allowed seen; simp [hkeys, hkb]; omega
-    | true => simp [hkeys, hkb] at hk
+    cases keys with
+    | false => unfold allowed seen; simp [hkeys]; omega
+    | true => simp [hkeys] at hk
   | required =>
-    cases hkb : keys with
-    | true => unfold allowed seen; simp [hkeys, hkb]; omega
-    | false => simp [hkeys, hkb] at hk
+    cases keys with
+    | true => unfold allowed seen; simp [hkeys]; omega
+    | false => simp [hkeys] at hk
   | optional =>
-    cases hkb : keys with
-    | false => unfold allowed seen; simp [hkeys, hkb]; omega
-    | true => unfold allowed seen; simp [hkeys, hkb]; omega
+    cases keys with
+    | false => unfold allowed seen; simp [hkeys]; omega
+    | true => unfold allowed seen; simp [hkeys]; omega
 
 theorem correct (m : Method) (s : Overload) :
     gap m s = false ↔ compatible m s := by
@@ -145,18 +145,16 @@ theorem correct (m : Method) (s : Overload) :
           · simp [hr] at hg
         cases hs : s.rest
         · have hhigh : m.most < allowed s := by
-            cases hd : decide (m.most < allowed s)
-            · simp [norest, hs, hd] at hg
-            · exact of_decide_eq_true hd
-          have keys := maximumKey s.keys
-          have hupper : callOk s s.upper keys := by
+            simp [norest, hs] at hg
+            exact hg
+          have hupper : callOk s s.upper (maximumKey s.keys) := by
             unfold callOk
             refine ⟨s.span, Or.inr (Nat.le_refl _), ?_⟩
-            cases s.keys <;> simp [keys, maximumKey]
+            cases s.keys <;> simp [maximumKey]
           have ht := h _ _ hupper
-          have : m.most < seen s.upper keys := by
+          have : m.most < seen s.upper (maximumKey s.keys) := by
             unfold seen allowed maximumKey at *
-            cases s.keys <;> simp [keys] at hhigh ⊢ <;> omega
+            cases hk : s.keys <;> simp [hk] at hhigh ⊢ <;> omega
           simp [takes, norest] at ht
           omega
         · let n := max s.lower (m.most + 1)

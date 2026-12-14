@@ -156,6 +156,7 @@ module Contracts
       @report = report
       @report[:contracts] = {}
       @signatures = {}
+      @measures = {}
       @staged = []
     end
 
@@ -174,11 +175,17 @@ module Contracts
         File.write(File.join(folder, "report.json"), JSON.pretty_generate(report))
         @report[:contracts][contract.name.to_sym] = report
         @signatures[contract] = written
-        measured = yield(written) unless written == text
+        measured = @measures[contract.name] = yield(written) unless written == text
         text = written
       end
       [text, measured]
     end
+
+    # The measure of the signatures as they stood after one contract, or
+    # nil where the contract added nothing. A place gives the measure
+    # after its last contract; the chain asks here for one in the middle,
+    # so a stage that moves into a folder keeps the measure it had.
+    def measured(name) = @measures[name]
 
     # How many calls each contract's probe saw refused, by contract. A
     # probe checks a small class against the signatures as they stood

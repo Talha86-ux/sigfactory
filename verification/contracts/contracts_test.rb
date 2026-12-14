@@ -243,6 +243,8 @@ class ContractsTest < Minitest::Test
     # A contract that adds nothing is not measured again.
     assert_equal ["class ::Start\nend\nclass ::First\nend\n", text], measures
     assert_equal 2, measured
+    # The chain can ask for the measure after a contract in the middle.
+    assert_equal [1, 2, nil], %w[run_first run_second run_silent].map { pipeline.measured(_1) }
     assert_equal ["class ::Start\nend\n", :before], pipeline.stage("formatted", "class ::Start\nend\n", :before) { flunk }
     # Each contract sees the reports of those before it, and leaves its
     # signatures and its report in a folder of its own. The report says

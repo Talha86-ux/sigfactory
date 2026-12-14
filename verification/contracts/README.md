@@ -185,7 +185,7 @@ A contract that moves from an area directory writes the same signatures after th
 1. Name the contract as its stage is named in the chain of `application/portable.rb` (the key of its report, such as `core_ext`).
 2. Say `after` the element that runs just before the stage in the chain: a place, or a contract that has moved. For a stage that is still a module, that is the place named as the stage.
 3. Take the stage's lines out of `application/portable.rb`, `application/portable_check.sh`, and `check.sh`. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `formatted` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
-4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`.
+4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`. Where the chain kept a measure after the stage and more contracts now run at the same place, it asks for the one in the middle: `report[:parameterized] = contracts.measured("strong_parameters") || report[:formatted]`.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
 6. Write the index again: `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. When a rebase stops on that file, write it again, do not merge it by hand.
 

@@ -4,6 +4,53 @@ The goal is to take a large Ruby or Rails application with no type definitions, 
 The inputs are the application's source, Ruby and Rails runtime, `Gemfile.lock`, the selected gem archives, and the database schema.
 The resulting RBS environment should let a checker run on the application without an external RBS collection.
 
+## The ideal
+
+A person who develops a Rails application adds sigfactory, and the application has RBS that Steep or scarp can check.
+This works for any application, on any release of Rails and of its other gems, on the day the release comes out.
+
+For that, sigfactory holds no signature files for gems, and it does not change when a library has a new release.
+It holds a small set of axioms and a way to derive the rest from them, on the application's own machine:
+
+- **Axioms.** What Ruby's core does, and rules that give the type of a piece of code from its shape: a reader, a delegation, a lookup in a table. Each rule is proved once in Lean, for every code of that shape.
+- **Facts.** What the booted application and its locked gems are: the columns, the associations, the routes, the tables that constants hold, and where each method is defined.
+- **Theorems.** The application's signatures. Each one follows from the axioms and the facts, with evidence that a second person or agent can check.
+
+In this picture nothing is about one gem or one version, so the same sigfactory serves every application.
+
+### Where the ideal stops
+
+Ruby's core does not say that the keys of `where` are the columns of a table.
+That meaning is in the code of Rails, behind metaprogramming, and a small set of shape rules does not reach it.
+Measured on 2026-12-14 on the four locks of the shop, CodeTriage, Lobsters, and Writebook: the contracts read 326 bodies of 278 library methods.
+Read with Prism, 23 of the bodies only return a value or forward one call. 83 are small: 5 calls or fewer, with no block and no `super`. 220 are larger, or use `define_method`, `class_eval`, or `send`.
+A small body still takes its type from the methods it calls, so the 23 are what shape rules settle alone.
+
+### The premise sigfactory adds
+
+sigfactory adds one kind of axiom that the ideal does not have: **what a part of the public API of Rails means**.
+A contract states it, such as "the keys of `where` are the columns of the model's table", with a Lean model of the rule.
+This is knowledge of Rails, and sigfactory holds it. The public API changes slowly and with notice, so this knowledge does not follow each release.
+
+Four rules keep the work near the ideal:
+
+1. **A contract is about the public API.** It says what a public method takes and returns in the words of the application's facts. It does not say how Rails writes the method.
+2. **The application's own gems decide whether a contract applies.** A replay calls the public API on the gems the application locks, and the result must fit the contract's model. No person reads the new release. Where the behavior differs, the type becomes `untyped`. It never becomes wrong.
+3. **Reading the internals is a grade, not a gate.** A replay shows the behavior for the inputs it tried. A body of an internal method that a person or an agent read against the contract moves the claim toward every input. So does a shape rule, by machine, wherever the code has a shape it knows. A contract with neither still applies when its replay passes, and its record says which grade it has.
+4. **What has no contract stays exact in shape and `untyped` in type.** A gem that no contract names gets its classes, modules, and methods from the booted application, with `untyped` for what is not known. That needs nothing from sigfactory for that gem.
+
+A replay writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It does not read or write the application's data.
+
+These rules are the direction. [The verification plan](../verification/PLAN.md) says which of them the pipeline holds today.
+
+### How far from the ideal
+
+Three numbers say how far the work is from the ideal. Report them with the others below.
+
+1. After a library release, the share of an application's types that stay, with no change to sigfactory and no reading. The ideal is all of them.
+2. The count of contracts, which is the count of things sigfactory states about a public API. It grows with the features of Rails that applications use, not with releases.
+3. For each contract on a lock, its grade: applied on the replay alone, or also on reviewed bodies, or also on a shape rule.
+
 ## Target applications
 
 The targets are public Rails applications, each pinned at a commit when its turn comes. They are taken in this order, from the smallest and most ordinary to the largest:
@@ -39,7 +86,7 @@ Write each result so these can be counted from it: one record per unit, one item
 - Validate the generated RBS, exercise valid and invalid callers in Steep, and check the same application files before and after a change. When the property spans checkers, keep a runnable Ruby and RBS example that shows the observed difference.
 
 A Lean proof establishes a property of its model under its premises. A runtime replay establishes behavior for the observed cases and environment. Report both and name the assumptions that connect them.
-Key a contract on its premises about the code, not on a library version. Prove each model once for every code that meets its premises, and when a locked library changes, check the premises again by machine instead of reviewing the new version. Prefer premises derived from the locked code to reviewed digests, and reviewed digests to lines that only need to appear somewhere in a file.
+Key a contract on its premises about the code, not on a library version. Prove each model once for every code that meets its premises, and when a locked library changes, check the premises again by machine instead of reviewing the new version. The replay on the application's gems decides whether a contract applies, and the premises about internal code give its grade ([the premise sigfactory adds](#the-premise-sigfactory-adds)). Prefer premises derived from the locked code to reviewed bodies, and reviewed bodies to lines that only need to appear somewhere in a file.
 Keep uncertain dispatch, missing sources, unsupported native code, and unverified input or result types visible with their reasons. Preserve the application's validation scope and its evidence for possible failures.
 
 ## Evidence for refactoring

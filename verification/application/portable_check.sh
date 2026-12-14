@@ -42,8 +42,13 @@ root=$(pwd)
 # $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
 # script: the generators load none of the app's gems and need no evidence.
 replay() {
-  SIGFACTORY_RUN_EVIDENCE="$output/evidence" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
+  SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" \
+    bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
 }
+# The methods the markers hit on this lock, with their archive bodies: the
+# evidence judges those alone, as a listed name can be made another way on
+# another release and no contract reads it there.
+bundle exec ruby verification/dependencies/method_review.rb reached "$app/Gemfile.lock" "$cache" > "$output/reached"
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
 bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$output/route_plan.json"
 (

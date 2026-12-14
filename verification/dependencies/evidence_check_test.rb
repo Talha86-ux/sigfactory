@@ -13,9 +13,9 @@ class EvidenceCheckTest < Minitest::Test
   SCRIPT = File.expand_path("evidence_check.rb", __dir__)
   FOLD = "paper lib/paper/sheet.rb Paper::Sheet#fold@0"
 
-  def facts(states, displaced: {}, ran_unlisted: [], methods: 10)
+  def facts(states, displaced: {}, ran_unlisted: [], methods: 10, judged: "reached")
     { "ruby" => "ruby 3.4.10",
-      "definitions" => { "states" => states, "displaced" => displaced },
+      "definitions" => { "judged" => judged, "states" => states, "displaced" => displaced },
       "closure" => { "digest" => "0" * 64, "methods" => methods, "listed" => 1, "ran_unlisted" => ran_unlisted, "in_no_def" => 0 } }
   end
 
@@ -33,11 +33,11 @@ class EvidenceCheckTest < Minitest::Test
              "cut_replay" => facts({ "active" => 1, "unsettled" => 1 }, methods: 40) }
     folder(runs) do |dir|
       summary = EvidenceCheck.summary(EvidenceCheck.read(dir))
-      assert_equal({ "active" => 3, "displaced" => 0, "unlisted" => 0, "inactive" => 0, "absent" => 1, "unsettled" => 1 }, summary["states"])
+      assert_equal({ "active" => 3, "displaced" => 0, "unreached" => 0, "unlisted" => 0, "inactive" => 0, "absent" => 1, "unsettled" => 1 }, summary["states"])
       assert_equal({ "replay" => "cut_replay", "methods" => 40 }, summary["largest_closure"])
       out, err, status = check(dir)
       assert status.success?, err
-      assert_equal "run evidence: 2 replays; active 3, displaced 0, unlisted 0, inactive 0, absent 1, unsettled 1\n", out
+      assert_equal "run evidence: 2 replays; active 3, displaced 0, unreached 0, unlisted 0, inactive 0, absent 1, unsettled 1\n", out
     end
   end
 
@@ -52,6 +52,14 @@ class EvidenceCheckTest < Minitest::Test
       out, _, status = check(dir, "--json")
       assert status.success?
       assert_equal 2, JSON.parse(out)["stops"].size
+    end
+  end
+
+  def test_stops_when_a_replay_judged_the_whole_list
+    folder("fold_replay" => facts({ "active" => 1 }, judged: "listed")) do |dir|
+      _, err, status = check(dir)
+      refute status.success?
+      assert_includes err, "premise stopped: fold_replay: judged \"listed\", not \"reached\""
     end
   end
 

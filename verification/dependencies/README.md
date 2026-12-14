@@ -419,5 +419,25 @@ In the booted shop with every class loaded, 168 of the 235 are active, none is d
 A shop boot with one `params.expect` call and one `Rack::Utils.status_code` call takes 0.9 s alone and 2.4 s with the evidence; its closure holds 983 methods, 21 of them reached, and `ran_unlisted` is empty.
 A module prepended to `ActionController::Parameters` in that boot, with an `expect` that only calls `super`, gives one `displaced` method and the `premise stopped` line.
 
+`application/portable_check.sh` runs this for every replay of a target.
+It writes `reached` once, runs each of its 22 replays through one shell function that loads `run_evidence.rb` with both variables set, and then runs `evidence_check.rb "$output/evidence"`.
+That check sums the states over the replays and fails when a replay judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
+The generators load none of the app's gems and run without it.
+`metrics/measure.rb --evidence DIR` puts the sums in the history line.
+
+On 2026-12-14, Ruby 3.4.10, the shop smoke run and the three targets run in parallel on one cloud container, no replay stopped, and the error counts are those of the runs without the evidence:
+
+| run | replays | active | displaced | unreached | unlisted | absent | unsettled | largest closure | errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| shop | 21 | 1453 | 0 | 1113 | 0 | 3339 | 143 | model_query_replay, 3226 | |
+| CodeTriage | 22 | 2089 | 0 | 418 | 0 | 3723 | 106 | route_plan_replay, 3547 | 94 |
+| Lobsters | 22 | 1792 | 0 | 506 | 0 | 3894 | 144 | model_query_replay, 3226 | 309 |
+| Writebook | 22 | 1681 | 0 | 572 | 0 | 3939 | 144 | model_query_replay, 3822 | 256 |
+
+The states are counted once per replay, so a method that 20 replays load counts 20 times; `inactive` was 0 everywhere.
+The wall time of the whole check, with the three targets in parallel, rose from 181 s to 224 s on CodeTriage, from 218 s to 252 s on Lobsters, and from 285 s to 321 s on Writebook (with the shop smoke run beside it).
+
+Two limits stay: a replay that forks leaves evidence for the parent only, and a method that `define_method` made is counted for the def around its block.
+
 `method_review.rb reads LOCKFILE CACHE [CONTRACT...]` lists, for each contract, the constants and the option calls in the bodies its markers sit in.
 They are the candidates for the contract's `RUN_TIME_VALUES`: keep each that holds data or an option, and leave out a class or a module that the body only constructs, raises, or tests with `is_a?`.

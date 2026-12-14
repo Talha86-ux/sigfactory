@@ -10,6 +10,7 @@ require "csv"
 require "prism"
 require "time"
 require_relative "premises"
+require_relative "../dependencies/evidence_check"
 
 module Metrics
   VERIFICATION = File.expand_path("..", __dir__)
@@ -103,7 +104,15 @@ module Metrics
       typed: sum.("Typed calls"), untyped: sum.("Untyped calls"), all: sum.("All calls") }
   end
 
-  def self.line(target_name:, target_dir:, stats: nil, versions: {}, commit: nil, at: Time.now.utc, root: VERIFICATION, lean_build: nil)
+  # What the replays of one portable check stood on (evidence_check.rb):
+  # the states summed over the replays, and how many findings stopped it.
+  def self.evidence(folder)
+    summary = EvidenceCheck.summary(EvidenceCheck.read(folder))
+    { replays: summary["replays"], states: summary["states"], largest_closure: summary["largest_closure"], stops: summary["stops"].size }
+  end
+
+  def self.line(target_name:, target_dir:, stats: nil, versions: {}, commit: nil, at: Time.now.utc, root: VERIFICATION, lean_build: nil,
+                evidence: nil)
     lean = lean(root)
     {
       at: at.iso8601,
@@ -116,7 +125,8 @@ module Metrics
       # (premises.rb): marker lines are the weakest and should fall.
       premises: Premises.counts(root),
       features: target_dir && features(target_name, target_dir, lean.fetch(:by_model)).except(:by_feature),
-      types: stats && types(stats)
+      types: stats && types(stats),
+      evidence: evidence && evidence(evidence)
     }
   end
 
@@ -130,12 +140,13 @@ if $PROGRAM_NAME == __FILE__
   require "optparse"
   options = { versions: {} }
   parser = OptionParser.new do |o|
-    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--detail]"
+    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR] [--detail]"
     o.on("--target NAME") { options[:target_name] = _1 }
     o.on("--stats CSV") { options[:stats] = _1 }
     o.on("--commit SHA") { options[:commit] = _1 }
     o.on("--version KEY=VALUE") { |pair| key, value = pair.split("=", 2); options[:versions][key] = value }
     o.on("--lean-build RESULT", %w[pass fail]) { options[:lean_build] = _1 }
+    o.on("--evidence DIR") { options[:evidence] = _1 }
     o.on("--detail") { options[:detail] = true }
   end
   parser.parse!
@@ -146,6 +157,6 @@ if $PROGRAM_NAME == __FILE__
     puts JSON.pretty_generate(lean: lean, features: Metrics.features(options[:target_name], dir, lean.fetch(:by_model)))
   else
     puts JSON.generate(Metrics.line(target_name: options[:target_name], target_dir: dir, stats: options[:stats],
-      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build]))
+      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build], evidence: options[:evidence]))
   end
 end

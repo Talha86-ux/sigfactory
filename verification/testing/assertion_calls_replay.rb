@@ -77,8 +77,11 @@ module AssertionCallsReplay
       spec = Gem::Installer.at(File.join(cache, "#{id}.gem"), install_dir: root, ignore_dependencies: true, document: []).install
       ArchiveDependency.install_closure(lock, cache, ["activesupport"], root)
       output, status = Bundler.with_unbundled_env do
-        Open3.capture2({ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
-          RbConfig.ruby, __FILE__, "--replay", spec.full_gem_path, stdin_data: JSON.generate(plan))
+        # The methods the child runs count for this replay (run_evidence.rb).
+        command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
+          RbConfig.ruby, __FILE__, "--replay", spec.full_gem_path]
+        command = RunEvidence.child(*command) if defined?(RunEvidence)
+        Open3.capture2(*command, stdin_data: JSON.generate(plan))
       end
       raise "Locked assertion replay failed" unless status.success?
       JSON.parse(output)

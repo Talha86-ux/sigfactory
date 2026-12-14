@@ -103,8 +103,11 @@ module CableAssertionReplay
         Gem::Package.new(File.join(cache, "#{package}.gem")).extract_files(turbo_root)
       end
       output, status = Bundler.with_unbundled_env do
-        Open3.capture2({ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
-          RbConfig.ruby, __FILE__, "--replay", turbo_root, stdin_data: JSON.generate(plan))
+        # The methods the child runs count for this replay (run_evidence.rb).
+        command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR) },
+          RbConfig.ruby, __FILE__, "--replay", turbo_root]
+        command = RunEvidence.child(*command) if defined?(RunEvidence)
+        Open3.capture2(*command, stdin_data: JSON.generate(plan))
       end
       raise "Locked cable assertion replay failed" unless status.success?
       JSON.parse(output)

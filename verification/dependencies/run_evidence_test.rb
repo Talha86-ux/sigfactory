@@ -71,7 +71,7 @@ class RunEvidenceTest < Minitest::Test
     assert_equal RUBY_DESCRIPTION, facts.fetch("ruby")
     assert_equal "listed", facts.dig("definitions", "judged")
     assert_equal({ "active" => 1, "unlisted" => 1 }, facts.dig("definitions", "states"))
-    assert_equal({ "methods" => 2, "listed" => 2, "reached" => nil, "ran_unlisted" => [crease], "in_no_def" => 0 },
+    assert_equal({ "methods" => 2, "listed" => 2, "reached" => nil, "ran_unlisted" => [crease], "two_bodies" => [], "in_no_def" => 0 },
                  facts.fetch("closure").except("digest"))
     assert_equal ["#{crease} #{@digests.fetch(crease)}\n", "#{fold} #{@digests.fetch(fold)}\n"], lines
     same, = RunEvidence.facts(seen, lock:, roots: @roots)
@@ -90,7 +90,7 @@ class RunEvidenceTest < Minitest::Test
     facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: @digests.slice(fold))
     assert_equal "reached", facts.dig("definitions", "judged")
     assert_equal({ "active" => 1, "unreached" => 2 }, facts.dig("definitions", "states"))
-    assert_equal({ "methods" => 2, "listed" => 2, "reached" => 1, "ran_unlisted" => [], "in_no_def" => 0 },
+    assert_equal({ "methods" => 2, "listed" => 2, "reached" => 1, "ran_unlisted" => [], "two_bodies" => [], "in_no_def" => 0 },
                  facts.fetch("closure").except("digest"))
     # The installed file is not the archive's.
     facts, = RunEvidence.facts(seen, lock:, roots: @roots, reached: { fold => "b" * 64 })
@@ -132,5 +132,54 @@ class RunEvidenceTest < Minitest::Test
 
     stdout, = Open3.capture2({ RunEvidence::FOLDER => "" }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "puts defined?(JSON).inspect")
     assert_equal "nil\n", stdout, "with no folder it must load nothing"
+  end
+
+  def test_the_methods_a_child_of_the_replay_runs_count_for_the_replay
+    replay = File.join(@dir, "child_replay.rb")
+    # The parent never loads set; each child does, in a restored
+    # environment, as a replay on installed gems does.
+    File.write(replay, <<~RUBY)
+      require "open3"
+      require "rbconfig"
+      2.times do |n|
+        out, status = Open3.capture2(*RunEvidence.child({}, RbConfig.ruby, "-e", "require 'set'; print Set[\#{n}].sum"))
+        abort "child failed" unless status.success?
+        print out
+      end
+    RUBY
+    out = File.join(@dir, "evidence")
+    stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), replay)
+    assert status.success?
+    assert_equal "01", stdout
+    # One replay, under its own name, and no part is left.
+    assert_equal %w[child_replay.closure child_replay.json], Dir.children(out).sort
+    closure = File.readlines(File.join(out, "child_replay.closure"))
+    assert closure.any? { _1.start_with?("ruby set.rb Set#") }, "the children's methods are in the closure"
+    facts = JSON.parse(File.read(File.join(out, "child_replay.json")))
+    assert_equal closure.size, facts.dig("closure", "methods")
+    assert_empty facts.dig("closure", "two_bodies")
+
+    # Without the helper the child leaves nothing, as before.
+    _, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "1")
+    assert status.success?
+    refute File.readlines(File.join(out, "-e.closure")).any? { _1.start_with?("ruby set.rb") }
+  end
+
+  def test_parts_merge_into_one_closure_and_the_strongest_finding
+    fold = "paper #{PATH} PaperRun::Sheet#fold@0"
+    crease = "paper #{PATH} PaperRun::Sheet#crease@0"
+    parent = { "methods" => { fold => "a" }, "unnamed" => 1, "findings" => [[fold, "absent", nil], [crease, "absent", nil]] }
+    child = { "methods" => { fold => "a", crease => "c" }, "unnamed" => 2,
+              "findings" => [[fold, "active", nil], [crease, "unlisted", "off the list"]] }
+    methods, unnamed, findings, two = RunEvidence.merge([parent, child])
+    assert_equal({ crease => "c", fold => "a" }, methods)
+    assert_equal 3, unnamed
+    assert_equal [[crease, "unlisted", "off the list"], [fold, "active", nil]], findings.map { [_1.key, _1.state, _1.detail] }
+    assert_empty two
+    # The same method with another body in another child stops the run.
+    other = { "methods" => { fold => "b" }, "unnamed" => 0, "findings" => [[fold, "displaced", "again"]] }
+    _, _, findings, two = RunEvidence.merge([parent, child, other])
+    assert_equal [fold], two
+    assert_equal "displaced", findings.find { _1.key == fold }.state
   end
 end

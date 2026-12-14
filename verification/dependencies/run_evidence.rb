@@ -39,9 +39,20 @@
 #
 # This file requires nothing until the replay ends, so it does not choose a
 # version of a gem before the replay does.
+#
+# A replay that runs its cases in a child Ruby, on gems installed from the
+# archives, starts the child with RunEvidence.child. The child loads this
+# file too and leaves its part under the replay's name; the replay merges
+# the parts with its own when it ends, and writes one closure and one set
+# of facts. So the evidence of a replay is one file pair whatever processes
+# it used, and evidence_check.rb reads no part as a replay.
 module RunEvidence
   FOLDER = "SIGFACTORY_RUN_EVIDENCE"
   REACHED = "SIGFACTORY_REACHED"
+  # Set by RunEvidence.child: the name of the replay whose child this is.
+  PART = "SIGFACTORY_RUN_EVIDENCE_PART"
+  # Set by RunEvidence.child: the Prism version the replay digests with.
+  PRISM = "SIGFACTORY_RUN_EVIDENCE_PRISM"
 
   # Notes the def line of each Ruby method that is called. A method that
   # define_method made is noted at its block, and counts for the def
@@ -78,36 +89,108 @@ module RunEvidence
     [methods.sort.to_h, unnamed]
   end
 
+  # What one process saw: the closure, the lines in no def, and a finding
+  # for each judged method.
+  def self.part(seen, lock: MethodDigests.lock, roots: ActiveDefinitions.roots, reached: nil)
+    methods, unnamed = closure(seen, roots)
+    { "methods" => methods, "unnamed" => unnamed,
+      "findings" => ActiveDefinitions.findings(lock, roots:, reached:).map { [_1.key, _1.state, _1.detail] } }
+  end
+
+  # Where a method stands when the parent and its children judged it apart,
+  # the strongest first. A process that did not load the owner says nothing
+  # (absent), and one that found the method displaced or off the list wins
+  # over one that found it active.
+  RANK = %w[displaced unlisted inactive active unsettled unreached absent].freeze
+
+  # The parts of one replay as one: the union of the closures, and per
+  # method the strongest finding. A method that ran with two bodies in two
+  # processes is named in two_bodies, which stops the run.
+  def self.merge(parts)
+    methods = {}
+    two_bodies = []
+    parts.each do |part|
+      part.fetch("methods").each do |key, digest|
+        two_bodies << key if methods.key?(key) && methods[key] != digest
+        methods[key] ||= digest
+      end
+    end
+    findings = parts.flat_map { _1.fetch("findings") }.group_by(&:first).map do |key, list|
+      ActiveDefinitions::Finding.new(**%i[key state detail].zip(list.min_by { RANK.index(_1[1]) }).to_h)
+    end
+    [methods.sort.to_h, parts.sum { _1.fetch("unnamed") }, findings.sort_by(&:key), two_bodies.uniq.sort]
+  end
+
   # reached is the reached methods of this lock by key, each with its body
   # in the archive, or nil to judge every method on the list.
-  def self.facts(seen, lock: MethodDigests.lock, roots: ActiveDefinitions.roots, reached: nil)
-    methods, unnamed = closure(seen, roots)
+  def self.facts(seen, lock: MethodDigests.lock, roots: ActiveDefinitions.roots, reached: nil, children: [])
+    methods, unnamed, findings, two_bodies = merge([part(seen, lock:, roots:, reached:), *children])
     lines = methods.map { |key, digest| "#{key} #{digest}\n" }
     judged = reached || lock
     unlisted = methods.select do |key, digest|
       judged.key?(key) && !(lock.dig(key, "reviewed")&.key?(digest) && (reached.nil? || reached[key] == digest))
     end.keys
-    definitions = ActiveDefinitions.summary(ActiveDefinitions.findings(lock, roots:, reached:))
+    definitions = ActiveDefinitions.summary(findings)
     [{ "ruby" => RUBY_DESCRIPTION,
        "definitions" => { "judged" => reached ? "reached" : "listed" }.merge(definitions),
        "closure" => { "digest" => Digest::SHA256.hexdigest(lines.join), "methods" => methods.size,
                       "listed" => methods.count { lock.key?(_1.first) },
                       "reached" => reached && methods.count { reached.key?(_1.first) },
-                      "ran_unlisted" => unlisted, "in_no_def" => unnamed } },
+                      "ran_unlisted" => unlisted, "two_bodies" => two_bodies, "in_no_def" => unnamed } },
      lines]
   end
 
+  # A child's part waits in PARTS/<replay>/ for the replay to end. The
+  # folder is below the evidence folder, which evidence_check.rb reads one
+  # level deep only, and the replay removes it once it has merged it.
+  PARTS = "parts"
+
+  def self.parts_folder(folder, name) = File.join(folder, PARTS, name)
+
   def self.write(folder, name, seen, reached_file = nil)
+    # A body digest is made of Prism's tokens, so a child digests with the
+    # Prism of the replay, not the newest one on its gem path: Prism 2.1
+    # gives Gem.suffixes another digest than Prism 1.9.
+    pin = ENV[PRISM].to_s
+    gem "prism", "= #{pin}" unless pin.empty? || defined?(Prism)
     require "json"
     require "fileutils"
     require_relative "active_definitions"
-    facts, lines = facts(seen, reached: reached_file && ActiveDefinitions.reached(reached_file))
+    reached = reached_file && ActiveDefinitions.reached(reached_file)
+    parts = parts_folder(folder, name)
+    if ENV[PART].to_s == name
+      # A child of the replay: its part goes beside the others, by its pid.
+      FileUtils.mkdir_p(parts)
+      File.write(File.join(parts, "#{Process.pid}.json"), JSON.generate(part(seen, reached:).merge("prism" => Prism::VERSION)))
+      return
+    end
+    children = Dir[File.join(parts, "*.json")].sort.map { JSON.parse(File.read(_1)) }
+    other = children.map { _1["prism"] }.uniq - [Prism::VERSION]
+    raise "#{name}: a child digested its methods with Prism #{other.join(', ')}, not #{Prism::VERSION}" unless other.empty?
+    facts, lines = facts(seen, reached:, children:)
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
     File.write(File.join(folder, "#{name}.closure"), lines.join)
+    FileUtils.rm_rf(parts)
+    FileUtils.rmdir(File.join(folder, PARTS)) if Dir.exist?(File.join(folder, PARTS)) && Dir.empty?(File.join(folder, PARTS))
     facts.dig("definitions", "displaced").each do |key, detail|
       warn "premise stopped: #{key} is not the active definition: #{detail}"
     end
+    facts.dig("closure", "two_bodies").each { warn "premise stopped: #{_1} ran with two bodies in the processes of #{name}" }
+  end
+
+  # The command that starts a child Ruby of the replay, such as one that
+  # runs on gems installed from the archives, so that the methods the child
+  # runs count for the replay. Unchanged when no evidence is kept.
+  #
+  #   Open3.capture2(*RunEvidence.child(env, RbConfig.ruby, script, ...))
+  #
+  # The replay may start the child in an environment that Bundler restored,
+  # so the folder and the reached file go to it by their full paths.
+  def self.child(env, ruby, *arguments)
+    return [env, ruby, *arguments] unless @name
+    prism = Gem.loaded_specs["prism"]&.version.to_s
+    [env.merge(FOLDER => @folder, REACHED => @reached.to_s, PART => @name, PRISM => prism), ruby, "-r", File.expand_path(__FILE__), *arguments]
   end
 
   def self.watch(folder, reached = ENV[REACHED].to_s)
@@ -117,11 +200,19 @@ module RunEvidence
     folder = File.expand_path(folder)
     reached = reached.empty? ? nil : File.expand_path(reached)
     abort "#{REACHED} names #{reached}, which is not a file" unless reached.nil? || File.file?(reached)
+    # A child writes its part under the replay's name, not its own: it can
+    # be the replay's own file run again, or -e.
+    name = ENV[PART].to_s.empty? ? File.basename($PROGRAM_NAME, ".rb") : ENV[PART]
+    unless ENV[PART].to_s == name
+      @folder, @reached, @name = folder, reached, name
+      # Parts that an earlier run of this replay left do not count.
+      Dir[File.join(parts_folder(folder, name), "*.json")].each { File.delete(_1) }
+    end
     trace = Trace.new
     pid = Process.pid
     # Registered first, so it runs after the replay's own at_exit blocks,
     # such as a test run. A forked child leaves no evidence of its own.
-    at_exit { write(folder, File.basename($PROGRAM_NAME, ".rb"), trace.stop, reached) if Process.pid == pid }
+    at_exit { write(folder, name, trace.stop, reached) if Process.pid == pid }
     trace.start
   end
 end

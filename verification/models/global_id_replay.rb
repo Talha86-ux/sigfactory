@@ -6,6 +6,17 @@ require "json"
 
 module GlobalIDReplay
   def self.run_application(plan, root)
+    # The synthetic app runs on the Rails of the lock, or the replay says
+    # nothing: a newer or older Rails on the gem path would answer for the
+    # app's own release. A Rails that the lock takes from git is not a gem
+    # here.
+    plan.fetch("rails", {}).each do |name, version|
+      begin
+        gem name, "= #{version}"
+      rescue Gem::LoadError
+        return { unresolved: "the locked #{name} #{version} is not installed as a gem" }
+      end
+    end
     plan.fetch("sources").values.map { _1.fetch("gem") }.uniq.each do |id|
       name, version = id.split("-", 2)
       gem name, "= #{version}"
@@ -70,7 +81,7 @@ module GlobalIDReplay
         composite: GlobalID.parse(samples.last.last).model_id == ["12", "a/b"]
       }
       raise "Unexpected GlobalID behavior #{checks}" unless checks.values.all?
-      plan.merge(checks:, samples: samples + [[alternative.to_s, explicit]])
+      plan.except("rails").merge(checks:, samples: samples + [[alternative.to_s, explicit]])
     end
   end
 
@@ -89,6 +100,9 @@ module GlobalIDReplay
     require_relative "portable_global_id"
     plan = PortableGlobalID.plan(File.binread(lock_file), cache)
     return plan if plan[:unresolved]
+    require "bundler"
+    locked = Bundler::LockfileParser.new(File.read(lock_file)).specs.to_h { [_1.name, _1.version.to_s] }
+    rails = %w[railties activerecord activemodel activesupport actionpack].to_h { [_1, locked[_1]] }.compact
     ids = plan.fetch(:sources).values.map { _1.fetch(:gem) }.uniq
     Dir.mktmpdir("sigfactory-globalid-") do |root|
       ids.each do |id|
@@ -99,8 +113,11 @@ module GlobalIDReplay
       Dir.mkdir(File.join(app, "config"))
       File.write(File.join(app, "config/database.yml"), "test:\n  adapter: sqlite3\n  database: ':memory:'\n")
       output, status = Bundler.with_unbundled_env do
-        Open3.capture2({ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR), "RAILS_ENV" => "test",
-          "DATABASE_URL" => nil }, RbConfig.ruby, __FILE__, "--replay", app, stdin_data: JSON.generate(plan))
+        # The methods the child runs count for this replay (run_evidence.rb).
+        command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR), "RAILS_ENV" => "test",
+          "DATABASE_URL" => nil }, RbConfig.ruby, __FILE__, "--replay", app]
+        command = RunEvidence.child(*command) if defined?(RunEvidence)
+        Open3.capture2(*command, stdin_data: JSON.generate(plan.merge(rails:)))
       end
       raise "Locked GlobalID replay failed" unless status.success?
       JSON.parse(output)

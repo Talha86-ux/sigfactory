@@ -28,6 +28,13 @@ class EvidenceCheckTest < Minitest::Test
 
   def check(dir, *args) = Open3.capture3(RbConfig.ruby, SCRIPT, dir, *args)
 
+  def test_a_method_that_ran_with_two_bodies_in_one_replay_stops_the_run
+    run = facts({ "active" => 1 })
+    run["closure"]["two_bodies"] = [FOLD]
+    stops = EvidenceCheck.summary({ "fold_replay" => run })["stops"]
+    assert_equal ["fold_replay: #{FOLD}: ran with two bodies in the replay's processes"], stops
+  end
+
   def test_sums_the_states_and_passes_when_every_method_is_covered
     runs = { "fold_replay" => facts({ "active" => 2, "absent" => 1 }, methods: 30),
              "cut_replay" => facts({ "active" => 1, "unsettled" => 1 }, methods: 40) }

@@ -14,6 +14,8 @@
 #
 # The run stops on:
 # - a method that another definition displaced;
+# - a method that ran with two bodies in two processes of one replay (a
+#   replay and the children it started, run_evidence.rb);
 # - a method that ran with a body that is not on the list, with no
 #   question for that body. The body is not the archive's, or no contract
 #   that names a replay reads it;
@@ -65,6 +67,7 @@ module EvidenceCheck
       stops << "#{name}: judged #{judged.inspect}, not \"reached\": SIGFACTORY_REACHED was not set" unless judged == "reached"
       facts.dig("definitions", "states").each { |state, count| states[state] = states.fetch(state, 0) + count }
       facts.dig("definitions", "displaced").each { |key, detail| stops << "#{name}: #{key}: #{detail}" }
+      Array(facts.dig("closure", "two_bodies")).each { stops << "#{name}: #{_1}: ran with two bodies in the replay's processes" }
       facts.dig("closure", "ran_unlisted").each do |key|
         next if questions.key?([key, closures.dig(name, key)])
         stops << "#{name}: #{key}: ran with a body that is not on the list"

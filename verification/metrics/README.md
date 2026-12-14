@@ -236,3 +236,65 @@ Over the 25 closures that run on both locks:
 - What a smaller unit misses by design: a value that setup made and the observed call reads. On CodeTriage, `ActiveSupport::CachingKeyGenerator#initialize` runs in setup only, and the signed cookie the conformance observes reads the key that generator caches (`generate_key` runs in both phases). A change in setup that the observed call reads through such a value is outside A.
 - And a method reached only through a dynamic call: `ActionDispatch::Integration::Runner#method_missing` is in the `redirect` closure, and no walk by name reaches it.
 - Methods that hold `__LINE__` (their digest moves when lines are added above them, see `dependencies/README.md`): 47 of the 7,896 methods in the union of the CodeTriage closures, 37 of 7,231 on Lobsters, and 34 of 6,929 on Writebook (by name; 7 to 9% of the methods could not be read from an installed gem).
+
+## Why library bodies fall outside the shape rules
+
+Measured on 2026-12-14 on the four locks of the shop, CodeTriage, Lobsters, and Writebook (tree digests): the contracts reach 327 bodies of 278 library methods, one body more than `docs/goals.md` counts.
+Read with Prism, as in `docs/goals.md`: 23 are readers or forward one call, 83 are small (5 calls or fewer, no block, no `super`), 120 medium, 55 large, and 46 use metaprogramming.
+
+The first thing in each of the 304 other bodies that the shape rules refuse, in source order:
+
+| first reason | all 304 | the 83 small | after the parameters: all | small |
+|---|---|---|---|---|
+| an optional or keyword parameter | 139 | 37 | - | - |
+| a call that is not one forwarded call | 68 | 24 | 132 | 49 |
+| a condition that is not an argument or an instance variable | 57 | 11 | 110 | 20 |
+| a short-circuit operator (`&&`, `\|\|`, `\|\|=`, `&.`) | 17 | 10 | 23 | 12 |
+| `super` | 11 | 0 | 13 | 0 |
+| a block | 9 | 0 | 21 | 1 |
+| metaprogramming | 2 | 0 | 4 | 0 |
+| `rescue` or `ensure` | 1 | 1 | 1 | 1 |
+
+The last two columns skip the parameters and give the first reason in the body.
+
+The 233 calls in the 83 small bodies, by the kind of the callee:
+
+| callee | calls |
+|---|---|
+| unknown (a call on self to a method in another file, or a method of an unknown receiver that core does not have) | 110 |
+| a core method, by name only (the receiver's class is not known) | 53 |
+| a method of the same file that the contracts do not reach | 43 |
+| a method of the same closure (one of the 327) | 14 |
+| `new` on a named class | 7 |
+| a method a contract types (a typed return in the RBS of the four runs) | 5 |
+| a core method on a literal receiver | 1 |
+
+Only 5 of the 83 small bodies call typed callees alone; 69 have 2 or more calls that are not typed.
+
+What three wider rules would take, alone and together, over today's 23:
+
+| rule | bodies added | small | with enough for what the contract takes | the bodies |
+|---|---|---|---|---|
+| a. a condition may be any call with no argument and no block; a leaf may be `self` or a required parameter never assigned again | 1 | 1 | 1 | `Object#presence` (`self if present?` gives `self?`) |
+| b. a typed call is a typed expression inside today's shapes | 0 | 0 | 0 | |
+| a and b | 1 | 1 | 1 | `Object#presence` |
+| c. one expression language (literals, variables, branches, arrays, hashes, `\|\|=`, calls typed from the environment) | 3 | 3 | 3 | `ChainedCookieJars#permanent`, `#signed`, `#encrypted` (`@permanent \|\|= PermanentCookieJar.new(self)`) |
+| all | 4 | 4 | 4 | the four above |
+
+None of the four has a claim in `premises.lock.json`. What the contract takes is read from its markers: the parameter contract reads `presence` as self or nil, and the cookie contract holds that the three jars return their named classes. A type from the rule is that.
+
+Upper bounds, with callees that are not known today counted as typed:
+
+| also typed | b | a and b | c |
+|---|---|---|---|
+| core methods by name | 1 | 2 | 7 |
+| and methods of the same file | 8 | 9 | 24 |
+| and every call | 22 | 28 | 82 |
+
+So the rules are not what stops the small bodies: the callees are. A small body calls 2 or 3 methods, and most of them are methods of Rails that no contract reaches or types. Wider rules pay only with an environment that types those callees.
+
+Where the type could be wrong:
+
+- a: `present? && self` returns `false`, not `nil`, so `&&` and `||` are not branches with a nil leaf; the rule takes only `if`, `unless`, and the ternary. The condition can be anything, because the result is a leaf whichever way it goes (`result_is_leaf`), but a condition that raises makes the method raise, and the type says nothing of that.
+- b: another definition placed in front of the callee (a prepend, a reopened class, a refinement) changes its return; `run_evidence.rb` says when the contracts read a displaced method, and only for methods on the list. A callee that returns by raising gives no value, so the type of the call is only for the calls that return.
+- c: `new` may be redefined on the class; `@x ||= expr` has the type of `expr` only while no other line writes `@x` (in the three jars, the line is the only write in its file); a local assigned again inside a branch has the union of its values, so the language must read each write in order and join them after the branch.

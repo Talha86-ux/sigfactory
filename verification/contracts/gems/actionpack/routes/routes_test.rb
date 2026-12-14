@@ -126,4 +126,24 @@ class RoutesTest < Minitest::Test
         written("routes", text: BEFORE, files: APP, report: CONTROLLERS, root:, sources: SOURCES, seen: { "unresolved" => reason })
     end
   end
+  # The parts that only some applications reach: each is written where the
+  # application reaches it and the lock holds its lines, and left out where
+  # the lock does not.
+  def test_a_part_is_written_only_where_its_lines_stand
+    files = APP.merge("app/helpers/parcels_helper.rb" => "module ParcelsHelper\nend\n",
+      "test/test_helper.rb" => "require \"rails/test_help\"\n",
+      "app/models/user.rb" => "class User < ApplicationRecord\n  def to_param = name\nend\n")
+    report = CONTROLLERS.merge(models: [{ owner: "Parcel", columns: [] }, { owner: "User", columns: [] }])
+    parts = %i[default_parameter test_case_routes view_routes]
+    application do |root|
+      text, standing = written("routes", text: BEFORE, files:, report:, root:, sources: SOURCES, parts:, seen: SEEN)
+      assert_equal [true, false, true, [{ owner: "Parcel" }]], standing.values_at(:test_case, :system_test, :view, :default_parameters)
+      assert_includes text, "class ::ActionController::TestCase\n  def parcel_path:"
+      assert_includes text, "class ::ActionView::Base\n  def parcel_path:"
+      assert_includes text, "class ::Parcel\n  def to_param: () -> ::String?\nend\n"
+      text, bare = written("routes", text: BEFORE, files:, report:, root:, sources: SOURCES, seen: SEEN)
+      assert_equal [false, false, false, []], bare.values_at(:test_case, :system_test, :view, :default_parameters)
+      refute_includes text, "ActionView::Base"
+    end
+  end
 end

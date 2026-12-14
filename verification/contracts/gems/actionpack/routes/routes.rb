@@ -26,6 +26,41 @@ module Contracts
     stands_on "actionpack",
       "lib/action_dispatch/routing/mapper.rb" => ["def resources(*resources, concerns: nil, **options, &block)", "def member(&block)"],
       "lib/action_dispatch/routing/route_set.rb" => ['path_name = :"#{name}_path"', "@arg_size       = @required_parts.size", "value = args[i].to_param"]
+    # Active Record's own to_param: nil without an id, else a String. Rails
+    # 8.2 stringifies a single key directly; both versions join a composite
+    # key.
+    stands_on "activerecord", { "lib/active_record/integration.rb" => [
+      "def to_param", "return unless id",
+      ["Array(id).join(self.class.param_delimiter)", "when Integer then id.to_s"],
+      ["Array(id).join(self.class.param_delimiter)", "when String then id.dup"],
+      ["Array(id).join(self.class.param_delimiter)", "else Array(id).join(self.class.param_delimiter)"]
+    ] }, part: :default_parameter
+    # A controller test reaches a named route through the controller it
+    # tests: RoutingAssertions#method_missing forwards a name the test's
+    # routes define, and rails/test_help sets those routes to the app's own.
+    stands_on "actionpack", { "lib/action_dispatch/testing/assertions/routing.rb" => [
+      "def method_missing(selector, ...)", "if @controller && @routes&.named_routes&.route_defined?(selector)",
+      "@controller.public_send(selector, ...)"
+    ] }, part: :test_case_routes
+    stands_on "railties", { "lib/rails/test_help.rb" => [
+      "ActiveSupport.on_load(:action_controller_test_case) do", "@routes = Rails.application.routes"
+    ] }, part: :test_case_routes
+    # A system test answers a named route through its url_helpers, a module
+    # holding the routes of ActionDispatch.test_app, which the Action
+    # Dispatch railtie sets to the app.
+    stands_on "actionpack", {
+      "lib/action_dispatch/system_test_case.rb" => [
+        "include ActionDispatch.test_app.routes.url_helpers", "def method_missing(name, ...)",
+        "if url_helpers.respond_to?(name)", "url_helpers.public_send(name, ...)"
+      ],
+      "lib/action_dispatch/railtie.rb" => ["ActionDispatch.test_app = app"]
+    }, part: :system_test_routes
+    # A helper runs in a view whose class Rails builds with the routes'
+    # url_helpers included.
+    stands_on "actionview", { "lib/action_view/rendering.rb" => [
+      "def build_view_context_class(klass, supports_path, routes, helpers)", "include routes.url_helpers(supports_path)",
+      "include helpers"
+    ] }, part: :view_routes
     at_run_time "the routes the application draws", guarded: "the conformance draws the rows of the plan, or the application's own draw block, in a fresh route set of the booted application"
     at_run_time "the to_param of a path argument", guarded: "the signature takes a String, an Integer, or a _PathParameter whose to_param gives String or nil"
     # Only the application's own draw block says which routes it gives.
@@ -63,10 +98,8 @@ module Contracts
       page.stop("no verified controller ancestry") unless parameters[:sources]
       helpers = helper_signatures(files, controllers, observation.fetch("paths"))
       page.stop("no inferred helpers") if helpers.empty?
-      lock = page.run.lock
-      cache = page.run.cache
       models = model_parameter(files, page.report.fetch(:models))
-      defaults = default_parameters(files, page.report.fetch(:models), lock, cache)
+      defaults = page.part?(:default_parameter) ? default_parameters(files, page.report.fetch(:models)) : []
       rbs = +<<~RBS
         module ::ActionDispatch::Routing
           interface _PathParameter
@@ -81,11 +114,11 @@ module Contracts
       # runs for both bases).
       controller_roots = controllers.select { PortableParameters::BASES.include?(_1[:parent]) }
       untyped = untyped_helpers(observation, helpers) - controller_defs(files, controllers)
-      test_case = test_case_routes?(files, lock, cache)
-      system_test = system_test_routes?(files, lock, cache)
+      test_case = test_case_routes?(files) && page.part?(:test_case_routes)
+      system_test = system_test_routes?(files) && page.part?(:system_test_routes)
       owners = controller_roots.map { _1[:owner] } + (test_case ? ["ActionController::TestCase"] : []) +
         (system_test ? ["ActionDispatch::SystemTestCase"] : [])
-      view = view_routes?(files, lock, cache)
+      view = view_routes?(files) && page.part?(:view_routes)
       if view
         owners << "ActionView::Base"
         rbs << "module ::ActionView\nend\n"
@@ -136,22 +169,12 @@ module Contracts
       paths.reject { declared.include?(_1.fetch("name")) }
     end
 
-    # Active Record's own to_param: nil without an id, else a String. Rails 8.2
-    # stringifies a single key directly; both versions join a composite key.
-    DEFAULT_PARAMETER = { "activerecord" => { "lib/active_record/integration.rb" => [
-      "def to_param", "return unless id",
-      ["Array(id).join(self.class.param_delimiter)", "when Integer then id.to_s"],
-      ["Array(id).join(self.class.param_delimiter)", "when String then id.dup"],
-      ["Array(id).join(self.class.param_delimiter)", "else Array(id).join(self.class.param_delimiter)"]
-    ] } }.freeze
-
     REPLACES_PARAMETER = [/\bdef\s+(?:self\.)?(?:to_param|id)\b/, /define_method\(?\s*:(?:to_param|id)\b/,
       /^\s*to_param\b/, /alias_attribute\s*\(?\s*:id\b/].freeze
 
     # Models that keep Active Record's to_param: no file of the app defines
     # to_param or id, so no model or concern of the app replaces either.
-    def self.default_parameters(files, models, lock, cache)
-      return [] unless cache && PortableParameters.sources(lock, cache, files: DEFAULT_PARAMETER)
+    def self.default_parameters(files, models)
       replacing = files.select { |_, text| REPLACES_PARAMETER.any? { _1.match?(text) } }
       owners = replacing.map { |path, text| sole_model(path, text, models) }
       return [] if owners.include?(nil)
@@ -180,56 +203,13 @@ module Contracts
       owner if models.any? { _1[:owner] == owner }
     end
 
-    # A controller test reaches a named route through the controller it tests:
-    # RoutingAssertions#method_missing forwards a name the test's routes define,
-    # and rails/test_help sets those routes to the app's own.
-    TEST_CASE_ROUTES = {
-      "actionpack" => { "lib/action_dispatch/testing/assertions/routing.rb" => [
-        "def method_missing(selector, ...)", "if @controller && @routes&.named_routes&.route_defined?(selector)",
-        "@controller.public_send(selector, ...)"
-      ] },
-      "railties" => { "lib/rails/test_help.rb" => [
-        "ActiveSupport.on_load(:action_controller_test_case) do", "@routes = Rails.application.routes"
-      ] }
-    }.freeze
+    def self.view_routes?(files) = files.any? { |path, _| path.start_with?("app/helpers/") }
 
-    # A system test answers a named route through its url_helpers, a module
-    # holding the routes of ActionDispatch.test_app, which the Action Dispatch
-    # railtie sets to the app.
-    SYSTEM_TEST_ROUTES = {
-      "actionpack" => {
-        "lib/action_dispatch/system_test_case.rb" => [
-          "include ActionDispatch.test_app.routes.url_helpers", "def method_missing(name, ...)",
-          "if url_helpers.respond_to?(name)", "url_helpers.public_send(name, ...)"
-        ],
-        "lib/action_dispatch/railtie.rb" => ["ActionDispatch.test_app = app"]
-      }
-    }.freeze
-
-    # A helper runs in a view whose class Rails builds with the routes'
-    # url_helpers included.
-    VIEW_ROUTES = {
-      "actionview" => { "lib/action_view/rendering.rb" => [
-        "def build_view_context_class(klass, supports_path, routes, helpers)", "include routes.url_helpers(supports_path)",
-        "include helpers"
-      ] }
-    }.freeze
-
-    def self.view_routes?(files, lock, cache)
-      cache && files.any? { |path, _| path.start_with?("app/helpers/") } &&
-        PortableParameters.sources(lock, cache, files: VIEW_ROUTES)
+    def self.system_test_routes?(files)
+      files.any? { |path, text| path.start_with?("test/") && text.match?(/<\s*(?:::)?ActionDispatch::SystemTestCase\b/) }
     end
 
-    def self.system_test_routes?(files, lock, cache)
-      cache && files.any? { |path, text| path.start_with?("test/") && text.match?(/<\s*(?:::)?ActionDispatch::SystemTestCase\b/) } &&
-        PortableParameters.sources(lock, cache, files: SYSTEM_TEST_ROUTES)
-    end
-
-    def self.test_case_routes?(files, lock, cache)
-      helper = files["test/test_helper.rb"]
-      cache && helper&.match?(/^require ["']rails\/test_help["']$/) &&
-        PortableParameters.sources(lock, cache, files: TEST_CASE_ROUTES)
-    end
+    def self.test_case_routes?(files) = files["test/test_helper.rb"]&.match?(/^require ["']rails\/test_help["']$/)
 
     # The app's own helpers the contract does not type: each URL form, and the
     # routes the conformance observed and could not type, untyped.

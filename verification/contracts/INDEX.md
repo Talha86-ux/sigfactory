@@ -116,6 +116,11 @@ Named route helpers: each _path helper of the application's routes, with its pat
 - Folder: [gems/actionpack/routes](gems/actionpack/routes/)
 - Reads the signatures after: `strong_parameters`
 - Stands on actionpack: 5 lines of 2 files
+- Its part `default_parameter` stands on activerecord: 5 lines of 1 file
+- Its part `test_case_routes` stands on actionpack: 3 lines of 1 file
+- Its part `test_case_routes` stands on railties: 2 lines of 1 file
+- Its part `system_test_routes` stands on actionpack: 5 lines of 2 files
+- Its part `view_routes` stands on actionview: 3 lines of 1 file
 - Conformance: runs on the application of the run, booted in its test environment
 - Asks the application: `config/routes.rb`
 - Asks the application: `{app/controllers,test}/**/*.rb`

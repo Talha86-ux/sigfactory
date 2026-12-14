@@ -6,6 +6,9 @@ require_relative "../dependencies/method_digests"
 # Entry facts apply to framework dispatch only. Leave the original file
 # untouched and preserve source coordinates in the checker copy.
 module PortableActions
+  # action_conformance dispatches each Lean case through the callbacks.
+  OBSERVED_BY = %w[action_conformance].freeze
+
   def self.sources(lock, cache)
     gem = Inventory.packages(lock, cache).find { _1[:name] == "actionpack" }
     return unless gem && gem[:sha256]

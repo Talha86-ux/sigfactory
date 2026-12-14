@@ -17,7 +17,7 @@ class DispatchProbeController < ActionController::Base
 end
 
 seen = []
-STDIN.each_line do |line|
+ARGF.each_line do |line|
   mode, name, bang, hit, performed, expected = line.split
   seen << [mode, name, bang, hit, performed]
   options = { "all" => {}, "only" => { only: :show }, "except" => { except: [:show] } }.fetch(mode)

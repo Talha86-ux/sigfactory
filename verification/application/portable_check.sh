@@ -141,6 +141,13 @@ bundle exec ruby verification/web/portable_controller_responses.rb "$app/Gemfile
   conformance_bundle
   conformance "$root"/verification/web/controller_response_conformance.rb "$output/controller_response_plan.json"
 ) > "$output/controller_response_observations.json"
+# The dispatch cases come from the Lean model; the conformance runs each
+# case through the gems' own callbacks.
+lean --run verification/lean/Action.lean > "$output/action_cases.txt"
+(
+  conformance_bundle
+  conformance "$root"/verification/web/action_conformance.rb "$output/action_cases.txt"
+) > "$output/action_observations.txt"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
 (
   conformance_bundle

@@ -74,3 +74,21 @@ So a contract with marker premises names those values in a `RUN_TIME_VALUES` con
 An empty hash says that the methods read none. `--check` also fails when more contracts have no `RUN_TIME_VALUES` than the ratchet holds, and on an entry of another form.
 A contract with marker premises also names the replays that observe it, in an `OBSERVED_BY` constant, so that [a replay can stand in place of a reader](../dependencies/README.md#a-replay-in-place-of-a-reader) when a body changes. `--check` fails when more such contracts name no replay than the ratchet holds (`unobserved`). On 2026-12-14, 15 contracts name their replays and 18 name none yet.
 On 2026-12-14: 2 derived, 18 digests, 507 markers held by a reviewed method, 87 bare markers; 288 methods on the list, 235 with no claim yet; 3 contracts name their run-time values (2 guarded, 4 free) and 30 name none yet.
+
+## A neighbour release
+
+To count how many types stay after a library release, with no change to sigfactory and no reading, a target needs a second lock that moves one gem family to another version.
+`neighbour_lock.rb` makes it from the pinned checkout, which it does not change:
+
+```sh
+BUNDLE_PATH=/tmp/oss/bundle ruby verification/metrics/neighbour_lock.rb /tmp/oss/codetriage-static rails 8.1.4 /tmp/neighbour
+```
+
+It copies the target to `OUT/app`, pins the family's first gem to the version, and runs `bundle lock --update` on the family's gems only, with `--conservative`, so another gem moves only when Bundler must move it.
+It writes each gem that moved to `OUT/moved.json`, builds the archive cache of the new lock in `OUT/cache` with `cache_shop.rb`, and bundles the copy so that a replay can load its gems.
+It prints each move, and warns for a gem outside the family with how it changed: `version moved`, `platforms only`, `added`, or `removed`.
+Do not commit what it writes.
+
+Then `method_review.rb diff OUT/app/Gemfile.lock OUT/cache <pinned cache>` lists the reviewed methods whose body the release changed.
+On 2026-12-14, CodeTriage `b1041cb` with Rails 8.1.4.1 moved down to 8.1.4 (RubyGems has no later 8.1 patch): the 13 Rails gems moved, nokogiri lost its generic `ruby` variant (`platforms only`), and mini_portile2, which only that variant needed, went away. Two runs wrote the same lock, cache, and `moved.json` in about 30 seconds each.
+Two reviewed methods changed: `ActionDispatch::Cookies::CookieJar#[]=` and `ActionDispatch::Cookies::SerializedCookieJars#parse`.

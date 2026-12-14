@@ -4,6 +4,9 @@
 require_relative "../web/portable_parameters"
 
 module PortableAssertionCalls
+  # The conformance calls each assertion in a child on the archived Minitest.
+  OBSERVED_BY = %w[assertion_calls_conformance].freeze
+
   MINITEST = "lib/minitest/assertions.rb"
   RAILS = "lib/active_support/test_case.rb"
   SOURCES = {

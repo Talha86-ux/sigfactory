@@ -63,6 +63,29 @@ class MeasureTest < Minitest::Test
     end
   end
 
+  def portable_run(dir, name, rails:, errors:, untyped:, questions: [])
+    folder = File.join(dir, name)
+    FileUtils.mkdir_p(File.join(folder, "evidence"))
+    File.write(File.join(folder, "gems.json"), JSON.generate(gems: [{ id: "railties-#{rails}" }]))
+    File.write(File.join(folder, "evidence", "questions.jsonl"), questions.join) unless questions.empty?
+    File.write(File.join(dir, "#{name}.log"),
+      "routed {distinct: {\"warning\" => 9, \"error\" => 99}, distinct_untyped: 999}\n" \
+      "with_application {distinct: {\"warning\" => 1, \"error\" => #{errors}}, distinct_untyped: #{untyped}, codes: {}}\n")
+    [File.join(dir, "#{name}.log"), folder]
+  end
+
+  def test_a_bump_compares_the_last_stage_of_the_two_locks
+    Dir.mktmpdir do |dir|
+      pinned = portable_run(dir, "pinned", rails: "7.0.1", errors: 10, untyped: 40)
+      same = portable_run(dir, "same", rails: "7.0.0", errors: 10, untyped: 40, questions: ["{\"key\":\"a\",\"digest\":\"d\",\"observers\":{}}\n"] * 2)
+      worse = portable_run(dir, "worse", rails: "7.0.0", errors: 12, untyped: 43)
+      kept = Metrics.bump(Metrics.portable_run(*pinned), Metrics.portable_run(*same))
+      assert_equal ["7.0.1", "7.0.0", 0, 0, 1.0, 1], kept.values_at(:from, :to, :untyped_added, :errors_added, :stayed_typed).push(kept.dig(:moved, :questions))
+      lost = Metrics.bump(Metrics.portable_run(*pinned), Metrics.portable_run(*worse))
+      assert_equal [3, 2, nil], lost.values_at(:untyped_added, :errors_added, :stayed_typed)
+    end
+  end
+
   def test_type_counts_read_only_app_and_lib
     tree("stats.csv" => "Target,File,Status,Typed calls,Untyped calls,All calls,Typed %\napp,app/a.rb,success,3,1,4,75\napp,lib/b.rb,error,2,2,5,40\ntest,test/c.rb,success,9,9,18,50\n") do |dir|
       assert_equal({ files: 2, unread: 1, typed: 5, untyped: 3, all: 9 }, Metrics.types(File.join(dir, "stats.csv")))

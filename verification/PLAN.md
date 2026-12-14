@@ -121,6 +121,9 @@ On one run of this tree the count before the Devise step is 365 errors and 1499 
 
 On one run of this tree the count before the Capybara step is 475 errors and 1662 untyped receivers, and after it 398 and 1639. The step adds no diagnostic. It types the integration tests' `visit`, `page`, `click_button`, `fill_in`, and the other DSL methods, and it declares the rest of those classes untyped. `select` in those tests was read as `Kernel#select`, so the `Array[IO]` mismatches go away with Capybara's method. `visit` stays untyped: the locked method returns whatever the driver returns.
 
+Moved to the Rails patch before its own (8.1.4.1 to 8.1.4, [a neighbour release](metrics/README.md#a-neighbour-release)), with no contract changed and no body accepted, CodeTriage keeps 94 errors and 1,335 untyped calls: every call stays typed. The two reviewed cookie methods whose body the release changed stand on the cookie replay that ran them, and nothing stops.
+The replays that boot the shop need the shop moved to the same release, and the route replay then still boots CodeTriage's copy; without that it drew on the shop and 57 errors came back.
+
 Still unresolved on CodeTriage: typed ids and money (no local codec), and 2 columns of another storage type (`User.email_time_of_day`, a `time`, and `User.favorite_languages`, an array).
 
 28 datetime columns now read as `(::Time | ::ActiveSupport::TimeWithZone | ::Float | nil)`. `blank?` on that union is bool. A guard drops nil and keeps the float, so `last_sent_at < 8.hours.ago` stays refused: the float is not ordered with a time, and `Time#<` does not accept a `TimeWithZone`. `Time.now - last_clicked_at` stays unresolved for the same reason. `Time.zone` stays untyped, because `zone_default` is an open accessor.

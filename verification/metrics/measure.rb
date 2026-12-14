@@ -113,8 +113,37 @@ module Metrics
       observed: summary["observed"].size, stops: summary["stops"].size }
   end
 
+  # The last stage line that portable_check.sh prints, such as
+  # `with_application {distinct: {"warning" => 1387, "error" => 94}, distinct_untyped: 1335, ...}`.
+  STAGE_LINE = /^\w+ \{distinct: \{"warning" => \d+, "error" => (\d+)\}, distinct_untyped: (\d+)/
+
+  # One lock's portable check: its log and its output folder.
+  def self.portable_run(log, folder)
+    last = File.foreach(log).grep(STAGE_LINE).last or raise "no stage line in #{log}"
+    errors, untyped = last.match(STAGE_LINE).captures.map(&:to_i)
+    gems = JSON.parse(File.read(File.join(folder, "gems.json"))).to_s[/"railties-([^"]+)"/, 1]
+    summary = EvidenceCheck.of(File.join(folder, "evidence"))
+    questions = File.join(folder, "evidence", EvidenceCheck::QUESTIONS)
+    { rails: gems, errors:, untyped:,
+      questions: File.exist?(questions) ? File.readlines(questions).uniq.size : 0,
+      observed: summary["observed"].map { _1["key"] }, stops: summary["stops"] }
+  end
+
+  # The same target checked on its pinned lock and on a lock that moves one
+  # gem family to another release (neighbour_lock.rb), with no contract
+  # changed and no body accepted. The check prints the untyped calls but not
+  # the calls in all, so the share that stayed typed is known only when no
+  # call became untyped; otherwise it is null and `untyped_added` says how
+  # many did.
+  def self.bump(pinned, moved)
+    added = moved[:untyped] - pinned[:untyped]
+    { from: pinned[:rails], to: moved[:rails], pinned: pinned.except(:rails), moved: moved.except(:rails),
+      untyped_added: added, errors_added: moved[:errors] - pinned[:errors],
+      stayed_typed: added <= 0 ? 1.0 : nil }
+  end
+
   def self.line(target_name:, target_dir:, stats: nil, versions: {}, commit: nil, at: Time.now.utc, root: VERIFICATION, lean_build: nil,
-                evidence: nil)
+                evidence: nil, bump: nil)
     lean = lean(root)
     {
       at: at.iso8601,
@@ -129,7 +158,7 @@ module Metrics
       features: target_dir && features(target_name, target_dir, lean.fetch(:by_model)).except(:by_feature),
       types: stats && types(stats),
       evidence: evidence && evidence(evidence)
-    }
+    }.merge(bump ? { bump: bump(portable_run(*bump.fetch(0)), portable_run(*bump.fetch(1))) } : {})
   end
 
   def self.git_head(dir)
@@ -142,13 +171,17 @@ if $PROGRAM_NAME == __FILE__
   require "optparse"
   options = { versions: {} }
   parser = OptionParser.new do |o|
-    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR] [--detail]"
+    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR] [--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR] [--detail]"
     o.on("--target NAME") { options[:target_name] = _1 }
     o.on("--stats CSV") { options[:stats] = _1 }
     o.on("--commit SHA") { options[:commit] = _1 }
     o.on("--version KEY=VALUE") { |pair| key, value = pair.split("=", 2); options[:versions][key] = value }
     o.on("--lean-build RESULT", %w[pass fail]) { options[:lean_build] = _1 }
     o.on("--evidence DIR") { options[:evidence] = _1 }
+    o.on("--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR", Array) do |list|
+      abort "--bump takes four paths" unless list.size == 4
+      options[:bump] = list.each_slice(2).to_a
+    end
     o.on("--detail") { options[:detail] = true }
   end
   parser.parse!
@@ -159,6 +192,6 @@ if $PROGRAM_NAME == __FILE__
     puts JSON.pretty_generate(lean: lean, features: Metrics.features(options[:target_name], dir, lean.fetch(:by_model)))
   else
     puts JSON.generate(Metrics.line(target_name: options[:target_name], target_dir: dir, stats: options[:stats],
-      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build], evidence: options[:evidence]))
+      versions: options[:versions], commit: options[:commit], lean_build: options[:lean_build], evidence: options[:evidence], bump: options[:bump]))
   end
 end

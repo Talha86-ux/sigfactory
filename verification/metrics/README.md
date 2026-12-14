@@ -18,6 +18,7 @@ No number is committed to `main`, so a change to `main` never has to update one.
 | `lean.build` | Whether `check.sh` built the models and ran their replays on this run |
 | `features` | The Rails features in [`features/`](features) that the target calls under `app/` and `lib/`, by stage: `open` (no Lean model), `shop` (a model, checked on the shop fixture only), `target` (checked on this target). `calls` sums the call sites of each stage |
 | `types` | The target's calls under `app/` and `lib/` after `sigfactory init`, from `scarp stats`: `typed`, `untyped`, `all`, and `unread`, the files the checker could not read. `null` when the run could not set up the target |
+| `bump` | Only with `--bump`: the portable check on the pinned lock and on [a neighbour release](#a-neighbour-release), with no contract changed and no body accepted. The two Rails versions, and for each lock the errors and untyped calls of the last stage, the questions, the methods that stood on a replay alone (`observed`), and the stops; then `untyped_added`, `errors_added`, and `stayed_typed`, which is 1.0 when no call became untyped and `null` otherwise, because the check prints no total of calls |
 
 ## Add a feature or move it forward
 
@@ -92,3 +93,9 @@ Do not commit what it writes.
 Then `method_review.rb diff OUT/app/Gemfile.lock OUT/cache <pinned cache>` lists the reviewed methods whose body the release changed.
 On 2026-12-14, CodeTriage `b1041cb` with Rails 8.1.4.1 moved down to 8.1.4 (RubyGems has no later 8.1 patch): the 13 Rails gems moved, nokogiri lost its generic `ruby` variant (`platforms only`), and mini_portile2, which only that variant needed, went away. Two runs wrote the same lock, cache, and `moved.json` in about 30 seconds each.
 Two reviewed methods changed: `ActionDispatch::Cookies::CookieJar#[]=` and `ActionDispatch::Cookies::SerializedCookieJars#parse`.
+
+To check the target on the new lock, run `portable_check.sh` on `OUT/app` and `OUT/cache`, with `SIGFACTORY_TARGET_GEMFILE=OUT/app/Gemfile`.
+The replays that boot the shop load the shop's own Rails, so move the shop too and name its bundle: `neighbour_lock.rb test/fixture/shop rails VERSION SHOP_OUT`, then `SIGFACTORY_REPLAY_GEMFILE=SHOP_OUT/app/Gemfile`. With both named, the route replay still boots the target's copy.
+The cable replay finds Action Cable on the gem path, not in a bundle, so put the bundle's gem folder first in `GEM_PATH`.
+Then `measure.rb --bump PINNED_LOG,PINNED_OUT,MOVED_LOG,MOVED_OUT` adds the `bump` field to the line.
+On 2026-12-14, at `531c021` with the route change, CodeTriage on Rails 8.1.4 gave the same 94 errors and 1,335 untyped calls as on 8.1.4.1: every call stayed typed. The two changed cookie methods stood on the cookie replay alone (2 questions, 2 observed), with no stop.

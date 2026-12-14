@@ -57,10 +57,12 @@ bundle exec ruby verification/dependencies/method_review.rb reached "$app/Gemfil
 bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$cache" > "$output/gems.json"
 bundle exec ruby verification/web/portable_route_plan.rb "$app" "$cache" > "$output/route_plan.json"
 (
-  # With only the target's bundle, the shop cannot boot, so the route replay
-  # boots the target's own copy, which holds that Gemfile, in its test
-  # environment: its draw block needs the app's gems and models.
-  if [[ -z $replay_gemfile && -n $target_gemfile ]]; then
+  # When the target's bundle is not the one the shop boots on (only it is
+  # named, or both are named apart, as for a target moved to another
+  # release), the route replay boots the target's own copy, which holds that
+  # Gemfile, in its test environment: its draw block needs the app's gems
+  # and models.
+  if [[ -n $target_gemfile && $target_gemfile != "$replay_gemfile" ]]; then
     target_bundle
     export SIGFACTORY_ROUTE_APP=${target_gemfile%/*}
   else

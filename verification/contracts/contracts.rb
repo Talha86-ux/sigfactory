@@ -36,7 +36,6 @@ module Contracts
     integration
     redirects
     application_surface
-    global_id
     model_surface
     with_application
   ].freeze

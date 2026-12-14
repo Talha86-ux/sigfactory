@@ -158,7 +158,8 @@ lean --run verification/lean/Action.lean > "$output/action_cases.txt"
 # No line here names one: the list gives those that the app's lock calls
 # for, each with its folder, its Lean model, and what its conformance
 # needs: the cases its model prints, the plan of the files it stands on,
-# the target's own bundle in place of the one the conformances share.
+# the target's own bundle in place of the one the conformances share, or
+# the locked archives to install gems from.
 bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/contracts.txt"
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   mkdir -p "$output/contracts/$contract"
@@ -172,14 +173,20 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
       bundle exec ruby verification/contracts/plan.rb "$contract" "$app/Gemfile.lock" "$cache" > "$output/contracts/$contract/plan.json"
       given+=(--plan "$output/contracts/$contract/plan.json")
     fi
-    (
-      if [[ ,$reads, == *,target,* ]]; then
-        target_bundle
-      else
-        conformance_bundle
-      fi
-      conformance "$folder/${contract}_conformance.rb" "${given[@]}"
-    ) > "$output/contracts/$contract/observations.json"
+    if [[ ,$reads, == *,archives,* ]]; then
+      # Here, in the verifier's bundle: the conformance installs the
+      # locked archives itself and runs on them in a child Ruby.
+      conformance "$folder/${contract}_conformance.rb" "${given[@]}" --lock "$app/Gemfile.lock" --cache "$cache" > "$output/contracts/$contract/observations.json"
+    else
+      (
+        if [[ ,$reads, == *,target,* ]]; then
+          target_bundle
+        else
+          conformance_bundle
+        fi
+        conformance "$folder/${contract}_conformance.rb" "${given[@]}"
+      ) > "$output/contracts/$contract/observations.json"
+    fi
   fi
 done 3< "$output/contracts.txt"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
@@ -253,7 +260,6 @@ bundle exec ruby verification/web/portable_application.rb "$app/Gemfile.lock" "$
 ) > "$output/application_observations.json"
 conformance verification/testing/assertion_calls_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/assertion_call_observations.json"
 conformance verification/testing/cable_assertion_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/cable_assertion_observations.json"
-conformance verification/models/global_id_conformance.rb "$app/Gemfile.lock" "$cache" > "$output/global_id_observations.json"
 bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
 (
   target_bundle
@@ -306,13 +312,6 @@ if [[ -f "$output/AssertionCallChecks.lean" ]]; then
 fi
 if [[ -f "$output/CableAssertionChecks.lean" ]]; then
   LEAN_PATH="$build" lean "$output/CableAssertionChecks.lean"
-fi
-if [[ -f "$output/GlobalIDChecks.lean" ]]; then
-  (
-    trap 'rm -f "$build/GlobalIDEncoding.olean"' EXIT
-    lean -o "$build/GlobalIDEncoding.olean" verification/lean/GlobalIDEncoding.lean
-    LEAN_PATH="$build" lean "$output/GlobalIDChecks.lean"
-  )
 fi
 bundle exec rbs -I "$output/flow.rbs" validate
 bundle exec rbs -I "$output/updates.rbs" validate

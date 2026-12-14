@@ -44,7 +44,6 @@ require_relative "../web/portable_application"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "../testing/portable_assertion_calls"
 require_relative "../testing/portable_cable_assertions"
-require_relative "../models/portable_global_id"
 require_relative "portable_standard_libraries"
 require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
@@ -570,12 +569,6 @@ module Portable
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
     application, report[:application_surface] = PortableApplication.render(root, files, report, output, queries, cache)
     application, = contracts.stage("application_surface", application, nil) { nil }
-    application, report[:global_id] = PortableGlobalID.render(application, "#{output}/global_id_observations.json",
-      File.binread("#{root}/Gemfile.lock"), cache)
-    if (certificate = report[:global_id].delete(:certificate))
-      File.write("#{output}/GlobalIDChecks.lean", certificate)
-    end
-    application, = contracts.stage("global_id", application, nil) { nil }
     application, report[:library_references] = PortableLibrarySurface.declare(application, output)
     gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }

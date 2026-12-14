@@ -4,20 +4,23 @@
 # that differs, a case with no input, and an input with no case each stop
 # it, and facts reach the contract only from a run on the files the
 # contract stands on. Each test runs a made-up conformance in a process of
-# its own, with no application.
+# its own, with no application. The tests of a conformance on the
+# archives build made-up gems, and install them into temporary folders.
 
 require "minitest/autorun"
 require "digest"
+require "fileutils"
 require "json"
 require "open3"
 require "rbconfig"
+require "rubygems/package"
 require "tmpdir"
 
 class ConformanceTest < Minitest::Test
   FORM = File.expand_path("conformance", __dir__)
 
   # What a made-up conformance printed, and whether it ended well.
-  def run_conformance(body, cases: nil, plan: nil, keywords: "")
+  def run_conformance(body, cases: nil, plan: nil, keywords: "", given: [])
     Dir.mktmpdir do |folder|
       script = File.join(folder, "stamp_conformance.rb")
       File.write(script, <<~RUBY)
@@ -32,7 +35,8 @@ class ConformanceTest < Minitest::Test
         File.write(File.join(folder, flag.delete("-")), text)
         arguments.push(flag, File.join(folder, flag.delete("-")))
       end
-      printed, errors, status = Open3.capture3(RbConfig.ruby, script, *arguments)
+      # No folder of kept installs: a made-up gem is installed for one test.
+      printed, errors, status = Open3.capture3({ "SIGFACTORY_INSTALL_CACHE" => nil }, RbConfig.ruby, script, *arguments, *given)
       [status.success?, printed, errors]
     end
   end
@@ -129,5 +133,100 @@ end
     passed, printed, = run_conformance(%(raise "ran"\n), plan: { "unresolved" => "missing matching source of parcel_post" }, keywords: ", plan: :required")
     assert passed
     assert_equal({ "unresolved" => "missing matching source of parcel_post" }, JSON.parse(printed))
+  end
+
+  STAMP = "module ParcelPost\n  KINDS = %w[plain express].freeze\nend\n"
+  BOX = "module LetterBox\n  SLOTS = 2\nend\n"
+
+  # A folder of locked archives with two made-up gems, parcel_post and the
+  # letter_box it needs, and the lock that names them.
+  def with_archives
+    Dir.mktmpdir do |cache|
+      build(cache, "letter_box", "2.0.0", "lib/letter_box.rb" => BOX)
+      build(cache, "parcel_post", "1.0.0", { "lib/parcel_post.rb" => STAMP }, "letter_box" => "= 2.0.0")
+      sums = %w[letter_box-2.0.0 parcel_post-1.0.0].to_h { [_1, Digest::SHA256.file(File.join(cache, "#{_1}.gem")).hexdigest] }
+      lock = File.join(cache, "Gemfile.lock")
+      File.write(lock, <<~LOCK)
+        GEM
+          remote: https://rubygems.org/
+          specs:
+            letter_box (2.0.0)
+            parcel_post (1.0.0)
+              letter_box (= 2.0.0)
+
+        PLATFORMS
+          ruby
+
+        DEPENDENCIES
+          parcel_post
+
+        CHECKSUMS
+          letter_box (2.0.0) sha256=#{sums.fetch('letter_box-2.0.0')}
+          parcel_post (1.0.0) sha256=#{sums.fetch('parcel_post-1.0.0')}
+
+        BUNDLED WITH
+           #{Bundler::VERSION}
+      LOCK
+      yield ["--lock", lock, "--cache", cache]
+    end
+  end
+
+  def build(cache, name, version, files, needs = {})
+    Dir.mktmpdir do |source|
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(source, path)))
+        File.write(File.join(source, path), text)
+      end
+      made = Gem::Specification.new do |spec|
+        spec.name, spec.version, spec.summary, spec.authors, spec.files = name, version, "A made-up gem.", ["nobody"], files.keys
+        needs.each { |gem, requirement| spec.add_runtime_dependency(gem, requirement) }
+      end
+      Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) do
+        Dir.chdir(source) { Gem::Package.build(made, true) }
+      end
+      FileUtils.mv(File.join(source, "#{name}-#{version}.gem"), cache)
+    end
+  end
+
+  def stamp_plan(text = STAMP)
+    { "lock" => "0" * 64, "sources" => { "lib/parcel_post.rb" => { "gem" => "parcel_post-1.0.0", "sha256" => Digest::SHA256.hexdigest(text) } } }
+  end
+
+  def test_a_conformance_on_the_archives_runs_on_the_locked_gems
+    with_archives do |given|
+      body = %(require "parcel_post"\nrequire "letter_box"\ncheck.holds("letter_box came too") { LetterBox::SLOTS == 2 }\ncheck.saw(kinds: ParcelPost::KINDS)\n)
+      passed, printed, errors = run_conformance(body, plan: stamp_plan, keywords: %(, on: :archives, dependencies_of: %w[parcel_post]), given:)
+      assert passed, errors
+      assert_equal stamp_plan.merge("seen" => { "kinds" => %w[plain express] }, "checks" => 1), JSON.parse(printed)
+    end
+  end
+
+  def test_another_file_in_the_archive_runs_nothing
+    with_archives do |given|
+      passed, printed, errors = run_conformance(%(raise "ran"\n), plan: stamp_plan("other"), keywords: %(, on: :archives, dependencies_of: %w[parcel_post]), given:)
+      assert passed, errors
+      assert_equal({ "unresolved" => "lib/parcel_post.rb of parcel_post-1.0.0 differs from the locked archive" }, JSON.parse(printed))
+    end
+  end
+
+  def test_a_gem_that_must_be_installed_and_is_not_runs_nothing
+    with_archives do |given|
+      passed, printed, errors = run_conformance(%(raise "ran"\n), plan: stamp_plan, keywords: %(, on: :archives, installed: %w[letter_box]), given:)
+      assert passed, errors
+      assert_equal({ "unresolved" => "the locked letter_box 2.0.0 is not installed as a gem" }, JSON.parse(printed))
+    end
+  end
+
+  def test_an_unresolved_plan_installs_nothing
+    passed, printed, = run_conformance(%(raise "ran"\n), plan: { "unresolved" => "missing matching source of parcel_post" }, keywords: ", on: :archives",
+      given: ["--lock", "/nowhere/Gemfile.lock", "--cache", "/nowhere"])
+    assert passed
+    assert_equal({ "unresolved" => "missing matching source of parcel_post" }, JSON.parse(printed))
+  end
+
+  def test_the_archives_need_a_lock_and_a_cache
+    passed, _, errors = run_conformance(%(raise "ran"\n), plan: stamp_plan, keywords: ", on: :archives")
+    refute passed
+    assert_includes errors, "got no --lock and --cache"
   end
 end

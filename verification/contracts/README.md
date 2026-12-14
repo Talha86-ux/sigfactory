@@ -118,6 +118,7 @@ end
 - `check.table` makes a table of the conformance's own, and only in a database in memory (`database: :memory`). A conformance never reads or writes the application's data.
 - `application: false` is for a conformance that loads the gems it needs itself and boots no application.
 - A conformance runs on the gems that the pipeline's conformances share, where the shop boots. For a gem that the shop does not hold, or one that the shop cannot boot with, the contract says `observed_by "stamp_reader_conformance", on: :target`: the conformance then runs in the target's own bundle, and boots no application.
+- A conformance that needs the locked gems by themselves, such as one that builds a made-up Rails application around them, runs on the archives. The contract says `observed_by "stamp_reader_conformance", on: :archives`, and the conformance says `Contracts::Conformance.run("stamp_reader", on: :archives) do |check|`. The form installs the locked archive of each gem the contract stands on, and runs the conformance's file again in a child Ruby where those gems are active at the lock's version. The block runs in the child alone and loads what it needs itself. `installed: %w[railties]` names gems that must be installed already at the lock's version (the conformance is unresolved where one is not), and `dependencies_of: %w[minitest]` names gems whose locked dependencies come from the archives too. Such a conformance has a plan, so it can hand facts to the contract with `check.saw`.
 
 A conformance can also hand the contract facts about the gems, for a contract that writes only when the gems do what its signatures say:
 
@@ -144,7 +145,7 @@ end
 
 `application/portable_check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
 
-1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest and the evidence of each file), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. Its output is `observations.json`. It stops the run when the gems disagree with the model.
+1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest and the evidence of each file), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. A conformance `on: :archives` runs in the repository's root in the verifier's bundle, with the lock and the folder of locked archives too. Its output is `observations.json`. It stops the run when the gems disagree with the model.
 2. `application/portable.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
 3. `rbs validate` reads `signature.rbs`.
 4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name. Lean builds the model and checks the file.
@@ -168,7 +169,7 @@ A contract reads the signatures of the stages before it. `after` names the stage
 Two contracts at the same place run by name.
 An `after` that names neither a place nor a contract stops the run before any conformance.
 
-`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`routes`, `cookies`, `transaction`, `global_id`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
+`PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it (`routes`, `cookies`, `capybara`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
 
 Between `formatted` and `application_surface` the pipeline measures the application after each stage that wrote, and after each contract that wrote at a place there. A contract at such a place needs no word for it.
 
@@ -191,7 +192,6 @@ In short: the model proves a checker for every application, `certify` decodes th
 
 Ask on the ticket before you work around one of these. Each is a change to the shared files, and one session makes it.
 
-- A conformance that runs a child Ruby on gems installed from the locked archives.
 - A plan that holds more than the files the contract stands on, such as what the conformance must ask about one application.
 - A Lean model that imports another model.
 - A place in the order that `PLACES` does not name. One session adds the place to `PLACES` and to `application/portable.rb`.

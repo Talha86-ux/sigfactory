@@ -46,7 +46,8 @@ module Contracts
       attr_reader :premises, :run_time_values, :observers, :assumptions, :derived
 
       # Whose gems the contract's own conformance runs on: nil for the gems
-      # the pipeline's conformances share, :target for the target's own.
+      # the pipeline's conformances share, :target for the target's own,
+      # :archives for the locked archives installed for a child Ruby.
       attr_reader :conformance_gems
 
       # One sentence on what the contract types.
@@ -82,9 +83,11 @@ module Contracts
       # conformances share, where the shop boots. `on: :target` says it
       # needs the target's own bundle instead, for a gem the shop does not
       # hold or one that the shop cannot boot with; such a conformance
-      # boots no application.
+      # boots no application. `on: :archives` says it runs in a child Ruby
+      # on gems that the form installs from the locked archives
+      # (conformance.rb).
       def observed_by(*names, on: nil)
-        raise ArgumentError, "a conformance runs on: :target, or on the shared gems with no `on`" unless [nil, :target].include?(on)
+        raise ArgumentError, "a conformance runs on: :target, on: :archives, or on the shared gems with no `on`" unless [nil, :target, :archives].include?(on)
         @conformance_gems = on if on
         @observers.concat(names)
       end

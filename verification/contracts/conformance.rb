@@ -17,7 +17,8 @@
 #
 # It runs in the root of the application and in the application's bundle,
 # which may hold neither rbs nor steep. So this file loads the standard
-# library and the application, and nothing else of sigfactory.
+# library and the application, and nothing else of sigfactory, but for
+# the one kind below that installs gems.
 #
 # The pipeline gives it two files, each when the contract has one:
 #
@@ -29,6 +30,28 @@
 #   --plan FILE   the lock and the files that the contract stands on.
 #
 # It prints one JSON document with the number of checks.
+#
+# A conformance of a gem that the shop does not hold, or that must not run
+# beside the shop's other gems, says `on: :archives`. It then runs in the
+# verifier's bundle, with `--lock FILE --cache FOLDER` beside its plan:
+# the form installs the locked archive of each gem the contract stands
+# on into a folder of its own, and runs the conformance's file again in a
+# child Ruby that sees that folder. The block runs in the child alone,
+# with each of those gems active at the lock's version, and loads what it
+# needs itself. Two words name more gems:
+#
+#   installed: %w[railties]         gems the block needs that are installed
+#                                   already. The child takes each at the
+#                                   lock's version, and the conformance is
+#                                   unresolved where one is not there.
+#   dependencies_of: %w[minitest]   gems whose locked dependencies are
+#                                   installed from the archives too, where
+#                                   this Ruby does not have them.
+#
+#     Contracts::Conformance.run("stamp_reader", on: :archives) do |check|
+#       require "parcel_post"
+#       check.holds("a stamp has a code") { ParcelPost::Stamp.new.code }
+#     end
 #
 # A conformance can also hand the contract facts about the gems, which the
 # contract reads back when it writes (`page.observed`). Such facts must be
@@ -51,14 +74,24 @@ module Contracts
     # first, unless `application: false` says the block loads the gems it
     # needs itself. With `database: :memory` the application's database
     # is a new one in memory, the one place a conformance may write rows.
-    def self.run(name, application: true, database: nil, plan: nil, arguments: ARGV, &block)
+    def self.run(name, application: true, database: nil, plan: nil, on: nil, installed: [], dependencies_of: [], arguments: ARGV, &block)
       raise "A conformance's database is :memory or none, not #{database.inspect}" unless [nil, :memory].include?(database)
       raise "A conformance's plan is :required or none, not #{plan.inspect}" unless [nil, :required].include?(plan)
+      raise "A conformance runs on: :archives, or in a bundle with no `on`, not #{on.inspect}" unless [nil, :archives].include?(on)
+      raise "#{name} names gems to install and does not run on: :archives" unless on || (installed.empty? && dependencies_of.empty?)
+      # On the archives no application is booted, and the gems that are
+      # installed are the ones of the plan.
+      application, plan = false, :required if on
       raise "#{name} asks for a database and boots no application" if database && !application
       files = arguments.each_slice(2).to_h
-      raise "usage: #{name}_conformance.rb [--cases FILE] [--plan FILE]" unless arguments.size.even? && (files.keys - %w[--cases --plan]).empty?
+      known = on ? %w[--cases --plan --lock --cache] : %w[--cases --plan]
+      raise "usage: #{name}_conformance.rb #{known.map { "[#{_1} FILE]" }.join(' ')}" unless arguments.size.even? && (files.keys - known).empty?
       raise "#{name} hands facts to its contract and got no plan" if plan && !files["--plan"]
       bound = plan ? JSON.parse(File.read(files.fetch("--plan"))) : {}
+      return puts JSON.pretty_generate(unresolved: bound.fetch("unresolved")) if on && bound["unresolved"]
+      return puts JSON.pretty_generate(Archives.child(name, files, bound, installed, dependencies_of)) if on && !ENV[Archives::GEMS]
+      missing = on && Archives.activate
+      return puts JSON.pretty_generate(unresolved: missing) if missing
       ENV["DATABASE_URL"] = "sqlite3::memory:" if database
       require File.expand_path("config/environment") if application
       differing = bound["unresolved"] || displaced(bound.fetch("sources", {}))
@@ -78,6 +111,60 @@ module Contracts
           File.file?(file) && Digest::SHA256.file(file).hexdigest == row.fetch("sha256")
       end
       nil
+    end
+
+    # The two sides of a conformance on the archives. The side that the
+    # pipeline starts installs the gems and starts the child; the child
+    # takes the gems that the first side named.
+    module Archives
+      # The gems the child takes, each with its version and where it
+      # comes from, as JSON.
+      GEMS = "SIGFACTORY_CONFORMANCE_GEMS"
+
+      # Starts the conformance's own file again where the locked gems are
+      # installed, and gives what it printed.
+      def self.child(name, files, bound, installed, dependencies_of)
+        raise "#{name} runs on the archives and got no --lock and --cache" unless files["--lock"] && files["--cache"]
+        require "bundler"
+        require "open3"
+        require "rbconfig"
+        require_relative "../dependencies/inventory"
+        require_relative "../dependencies/archive_dependency"
+        require_relative "../dependencies/installed_archives"
+        lock = File.binread(files.fetch("--lock"))
+        cache = files.fetch("--cache")
+        locked = Bundler::LockfileParser.new(lock).specs
+        stood = bound.fetch("sources").values.map { _1.fetch("gem") }.uniq
+        # The installed ones first: one that is not there ends the child
+        # before it loads anything.
+        gems = installed.filter_map { |gem| (spec = locked.find { _1.name == gem }) && [gem, spec.version.to_s, "installed"] } +
+          stood.map { |id| locked.find { _1.full_name == id }.then { [_1.name, _1.version.to_s, "archive"] } }
+        archives = stood.map { File.join(cache, "#{_1}.gem") } | ArchiveDependency.closure_archives(lock, cache, dependencies_of)
+        printed, status = InstalledArchives.within(archives) do |root|
+          Bundler.with_unbundled_env do
+            command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR), GEMS => JSON.generate(gems) },
+              RbConfig.ruby, File.expand_path($PROGRAM_NAME), *files.slice("--cases", "--plan").flat_map { [_1, File.expand_path(_2)] }]
+            # The methods the child runs count for this conformance (run_evidence.rb).
+            command = RunEvidence.child(*command) if defined?(RunEvidence)
+            Open3.capture2(*command)
+          end
+        end
+        raise "#{name}: the conformance on the locked archives failed" unless status.success?
+        JSON.parse(printed)
+      end
+
+      # Makes each named gem the one the child loads. Gives the reason
+      # when a gem that must be installed already is not there at the
+      # lock's version, such as a Rails that the lock takes from git.
+      def self.activate
+        JSON.parse(ENV.fetch(GEMS)).each do |name, version, from|
+          gem name, "= #{version}"
+        rescue Gem::LoadError
+          raise unless from == "installed"
+          return "the locked #{name} #{version} is not installed as a gem"
+        end
+        nil
+      end
     end
 
     attr_reader :count, :seen

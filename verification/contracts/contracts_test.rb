@@ -91,6 +91,12 @@ class ContractsTest < Minitest::Test
     assert_match(/on: :target/, assert_raises(ArgumentError) { far.observed_by("x", on: :moon) }.message)
   end
 
+  def test_a_conformance_can_ask_for_the_locked_archives
+    dir = root("shapes/plain_alone" => "    observed_by \"plain_alone_conformance\", on: :archives\n#{WRITE % 'Alone'}")
+    File.write(File.join(dir, "shapes/plain_alone/plain_alone_conformance.rb"), "")
+    assert_equal :archives, Contracts.all(dir).first.implementation.conformance_gems
+  end
+
   def test_a_contract_runs_after_the_one_it_names
     dir = root("shapes/order_last" => idle, "shapes/order_early" => idle("    after \"formatted\""),
                "shapes/order_b" => idle("    after \"order_early\""), "shapes/order_a" => idle("    after \"order_early\""),

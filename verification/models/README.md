@@ -154,18 +154,7 @@ labels to strings and uses the observed attribute set.
 
 ## GlobalID for records
 
-The checker uses the locked GlobalID, URI, and Base64 archives. A
-synthetic Rails application runs the GlobalID Railtie and creates test
-records in SQLite, including a composite key with an escaped slash.
-The conformance checks the default and explicit app names, round trips from
-both URI and URL-safe parameter strings, missing IDs, and parse failures.
-
-The signatures give the ordinary identification mixin to Active Record.
-On successful creation the parameter is a string. Parsing can return
-`nil`, and the decoded model ID can be a string or an array of strings.
-Lean computes the encoded parameters seen in the conformance and proves that
-its encoder emits no padding. Signed Global IDs, custom locators, and
-arbitrary option hashes are outside this contract.
+This contract lives in a folder of its own: [contracts/gems/globalid/global_id](../contracts/gems/globalid/global_id/README.md).
 
 ## Models that the booted copy reports
 

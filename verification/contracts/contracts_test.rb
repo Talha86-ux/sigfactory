@@ -258,6 +258,23 @@ class ContractsTest < Minitest::Test
     assert_equal %w[order_last], order.fetch("with_application").map(&:name)
   end
 
+  # A contract of one gem may name a contract of another gem, which an
+  # application without that gem does not get.
+  def test_a_contract_keeps_its_place_without_the_one_it_names
+    dir = root("gems/parcel_post/post_first" => idle("    after \"formatted\""),
+               "gems/wax_seal/seal_second" => idle("    after \"post_first\""),
+               "shapes/shape_third" => idle("    after \"seal_second\""))
+    all = Contracts.all(dir)
+    chosen = Contracts.for("GEM\n  specs:\n    wax_seal (1.0.0)\n", dir)
+    assert_equal %w[seal_second shape_third], chosen.map(&:name)
+    assert_match(/seal_second runs after post_first/, assert_raises(Contracts::Refused) { Contracts.ordered(chosen) }.message)
+    order = Contracts.ordered(chosen, among: all)
+    assert_equal %w[seal_second shape_third], order.fetch("formatted").map(&:name)
+    assert_equal [], order.fetch("with_application")
+    without = Contracts.for("GEM\n  specs:\n    rake (13.0.0)\n", dir)
+    assert_equal %w[shape_third], Contracts.ordered(without, among: all).fetch("formatted").map(&:name)
+  end
+
   def test_an_order_that_cannot_be_kept_is_refused
     unknown = root("shapes/lost_place" => idle("    after \"nowhere\""))
     assert_match(/lost_place runs after nowhere/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(unknown)) }.message)

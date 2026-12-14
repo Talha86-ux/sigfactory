@@ -30,7 +30,7 @@ end
 contracts =
   case ARGV
   in [] then Contracts.all
-  in [lock] then Contracts.for(File.read(lock)).tap { Contracts.ordered(_1) }
+  in [lock] then Contracts.for(File.read(lock)).tap { Contracts.ordered(_1, among: Contracts.all) }
   else abort "usage: list.rb [Gemfile.lock] | list.rb --index"
   end
 contracts.each do |contract|

@@ -430,7 +430,7 @@ module Portable
     # run between the stages of this chain, each at the place it names. A
     # place that takes no measure is one where no stage reads a measure.
     # The place here holds the signatures of the test helpers alone.
-    contracts = Contracts::Pipeline.new(Contracts.for(lock), root:, files:, lock:, cache:, output:, report:)
+    contracts = Contracts::Pipeline.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
     test_rbs, = contracts.stage("assertions", test_rbs, nil) { nil }
     RBS::Parser.parse_signature(test_rbs)
     File.write("#{output}/tests.rbs", test_rbs)

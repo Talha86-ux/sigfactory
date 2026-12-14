@@ -177,6 +177,7 @@ A contract reads the signatures of the stages before it. `after` names the stage
 
 Two contracts at the same place run by name.
 An `after` that names neither a place nor a contract stops the run before any conformance.
+The order is that of every contract here, and an application runs the ones its lock gives it in that order. So a contract may name a contract of another gem: where the application does not lock that gem, the contract runs at the same place without it.
 
 `PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it, or will have one when its neighbour moves (`routes`, `constants`, `numeric`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
 

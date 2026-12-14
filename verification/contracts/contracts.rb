@@ -133,7 +133,15 @@ module Contracts
 
   # The contracts in the order they run, by place. A contract runs after
   # the one it names; two that name the same one run by name.
-  def self.ordered(contracts, places = PLACES)
+  #
+  # `among` is every contract there is, where `contracts` are the ones an
+  # application gets. The order is that of all of them, so a contract
+  # keeps its place when the one it names is of a gem the application
+  # does not lock: a contract of one gem may run after a contract of
+  # another.
+  def self.ordered(contracts, places = PLACES, among: contracts)
+    chosen = contracts
+    contracts = among
     by_place = places.to_h { [_1, []] }
     names = contracts.map(&:name)
     # A contract that follows such a name would run twice, or not at all.
@@ -154,14 +162,15 @@ module Contracts
     end
     left = contracts - by_place.values.flatten
     raise Refused, "these contracts wait for each other: #{left.map(&:name).join(', ')}" unless left.empty?
-    by_place
+    by_place.transform_values { _1 & chosen }
   end
 
   # One run of the folder contracts of an application, held by the
   # pipeline between its stages.
   class Pipeline
-    def initialize(contracts, root:, files:, lock:, cache:, output:, report:)
-      @order = Contracts.ordered(contracts)
+    # `among` is every contract there is, which the order is taken from.
+    def initialize(contracts, root:, files:, lock:, cache:, output:, report:, among: contracts)
+      @order = Contracts.ordered(contracts, among:)
       @base = { root:, files:, lock:, cache:, output: }
       @report = report
       @report[:contracts] = {}

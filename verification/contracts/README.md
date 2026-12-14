@@ -27,46 +27,99 @@ For a contract named `stamp_reader` (constant `StampReader`):
 | File | What it is | Needed |
 | --- | --- | --- |
 | `README.md` | What the contract claims, what it stands on, and what it assumes | yes |
-| `stamp_reader.rb` | `Contracts::StampReader`: the premises and `render` | yes |
+| `stamp_reader.rb` | `Contracts::StampReader`, the contract class: what it stands on, what it writes, the uses that must pass and fail, and what Lean decides | yes |
 | `StampReader.lean` | The Lean model: a theorem for every application, and a checker for what differs by application | yes |
 | `stamp_reader_conformance.rb` | Runs the model's cases through the application's own gems | when the model prints cases |
-| `stamp_reader_certificate.rb` | Writes the Lean check of one run from the contract's output folder | when the signatures differ by application |
 | `*_test.rb` | Tests, among them the one that shows the certificate can fail | yes |
 
 These are the five parts of a contract: when it applies (the premises), what it writes (the RBS), why that is right (the Lean theorem and checker), whether the gems agree (the conformance), and the test that fails when the type is taken away.
 [`gems/actionpack/strong_parameters/`](gems/actionpack/strong_parameters) is the one to copy.
 
-## The contract module
+## The contract class
+
+Every contract is written in one form ([`contract.rb`](contract.rb)): a class that inherits from `Contracts::Contract`, with a head and three methods.
 
 ```ruby
 module Contracts
-  module StampReader
-    AFTER = "formatted"                     # optional, see "Order"
-    OBSERVED_BY = %w[stamp_reader_conformance].freeze
-    RUN_TIME_VALUES = { ... }.freeze
-    FILES = { "parcel_post" => { "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#code: @code"] } }.freeze
+  class StampReader < Contract
+    about "A stamp's code: the reader gives the string the stamp was made with."
+    after "formatted"                       # optional, see "Order"
 
-    def self.render(run) = [signatures, report]
-    def self.probe(signatures, report) = count   # optional
+    stands_on "parcel_post", "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#code: @code"]
+    at_run_time "ParcelPost::Stamp::KINDS", :argument
+    observed_by "stamp_reader_conformance"
+    assumes "no file of the application reopens ParcelPost::Stamp"
+
+    def self.write(page)
+      page.stop("the application has no stamp") if page.files.none? { |path, _| path.start_with?("app/stamps/") }
+      page.add("class ::ParcelPost::Stamp\n  def code: () -> ::String\nend\n")
+      page.note(stamps: 1)
+    end
+
+    def self.examples(probe, report)
+      return unless report[:sources]
+      probe.accepts "stamp.code", stamp: "::ParcelPost::Stamp", as: "::String"
+      probe.refuses "stamp.code", stamp: "::ParcelPost::Stamp", as: "::Integer"
+    end
+
+    def self.certify(lean, report, signatures)
+      lean.decide "accepts", lean.words(report.fetch("kinds")), about: "kinds"
+    end
   end
 end
 ```
 
-- `render(run)` gets a `Contracts::Run`: `root` (the application), `files` (its checked files by path), `lock` (the text of its Gemfile.lock), `cache` (the folder of locked gem archives), `output` (the run's folder), `folder` (this contract's folder in it), `report` (what the stages before it found; a folder contract's own report is at `report[:contracts][:its_name]`), and `text` (the signatures so far).
-  It gives the signatures with its own added, and a report. A contract that does not apply gives `run.text` as it is, and says why in the report (`unresolved:`).
-- `probe(signatures, report)` checks a small class of its own against the signatures and gives the number of calls the checker refused. It raises when the refusals are not the ones it expects, so each run shows that the signature refuses a wrong use. `Portable.measure` does the check.
-- The premises are the ones every contract has ([the rules](../README.md#what-a-contract-stands-on)): marker lines that name their method, `RUN_TIME_VALUES`, and `OBSERVED_BY`. `PortableParameters.sources(lock, cache, files:)` reads the locked files by their markers and stops the contract when a method may not stand.
-- A new contract adds nothing to the counts that `metrics/premises.rb --check` holds.
+The head says what the contract stands on, in words that every tool reads from the loaded class:
+
+| Word | What it says |
+| --- | --- |
+| `about` | In one sentence, what the contract types |
+| `after` | The stage of the pipeline, or the contract, whose signatures it reads |
+| `stands_on` | The gem, its files, and the marker lines the contract reads, each named by its method. A block gives more evidence of one file, or nil when the file does not say what the contract needs |
+| `at_run_time` | A value that the reviewed methods read while they run, and how the contract holds it: `:argument`, or `guarded:`, `assumed:`, `free:` with the reason |
+| `observed_by` | The conformances that run the methods the contract reads |
+| `assumes` | What the contract takes for true of an application without a check |
+
+The three methods:
+
+- `write(page)` adds the signatures. `page.add(text)` adds RBS, `page.note(facts)` keeps facts of this run for the report, and `page.stop(reason)` ends the contract for this run with nothing added and the reason in the report (`unresolved:`).
+  `page.files` is the application's checked files by path, `page.report` what the stages before found (a folder contract's own report is at `report[:contracts][:its_name]`), `page.text` the signatures so far, `page.written` those signatures to ask about one declaration, and `page.sources` the evidence of the files the contract stands on.
+  A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
+- `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
+- `certify(lean, report, signatures)` says what Lean decides about one run: `lean.decide "checker", argument, ..., about: "name"` writes one theorem that the checker of the model accepts those arguments. `lean.words`, `lean.list`, and `lean.record` write Ruby values as Lean terms. `report` is the contract's report of the run and `signatures` the written RBS, so the two sides of a check come from two places.
+
+`write` is the one method every contract has. A new contract adds nothing to the counts that `metrics/premises.rb --check` holds.
+
+## The conformance
+
+A conformance is written in one form too ([`conformance.rb`](conformance.rb)). It runs in the root of a booted application and in the application's bundle, so it loads nothing of sigfactory but that file.
+
+```ruby
+require_relative "../../../conformance"
+
+Contracts::Conformance.run("stamp_reader", database: :memory) do |check|
+  check.table(:stamps) { |t| t.string :code }
+  check.cases("blank" => "", "text" => "ink") do |_key, code|
+    check.observing { ParcelPost::Stamp.new(code).code.empty? ? "empty" : "text" }
+  end
+  check.holds("a stamp keeps its code") { ParcelPost::Stamp.new("ink").code == "ink" }
+end
+```
+
+- `check.cases(inputs)` runs each case that the model printed. A case is a line: the words of its key, then the words the model expects. The block gets the key and the input named for it and gives what the gems did, in the model's words. A case with no input, an input with no case, and an answer that differs each stop the run.
+- `check.holds("fact") { ... }` checks one fact that the model leans on and prints no case for.
+- `check.observing { ... }` runs a block where the run evidence notes each method of a gem that runs. A call of a method the contract reads belongs in one.
+- `check.table` makes a table of the conformance's own, and only in a database in memory (`database: :memory`). A conformance never reads or writes the application's data.
 
 ## What the pipeline does with a folder
 
 `application/portable_check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
 
 1. With a `_conformance.rb`: `lean --run` on the model writes `cases.txt`, and the conformance runs on it in the root of a booted application, with the run evidence. Its output is `observations.txt`. It stops the run when the gems disagree with the model.
-2. `application/portable.rb` calls `render` at the contract's place, and writes `signature.rbs` (the signatures after this contract) and `report.json`.
+2. `application/portable.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
 3. `rbs validate` reads `signature.rbs`.
-4. With a `_certificate.rb`: the writer gets the contract's output folder and writes `Checks.lean` there, which imports the model by its name. Lean builds the model and checks the file.
-5. `probe` runs with the others at the end.
+4. With a `certify`: `certify.rb` writes `Checks.lean` from the contract's output folder, which imports the model by its name. Lean builds the model and checks the file.
+5. The uses of `examples` are checked with the other probes at the end.
 
 All of it lands in `<output>/contracts/<name>/`.
 
@@ -74,20 +127,20 @@ All of it lands in `<output>/contracts/<name>/`.
 
 ## Order
 
-A contract reads the signatures of the stages before it. `AFTER` names the stage it follows, or another folder contract:
+A contract reads the signatures of the stages before it. `after` names the stage it follows, or another folder contract:
 
 | Place | What is declared there |
 | --- | --- |
 | `formatted` | Models, the test helpers, and the value stages. Before routes, cookies, redirects, and responses. |
-| `with_application` | Everything the chain in `application/portable.rb` writes. This is the place of a contract with no `AFTER`. |
+| `with_application` | Everything the chain in `application/portable.rb` writes. This is the place of a contract with no `after`. |
 
 Two contracts at the same place run by name.
-An `AFTER` that names neither a place nor a contract stops the run before any conformance.
+An `after` that names neither a place nor a contract stops the run before any conformance.
 
 ## A certificate
 
 Follow "Say what a Lean proof holds for" in [the skill](../../.agents/skills/sigfactory-lean-verification/SKILL.md).
-In short: the model proves a checker for every application, the writer decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs the writer and Lean on made-up folders where the subject is taken away.
+In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`certificate_case.rb`](certificate_case.rb) builds the model once and gives a test `certified`).
 
 ## What the layout does not give yet
 

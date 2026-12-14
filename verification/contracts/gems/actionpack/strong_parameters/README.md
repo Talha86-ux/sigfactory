@@ -12,7 +12,7 @@ What a controller reads from a request: `params`, a raw read with `[]`, and `exp
 
 ## What it stands on
 
-- The marker lines of `FILES` in the locked Action Pack, Active Support, and rack-test, each in a reviewed or observed method.
+- The marker lines of `stands_on` in the locked Action Pack, Active Support, and rack-test, each in a reviewed or observed method.
 - `ActionController::Parameters::PERMITTED_SCALAR_TYPES`, read from the locked source. The contract stops when the source lists other classes than `SCALARS`.
 - `strong_parameters_conformance.rb` runs each case of the model through the gems' own `Parameters`, and a query and a JSON request through a controller.
 
@@ -21,7 +21,7 @@ What a controller reads from a request: `params`, a raw read with `[]`, and `exp
 `StrongParameters.lean` proves that a successful `expect` in the model returns a scalar other than nil (`success_has_scalar`).
 For the alias it has a checker, `accepts table names`, with two theorems for every table and alias: an accepted alias names every class of the table that a success can return (`accepted_covers`), and nothing else (`accepted_exact`).
 
-`strong_parameters_certificate.rb` hands the checker the table as the read of the locked source gave it and the alias as the written RBS holds it.
+`certify` in `strong_parameters.rb` hands the checker the table as the read of the locked source gave it and the alias as the written RBS holds it.
 The two sides come from two places: the generator writes the alias from `SCALARS`, and the table comes from the source.
 `strong_parameters_certificate_test.rb` shows that Lean refuses an alias that lost a class, changed a class, or gained one.
 

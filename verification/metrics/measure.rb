@@ -11,6 +11,7 @@ require "prism"
 require "time"
 require_relative "premises"
 require_relative "../dependencies/evidence_check"
+require_relative "../contracts/contracts"
 
 module Metrics
   VERIFICATION = File.expand_path("..", __dir__)
@@ -29,13 +30,9 @@ module Metrics
     models = Dir[File.join(root, "*.lean")].sort if models.empty?
     sources = Dir[File.join(root, "**", "*.{rb,sh}")].reject { _1.include?("/targets/") || _1.end_with?("_test.rb") }
     texts = sources.to_h { [_1, File.read(_1, encoding: "UTF-8")] }
+    folders = folder_stages(File.join(root, "contracts"))
     stages = models.to_h do |path|
-      name = File.basename(path, ".lean")
-      stage = stage_of(name, texts)
-      # The pipeline runs the conformance of a folder contract on the cases
-      # of its model, and no script names either.
-      folder = path.start_with?(File.join(root, "contracts", "")) && !Dir[File.join(File.dirname(path), "*_conformance.rb")].empty?
-      [name, stage == "modeled" && folder ? "conformed" : stage]
+      [File.basename(path, ".lean"), folders[File.expand_path(path)] || stage_of(File.basename(path, ".lean"), texts)]
     end
     bodies = models.map { File.read(_1, encoding: "UTF-8") }
     {
@@ -46,6 +43,25 @@ module Metrics
       stages: STAGES.to_h { |stage| [stage, stages.count { _2 == stage }] },
       by_model: stages
     }
+  end
+
+  # The stage of each model of a folder contract, by its path. No script
+  # names such a model and no file of the folder imports it: the pipeline
+  # finds the model by the folder, and the form writes the import. So the
+  # folder and the head say how far it reaches, as contracts/list.rb asks
+  # them. A contract that also uses another contract's model
+  # (`certifies_with`) leaves that model's stage as its own folder says.
+  def self.folder_stages(root)
+    return {} unless File.directory?(root)
+    Contracts.all(root).filter_map do |folder|
+      model = folder.model or next
+      stage =
+        if folder.implementation.respond_to?(:certify) then "certified"
+        elsif folder.conformance && folder.cases? then "conformed"
+        else "modeled"
+        end
+      [File.expand_path(model), stage]
+    end.to_h
   end
 
   def self.stage_of(name, texts)

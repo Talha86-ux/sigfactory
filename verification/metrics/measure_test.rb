@@ -24,18 +24,59 @@ class MeasureTest < Minitest::Test
       "web/kept_certificates.rb" => %(lines = ["import Kept"]\n),
       "check.sh" => "lean lean/Alone.lean\nlean --run lean/Run.lean | ruby web/run_conformance.rb\n",
       "web/kept_certificates_test.rb" => %(# import Alone\n),
-      # A folder contract keeps its model beside its certificate writer.
-      "contracts/gems/parcel_post/stamp_reader/StampReader.lean" => "theorem d : True := trivial\n",
-      "contracts/gems/parcel_post/stamp_reader/stamp_reader_certificate.rb" => %(lines = ["import StampReader"]\n),
-      "contracts/shapes/plain_reader/PlainReader.lean" => "def main : IO Unit := pure ()\n",
-      "contracts/shapes/plain_reader/plain_reader_conformance.rb" => ""
+      # A file outside the folders that names a folder's model does not grade it.
+      "contracts/shapes/plain_reader/PlainReader.lean" => "theorem d : True := trivial\n",
+      "contracts/shapes/plain_reader/plain_reader.rb" => contract("PlainReader"),
+      "web/plain_certificates.rb" => %(lines = ["import PlainReader"]\n)
     }
     tree(files) do |dir|
       lean = Metrics.lean(dir)
-      assert_equal({ "Alone" => "modeled", "Kept" => "certified", "PlainReader" => "conformed", "Run" => "conformed", "StampReader" => "certified" }, lean[:by_model])
+      assert_equal({ "Alone" => "modeled", "Kept" => "certified", "PlainReader" => "modeled", "Run" => "conformed" }, lean[:by_model])
       assert_equal 4, lean[:theorems]
       assert_equal 1, lean[:sorry]
-      assert_equal({ "modeled" => 1, "conformed" => 2, "certified" => 2 }, lean[:stages])
+      assert_equal({ "modeled" => 2, "conformed" => 1, "certified" => 1 }, lean[:stages])
+    end
+  end
+
+  # The source of a folder contract named by its constant. The folder lies
+  # in a temporary tree, so it requires the form by its full path.
+  def contract(constant, certify: false, observed_by: nil, certifies_with: nil)
+    <<~RUBY
+      require #{File.expand_path('../contracts/contract.rb', __dir__).dump}
+      module Contracts
+        class #{constant} < Contract
+          about "A made-up contract."
+          #{"observed_by #{observed_by.dump}" if observed_by}
+          #{"certifies_with #{certifies_with.dump}" if certifies_with}
+          def self.write(page) = nil
+          #{'def self.certify(lean, report, signatures) = nil' if certify}
+        end
+      end
+    RUBY
+  end
+
+  def test_a_folder_contract_is_graded_by_its_folder_and_its_head
+    files = {
+      # A certify: certified, with no file that imports the model.
+      "contracts/gems/parcel_post/stamp_seal/StampSeal.lean" => "def main : IO Unit := pure ()\n",
+      "contracts/gems/parcel_post/stamp_seal/stamp_seal.rb" => contract("StampSeal", certify: true, observed_by: "stamp_seal_conformance"),
+      "contracts/gems/parcel_post/stamp_seal/stamp_seal_conformance.rb" => "",
+      # A conformance that runs the cases the model prints: conformed.
+      "contracts/shapes/bowl_cases/BowlCases.lean" => "def main : IO Unit := pure ()\n",
+      "contracts/shapes/bowl_cases/bowl_cases.rb" => contract("BowlCases", observed_by: "bowl_cases_conformance"),
+      "contracts/shapes/bowl_cases/bowl_cases_conformance.rb" => "",
+      # A conformance, and a model that prints no cases: modeled.
+      "contracts/shapes/bowl_facts/BowlFacts.lean" => "theorem e : True := trivial\n",
+      "contracts/shapes/bowl_facts/bowl_facts.rb" => contract("BowlFacts", observed_by: "bowl_facts_conformance"),
+      "contracts/shapes/bowl_facts/bowl_facts_conformance.rb" => "",
+      # No model: nothing to grade. Its certificate uses the model of
+      # bowl_facts, which keeps the stage of its own folder.
+      "contracts/shapes/bowl_bare/bowl_bare.rb" => contract("BowlBare", certify: true, certifies_with: "bowl_facts")
+    }
+    tree(files) do |dir|
+      lean = Metrics.lean(dir)
+      assert_equal({ "BowlCases" => "conformed", "BowlFacts" => "modeled", "StampSeal" => "certified" }, lean[:by_model])
+      assert_equal 3, lean[:models]
     end
   end
 

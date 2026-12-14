@@ -220,7 +220,7 @@ Read on 2026-12-13 from a fresh clone at `8a58768`, without a boot:
 
 ## Last run
 
-Ruby 3.4.10, Lean 4.24.0, rbs 4.2.0, Steep 2.1.0, the shop lockfile with its 66 checksummed archives and the Bundler 4.0.18 archive.
+Ruby 3.4.10, Lean 4.36.0, rbs 4.2.0, Steep 2.1.0, the shop lockfile with its 66 checksummed archives and the Bundler 4.0.18 archive.
 
 The handoff reproduced:
 

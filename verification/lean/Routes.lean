@@ -6,7 +6,7 @@ abbrev Helper := String × List String × Bool
 abbrev Shape := Nat × Bool × List String × List String
 
 def plural (name : String) (actions : List String) : List Helper :=
-  let single := name.dropRight 1
+  let single := (name.dropEnd 1).toString
   actions.flatMap fun action =>
     if action == "index" || action == "create" then [(name ++ "_path", [], true)]
     else if action == "new" then [("new_" ++ single ++ "_path", [], true)]
@@ -14,10 +14,10 @@ def plural (name : String) (actions : List String) : List Helper :=
     else [(single ++ "_path", ["id"], true)]
 
 def member (resource action : String) : Helper :=
-  (action ++ "_" ++ resource.dropRight 1 ++ "_path", ["id"], true)
+  (action ++ "_" ++ (resource.dropEnd 1).toString ++ "_path", ["id"], true)
 
 def nested (parent inner : String) (actions : List String) : List Helper :=
-  let single := parent.dropRight 1
+  let single := (parent.dropEnd 1).toString
   let name := single ++ "_" ++ inner ++ "_path"
   actions.map fun a =>
     let start := if a == "new" then "new_" else if a == "edit" then "edit_" else ""

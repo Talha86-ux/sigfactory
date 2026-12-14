@@ -33,7 +33,7 @@ fragment. No fragment from this experiment is installed in the app.
 ## Returning an argument
 
 Run the same shop check with a new output directory. The second command
-uses Lean 4.24.0. Neither command changes the app signatures.
+uses Lean 4.36.0. Neither command changes the app signatures.
 
 ```sh
 bash verification/shop/shop_check.sh "$cache" tmp/shop-projections

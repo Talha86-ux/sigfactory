@@ -46,8 +46,8 @@ theorem minimal {s m : Shape} {n : Nat} (h : witness s m = some n) :
   simp only [bounds]
   unfold witness at h
   cases hs : s.rest <;> cases hm : m.rest <;>
-    simp [hs, hm, upper] at * <;>
-      (repeat' split at h) <;> simp_all <;> (repeat' apply And.intro) <;> (try intro k) <;> omega
+    simp [hs, hm] at * <;>
+      (repeat' split at h) <;> simp_all [upper] <;> (repeat' apply And.intro) <;> (try intro k) <;> omega
 
 theorem correct (s m : Shape) : witness s m = none ↔ Compatible s m := by
   constructor

@@ -34,9 +34,9 @@ structure Keywords where
   required : List String
   optional : List String
 
-def acceptsKeywords (shape : Keywords) (given : List String) : Bool :=
-  shape.required.all given.contains &&
-    given.all (fun k => (shape.required ++ shape.optional).contains k)
+def acceptsKeywords (shape : Keywords) (names : List String) : Bool :=
+  shape.required.all names.contains &&
+    names.all (fun k => (shape.required ++ shape.optional).contains k)
 
 def invoke {Arg : Type} (minimum maximum : Nat) (shape : Keywords) (result : Kind)
     (args : List Arg) (keys : List String) : Option Kind :=

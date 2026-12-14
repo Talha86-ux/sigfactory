@@ -73,7 +73,6 @@ lean lean/MoneyAggregate.lean
 lean -o "$build/AssociationExtension.olean" lean/AssociationExtension.lean
 LEAN_PATH="$build" lean lean/NamedScope.lean
 lean lean/GemConstant.lean
-lean --run lean/Numeric.lean | bundle exec ruby values/numeric_conformance.rb
 lean lean/Guard.lean
 lean lean/QueryBody.lean
 lean lean/Selection.lean

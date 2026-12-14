@@ -384,21 +384,10 @@ The tally contract moved to [contracts/shapes/tally](../contracts/shapes/tally/R
 
 ### Optional numeric results
 
-The parsed stage recognizes a private string conversion helper used in
-a direct map followed by compact. It supports literal aliases that
-return floats, and a regexp condition that selects to_f or nil. It
-records the input evidence and each return location. The aggregated
-stage annotates the resulting float array and the extrema and mean
-under a recognized nonempty guard. These annotations stay in the
-checker copy. The input domain still depends on the constructor
-hypothesis.
-
-[Numeric.lean](../lean/Numeric.lean) distinguishes absent values from finite and
-infinite floats. Its classification of token cases is an assumption
-checked by the CRuby conformance. A long decimal can overflow to infinity,
-compact retains infinity, and rounding infinity to an Integer raises.
-The generated RBS covers the class of the normal return values. It
-makes no claim about finiteness or exception freedom.
+Numeric parsers and the lists they make are contracts of their own:
+[contracts/shapes/numeric_parsers](../contracts/shapes/numeric_parsers/README.md)
+types the parser, and [contracts/shapes/numeric](../contracts/shapes/numeric/README.md)
+notes the list and its extrema and mean in the checker copy.
 
 ### Numeric formatting
 

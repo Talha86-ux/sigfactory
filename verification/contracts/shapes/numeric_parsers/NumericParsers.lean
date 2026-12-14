@@ -1,6 +1,6 @@
 import Std
 
-namespace Sigfactory.Numeric
+namespace Sigfactory.NumericParsers
 
 inductive Token where
   | alias | decimal | overflow | invalid
@@ -32,9 +32,9 @@ def label : Magnitude → String
   | .finite => "finite"
   | .infinite => "infinite"
 
-end Sigfactory.Numeric
+end Sigfactory.NumericParsers
 
-open Sigfactory.Numeric
+open Sigfactory.NumericParsers
 
 def main : IO Unit := do
   for (name, token) in [

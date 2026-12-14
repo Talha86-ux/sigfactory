@@ -32,22 +32,24 @@ module Contracts
     def self.write(page)
       # The object contract notes its rows, an empty list where it typed no class.
       objects = page.report.dig(:contracts, :objects, :rows) || []
-      rows, added = formatters(page.files, objects, page.report.fetch(:numeric))
+      # The parser contract notes its parsers, an empty list where it typed none.
+      parsers = page.report.dig(:contracts, :numeric_parsers, :parsers) || []
+      rows, added = formatters(page.files, objects, parsers)
       page.note(formatters: rows)
       page.add(added)
     end
 
     # The formatter rows and their signatures: each private method of an
     # object stage's class that a parsed value reaches through a local.
-    def self.formatters(files, objects, numeric)
+    def self.formatters(files, objects, parsers)
       rows = []
       added = +""
       objects.each do |object|
-        parsers = numeric.fetch(:parsers).select { _1[:owner] == object[:owner] }
-        next if parsers.empty?
+        own = parsers.select { _1[:owner] == object[:owner] }
+        next if own.empty?
         klass = PortableSchema.parse(files.fetch(object[:path])).grep(Prism::ClassNode).find { _1.constant_path.slice == object[:owner] }
         helper = klass.body.body.grep(Prism::DefNode).find { _1.name.to_s == object[:helper] }
-        witnesses = sites(helper, parsers.flat_map { _1[:uses] })
+        witnesses = sites(helper, own.flat_map { _1[:uses] })
         private_start = klass.body.body.index { _1.is_a?(Prism::CallNode) && _1.slice == "private" }
         next unless private_start
         klass.body.body.drop(private_start + 1).grep(Prism::DefNode).each do |node|

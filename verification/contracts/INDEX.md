@@ -157,7 +157,27 @@ After an early return on an empty input and a tally of that input, max_by on the
 - Takes for true: no external mutation between the guard and tally or on the fresh hash
 - Lean model: [Tally.lean](shapes/tally/Tally.lean)
 
-## After the stage `numeric`
+### numeric_parsers
+
+A private method that a helper maps each String of its input through, and that gives a literal Float, to_f, or nil, takes a String and gives a Float or nil.
+
+- Folder: [shapes/numeric_parsers](shapes/numeric_parsers/), a rule about the shape of any application's code
+- Reads the signatures after: `tally`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: ordinary String comparison, match? and to_f
+- Takes for true: the constructor input hypothesis applies to the private helper
+- Lean model: [NumericParsers.lean](shapes/numeric_parsers/NumericParsers.lean)
+
+### numeric
+
+Where a helper maps its input through a numeric parser and compacts it, the collection is an Array of Floats, and under a nonempty guard its min, max, and mean are Floats.
+
+- Folder: [shapes/numeric](shapes/numeric/), a rule about the shape of any application's code
+- Reads the signatures after: `numeric_parsers`
+- Conformance: none
+- Takes for true: ordinary Array#compact, min, max, sum, and size on Floats
+- Takes for true: no write of the collection between the guard and the reads
+- Lean model: none
 
 ### formatting
 

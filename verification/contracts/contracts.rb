@@ -31,7 +31,6 @@ module Contracts
   PLACES = %w[
     assertions
     testing
-    numeric
     formatted
     routed
     model_queries

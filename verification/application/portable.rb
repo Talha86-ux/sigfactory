@@ -443,9 +443,10 @@ module Portable
     # follow one another at this place; the chain keeps the measure after
     # each under its old name. The action contract puts notes in the
     # checked files, and from there the measure reads the files with them
-    # (`checked`). The tally contract (contracts/shapes/tally) puts notes in
-    # them too, and the numeric stages after it read them as `narrowed`.
-    objects, _, narrowed = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
+    # (`checked`). The tally and numeric contracts put notes in them too,
+    # and the stages after the formatting contract read them as
+    # `summarized`.
+    formatted, _, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
     # The action probe at the end reads the files with the notes of the
     # action contract alone, as it did before the tally contract.
     checked = Contracts.annotated(files, report.dig(:contracts, :actions, :annotations) || [])
@@ -462,16 +463,9 @@ module Portable
     # the scalar contract, as it read them after the scalar stage.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
     scalars = contracts.signatures("scalars") || effects
-    # The object contract (contracts/shapes/objects) notes its rows, an
-    # empty list where it typed no class; the stages up to `formatted` read them.
-    rows = report.dig(:contracts, :objects, :rows) || []
-    numeric, report[:numeric] = PortableNumeric.render(files, rows, objects)
-    RBS::Parser.parse_signature(numeric)
-    File.write("#{output}/numeric.rbs", numeric)
-    report[:parsed] = numeric == objects ? report[:tallied] : measure(narrowed, numeric)
-    summarized, report[:numeric][:collections] = PortableNumeric.annotate(narrowed, rows, report[:numeric])
-    report[:aggregated] = summarized == narrowed ? report[:parsed] : measure(summarized, numeric)
-    formatted, report[:formatted] = contracts.stage("numeric", numeric, report[:aggregated]) { measure(summarized, _1) }
+    report[:parsed] = contracts.measured("numeric_parsers") || report[:tallied]
+    report[:aggregated] = contracts.measured("numeric") || report[:parsed]
+    report[:formatted] = contracts.measured("formatting") || report[:aggregated]
     # From here to the application's surface, each stage reads the
     # signatures and the measure of whatever ran before it under one name
     # (`web`, `measured`), and each stage that is a contract has a place

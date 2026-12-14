@@ -369,6 +369,7 @@ Named scopes of a model: each gives the model's query on the class and on the qu
 
 - Folder: [gems/activerecord/named_scopes](gems/activerecord/named_scopes/)
 - Reads the signatures after: `queried`
+- Its part `included` stands on activesupport: 1 line of 1 file
 - Conformance: none
 - Takes for true: The scope facts (scope, reserved_relation_methods) are the model query stage's: its marker lines and its conformance stand for them
 - Takes for true: A scope's lambda runs on the model's relation and a nil body gives that relation back

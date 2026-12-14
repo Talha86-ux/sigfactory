@@ -23,6 +23,7 @@ end
 - Each host that includes the concern with a literal `include` gets the concern, its class methods, `model_name`, and the scope, which gives the host's own query.
 - A subclass of a host with an empty body inherits the concern. Where the host is a single-table root with the standard discriminator, the subclass's scope gives the subclass's own query, with `where`, `order`, `limit`, `includes`, and `first!` of the parent's query for the subclass.
 - A note for the checker at the end of the concern's `class_methods do` line in a copy of the checked file: `# @implements ::Stamped::ClassMethods`.
+- For a concern that one model alone includes, a method of `class_methods do` whose body is a reader the signatures give that model's class with no arguments, such as a scope, or one call with no arguments on what that reader gives, gets that type as a class method of the model (`def self.name`). The concern's own `ClassMethods` stays as the pipeline declares it; a method the class declares stands before the extended module's. Any other body, and a concern of several models, stays untyped. `examples` shows the model's method give that type and no other.
 - A concern of another shape, a scope name that a model's class methods already take, a host that is not one model file, a host that defines a method of the concern, and a subclass with a body stay unresolved.
 
 ## What it stands on

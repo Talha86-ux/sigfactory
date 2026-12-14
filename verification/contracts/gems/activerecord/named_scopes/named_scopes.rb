@@ -20,11 +20,23 @@ require_relative "../../../../models/portable_association_extensions"
 require_relative "../../../../queries/portable_model_queries"
 # The Prism helpers that the concern and singular association stages share.
 require_relative "../../../../queries/portable_named_scopes"
+require_relative "../../../../application/portable_includers"
 
 module Contracts
   class NamedScopes < Contract
     about "Named scopes of a model: each gives the model's query on the class and on the query, and a nil filter with an extension block of ordering methods gives a narrowed query."
     after "queried"
+
+    # A scope of a concern's `included do` is its one host's own, because
+    # Active Support runs that block on the class that includes the
+    # concern. Without this line the contract reads class bodies alone.
+    stands_on "activesupport", { "lib/active_support/concern.rb" => [
+      "base.class_eval(&@_included_block) if instance_variable_defined?(:@_included_block)"
+    ] }, part: :included
+    at_run_time "the included block a concern keeps", free: "the block is the one the concern's own source writes, which the contract reads, and it runs on the one class that includes the concern"
+    # The concerns contract's conformance includes a concern whose
+    # included block installs a scope, and reads that scope on each host.
+    observed_by "concerns_conformance"
 
     assumes "The scope facts (scope, reserved_relation_methods) are the model query stage's: its marker lines and its conformance stand for them",
       "A scope's lambda runs on the model's relation and a nil body gives that relation back",
@@ -40,7 +52,7 @@ module Contracts
     def self.write(page)
       queries = page.report.fetch(:model_queries)
       observation = queries.fetch(:observation, {})
-      rows = scan(page.files, queries.fetch(:models, []), observation) do |path, line, after|
+      rows = scan(page.files, queries.fetch(:models, []), observation, included: page.part?(:included)) do |path, line, after|
         page.takes_note?(path, line, after:)
       end
       page.note(rows:, scope: observation["scope"])
@@ -151,27 +163,75 @@ module Contracts
       # contract does not read, so a model's scopes are typed all or none.
       # The block says whether the line of an extension block can take
       # the note, after the column of its `do`.
-      def scan(files, models, evidence, &takes_note)
+      def scan(files, models, evidence, included: false, &takes_note)
         return [] unless evidence["scope"]
         groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
         reserved = evidence.fetch("reserved_relation_methods")
+        hosted = included ? concern_scopes(files, models.to_set { _1.fetch(:name) }) : {}
         models.flat_map do |model|
           owner = model.fetch(:name)
           path, node = groups.fetch(owner).first
           statements = node.body&.body || []
-          calls = statements.grep(Prism::CallNode).select { _1.name == :scope && !_1.receiver }
+          calls = statements.grep(Prism::CallNode).select { _1.name == :scope && !_1.receiver }.map { [path, _1] }
+          calls.concat(hosted.fetch(owner, []))
           fields = model.fetch(:query_types)
           methods = statements.grep(Prism::DefNode).map { _1.name.to_s }
-          rows = calls.filter_map { scope(_1, owner, fields, model.fetch(:order_columns), reserved + methods) }
+          rows = calls.filter_map do |site, call|
+            scope(call, owner, fields, model.fetch(:order_columns), reserved + methods)&.merge(path: site)
+          end
           rows = rows.group_by { _1.fetch(:name) }.values.select(&:one?).flatten
           rows.reject! do |row|
             next false unless row[:implementation]
-            line = files.fetch(path).lines.fetch(row.fetch(:line) - 1).rstrip
-            !line.end_with?(" do") || !takes_note.call(path, row.fetch(:line), line.bytesize)
+            line = files.fetch(row.fetch(:path)).lines.fetch(row.fetch(:line) - 1).rstrip
+            !line.end_with?(" do") || !takes_note.call(row.fetch(:path), row.fetch(:line), line.bytesize)
           end
           next [] unless rows.size == calls.size
-          rows.map { _1.merge(path:, sha256: Digest::SHA256.hexdigest(files.fetch(path))) }
+          rows.map { _1.merge(sha256: Digest::SHA256.hexdigest(files.fetch(_1.fetch(:path)))) }
         end
+      end
+
+      # The scope calls of each concern that one model alone includes, by
+      # that model. Active Support runs a concern's `included do` block on
+      # the class that includes it, so with one such class a scope there is
+      # that class's own, as if its class body held the call. A concern
+      # that several classes include runs the block on each of them, and
+      # one that some code mixes in where the outline does not see it may
+      # run it elsewhere: neither gives its scopes here.
+      def concern_scopes(files, models)
+        sources = files.select { |path, _| path.end_with?(".rb") }
+        sole = PortableIncluders.sole_includers(sources, models, PortableIncluders.mixed_elsewhere(sources))
+        found = Hash.new { |hash, key| hash[key] = [] }
+        sources.each do |path, text|
+          concern_modules(Prism.parse(text).value).each do |name, node|
+            owner = sole[name] or next
+            included = (node.body&.body || []).select { included_block?(_1) }
+            next unless included.one?
+            body = included.first.block.body
+            statements = body.is_a?(Prism::StatementsNode) ? body.body : []
+            found[owner].concat(statements.grep(Prism::CallNode).select { _1.name == :scope && !_1.receiver }.map { [path, _1] })
+          end
+        end
+        found
+      end
+
+      # The modules a text defines that extend ActiveSupport::Concern in
+      # their body, by full name, through the nesting they are written in.
+      def concern_modules(node, nesting = [])
+        (node.is_a?(Prism::ProgramNode) ? node.statements.body : node.body&.body || []).flat_map do |child|
+          next [] unless child.is_a?(Prism::ModuleNode) || child.is_a?(Prism::ClassNode)
+          path = child.constant_path.slice.delete_prefix("::")
+          next [] unless path.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
+          name = [*nesting, path].join("::")
+          own = child.is_a?(Prism::ModuleNode) && (child.body&.body || []).any? do
+            _1.is_a?(Prism::CallNode) && _1.slice.delete_prefix("::") == "extend ActiveSupport::Concern"
+          end
+          [*(own ? [[name, child]] : []), *concern_modules(child, [*nesting, path])]
+        end
+      end
+
+      def included_block?(node)
+        node.is_a?(Prism::CallNode) && node.name == :included && !node.receiver && !node.arguments &&
+          node.block.is_a?(Prism::BlockNode) && !node.block.parameters
       end
 
       def scope(call, owner, fields, columns, reserved)

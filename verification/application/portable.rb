@@ -13,6 +13,7 @@ require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
 require_relative "portable_skeletons"
+require_relative "portable_includers"
 require_relative "portable_library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../models/portable_typed_ids"
@@ -28,6 +29,8 @@ require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
 module Portable
+  extend PortableIncluders
+
   # The standard libraries the checked files require by name, such as
   # tmpdir for Dir.mktmpdir, whose signatures the rbs gem ships.
   def self.required_libraries(files)
@@ -73,76 +76,6 @@ module Portable
     "open3" => "module ::Open3\n  def self?.capture2e: (::Hash[::String, ::String?], *::String, **untyped) -> [::String, ::Process::Status]\n" \
                "                     | (*::String, **untyped) -> [::String, ::Process::Status]\n                     | ...\nend\n"
   }.freeze
-
-  # Each app module that exactly one class includes, by that class, when
-  # the signatures declare it.
-  def self.sole_includers(files, classes, elsewhere = Set.new)
-    outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
-    names = outlines.map(&:name).to_set
-    includers = {}
-    outlines.each do |outline|
-      outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
-    end
-    includers.reject! { |mod, _| mixed_elsewhere?(elsewhere, mod) }
-    sole = includers.filter_map { |mod, owners| [mod, owners.first] if names.include?(mod) && owners.one? && classes.include?(owners.first) }.to_h
-    # A module that one such module alone includes runs on the same class.
-    loop do
-      more = includers.filter_map do |mod, owners|
-        [mod, sole[owners.first]] if !sole.key?(mod) && names.include?(mod) && owners.one? && sole.key?(owners.first)
-      end.to_h
-      break if more.empty?
-      sole.merge!(more)
-    end
-    sole
-  end
-
-  # The names of the modules some code mixes in where Outline does not see
-  # it: a call with a receiver, such as ActiveStorage::DiskController.include
-  # M, or one inside a block or a method, such as class_eval do include M.
-  # Such a module also runs on what that code names, so no self is given.
-  def self.mixed_elsewhere(files)
-    found = Set.new
-    files.each do |path, text|
-      next unless path.end_with?(".rb")
-      walk = lambda do |node, in_body|
-        if node.is_a?(Prism::CallNode) && %i[include extend prepend].include?(node.name) &&
-           (!in_body || (node.receiver && !node.receiver.is_a?(Prism::SelfNode)))
-          (node.arguments&.arguments || []).each do |arg|
-            found << arg.slice.delete_prefix("::") if arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode)
-          end
-        end
-        case node
-        when Prism::ClassNode, Prism::ModuleNode
-          (node.body&.body || []).each { walk.(_1, true) }
-        when Prism::ProgramNode
-          node.statements.body.each { walk.(_1, true) }
-        else
-          node.compact_child_nodes.each { walk.(_1, false) }
-        end
-      end
-      walk.(Prism.parse(text).value, true)
-    end
-    found
-  end
-
-  # Whether a module's name may be one of those names.
-  def self.mixed_elsewhere?(elsewhere, name)
-    elsewhere.any? { name == _1 || name.end_with?("::#{_1}") }
-  end
-
-  # Each app module two or more declared classes include directly, and no
-  # module does, with those classes.
-  def self.shared_includers(files, classes)
-    outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
-    names = outlines.map(&:name).to_set
-    includers = {}
-    outlines.each do |outline|
-      outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
-    end
-    includers.filter_map do |mod, owners|
-      [mod, owners.to_a.sort] if names.include?(mod) && owners.size > 1 && owners.all? { classes.include?(_1) }
-    end.to_h
-  end
 
   # The app modules each module's source includes, by name.
   def self.module_includes(files, name)

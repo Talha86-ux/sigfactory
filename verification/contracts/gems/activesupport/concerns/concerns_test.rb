@@ -130,6 +130,36 @@ class ConcernsTest < Minitest::Test
       checked.fetch("app/models/concerns/stamped.rb")
   end
 
+  # A concern that one model alone includes: a class method whose body is
+  # a scope reader of that model, or one method of what the reader gives,
+  # takes that type on the model's singleton. Any other body, and a
+  # concern of two models, stays as the pipeline declares it.
+  def test_a_class_method_of_a_concern_that_one_model_includes_takes_the_type_of_its_body
+    shelved = <<~'R'
+      module Crate::Shelved
+        extend ActiveSupport::Concern
+        class_methods do
+          def shelved_all = shelved
+          def shelved_count = shelved.count
+          def shelved_first = shelved.first!.then { _1 }
+          def shelved_limit = shelved.limit(1)
+        end
+      end
+    R
+    files = FILES.merge("app/models/crate/shelved.rb" => shelved,
+      "app/models/crate.rb" => "class Crate < ApplicationRecord\n  include Stamped\n  include Shelved\nend\n")
+    signature = SIGNATURE.sub("class ::Crate\nend\n", "class ::Crate\n  def self.shelved: () -> ::Crate::_Query\nend\n")
+    text, report = written("concerns", text: signature, files:, checked: files, report: { model_queries: { models: MODELS } },
+      sources: {}, parts: [:single_table], seen: SEEN)
+    assert_includes text, "class ::Crate\n  def self.shelved_all: () -> ::Crate::_Query\nend\nclass ::Crate\n  def self.shelved_count: () -> ::Integer\nend\n"
+    assert_equal %w[shelved_all shelved_count], report.fetch(:class_methods).map { _1.fetch(:name) }
+
+    shared = files.merge("app/models/keeper.rb" => "class Keeper < ApplicationRecord\n  include Stamped\n  include Crate::Shelved\nend\n")
+    _, report = written("concerns", text: signature, files: shared, checked: shared, report: { model_queries: { models: MODELS } },
+      sources: {}, parts: [:single_table], seen: SEEN)
+    assert_empty report.fetch(:class_methods)
+  end
+
   def test_without_the_single_table_lines_the_subclass_keeps_the_parent_query
     text, = run_on(parts: [], seen: SEEN.except(:inherited_scope))
     assert_includes text, "class ::GiftCrate < ::Crate\nend\n"

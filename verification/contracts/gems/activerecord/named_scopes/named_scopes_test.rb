@@ -118,7 +118,7 @@ class NamedScopesTest < Minitest::Test
 
   def write_parcel(source = PARCEL, observation: OBSERVATION)
     files = { PATH => source }
-    written("named_scopes", text: BASE, files:, checked: files, report: { model_queries: { models: MODELS, observation: } })
+    written("named_scopes", text: BASE, files:, checked: files, report: { model_queries: { models: MODELS, observation: } }, sources: {})
   end
 
   def test_writes_the_bytes_of_the_stage_and_notes_the_extension_block
@@ -152,6 +152,48 @@ class NamedScopesTest < Minitest::Test
     text, report = write_parcel(PARCEL.sub("where(sent_at: nil) } do", "where(sent_at: nil) } do # parcels\n   "))
     assert_equal BASE, text
     assert_empty report.fetch(:rows)
+  end
+
+  # Active Support runs a concern's `included do` on the class that
+  # includes it: with one such model, its scopes are that model's, noted
+  # in the concern's file; with two, they are no one model's.
+  def test_a_concern_that_one_model_alone_includes_gives_it_its_scopes
+    concern = <<~RUBY
+      module Parcel::Tracked
+        extend ActiveSupport::Concern
+
+        included do
+          scope :tracked, -> { where.not(stamp: nil) }
+          scope :unsent_tracked, -> { where(sent_at: nil) } do
+            def newest = order(sent_at: :desc)
+          end
+        end
+      end
+    RUBY
+    host = PARCEL.sub("class Parcel < ApplicationRecord\n", "class Parcel < ApplicationRecord\n  include Tracked\n")
+    files = { PATH => host, "app/models/parcel/tracked.rb" => concern }
+    text, report = written("named_scopes", text: BASE, files:, checked: files,
+      report: { model_queries: { models: MODELS, observation: OBSERVATION } }, sources: {}, parts: [:included])
+    assert_equal %w[heavy for_owner unsent stamped tracked unsent_tracked], report.fetch(:rows).map { _1.fetch(:name) }
+    assert_includes text, "    | (:tracked, ^() [self: ::Parcel::_Query] -> ::Parcel::_Query) -> void\n"
+    assert_includes text, "  def self.tracked: () -> ::Parcel::_TrackedScope\n"
+    assert_includes text, "  def self.unsent_tracked: () -> ::Parcel::_UnsentTrackedScope\n"
+    noted = Contracts.annotated(files, report.fetch(:annotations)).fetch("app/models/parcel/tracked.rb")
+    assert_includes noted, "where(sent_at: nil) } do # @implements ::Parcel::UnsentTrackedExtension\n"
+
+    shared = files.merge("app/models/crate.rb" => "class Crate < ApplicationRecord\n  include Parcel::Tracked\nend\n")
+    models = MODELS + [{ name: "Crate", query_types: {}, order_columns: [] }]
+    text, report = written("named_scopes", text: BASE + "class ::Crate < ::ApplicationRecord\nend\n", files: shared, checked: shared,
+      report: { model_queries: { models:, observation: OBSERVATION } }, sources: {}, parts: [:included])
+    assert_equal %w[heavy for_owner unsent stamped], report.fetch(:rows).map { _1.fetch(:name) }
+    refute_includes text, "tracked"
+
+    # Without the Active Support line, the concern's scopes are not read,
+    # and the host's own are typed all or none as before.
+    text, report = written("named_scopes", text: BASE, files:, checked: files,
+      report: { model_queries: { models: MODELS, observation: OBSERVATION } }, sources: {}, parts: [])
+    assert_equal %w[heavy for_owner unsent stamped], report.fetch(:rows).map { _1.fetch(:name) }
+    refute_includes text, "tracked"
   end
 
   def test_scope_shapes

@@ -18,6 +18,8 @@ require_relative "../../../contract"
 # The small readers of a scope body, which the named scope stage shares.
 require_relative "../../../../queries/portable_named_scopes"
 require_relative "../../../../models/portable_association_extensions"
+require_relative "../../../../application/portable_includers"
+require_relative "../../activerecord/named_scopes/named_scopes"
 
 module Contracts
   class Concerns < Contract
@@ -68,7 +70,9 @@ module Contracts
         text = page.files.fetch(row.fetch(:path)).lines.fetch(row.fetch(:line) - 1)
         page.takes_note?(row.fetch(:path), row.fetch(:line), after: text.index("class_methods do") + "class_methods do".size)
       end
-      page.note(rows:)
+      typed = class_method_types(page.files, page.text, page.report.fetch(:model_queries), rows.map { _1.fetch(:name) })
+      page.note(rows:, class_methods: typed)
+      page.add(typed.map { |row| "class ::#{row.fetch(:owner)}\n  def self.#{row.fetch(:name)}: () -> #{row.fetch(:type)}\nend\n" }.join)
       return if rows.empty?
       text = +"module ::ActiveSupport::Concern\nend\n"
       interfaces = RBS::Parser.parse_signature(page.text).last.grep(RBS::AST::Declarations::Interface).to_h { [_1.name.to_s, _1] }
@@ -125,6 +129,69 @@ module Contracts
         page.annotate(row.fetch(:path), row.fetch(:line), "# @implements #{name}::ClassMethods")
       end
       page.add(text)
+    end
+
+    # The methods of a concern's `class_methods do` that one model alone
+    # includes, each with the type its body gives on that model. Active
+    # Support extends the host with the block's module, so such a method
+    # runs on the host's singleton. A body is typed only when it is a
+    # reader the signatures already give that singleton with no
+    # parameters, such as a scope, or one method of what that reader
+    # gives, with one overload and no parameters; any other method stays
+    # as the pipeline declares it, untyped. The concerns the ordered-scope
+    # rows type in full are left to them. The type goes on the host's
+    # singleton, where a method the class declares stands before the one
+    # the extended module declares: the module itself is the pipeline's,
+    # declared after this stage, and a second definition in it would be
+    # refused.
+    def self.class_method_types(files, rbs, model_report, done)
+      models = model_report.fetch(:models, []).to_set { _1.fetch(:name) }
+      sources = files.select { |path, _| path.start_with?("app/") && path.end_with?(".rb") }
+      sole = PortableIncluders.sole_includers(sources, models, PortableIncluders.mixed_elsewhere(sources))
+      declarations = RBS::Parser.parse_signature(rbs).last
+      found = sources.flat_map do |_, source|
+        NamedScopes.concern_modules(Prism.parse(source).value).flat_map do |concern, node|
+          owner = sole[concern]
+          next [] if owner.nil? || done.include?(concern)
+          blocks = (node.body&.body || []).select { _1.is_a?(Prism::CallNode) && _1.name == :class_methods && !_1.receiver && _1.block.is_a?(Prism::BlockNode) }
+          next [] unless blocks.one? && blocks.first.block&.body.is_a?(Prism::StatementsNode)
+          blocks.first.block.body.body.filter_map do |method|
+            body = method_body(method) or next
+            type = body_type(declarations, owner, body) or next
+            { concern:, owner:, name: method.name.to_s, type: }
+          end
+        end
+      end
+      # A method written twice under one name is left untyped.
+      found.group_by { _1.values_at(:concern, :name) }.values.select(&:one?).flatten
+    end
+
+    # The return of a reader with no arguments on the host's singleton,
+    # or of one method with no arguments called on what it gives.
+    def self.body_type(declarations, owner, body)
+      return unless body.is_a?(Prism::CallNode) && !body.arguments && !body.block && !body.safe_navigation?
+      if body.receiver
+        inner = body_type(declarations, owner, body.receiver) or return
+        return unless inner.match?(/\A::[A-Z]\w*(::[A-Z]\w*|::_[A-Z]\w*)*\z/)
+        return sole_return(declarations, inner, body.name, :instance)
+      end
+      sole_return(declarations, "::#{owner}", body.name, :singleton)
+    end
+
+    # The return type of the one overload with no parameters and no block
+    # of the method named, where one declaration alone gives it. A call
+    # with no arguments picks that overload whatever others the method has.
+    def self.sole_return(declarations, owner, name, kind)
+      members = declarations.select { _1.name.to_s == owner }.flat_map(&:members).select do |member|
+        member.is_a?(RBS::AST::Members::MethodDefinition) && member.name == name &&
+          (kind == :singleton ? member.kind == :singleton : member.kind == :instance)
+      end
+      return unless members.one? && !members.first.overloading?
+      bare = members.first.overloads.map(&:method_type).select do |type|
+        !type.block && type.type.is_a?(RBS::Types::Function) && type.type.param_to_s == ""
+      end
+      return unless bare.one?
+      bare.first.type.return_type.to_s.then { _1.start_with?("::") ? _1 : nil }
     end
 
     # The concerns of the model files that the contract reads, each with
@@ -292,6 +359,13 @@ module Contracts
     # scope chains as the subclass, and the parent's scope gives no
     # subclass record.
     def self.examples(probe, report)
+      # A class method typed on its one host gives that type there and no
+      # other.
+      report.fetch("class_methods", []).each do |method|
+        owner, name, type = method.values_at("owner", "name", "type")
+        probe.accepts "::#{owner}.#{name}", as: type
+        probe.refuses "::#{owner}.#{name}", as: type == "::Symbol" ? "::String" : "::Symbol"
+      end
       row = report.fetch("rows").find { _1.fetch("direct").size >= 2 } or return
       first, second = row.fetch("direct").take(2)
       instance, scope, prefix = row.values_at("instance", "scope", "prefix")

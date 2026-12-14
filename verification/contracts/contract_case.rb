@@ -63,10 +63,14 @@ module Contracts
     # that stand in this run; their evidence is among `sources`.
     # `observations` is the whole document of the conformance, for a
     # conformance that did not get as far as seeing anything.
-    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil)
+    # `checked` is the files as the checker reads them at the contract's
+    # place, for a contract that puts notes in them; the report gives the
+    # notes as `annotations`, and `Contracts.annotated(checked,
+    # annotations)` the files with them.
+    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil, checked: nil)
       contract = contract(name).implementation
       Dir.mktmpdir do |folder|
-        run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "")
+        run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "", checked:)
         ContractCase.standing(contract, sources, parts) do
           observations ||= contract.plan(run.lock, run.cache, root).merge(seen:) if seen
           File.write(File.join(folder, "observations.json"), JSON.generate(observations)) if observations

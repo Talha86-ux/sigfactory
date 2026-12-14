@@ -233,6 +233,7 @@ module Contracts
       @run = run
       @added = +""
       @notes = {}
+      @annotations = []
     end
 
     def files = run.files
@@ -292,6 +293,27 @@ module Contracts
 
     def add(signatures) = @added << signatures
 
+    # The files as the checker reads them at this contract: the checked
+    # files with the notes that the stages and contracts before put in
+    # them.
+    def checked
+      run.checked or raise "#{@contract.name}: the pipeline hands on no checked files at this place (stage ..., checked:)"
+    end
+
+    # Puts a note for the checker at the end of one line of a checked
+    # file: a type assertion (`#: T`) or an annotation (`# @type ...`).
+    # The note is a comment, so it moves no line and no column, and the
+    # checker of the stages after this contract reads it. Whether the
+    # line can take the note is the contract's to see first: the line may
+    # end in a comment already. The report holds the notes as
+    # `annotations`.
+    def annotate(path, line, note)
+      raise ArgumentError, "#{@contract.name}: a note for the checker is one comment, not #{note.inspect}" unless note.match?(/\A#[^\r\n]+\z/)
+      source = checked.fetch(path) { raise ArgumentError, "#{@contract.name}: #{path} is not a checked file" }
+      raise ArgumentError, "#{@contract.name}: #{path} has no line #{line}" unless line.is_a?(Integer) && line.between?(1, source.lines.size)
+      @annotations << { path:, line:, note: }
+    end
+
     # Facts of this run for the report: what was typed, and what was left.
     def note(**facts) = @notes.merge!(facts)
 
@@ -318,7 +340,7 @@ module Contracts
 
     def result
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
-      return [run.text, @notes] if @added.empty? && text == run.text
+      return [run.text, @notes] if @added.empty? && text == run.text && @annotations.empty?
       # A contract may not add a line that its premises do not hold.
       catch(:stopped) { sources } unless @contract.premises.empty? && @contract.parts.empty?
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
@@ -326,6 +348,7 @@ module Contracts
       report[:observations] ||= @observed if @observed
       report[:sources] = @sources if @sources
       report[:parts] = standing.keys unless @contract.parts.empty?
+      report[:annotations] = @annotations unless @annotations.empty?
       report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
       [text + @added, report]
     end

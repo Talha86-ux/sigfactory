@@ -345,6 +345,46 @@ class ContractsTest < Minitest::Test
     end
   end
 
+  # A contract can put a note for the checker at the end of a line of a
+  # checked file. The contracts after it read the file with the note, and
+  # so does the measure.
+  def test_a_contract_can_put_a_note_for_the_checker_in_a_checked_file
+    note = "    def self.write(page)\n      page.annotate(\"app/stamp.rb\", %d, %s)\n%s    end"
+    dir = root("shapes/note_first" => format(note, 2, "\"#: ::Integer\"", ""),
+               "shapes/note_reader" => "    after \"note_first\"\n    def self.write(page)\n      page.note(read: page.checked.fetch(\"app/stamp.rb\").lines[1])\n      page.add(\"class ::Reader\\nend\\n\")\n    end",
+               "shapes/note_stop" => "    after \"note_reader\"\n" + format(note, 1, "\"# @type var size: ::Integer\"", "      page.stop(\"nothing to say\")\n"),
+               "shapes/note_wide" => "    after \"note_stop\"\n" + format(note, 3, "\"#: ::String\"", ""))
+    source = "size = count\r\nsize = size.to_i\r\nname"
+    Dir.mktmpdir do |output|
+      report = {}
+      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      measures = []
+      text, measured, checked = pipeline.stage("with_application", "", :before, checked: { "app/stamp.rb" => source, "app/seal.rb" => "wax\n" }) do |written, copies|
+        measures << [written, copies.fetch("app/stamp.rb")]
+        measures.size
+      end
+      noted = "size = count\r\nsize = size.to_i #: ::Integer\r\nname"
+      assert_equal ["class ::Reader\nend\n", 3, { "app/stamp.rb" => "#{noted} #: ::String", "app/seal.rb" => "wax\n" }], [text, measured, checked]
+      # The source that came in is as it was.
+      assert_equal "size = count\r\nsize = size.to_i\r\nname", source
+      # A note alone is measured, and a contract that stops keeps none.
+      assert_equal [["", noted], ["class ::Reader\nend\n", noted], ["class ::Reader\nend\n", "#{noted} #: ::String"]], measures
+      assert_equal({ written: true, annotations: [{ path: "app/stamp.rb", line: 2, note: "#: ::Integer" }] }, report[:contracts][:note_first])
+      assert_equal({ read: "size = size.to_i #: ::Integer\r\n", written: true }, report[:contracts][:note_reader])
+      assert_equal({ unresolved: "nothing to say" }, report[:contracts][:note_stop])
+      assert_equal 1, pipeline.measured("note_first")
+      # A place that hands on no files gives two values, as before.
+      assert_equal ["", nil], Contracts::Pipeline.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("formatted", "", nil) { nil }
+    end
+    first = Contracts.all(dir).find { _1.name == "note_first" }.implementation
+    run = ->(checked) { first.render(Contracts::Run.new(files: {}, report: {}, text: "", checked:)) }
+    assert_match(/hands on no checked files/, assert_raises(RuntimeError) { run.call(nil) }.message)
+    assert_match(%r{app/stamp.rb is not a checked file}, assert_raises(ArgumentError) { run.call({}) }.message)
+    assert_match(%r{app/stamp.rb has no line 2}, assert_raises(ArgumentError) { run.call("app/stamp.rb" => "one\n") }.message)
+    bad = Contracts.all(root("shapes/note_code" => format(note, 1, "\"size = 1\"", ""))).first.implementation
+    assert_match(/is one comment, not "size = 1"/, assert_raises(ArgumentError) { bad.render(Contracts::Run.new(files: {}, report: {}, text: "", checked: { "app/stamp.rb" => "one\n" })) }.message)
+  end
+
   def test_the_head_and_the_lean_file_hold_what_a_contract_says
     dir = root("shapes/plain_head" => idle("    derives \"the kinds of a stamp\"\n    assumes \"no file opens Stamp again\""))
     head = Contracts.all(dir).first.implementation

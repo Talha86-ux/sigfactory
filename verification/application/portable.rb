@@ -487,8 +487,8 @@ module Portable
     report[:routed] = measured
 
     # The stages from here on check copies of the files that they
-    # annotated, which no folder contract can hand on yet, so they have
-    # no place.
+    # annotated. A place can hand such copies on (`checked:`), and none
+    # of these stages has a place yet.
     responses, response_files, report[:controller_responses] = PortableControllerResponses.render(
       files, summarized, web, report, output, File.binread("#{root}/Gemfile.lock"), cache)
     RBS::Parser.parse_signature(responses)

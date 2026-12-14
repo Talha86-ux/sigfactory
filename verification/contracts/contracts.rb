@@ -45,7 +45,22 @@ module Contracts
   # files by path, the text of its Gemfile.lock, the folder of locked gem
   # archives, the run's output folder, the contract's own folder in it, the
   # report of the stages before it, and the signatures written so far.
-  Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, keyword_init: true)
+  # `checked` is the files as the checker reads them at the contract's
+  # place, with the notes of the stages and contracts before, or nil at a
+  # place that hands none on.
+  Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, :checked, keyword_init: true)
+
+  # The files with each note at the end of its line. A note is a comment,
+  # so no line and no column of the code moves.
+  def self.annotated(files, annotations)
+    copies = files.dup
+    annotations.group_by { _1.fetch(:path) }.each do |path, notes|
+      lines = copies.fetch(path).lines
+      notes.each { |note| lines.fetch(note.fetch(:line) - 1).sub!(/(?=\r?\n|\z)/, " #{note.fetch(:note)}") }
+      copies[path] = lines.join
+    end
+    copies
+  end
 
   # The folder of one contract. gem is nil for a rule about the shape of
   # any application's code.
@@ -189,22 +204,30 @@ module Contracts
     # folder of each contract there holds the reason in a file `open`,
     # and the pipeline validates the text that closes them in their
     # place.
-    def stage(place, text, measured, open: nil)
+    #
+    # `checked:` hands on the files as the checker reads them at this
+    # place, for a contract that puts a note for the checker in one
+    # (`page.annotate`). The block then gets those files with the notes
+    # as its second argument, and they are the third value given back.
+    def stage(place, text, measured, open: nil, checked: nil)
       @staged << place
+      handed = !checked.nil?
       @order.fetch(place).each do |contract|
         folder = File.join(@base.fetch(:output), "contracts", contract.name)
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "open"), "#{open}\n") if open
-        written, report = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:))
+        written, report = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:, checked:))
         RBS::Parser.parse_signature(written)
         File.write(File.join(folder, "signature.rbs"), written)
         File.write(File.join(folder, "report.json"), JSON.pretty_generate(report))
         @report[:contracts][contract.name.to_sym] = report
         @signatures[contract] = written
-        measured = @measures[contract.name] = yield(written) unless written == text
+        notes = report[:annotations]
+        checked = Contracts.annotated(checked, notes) if notes
+        measured = @measures[contract.name] = yield(written, checked) unless written == text && !notes
         text = written
       end
-      [text, measured]
+      handed ? [text, measured, checked] : [text, measured]
     end
 
     # The measure of the signatures as they stood after one contract, or

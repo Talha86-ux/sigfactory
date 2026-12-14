@@ -1,4 +1,4 @@
-# Numeric
+# Parsed collections
 
 The list of Floats that a helper makes with a numeric parser, and its least, greatest, and mean value.
 

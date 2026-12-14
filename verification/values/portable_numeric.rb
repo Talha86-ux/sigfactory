@@ -5,7 +5,7 @@ require_relative "portable_objects"
 require_relative "portable_tally"
 
 # The shared part of the numeric contracts (contracts/shapes/numeric_parsers
-# and contracts/shapes/numeric) and of the formatting contract: where a
+# and contracts/shapes/parsed_collections) and of the formatting contract: where a
 # helper maps a collection through a parser and compacts it, and the
 # extrema and the mean of that collection under a nonempty guard.
 #

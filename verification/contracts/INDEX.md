@@ -197,11 +197,11 @@ A private method that a helper maps each String of its input through, and that g
 - Takes for true: the constructor input hypothesis applies to the private helper
 - Lean model: [NumericParsers.lean](shapes/numeric_parsers/NumericParsers.lean)
 
-### numeric
+### parsed_collections
 
 Where a helper maps its input through a numeric parser and compacts it, the collection is an Array of Floats, and under a nonempty guard its min, max, and mean are Floats.
 
-- Folder: [shapes/numeric](shapes/numeric/), a rule about the shape of any application's code
+- Folder: [shapes/parsed_collections](shapes/parsed_collections/), a rule about the shape of any application's code
 - Reads the signatures after: `numeric_parsers`
 - Conformance: none
 - Takes for true: ordinary Array#compact, min, max, sum, and size on Floats
@@ -213,7 +213,7 @@ Where a helper maps its input through a numeric parser and compacts it, the coll
 A private method that an interpolation calls with a Float extremum or mean, and that returns a String on each normal exit, takes a Float and gives a String.
 
 - Folder: [shapes/formatting](shapes/formatting/), a rule about the shape of any application's code
-- Reads the signatures after: `numeric`
+- Reads the signatures after: `parsed_collections`
 - Conformance: runs on the gems that the conformances share
 - Takes for true: ordinary CRuby numeric dispatch
 - Takes for true: local bindings follow the nonempty guard

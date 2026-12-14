@@ -365,7 +365,7 @@ The tally contract moved to [contracts/shapes/tally](../contracts/shapes/tally/R
 
 Numeric parsers and the lists they make are contracts of their own:
 [contracts/shapes/numeric_parsers](../contracts/shapes/numeric_parsers/README.md)
-types the parser, and [contracts/shapes/numeric](../contracts/shapes/numeric/README.md)
+types the parser, and [contracts/shapes/parsed_collections](../contracts/shapes/parsed_collections/README.md)
 notes the list and its extrema and mean in the checker copy.
 
 ### Numeric formatting

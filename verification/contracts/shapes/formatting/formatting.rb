@@ -20,7 +20,7 @@ module Contracts
     about "A private method that an interpolation calls with a Float extremum or mean, and that returns a String on each normal exit, takes a Float and gives a String."
     # The stage of parsed floats and their extrema reads the values this
     # rule follows.
-    after "numeric"
+    after "parsed_collections"
 
     # It reads Ruby's own numeric methods, and no gem.
     observed_by "formatting_conformance"

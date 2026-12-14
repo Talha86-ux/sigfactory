@@ -461,7 +461,7 @@ module Portable
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
     scalars = contracts.signatures("scalars") || effects
     report[:parsed] = contracts.measured("numeric_parsers") || report[:tallied]
-    report[:aggregated] = contracts.measured("numeric") || report[:parsed]
+    report[:aggregated] = contracts.measured("parsed_collections") || report[:parsed]
     report[:formatted] = contracts.measured("formatting") || report[:aggregated]
     # From here to the application's surface, each stage reads the
     # signatures and the measure of whatever ran before it under one name

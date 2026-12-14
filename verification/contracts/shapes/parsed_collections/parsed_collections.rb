@@ -16,7 +16,7 @@ require_relative "../../contract"
 require_relative "../../../values/portable_numeric"
 
 module Contracts
-  class Numeric < Contract
+  class ParsedCollections < Contract
     about "Where a helper maps its input through a numeric parser and compacts it, the collection is an Array of Floats, and under a nonempty guard its min, max, and mean are Floats."
     # The parsers come from the contract before it.
     after "numeric_parsers"

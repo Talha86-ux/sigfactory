@@ -8,11 +8,11 @@
 
 require "minitest/autorun"
 require_relative "../../contract_case"
-require_relative "numeric"
+require_relative "parsed_collections"
 # The probe measures the uses with the checker of the pipeline.
 require_relative "../../../application/portable"
 
-class NumericTest < Minitest::Test
+class ParsedCollectionsTest < Minitest::Test
   include Contracts::ContractCase
 
   PATH = "app/models/parcel.rb"
@@ -41,7 +41,7 @@ class NumericTest < Minitest::Test
     parsers = [{ owner: "Parcel", uses: PortableNumeric.map_sites(helper) }] if parsers == :read
     files = { PATH => text.dup.freeze }
     report = { contracts: { objects: { rows: OBJECTS }, numeric_parsers: { parsers:, written: true } } }
-    _, written = written("numeric", files:, checked: files, report:)
+    _, written = written("parsed_collections", files:, checked: files, report:)
     copies = Contracts.annotated(files, written.fetch(:annotations, []))
     assert_equal text, files[PATH]
     assert_equal text.lines.size, copies[PATH].lines.size
@@ -69,7 +69,7 @@ class NumericTest < Minitest::Test
     assert_equal [{ path: PATH, line: 3, type: "::Array[::Float]", via: "compact" }, { path: PATH, line: 6, type: "::Float", via: "min" },
                   { path: PATH, line: 7, type: "::Float", via: "max" }, { path: PATH, line: 8, type: "::Float", via: "mean" }],
                  report.fetch(:collections)
-    assert_equal 1, Contracts::Numeric.probe("", report)
+    assert_equal 1, Contracts::ParsedCollections.probe("", report)
   end
 
   def test_the_aggregates_need_a_nonempty_stable_collection

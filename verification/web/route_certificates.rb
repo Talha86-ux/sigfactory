@@ -85,7 +85,9 @@ module RouteCertificates
     return [] unless observation["rows"]
     source = rules(observation.fetch("rows"))
     observed = observation.fetch("paths").map { helper(_1) }
-    ["theorem verified_routes : sameCases (#{source.join(' ++ ')}) [#{observed.join(', ')}] = true := by decide"]
+    # Since Lean 4.36 the elaborator does not reduce the String appends that
+    # build helper names from rules; the kernel does, with no new axiom.
+    ["theorem verified_routes : sameCases (#{source.join(' ++ ')}) [#{observed.join(', ')}] = true := by decide +kernel"]
   end
 end
 

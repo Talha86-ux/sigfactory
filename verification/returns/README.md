@@ -266,7 +266,7 @@ destructuring and effectful expressions stay outside this rule. A runtime overri
 when its result would fit the same boolean type.
 
 The shop runtime check reopens the installed source at the matched
-method location and conformances the direct method with five classes of
+method location and checks the direct method with five classes of
 inputs, plus calls with too many and too few arguments. Steep checks
 each emitted method against calls with matching and mismatched arity
 and result use. [LiteralMethod.lean](../lean/LiteralMethod.lean) proves the

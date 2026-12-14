@@ -42,7 +42,7 @@ will pass, or that arbitrary user predicates terminate.
 
 ## Test assertions for matches and collections
 
-The portable checker conformances the locked Minitest archive in an isolated
+The portable checker checks the locked Minitest archive in an isolated
 process with the corresponding Rails test case. It verifies the Rails
 alias for `assert_no_match` and tests matching and nonmatching strings,
 empty and nonempty collections, and membership. The match assertion

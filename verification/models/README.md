@@ -122,7 +122,7 @@ instance methods run, and relations where scopes run. Coupon and Customer
 directly include Labelled. GiftCoupon inherits it and runs newest_first on
 its own relation. Order alone includes Order::Printable. The probe checks
 a nil note, two range endpoints and a note outside the printable interval.
-It also conformances an email read that succeeds only on Customer.
+It also checks an email read that succeeds only on Customer.
 
 [Concern extraction](concerns.rb) checks the implementation of the three
 Active Support hooks against the archive inventory. It collects the bare
@@ -177,7 +177,7 @@ source location and receiver types behind each signature.
 
 The signatures describe normal returns. A nullable reader followed by
 `split` still fails on `nil`, and the checker preserves the diagnostic
-in the method body. Ruby conformances the primitive operations without
+in the method body. Ruby checks the primitive operations without
 loading the target models. Lean checks the result shapes and Steep
 rejects callers that expect a different result.
 
@@ -216,7 +216,7 @@ relaxation, column type changes, foreign key removal, association kind and
 target changes, and rejects a tampered certificate that claims a breaking
 migration is compatible.
 
-[migration_conformance.rb](migration_conformance.rb) conformances the same ten scenarios in
+[migration_conformance.rb](migration_conformance.rb) checks the same ten scenarios in
 Active Record 8.1.4.1 against an in-memory SQLite database:
 
 ~~~sh

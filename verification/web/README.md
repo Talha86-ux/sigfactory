@@ -24,7 +24,7 @@ the standard strong parameter implementation.
 ## Named route helpers
 
 The routed stage reads a literal subset of the routing DSL as data
-and conformances it in a fresh route set. It supports a root route, named
+and checks it in a fresh route set. It supports a root route, named
 static GET routes, and resources with simple singularization, explicit
 actions, member POST routes and nested singleton resources. The conformance
 checks the locked Action Pack routing sources against the installed
@@ -94,7 +94,7 @@ option cases.
 ## Request cookies and cookie jars
 
 The cookie stage checks the locked Action Pack and Rack sources, then
-conformances cookie access with the verifier's fixture. It keeps the parsed
+checks cookie access with the verifier's fixture. It keeps the parsed
 request header separate from the mutable cookie jar. Rack's header
 parser can produce nil for an entry without an equals sign. The parsed
 header therefore has string keys and nullable string values under the

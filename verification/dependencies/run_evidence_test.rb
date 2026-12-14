@@ -158,11 +158,26 @@ class RunEvidenceTest < Minitest::Test
     facts = JSON.parse(File.read(File.join(out, "child_replay.json")))
     assert_equal closure.size, facts.dig("closure", "methods")
     assert_empty facts.dig("closure", "two_bodies")
+    # With no inventory each loaded gem is named with no digest.
+    assert facts.fetch("loaded").all? { |id, digest| id.match?(/-\d/) && digest.nil? }
 
     # Without the helper the child leaves nothing, as before.
     _, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "1")
     assert status.success?
     refute File.readlines(File.join(out, "-e.closure")).any? { _1.start_with?("ruby set.rb") }
+  end
+
+  def test_the_loaded_gems_carry_the_digest_of_their_archive
+    specs = { "#{@root}/" => "paper-1.0.0", "#{@dir}/ink-2.0.0/" => "ink-2.0.0", "#{@dir}/glue-0.1.0/" => "glue-0.1.0" }
+    features = [@file, "#{@dir}/glue-0.1.0/lib/glue.rb", "#{@dir}/glue-0.1.0/lib/glue/stick.rb", "#{@dir}/app/main.rb"]
+    inventory = { "paper-1.0.0" => "a" * 64, "ink-2.0.0" => "b" * 64 }
+    gems, outside = RunEvidence.loaded(features, specs, inventory)
+    # ink is locked and activated, but no file of it was loaded.
+    assert_equal({ "paper-1.0.0" => "a" * 64 }, gems)
+    # glue is no gem of the lock, such as a default gem or a path gem.
+    assert_equal({ "#{@dir}/glue-0.1.0/" => 2 }, outside)
+    # Without the inventory, the ids are kept with no digest.
+    assert_equal [{ "glue-0.1.0" => nil, "paper-1.0.0" => nil }, {}], RunEvidence.loaded(features, specs, nil)
   end
 
   def test_parts_merge_into_one_closure_and_the_strongest_finding

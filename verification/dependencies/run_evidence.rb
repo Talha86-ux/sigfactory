@@ -16,7 +16,7 @@
 # A reviewed method body (method_digests.rb) does not say what ran. The
 # same body can act in another way when another definition answers for
 # its name, when a method it calls changed, or when Ruby itself did. So a
-# run leaves three facts, in <folder>/<replay name>.json:
+# run leaves these facts, in <folder>/<replay name>.json:
 #
 #   ruby         the Ruby that ran
 #   definitions  which methods were judged ("reached", or "listed" with no
@@ -28,6 +28,11 @@
 #                the lock reaches, the digest of them all, and each judged
 #                method that ran with a body that is not on the list or,
 #                for a reached method, is not the body in the gem's archive
+#   loaded       each gem the run loaded a file of, by its id, with the
+#                SHA-256 of its archive from the inventory that
+#                SIGFACTORY_INVENTORY names (null without it)
+#   loaded_outside  the loaded gems the inventory does not know, by root
+#                folder, with a count of files
 #
 # and the closure itself in <folder>/<replay name>.closure, one method a
 # line with its body digest, sorted, so two runs compare with diff. A
@@ -53,6 +58,9 @@ module RunEvidence
   PART = "SIGFACTORY_RUN_EVIDENCE_PART"
   # Set by RunEvidence.child: the Prism version the replay digests with.
   PRISM = "SIGFACTORY_RUN_EVIDENCE_PRISM"
+  # The inventory of the lock (inventory.rb), for the archive digest of
+  # each loaded gem.
+  INVENTORY = "SIGFACTORY_INVENTORY"
 
   # Notes the def line of each Ruby method that is called. A method that
   # define_method made is noted at its block, and counts for the def
@@ -140,6 +148,37 @@ module RunEvidence
      lines]
   end
 
+  # The gems a process loaded: each gem with a file in $LOADED_FEATURES, by
+  # its id (name-version, with the platform, as the inventory names it),
+  # with the SHA-256 of its archive from the inventory, or nil without one.
+  # A loaded gem that the inventory does not know, such as a default gem of
+  # Ruby or a path gem, goes to the second hash, by its root folder with a
+  # count of its loaded files: a result that stood on it cannot be kept by
+  # the digests of the lock, so it is never dropped.
+  #
+  # specs is { root folder => id } of the activated gems, inventory is
+  # { id => archive digest } or nil.
+  def self.loaded(features, specs, inventory)
+    roots = specs.sort_by { -_1.first.size }
+    ids = features.filter_map { |file| roots.find { file.start_with?(_1.first) } }.tally
+    known, outside = ids.partition { |(_, id), _| inventory.nil? || inventory.key?(id) }
+    [known.to_h { |(_, id), _| [id, inventory&.fetch(id)] }.sort.to_h,
+     outside.to_h { |(root, _), count| [root, count] }.sort.to_h]
+  end
+
+  def self.loaded_here(inventory)
+    specs = Gem.loaded_specs.values.to_h { ["#{_1.full_gem_path}/", _1.full_name] }
+    loaded($LOADED_FEATURES, specs, inventory)
+  end
+
+  # { id => archive digest } from the inventory that SIGFACTORY_INVENTORY
+  # names (inventory.rb), or nil.
+  def self.inventory
+    file = ENV[INVENTORY].to_s
+    return nil if file.empty?
+    JSON.parse(File.read(file, encoding: "UTF-8")).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
+  end
+
   # A child's part waits in PARTS/<replay>/ for the replay to end. The
   # folder is below the evidence folder, which evidence_check.rb reads one
   # level deep only, and the replay removes it once it has merged it.
@@ -161,13 +200,21 @@ module RunEvidence
     if ENV[PART].to_s == name
       # A child of the replay: its part goes beside the others, by its pid.
       FileUtils.mkdir_p(parts)
-      File.write(File.join(parts, "#{Process.pid}.json"), JSON.generate(part(seen, reached:).merge("prism" => Prism::VERSION)))
+      gems, outside = loaded_here(inventory)
+      File.write(File.join(parts, "#{Process.pid}.json"),
+        JSON.generate(part(seen, reached:).merge("prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside)))
       return
     end
     children = Dir[File.join(parts, "*.json")].sort.map { JSON.parse(File.read(_1)) }
     other = children.map { _1["prism"] }.uniq - [Prism::VERSION]
     raise "#{name}: a child digested its methods with Prism #{other.join(', ')}, not #{Prism::VERSION}" unless other.empty?
     facts, lines = facts(seen, reached:, children:)
+    gems, outside = loaded_here(inventory)
+    children.each do |child|
+      gems = gems.merge(child.fetch("loaded"))
+      outside = outside.merge(child.fetch("loaded_outside")) { _2 + _3 }
+    end
+    facts = facts.merge("loaded" => gems.sort.to_h, "loaded_outside" => outside.sort.to_h)
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
     File.write(File.join(folder, "#{name}.closure"), lines.join)
@@ -190,7 +237,7 @@ module RunEvidence
   def self.child(env, ruby, *arguments)
     return [env, ruby, *arguments] unless @name
     prism = Gem.loaded_specs["prism"]&.version.to_s
-    [env.merge(FOLDER => @folder, REACHED => @reached.to_s, PART => @name, PRISM => prism), ruby, "-r", File.expand_path(__FILE__), *arguments]
+    [env.merge(FOLDER => @folder, REACHED => @reached.to_s, PART => @name, PRISM => prism, INVENTORY => ENV[INVENTORY]), ruby, "-r", File.expand_path(__FILE__), *arguments]
   end
 
   def self.watch(folder, reached = ENV[REACHED].to_s)
@@ -200,6 +247,7 @@ module RunEvidence
     folder = File.expand_path(folder)
     reached = reached.empty? ? nil : File.expand_path(reached)
     abort "#{REACHED} names #{reached}, which is not a file" unless reached.nil? || File.file?(reached)
+    ENV[INVENTORY] = File.expand_path(ENV[INVENTORY]) unless ENV[INVENTORY].to_s.empty?
     # A child writes its part under the replay's name, not its own: it can
     # be the replay's own file run again, or -e.
     name = ENV[PART].to_s.empty? ? File.basename($PROGRAM_NAME, ".rb") : ENV[PART]

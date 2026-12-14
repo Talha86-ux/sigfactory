@@ -42,7 +42,7 @@ root=$(pwd)
 # $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
 # script: the generators load none of the app's gems and need no evidence.
 replay() {
-  SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" \
+  SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json" \
     bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
 }
 # A lookup that meets a body nobody read asks here whether a replay will

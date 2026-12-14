@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "portable_route_plan"
+require_relative "portable_application"
 
 module PortableRoutes
   # route_helper_conformance calls a named route where an app does.

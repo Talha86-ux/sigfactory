@@ -81,34 +81,4 @@ module PortableIncludedRoutes
       "class ::#{row.fetch(:owner)}\n#{definitions.join}end\n"
     end.join
   end
-
-  def self.probe(signature, report)
-    row = report.fetch(:included_routes, []).first
-    return { accepted: 0, rejected: 0 } unless row
-    name = row.fetch(:methods).first
-    helper = report.fetch(:paths).find { _1.fetch("name") == name }
-    parameters = Array.new(helper.fetch("required").size, '"marker"').join(", ")
-    owner = "::#{row.fetch(:owner)}"
-    ruby = <<~RUBY
-      class SigfactoryIncludedRouteProbe < #{owner}
-        def valid = #{name}(#{parameters})
-        def wrong_result = #{name}(#{parameters})
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryIncludedRouteProbe < #{owner}
-        def valid: () -> ::String
-        def wrong_result: () -> ::Integer
-      end
-    RBS
-    expected = [[3, "Ruby::MethodBodyTypeMismatch"]]
-    if row[:constructor]
-      ruby << "class SigfactoryIncludedRouteProbe\n  def construct = #{owner}.new(nil)\n  def missing = #{owner}.new\nend\n"
-      rbs << "class SigfactoryIncludedRouteProbe\n  def construct: () -> #{owner}\n  def missing: () -> void\nend\n"
-      expected << [7, "Ruby::InsufficientPositionalArguments"]
-    end
-    actual = Portable.measure({ "app/included_route_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    raise "Unexpected included route diagnostics #{actual}" unless actual.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: expected.size, rejected: expected.size }
-  end
 end

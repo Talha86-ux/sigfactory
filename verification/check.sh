@@ -69,7 +69,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
 done 3<<< "$folder_contracts"
 lean lean/Routes.lean
 lean lean/ControllerResponse.lean
-bundle exec ruby web/application_certificates_test.rb
 lean lean/ModelQuery.lean
 lean lean/TypedIdentifier.lean
 lean lean/MoneyAggregate.lean

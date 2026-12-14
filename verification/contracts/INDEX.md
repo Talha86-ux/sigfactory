@@ -115,7 +115,21 @@ assert_redirected_to in an integration test: a string or a pattern and a status,
 - Takes for true: standard response assertions after a request
 - Lean model: [RedirectAssertions.lean](gems/actionpack/redirect_assertions/RedirectAssertions.lean)
 
-## After the stage `application_surface`
+## After the stage `model_queries`
+
+### application_surface
+
+Rails.application, its string configuration options, its route set and URL helpers, the classes that include those helpers, and the class methods that forward to one of them.
+
+- Folder: [gems/railties/application_surface](gems/railties/application_surface/)
+- Reads the signatures after: `model_queries`
+- Stands on railties: 8 lines of 4 files
+- Stands on actionpack: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Configuration and application boot run before app code
+- Takes for true: Rails keeps the configured application and routes
+- Takes for true: Literal configuration assignments are not replaced later
+- Lean model: [ApplicationSurface.lean](gems/railties/application_surface/ApplicationSurface.lean)
 
 ### duration
 

@@ -71,23 +71,7 @@ from the verified conformance. Older bundles without constructor observations
 remain usable. The composition report counts attribute readers and checks
 that reopened classes agree on their type parameters.
 
-The application surface uses the conventional `config/environment.rb`
-bootstrap to type `Rails.application` in application code. The conformance
-observes `nil` before registration and the configured application after
-boot. Verified path helpers are attached to the application's own route
-set. A direct `include Rails.application.routes.url_helpers` on a top-level
-class can also receive instance signatures. The conformance compares calls on
-the helper module and an instance that includes it. The projection checks
-the source location and skips visible local overrides and competing mixins.
-A constructor with one required argument and a sole direct assignment of
-that argument receives its exact call shape. The argument accepts any value
-at construction time. Whether the value is suitable for a later route call
-remains a separate condition.
-A custom configuration reader is emitted for a used, unique literal
-assignment when the checked configuration class has no method with
-that name. An already declared class can also receive signatures for
-singleton methods that directly return a known config reader or pass one
-positional argument unchanged to a known route helper.
+The application surface (`Rails.application`, its configuration options, its route set, and the classes that include its URL helpers) is a folder contract: [contracts/gems/railties/application_surface](../contracts/gems/railties/application_surface/README.md).
 
 [Schema readers](../models/portable_schema.rb) require a conventional top-level
 ApplicationRecord hierarchy, matching snake-case stems with a simple

@@ -37,7 +37,6 @@ require_relative "../models/portable_through_associations"
 require_relative "../models/portable_polymorphic_associations"
 require_relative "../queries/portable_missing_delegation"
 require_relative "../dependencies/dependency_composition"
-require_relative "../web/portable_application"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "../testing/portable_cable_assertions"
 require_relative "portable_standard_libraries"
@@ -536,8 +535,7 @@ module Portable
     RBS::Parser.parse_signature(queries)
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
-    application, report[:application_surface] = PortableApplication.render(root, files, report, output, queries, cache)
-    application, = contracts.stage("application_surface", application, nil) { nil }
+    application, = contracts.stage("model_queries", queries, nil) { nil }
     application, report[:library_references] = PortableLibrarySurface.declare(application, output)
     gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
@@ -602,9 +600,6 @@ module Portable
       missing_delegation: PortableMissingDelegation.probe(queries, report.fetch(:missing_delegation)),
       attribute_aliases: PortableAttributeAliases.probe(queries, report[:model_queries].fetch(:models, [])),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-      application: PortableApplication.probe(application, report.fetch(:application_surface)),
-      application_wrappers: PortableApplication.probe_wrappers(application, report.fetch(:application_surface)),
-      included_routes: PortableIncludedRoutes.probe(application, report.fetch(:application_surface)),
       objects: PortableObjects.probe(objects, report[:objects]),
       constants: PortableConstants.probe(constants, report[:constants]),
       scalars: PortableScalars.probe(scalars, report[:scalars]),

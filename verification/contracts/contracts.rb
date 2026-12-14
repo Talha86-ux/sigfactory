@@ -32,7 +32,7 @@ module Contracts
     assertions
     formatted
     routes
-    application_surface
+    model_queries
     model_surface
     with_application
   ].freeze

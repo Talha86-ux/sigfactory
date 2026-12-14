@@ -30,6 +30,14 @@ class ReflectTest < Minitest::Test
     assert_equal({ "ReflectTest::SENTINEL" => "missing", "ReflectTest::SENTINEL::Nested" => "missing" }, answers.to_h { [_1[:name], _1[:kind]] })
   end
 
+  def test_read_skips_anonymous_modules_and_uses_module_name_for_custom_name_methods
+    reader = self.reader
+    reader.define_singleton_method(:tops) { [Module.new, Lookup] }
+    reader.define_singleton_method(:nested) { |_| [] }
+    reader.define_singleton_method(:namespace) { |mod| { name: Sigfactory::Reflect::Namespaces::MODULE_NAME.bind_call(mod) } }
+    assert_equal [{ name: "ReflectTest::Lookup" }], reader.read
+  end
+
   # A module prepended to a class, as Reflect's own recorder is to Module,
   # that defines a method the class defines too, and one of its own.
   module Stamped

@@ -880,12 +880,13 @@ module Sigfactory
         found = {} #: Hash[String, untyped]
         queue = tops
         while (mod = queue.shift)
-          next if found.key?(mod.name)
+          name = MODULE_NAME.bind_call(mod)
+          next if name.nil? || found.key?(name)
 
-          found[mod.name] = mod
+          found[name] = mod
           queue.concat(nested(mod))
         end
-        found.sort.map { |_, mod| namespace(mod) }
+        found.sort_by(&:first).map { |_, mod| namespace(mod) }
       end
 
       # The classes and modules outside the app's own code that the read

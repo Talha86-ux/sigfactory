@@ -31,29 +31,13 @@ class TransactionCertificateTest < Minitest::Test
     certified("transaction", report: { observations: { cases:, handles: } }, signatures: signatures(states))
   end
 
-  def test_what_active_record_gives_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_rollback_that_returns_a_value_is_refused
-    taken, printed = accepted(cases: CASES.merge("rolled_back" => ["value", false]))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_joined_rollback_that_drops_the_write_is_refused
-    refute accepted(cases: CASES.merge("joined_rollback" => ["nilValue", false])).first
-  end
-
-  def test_a_state_the_written_rbs_leaves_out_is_refused
-    refute accepted(states: STATES.sub(" | :fully_rolledback", "")).first
-  end
-
-  def test_a_closed_that_is_only_a_bool_is_refused
-    refute accepted(states: "true").first
-  end
-
-  def test_a_handle_open_after_it_closed_is_refused
-    refute accepted(handles: HANDLES.merge("after" => [true, "fully_committed"])).first
+  def test_what_active_record_gives_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a rollback that returns a value" => { cases: CASES.merge("rolled_back" => ["value", false]) },
+      "a joined rollback that drops the write" => { cases: CASES.merge("joined_rollback" => ["nilValue", false]) },
+      "a state the written rbs leaves out" => { states: STATES.sub(" | :fully_rolledback", "") },
+      "a closed that is only a bool" => { states: "true" },
+      "a handle open after it closed" => { handles: HANDLES.merge("after" => [true, "fully_committed"]) }
+    ) { |**changed| accepted(**changed) }
   end
 end

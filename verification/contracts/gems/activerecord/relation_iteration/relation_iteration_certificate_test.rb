@@ -21,26 +21,27 @@ class RelationIterationCertificateTest < Minitest::Test
     certified("relation_iteration", report: { models: [{ name: "Parcel", collection: }] }, signatures:)
   end
 
-  def test_the_overloads_of_iteration_are_accepted
-    assert_equal [true, ""], accepted(SIGNATURES)
+  def test_the_overloads_of_iteration_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "another result of the enumerator" => [SIGNATURES.sub("::Enumerator[::Parcel, ::Array[::Parcel]]", "::Enumerator[::Parcel, untyped]")],
+      "an overload left out" => [SIGNATURES.sub(/\n +\| \(\) -> ::Enumerator\[::Parcel, ::Array\[::Parcel\]\]/, "")],
+      "the collection left out" => [SIGNATURES.sub("interface ::Parcel::_Rows\n#{EACH}end\n", "interface ::Parcel::_Rows\nend\n")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 
-  def test_another_element_or_result_is_refused
-    ["{ (::Integer) -> void } -> ::Array[::Parcel]", "{ (::Parcel) -> void } -> ::Array[::Stamp]",
-      "{ (::Parcel) -> void } -> ::Parcel"].each do |changed|
-      passed, printed = accepted(SIGNATURES.sub("{ (::Parcel) -> void } -> ::Array[::Parcel]", changed))
-      refute passed, changed
-      assert_match(/iterates .*is false/m, printed)
-    end
-    refute accepted(SIGNATURES.sub("::Enumerator[::Parcel, ::Array[::Parcel]]", "::Enumerator[::Parcel, untyped]")).first
+  # The old test held these changes to the statement of iteration, so
+  # their refusal names that statement.
+  def test_another_element_or_result_is_refused_by_the_statement_of_iteration
+    written = "{ (::Parcel) -> void } -> ::Array[::Parcel]"
+    assert_certificate(
+      refused: /iterates .*is false/m,
+      "another element" => [SIGNATURES.sub(written, "{ (::Integer) -> void } -> ::Array[::Parcel]")],
+      "another element of the result" => [SIGNATURES.sub(written, "{ (::Parcel) -> void } -> ::Array[::Stamp]")],
+      "another result" => [SIGNATURES.sub(written, "{ (::Parcel) -> void } -> ::Parcel")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 
-  def test_an_overload_left_out_is_refused
-    refute accepted(SIGNATURES.sub(/\n +\| \(\) -> ::Enumerator\[::Parcel, ::Array\[::Parcel\]\]/, "")).first
-  end
-
-  def test_the_collection_is_held_too
-    refute accepted(SIGNATURES.sub("interface ::Parcel::_Rows\n#{EACH}end\n", "interface ::Parcel::_Rows\nend\n")).first
+  def test_the_collection_is_left_out_where_the_report_says
     assert_equal [true, ""], accepted(SIGNATURES.sub("interface ::Parcel::_Rows\n#{EACH}end\n", ""), collection: false)
   end
 
@@ -55,14 +56,16 @@ class RelationIterationCertificateTest < Minitest::Test
     end.join
   end
 
-  def test_many_models_are_accepted
-    assert_equal [true, ""], many(iterations)
-  end
-
   # An element that the application writes with a long type is refused by
-  # Lean, not by the text that holds it.
-  def test_a_wrong_element_among_many_models_is_refused
-    refute many(iterations.sub("{ (::Parcel60) -> void } -> ::Array[::Parcel60]", "{ (::Parcel60) -> void } -> ::Array[#{LONG_TYPE}]")).first
-    refute many(iterations.sub("::Enumerator[::Parcel60, ::Array[::Parcel60]]", "::Enumerator[#{LONG_TYPE}, ::Array[::Parcel60]]")).first
+  # Lean, not by the text that holds it. Lean decides the statement of
+  # iteration over many models in the kernel, and the kernel refuses the
+  # proof of the false statement as an application type mismatch of
+  # decide over iterates, not with "is false".
+  def test_many_models_are_accepted_and_a_wrong_element_among_them_is_refused
+    assert_certificate(
+      refused: /\(kernel\) application type mismatch.*decide\s+\(iterates/m,
+      "a long element of the result among many models" => [iterations.sub("{ (::Parcel60) -> void } -> ::Array[::Parcel60]", "{ (::Parcel60) -> void } -> ::Array[#{LONG_TYPE}]")],
+      "a long element of the enumerator among many models" => [iterations.sub("::Enumerator[::Parcel60, ::Array[::Parcel60]]", "::Enumerator[#{LONG_TYPE}, ::Array[::Parcel60]]")]
+    ) { |signatures = iterations| many(signatures) }
   end
 end

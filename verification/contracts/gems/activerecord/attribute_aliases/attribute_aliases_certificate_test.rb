@@ -31,25 +31,27 @@ class AttributeAliasesCertificateTest < Minitest::Test
   def accepted(signatures) =
     certified("attribute_aliases", report: { models: [{ name: "Parcel", aliases: [{ name: "remark", column: "note" }] }] }, signatures:)
 
-  def test_an_alias_typed_as_its_column_is_accepted
-    assert_equal [true, ""], accepted(SIGNATURES)
+  def test_an_alias_typed_as_its_column_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a use that leaves the alias out: pluck" => [SIGNATURES.sub(/\n +\| \(:remark\) -> ::Array\[::String\?\]/, "")],
+      "a use that leaves the alias out: create" => [SIGNATURES.sub(", ?remark: ::String? | ::Symbol }", " }")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 
-  def test_an_alias_with_another_type_in_one_use_is_refused
-    [["def remark: () -> ::String?", "def remark: () -> ::String"],
-      ["?remark: ::String? | ::Symbol }", "?remark: ::String? }"],
-      ["?remark: ::String? | ::Array[::String?] }", "?remark: ::Integer? }"],
-      ["(:remark) -> ::Array[::String?]", "(:remark) -> ::Array[::Integer?]"]].each do |written, changed|
-      passed, printed = accepted(SIGNATURES.sub(written, changed))
-      refute passed, changed
-      assert_match(/aliased .* = true\nis false/, printed)
-    end
-  end
-
-  def test_a_use_that_leaves_the_alias_out_is_refused
+  def test_the_pluck_of_the_alias_is_written
     refute_equal SIGNATURES, SIGNATURES.sub(/\n +\| \(:remark\) -> ::Array\[::String\?\]/, "")
-    refute accepted(SIGNATURES.sub(/\n +\| \(:remark\) -> ::Array\[::String\?\]/, "")).first
-    refute accepted(SIGNATURES.sub(", ?remark: ::String? | ::Symbol }", " }")).first
+  end
+
+  # The old test held these changes to the statement of the alias, so
+  # their refusal names that statement.
+  def test_an_alias_with_another_type_in_one_use_is_refused_by_the_statement_of_the_alias
+    assert_certificate(
+      refused: /aliased .* = true\nis false/,
+      "another type in one use: the reader" => [SIGNATURES.sub("def remark: () -> ::String?", "def remark: () -> ::String")],
+      "another type in one use: create" => [SIGNATURES.sub("?remark: ::String? | ::Symbol }", "?remark: ::String? }")],
+      "another type in one use: where" => [SIGNATURES.sub("?remark: ::String? | ::Array[::String?] }", "?remark: ::Integer? }")],
+      "another type in one use: pluck" => [SIGNATURES.sub("(:remark) -> ::Array[::String?]", "(:remark) -> ::Array[::Integer?]")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 
   def test_a_declaration_that_names_another_column_is_refused
@@ -75,15 +77,17 @@ class AttributeAliasesCertificateTest < Minitest::Test
     RBS
   end
 
-  def test_an_alias_among_many_columns_is_accepted
-    assert_equal [true, ""], accepted(wide_signatures)
-  end
-
-  def test_an_alias_among_many_columns_with_another_type_is_refused
+  # Lean decides the statement of the alias over many columns in the
+  # kernel, and the kernel refuses the proof of the false statement as an
+  # application type mismatch of decide over aliased, not with "is false".
+  def test_an_alias_among_many_columns_is_accepted_and_another_type_is_refused
     signatures = wide_signatures
     changed = signatures.sub(/def remark: \(\) -> .*$/, "def remark: () -> ::String?")
     refute_equal signatures, changed
-    refute accepted(changed).first
-    refute accepted(signatures.sub(/\(:remark\) -> ::Array\[[^\n]*\]/) { _1.sub('"state_12"', '"state_13"') }).first
+    assert_certificate(
+      refused: /\(kernel\) application type mismatch.*decide\s+\(aliased/m,
+      "another type of the reader among many columns" => [changed],
+      "another type of pluck among many columns" => [signatures.sub(/\(:remark\) -> ::Array\[[^\n]*\]/) { _1.sub('"state_12"', '"state_13"') }]
+    ) { |text = signatures| accepted(text) }
   end
 end

@@ -109,10 +109,10 @@ jobs:
             tail -n 3 "$RUNNER_TEMP/own.log" || true
             extra=(--gem "$RUNNER_TEMP/own" "$gemstatus")
             # tydy refs for each def of the app under the run's signatures.
-            # scarp comes from this repository's bundle, with the rbs gem
-            # it was built with.
+            # The scarp binary comes from this repository's bundle, with the
+            # rbs gem it was built with.
             renamablestatus=0
-            ( export PATH="$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("scarp").full_gem_path')/exe:$PATH" &&
+            ( export PATH="$(bundle exec ruby -e 'require "scarp/executable"; print File.dirname(Scarp.executable)'):$PATH" &&
               export SCARP_RBS_DIR="$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("rbs").full_gem_path')" &&
               ruby verification/targets/renamable.rb "$RUNNER_TEMP/out" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --jobs "$(nproc)" ) \
               > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?

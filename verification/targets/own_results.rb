@@ -154,7 +154,9 @@ module OwnResults
   end
 
   def self.scarp(dir, output, calls: false)
-    sh(dir, "scarp", "check", "--severity-level=hint", "--format=json", *(calls ? ["--calls"] : []), "--output=#{output}")
+    out, = sh(dir, "scarp", "check", "--severity-level=hint", "--format=json", *(calls ? ["--calls"] : []), "--output=#{output}")
+    raise "scarp check wrote nothing in #{dir}:\n#{out.lines.last(10).join}" unless File.exist?(output)
+
     document = JSON.parse(File.read(output, encoding: "UTF-8"))
     # A signature the checker refuses stops it on every file, and every
     # count after that would be zero.

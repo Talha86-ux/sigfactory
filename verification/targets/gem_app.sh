@@ -32,6 +32,8 @@ fi
 bundle exec sigfactory init > /dev/null
 # own_results.rb and renamable.rb run the scarp binary itself, which needs
 # the rbs gem it was built with. <new folder>.env puts both where they look.
-scarp_dir=$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("scarp").full_gem_path')
+# It names the binary's own folder: the gem's exe/scarp is a Ruby script
+# that loads the gem, which a Ruby outside the bundle cannot find.
+scarp_dir=$(bundle exec ruby -e 'require "scarp/executable"; print File.dirname(Scarp.executable)')
 rbs_dir=$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("rbs").full_gem_path')
-printf 'export PATH=%q:"$PATH"\nexport SCARP_RBS_DIR=%q\nexport RAILS_ENV=test\n' "$scarp_dir/exe" "$rbs_dir" > "$app.env"
+printf 'export PATH=%q:"$PATH"\nexport SCARP_RBS_DIR=%q\nexport RAILS_ENV=test\n' "$scarp_dir" "$rbs_dir" > "$app.env"

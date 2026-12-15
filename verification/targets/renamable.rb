@@ -183,8 +183,9 @@ module Renamable
     FileUtils.mkdir_p("#{output}/refs")
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)
-      _, status = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--output=#{calls}", chdir: root)
-      abort "scarp check failed in #{root}" unless File.exist?(calls) && status
+      # scarp exits 1 when it finds a diagnostic, so only a missing file is a failure.
+      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--output=#{calls}", chdir: root)
+      abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
     end
     methods = defs(root)
     File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))

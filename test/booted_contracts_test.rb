@@ -144,9 +144,48 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
-  # What only the booted app can say: a module that no signature knows
-  # stands before the owner in a class of the app's, so the owner's type
-  # is not the type of what a mailer runs.
+  # The shop loads both definitions. The wrapper returns what super gave
+  # it, so using the result checks the type that wins lookup.
+  def test_a_checked_wrapper_and_its_owner_both_get_the_type
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      probe = "app/controllers/orders_controller.rb"
+      Probe.write(dir, probe, <<~RUBY)
+        class OrdersController < ActionController::Base
+          def show = redirect_to("/orders").fold
+        end
+      RUBY
+
+      type = "(?untyped, ?untyped) -> ::Integer"
+      premises = []
+      contracts = { "Redirecting" => "(?untyped options, ?untyped response_options)", "Instrumentation" => "(*untyped)" }.map do |part, shape|
+        owner = "ActionController::#{part}"
+        path = "lib/action_controller/metal/#{part.downcase}.rb"
+        key = "#{owner}#redirect_to@0"
+        digest = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", path))).find { _1.key == key }.digest
+        premises << premise("actionpack", path, key, [digest])
+        member = C::Member.new(owner: owner, name: "redirect_to", gem: "actionpack", path: path, shape: shape,
+                               type: type, defined_by: nil, statement: nil)
+        C::Contract.new(name: part, premises: premises.dup, typed: [member])
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Workspace.new(dir).facts
+      assert_equal [Sigfactory::Facts::Ahead.new(name: "ActionController::Instrumentation", kind: "module")],
+                   facts.typed_methods.find { _1.owner == "ActionController::Redirecting" }.ahead
+      contracts.each do |contract|
+        file = File.join(dir, "sig/sigfactory/action_controller/#{contract.name.downcase}.rbs")
+        assert_includes File.read(file), "  def redirect_to: #{type}\n"
+      end
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", probe, contracts: contracts)
+      assert_equal 1, status
+      assert_includes out, "Type `::Integer` does not have method `fold`"
+    end
+  end
+
+  # Only the booted app can see a module that no signature knows.
+  # Its method runs in place of the owner's.
   def test_a_module_ahead_of_the_owner_keeps_the_method_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

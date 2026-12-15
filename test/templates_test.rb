@@ -195,21 +195,25 @@ class TemplatesTest < Minitest::Test
 
   # A class of a gem that only a template names gets a skeleton where the
   # app turns templates on, as one a Ruby file names does. One that answers
-  # any call through method_missing, as a Builder does, gets none: a
-  # skeleton would refuse the calls that work.
+  # any call through method_missing, as a Builder does, is an untyped
+  # constant: a skeleton would refuse the calls that work.
   def test_a_constant_only_a_template_names_is_asked_about
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       path = File.join(dir, "app/views/receipt_mailer/receipt.html.erb")
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "<%= Erubi.h(store_name) %>\n<%= Builder::XmlMarkup.new.receipt %>\n")
+      # Action View loads Builder only when it compiles a Builder template.
+      File.write(File.join(dir, "config/initializers/builder.rb"), "require \"builder\"\n")
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
-      # Builder stays unknown, so no call on it is refused.
-      assert_equal ["app/views/receipt_mailer/receipt.html.erb:2:0: [warning] Cannot find the declaration of constant: `Builder`\n"],
-                   on.lines.grep(%r{\Aapp/views/}), on
+      assert_empty on.lines.grep(%r{\Aapp/views/}), on
       assert_includes File.read(File.join(dir, ".sigfactory/facts.json")), "\"name\": \"Erubi\""
       refute_includes File.read(File.join(dir, ".sigfactory/facts.json")), "\"name\": \"Builder::XmlMarkup\""
+      assert_equal ["Builder::XmlMarkup"], Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).untyped_constants
+      assert_includes File.read(File.join(dir, "sig/sigfactory/builder/xml_markup.rbs")), "::Builder::XmlMarkup: untyped\n"
+      _, listed, = Shop.sigfactory(dir, "untyped")
+      assert_includes listed, "Builder::XmlMarkup answers any call through method_missing", listed
     end
   end
 

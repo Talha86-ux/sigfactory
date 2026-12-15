@@ -812,6 +812,15 @@ module Sigfactory
       # : () -> Hash[String, String]
       def write: () -> Hash[String, String]
 
+      # A class that answers any call through method_missing, written as an
+      # untyped constant, since a skeleton would refuse the calls that
+      # work. Nothing is written where a signature declares the name, or
+      # where RBS cannot spell it because nothing declares the namespace
+      # around it.
+      # @rbs name: String
+      # : (String) -> String?
+      def untyped_constant: (String) -> String?
+
       # The view class of each controller and mailer, and the view of no
       # one owner, when the app compiled a template: the classes the checker
       # reads the templates in (Templates). Each is an ActionView::Base with

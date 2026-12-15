@@ -1462,7 +1462,28 @@ module Sigfactory
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
         end
+        @facts.untyped_constants.each do |name|
+          text = untyped_constant(name)
+          (texts[Signatures.path_of(name)] ||= []) << text if text
+        end
         texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
+      end
+
+      # A class that answers any call through method_missing, written as an
+      # untyped constant, since a skeleton would refuse the calls that
+      # work. Nothing is written where a signature declares the name, or
+      # where RBS cannot spell it because nothing declares the namespace
+      # around it.
+      # @rbs name: String
+      #: (String) -> String?
+      def untyped_constant(name)
+        return nil if known?(name) || !name.match?(CONSTANT_PATH)
+
+        around = name.rpartition("::").first
+        return nil unless around.empty? || known?(around)
+
+        leave(name, "constant #{name}", "#{name} answers any call through method_missing, so sigfactory writes the constant untyped")
+        "::#{name}: untyped\n"
       end
 
       # The view class of each controller and mailer, and the view of no

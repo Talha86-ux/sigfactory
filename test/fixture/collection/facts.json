@@ -1,5 +1,5 @@
 {
-  "sigfactory": 35,
+  "sigfactory": 36,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -22525,5 +22525,6 @@
     }
   ],
   "types_from_bodies": false,
-  "check_templates": false
+  "check_templates": false,
+  "untyped_constants": []
 }

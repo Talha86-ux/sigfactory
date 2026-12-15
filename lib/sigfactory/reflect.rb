@@ -247,8 +247,17 @@ module Sigfactory
       # The checker reads the templates only where the app turns them on,
       # and only then does a class a template alone names need a skeleton.
       named_in_templates = Sigfactory.check_templates ? compiled.flat_map { constant_paths(Ripper.sexp(_1[:code].to_s)) }.uniq : [] #: Array[String]
+      own = namespaces.to_set { _1[:name] }
+      # A class that answers any call through method_missing, as a faker
+      # gem's generators do, is written as an untyped constant: a skeleton
+      # of it would refuse every call that works. Its namespaces still get
+      # skeletons, so RBS can spell the constant's name.
+      resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
+      answering, typed = resolved.partition { answers_any?(_1) }
+      untyped_constants = answering.reject { declared&.include?(_1) || own.include?(_1) }.sort
+      enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
       facts = {
-        sigfactory: 35,
+        sigfactory: 36,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -261,7 +270,7 @@ module Sigfactory
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    named_in_templates.filter_map { reader.resolve(_1, []) }.reject { answers_any?(_1) }),
+                                                                    typed + enclosing),
         referenced: referenced,
         libraries: libraries,
         bodies: nil,
@@ -274,7 +283,8 @@ module Sigfactory
         templates: compiled,
         answers: answers,
         types_from_bodies: Sigfactory.types_from_bodies,
-        check_templates: Sigfactory.check_templates
+        check_templates: Sigfactory.check_templates,
+        untyped_constants: untyped_constants
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.

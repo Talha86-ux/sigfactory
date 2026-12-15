@@ -3,7 +3,7 @@
 # Check the release counts on a shop without downloading or loading gems.
 require "minitest/autorun"
 require "hegel"
-require_relative "rails_standing"
+require_relative "rails_releases"
 
 class RailsReviewTest < Minitest::Test
   include Hegel::Syntax::Methods
@@ -40,5 +40,53 @@ class RailsReviewTest < Minitest::Test
   def test_diff_counts_both_sides_without_headers
     assert_equal 0, RailsReview.lines("same", "same")
     assert_equal 3, RailsReview.lines("a\nb\n", "a\nc\nd\n")
+  end
+
+  def test_a_local_lock_keeps_its_own_checksums
+    Dir.mktmpdir do |cache|
+      File.write(File.join(cache, "shop-1.gem"), "stock")
+      File.write(File.join(cache, "item-1.gem"), "price")
+      lock = "GEM\n  shop (1)\nCHECKSUMS\n  shop (1)\n  item (1) sha256=old\n"
+      anchored = RailsReleases.anchor(lock, cache)
+      assert_equal lock.sub("CHECKSUMS\n  shop (1)", "CHECKSUMS\n  shop (1) sha256=#{Digest::SHA256.hexdigest('stock')}"), anchored
+      assert_equal anchored, RailsReleases.anchor(anchored, cache)
+    end
+  end
+
+  def test_a_folder_needs_its_optional_parts_too
+    contract = Struct.new(:parts) do
+      def standing(*) = {}
+      def sources(*) = {}
+    end
+    assert_nil RailsStanding.questions(contract.new({ tags: {} }), "", "")
+    assert_equal [], RailsStanding.questions(contract.new({}), "", "")
+  end
+
+  def test_no_changes_need_no_boot
+    Dir.mktmpdir do |app|
+      File.write(File.join(app, "Gemfile.lock"), File.read(File.join(RailsReleases::SHOP, "Gemfile.lock")))
+      assert_equal({}, RailsEvidence.new(app, app, app).run({}))
+    end
+  end
+
+  def test_the_local_index_separates_preview_builds
+    Dir.mktmpdir do |repo|
+      FileUtils.mkdir_p(File.join(repo, "gems"))
+      %w[1.0 1.1.alpha].each do |version|
+        spec = Gem::Specification.new do |gem|
+          gem.name = "shop"
+          gem.authors = ["Shop"]
+          gem.summary = "Sell stamps"
+          gem.version = version
+        end
+        path = File.join(repo, "gems", "#{spec.full_name}.gem")
+        capture_io { Gem::Package.build(spec, true, false, path) }
+      end
+      RailsArchives.index(repo)
+      %w[specs prerelease_specs].zip(%w[1.0 1.1.alpha]).each do |name, version|
+        data = Zlib::GzipReader.open(File.join(repo, "#{name}.4.8.gz"), &:read)
+        assert_equal [["shop", Gem::Version.new(version), "ruby"]], Marshal.load(data)
+      end
+    end
   end
 end

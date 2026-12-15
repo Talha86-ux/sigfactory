@@ -358,3 +358,34 @@ Where the type could be wrong:
 - A parameter: a caller this walk does not see (a `send`, a callback, a caller in a gem or a view), and a method that changes the parameter in place (`<<`, `merge!`) so the value it returns is not the one passed; the count takes no method that calls anything on the parameter.
 - An instance variable: a write from a test (`instance_variable_set` in CodeTriage's `user_test.rb`), from a subclass in a file the class does not name, through `instance_variable_set` with a computed name (Writebook's `SetBookLeaf`), or before the class body runs.
 - And every count matches methods by name, so a name defined twice in different classes reads both.
+
+## Count what stands on other Rails releases
+
+Use a fresh local gem repository. Put trusted archives in its `gems/` folder.
+Start with the shop lock. Pass the releases, in order, and a clean Rails checkout for main.
+The archive command checks released gems against RubyGems and builds the checkout locally.
+It also takes `name=version` for a dependency that another release needs outside the shop lock.
+Rebuild the index with that command whenever the cache changes.
+
+```sh
+repo=$(mktemp -d)
+ruby verification/dependencies/cache_shop.rb "$repo/gems"
+ruby verification/metrics/rails_archives.rb "$repo" "$@" "$rails_checkout"
+main=$(cat "$rails_checkout/RAILS_VERSION")
+bundle exec ruby verification/metrics/rails_releases.rb "$repo" "$repo/results" "$@" "$main"
+```
+
+Here the shell arguments are published versions, oldest first.
+Include the archives named in the reviewed list for the line counts.
+The report counts added and removed lines against the first available reviewed body.
+A missing reference archive gives a null line count.
+Keep the checkout commit with the report because different builds can have the same version.
+
+Each release gets a temporary copy of the shop with its own lock.
+The local repository must hold a solution for every release.
+The command writes the lock, the review diff, the observer logs and a JSON report under the new output folder.
+It counts reviewed Rails methods by key, including methods whose marker has gone away.
+The folder count includes all shop contracts and requires every part of a contract.
+The shipped count checks the source premises alone. Runtime lookup can still withhold a type.
+A boot error leaves the second folder count null. An unresolved observation cannot support a body.
+The new body count compares each key with the previous release, including keys absent there.

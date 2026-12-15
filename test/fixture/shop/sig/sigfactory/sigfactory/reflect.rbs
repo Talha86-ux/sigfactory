@@ -6,6 +6,7 @@ module ::Sigfactory::Reflect
   ENUM_OPTIONS: untyped
   ENUM_TYPE: untyped
   EXPANSIONS: untyped
+  EXPANSION_FILLS: untyped
   EXPANSION_FORMS: untyped
   IN_ZONE: untyped
   KEYWORD: untyped

@@ -6450,6 +6450,33 @@
       "detail": null
     },
     {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/belongs_to_polymorphic_association.rb",
+      "key": "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass@0",
+      "digest": "dbf64a827a428e838daf83b8ad18902c9c4121c09c7c09d560bd3628a65fe106",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/delegated_type.rb",
+      "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+      "digest": "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/inheritance.rb",
+      "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
+      "digest": "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "activesupport",
       "version": "8.1.4.1",
       "path": "lib/active_support/core_ext/module/delegation.rb",
@@ -6630,6 +6657,7 @@
     }
   ],
   "expansions": {
+    "delegated_types": [],
     "devise_mappings": []
   },
   "patches": [

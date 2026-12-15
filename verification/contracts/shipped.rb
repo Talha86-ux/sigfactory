@@ -113,9 +113,12 @@ module Contracts
     # A type made for each value of the app holds the values as %{key}, so
     # a name stands in for each while it is parsed.
     def self.type(folder, row)
-      keys = row.fetch(:type).scan(/%\{(\w+)\}/).flatten.uniq
-      unknown = keys - Sigfactory::Facts::EXPANSION_KEYS.keys
-      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that holds %{#{unknown.join('}, %{')}}, which no value of the app fills" unless unknown.empty?
+      keys = [row.fetch(:method), row.fetch(:type), row[:keeps].to_s].join.scan(/%\{(\w+)\}/).flatten.uniq
+      # An expansion the app is not asked for is refused where the member
+      # is made, with what to name instead.
+      fills = row[:expands] ? Sigfactory::Reflect::EXPANSION_FILLS.fetch(row[:expands], keys) : []
+      unknown = keys - fills
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a name or type that holds %{#{unknown.join('}, %{')}}, which no value of #{row[:expands] || "the app"} fills" unless unknown.empty?
 
       parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
@@ -137,7 +140,7 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model" }.freeze
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:

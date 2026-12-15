@@ -495,9 +495,9 @@ class BootedContractsTest < Minitest::Test
   def test_the_shops_facts_answer_for_the_shipped_contracts
     asked = C.asked(C.shipped).flat_map { |each| each.keys.map { [each.gem, each.path, _1] } }
     assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
-    # A member made for each mapping of an app is asked about once filled,
-    # and the shop holds no Devise, so it fills none.
-    assert_equal({ "devise_mappings" => [] }, Shop.facts.expansions)
+    # A member made for each value of an app is asked about once filled.
+    # The shop holds no Devise and no delegated_type, so it fills none.
+    assert_equal({ "delegated_types" => [], "devise_mappings" => [] }, Shop.facts.expansions)
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
@@ -682,6 +682,77 @@ class BootedContractsTest < Minitest::Test
       assert_match(/^  def customer: \(\) .* -> untyped$/, File.read(accessors))
       _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
       assert_includes out, "#{ACCESSORS} method customer: sigfactory has a type for it, and here it is defined in config/initializers/plain_customer.rb, not in actionview/#{LOOKUP}, so it stays untyped\n"
+    end
+  end
+
+  SHIPMENT = <<~RUBY
+    class Shipment < ApplicationRecord
+      delegated_type :contents, types: %w[Crate Bundles::Envelope], optional: true
+    end
+  RUBY
+
+  SHIPMENT_LABEL = <<~RUBY
+    class ShipmentLabel
+      def label
+        shipment = Shipment.new
+        return "crate" if shipment.crate?
+        shipment.bundles_envelope&.sealed
+        shipment.crate&.widht
+      end
+    end
+  RUBY
+
+  DELIVERIES = <<~SCHEMA
+      create_table "shipments", force: :cascade do |t|
+        t.string "contents_type"
+        t.integer "contents_id"
+      end
+
+      create_table "crates", force: :cascade do |t|
+        t.integer "width"
+      end
+
+      create_table "envelopes", force: :cascade do |t|
+        t.boolean "sealed"
+      end
+    end
+  SCHEMA
+
+  # The shipped readers of a delegated type, in a copy of the shop with a
+  # model that declares one: a query for each listed class, and a reader
+  # that gives that class or nil. The role itself stays untyped, because
+  # Active Record does not hold its type to the list.
+  def test_the_shipped_contracts_type_the_readers_of_a_delegated_type
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      schema = File.join(dir, "db/schema.rb")
+      File.write(schema, File.read(schema).sub(/^end\n\z/, DELIVERIES))
+      Probe.write(dir, "app/models/shipment.rb", SHIPMENT)
+      Probe.write(dir, "app/models/crate.rb", "class Crate < ApplicationRecord\nend\n")
+      Probe.write(dir, "app/models/bundles.rb", "module Bundles\nend\n")
+      Probe.write(dir, "app/models/bundles/envelope.rb", "class Bundles::Envelope < ApplicationRecord\n  self.table_name = \"envelopes\"\nend\n")
+      Probe.write(dir, "app/services/shipment_label.rb", SHIPMENT_LABEL)
+      output, status = Open3.capture2e(Shop::UNBUNDLED, RbConfig.ruby, "bin/rails", "db:schema:load", chdir: dir, unsetenv_others: true)
+      assert status.success?, output
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [{ "listed" => "Bundles::Envelope", "model" => "Shipment", "singular" => "bundles_envelope" },
+                    { "listed" => "Crate", "model" => "Shipment", "singular" => "crate" }],
+                   facts.expansions.fetch("delegated_types").sort_by { _1.fetch("listed") }
+      signature = File.read(File.join(dir, "sig/sigfactory/shipment.rbs"))
+      _, why, = Shop.sigfactory(dir, "untyped")
+      assert_includes signature, "  def crate?: () -> bool\n", why.lines.grep(/crate/).join
+      assert_includes signature, "  def crate: () -> ::Crate?\n"
+      assert_includes signature, "  def bundles_envelope: () -> ::Bundles::Envelope?\n"
+      assert_match(/^  def contents: \(\) .*-> untyped$/, signature)
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/shipment_label.rb")
+      assert_equal 1, status, out
+      assert_equal ["app/services/shipment_label.rb:6:4: [error] Type `::Crate` does not have method `widht`\n"],
+                   out.lines.grep(/shipment_label/)
+      _, out, = Shop.sigfactory(dir, "assumed")
+      assert_includes out, "Shipment#crate:"
     end
   end
 end

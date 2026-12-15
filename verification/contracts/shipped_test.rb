@@ -382,6 +382,6 @@ end
     elsewhere = root("gems/parcel_post/stamp_made_where" => MARKED + by_generator(expands: "stamp_inks"))
     assert_match(/for each value of stamp_inks, which the app is not asked for/, assert_raises(Contracts::Shipped::Refused) { text(elsewhere, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
     colored = root("gems/parcel_post/stamp_made_colors" => MARKED + by_generator("() -> ::%{color}"))
-    assert_match(/a type that holds %\{color\}, which no value of the app fills/, assert_raises(Contracts::Shipped::Refused) { text(colored, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
+    assert_match(/a name or type that holds %\{color\}, which no value of devise_mappings fills/, assert_raises(Contracts::Shipped::Refused) { text(colored, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
   end
 end

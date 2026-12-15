@@ -490,9 +490,10 @@ module Sigfactory
 
     DEFINITIONS: Array[String]
 
-    # The values the booted app gave for each name a template of a
-    # contract asks for (Reflect::EXPANSIONS), each as the keys it fills:
-    # a scope, which is a method name's part, and a model, a class name.
+    # The keys a value the booted app gave for a template of a contract
+    # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a
+    # singular are parts of a method's name, and a model and a listed
+    # class are class names. A value holds the keys of its expansion.
     EXPANSION_KEYS: Hash[String, Regexp]
 
     # A class or module that answers a name ahead of another. name is nil
@@ -907,8 +908,8 @@ module Sigfactory
       # : () -> Facts
       def facts: () -> Facts
 
-      # The values of each expansion, each a scope and a model that fit
-      # the forms a template puts them in.
+      # The values of each expansion, each with keys that fit the forms a
+      # template puts them in.
       # : () -> Hash[String, Array[Hash[String, String]]]
       def expansions: () -> Hash[String, Array[Hash[String, String]]]
 
@@ -989,6 +990,10 @@ module Sigfactory
                | (String, singleton(Hash)) -> Hash[untyped, untyped]
                | (String, singleton(Array)) -> Array[untyped]
                | (String, Class) -> untyped
+
+      # The keys of an object, in their order.
+      # : () -> Array[String]
+      def fetch_keys: () -> Array[String]
 
       # A list of names.
       # @rbs key: String

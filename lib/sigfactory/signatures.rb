@@ -1353,12 +1353,13 @@ module Sigfactory
 
       # The types the contracts give, by owner and method name, for the
       # public instance methods that the skeleton of a class or module
-      # outside the app's code writes. A member stays untyped, with the
-      # reason, where its contract does not stand, where the app holds
-      # another method under the name or one of another shape, where
-      # something else answers the name ahead of the owner, or where the
-      # type names what no signature knows: a type that was checked for
-      # another method is not close enough.
+      # outside the app's code writes, and for those a library made on a
+      # model of the app, which its signature writes. A member stays
+      # untyped, with the reason, where its contract does not stand, where
+      # the app holds another method under the name or one of another
+      # shape, where something else answers the name ahead of the owner,
+      # or where the type names what no signature knows: a type that was
+      # checked for another method is not close enough.
       # @rbs standing: Array[Contracts::Standing]
       # @rbs answers: Array[Facts::TypedMethod]?
       #: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
@@ -1366,9 +1367,7 @@ module Sigfactory
         types = {} #: Hash[[String, String], String]
         standing.each do |stood|
           stood.contract.typed.each do |member|
-            next unless outside?(member.owner)
-
-            method = namespace_of(member.owner).defined_methods.find { !_1.singleton && _1.name == member.name && _1.visibility == "public" } or next
+            method = contracted_method(member.owner, member.name) or next
             reason, fix = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
             if reason then leave(member.owner, "method #{member.name}", reason, fix)
             else
@@ -1402,6 +1401,21 @@ module Sigfactory
           end
         end
         types
+      end
+
+      # The public instance method of the name that a contract can type:
+      # one the skeleton of a class or module outside the app's code
+      # writes, or one a library made on a model of the app.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> Facts::Method?
+      def contracted_method(owner, name)
+        methods = if outside?(owner) then namespace_of(owner).defined_methods
+                  elsif (model = @facts.model(owner)) then model.generated_methods
+                  end
+        return unless methods
+
+        methods.find { !_1.singleton && _1.name == name && _1.visibility == "public" }
       end
 
       # A class with its own member hides the method in RBS too. A module
@@ -1861,6 +1875,12 @@ module Sigfactory
       # can call on it (Writer#record_calls).
       #: () -> Set[String]?
       def record_calls = @writer.record_calls(@name)
+
+      # The type a contract gives one of this class's methods, nil where it
+      # gives none (Writer#contract_type).
+      # @rbs method: Facts::Method
+      #: (Facts::Method) -> String?
+      def contract_type(method) = @writer.contract_type(@name, method)
 
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
@@ -2962,7 +2982,8 @@ module Sigfactory
           # the methods the library wrote, and its skeleton has each.
           next if @skeleton.outside?(@model.name) && @skeleton.defines?(method.singleton, method.name)
 
-          line = define(method.name, ["#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"], singleton: method.singleton)
+          type = @skeleton.contract_type(method) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          line = define(method.name, [type], singleton: method.singleton)
           line && method.visibility == "private" ? "private #{line}" : line
         end
       end

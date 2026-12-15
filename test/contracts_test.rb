@@ -121,7 +121,7 @@ class ContractsTest < Minitest::Test
   def test_a_template_reads_back_and_names_its_values
     assert_equal [DESKS], C.read(C.dump([DESKS]))
     refusal = ->(member) { assert_raises(C::Invalid) { C.read(C.dump([DESKS.with(typed: [member])])) }.message }
-    assert_match(/exactly when its name, type, or reaches holds %\{\.\.\.\}/, refusal.(CURRENT.with(expands: nil)))
+    assert_match(/exactly when its owner, name, type, or reaches holds %\{\.\.\.\}/, refusal.(CURRENT.with(expands: nil)))
     assert_match(/exactly when/, refusal.(FOLDS.typed.first.with(expands: "desk_seats")))
     assert_match(/is defined by a generator/, refusal.(CURRENT.with(generator: nil)))
   end

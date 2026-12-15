@@ -149,9 +149,14 @@ module Sigfactory
     # : (String, String) -> void
     def self.write: (String, String) -> void
 
-    # The forms a value of an expansion has to fit: a scope goes into a
-    # method's name, and a model is a class's name.
+    # The forms a value of an expansion has to fit: a scope and a singular
+    # go into a method's name, and a model and a listed class are class
+    # names.
     EXPANSION_FORMS: Hash[String, Regexp]
+
+    # The keys each value of an expansion fills, which a template of it
+    # may name.
+    EXPANSION_FILLS: Hash[String, Array[String]]
 
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted

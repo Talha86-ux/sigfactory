@@ -298,9 +298,20 @@ module Sigfactory
       File.write(path, JSON.generate(facts))
     end
 
-    # The forms a value of an expansion has to fit: a scope goes into a
-    # method's name, and a model is a class's name.
-    EXPANSION_FORMS = { "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/ }.freeze #: Hash[String, Regexp]
+    # The forms a value of an expansion has to fit: a scope and a singular
+    # go into a method's name, and a model and a listed class are class
+    # names.
+    EXPANSION_FORMS = {
+      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/
+    }.freeze #: Hash[String, Regexp]
+
+    # The keys each value of an expansion fills, which a template of it
+    # may name.
+    EXPANSION_FILLS = {
+      "devise_mappings" => %w[model scope],
+      "delegated_types" => %w[listed model singular]
+    }.freeze #: Hash[String, Array[String]]
 
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
@@ -318,6 +329,25 @@ module Sigfactory
         next [] unless devise.respond_to?(:mappings)
 
         devise.mappings.values.map { { "scope" => _1.name.to_s, "model" => _1.class_name.to_s } }
+      end,
+      # Active Record's delegated_type defines <singular>? and <singular>
+      # on the model for each class its list names, and keeps the list in
+      # the class method <role>_types, which it defines on the model
+      # itself. The singular is the name Active Record makes of the class.
+      "delegated_types" => lambda do
+        next [] unless defined?(ActiveRecord::Base)
+
+        ActiveRecord::Base.descendants.select(&:name).sort_by(&:name).flat_map do |model|
+          model.reflect_on_all_associations(:belongs_to).select(&:polymorphic?).flat_map do |reflection|
+            reader = :"#{reflection.name}_types"
+            next [] unless model.singleton_methods(false).include?(reader)
+
+            listed = model.public_send(reader) #: untyped
+            next [] unless listed.is_a?(Array)
+
+            listed.map { |type| { "model" => model.name, "listed" => type.to_s, "singular" => type.to_s.tableize.tr("/", "_").singularize } }
+          end
+        end
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
@@ -333,7 +363,9 @@ module Sigfactory
       names.to_h do |name|
         reader = EXPANSIONS.fetch(name, nil)
         values = reader ? reader.call : [] #: Array[Hash[String, String]]
-        [name, values.select { |value| EXPANSION_FORMS.all? { |key, form| value[key].to_s.match?(form) } }.uniq.sort_by { _1.values }]
+        fills = EXPANSION_FILLS.fetch(name, [])
+        fit = values.select { |value| value.keys.sort == fills && value.all? { |key, text| text.match?(EXPANSION_FORMS.fetch(key)) } }
+        [name, fit.uniq.sort_by { _1.values }]
       end
     end
 
@@ -346,7 +378,8 @@ module Sigfactory
       request&.flat_map do |row|
         name = row["expands"] or next [row]
         (expansions&.fetch(name, nil) || []).map do |value|
-          row.reject { |key, _| key == "expands" }.merge("name" => format(row.fetch("name"), **value.to_h { [_1.to_sym, _2] }))
+          fill = value.to_h { [_1.to_sym, _2] }
+          row.reject { |key, _| key == "expands" }.merge("owner" => format(row.fetch("owner"), **fill), "name" => format(row.fetch("name"), **fill))
         end
       end
     end

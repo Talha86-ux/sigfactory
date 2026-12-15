@@ -299,10 +299,14 @@ module Sigfactory
 
     DEFINITIONS = %w[def statement generated unread none].freeze #: Array[String]
 
-    # The values the booted app gave for each name a template of a
-    # contract asks for (Reflect::EXPANSIONS), each as the keys it fills:
-    # a scope, which is a method name's part, and a model, a class name.
-    EXPANSION_KEYS = { "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/ }.freeze #: Hash[String, Regexp]
+    # The keys a value the booted app gave for a template of a contract
+    # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a
+    # singular are parts of a method's name, and a model and a listed
+    # class are class names. A value holds the keys of its expansion.
+    EXPANSION_KEYS = {
+      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/
+    }.freeze #: Hash[String, Regexp]
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is
@@ -662,13 +666,17 @@ module Sigfactory
         )
       end
 
-      # The values of each expansion, each a scope and a model that fit
-      # the forms a template puts them in.
+      # The values of each expansion, each with keys that fit the forms a
+      # template puts them in.
       #: () -> Hash[String, Array[Hash[String, String]]]
       def expansions
         fetch("expansions", Hash).keys.to_h do |name|
           values = self["expansions"].each(name) do |value|
-            EXPANSION_KEYS.to_h do |key, form|
+            keys = value.fetch_keys
+            raise Invalid, "#{value.at}: a value fills no key" if keys.empty?
+
+            keys.to_h do |key|
+              form = EXPANSION_KEYS.fetch(key) { raise Invalid, "#{value.at}.#{key}: no template is filled with #{key}" }
               text = value.fetch(key, String)
               raise Invalid, "#{value.at}.#{key}: #{text.inspect} is no #{key}" unless text.match?(form)
 
@@ -912,6 +920,13 @@ module Sigfactory
       #: (String, singleton(Array)) -> Array[untyped]
       #: (String, Class) -> untyped
       def fetch(key, klass) = self[key].as(klass)
+
+      # The keys of an object, in their order.
+      #: () -> Array[String]
+      def fetch_keys
+        hash = as(Hash) #: Hash[String, untyped]
+        hash.keys.map { _1.is_a?(String) ? _1 : raise(Invalid, "#{@at}: expected names as keys, got #{_1.inspect}") }
+      end
 
       # A list of names.
       # @rbs key: String

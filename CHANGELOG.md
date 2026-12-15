@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A model with `delegated_type` now has a type for the readers Active Record makes for each listed class: `entry.message?` is `bool`, and `entry.message` is `Message` or nil, so `entry.message&.subjcet` is refused. Both were untyped. The booted app says which classes each model lists, and the types are written only while the app holds the body of `define_delegated_type_methods` that sigfactory checked and the method is the one it made. The role itself, `entry.entryable`, stays untyped: Active Record gives a record of whatever class the type column names, also one outside the list. `sigfactory assumed` prints what the types take for granted.
+
 - `sigfactory untyped` lists the app's own entries first and counts, by gem, the classes and modules of gems that no signature the app reads declares, which an app with no RBS collection has by the hundred. `--all` lists each, and `--json` gives every entry with its `library`. Such an entry has no fix line any more: sigfactory has no type of its own for it yet, and there is nothing the app must do. The fix of a class with no signature that is not a gem's says to declare it under `sig/`, not to add one from gem_rbs_collection.
 
 - With `Sigfactory.types_from_bodies = true` and a scarp that says where a type holds for part of a value (`chosen_by_untyped` and `untyped_branch` in its `--results`), the rounds run on scarp, not Steep. The first scarp with `--results` lacks them, and the rounds still use Steep with it.

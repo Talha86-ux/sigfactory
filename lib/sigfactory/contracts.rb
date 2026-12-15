@@ -69,9 +69,10 @@ module Sigfactory
     # with `class_eval` for each mapping: Ruby names a line inside that
     # body as the method's source location. Such a member is a template
     # until the app's values fill it. expands names the values the booted
-    # app gives (Reflect::EXPANSIONS), and name, type, and reaches hold
-    # `%{scope}` and `%{model}` until `expand` puts one value's in; a
-    # member of the shipped file never has one without the other.
+    # app gives (Reflect::EXPANSIONS), and owner, name, type, and reaches
+    # hold its keys, such as `%{scope}` and `%{model}`, until `expand`
+    # puts one value's in; a member of the shipped file never has one
+    # without the other.
     Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -174,7 +175,8 @@ module Sigfactory
     end
 
     # The member once for each value of its expansion, filled with that
-    # value; a member that is no template, as it is.
+    # value; a member that is no template, as it is. A value that lacks a
+    # key the template names fills nothing: no name can be made of it.
     # @rbs member: Member
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]
@@ -183,10 +185,14 @@ module Sigfactory
       return [member] unless source
 
       values = expansions&.fetch(source, nil) || [] #: Array[Hash[String, String]]
-      values.map do |value|
+      named = [member.owner, member.name, member.type, member.reaches.to_s].join.scan(/%\{(\w+)\}/).flatten.uniq
+      values.filter_map do |value|
+        next unless named.all? { value.key?(_1) }
+
         fill = value.to_h { [_1.to_sym, _2] }
         reaches = member.reaches
-        member.with(name: format(member.name, **fill), type: format(member.type, **fill), reaches: reaches && format(reaches, **fill), expands: nil)
+        member.with(owner: format(member.owner, **fill), name: format(member.name, **fill), type: format(member.type, **fill),
+                    reaches: reaches && format(reaches, **fill), expands: nil)
       end
     end
 
@@ -292,8 +298,8 @@ module Sigfactory
                                generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at))
             # A template is filled by the app's values, and its values fill
             # only a template.
-            unless entry.expands.nil? == [entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
-              raise Invalid, "#{typed_at}: a member names the values it is filled with (expands) exactly when its name, type, or reaches holds %{...}"
+            unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
+              raise Invalid, "#{typed_at}: a member names the values it is filled with (expands) exactly when its owner, name, type, or reaches holds %{...}"
             end
             raise Invalid, "#{typed_at}: a template member is defined by a generator" if entry.expands && entry.generator.nil?
             # Two types for one method would make the one an app gets

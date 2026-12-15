@@ -42,6 +42,9 @@ module Contracts
     HOLDS = %i[guarded assumed free].freeze
     # An instance method as `Owner#name`, the owner named in full.
     INSTANCE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/
+    # The same for a method a library makes on a class of the app, whose
+    # owner is the value the app fills in, as `%{model}#%{singular}?`.
+    MADE_METHOD = /\A(?:[A-Z]\w*(?:::[A-Z]\w*)*|%\{\w+\})#[^\s#.]+\z/
     # A method a type stands on, as the reviewed list keys it: an instance
     # method, a method of `class << self` as `Owner::<<self#name`, or a
     # method that `def self.name` defines as `Owner.name`.
@@ -149,7 +152,7 @@ module Contracts
       def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
-        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(generator ? MADE_METHOD : INSTANCE_METHOD)
         raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
         by = Array(by)
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?

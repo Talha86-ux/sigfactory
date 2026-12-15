@@ -812,16 +812,25 @@ module Sigfactory
 
       # The types the contracts give, by owner and method name, for the
       # public instance methods that the skeleton of a class or module
-      # outside the app's code writes. A member stays untyped, with the
-      # reason, where its contract does not stand, where the app holds
-      # another method under the name or one of another shape, where
-      # something else answers the name ahead of the owner, or where the
-      # type names what no signature knows: a type that was checked for
-      # another method is not close enough.
+      # outside the app's code writes, and for those a library made on a
+      # model of the app, which its signature writes. A member stays
+      # untyped, with the reason, where its contract does not stand, where
+      # the app holds another method under the name or one of another
+      # shape, where something else answers the name ahead of the owner,
+      # or where the type names what no signature knows: a type that was
+      # checked for another method is not close enough.
       # @rbs standing: Array[Contracts::Standing]
       # @rbs answers: Array[Facts::TypedMethod]?
       # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[ String, String ], String]
+
+      # The public instance method of the name that a contract can type:
+      # one the skeleton of a class or module outside the app's code
+      # writes, or one a library made on a model of the app.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> Facts::Method?
+      def contracted_method: (String, String) -> Facts::Method?
 
       # A class with its own member hides the method in RBS too. A module
       # can be ahead in Ruby alone if a mixin is missing from RBS, so both
@@ -1000,6 +1009,12 @@ module Sigfactory
       # can call on it (Writer#record_calls).
       # : () -> Set[String]?
       def record_calls: () -> Set[String]?
+
+      # The type a contract gives one of this class's methods, nil where it
+      # gives none (Writer#contract_type).
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def contract_type: (Facts::Method) -> String?
 
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer

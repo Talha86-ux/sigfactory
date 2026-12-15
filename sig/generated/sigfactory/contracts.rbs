@@ -76,9 +76,10 @@ module Sigfactory
     # with `class_eval` for each mapping: Ruby names a line inside that
     # body as the method's source location. Such a member is a template
     # until the app's values fill it. expands names the values the booted
-    # app gives (Reflect::EXPANSIONS), and name, type, and reaches hold
-    # `%{scope}` and `%{model}` until `expand` puts one value's in; a
-    # member of the shipped file never has one without the other.
+    # app gives (Reflect::EXPANSIONS), and owner, name, type, and reaches
+    # hold its keys, such as `%{scope}` and `%{model}`, until `expand`
+    # puts one value's in; a member of the shipped file never has one
+    # without the other.
     class Member < Data
       attr_reader owner(): String
 
@@ -220,7 +221,8 @@ module Sigfactory
     def self.expand: (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
 
     # The member once for each value of its expansion, filled with that
-    # value; a member that is no template, as it is.
+    # value; a member that is no template, as it is. A value that lacks a
+    # key the template names fills nothing: no name can be made of it.
     # @rbs member: Member
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     # : (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]

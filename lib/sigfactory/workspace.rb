@@ -264,7 +264,10 @@ module Sigfactory
       named = Signatures::LIBRARY_CLASSES.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
       opened = outlined.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       members = @contracts.flat_map(&:typed)
-      typed = (Contracts.names(members) | members.map(&:owner)).reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      # A member made for each value of the app names its owner with a key,
+      # such as a model of the app, which the app's own code already names.
+      owners = members.map(&:owner).reject { _1.include?("%{") }
+      typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       (written + named + opened + typed).uniq.sort_by { [_1.path, _1.nesting] }
     end
 

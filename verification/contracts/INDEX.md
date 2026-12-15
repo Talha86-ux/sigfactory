@@ -524,6 +524,18 @@ assert_redirected_to in an integration test: a string or a pattern and a status,
 - Takes for true: standard response assertions after a request
 - Lean model: [RedirectAssertions.lean](gems/actionpack/redirect_assertions/RedirectAssertions.lean)
 
+### delegated_types
+
+The readers delegated_type makes for each listed class: <singular>? is a bool, and <singular> is the delegate when the type column names that class and nil when it does not.
+
+- Folder: [gems/activerecord/delegated_types](gems/activerecord/delegated_types/)
+- Reads the signatures after: `mailbox_mail`
+- Stands on activerecord: 11 lines of 3 files
+- Conformance: runs on the application of the run, booted in its test environment
+- Takes for true: no file of the application defines <role> or <role>_type again on a model with delegated_type
+- Takes for true: no model with delegated_type sets store_full_class_name to false
+- Lean model: none
+
 ## After the stage `routed`
 
 ### controller_responses

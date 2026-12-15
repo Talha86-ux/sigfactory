@@ -631,6 +631,89 @@
       ]
     },
     {
+      "name": "activerecord/delegated_types: %{model}#%{singular}",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "bodies": [
+            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/belongs_to_polymorphic_association.rb",
+          "key": "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass@0",
+          "bodies": [
+            "39422d7c0e3aae364a8e501bdeed871f48a33fc3aa64d912ff27c40d877a0f6b",
+            "dbf64a827a428e838daf83b8ad18902c9c4121c09c7c09d560bd3628a65fe106"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
+          "bodies": [
+            "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{singular}",
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "shape": "()",
+          "type": "() -> ::%{listed}?",
+          "defined_by": null,
+          "statement": "define_method singular do",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "expands": "delegated_types"
+        }
+      ],
+      "assumed": [
+        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
+      ]
+    },
+    {
+      "name": "activerecord/delegated_types: %{model}#%{singular}?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "bodies": [
+            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{singular}?",
+          "gem": "activerecord",
+          "path": "lib/active_record/delegated_type.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": "define_method query do",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
+          "expands": "delegated_types"
+        }
+      ],
+      "assumed": [
+        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
+      ]
+    },
+    {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
       "premises": [
         {

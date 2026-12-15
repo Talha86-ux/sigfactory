@@ -17,7 +17,7 @@
 require_relative "../../../contract"
 # The small readers of a scope body, which the named scope stage shares.
 require_relative "../../../../queries/portable_named_scopes"
-require_relative "../../../../signatures/replaced_returns"
+require "readers/replaced_returns"
 require_relative "../../../../application/portable_includers"
 require_relative "../../activerecord/named_scopes/named_scopes"
 

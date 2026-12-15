@@ -20,7 +20,7 @@
 require "rbs"
 require_relative "../../../contract"
 require_relative "../../../../models/portable_schema"
-require_relative "../../../../signatures/replaced_returns"
+require "readers/replaced_returns"
 
 module Contracts
   class ThroughCollections < Contract

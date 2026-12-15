@@ -209,6 +209,7 @@ Each row is one family of Rails features: what sigfactory writes for it, and wha
 | Attributes with no column (`attribute`) | the same methods, and a keyword of `new`, `update`, and `assign_attributes` | exact. No query condition takes one |
 | `alias_attribute` | the column's methods under the alias, and the alias in every condition, assignment, and column literal | exact |
 | Query conditions (`where`, `find_by`, `exists?`, `rewhere`, `destroy_by`, `where.not`) | a keyword for each column and alias, with the types it takes | exact. Raw SQL, a nested condition, and a string key are untyped |
+| `first`, `last`, `take` | on a model, a relation or a collection proxy | a record or nil without a count, an array of records with an integer count |
 | Column names (`order`, `pluck`, `pick`, `select`, `group`, `calculate`, `maximum`) | a symbol for each column and alias | exact. A string is not checked |
 | Writes past the writers (`update_columns`, `update_column`, `increment!`, `toggle!`) | a keyword or a symbol for each column. `increment` and `toggle` take any attribute | exact for columns. In the unreleased version, `update_column` and `update_columns` also accept `touch:` on Rails 8.1 and later. Its value is `untyped` |
 | `in_batches` (unreleased) | on a model, relation or association proxy | without a block, returns a `BatchEnumerator`. With a block, yields a relation of the model for each batch |

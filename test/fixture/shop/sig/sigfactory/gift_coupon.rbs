@@ -5,6 +5,12 @@ class ::GiftCoupon < ::Coupon
   def self.has_many: (:orders, ?untyped, **untyped) ?{ () -> untyped } -> void
                    | ...
   def self.newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def self.first: () -> ::GiftCoupon?
+                | (::Integer) -> ::Array[::GiftCoupon]
+  def self.last: () -> ::GiftCoupon?
+               | (::Integer) -> ::Array[::GiftCoupon]
+  def self.take: () -> ::GiftCoupon?
+               | (::Integer) -> ::Array[::GiftCoupon]
   def self.where: () -> (::Object & ::GiftCoupon::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::GiftCoupon::ActiveRecord_Relation
                 | (::String sql, *untyped binds) -> ::GiftCoupon::ActiveRecord_Relation
@@ -212,6 +218,12 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::GiftCoupon]
 
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def first: () -> ::GiftCoupon?
+           | (::Integer) -> ::Array[::GiftCoupon]
+  def last: () -> ::GiftCoupon?
+          | (::Integer) -> ::Array[::GiftCoupon]
+  def take: () -> ::GiftCoupon?
+          | (::Integer) -> ::Array[::GiftCoupon]
   def where: () -> (::Object & ::GiftCoupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::GiftCoupon::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::GiftCoupon::ActiveRecord_Relation
@@ -296,7 +308,6 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped records) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (untyped column, untyped values, ?filter: untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -304,7 +315,6 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped records) ?{ (untyped) -> untyped } -> untyped
 end
@@ -313,6 +323,12 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   include ::Enumerable[::GiftCoupon]
 
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def first: () -> ::GiftCoupon?
+           | (::Integer) -> ::Array[::GiftCoupon]
+  def last: () -> ::GiftCoupon?
+          | (::Integer) -> ::Array[::GiftCoupon]
+  def take: () -> ::GiftCoupon?
+          | (::Integer) -> ::Array[::GiftCoupon]
   def where: () -> (::Object & ::GiftCoupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::GiftCoupon::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::GiftCoupon::ActiveRecord_Relation
@@ -397,7 +413,6 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -405,7 +420,6 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self

@@ -64,6 +64,12 @@ module Sigfactory
     # : (String, Symbol, Symbol, ?receivers: Array[Symbol], ?many: bool, ?directions: bool, ?block: bool, ?lead: Array[String], ?also: Array[String], ?common: bool) -> Entry
     def self.entry: (String, Symbol, Symbol, ?receivers: Array[Symbol], ?many: bool, ?directions: bool, ?block: bool, ?lead: Array[String], ?also: Array[String], ?common: bool) -> Entry
 
+    # Both the model's relation and the verifier's query interface need
+    # the same two results. An empty query gives nil or an empty array.
+    # @rbs model: String
+    # : (String) -> Array[String]
+    def self.finder_types: (String) -> Array[String]
+
     METHODS: Array[Entry]
 
     BY_NAME: Hash[String, Array[Entry]]

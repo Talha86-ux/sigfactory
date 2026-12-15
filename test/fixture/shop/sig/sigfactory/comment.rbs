@@ -2,6 +2,12 @@
 class ::Comment < ::ApplicationRecord
   include ::Comment::_Record
 
+  def self.first: () -> ::Comment?
+                | (::Integer) -> ::Array[::Comment]
+  def self.last: () -> ::Comment?
+               | (::Integer) -> ::Array[::Comment]
+  def self.take: () -> ::Comment?
+               | (::Integer) -> ::Array[::Comment]
   def self.where: () -> (::Object & ::Comment::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> ::Comment::ActiveRecord_Relation
                 | (::String sql, *untyped binds) -> ::Comment::ActiveRecord_Relation
@@ -214,6 +220,12 @@ end
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Comment]
 
+  def first: () -> ::Comment?
+           | (::Integer) -> ::Array[::Comment]
+  def last: () -> ::Comment?
+          | (::Integer) -> ::Array[::Comment]
+  def take: () -> ::Comment?
+          | (::Integer) -> ::Array[::Comment]
   def where: () -> (::Object & ::Comment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> ::Comment::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::Comment::ActiveRecord_Relation
@@ -290,7 +302,6 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped records) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (untyped column, untyped values, ?filter: untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -298,7 +309,6 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped records) ?{ (untyped) -> untyped } -> untyped
 end
@@ -306,6 +316,12 @@ end
 class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Comment]
 
+  def first: () -> ::Comment?
+           | (::Integer) -> ::Array[::Comment]
+  def last: () -> ::Comment?
+          | (::Integer) -> ::Array[::Comment]
+  def take: () -> ::Comment?
+          | (::Integer) -> ::Array[::Comment]
   def where: () -> (::Object & ::Comment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?commentable_type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?commentable_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?body: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?commentable: untyped, ?comments: untyped) -> ::Comment::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::Comment::ActiveRecord_Relation
@@ -382,7 +398,6 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -390,7 +405,6 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self

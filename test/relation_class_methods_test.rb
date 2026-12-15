@@ -58,6 +58,7 @@ class RelationClassMethodsTest < Minitest::Test
                | (E) -> Integer
       def find: () { (E) -> boolish } -> E?
       def first: () -> E?
+      def any?: () -> bool
       def map: [T] () { (E) -> T } -> Array[T]
     end
   RBS
@@ -96,8 +97,8 @@ class RelationClassMethodsTest < Minitest::Test
   end
 
   # The relation with the methods of Active Record that Enumerable has
-  # too: count and first in a module it includes, find of its own. The
-  # association proxy descends from it and defines first again, with
+  # too: count, any? and first in a module it includes, find of its own. The
+  # association proxy descends from it and defines any? again, with
   # other parameters.
   def queried
     relation = outside.map do |entry|
@@ -106,8 +107,8 @@ class RelationClassMethodsTest < Minitest::Test
       else entry
       end
     end
-    calculations = namespace("ActiveRecord::Calculations", "module", methods: [method_fact("count", ["column_name"]), method_fact("first"), method_fact("maximum", ["column_name"])])
-    proxy = namespace("ActiveRecord::Associations::CollectionProxy", "class", methods: [method_fact("first", ["limit"])]).with(superclass: "ActiveRecord::Relation")
+    calculations = namespace("ActiveRecord::Calculations", "module", methods: [method_fact("count", ["column_name"]), method_fact("first"), method_fact("any?"), method_fact("maximum", ["column_name"])])
+    proxy = namespace("ActiveRecord::Associations::CollectionProxy", "class", methods: [method_fact("any?", ["pattern"])]).with(superclass: "ActiveRecord::Relation")
     relation + [calculations, proxy].map { Facts::Outside.new(library: "activerecord", namespace: _1) }
   end
 
@@ -117,26 +118,27 @@ class RelationClassMethodsTest < Minitest::Test
 
   # A model's relation class includes Enumerable to say what it yields,
   # and RBS asks that include before the relation class it stands on. So
-  # the model's relation declares count and first again, as Active
+  # the model's relation declares count and any? again, as Active
   # Record's own, untyped: Enumerable's count takes an element, and Active
-  # Record's takes a column. find stays the typed one the model's
+  # Record's takes a column. find and first keep the types the model's
   # signature writes, maximum is no method of Enumerable's, and map is
   # Enumerable's alone, so none of them is declared again. The proxy's
-  # first has two shapes in the classes it stands on, so it takes any
+  # any? has two shapes in the classes it stands on, so it takes any
   # arguments.
   def test_a_models_relation_declares_again_what_enumerable_would_stand_before
     order = written(queried, models: Shop.facts.models.select { _1.name == "Order" }).fetch("order.rbs")
     relation = section(order, "ActiveRecord_Relation")
     assert_includes relation, "  include ::Enumerable[::Order]\n"
     assert_includes relation, "  def count: (untyped column_name) ?{ (untyped) -> untyped } -> untyped\n"
-    assert_includes relation, "  def first: () ?{ (untyped) -> untyped } -> untyped\n"
+    assert_includes relation, "  def any?: () ?{ (untyped) -> untyped } -> untyped\n"
+    assert_includes relation, "  def first: () -> ::Order?\n"
     assert_equal 1, relation.scan(/^  def find:/).size
     refute_match(/^  def find: \(untyped id\)/, relation)
     refute_match(/^  def (map|table_name):/, relation)
     refute_includes relation, "  def maximum: (untyped column_name) ?{ (untyped) -> untyped } -> untyped\n"
     proxy = section(order, "ActiveRecord_Associations_CollectionProxy")
     assert_includes proxy, "  def count: (untyped column_name) ?{ (untyped) -> untyped } -> untyped\n"
-    assert_includes proxy, "  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped\n"
+    assert_includes proxy, "  def any?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped\n"
   end
 
   # Where a signature declares the base class, as the Rails signatures

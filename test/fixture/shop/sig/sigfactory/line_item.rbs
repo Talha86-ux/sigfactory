@@ -5,6 +5,12 @@ class ::LineItem < ::ApplicationRecord
   private def quantity_text=: (untyped text) ?{ (?) -> untyped } -> untyped
   private def upcase_sku: () ?{ (?) -> untyped } -> untyped
 
+  def self.first: () -> ::LineItem?
+                | (::Integer) -> ::Array[::LineItem]
+  def self.last: () -> ::LineItem?
+               | (::Integer) -> ::Array[::LineItem]
+  def self.take: () -> ::LineItem?
+               | (::Integer) -> ::Array[::LineItem]
   def self.where: () -> (::Object & ::LineItem::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?order_id: (::Order::Id | ::Integer | ::String)? | ::Array[(::Order::Id | ::Integer | ::String)? | ::Range[(::Order::Id | ::Integer | ::String)?]] | ::Set[(::Order::Id | ::Integer | ::String)? | ::Range[(::Order::Id | ::Integer | ::String)?]] | ::Range[(::Order::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?sku: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?quantity: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?unit_price: (::Money | ::Integer)? | ::Array[(::Money | ::Integer)? | ::Range[(::Money | ::Integer)?]] | ::Set[(::Money | ::Integer)? | ::Range[(::Money | ::Integer)?]] | ::Range[(::Money | ::Integer)?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?order: ::Order? | ::Array[::Order] | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped], ?line_items: untyped, ?orders: untyped) -> ::LineItem::ActiveRecord_Relation
                 | (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_Relation
@@ -473,6 +479,12 @@ end
 class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::LineItem]
 
+  def first: () -> ::LineItem?
+           | (::Integer) -> ::Array[::LineItem]
+  def last: () -> ::LineItem?
+          | (::Integer) -> ::Array[::LineItem]
+  def take: () -> ::LineItem?
+          | (::Integer) -> ::Array[::LineItem]
   def where: () -> (::Object & ::LineItem::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?order_id: (::Order::Id | ::Integer | ::String)? | ::Array[(::Order::Id | ::Integer | ::String)? | ::Range[(::Order::Id | ::Integer | ::String)?]] | ::Set[(::Order::Id | ::Integer | ::String)? | ::Range[(::Order::Id | ::Integer | ::String)?]] | ::Range[(::Order::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?sku: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?quantity: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?unit_price: (::Money | ::Integer)? | ::Array[(::Money | ::Integer)? | ::Range[(::Money | ::Integer)?]] | ::Set[(::Money | ::Integer)? | ::Range[(::Money | ::Integer)?]] | ::Range[(::Money | ::Integer)?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?order: ::Order? | ::Array[::Order] | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped], ?line_items: untyped, ?orders: untyped) -> ::LineItem::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_Relation
@@ -557,7 +569,6 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped records) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (untyped column, untyped values, ?filter: untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -565,7 +576,6 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped records) ?{ (untyped) -> untyped } -> untyped
 end
@@ -573,6 +583,12 @@ end
 class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::LineItem]
 
+  def first: () -> ::LineItem?
+           | (::Integer) -> ::Array[::LineItem]
+  def last: () -> ::LineItem?
+          | (::Integer) -> ::Array[::LineItem]
+  def take: () -> ::LineItem?
+          | (::Integer) -> ::Array[::LineItem]
   def where: () -> (::Object & ::LineItem::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?order_id: (::Order::Id | ::Integer | ::String)? | ::Array[(::Order::Id | ::Integer | ::String)? | ::Range[(::Order::Id | ::Integer | ::String)?]] | ::Set[(::Order::Id | ::Integer | ::String)? | ::Range[(::Order::Id | ::Integer | ::String)?]] | ::Range[(::Order::Id | ::Integer | ::String)?] | ::ActiveRecord::Relation, ?sku: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?quantity: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?unit_price: (::Money | ::Integer)? | ::Array[(::Money | ::Integer)? | ::Range[(::Money | ::Integer)?]] | ::Set[(::Money | ::Integer)? | ::Range[(::Money | ::Integer)?]] | ::Range[(::Money | ::Integer)?] | ::ActiveRecord::Relation, ?created_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?updated_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?order: ::Order? | ::Array[::Order] | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped], ?line_items: untyped, ?orders: untyped) -> ::LineItem::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_Relation
@@ -657,7 +673,6 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -665,7 +680,6 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self

@@ -22,6 +22,7 @@
 # own Active Record.
 
 require "rbs"
+require_relative "../../../../../lib/sigfactory/registry"
 require_relative "../../../contract"
 require_relative "../../../../models/portable_schema"
 
@@ -165,8 +166,7 @@ module Contracts
         "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
         "  def first!: () -> #{target}\n" \
-        "  def first: () -> #{target}?\n" \
-        "           | (::Integer) -> ::Array[#{target}]\n", on: %i[relation])
+        "  def first: #{Sigfactory::Registry.finder_types(target).join("\n           | ")}\n", on: %i[relation])
       sheet.found(class_where:, class_create:)
       keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type: } } +
         loose_keys.map { { name: _1, kind: :loose, type: "untyped" } }

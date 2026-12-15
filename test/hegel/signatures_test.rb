@@ -222,6 +222,27 @@ class SignaturesPropertyTest < Minitest::Test
     end
   end
 
+  # A relation and a collection can inherit a wider declaration from
+  # Enumerable. The finder must keep the model that owns each one.
+  def test_each_finder_keeps_its_model_with_and_without_a_count
+    Hegel.test(**SETTINGS) do |tc|
+      facts = draw_facts(tc)
+      signatures = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new)
+      name = tc.draw(sampled_from(%w[first last take]))
+      facts.models.each do |model|
+        next if model.scopes.include?(name)
+
+        text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
+        owner = "::#{model.name}"
+        [owner, "#{owner}::ActiveRecord_Relation", "#{owner}::ActiveRecord_Associations_CollectionProxy"].each do |receiver|
+          body = text[/^class #{Regexp.escape(receiver)}(?: |$).*?^end$/m]
+          prefix = receiver == owner ? "self." : ""
+          assert_match(/^  def #{Regexp.escape(prefix + name)}: \(\) -> #{owner}\?\n +\| \(::Integer\) -> ::Array\[#{owner}\]$/, body)
+        end
+      end
+    end
+  end
+
   def test_every_column_is_a_condition_keyword_and_an_order_literal
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)

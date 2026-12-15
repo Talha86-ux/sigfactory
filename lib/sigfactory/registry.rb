@@ -51,7 +51,17 @@ module Sigfactory
                 common: common)
     end
 
+    # Both the model's relation and the verifier's query interface need
+    # the same two results. An empty query gives nil or an empty array.
+    # @rbs model: String
+    #: (String) -> Array[String]
+    def self.finder_types(model) = ["() -> #{model}?", "(::Integer) -> ::Array[#{model}]"]
+
     METHODS = [
+      entry("first", :finder, :record_or_nil, common: true),
+      entry("last", :finder, :record_or_nil, common: true),
+      entry("take", :finder, :record_or_nil, common: true),
+
       # A condition names a column, a belongs_to association by its record, or
       # an association or table for nested conditions.
       # where() starts a chain, an Object that answers not, missing, and

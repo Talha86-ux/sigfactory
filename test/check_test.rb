@@ -12,6 +12,33 @@ class CheckTest < Minitest::Test
     end
   RBS
 
+  # A missing row is nil. With a count the array can be empty, but its
+  # elements are always records, even after a scope or an association.
+  def test_finders_follow_the_model_across_query_receivers
+    code = <<~RUBY
+      class Probe
+        def run(customer, order)
+          Order.first&.note
+          Order.where(note: nil).last&.note
+          customer.orders.take&.note
+          Order.take(1).each { _1.note }
+          Order.placed.first(2).each { _1.note }
+          customer.orders.last(3).each { _1.note }
+          Order.first.note
+          Order.where(note: nil).take.note
+          customer.orders.last.note
+          Order.take(1).note
+          Order.placed.first(2).note
+          customer.orders.last(3).note
+        end
+      end
+    RUBY
+    [false, true].each do |collection|
+      found = Probe.check(code, rbs: PROBE_RBS, collection: collection)
+      assert_equal (9..14).to_a, found.map(&:line).sort, found.map(&:to_s).join("\n")
+    end
+  end
+
   # An attribute with no column reads and assigns as its type says, but a
   # query that names it fails in the database, so no condition takes it.
   def test_an_attribute_with_no_column_is_read_and_assigned_but_never_queried
@@ -101,10 +128,8 @@ class CheckTest < Minitest::Test
 
   # delegate_missing_to hands a record every method its target answers
   # and the record does not. An association to one class names the target
-  # class, so the record answers exactly that class's methods. The record
-  # here comes from a parameter: with no collection, `first` on an
-  # association is Active Record's own method and returns untyped, so a
-  # record read that way is checked only in the shop with a collection.
+  # class. The same typo must fail on a parameter and on a record
+  # reached through the association, with or without a collection.
   def test_a_record_answers_what_it_delegates_missing_methods_to
     calls = <<~RUBY
       item.summary
@@ -129,8 +154,10 @@ class CheckTest < Minitest::Test
         end
       end
     RUBY
-    assert_equal ["app/probe.rb:8:9: [error] Type `::LineItem` does not have method `sumary`"], Probe.check(read, rbs: PROBE_RBS, collection: true).map(&:to_s)
-    assert_empty Probe.check(read, rbs: PROBE_RBS)
+    [false, true].each do |collection|
+      assert_equal ["app/probe.rb:8:9: [error] Type `::LineItem` does not have method `sumary`"],
+                   Probe.check(read, rbs: PROBE_RBS, collection: collection).map(&:to_s)
+    end
   end
 
   # A method the app defines on a library class, in a file no checked

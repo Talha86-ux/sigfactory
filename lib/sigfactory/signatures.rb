@@ -3018,6 +3018,7 @@ module Sigfactory
         when :association_names
           associations = @model.associations.map { Signatures.symbol(_1.name) }
           ["(*(#{associations.empty? ? "bot" : associations.join(" | ")})) -> #{returns}"]
+        when :finder then Registry.finder_types(@name)
         when :key
           key = Signatures.group(@key_writes)
           ["(#{key} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]

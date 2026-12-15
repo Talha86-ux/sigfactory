@@ -13,6 +13,12 @@ class ::Tracking::Scan < ::Tracking::Record
   private def self.__class_attr_defined_enums: () ?{ (untyped) -> untyped } -> untyped
   private def self.__class_attr_defined_enums=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
 
+  def self.first: () -> ::Tracking::Scan?
+                | (::Integer) -> ::Array[::Tracking::Scan]
+  def self.last: () -> ::Tracking::Scan?
+               | (::Integer) -> ::Array[::Tracking::Scan]
+  def self.take: () -> ::Tracking::Scan?
+               | (::Integer) -> ::Array[::Tracking::Scan]
   def self.where: () -> (::Object & ::Tracking::Scan::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?shipment_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?place: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?shipment: ::Tracking::Shipment? | ::Array[::Tracking::Shipment] | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped], ?tracking_scans: untyped, ?tracking_shipments: untyped) -> ::Tracking::Scan::ActiveRecord_Relation
                 | (::String sql, *untyped binds) -> ::Tracking::Scan::ActiveRecord_Relation
@@ -203,6 +209,12 @@ end
 class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Tracking::Scan]
 
+  def first: () -> ::Tracking::Scan?
+           | (::Integer) -> ::Array[::Tracking::Scan]
+  def last: () -> ::Tracking::Scan?
+          | (::Integer) -> ::Array[::Tracking::Scan]
+  def take: () -> ::Tracking::Scan?
+          | (::Integer) -> ::Array[::Tracking::Scan]
   def where: () -> (::Object & ::Tracking::Scan::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?shipment_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?place: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?shipment: ::Tracking::Shipment? | ::Array[::Tracking::Shipment] | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped], ?tracking_scans: untyped, ?tracking_shipments: untyped) -> ::Tracking::Scan::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::Tracking::Scan::ActiveRecord_Relation
@@ -279,7 +291,6 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped records) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (untyped column, untyped values, ?filter: untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -287,7 +298,6 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped records) ?{ (untyped) -> untyped } -> untyped
 end
@@ -295,6 +305,12 @@ end
 class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Tracking::Scan]
 
+  def first: () -> ::Tracking::Scan?
+           | (::Integer) -> ::Array[::Tracking::Scan]
+  def last: () -> ::Tracking::Scan?
+          | (::Integer) -> ::Array[::Tracking::Scan]
+  def take: () -> ::Tracking::Scan?
+          | (::Integer) -> ::Array[::Tracking::Scan]
   def where: () -> (::Object & ::Tracking::Scan::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?shipment_id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?place: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)? | ::Array[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Set[(::ActiveSupport::TimeWithZone | ::Time)? | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?]] | ::Range[(::ActiveSupport::TimeWithZone | ::Time)?] | ::ActiveRecord::Relation, ?shipment: ::Tracking::Shipment? | ::Array[::Tracking::Shipment] | ::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped], ?tracking_scans: untyped, ?tracking_shipments: untyped) -> ::Tracking::Scan::ActiveRecord_Relation
            | (::String sql, *untyped binds) -> ::Tracking::Scan::ActiveRecord_Relation
@@ -371,7 +387,6 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def count: (?untyped column_name) ?{ (untyped) -> untyped } -> untyped
   def excluding: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def in_order_of: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def include?: (untyped record) ?{ (untyped) -> untyped } -> untyped
   def many?: () ?{ (untyped) -> untyped } -> untyped
@@ -379,7 +394,6 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
   def none?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def one?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def sole: () ?{ (untyped) -> untyped } -> untyped
-  def take: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self

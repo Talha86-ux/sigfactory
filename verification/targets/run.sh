@@ -22,15 +22,13 @@
 # The run's output goes to the output folder, and its log to
 # <output folder>.log, whose last line gives the exit code and the commits.
 set -euo pipefail
-target=${1:?target: codetriage or lobsters}
+target=${1:?target: codetriage, lobsters or writebook}
 output=${2:?new output folder}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 case $target in
-  codetriage | lobsters) ;;
-  # Their locks have no checksums: see the skill's "Set up a target
-  # application" for the anchored lock they need first.
-  writebook | campfire) echo "run.sh does not prepare $target yet" >&2; exit 2 ;;
+  codetriage | lobsters | writebook) ;;
+  campfire) echo "run.sh does not prepare $target yet" >&2; exit 2 ;;
   *) echo "no target named $target under $here" >&2; exit 2 ;;
 esac
 [[ -e $output ]] && { echo "$output exists; name a new folder" >&2; exit 2; }
@@ -64,6 +62,14 @@ if [[ ! -d $static ]]; then
   rm -rf "$static.partial"
   mkdir "$static.partial"
   git -C "$source" archive HEAD | tar -x -C "$static.partial"
+  # Writebook's lock has no checksums. The pipeline reads a copy that
+  # anchor_lock.rb writes with the digests RubyGems publishes and the
+  # commits of the git gems; the submodule keeps its own lock.
+  if ! grep -qx CHECKSUMS "$static.partial/Gemfile.lock"; then
+    rm -rf "$work/anchored-$commit"
+    ruby "$root/verification/dependencies/anchor_lock.rb" "$source/Gemfile.lock" "$work/anchored-$commit" "$cache"
+    cp "$work/anchored-$commit/Gemfile.lock" "$static.partial/Gemfile.lock"
+  fi
   mv "$static.partial" "$static"
 fi
 
@@ -86,19 +92,50 @@ if [[ ! -f $booted/.prepared ]]; then
     # checksum of the one here. The check after it holds every other line.
     cp Gemfile.lock "$work/lock-$commit"
     bundle install --quiet
-    if ! diff <(grep -v '^  bundler (' "$work/lock-$commit") <(grep -v '^  bundler (' Gemfile.lock) > /dev/null; then
+    if [[ -d $work/anchored-$commit ]]; then
+      # An anchored lock holds the checksums of this platform only, and
+      # Bundler adds those of the other platforms and moves RUBY VERSION.
+      # Every line of the anchored lock stays, and no other line but a
+      # checksum comes.
+      kept=$(comm -23 <(sort "$work/lock-$commit") <(sort Gemfile.lock) | grep -v -e '^  bundler (' || true)
+      added=$(comm -13 <(sort "$work/lock-$commit") <(sort Gemfile.lock) | grep -v -e '^  bundler (' -e ' sha256=[0-9a-f]*$' -e '^$' || true)
+      if [[ -n $kept || -n $added ]]; then
+        echo "bundle install changed the lock of $target" >&2
+        exit 1
+      fi
+    elif ! diff <(grep -v '^  bundler (' "$work/lock-$commit") <(grep -v '^  bundler (' Gemfile.lock) > /dev/null; then
       echo "bundle install changed the lock of $target" >&2
       exit 1
     fi
     # Lobsters' routes name a model constant, so its copy boots with a
     # schema; CodeTriage's runs on Postgres, which the copy never reaches.
-    if [[ $target == lobsters ]]; then
+    if [[ $target == lobsters || $target == writebook ]]; then
       RAILS_ENV=test bin/rails db:schema:load > /dev/null
     fi
   )
   touch "$booted/.prepared"
 fi
 
+# A conformance that boots the shop's gems reads the bodies of the Rails
+# that the target locks. Where the target locks another Rails than the
+# shop, as Writebook does from git, the shop's bundle would run other
+# bodies, and the run stops on them. Such a target lends its own Gemfile
+# and bundle instead. It is a copy in its own folder, because the
+# conformances on the target's own app tell the two Gemfiles apart by
+# their paths.
+rails_of() { sed -n 's/^    railties (\(.*\))$/\1/p' "$1"; }
+if [[ ! -f $shop/.prepared && $(rails_of "$static/Gemfile.lock") != "$(rails_of "$root/test/fixture/shop/Gemfile.lock")" ]]; then
+  rm -rf "$shop"
+  mkdir -p "$shop"
+  cp "$booted/Gemfile" "$booted/Gemfile.lock" "$booted/.ruby-version" "$shop/"
+  (
+    cd "$shop"
+    unset BUNDLE_GEMFILE
+    bundle config set --local path "$work/bundle"
+    bundle install --quiet
+  )
+  touch "$shop/.prepared"
+fi
 if [[ ! -f $shop/.prepared ]]; then
   rm -rf "$shop"
   mkdir -p "$shop"

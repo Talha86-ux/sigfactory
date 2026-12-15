@@ -5,11 +5,12 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 ## Run the static portable check on a target
 
-`run.sh` prepares CodeTriage or Lobsters and runs `application/portable_check.sh` on it:
+`run.sh` prepares CodeTriage, Lobsters, or Writebook and runs `application/portable_check.sh` on it:
 
 ```sh
 bash verification/targets/run.sh codetriage /tmp/runs/codetriage-1
 bash verification/targets/run.sh lobsters /tmp/runs/lobsters-1
+bash verification/targets/run.sh writebook /tmp/runs/writebook-1
 ```
 
 The output folder must not exist yet.
@@ -47,9 +48,20 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 - `compare.rb` prints the errors that only the first run has, the errors that only the second has, the count of each, and the untyped calls of each run. Two errors are the same when their path, line, column, id, and message are the same.
 - `groups.rb` puts the errors in groups, largest first: the id and the message with each quoted type or name replaced by `` `_` ``. It prints the count of each group and its first three places.
 
-## Writebook and Campfire
+## Writebook
 
-`run.sh` does not prepare them yet: their locks have no checksums, so the pipeline needs an anchored lock first.
+Writebook's lock has no checksums, and it locks Rails from git.
+`run.sh` handles both:
+
+- The pipeline reads a copy of the lock that `dependencies/anchor_lock.rb` writes, with the digests that RubyGems publishes and the archives of the git gems built at their commits ([the archive notes](../dependencies/README.md#anchoring-a-lock-without-checksums)). The booted copy installs from it. Bundler adds the checksums of the other platforms and moves `RUBY VERSION`; the script holds every other line.
+- The shop's bundle has another Rails, so the conformances that boot the shop would run other bodies than the ones the pipeline reads. A target that locks another Rails than the shop lends its own Gemfile and bundle to them, in a copy under `shop-<commit>`.
+- The booted copy loads its schema into SQLite, as Lobsters does.
+
+The Rails of Writebook is a newer one than the shop's, so some method bodies that the contracts stand on differ from the reviewed ones. `dependencies/method_review.rb diff <static>/Gemfile.lock <work>/cache <shop cache>` prints each with its diff, and a body goes on the list only after its diff is read against the claim.
+
+## Campfire
+
+`run.sh` does not prepare it yet: its lock has no checksums either.
 The skill's "Set up a target application" section has the steps by hand.
 
 ## Count what tydy can rename

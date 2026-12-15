@@ -22,13 +22,12 @@
 # The run's output goes to the output folder, and its log to
 # <output folder>.log, whose last line gives the exit code and the commits.
 set -euo pipefail
-target=${1:?target: codetriage, lobsters or writebook}
+target=${1:?target: codetriage, lobsters, writebook or campfire}
 output=${2:?new output folder}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 case $target in
-  codetriage | lobsters | writebook) ;;
-  campfire) echo "run.sh does not prepare $target yet" >&2; exit 2 ;;
+  codetriage | lobsters | writebook | campfire) ;;
   *) echo "no target named $target under $here" >&2; exit 2 ;;
 esac
 [[ -e $output ]] && { echo "$output exists; name a new folder" >&2; exit 2; }
@@ -62,7 +61,7 @@ if [[ ! -d $static ]]; then
   rm -rf "$static.partial"
   mkdir "$static.partial"
   git -C "$source" archive HEAD | tar -x -C "$static.partial"
-  # Writebook's lock has no checksums. The pipeline reads a copy that
+  # Some targets have no checksums. The pipeline reads a copy that
   # anchor_lock.rb writes with the digests RubyGems publishes and the
   # commits of the git gems; the submodule keeps its own lock.
   if ! grep -qx CHECKSUMS "$static.partial/Gemfile.lock"; then
@@ -109,7 +108,7 @@ if [[ ! -f $booted/.prepared ]]; then
     fi
     # Lobsters' routes name a model constant, so its copy boots with a
     # schema; CodeTriage's runs on Postgres, which the copy never reaches.
-    if [[ $target == lobsters || $target == writebook ]]; then
+    if [[ $target == lobsters || $target == writebook || $target == campfire ]]; then
       RAILS_ENV=test bin/rails db:schema:load > /dev/null
     fi
   )

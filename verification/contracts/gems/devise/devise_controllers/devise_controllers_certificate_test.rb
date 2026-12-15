@@ -18,19 +18,11 @@ class DeviseControllersCertificateTest < Minitest::Test
     certified("devise_controllers", report: { observations: { parent: "ParcelController" } }, signatures:)
   end
 
-  def test_the_superclasses_of_the_source_are_accepted
-    assert_equal [true, ""], certified_with
-  end
-
-  def test_another_parent_is_refused
-    refute certified_with(devise: "::Object").first
-  end
-
-  def test_a_callbacks_controller_that_skips_devise_controller_is_refused
-    refute certified_with(callbacks: "::ParcelController").first
-  end
-
-  def test_a_lost_callbacks_controller_is_refused
-    refute certified_with(omit: true).first
+  def test_the_superclasses_of_the_source_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "another parent" => { devise: "::Object" },
+      "a callbacks controller that skips DeviseController" => { callbacks: "::ParcelController" },
+      "a lost callbacks controller" => { omit: true }
+    ) { |**change| certified_with(**change) }
   end
 end

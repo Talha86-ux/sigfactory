@@ -28,25 +28,12 @@ class CableAssertionsCertificateTest < Minitest::Test
     certified("cable_assertions", report: { observations: { cases: } }, signatures:)
   end
 
-  def test_what_the_cases_gave_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_count_that_passed_with_other_messages_is_refused
-    taken, printed = accepted(cases: CASES.merge("delta" => CASES.fetch("delta").merge("before" => 0)))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_payload_that_passed_with_no_message_is_refused
-    refute accepted(cases: CASES.merge("payload" => { "matching" => 0, "gave" => "passed" })).first
-  end
-
-  def test_a_changed_return_is_refused
-    refute accepted(signatures: SIGNATURES.sub("(::String, top) ?{ () -> void } -> true", "(::String, top) ?{ () -> void } -> bool")).first
-  end
-
-  def test_a_required_block_is_refused
-    refute accepted(signatures: SIGNATURES.sub("(::String) ?{ () -> void } -> true", "(::String) { () -> void } -> true")).first
+  def test_what_the_cases_gave_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a count that passed with other messages" => { cases: CASES.merge("delta" => CASES.fetch("delta").merge("before" => 0)) },
+      "a payload that passed with no message" => { cases: CASES.merge("payload" => { "matching" => 0, "gave" => "passed" }) },
+      "a changed return" => { signatures: SIGNATURES.sub("(::String, top) ?{ () -> void } -> true", "(::String, top) ?{ () -> void } -> bool") },
+      "a required block" => { signatures: SIGNATURES.sub("(::String) ?{ () -> void } -> true", "(::String) { () -> void } -> true") }
+    ) { |**change| accepted(**change) }
   end
 end

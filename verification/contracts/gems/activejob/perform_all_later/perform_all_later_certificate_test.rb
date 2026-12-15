@@ -18,15 +18,10 @@ class PerformAllLaterCertificateTest < Minitest::Test
       signatures: "module ::ActiveJob\n  def self.perform_all_later: (*untyped) -> #{written}\nend\n")
   end
 
-  def test_nil_written_and_seen_is_accepted
-    assert_equal [true, ""], certified_with
-  end
-
-  def test_another_written_return_type_is_refused
-    refute certified_with(written: "::Integer").first
-  end
-
-  def test_a_call_that_gave_a_value_is_refused
-    refute certified_with(nested: 3).first
+  def test_nil_written_and_seen_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "another written return type" => { written: "::Integer" },
+      "a call that gave a value" => { nested: 3 }
+    ) { |**change| certified_with(**change) }
   end
 end

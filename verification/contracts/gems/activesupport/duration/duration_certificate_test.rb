@@ -21,25 +21,12 @@ class DurationCertificateTest < Minitest::Test
     certified("duration", report: { observations: { units:, explicit:, implicit: } }, signatures: "")
   end
 
-  def test_what_active_support_gives_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_unit_of_another_length_is_refused
-    taken, printed = accepted(units: UNITS.merge("day" => 86_401))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_unit_that_is_gone_is_refused
-    refute accepted(units: UNITS.except("days")).first
-  end
-
-  def test_a_plain_time_under_a_zone_is_refused
-    refute accepted(implicit: %w[time time]).first
-  end
-
-  def test_a_zoned_time_for_a_plain_reference_is_refused
-    refute accepted(explicit: %w[zoned zoned]).first
+  def test_what_active_support_gives_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a unit of another length" => { units: UNITS.merge("day" => 86_401) },
+      "a unit that is gone" => { units: UNITS.except("days") },
+      "a plain time under a zone" => { implicit: %w[time time] },
+      "a zoned time for a plain reference" => { explicit: %w[zoned zoned] }
+    ) { |**change| accepted(**change) }
   end
 end

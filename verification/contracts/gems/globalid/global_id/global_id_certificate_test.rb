@@ -35,25 +35,12 @@ class GlobalIdCertificateTest < Minitest::Test
     certified("global_id", report: { kinds: Contracts::GlobalId::GIVES, samples: }, signatures:)
   end
 
-  def test_what_global_id_gives_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_parameter_with_padding_is_refused
-    taken, printed = accepted(samples: [["gid://parcel-post/Stamp/7", "Z2lkOi8vcGFyY2VsLXBvc3QvU3RhbXAvNw=="]])
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_parameter_of_another_uri_is_refused
-    refute accepted(samples: [["gid://parcel-post/Stamp/8", SAMPLES.first.last]]).first
-  end
-
-  def test_a_parse_written_with_no_nil_is_refused
-    refute accepted(signatures: SIGNATURES.sub("-> ::GlobalID?", "-> ::GlobalID")).first
-  end
-
-  def test_a_model_id_written_as_one_text_is_refused
-    refute accepted(signatures: SIGNATURES.sub("(::String | ::Array[::String])", "::String")).first
+  def test_what_global_id_gives_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a parameter with padding" => { samples: [["gid://parcel-post/Stamp/7", "Z2lkOi8vcGFyY2VsLXBvc3QvU3RhbXAvNw=="]] },
+      "a parameter of another URI" => { samples: [["gid://parcel-post/Stamp/8", SAMPLES.first.last]] },
+      "a parse written with no nil" => { signatures: SIGNATURES.sub("-> ::GlobalID?", "-> ::GlobalID") },
+      "a model id written as one text" => { signatures: SIGNATURES.sub("(::String | ::Array[::String])", "::String") }
+    ) { |**change| accepted(**change) }
   end
 end

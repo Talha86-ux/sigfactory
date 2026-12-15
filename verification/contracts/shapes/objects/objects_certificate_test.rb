@@ -34,22 +34,12 @@ class ObjectsCertificateTest < Minitest::Test
 
   def accepted(row: ROW, **types) = certified("objects", report: { rows: [row] }, signatures: signatures(**types))
 
-  def test_each_reader_on_each_exit_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_reader_written_with_another_type_is_refused
-    taken, printed = accepted(empty: "::String")
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_helper_written_with_another_tuple_is_refused
-    refute accepted(tuple: "[::String, ::String]").first
-  end
-
-  def test_a_short_exit_is_refused
-    refute accepted(row: ROW.merge(exits: [{ line: 11, types: ["::String"] }])).first
+  def test_each_reader_on_each_exit_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a reader written with another type" => { empty: "::String" },
+      "a helper written with another tuple" => { tuple: "[::String, ::String]" },
+      "a short exit" => { row: ROW.merge(exits: [{ line: 11, types: ["::String"] }]) }
+    ) { |**change| accepted(**change) }
   end
 
   def test_a_reader_that_the_rbs_lost_is_not_certified
@@ -70,11 +60,7 @@ class ObjectsCertificateTest < Minitest::Test
     certified("objects", report: { rows: [row] }, signatures:)
   end
 
-  def test_a_helper_of_many_slots_is_accepted
-    assert_equal [true, ""], wide
-  end
-
-  def test_a_reader_with_another_type_among_many_is_refused
-    refute wide(reader_type: "bool").first
+  def test_a_helper_of_many_slots_is_accepted_and_a_reader_with_another_type_among_them_is_refused
+    assert_certificate("a reader with another type among many" => { reader_type: "bool" }) { |**change| wide(**change) }
   end
 end

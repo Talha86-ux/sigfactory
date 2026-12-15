@@ -22,9 +22,27 @@ class ResultsPropertyTest < Minitest::Test
 
   METHOD = R::Method.new(owner: "::Crate", name: "pack", singleton: false, overloaded: false, declared: false, family: [], library: nil)
 
-  def result(body, returns) = R::Result.new(path: "app/models/crate.rb", line: 2, owner: "::Crate", name: "pack", singleton: false, body: body, body_text: nil, returns: returns)
+def result(body, returns, built: false) = R::Result.new(path: "app/models/crate.rb", line: 2, owner: "::Crate", name: "pack", singleton: false, body: body, body_text: nil, returns: returns, built: built)
 
-  def decision(body, returns) = R.decide([METHOD], [result(body, returns)]).fetch(0)
+def decision(body, returns, built: false) = R.decide([METHOD], [result(body, returns, built: built)]).fetch(0)
+
+# A hash the code builds with its keys written out loses its type exactly
+# when the union holds a hash keyed by Symbol at the top, and otherwise
+# decides as a value no literal built.
+def test_a_built_hash_is_untyped_exactly_when_an_arm_is_keyed_by_symbol
+  Hegel.test(**SETTINGS) do |tc|
+    body = tc.draw(sampled_from(TYPES))
+    returns = tc.draw(arrays(sampled_from(TYPES), max_size: 3))
+    plain = decision(body, returns)
+    built = decision(body, returns, built: true)
+    if plain.type && R.arms(plain.type).any? { _1.start_with?("::Hash[::Symbol,") }
+      assert_nil built.type
+      assert_includes built.reason, R::KEYS_LOST
+    else
+      assert_equal [plain.type, plain.reason], [built.type, built.reason]
+    end
+  end
+end
 
   def test_the_union_does_not_depend_on_the_order_of_the_returns
     Hegel.test(**SETTINGS) do |tc|

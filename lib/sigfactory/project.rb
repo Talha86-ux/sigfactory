@@ -771,6 +771,46 @@ module Sigfactory
       node.is_a?(::Parser::AST::Node) && node.location&.expression ? one_line(node) : nil
     end
 
+    # Whether the value the body ends with, or a value it returns, is a
+    # hash the code builds with its keys written out (built_hash?).
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def ends_built?(node)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      built_hash?(node) || returned_values(node).any? { built_hash?(_1) }
+    end
+
+    # The values of the returns of a body, not of a def or lambda inside it.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def returned_values(node)
+      return [] unless node.is_a?(::Parser::AST::Node)
+      return [] if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+      return [node.children[0]] if node.type == :return
+
+      node.children.flat_map { returned_values(_1) }
+    end
+
+    # Whether a value is a hash literal, a merge or merge! onto a value, or
+    # a value that ends with one of those (the last expression of a begin,
+    # either branch of an if, the value of ||=). The checker widens the
+    # keys of such a hash to Symbol, and Results then leaves it untyped.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def built_hash?(node)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      case node.type
+      when :hash then true
+      when :send, :csend then %i[merge merge!].include?(node.children[1])
+      when :begin, :kwbegin then built_hash?(node.children.last)
+      when :if then built_hash?(node.children[1]) || built_hash?(node.children[2])
+      when :or_asgn, :and_asgn then built_hash?(node.children[1])
+      else false
+      end
+    end
+
     # The source of a node on one line: a chain broken over lines joins up
     # again at its dots.
     # @rbs node: untyped
@@ -841,7 +881,8 @@ module Sigfactory
               path: path.to_s, line: node.location.line, owner: method_name.type_name.to_s,
               name: method_name.method_name.to_s, singleton: singleton, body: body,
               body_text: body_text_of(body_node),
-              returns: return_types_of(body_node, typing)
+              returns: return_types_of(body_node, typing),
+              built: ends_built?(body_node)
             )
           ]
         end
@@ -1051,6 +1092,14 @@ module Sigfactory
         else
           node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
         end
+      when :or_asgn, :and_asgn
+        lhs = node.children[0]
+        if lhs.is_a?(::Parser::AST::Node) && lhs.type == :ivasgn
+          record_assignment(path, lhs, lhs.children[0].to_s, typing, owner, within, singleton, found, built: built_hash?(node.children[1]))
+          collect_assignments(path, node.children[1], typing, const_owners, def_owners, owner, within, singleton, found)
+        else
+          node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
+        end
       when :ivasgn
         record_assignment(path, node, node.children[0].to_s, typing, owner, within, singleton, found)
         collect_assignments(path, node.children[1], typing, const_owners, def_owners, owner, within, singleton, found)
@@ -1067,12 +1116,13 @@ module Sigfactory
     # @rbs within: String?
     # @rbs singleton: bool
     # @rbs found: Array[Results::Assignment]
-    #: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
-    def record_assignment(path, node, name, typing, owner, within, singleton, found)
+    # @rbs built: bool
+    #: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
+    def record_assignment(path, node, name, typing, owner, within, singleton, found, built: built_hash?(node.children[1]))
       value = node.children[1]
       type = overload_by_untyped?(node, typing) || untyped_part?(value, typing) ? "untyped" : typing.type_of(node: node).to_s
       # Outside a def, self is the class or module itself.
-      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton)
+      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton, built: built)
     rescue Steep::Typing::UnknownNodeError
       nil
     end

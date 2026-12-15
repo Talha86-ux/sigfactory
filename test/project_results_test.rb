@@ -34,6 +34,8 @@ class ProjectResultsTest < Minitest::Test
       def counted: (untyped item) -> untyped
       def firsts: (untyped item) -> untyped
       def sliced: (untyped item) -> untyped
+      def attributes: () -> untyped
+      def remembered: () -> untyped
     end
   RBS
 
@@ -107,6 +109,12 @@ class ProjectResultsTest < Minitest::Test
       def firsts(item) = [1].first(item)
 
       def sliced(item) = [1].each_slice(item) { _1 }
+
+      def attributes = { size: 1 }.merge(name: "x")
+
+      def remembered
+        @remembered ||= { size: 1 }
+      end
     end
   RUBY
 
@@ -133,7 +141,13 @@ class ProjectResultsTest < Minitest::Test
     # argument does not matter.
     Sigfactory::Results::Result.new(path: PATH, line: 67, owner: "::ProbeLoose", name: "firsts", singleton: false, body: "::Array[::Integer]", body_text: "[1].first(item)", returns: []),
     # A call with a block reaches only the overloads that take one.
-    Sigfactory::Results::Result.new(path: PATH, line: 69, owner: "::ProbeLoose", name: "sliced", singleton: false, body: "::Array[::Integer]", body_text: "[1].each_slice(item) { _1 }", returns: [])
+    Sigfactory::Results::Result.new(path: PATH, line: 69, owner: "::ProbeLoose", name: "sliced", singleton: false, body: "::Array[::Integer]", body_text: "[1].each_slice(item) { _1 }", returns: []),
+    # A hash the code builds with its keys written out, or a merge of one,
+    # is built: Results leaves its Hash[Symbol, X] untyped.
+    Sigfactory::Results::Result.new(path: PATH, line: 71, owner: "::ProbeLoose", name: "attributes", singleton: false, body: "::Hash[::Symbol, (::String | ::Integer)]",
+                                    body_text: "{ size: 1 }.merge(name: \"x\")", returns: [], built: true),
+    Sigfactory::Results::Result.new(path: PATH, line: 73, owner: "::ProbeLoose", name: "remembered", singleton: false, body: "::Hash[::Symbol, ::Integer]",
+                                    body_text: "@remembered ||= { size: 1 }", returns: [], built: true)
   ].freeze
 
   EXPECTED_ASSIGNMENTS = [
@@ -144,7 +158,9 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@first", type: "::Integer", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@second", type: "::Symbol", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 46, owner: "::ProbeLoose", name: "@memo", type: "::String", within: "memo", singleton: false),
-    Sigfactory::Results::Assignment.new(path: PATH, line: 51, owner: "::ProbeLoose", name: "@listed", type: "untyped", within: "listed", singleton: false)
+    Sigfactory::Results::Assignment.new(path: PATH, line: 51, owner: "::ProbeLoose", name: "@listed", type: "untyped", within: "listed", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 74, owner: "::ProbeLoose", name: "@remembered", type: "::Hash[::Symbol, ::Integer]", within: "remembered", singleton: false,
+                                        built: true)
   ].freeze
 
   def test_results_and_assignments_from_opened_checker
@@ -240,7 +256,10 @@ class ProjectResultsTest < Minitest::Test
       Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::Shop::Order", name: "@default", type: "::Integer", within: nil, singleton: false),
       Sigfactory::Results::Assignment.new(path: PATH, line: 8, owner: "::Shop::Order", name: "@tags", type: "untyped", within: "initialize", singleton: false)
     ], Sigfactory::ScarpProject.assignments_from(file)
-  end
+  # The tree says which defs and writes build a hash with its keys written out.
+  assert_equal [true, false], Sigfactory::ScarpProject.results_from(file, built: Set[[12, "total", false]]).map(&:built)
+  assert_equal [false, false, true], Sigfactory::ScarpProject.assignments_from(file, built: Set[[8, "@tags"]]).map(&:built)
+end
 
   def test_scarp_answers_results_itself_when_it_prints_the_facts
     skip "scarp is not available" unless Sigfactory::ScarpProject.executable?

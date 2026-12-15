@@ -16,12 +16,13 @@ class ResultsTest < Minitest::Test
     R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library)
   end
 
-  def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER, body_text: nil)
-    R::Result.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, singleton: singleton, body: body, body_text: body_text, returns: returns)
+  def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER, body_text: nil, built: false)
+    R::Result.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, singleton: singleton, body: body, body_text: body_text, returns: returns,
+                  built: built)
   end
 
-  def write(name, type, within: "ship", line: 5, singleton: false, owner: OWNER)
-    R::Assignment.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, type: type, within: within, singleton: singleton)
+  def write(name, type, within: "ship", line: 5, singleton: false, owner: OWNER, built: false)
+    R::Assignment.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, type: type, within: within, singleton: singleton, built: built)
   end
 
   def decide(methods, results, **options) = R.decide(methods, results, **options).map { [_1.name, _1.type, _1.reason] }
@@ -49,6 +50,28 @@ class ResultsTest < Minitest::Test
                   ["items", "::Array[untyped]", nil]],
                  decide([method_of("sender"), method_of("receiver"), method_of("items")],
                         [result("sender", "::String", ["untyped"]), result("receiver", "::String | untyped", body_text: "repo.issues"), result("items", "::Array[untyped]")])
+  end
+
+  # The checker widens the keys of `{ weight: w }` and of a merge of one to
+  # Symbol. Hash[Symbol, X] is true, but it refuses
+  # `Parcel.create(attributes)`, which takes keywords, so a hash the code
+  # builds with its keys written out stays untyped. A hash keyed by
+  # Symbol that no literal built, as `index_by(&:name)` gives, and a hash
+  # with other keys keep their type.
+  def test_a_hash_the_code_builds_with_symbol_keys_stays_untyped
+    lost = "the checker does not keep the keys of this hash, and that type would refuse the keyword calls the code makes with it"
+    assert_equal [["attributes", nil, "its result would be `::Hash[::Symbol, untyped] | nil`: #{lost} (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["by_name", "::Hash[::Symbol, ::Parcel]", nil],
+                  ["counts", "::Hash[::String, ::Integer]", nil],
+                  ["rows", "::Array[::Hash[::Symbol, ::String]]", nil]],
+                 decide([method_of("attributes"), method_of("by_name"), method_of("counts"), method_of("rows")],
+                        [result("attributes", "::Hash[::Symbol, untyped]", ["nil"], built: true), result("by_name", "::Hash[::Symbol, ::Parcel]"),
+                         result("counts", "::Hash[::String, ::Integer]", built: true), result("rows", "::Array[::Hash[::Symbol, ::String]]", built: true)])
+    variables = R.variables([write("@attributes", "::Hash[::Symbol, ::String]", built: true, line: 7), write("@attributes", "nil"),
+                             write("@by_name", "::Hash[::Symbol, ::Parcel]")])
+    assert_equal [["@attributes", nil, "the value written at app/models/parcel.rb:7 is `::Hash[::Symbol, ::String]`: #{lost}, so sigfactory leaves it untyped"],
+                  ["@by_name", "::Hash[::Symbol, ::Parcel] | nil", nil]],
+                 variables.map { [_1.name, _1.type, _1.reason] }
   end
 
   def test_a_type_that_means_another_in_each_class_is_not_written

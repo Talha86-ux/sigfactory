@@ -57,12 +57,14 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
-    # : (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?]) -> Array[Results::Result]
-    def self.results_from: (Hash[String, untyped], ?body_texts: Hash[[ Integer, String, bool ], String?]) -> Array[Results::Result]
+    # @rbs built: Set[[Integer, String, bool]]
+    # : (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def self.results_from: (Hash[String, untyped], ?body_texts: Hash[[ Integer, String, bool ], String?], ?built: Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
     # @rbs file: Hash[String, untyped]
-    # : (Hash[String, untyped]) -> Array[Results::Assignment]
-    def self.assignments_from: (Hash[String, untyped]) -> Array[Results::Assignment]
+    # @rbs built: Set[[Integer, String]]
+    # : (Hash[String, untyped], ?built: Set[[Integer, String]]) -> Array[Results::Assignment]
+    def self.assignments_from: (Hash[String, untyped], ?built: Set[[ Integer, String ]]) -> Array[Results::Assignment]
 
     # The calls of a file of the document, as Parameters reads them. A
     # call scarp builds for the checker's own use is no call of the code.
@@ -110,6 +112,20 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, Hash[untyped, untyped]) -> Hash[[Integer, String, bool], String?]
     def body_texts_in: (untyped, Hash[untyped, untyped]) -> Hash[[ Integer, String, bool ], String?]
+
+    # The defs in the parsed tree whose body ends with, or returns, a hash
+    # the code builds with its keys written out, keyed as body_texts_in.
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> Set[[Integer, String, bool]]
+    def built_ends_in: (untyped, Hash[untyped, untyped]) -> Set[[ Integer, String, bool ]]
+
+    # The writes of instance variables in the parsed tree whose value is a
+    # hash the code builds with its keys written out, by line and name.
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> Set[[Integer, String]]
+    def built_writes_in: (untyped, Hash[untyped, untyped]) -> Set[[ Integer, String ]]
 
     # : () -> Hash[String, Hash[String, untyped]]
     def files_with_results: () -> Hash[String, Hash[String, untyped]]

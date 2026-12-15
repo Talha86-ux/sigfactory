@@ -17,7 +17,9 @@ module Sigfactory
     # expression the body ends with (nil when the body is empty or unknown),
     # and the type of each return value that returns from the def, as the
     # text Steep prints. The owner is absolute ("::Shop::Order"), nil where
-    # the def has none.
+    # the def has none. built is true when the value the body ends with, or
+    # a value it returns, is a hash the code builds with its keys written
+    # out: a literal, or a merge of one.
     class Result < Data
       attr_reader path(): String
 
@@ -35,17 +37,34 @@ module Sigfactory
 
       attr_reader returns(): Array[String]
 
-      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, String? body_text, Array[String] returns) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String]) -> instance
+      attr_reader built(): bool
 
-      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns ]
+      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, String? body_text, Array[String] returns, bool built) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], built: bool) -> instance
 
-      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns ]
+      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns, :built ]
+
+      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns, :built ]
+    end
+
+    class Result
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs owner: String?
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs body: String
+      # @rbs body_text: String?
+      # @rbs returns: Array[String]
+      # @rbs built: bool
+      # : (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?built: bool) -> void
+      def initialize: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?built: bool) -> void
     end
 
     # A write of an instance variable, with the type of the value. within
     # is the def the write is in, nil at class level; it is not named
-    # method, which would hide Object#method.
+    # method, which would hide Object#method. built is true when the value
+    # is a hash the code builds with its keys written out, as for Result.
     class Assignment < Data
       attr_reader path(): String
 
@@ -61,12 +80,27 @@ module Sigfactory
 
       attr_reader singleton(): bool
 
-      def self.new: (String path, Integer line, String? owner, String name, String type, String? within, bool singleton) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool) -> instance
+      attr_reader built(): bool
 
-      def self.members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton ]
+      def self.new: (String path, Integer line, String? owner, String name, String type, String? within, bool singleton, bool built) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, built: bool) -> instance
 
-      def members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton ]
+      def self.members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton, :built ]
+
+      def members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton, :built ]
+    end
+
+    class Assignment
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs owner: String?
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs within: String?
+      # @rbs singleton: bool
+      # @rbs built: bool
+      # : (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool) -> void
+      def initialize: (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool) -> void
     end
 
     # A method the skeletons write for a class or module of the app's own.
@@ -229,6 +263,18 @@ module Sigfactory
     # @rbs tail: String
     # : (String, String, String) -> [String?, String?]
     def self.typed: (String, String, String) -> [ String?, String? ]
+
+    # Why a hash the code builds with its keys written out is not typed by
+    # what the checker gives it. The checker widens such a hash to
+    # Hash[Symbol, X], which is true but refuses the keyword and record
+    # calls the code makes with it, as a model's create(attributes) does.
+    KEYS_LOST: String
+
+    # Whether an arm of the type is a hash keyed by Symbol, as the checker
+    # gives a literal or a merge of one once it widens the keys.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.keys_lost?: (String) -> bool
 
     # @rbs name: String
     # : (String) -> bool

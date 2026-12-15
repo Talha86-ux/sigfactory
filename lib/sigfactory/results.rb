@@ -20,7 +20,9 @@ module Sigfactory
     # expression the body ends with (nil when the body is empty or unknown),
     # and the type of each return value that returns from the def, as the
     # text Steep prints. The owner is absolute ("::Shop::Order"), nil where
-    # the def has none.
+    # the def has none. built is true when the value the body ends with, or
+    # a value it returns, is a hash the code builds with its keys written
+    # out: a literal, or a merge of one.
     Result = Data.define(
       :path, #: String
       :line, #: Integer
@@ -29,12 +31,28 @@ module Sigfactory
       :singleton, #: bool
       :body, #: String
       :body_text, #: String?
-      :returns #: Array[String]
+      :returns, #: Array[String]
+      :built #: bool
     )
+
+    class Result
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs owner: String?
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs body: String
+      # @rbs body_text: String?
+      # @rbs returns: Array[String]
+      # @rbs built: bool
+      #: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?built: bool) -> void
+      def initialize(path:, line:, owner:, name:, singleton:, body:, body_text:, returns:, built: false) = super
+    end
 
     # A write of an instance variable, with the type of the value. within
     # is the def the write is in, nil at class level; it is not named
-    # method, which would hide Object#method.
+    # method, which would hide Object#method. built is true when the value
+    # is a hash the code builds with its keys written out, as for Result.
     Assignment = Data.define(
       :path, #: String
       :line, #: Integer
@@ -42,8 +60,22 @@ module Sigfactory
       :name, #: String
       :type, #: String
       :within, #: String?
-      :singleton #: bool
+      :singleton, #: bool
+      :built #: bool
     )
+
+    class Assignment
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs owner: String?
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs within: String?
+      # @rbs singleton: bool
+      # @rbs built: bool
+      #: (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool) -> void
+      def initialize(path:, line:, owner:, name:, type:, within:, singleton:, built: false) = super
+    end
 
     # A method the skeletons write for a class or module of the app's own.
     # declared is true when a signature the app reads, or one of the app's
@@ -164,7 +196,10 @@ module Sigfactory
         refusal = unwritten(value[1]) or next
         return [nil, "#{value[0]} is #{refusal} (the def at #{place}), #{left}"]
       end
-      typed(union(values.map(&:last)), "its result", " (the def at #{place}), #{left}")
+      type = union(values.map(&:last))
+      return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)
+
+      typed(type, "its result", " (the def at #{place}), #{left}")
     end
 
     # The variables of the classes, from the writes of one round. declared
@@ -221,6 +256,9 @@ module Sigfactory
         return [nil, "the value written at #{write.path}:#{write.line} is #{refusal}, #{left}"]
       end
       types = writes.map(&:type)
+      lost = writes.find { _1.built && keys_lost?(_1.type) }
+      return [nil, "the value written at #{lost.path}:#{lost.line} is `#{lost.type}`: #{KEYS_LOST}, #{left}"] if lost
+
       # A read before any write gives nil, unless the write is in
       # initialize, which runs before any other method of the instance, or
       # every read is settled after a write.
@@ -251,6 +289,18 @@ module Sigfactory
       [nil, "#{what} would be `#{type}`, which RBS cannot read#{tail}"]
     end
 
+    # Why a hash the code builds with its keys written out is not typed by
+    # what the checker gives it. The checker widens such a hash to
+    # Hash[Symbol, X], which is true but refuses the keyword and record
+    # calls the code makes with it, as a model's create(attributes) does.
+    KEYS_LOST = "the checker does not keep the keys of this hash, and that type would refuse the keyword calls the code makes with it" #: String
+    
+    # Whether an arm of the type is a hash keyed by Symbol, as the checker
+    # gives a literal or a merge of one once it widens the keys.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
+    
     # @rbs name: String
     #: (String) -> bool
     def self.writer?(name) = name.match?(/\A[A-Za-z_][A-Za-z0-9_]*=\z/) || name == "[]="

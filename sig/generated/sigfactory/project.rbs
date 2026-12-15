@@ -429,6 +429,25 @@ module Sigfactory
     # : (untyped) -> String?
     def body_text_of: (untyped) -> String?
 
+    # Whether the value the body ends with, or a value it returns, is a
+    # hash the code builds with its keys written out (built_hash?).
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def ends_built?: (untyped) -> bool
+
+    # The values of the returns of a body, not of a def or lambda inside it.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def returned_values: (untyped) -> Array[untyped]
+
+    # Whether a value is a hash literal, a merge or merge! onto a value, or
+    # a value that ends with one of those (the last expression of a begin,
+    # either branch of an if, the value of ||=). The checker widens the
+    # keys of such a hash to Symbol, and Results then leaves it untyped.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def built_hash?: (untyped) -> bool
+
     # The source of a node on one line: a chain broken over lines joins up
     # again at its dots.
     # @rbs node: untyped
@@ -520,8 +539,9 @@ module Sigfactory
     # @rbs within: String?
     # @rbs singleton: bool
     # @rbs found: Array[Results::Assignment]
-    # : (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
-    def record_assignment: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
+    # @rbs built: bool
+    # : (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
+    def record_assignment: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
 
     # @rbs path: Pathname
     # : (Pathname) -> Array[[Diagnostic, (Call | Read)?]]

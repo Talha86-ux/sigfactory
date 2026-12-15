@@ -88,8 +88,9 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
-    #: (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?]) -> Array[Results::Result]
-    def self.results_from(file, body_texts: {})
+    # @rbs built: Set[[Integer, String, bool]]
+    #: (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def self.results_from(file, body_texts: {}, built: Set.new)
       path = file.fetch("path")
       (file["results"] || []).map do |entry|
         line = entry.dig("start", "line")
@@ -99,20 +100,25 @@ module Sigfactory
           path: path, line: line, owner: entry["class_name"],
           name: name, singleton: singleton,
           body: exact(entry, entry.fetch("body_type")), body_text: body_texts[[line, name, singleton]],
-          returns: entry.fetch("returns").map { exact(_1, _1.fetch("type")) }
+          returns: entry.fetch("returns").map { exact(_1, _1.fetch("type")) },
+          built: built.include?([line, name, singleton])
         )
       end
     end
 
     # @rbs file: Hash[String, untyped]
-    #: (Hash[String, untyped]) -> Array[Results::Assignment]
-    def self.assignments_from(file)
+    # @rbs built: Set[[Integer, String]]
+    #: (Hash[String, untyped], ?built: Set[[Integer, String]]) -> Array[Results::Assignment]
+    def self.assignments_from(file, built: Set.new)
       path = file.fetch("path")
       (file["assignments"] || []).map do |entry|
+        line = entry.dig("start", "line")
+        name = entry.fetch("name")
         Results::Assignment.new(
-          path: path, line: entry.dig("start", "line"), owner: entry["class_name"],
-          name: entry.fetch("name"), type: exact(entry, entry.fetch("type")),
-          within: entry["method_name"], singleton: entry.fetch("singleton")
+          path: path, line: line, owner: entry["class_name"],
+          name: name, type: exact(entry, entry.fetch("type")),
+          within: entry["method_name"], singleton: entry.fetch("singleton"),
+          built: built.include?([line, name])
         )
       end
     end
@@ -188,7 +194,7 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
-        self.class.results_from(file, body_texts: body_texts_in(root, parents))
+        self.class.results_from(file, body_texts: body_texts_in(root, parents), built: built_ends_in(root, parents))
       end
     end
 
@@ -201,7 +207,8 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
-        self.class.assignments_from(file)
+        root, parents = tree(path)
+        self.class.assignments_from(file, built: built_writes_in(root, parents))
       end
     end
 
@@ -251,6 +258,46 @@ module Sigfactory
         texts[[node.location.line, name, singleton]] = body_text_of(body)
       end
       texts
+    end
+
+    # The defs in the parsed tree whose body ends with, or returns, a hash
+    # the code builds with its keys written out, keyed as body_texts_in.
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> Set[[Integer, String, bool]]
+    def built_ends_in(root, parents)
+      found = Set.new #: Set[[Integer, String, bool]]
+      return found unless root
+
+      [root, *parents.keys].each do |node|
+        next unless %i[def defs].include?(node.type)
+
+        name = (node.type == :def ? node.children[0] : node.children[1]).to_s
+        body = node.type == :def ? node.children[2] : node.children[3]
+        found << [node.location.line, name, node.type == :defs || in_sclass?(node, parents)] if ends_built?(body)
+      end
+      found
+    end
+
+    # The writes of instance variables in the parsed tree whose value is a
+    # hash the code builds with its keys written out, by line and name.
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> Set[[Integer, String]]
+    def built_writes_in(root, parents)
+      found = Set.new #: Set[[Integer, String]]
+      return found unless root
+
+      [root, *parents.keys].each do |node|
+        case node.type
+        when :ivasgn
+          found << [node.location.line, node.children[0].to_s] if built_hash?(node.children[1])
+        when :or_asgn, :and_asgn
+          lhs = node.children[0]
+          found << [lhs.location.line, lhs.children[0].to_s] if lhs.is_a?(::Parser::AST::Node) && lhs.type == :ivasgn && built_hash?(node.children[1])
+        end
+      end
+      found
     end
 
     #: () -> Hash[String, Hash[String, untyped]]

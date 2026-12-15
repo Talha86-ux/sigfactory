@@ -30,7 +30,7 @@ class LocalReturnsTest < Minitest::Test
     signature = Readers.signature({ owner: "ParcelCopy", kind: "class", singleton: true, name: "copy", evidence: evidence(body) })
     code = "class Probe\n def read = ParcelCopy.copy(1, 'remote')\n def wrong = ParcelCopy.copy(1, 'remote')\nend"
     sig = "class Probe\n def read: () -> Integer\n def wrong: () -> String\nend"
-    errors = Chain.measure({ "app/probe.rb" => code }, signature + sig)[:diagnostics]
+    errors = Pipeline::Chain.measure({ "app/probe.rb" => code }, signature + sig)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], errors.map { _1.values_at(:line, :id) }
   end
 end

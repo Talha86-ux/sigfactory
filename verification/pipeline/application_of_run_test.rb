@@ -29,7 +29,7 @@ class ApplicationOfRunTest < Minitest::Test
     path
   end
 
-  def decide(app, target) = ApplicationOfRun.decide(app, @shop, target)
+  def decide(app, target) = Pipeline::ApplicationOfRun.decide(app, @shop, target)
 
   def test_the_shop_run_boots_the_shop
     assert_equal [@shop, nil], decide(@shop, nil)

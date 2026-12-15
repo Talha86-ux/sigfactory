@@ -38,7 +38,7 @@ class PolymorphicAssociationsCertificateTest < Minitest::Test
     report.fetch(:models).find { _1[:owner] == owner }.fetch(:columns).find { _1[:name] == "id" }[:type] = key_type
     models = PortableScannedModel.all(report.fetch(:models), files, schema)
     text, noted = written("polymorphic_associations", files:, models:, sources: {}, seen: SEEN)
-    [Models.render(report) + text, { rows: JSON.parse(JSON.generate(noted.fetch(:rows))) }]
+    [Pipeline::Models.render(report) + text, { rows: JSON.parse(JSON.generate(noted.fetch(:rows))) }]
   end
 
   def certify(text, report) = certified("polymorphic_associations", report:, signatures: text)

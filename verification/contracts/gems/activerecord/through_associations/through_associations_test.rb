@@ -44,7 +44,7 @@ class ThroughAssociationsTest < Minitest::Test
     report = Schema.scan(files, schema)
     models = PortableScannedModel.all(report.fetch(:models), files, schema)
     text, noted = written("through_associations", files:, models:, sources: {}, seen:)
-    [Models.render(report) + text, noted, models.to_h { [_1.name, _1] }]
+    [Pipeline::Models.render(report) + text, noted, models.to_h { [_1.name, _1] }]
   end
 
   def test_composes_two_direct_collection_links

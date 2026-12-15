@@ -16,124 +16,126 @@ require "fileutils"
 require "tmpdir"
 require_relative "../../lib/sigfactory/scarp_project"
 
-module CallVerdicts
-  SHOP = File.expand_path("../../test/fixture/shop", __dir__)
-  HOLES = File.join(__dir__, "call_holes.txt")
-  # The count of known holes, which may only go down: a lost verdict is a
-  # failure to fix, not a hole to add.
-  HOLE_LIMIT = 83
+module Pipeline
+  module CallVerdicts
+    SHOP = File.expand_path("../../test/fixture/shop", __dir__)
+    HOLES = File.join(__dir__, "call_holes.txt")
+    # The count of known holes, which may only go down: a lost verdict is a
+    # failure to fix, not a hole to add.
+    HOLE_LIMIT = 83
 
-  # A call is one method of a probe class: its body is the code, and the
-  # signature gives it the argument and the result the verdict is about.
-  Call = Data.define(:group, :name, :code, :given, :returns, :refused)
-  # A file is a checked file of the pipeline, kept or changed by subs, and
-  # the verdict is about one of its lines.
-  Line = Data.define(:group, :name, :path, :subs, :line, :refused)
+    # A call is one method of a probe class: its body is the code, and the
+    # signature gives it the argument and the result the verdict is about.
+    Call = Data.define(:group, :name, :code, :given, :returns, :refused)
+    # A file is a checked file of the pipeline, kept or changed by subs, and
+    # the verdict is about one of its lines.
+    Line = Data.define(:group, :name, :path, :subs, :line, :refused)
 
-  class Group
-    attr_reader :cases, :superclass
+    class Group
+      attr_reader :cases, :superclass
 
-    def initialize(name, superclass)
-      @name = name
-      @superclass = superclass
-      @cases = []
+      def initialize(name, superclass)
+        @name = name
+        @superclass = superclass
+        @cases = []
+      end
+
+      def accepts(name, code, given: nil, returns: "untyped") = add(name, code, given, returns, false)
+      def refuses(name, code, given: nil, returns: "untyped") = add(name, code, given, returns, true)
+
+      # The line of a checked file, as the pipeline wrote it or with each
+      # [from, to] of subs made once.
+      def line_accepted(name, path, line, subs: []) = @cases << Line.new(@name, name, path, subs, line, false)
+      def line_refused(name, path, line, subs:) = @cases << Line.new(@name, name, path, subs, line, true)
+
+      private
+
+      def add(name, code, given, returns, refused)
+        @cases << Call.new(@name, name, code, given, returns, refused)
+      end
     end
 
-    def accepts(name, code, given: nil, returns: "untyped") = add(name, code, given, returns, false)
-    def refuses(name, code, given: nil, returns: "untyped") = add(name, code, given, returns, true)
+    def self.groups = @groups ||= {}
 
-    # The line of a checked file, as the pipeline wrote it or with each
-    # [from, to] of subs made once.
-    def line_accepted(name, path, line, subs: []) = @cases << Line.new(@name, name, path, subs, line, false)
-    def line_refused(name, path, line, subs:) = @cases << Line.new(@name, name, path, subs, line, true)
-
-    private
-
-    def add(name, code, given, returns, refused)
-      @cases << Call.new(@name, name, code, given, returns, refused)
+    def self.group(name, superclass: nil, &block)
+      group = Group.new(name, superclass)
+      group.instance_eval(&block)
+      groups[name] = group
     end
-  end
 
-  def self.groups = @groups ||= {}
+    def self.key(item) = "#{item.group}: #{item.name}"
 
-  def self.group(name, superclass: nil, &block)
-    group = Group.new(name, superclass)
-    group.instance_eval(&block)
-    groups[name] = group
-  end
+    def self.probe_name(index) = "ShopCalls#{index}"
 
-  def self.key(item) = "#{item.group}: #{item.name}"
-
-  def self.probe_name(index) = "ShopCalls#{index}"
-
-  # Writes the probes into a copy of the checked folder, checks only them,
-  # and gives each case's key with whether the checker refused it.
-  def self.verdicts(checked)
-    Dir.mktmpdir do |dir|
-      FileUtils.cp_r("#{checked}/sig", dir)
-      steepfile = File.read("#{checked}/Steepfile")
-      raise "The checked Steepfile changed shape" unless steepfile.include?('check "app", "test", "lib"')
-      File.write("#{dir}/Steepfile", steepfile.sub('check "app", "test", "lib"', 'check "calls"'))
-      places = {}
-      rbs = []
-      groups.values.each_with_index do |group, index|
-        klass = probe_name(index)
-        head = group.superclass ? "#{klass} < #{group.superclass}" : klass
-        ruby = ["class #{head}"]
-        rbs << "class #{head}"
-        group.cases.grep(Call).each_with_index do |call, number|
-          parameter = call.given ? "(x)" : ""
-          ruby << "  def call#{number}#{parameter} = #{call.code}"
-          rbs << "  def call#{number}: (#{call.given}) -> #{call.returns}"
-          places[["calls/#{klass}.rb", ruby.size]] = call
-        end
-        ruby << "end"
-        rbs << "end"
-        FileUtils.mkdir_p("#{dir}/calls")
-        File.write("#{dir}/calls/#{klass}.rb", ruby.join("\n") + "\n")
-        group.cases.grep(Line).each_with_index do |line, number|
-          text = File.read("#{checked}/#{line.path}")
-          line.subs.each do |from, to|
-            raise "#{key(line)}: #{from.inspect} is not in #{line.path}" unless text.include?(from)
-            text = text.sub(from, to)
+    # Writes the probes into a copy of the checked folder, checks only them,
+    # and gives each case's key with whether the checker refused it.
+    def self.verdicts(checked)
+      Dir.mktmpdir do |dir|
+        FileUtils.cp_r("#{checked}/sig", dir)
+        steepfile = File.read("#{checked}/Steepfile")
+        raise "The checked Steepfile changed shape" unless steepfile.include?('check "app", "test", "lib"')
+        File.write("#{dir}/Steepfile", steepfile.sub('check "app", "test", "lib"', 'check "calls"'))
+        places = {}
+        rbs = []
+        groups.values.each_with_index do |group, index|
+          klass = probe_name(index)
+          head = group.superclass ? "#{klass} < #{group.superclass}" : klass
+          ruby = ["class #{head}"]
+          rbs << "class #{head}"
+          group.cases.grep(Call).each_with_index do |call, number|
+            parameter = call.given ? "(x)" : ""
+            ruby << "  def call#{number}#{parameter} = #{call.code}"
+            rbs << "  def call#{number}: (#{call.given}) -> #{call.returns}"
+            places[["calls/#{klass}.rb", ruby.size]] = call
           end
-          path = "calls/#{klass}_#{number}/#{line.path}"
-          FileUtils.mkdir_p(File.dirname("#{dir}/#{path}"))
-          File.write("#{dir}/#{path}", text)
-          places[[path, line.line]] = line
+          ruby << "end"
+          rbs << "end"
+          FileUtils.mkdir_p("#{dir}/calls")
+          File.write("#{dir}/calls/#{klass}.rb", ruby.join("\n") + "\n")
+          group.cases.grep(Line).each_with_index do |line, number|
+            text = File.read("#{checked}/#{line.path}")
+            line.subs.each do |from, to|
+              raise "#{key(line)}: #{from.inspect} is not in #{line.path}" unless text.include?(from)
+              text = text.sub(from, to)
+            end
+            path = "calls/#{klass}_#{number}/#{line.path}"
+            FileUtils.mkdir_p(File.dirname("#{dir}/#{path}"))
+            File.write("#{dir}/#{path}", text)
+            places[[path, line.line]] = line
+          end
         end
+        File.write("#{dir}/sig/zz_shop_calls.rbs", rbs.join("\n") + "\n")
+        project = Sigfactory::Project.open(dir)
+        refused = Hash.new(false)
+        project.diagnostics(untyped: true).each do |diagnostic, _|
+          id = diagnostic.id
+          raise "Steep did not check #{diagnostic.path}: #{diagnostic.message}" if id == "Sigfactory::NotChecked"
+          raise "The probe signatures do not load: #{diagnostic.message}" if diagnostic.path.start_with?("sig/")
+          next if id.start_with?("Sigfactory::")
+          refused[[diagnostic.path, diagnostic.line]] = true
+        end
+        places.to_h { |place, item| [key(item), refused[place] == item.refused] }
       end
-      File.write("#{dir}/sig/zz_shop_calls.rbs", rbs.join("\n") + "\n")
-      project = Sigfactory::Project.open(dir)
-      refused = Hash.new(false)
-      project.diagnostics(untyped: true).each do |diagnostic, _|
-        id = diagnostic.id
-        raise "Steep did not check #{diagnostic.path}: #{diagnostic.message}" if id == "Sigfactory::NotChecked"
-        raise "The probe signatures do not load: #{diagnostic.message}" if diagnostic.path.start_with?("sig/")
-        next if id.start_with?("Sigfactory::")
-        refused[[diagnostic.path, diagnostic.line]] = true
-      end
-      places.to_h { |place, item| [key(item), refused[place] == item.refused] }
     end
-  end
 
-  def self.check(checked)
-    holes = File.readlines(HOLES, chomp: true).reject { _1.empty? || _1.start_with?("#") }
-    results = verdicts(checked)
-    unknown = holes - results.keys
-    raise "Holes that name no case: #{unknown}" unless unknown.empty?
-    lost = results.filter_map { |name, held| name if !held && !holes.include?(name) }
-    closed = holes.select { results.fetch(_1) }
-    raise "Verdicts the pipeline no longer gives:\n#{lost.join("\n")}" unless lost.empty?
-    raise "Holes that closed; take them out of #{File.basename(HOLES)}:\n#{closed.join("\n")}" unless closed.empty?
-    raise "#{holes.size} known holes; the limit is #{HOLE_LIMIT}" if holes.size > HOLE_LIMIT
-    raise "#{holes.size} known holes; lower HOLE_LIMIT to it" if holes.size < HOLE_LIMIT
-    puts "The pipeline's shop signatures gave #{results.size - holes.size} of #{results.size} verdicts; #{holes.size} are known holes."
+    def self.check(checked)
+      holes = File.readlines(HOLES, chomp: true).reject { _1.empty? || _1.start_with?("#") }
+      results = verdicts(checked)
+      unknown = holes - results.keys
+      raise "Holes that name no case: #{unknown}" unless unknown.empty?
+      lost = results.filter_map { |name, held| name if !held && !holes.include?(name) }
+      closed = holes.select { results.fetch(_1) }
+      raise "Verdicts the pipeline no longer gives:\n#{lost.join("\n")}" unless lost.empty?
+      raise "Holes that closed; take them out of #{File.basename(HOLES)}:\n#{closed.join("\n")}" unless closed.empty?
+      raise "#{holes.size} known holes; the limit is #{HOLE_LIMIT}" if holes.size > HOLE_LIMIT
+      raise "#{holes.size} known holes; lower HOLE_LIMIT to it" if holes.size < HOLE_LIMIT
+      puts "The pipeline's shop signatures gave #{results.size - holes.size} of #{results.size} verdicts; #{holes.size} are known holes."
+    end
   end
 end
 
 # Queries a model answers from its columns, enums and associations.
-CallVerdicts.group("model queries") do
+Pipeline::CallVerdicts.group("model queries") do
   accepts "count by customer", 'Order.placed.where(customer_id: Customer.find_by!(email: "a@b").id).count', returns: "Integer"
   accepts "association pluck", 'Order.where(status: "pending").first!.line_items.pluck(:sku)', returns: "Array[String?]"
   accepts "enum reader", "Order.where(status: :paid).first!.status", returns: "String?"
@@ -154,7 +156,7 @@ CallVerdicts.group("model queries") do
 end
 
 # The declarations in the model bodies, and changed ones.
-CallVerdicts.group("model declarations") do
+Pipeline::CallVerdicts.group("model declarations") do
   accepts "abstract class", "ApplicationRecord.primary_abstract_class"
   accepts "polymorphic belongs_to", "Comment.belongs_to :commentable, polymorphic: true"
   accepts "typed id attribute", "Customer.attribute :id, Customer::Id.type"
@@ -185,7 +187,7 @@ CallVerdicts.group("model declarations") do
 end
 
 # Ids of one table are not ids of another, through their types too.
-CallVerdicts.group("typed ids") do
+Pipeline::CallVerdicts.group("typed ids") do
   accepts "value of an id", "Customer::Id[x].value", given: "Integer", returns: "Integer"
   accepts "where by the right id", "Order.placed.where(customer_id: Customer::Id[x]).count", given: "Integer", returns: "Integer"
   refuses "value of an id is not a string", "Customer::Id[x].value", given: "String", returns: "Integer"
@@ -198,7 +200,7 @@ CallVerdicts.group("typed ids") do
 end
 
 # What a concern adds to the models that include it, and its bodies.
-CallVerdicts.group("concerns") do
+Pipeline::CallVerdicts.group("concerns") do
   accepts "label on a customer", "x.label", given: "Customer", returns: "String"
   accepts "label on a coupon", "x.label", given: "Coupon", returns: "String"
   accepts "label on a subclass", "x.label", given: "GiftCoupon", returns: "String"
@@ -224,7 +226,7 @@ CallVerdicts.group("concerns") do
 end
 
 # Association scopes and the blocks that extend an association.
-CallVerdicts.group("association scopes") do
+Pipeline::CallVerdicts.group("association scopes") do
   accepts "extension method", "x.orders.paid_total", given: "Coupon"
   accepts "extend module", "x.orders.heading", given: "Customer", returns: "String"
   accepts "has_one scope", "x.last_order&.status", given: "Customer", returns: "String?"
@@ -245,7 +247,7 @@ CallVerdicts.group("association scopes") do
 end
 
 # A value type's conversions, and a sum of its column.
-CallVerdicts.group("value types") do
+Pipeline::CallVerdicts.group("value types") do
   accepts "cast", "Money::Type.new.cast(x)&.cents", given: "Money", returns: "Integer?"
   accepts "serialize", "Money::Type.new.serialize(x)", given: "Money", returns: "Integer?"
   accepts "deserialize", "Money::Type.new.deserialize(x)&.cents", given: "String", returns: "Integer?"
@@ -259,7 +261,7 @@ CallVerdicts.group("value types") do
 end
 
 # The arguments of the query methods, on a model and on an association.
-CallVerdicts.group("query arguments") do
+Pipeline::CallVerdicts.group("query arguments") do
   { "Order" => nil, "x.orders" => "Customer" }.each do |receiver, given|
     where = given ? "on an association" : "on a model"
     %w[eager_load includes joins left_joins left_outer_joins preload].each do |method|
@@ -277,7 +279,7 @@ end
 
 # The records a select loads have only the columns it named, and a later
 # select adds to them while reselect replaces them.
-CallVerdicts.group("selections") do
+Pipeline::CallVerdicts.group("selections") do
   {
     "select(:status)" => [true, false], "select(:total)" => [false, true],
     "reselect(:status)" => [true, false], "reselect(:total)" => [false, true],
@@ -303,7 +305,7 @@ end
 
 # Qualified columns after a join: an outer join makes each joined column
 # nilable, and a later belongs_to read stays nilable after an inner join.
-CallVerdicts.group("joins") do
+Pipeline::CallVerdicts.group("joins") do
   %w[joins left_joins left_outer_joins].each do |method|
     s = method == "joins" ? "" : "?"
     { "customer" => ["customers", "Customer::Id", "name", "String#{s}", "email", "String?"],
@@ -325,7 +327,7 @@ end
 
 # Tests and their assertions. A well-typed assertion can still fail when it
 # runs; the type checker refuses only what cannot be called so.
-CallVerdicts.group("tests", superclass: "ActiveSupport::TestCase") do
+Pipeline::CallVerdicts.group("tests", superclass: "ActiveSupport::TestCase") do
   accepts "assertion result", "assert_equal(1, 1.0)", returns: "true"
   accepts "two values", "assert_equal 1, 2"
   accepts "empty string", 'assert_empty ""'
@@ -340,4 +342,4 @@ CallVerdicts.group("tests", superclass: "ActiveSupport::TestCase") do
   refuses "test with no block", 'self.class.test("no block")'
 end
 
-CallVerdicts.check(ARGV.fetch(0)) if $PROGRAM_NAME == __FILE__
+Pipeline::CallVerdicts.check(ARGV.fetch(0)) if $PROGRAM_NAME == __FILE__

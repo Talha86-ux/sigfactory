@@ -37,7 +37,7 @@ class DataMembersTest < Minitest::Test
     text, report, files = shop
     assert report[:written], report.inspect
     annotated = Contracts.annotated(files, report.fetch(:annotations))
-    errors = Chain.measure(annotated, text).fetch(:diagnostics).sort_by { _1[:line] }
+    errors = Pipeline::Chain.measure(annotated, text).fetch(:diagnostics).sort_by { _1[:line] }
     assert_equal [3, 4, 6], errors.map { _1[:line] }, errors.inspect
     assert_equal "Sigfactory::UntypedCall", errors.first[:id]
     assert_match(/::Order::Item.*rate/, errors[1][:message])
@@ -56,7 +56,7 @@ class DataMembersTest < Minitest::Test
       Order::Item.new(10, 2, 1)
       Order::Item.new(price: 10, tax: 2, total: 12)
     RUBY
-    errors = Chain.measure({ "app/models/cart.rb" => calls }, text).fetch(:diagnostics)
+    errors = Pipeline::Chain.measure({ "app/models/cart.rb" => calls }, text).fetch(:diagnostics)
     assert_equal [5, 6, 7], errors.map { _1[:line] }.uniq.sort, errors.inspect
   end
 

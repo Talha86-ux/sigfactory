@@ -56,7 +56,7 @@ class PortableScannedModelTest < Minitest::Test
     parcels.gives("(::Crate::_Parcels & ::ParcelListing)", **found.except(:type), extension: "ParcelListing")
     assert_equal [1, nil, "ParcelListing", "Parcel"], [crate.entries, parcels.left, parcels[:extension], parcels[:target]]
     # The row of the scan is the one record: the render reads what was said.
-    assert_includes Models.render(report), "class ::Crate < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\n  def parcels: () -> (::Crate::_Parcels & ::ParcelListing)\nend\n"
+    assert_includes Pipeline::Models.render(report), "class ::Crate < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\n  def parcels: () -> (::Crate::_Parcels & ::ParcelListing)\nend\n"
   end
 
   def test_a_reader_is_typed_once_unless_the_stage_names_the_type_it_replaces

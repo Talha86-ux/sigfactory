@@ -82,9 +82,9 @@ module PortableGemConstants
       # Record's order, takes the methods that contract leaves out.
       if declared.include?(full)
         decls ||= RBS::Parser.parse_signature(signature).last
-        have = LibrarySurface.answered(decls, full)
+        have = Pipeline::LibrarySurface.answered(decls, full)
         body = PortableApplication.untyped(row.fetch("instance"), have.fetch(:instance, [])) +
-          LibrarySurface.private_untyped(row.fetch("private_instance", []), have.fetch(:instance, []) + row.fetch("instance")) +
+          Pipeline::LibrarySurface.private_untyped(row.fetch("private_instance", []), have.fetch(:instance, []) + row.fetch("instance")) +
           PortableApplication.untyped(row.fetch("singleton"), have.fetch(:singleton, []), "self.")
         text << "#{kinds.fetch(full, 'module')} #{full}\n#{body}end\n" unless body.empty?
         next
@@ -98,7 +98,7 @@ module PortableGemConstants
       end
       kind = row.fetch("kind") == "class" ? "class" : "module"
       body = PortableApplication.untyped(row.fetch("instance"), []) +
-        LibrarySurface.private_untyped(row.fetch("private_instance", []), row.fetch("instance")) +
+        Pipeline::LibrarySurface.private_untyped(row.fetch("private_instance", []), row.fetch("instance")) +
         PortableApplication.untyped(row.fetch("singleton"), [], "self.")
       text << "#{kind} #{full}\n#{body}end\n"
       declared << full
@@ -134,7 +134,7 @@ module PortableGemConstants
       expected << [ruby.size, "Ruby::NoMethod"]
     end
     return { accepted: 0, rejected: 0 } if expected.empty?
-    diagnostics = Chain.measure({ "app/gem_constant_probe.rb" => (ruby << "end").join("\n") },
+    diagnostics = Pipeline::Chain.measure({ "app/gem_constant_probe.rb" => (ruby << "end").join("\n") },
       signature + (rbs << "end\n").join("\n")).fetch(:diagnostics)
     raise "Unexpected gem constant diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     { accepted: expected.size, rejected: expected.size }

@@ -50,7 +50,7 @@ module Contracts
         query_methods = ReplacedReturns.members(declarations.fetch("#{target}::_Query"), replacements, QUERY_STEPS,
           excluding: [:destroy_all])
         chain_methods = ReplacedReturns.members(declarations.fetch("#{target}::_WhereChain"), replacements, CHAIN_STEPS)
-        initial = "interface #{collection}\n#{Models.collection_readers(row.fetch(:target))}end\n"
+        initial = "interface #{collection}\n#{::Pipeline::Models.collection_readers(row.fetch(:target))}end\n"
         page.rewrite do |text|
           text.sub(initial, "interface #{collection}\n#{collection_methods}  def first!: () -> #{target}\nend\n") or
             raise "Missing through association interface #{collection}"

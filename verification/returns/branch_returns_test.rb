@@ -44,7 +44,7 @@ class BranchReturnsTest < Minitest::Test
 
     calls = "class Probe\n def yes = TicketState.ready(true)\n def wrong = TicketState.ready(false)\nend"
     types = "class Probe\n def yes: () -> (String | nil)\n def wrong: () -> String\nend"
-    failures = Chain.measure({ "app/probe.rb" => calls }, signature + types)[:diagnostics]
+    failures = Pipeline::Chain.measure({ "app/probe.rb" => calls }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], failures.map { _1.values_at(:line, :id) }
   end
 end

@@ -140,7 +140,7 @@ module Contracts
       # class includes by name: Active Support runs those on the class, so
       # they are the class's calls too.
       def included_calls(files, name, klass)
-        included = Includers.included_names(name, klass)
+        included = ::Pipeline::Includers.included_names(name, klass)
         calls = []
         files.each do |path, text|
           next unless path.end_with?(".rb")

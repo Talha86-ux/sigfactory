@@ -101,7 +101,7 @@ module Contracts
     end
 
     def self.signature(row)
-      "interface #{row.fetch(:interface)}\n#{Models.collection_readers(row.fetch(:target))}end\n"
+      "interface #{row.fetch(:interface)}\n#{::Pipeline::Models.collection_readers(row.fetch(:target))}end\n"
     end
 
     # The reader gives its interface, whose rows are the target's; Lean

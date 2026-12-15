@@ -37,7 +37,7 @@ class TupleReturnsTest < Minitest::Test
 
     calls = "class Probe\n def read = LabelPair.combine(1, 'x')\n def wrong = LabelPair.combine(1, 'x')\nend"
     types = "class Probe\n def read: () -> [String, Integer, Integer]\n def wrong: () -> [Integer, String, Integer]\nend"
-    errors = Chain.measure({ "app/probe.rb" => calls }, signature + types)[:diagnostics]
+    errors = Pipeline::Chain.measure({ "app/probe.rb" => calls }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], errors.map { _1.values_at(:line, :id) }
   end
 end

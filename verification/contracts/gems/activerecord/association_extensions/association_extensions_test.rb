@@ -71,7 +71,7 @@ class AssociationExtensionsTest < Minitest::Test
     RBS
     assert_equal [%w[Crate parcels ParcelListing]], written.fetch(:named).map { _1.values_at(:owner, :association, :module) }
     assert_equal [%w[Rack parcels Rack::ParcelsAssociationExtension]], written.fetch(:blocks).map { _1.values_at(:owner, :association, :module) }
-    rendered = Models.render(report)
+    rendered = Pipeline::Models.render(report)
     assert_includes rendered, "  def parcels: () -> (::Crate::_Parcels & ::ParcelListing)\n"
     assert_includes rendered, "  def parcels: () -> (::Rack::_Parcels & ::Rack::ParcelsAssociationExtension)\n"
     rack = models.find { _1.name == "Rack" }.association("parcels")
@@ -102,7 +102,7 @@ class AssociationExtensionsTest < Minitest::Test
     report, models = scan
     _, written = written("association_extensions", files: FILES, models:, sources: {})
     assert_equal "no conformance ran", written.fetch(:unresolved)
-    refute_includes Models.render(report), "def parcels"
+    refute_includes Pipeline::Models.render(report), "def parcels"
   end
 
   def test_no_extended_collection_needs_no_conformance

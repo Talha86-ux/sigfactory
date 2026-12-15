@@ -68,7 +68,7 @@ module MigrationCompatibility
 
   def self.signatures(model_files, schema, callers, caller_rbs: "")
     report = scan(model_files, schema)
-    base = Models.render(report)
+    base = Pipeline::Models.render(report)
     base += "module ::ActiveSupport\nend\n" unless base.include?("module ::ActiveSupport")
     with_updates, = UpdateKeywordSets.render(callers, report, base)
     [report, with_updates + caller_rbs]
@@ -148,8 +148,8 @@ module MigrationCompatibility
   def self.compare(old_models:, old_schema:, new_models:, new_schema:, callers:, caller_rbs: "")
     old_report, old_rbs = signatures(old_models, old_schema, callers, caller_rbs:)
     new_report, new_rbs = signatures(new_models, new_schema, callers, caller_rbs:)
-    old_measure = Chain.measure(callers, old_rbs)
-    new_measure = Chain.measure(callers, new_rbs)
+    old_measure = Pipeline::Chain.measure(callers, old_rbs)
+    new_measure = Pipeline::Chain.measure(callers, new_rbs)
     old_errors = errors(old_measure.fetch(:diagnostics))
     new_errors = errors(new_measure.fetch(:diagnostics))
     {

@@ -589,7 +589,7 @@ class ContractsTest < Minitest::Test
       assert_equal({ plain_columns: { written: true }, plain_reader: { typed: %w[Parcel#id Parcel#label] } }, report[:contracts])
       assert_equal ["::String?", nil, :plain], scan.fetch(:models).first.fetch(:columns).last.values_at(:type, :reason, :codec)
       assert_match(/did not say what it wrote from the sheets of the models, which plain_columns, plain_reader/, assert_raises(Contracts::Refused) { stages.probes }.message)
-      whole = Models.render(scan) + declared
+      whole = Pipeline::Models.render(scan) + declared
       assert_includes whole, "class ::Parcel < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\nend\n"
       stages.sheets_written(whole)
       assert_equal whole, File.read(File.join(output, "contracts/plain_columns/signature.rbs"))

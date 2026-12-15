@@ -41,7 +41,7 @@ class SavedWorldTest < Minitest::Test
   def test_each_reader_is_written_as_a_saved_record_gives_it
     readers = [reader("::Stamp", "ink", "::String?", "::String"), reader("::Stamp", "sent_at", "#{TIME} | nil", TIME),
                reader("::Post::Parcel", "stamp", "::Stamp?", "::Stamp")]
-    world = SavedWorld.of(SIGNATURES, readers)
+    world = Pipeline::SavedWorld.of(SIGNATURES, readers)
     expected = SIGNATURES.sub("def ink: () -> ::String?", "def ink: () -> ::String")
       .sub("def sent_at: () -> (#{TIME} | nil)", "def sent_at: () -> (#{TIME})")
       .sub("def stamp: () -> ::Stamp?\n", "def stamp: () -> ::Stamp\n")
@@ -52,7 +52,7 @@ class SavedWorldTest < Minitest::Test
   end
 
   def test_a_union_in_the_place_of_another_type_brings_its_parentheses
-    world = SavedWorld.of("class ::Stamp\n  def owner: () -> (::Clerk | ::Sender)?\nend\n",
+    world = Pipeline::SavedWorld.of("class ::Stamp\n  def owner: () -> (::Clerk | ::Sender)?\nend\n",
       [reader("::Stamp", "owner", "(::Clerk | ::Sender)?", "::Clerk | ::Sender")])
     assert_equal "class ::Stamp\n  def owner: () -> (::Clerk | ::Sender)\nend\n", world.text
   end
@@ -61,7 +61,7 @@ class SavedWorldTest < Minitest::Test
     readers = [reader("::Stamp", "ink", "::String?", "::String"), reader("::Stamp", "colour", "::String?", "::String"),
                reader("::Stamp", "glued?", "bool?", "bool"), reader("::Stamp", "label", "::String?", "::String"),
                reader("::Stamp", "note", "::String?", "::String"), reader("::Stamp", "weight", "::Integer?", "::Integer")]
-    world = SavedWorld.of(SIGNATURES, readers)
+    world = Pipeline::SavedWorld.of(SIGNATURES, readers)
     assert_equal SIGNATURES.sub("def ink: () -> ::String?", "def ink: () -> ::String"), world.text
     assert_equal %w[ink], world.written.map { _1[:reader] }
     assert_equal({ "colour" => "no reader is declared", "glued?" => "the reader is declared 2 times",
@@ -71,7 +71,7 @@ class SavedWorldTest < Minitest::Test
   end
 
   def test_no_reader_gives_the_signatures_as_they_are
-    world = SavedWorld.of(SIGNATURES, [])
+    world = Pipeline::SavedWorld.of(SIGNATURES, [])
     assert_same SIGNATURES, world.text
     assert_equal [[], []], [world.written, world.left]
   end
@@ -83,7 +83,7 @@ class SavedWorldTest < Minitest::Test
     only_nil = error("app/stamp.rb", 7)
     hidden = error("app/stamp.rb", 7, "Ruby::ArgumentTypeMismatch")
     warning = error("app/parcel.rb", 1, "Ruby::UnknownConstant", "warning")
-    groups = SavedWorld.groups([stays, only_nil, warning, stays], [stays.merge(message: "refused in other words"), hidden, warning])
+    groups = Pipeline::SavedWorld.groups([stays, only_nil, warning, stays], [stays.merge(message: "refused in other words"), hidden, warning])
     assert_equal [stays.merge(message: "refused in other words"), hidden], groups[:first]
     assert_equal [only_nil], groups[:second]
     assert_equal [hidden], groups[:uncovered]
@@ -93,9 +93,9 @@ class SavedWorldTest < Minitest::Test
     stays = error("app/stamp.rb", 3)
     in_a_callback = error("app/stamp.rb", 7)
     passes = error("app/stamp.rb", 9)
-    groups = SavedWorld.groups([stays, in_a_callback, passes], [stays, in_a_callback], [stays])
+    groups = Pipeline::SavedWorld.groups([stays, in_a_callback, passes], [stays, in_a_callback], [stays])
     assert_equal [[stays, in_a_callback], [passes], [in_a_callback], []], groups.values_at(:first, :second, :unsaved, :uncovered)
-    refute SavedWorld.groups([stays], [stays]).key?(:unsaved)
+    refute Pipeline::SavedWorld.groups([stays], [stays]).key?(:unsaved)
   end
 
   # A stamp, a rare stamp below it with a reader of its own, a plain
@@ -151,9 +151,9 @@ class SavedWorldTest < Minitest::Test
     stamp = %w[::Parcel ::Letter ::Postcard ::Ticket ::Label ::Seal].map { reader(_1, "stamp", "::Stamp?", "::Stamp") }
     readers = [reader("::Stamp", "ink", "::String?", "::String"), reader("::Stamp", "sent_at", "#{TIME} | nil", TIME),
                reader("::Stamp::Rare", "year", "::Integer?", "::Integer"), *stamp]
-    world = SavedWorld.of(OFFICE, readers)
+    world = Pipeline::SavedWorld.of(OFFICE, readers)
     assert_empty world.left
-    [world, SavedWorld.unsaved(world)]
+    [world, Pipeline::SavedWorld.unsaved(world)]
   end
 
   def test_a_model_gets_an_interface_with_its_readers_as_they_were_written
@@ -215,7 +215,7 @@ class SavedWorldTest < Minitest::Test
   end
 
   def test_no_reader_gives_no_unsaved_type
-    form = SavedWorld.unsaved(SavedWorld.of(OFFICE, []))
+    form = Pipeline::SavedWorld.unsaved(Pipeline::SavedWorld.of(OFFICE, []))
     assert_equal [OFFICE, [], [], []], [form.text, form.owners, form.constructed, form.left]
   end
 
@@ -239,7 +239,7 @@ class SavedWorldTest < Minitest::Test
         written = tc.draw(sampled_from(types))
         reader(owner, name, RBS::Parser.parse_type(written).to_s, saved.fetch(written))
       end
-      world = SavedWorld.of(text, readers)
+      world = Pipeline::SavedWorld.of(text, readers)
       assert_equal readers, (world.written + world.left).sort_by { readers.index(_1) }
       assert(world.left.all? { _1[:left] })
       anew = world.written.to_h { [[_1[:owner], _1[:reader]], RBS::Parser.parse_type(_1[:gives]).to_s] }
@@ -271,8 +271,8 @@ class SavedWorldTest < Minitest::Test
         written = declared.fetch(owner).fetch(name)
         reader(owner, name, RBS::Parser.parse_type(written).to_s, saved.fetch(written))
       end
-      world = SavedWorld.of(text, readers)
-      form = SavedWorld.unsaved(world)
+      world = Pipeline::SavedWorld.of(text, readers)
+      form = Pipeline::SavedWorld.unsaved(world)
       assert form.text.start_with?(world.text)
       holders = readers.map { _1[:owner] }.uniq
       assert_equal [holders, holders, []], [form.owners, form.constructed, form.left]

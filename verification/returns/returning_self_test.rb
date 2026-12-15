@@ -59,7 +59,7 @@ class ReturningSelfTest < Minitest::Test
         def wrong(label) = label.same
       end
     SOURCE
-    results = Chain.measure({ "app/self_probe.rb" => source }, signatures)[:diagnostics]
+    results = Pipeline::Chain.measure({ "app/self_probe.rb" => source }, signatures)[:diagnostics]
     assert_equal [[5, "Ruby::MethodBodyTypeMismatch"]], results.map { _1.values_at(:line, :id) }
   end
 end

@@ -114,7 +114,7 @@ module Contracts
     def self.signatures(rows)
       rows.filter_map do |row|
         next unless row[:polymorphic_as]
-        "interface #{row.fetch(:interface)}\n#{Models.collection_readers(row.fetch(:target))}end\n"
+        "interface #{row.fetch(:interface)}\n#{::Pipeline::Models.collection_readers(row.fetch(:target))}end\n"
       end.join
     end
 

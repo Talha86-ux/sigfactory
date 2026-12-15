@@ -52,7 +52,7 @@ module UpdateKeywordSets
     path = model[:path]
     klass = files[path] && Prism.parse(files[path]).value.breadth_first_search { _1.is_a?(Prism::ClassNode) }
     return [path] unless klass
-    Includers.included_paths(files, model[:owner], klass) + [path]
+    Pipeline::Includers.included_paths(files, model[:owner], klass) + [path]
   end
 
   def self.arguments(model, keys, datetime = false)

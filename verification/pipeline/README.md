@@ -2,6 +2,8 @@
 
 What runs the contracts over an application: the chain of stages, the checks around it, and the shop smoke plan. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
 
+The folder is one module, `Pipeline`, as `contracts/` is `Contracts`: `Pipeline::Chain` (the chain of stages), `Pipeline::Models`, `Pipeline::Skeletons`, `Pipeline::SavedWorld`, `Pipeline::Impact`, and the other parts. Code inside `module Contracts` names a part as `::Pipeline::...`.
+
 ## Static evaluation on another Rails application
 
 Run from this repository with a trusted application checkout, a directory

@@ -38,7 +38,7 @@ class ChainTest < Minitest::Test
   def loaded_libraries(observation)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(observation)) if observation
-      Chain.loaded_libraries(dir)
+      Pipeline::Chain.loaded_libraries(dir)
     end
   end
 
@@ -60,9 +60,9 @@ class ChainTest < Minitest::Test
     files = { "app/card.rb" => "class Card\n  def host = URI.parse(\"https://example.test/\").host\nend\n" }
     signature = "class ::Card\n  def host: () -> ::String?\nend\n"
 
-    assert_equal({ "Ruby::UnknownConstant" => 1, "Sigfactory::UntypedCall" => 2 }, Chain.measure(files, signature).fetch(:codes))
-    assert_equal({}, Chain.measure(files, signature, %w[uri]).fetch(:codes))
-    Chain.checking(files, signature, %w[uri]) { |_, dir| assert_includes File.read("#{dir}/Steepfile"), "  library \"uri\"\n" }
+    assert_equal({ "Ruby::UnknownConstant" => 1, "Sigfactory::UntypedCall" => 2 }, Pipeline::Chain.measure(files, signature).fetch(:codes))
+    assert_equal({}, Pipeline::Chain.measure(files, signature, %w[uri]).fetch(:codes))
+    Pipeline::Chain.checking(files, signature, %w[uri]) { |_, dir| assert_includes File.read("#{dir}/Steepfile"), "  library \"uri\"\n" }
   end
 
   def test_a_concern_one_class_includes_reads_as_that_class
@@ -88,14 +88,14 @@ class ChainTest < Minitest::Test
       "app/models/concerns/naming.rb" => "module Naming\n  def name = 'x'\nend\n",
       "app/models/crate.rb" => "class Crate\n  include Naming\nend\n"
     }
-    sole = Chain.sole_includers(files, Set["Shelf", "Crate"])
+    sole = Pipeline::Chain.sole_includers(files, Set["Shelf", "Crate"])
     assert_equal({ "Labeled" => "Shelf" }, sole)
-    text = Chain.concern_signature(files, "Labeled", true, Set["Naming"])
+    text = Pipeline::Chain.concern_signature(files, "Labeled", true, Set["Naming"])
     assert_includes text, "module ::Labeled\n  extend ::ActiveSupport::Concern\n  include ::Naming\n"
     assert_includes text, "  def label: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes text, "  private def tidy: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes text, "module ::Labeled::ClassMethods\n  def labeled: () ?{ (?) -> untyped } -> untyped\nend\n"
-    checked = Chain.included_blocks(files, sole.transform_values { "singleton(::#{_1})" })
+    checked = Pipeline::Chain.included_blocks(files, sole.transform_values { "singleton(::#{_1})" })
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Shelf)\n"
     assert_equal files.fetch("app/models/shelf.rb"), checked.fetch("app/models/shelf.rb")
   end
@@ -107,9 +107,9 @@ class ChainTest < Minitest::Test
       "app/models/concerns/tagged.rb" => "module Tagged\n  def tag = 1\nend\n",
       "config/initializers/labels.rb" => "Crate.include Labeled\nCrate.class_eval do\n  include ::Tagged\nend\n"
     }
-    assert_equal Set["Labeled", "Tagged"], Chain.mixed_elsewhere(files)
-    assert_empty Chain.sole_includers(files, Set["Shelf"], Chain.mixed_elsewhere(files))
-    assert_equal({ "Labeled" => "Shelf", "Tagged" => "Shelf" }, Chain.sole_includers(files, Set["Shelf"]))
+    assert_equal Set["Labeled", "Tagged"], Pipeline::Chain.mixed_elsewhere(files)
+    assert_empty Pipeline::Chain.sole_includers(files, Set["Shelf"], Pipeline::Chain.mixed_elsewhere(files))
+    assert_equal({ "Labeled" => "Shelf", "Tagged" => "Shelf" }, Pipeline::Chain.sole_includers(files, Set["Shelf"]))
   end
 
   def test_a_concern_several_classes_include_reads_as_their_union
@@ -127,31 +127,31 @@ class ChainTest < Minitest::Test
         end
       RUBY
     }
-    shared = Chain.shared_includers(files, Set["Shelf", "Crate"])
+    shared = Pipeline::Chain.shared_includers(files, Set["Shelf", "Crate"])
     assert_equal({ "Labeled" => %w[Crate Shelf] }, shared)
-    assert_empty Chain.shared_includers(files, Set["Shelf"])
-    assert_includes Chain.concern_signature(files, "Labeled", true, Set[]), "  KINDS: untyped\n"
-    checked = Chain.included_blocks(files, { "Labeled" => "singleton(::Crate) | singleton(::Shelf)" })
+    assert_empty Pipeline::Chain.shared_includers(files, Set["Shelf"])
+    assert_includes Pipeline::Chain.concern_signature(files, "Labeled", true, Set[]), "  KINDS: untyped\n"
+    checked = Pipeline::Chain.included_blocks(files, { "Labeled" => "singleton(::Crate) | singleton(::Shelf)" })
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Crate) | singleton(::Shelf)\n"
   end
 
   def test_the_render_puts_models_on_active_record_itself_where_the_app_has_no_application_record
     report = Schema.scan({ "app/model.rb" => "class Book < ActiveRecord::Base\nend\n" }, SCHEMA)
-    text = Models.render(report)
+    text = Pipeline::Models.render(report)
     assert_includes text, "class ::Book < ::ActiveRecord::Base\n"
     refute_includes text, "ApplicationRecord"
-    assert_equal "class ::Book < ::ActiveRecord::Base", Models.header(text, "::Book")
+    assert_equal "class ::Book < ::ActiveRecord::Base", Pipeline::Models.header(text, "::Book")
   end
 
   def test_the_render_declares_the_module_around_a_namespaced_model
     files = { "app/models/shop.rb" => "module Shop\nend\n", "app/models/shop/book.rb" => "class Shop::Book < ApplicationRecord\nend\n",
               "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\nend\n" }
     report = Schema.scan(files, SCHEMA, "Shop::Book" => "books")
-    assert_includes Models.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
+    assert_includes Pipeline::Models.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
   end
 
   def test_the_render_writes_a_reader_for_each_typed_column_alone
-    text = Models.render(scan("belongs_to :shelf"))
+    text = Pipeline::Models.render(scan("belongs_to :shelf"))
     assert_includes text, "def title: () -> ::String?"
     refute_includes text, "def published_at:"
     refute_includes text, "def labels:"
@@ -159,14 +159,14 @@ class ChainTest < Minitest::Test
 
   def test_injection_preserves_non_ascii_source
     code = "test '雪' do\n  assert true\nend\n"
-    result, n = Probes.inject(code)
+    result, n = Pipeline::Probes.inject(code)
     assert_equal 1, n
     assert_equal code.b, result.sub("nil.__sigfactory_probe__; ", "")
   end
 
   def test_injection_reaches_a_body_with_ensure
     code = "test 'x' do\n  assert true\nensure\n  cleanup\nend\n"
-    result, n = Probes.inject(code)
+    result, n = Pipeline::Probes.inject(code)
     assert_equal 1, n
     assert_includes result, "nil.__sigfactory_probe__; assert true"
   end

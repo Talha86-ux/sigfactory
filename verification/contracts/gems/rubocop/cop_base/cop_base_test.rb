@@ -33,9 +33,9 @@ class CopBaseTest < Minitest::Test
       Object.new.label(nil)
       Object.new.add_offense(nil)
     RUBY
-    full, = Skeletons.render(files, text, report.fetch(:verified_bases))
+    full, = Pipeline::Skeletons.render(files, text, report.fetch(:verified_bases))
     assert_includes full, "class ::Shop::Rule < ::RuboCop::Cop::Base"
-    errors = Chain.measure(files, full).fetch(:diagnostics)
+    errors = Pipeline::Chain.measure(files, full).fetch(:diagnostics)
     assert_equal [9, 10], errors.map { _1[:line] }.sort, errors.inspect
     assert errors.all? { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("::Object") }
     assert_equal 1, Contracts::CopBase.probe(text, report)

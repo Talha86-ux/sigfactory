@@ -24,14 +24,14 @@ class LibrarySurfaceTest < Minitest::Test
   def render(observation)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(observation))
-      LibrarySurface.render(SIGNATURE, dir)
+      Pipeline::LibrarySurface.render(SIGNATURE, dir)
     end
   end
 
   def declare(observation)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(observation))
-      LibrarySurface.declare(SIGNATURE, dir)
+      Pipeline::LibrarySurface.declare(SIGNATURE, dir)
     end
   end
 
@@ -70,7 +70,7 @@ class LibrarySurfaceTest < Minitest::Test
     # KeyError takes type arguments the conformance does not know.
     assert_includes text, "class ::ActionController::ParameterMissing\n  def param: "
     # Its own initialize takes what new passes it.
-    assert_includes text, "class ::ActionController::RoutingError < ::StandardError\n#{LibrarySurface::INITIALIZE}end\n"
+    assert_includes text, "class ::ActionController::RoutingError < ::StandardError\n#{Pipeline::LibrarySurface::INITIALIZE}end\n"
     # Helpers is not a framework root and nothing declares or lists it, so it may be a class.
     refute_includes text, "DateHelper"
     text, = declare(observation.merge(referenced: referenced.merge("ActionView::Helpers" => { kind: "module", instance: [],
@@ -108,7 +108,7 @@ class LibrarySurfaceTest < Minitest::Test
     text, report = Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(versions: {}, interfaces: { query: [], rows: [] },
         classes: { "ActionDispatch::Request" => { instance: %w[cookies path headers []=], private_instance: [], singleton: [] } }))
-      LibrarySurface.render(signature, dir)
+      Pipeline::LibrarySurface.render(signature, dir)
     end
     assert_includes text, "class ::ActionDispatch::Request\n  def headers: "
     assert_includes text, "  def []=: "
@@ -127,7 +127,7 @@ class LibrarySurfaceTest < Minitest::Test
     RBS
     files = { "app/models/shelf.rb" => "class Shelf < ApplicationRecord\nend\n" }
     booted = { "Shelf" => { "instance" => %w[label tidy], "private_instance" => %w[hidden], "singleton" => %w[sorted] } }
-    text, report = LibrarySurface.models(signature, files, [{ owner: "Shelf", columns: [] }], booted)
+    text, report = Pipeline::LibrarySurface.models(signature, files, [{ owner: "Shelf", columns: [] }], booted)
     assert_includes text, "class ::Shelf\n  def tidy: "
     assert_includes text, "  private def hidden: "
     assert_includes text, "  def self.sorted: "
@@ -164,13 +164,13 @@ class LibrarySurfaceTest < Minitest::Test
   end
 
   def test_an_association_interface_answers_what_the_one_it_copies_answers
-    associations = LibrarySurface.associations(association_rows, { "has_many" => true, "through" => true })
+    associations = Pipeline::LibrarySurface.associations(association_rows, { "has_many" => true, "through" => true })
     assert_equal({ "::Shelf::_Entries" => "::Entry::_Rows", "::Shelf::_EntriesQuery" => "::Entry::_Query",
       "::Shelf::_Notes" => "::Entry::_Rows", "::Shelf::_NotesQuery" => "::Entry::_Query" }, associations)
     text, = Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"),
         JSON.generate(versions: {}, classes: {}, interfaces: { query: %w[where first destroy_all], rows: %w[where build create!] }))
-      LibrarySurface.render(ASSOCIATION, dir, associations)
+      Pipeline::LibrarySurface.render(ASSOCIATION, dir, associations)
     end
     RBS::Parser.parse_signature(text)
     assert_match(/interface ::Shelf::_Entries\n  def build: .*\n  def where: /, text)
@@ -183,16 +183,16 @@ class LibrarySurfaceTest < Minitest::Test
 
   def test_an_association_the_conformance_did_not_see_takes_nothing
     assert_equal({ "::Shelf::_Entries" => "::Entry::_Rows", "::Shelf::_EntriesQuery" => "::Entry::_Query" },
-      LibrarySurface.associations(association_rows, { "has_many" => true, "through" => false }))
-    assert_empty LibrarySurface.associations(association_rows, nil)
+      Pipeline::LibrarySurface.associations(association_rows, { "has_many" => true, "through" => false }))
+    assert_empty Pipeline::LibrarySurface.associations(association_rows, nil)
   end
 
   def test_an_association_interface_hands_a_class_method_on
     signature = "class ::ApplicationRecord\nend\nclass ::Entry < ::ApplicationRecord\nend\n" + ASSOCIATION
     files = { "app/models/entry.rb" => "class Entry < ApplicationRecord\nend\n" }
     booted = { "Entry" => { "instance" => [], "private_instance" => [], "singleton" => %w[recent create!] } }
-    associations = LibrarySurface.associations(association_rows, { "has_many" => true, "through" => true })
-    text, report = LibrarySurface.models(signature, files, [{ owner: "Entry", columns: [] }], booted, associations)
+    associations = Pipeline::LibrarySurface.associations(association_rows, { "has_many" => true, "through" => true })
+    text, report = Pipeline::LibrarySurface.models(signature, files, [{ owner: "Entry", columns: [] }], booted, associations)
     RBS::Parser.parse_signature(text)
     assert_match(/interface ::Shelf::_Notes\n  def recent: /, text)
     assert_match(/interface ::Shelf::_NotesQuery\n(?:  def .*\n)*  def recent: /, text)

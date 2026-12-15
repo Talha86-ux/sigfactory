@@ -52,7 +52,7 @@ expect the old shape.
 
 [migration_compatibility.rb](migration_compatibility.rb) generates RBS for both
 versions through the schema reader (`readers/schema.rb`) and the keyword sets of [the update contract](../contracts/gems/activerecord/updates/), measures the same
-caller files on both versions with `Chain.measure`, returns the newly broken
+caller files on both versions with `Pipeline::Chain.measure`, returns the newly broken
 calls with their path, line, column, id, and message, and emits a Lean
 certificate checked by `lean`. [migration_compatibility_test.rb](migration_compatibility_test.rb)
 checks safe column additions, column removals, null-constraint tightening and

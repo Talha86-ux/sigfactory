@@ -52,7 +52,7 @@ class LiteralKeywordsTest < Minitest::Test
         def unknown = LabelOptions.ready("code", style: "plain", other: 1)
       end
     RUBY
-    diagnostics = Chain.measure({ "app/calls.rb" => calls }, signature + methods)[:diagnostics]
+    diagnostics = Pipeline::Chain.measure({ "app/calls.rb" => calls }, signature + methods)[:diagnostics]
     assert_equal [[4, "Ruby::InsufficientKeywordArguments"], [5, "Ruby::UnexpectedKeywordArgument"]],
                  diagnostics.map { _1.values_at(:line, :id) }.sort
   end

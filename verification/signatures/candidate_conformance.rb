@@ -91,7 +91,7 @@ module CandidateConformance
       calls: results.size, classes: results.map { NAME.bind_call(_1.class).to_s }.tally.sort.to_h,
       misfits: results.reject { _1.is_a?(returns) }.map { NAME.bind_call(_1.class).to_s }.uniq.sort,
       hosts: hosts.map { NAME.bind_call(_1) }.sort, overriders: below.map { NAME.bind_call(_1) }.sort,
-      surfaces: ([facts[:returns]] + outer).to_h { [_1, ClassSurface.of(constant(_1))] }
+      surfaces: ([facts[:returns]] + outer).to_h { [_1, Pipeline::ClassSurface.of(constant(_1))] }
     )
   end
 

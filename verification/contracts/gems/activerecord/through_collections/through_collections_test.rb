@@ -39,7 +39,7 @@ class ThroughCollectionsTest < Minitest::Test
     { owner:, name: "items", interface: "::#{owner}::_ItemsThrough", target: "Item", through: "orders" }
   end
 
-  def initial(row) = "interface #{row.fetch(:interface)}\n#{Models.collection_readers('Item')}end\n"
+  def initial(row) = "interface #{row.fetch(:interface)}\n#{Pipeline::Models.collection_readers('Item')}end\n"
 
   def report(rows, collection: true)
     { contracts: { through_associations: { written: true, rows: } },

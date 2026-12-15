@@ -27,7 +27,7 @@ end
 rbs << "end"
 ruby << "end"
 unless entries.empty?
-  diagnostics = Chain.measure({ "app/probe.rb" => ruby.join("\n") }, signatures + "\n" + rbs.join("\n"))[:diagnostics]
+  diagnostics = Pipeline::Chain.measure({ "app/probe.rb" => ruby.join("\n") }, signatures + "\n" + rbs.join("\n"))[:diagnostics]
   actual = diagnostics.map { _1.values_at(:line, :id) }.sort
   raise "Unexpected constructor diagnostics #{diagnostics}" unless actual == expected
 end

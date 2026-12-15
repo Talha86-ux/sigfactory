@@ -83,7 +83,7 @@ class DependencyStorageTest < Minitest::Test
       end
     RUBY
     types = "class Probe\n  def read: () -> Integer\n  def wrong: () -> String\nend\n"
-    failures = Chain.measure({ "app/probe.rb" => probe }, signature + types)[:diagnostics]
+    failures = Pipeline::Chain.measure({ "app/probe.rb" => probe }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], failures.map { _1.values_at(:line, :id) }
   end
 

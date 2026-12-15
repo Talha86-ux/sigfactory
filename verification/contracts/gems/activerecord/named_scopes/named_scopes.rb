@@ -92,7 +92,7 @@ module Contracts
           extension = methods.map { "  def #{_1.fetch(:name)}: () -> #{query}\n" }.join
           added << "interface #{query}\n#{ordinary}#{extension}end\ninterface #{chain}\n#{negation}end\n"
         end
-        PortableModelQueries.add_methods(rbs, Models.header(rbs, target),
+        PortableModelQueries.add_methods(rbs, ::Pipeline::Models.header(rbs, target),
           "  def self.scope: #{commands.join("\n    | ")}\n#{readers.join}")
       end
       # The readers and the scope overloads go inside the class and the
@@ -202,7 +202,7 @@ module Contracts
       # run it elsewhere: neither gives its scopes here.
       def concern_scopes(files, models)
         sources = files.select { |path, _| path.end_with?(".rb") }
-        sole = Includers.sole_includers(sources, models, Includers.mixed_elsewhere(sources))
+        sole = ::Pipeline::Includers.sole_includers(sources, models, ::Pipeline::Includers.mixed_elsewhere(sources))
         found = Hash.new { |hash, key| hash[key] = [] }
         sources.each do |path, text|
           concern_modules(Prism.parse(text).value).each do |name, node|

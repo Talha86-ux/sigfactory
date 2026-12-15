@@ -35,7 +35,7 @@ class RecordReturnsTest < Minitest::Test
                  DependencyRecordCertificates.extract(fn)
     source = "class Probe\n def good = LabelData.data(42)[:id]\n def wrong = LabelData.data(42)[:ready]\nend"
     types = "class Probe\n def good: () -> Integer\n def wrong: () -> Integer\nend"
-    result = Chain.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
+    result = Pipeline::Chain.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], result.map { _1.values_at(:line, :id) }
   end
 end

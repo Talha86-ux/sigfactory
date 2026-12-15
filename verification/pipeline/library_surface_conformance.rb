@@ -91,7 +91,7 @@ CLASSES = {
   "ActionController::Parameters" => ActionController::Parameters, "ActionDispatch::Request" => ActionDispatch::Request,
   "ActionController::MimeResponds::Collector" => ActionController::MimeResponds::Collector
 }.freeze
-surface = ClassSurface.method(:of)
+surface = Pipeline::ClassSurface.method(:of)
 classes = CLASSES.transform_values(&surface)
 # An integration test hands a message it does not answer to its session
 # when the session answers it (Integration::Runner#method_missing), so it
@@ -140,9 +140,9 @@ if ARGV[2]
   own = (libraries + libraries.map { _1.split("-").first }).uniq
   other_gems = Gem.loaded_specs.values.reject { own.include?(_1.name) }.map { File.join(_1.full_gem_path, "") }
   plan.each do |name, row|
-    value = ClassSurface.loaded(name) or next
+    value = Pipeline::ClassSurface.loaded(name) or next
     next unless (value.is_a?(Class) ? "class" : "module") == row.fetch("kind")
-    standard_libraries[name] = surface.(value).merge(library: row.fetch("library"), outside: ClassSurface.defined_under(value, other_gems))
+    standard_libraries[name] = surface.(value).merge(library: row.fetch("library"), outside: Pipeline::ClassSurface.defined_under(value, other_gems))
   end
 end
 puts JSON.pretty_generate(versions: loaded, classes:, referenced:, interfaces:, features:, standard_libraries:)

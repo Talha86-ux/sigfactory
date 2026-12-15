@@ -6,7 +6,7 @@ require_relative "skeletons"
 
 class SkeletonsTest < Minitest::Test
   def render(files, text = "")
-    Skeletons.render(files, text)
+    Pipeline::Skeletons.render(files, text)
   end
 
   def test_plain_classes_and_their_nested_constants
@@ -27,7 +27,7 @@ class SkeletonsTest < Minitest::Test
   end
 
   def test_a_gem_base_class_and_parslet_rules
-    rbs, report = Skeletons.render({ "app/models/query_parser.rb" => <<~RUBY, "lib/chart.rb" => <<~CHART }, "", ["Parslet::Parser", "Plot::Chart"])
+    rbs, report = Pipeline::Skeletons.render({ "app/models/query_parser.rb" => <<~RUBY, "lib/chart.rb" => <<~CHART }, "", ["Parslet::Parser", "Plot::Chart"])
       class QueryParser < Parslet::Parser
         rule(:space) { match('\\s').repeat(1) }
         rule(:word) { space.maybe >> str("x") }

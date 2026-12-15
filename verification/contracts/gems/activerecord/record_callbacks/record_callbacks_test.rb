@@ -30,7 +30,7 @@ class RecordCallbacksTest < Minitest::Test
 
   def test_only_the_callback_body_reads_the_record
     text, report = shop
-    errors = Chain.measure(FILES, text).fetch(:diagnostics).sort_by { _1[:line] }
+    errors = Pipeline::Chain.measure(FILES, text).fetch(:diagnostics).sort_by { _1[:line] }
     assert_equal [3, 4], errors.map { _1[:line] }
     assert_equal "Type `::Parcel` does not have method `missing_tag`", errors.first[:message]
     assert_equal "Type `singleton(::Parcel)` does not have method `label`", errors.last[:message]

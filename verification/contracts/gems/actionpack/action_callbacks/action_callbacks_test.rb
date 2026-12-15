@@ -49,7 +49,7 @@ class ActionCallbacksTest < Minitest::Test
     text, report = shop
     assert report[:written]
     files = Contracts.annotated({ PATH => SOURCE }, report.fetch(:annotations))
-    errors = Chain.measure(files, text).fetch(:diagnostics)
+    errors = Pipeline::Chain.measure(files, text).fetch(:diagnostics)
     assert_equal [3, 5, 6, 7], errors.map { _1[:line] }.sort
     errors.each do |error|
       assert_equal "Ruby::NoMethod", error[:id]

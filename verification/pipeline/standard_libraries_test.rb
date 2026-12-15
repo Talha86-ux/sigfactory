@@ -52,7 +52,7 @@ class StandardLibrariesTest < Minitest::Test
   # Psych, which the test runner loads, gives every class a yaml_tag; it is
   # left out so the expected text does not depend on the runner.
   def listed(value, outside = {})
-    row = JSON.parse(JSON.generate(ClassSurface.of(value)))
+    row = JSON.parse(JSON.generate(Pipeline::ClassSurface.of(value)))
     row["singleton"] -= ["yaml_tag"]
     row.merge("outside" => { "instance" => [], "singleton" => [] }.merge(outside))
   end
@@ -66,7 +66,7 @@ class StandardLibrariesTest < Minitest::Test
       File.write("#{dir}/stationery.rbs", LIBRARY)
       loader = RBS::EnvironmentLoader.new
       loader.add(path: Pathname(dir))
-      StandardLibraries.surface(loader, signature, observed, dir)
+      Pipeline::StandardLibraries.surface(loader, signature, observed, dir)
     end
   end
 
@@ -119,7 +119,7 @@ class StandardLibrariesTest < Minitest::Test
   end
 
   def test_the_plan_names_the_libraries_own_classes_and_no_core_class
-    names = StandardLibraries.plan.fetch(:names)
+    names = Pipeline::StandardLibraries.plan.fetch(:names)
     assert_equal({ kind: "module", library: "erb" }, names.fetch("ERB::Util"))
     refute names.key?("Array")
     refute names.key?("Time")
@@ -127,14 +127,14 @@ class StandardLibrariesTest < Minitest::Test
 
   def test_a_name_ruby_would_load_on_first_use_is_not_loaded_by_asking
     Stationery.autoload(:Unopened, "stationery/unopened")
-    assert_nil ClassSurface.loaded("Stationery::Unopened")
-    assert_nil ClassSurface.loaded("Stationery::Nothing")
-    assert_same Stationery::Tray, ClassSurface.loaded("Stationery::Tray")
+    assert_nil Pipeline::ClassSurface.loaded("Stationery::Unopened")
+    assert_nil Pipeline::ClassSurface.loaded("Stationery::Nothing")
+    assert_same Stationery::Tray, Pipeline::ClassSurface.loaded("Stationery::Tray")
   end
 
   def test_the_methods_a_folder_defines
     here = File.join(__dir__, "")
-    assert_equal({ instance: %w[push shuffle top], singleton: %w[stacked] }, ClassSurface.defined_under(Stationery::Tray, [here]).transform_values { _1 - ["yaml_tag"] })
-    assert_equal({ instance: [], singleton: [] }, ClassSurface.defined_under(Stationery::Tray, ["/nowhere/"]))
+    assert_equal({ instance: %w[push shuffle top], singleton: %w[stacked] }, Pipeline::ClassSurface.defined_under(Stationery::Tray, [here]).transform_values { _1 - ["yaml_tag"] })
+    assert_equal({ instance: [], singleton: [] }, Pipeline::ClassSurface.defined_under(Stationery::Tray, ["/nowhere/"]))
   end
 end

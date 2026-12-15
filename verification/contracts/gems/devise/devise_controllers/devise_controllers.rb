@@ -21,6 +21,7 @@
 require "prism"
 require_relative "../../../contract"
 require_relative "../../../class_body"
+require_relative "../../../../application/controllers"
 
 module Contracts
   class DeviseControllers < Contract
@@ -85,7 +86,7 @@ module Contracts
       page.observed(classes: chain(parent), helpers: true, sign_in_and_redirect: SIGN_IN)
       page.stop("the parent controller #{parent} is no constant name") unless parent.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
       declared = DeclaredSuperclasses.of(page.text)
-      bases = PortableParameters::BASES
+      bases = Controllers::BASES
       # An application that names a parent the signatures do not know as a
       # controller would get a Devise controller that is none.
       unless bases.include?(parent) || DeclaredSuperclasses.reaches?(parent, bases, declared)

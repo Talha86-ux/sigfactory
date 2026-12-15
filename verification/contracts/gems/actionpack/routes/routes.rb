@@ -14,6 +14,7 @@
 require_relative "../../../contract"
 require_relative "route_plan"
 require_relative "route_queries"
+require_relative "../../../../application/controllers"
 require_relative "route_shapes"
 require_relative "../../../../web/portable_application"
 require_relative "../../../../application/portable_returns"
@@ -113,7 +114,7 @@ module Contracts
       end
       # Rails gives an API controller the routes too (on_load(:action_controller)
       # runs for both bases).
-      controller_roots = controllers.select { PortableParameters::BASES.include?(_1[:parent]) }
+      controller_roots = controllers.select { Controllers::BASES.include?(_1[:parent]) }
       untyped = untyped_helpers(observation, helpers) - controller_defs(files, controllers)
       test_case = test_case_routes?(files) && page.part?(:test_case_routes)
       system_test = system_test_routes?(files) && page.part?(:system_test_routes)

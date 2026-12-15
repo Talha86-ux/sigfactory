@@ -210,8 +210,8 @@ class ContractsTest < Minitest::Test
     assert_equal ["lib/parcel_post/stamp.rb"], partial.partial
     assert_empty partial.unloaded
     stamp = "module ParcelPost\n  # press(ink, later)\n  STAMP = press(ink,\n    paper)\nend\n"
-    assert_equal [3], PortableParameters.source_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0", part: true).fetch(:lines)
-    assert_nil PortableParameters.source_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0")
+    assert_equal [3], LockedFiles.file_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0", part: true).fetch(:lines)
+    assert_nil LockedFiles.file_evidence("lib/parcel_post/stamp.rb", stamp, ["press(ink,"], "parcel_post-1.2.0")
     assert_includes Contracts::Index.text(Contracts.all(dir)), "- Stands on parcel_post: 2 lines of 2 files, each text a part of its line\n"
   end
 

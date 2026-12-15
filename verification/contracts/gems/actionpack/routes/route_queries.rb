@@ -7,7 +7,8 @@
 # Boundary: this file reads source text. It loads no gem.
 
 require "digest"
-require_relative "../../../../web/portable_parameters"
+require_relative "../../../../models/portable_schema"
+require_relative "../../../../application/controllers"
 
 module RouteQueries
   KEY = /\A[a-z_][a-z_0-9]*\z/
@@ -56,7 +57,7 @@ module RouteQueries
 
   def self.call_sites(files)
     files = files.select { |path, _| path.start_with?("app/controllers/", "test/") }
-    controllers = PortableParameters.controllers(files).map { _1.fetch(:owner) }
+    controllers = Controllers.of(files).map { _1.fetch(:owner) }
     owners = PortableSchema.model_nodes(files)
     owners.flat_map do |owner, definitions|
       next [] unless definitions.one?

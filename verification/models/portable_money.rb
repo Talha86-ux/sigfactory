@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-require_relative "../web/portable_parameters"
+require_relative "../dependencies/locked_files"
+require_relative "portable_schema"
 require_relative "portable_custom_attributes"
 
 module PortableMoney
@@ -19,7 +20,7 @@ module PortableMoney
     path = File.join(root, CODEC)
     return { unresolved: "no local money codec" } unless File.file?(path) && File.realpath(path).start_with?(root + "/")
     lock = File.binread(File.join(root, "Gemfile.lock"))
-    sources = PortableParameters.sources(lock, cache, files: MARKERS)
+    sources = LockedFiles.evidence(lock, cache, files: MARKERS)
     return { unresolved: "missing money aggregate sources" } unless sources
     { lock: Digest::SHA256.hexdigest(lock), codec: Digest::SHA256.file(path).hexdigest, sources: }
   end

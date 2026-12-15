@@ -8,6 +8,8 @@
 require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "controller_responses"
+# The controllers of the files, as the chain hands them on.
+require_relative "../../../../application/controllers"
 
 class ControllerResponsesTest < Minitest::Test
   include Contracts::ContractCase
@@ -38,7 +40,7 @@ class ControllerResponsesTest < Minitest::Test
     no_block: nil, unknown_format: true, duplicate: true }.freeze
 
   def report(files, redirects: true)
-    contracts = { strong_parameters: { written: true, controllers: PortableParameters.controllers(files) },
+    contracts = { strong_parameters: { written: true, controllers: Controllers.of(files) },
       routes: { written: true, helpers: [{ "name" => "parcel_path" }] } }
     contracts[:redirects] = { written: true } if redirects
     { contracts: }

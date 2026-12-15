@@ -26,7 +26,10 @@
 
 require "json"
 require "rbs"
-require_relative "../web/portable_parameters"
+require_relative "../dependencies/locked_files"
+# The read of the class bodies of the application, which most contracts
+# use on `page.files`.
+require_relative "../models/portable_schema"
 require_relative "../signatures/superclasses"
 
 module Contracts
@@ -182,7 +185,7 @@ module Contracts
       end
 
       private def evidence(files, lock, cache)
-        PortableParameters.sources(lock, cache, files:, partial: @partial) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
+        LockedFiles.evidence(lock, cache, files:, partial: @partial) { |path, source| @evidence[path] ? @evidence[path].call(source) : {} }
       end
 
       # The evidence with a mark on each file that the conformance does

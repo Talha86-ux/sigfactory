@@ -26,7 +26,7 @@ module Contracts
     stands_on "securerandom", "lib/securerandom.rb" => ["SecureRandom.extend(Random::Formatter)", "public :gen_random"] do |_source|
       file = File.join(RbConfig::CONFIG.fetch("rubylibdir"), FORMATTER)
       if File.file?(file)
-        formatter = PortableParameters.source_evidence(FORMATTER, File.binread(file), ["def hex(n=nil)", 'random_bytes(n).unpack1("H*")'],
+        formatter = LockedFiles.file_evidence(FORMATTER, File.binread(file), ["def hex(n=nil)", 'random_bytes(n).unpack1("H*")'],
           "ruby-#{RUBY_VERSION}")
         { formatter: } if formatter
       end

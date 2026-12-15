@@ -126,7 +126,7 @@ module MethodReview
 
   # The 0-based line a lookup finds a marker premise on: the first of its
   # texts that is a line, in the order the premise lists them, as
-  # PortableParameters.source_evidence reads.
+  # LockedFiles.file_evidence reads.
   def self.line(source, premise)
     premise.values.filter_map { MethodDigests.find(source, _1, part: part?(premise)) }.first
   end

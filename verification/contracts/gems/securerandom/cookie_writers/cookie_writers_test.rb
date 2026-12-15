@@ -8,6 +8,8 @@
 require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "cookie_writers"
+# The controllers of the files, as the chain hands them on.
+require_relative "../../../../application/controllers"
 
 class CookieWritersTest < Minitest::Test
   include Contracts::ContractCase
@@ -29,7 +31,7 @@ class CookieWritersTest < Minitest::Test
 
   def candidates(extra = {})
     files = { CONTROLLER => ISSUER }.merge(extra)
-    Contracts::CookieWriters.audit(files, PortableParameters.controllers(files)).fetch(:candidates)
+    Contracts::CookieWriters.audit(files, Controllers.of(files)).fetch(:candidates)
   end
 
   def test_records_the_current_writer_and_conditional_return

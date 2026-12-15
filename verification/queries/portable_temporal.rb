@@ -4,7 +4,7 @@
 # verified Rails codecs.
 require "digest"
 require "json"
-require_relative "../web/portable_parameters"
+require_relative "../dependencies/locked_files"
 
 module PortableTemporal
   TYPE = "(::Time | ::ActiveSupport::TimeWithZone | nil)"
@@ -49,7 +49,7 @@ module PortableTemporal
 
   # The Postgres sources the conformance checks it loaded.
   def self.plan(lock, cache)
-    sources = PortableParameters.sources(lock, cache, files: POSTGRES_MARKERS)
+    sources = LockedFiles.evidence(lock, cache, files: POSTGRES_MARKERS)
     return { unresolved: "missing matching Postgres datetime sources" } unless sources
     { lock: Digest::SHA256.hexdigest(lock), sources: }
   end

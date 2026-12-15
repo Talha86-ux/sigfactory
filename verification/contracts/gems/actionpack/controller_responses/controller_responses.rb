@@ -15,8 +15,8 @@
 # application; controller_responses_conformance.rb does.
 
 require_relative "../../../contract"
-# The read of the controllers and their models.
-require_relative "../../../../web/portable_parameters"
+# The read of the models.
+require_relative "../../../../models/portable_schema"
 
 module Contracts
   class ControllerResponses < Contract

@@ -8,6 +8,7 @@
 # loads no gem of the application; strong_parameters_conformance.rb does.
 
 require_relative "../../../contract"
+require_relative "../../../../application/controllers"
 
 module Contracts
   class StrongParameters < Contract
@@ -66,7 +67,7 @@ module Contracts
     def self.write(page)
       files = page.files
       text = page.text
-      rows = PortableParameters.controllers(files)
+      rows = Controllers.of(files)
       page.note(controllers: rows)
       return if rows.empty?
       page.sources

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-require_relative "../web/portable_parameters"
+require_relative "../dependencies/locked_files"
+require_relative "../models/portable_schema"
 require_relative "../models/portable_enum"
 require_relative "../models/portable_money"
 require_relative "../models/portable_nested_attributes"
@@ -107,15 +108,15 @@ module PortableModelQueries
   TIME_INPUT = "::Time | ::ActiveSupport::TimeWithZone | ::String | nil"
 
   def self.plan(lock, cache)
-    sources = PortableParameters.sources(lock, cache, files: MARKERS)
+    sources = LockedFiles.evidence(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
     optional_markers = [STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
       THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|
-      sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})
+      sources.merge!(LockedFiles.evidence(lock, cache, files: markers) || {})
     end
-    temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
-    construction_sources = PortableParameters.sources(lock, cache, files: CONSTRUCTION_MARKERS)
+    temporal_sources = LockedFiles.evidence(lock, cache, files: PortableTemporal::MARKERS)
+    construction_sources = LockedFiles.evidence(lock, cache, files: CONSTRUCTION_MARKERS)
     [temporal_sources, construction_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)

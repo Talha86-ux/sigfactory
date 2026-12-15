@@ -11,7 +11,7 @@ require "rbs"
 require "set"
 require_relative "../../lib/sigfactory"
 require_relative "../signatures/superclasses"
-require_relative "../web/portable_parameters"
+require_relative "controllers"
 
 module PortableSkeletons
   # Calls a class body may make: each defines methods Outline reads, or
@@ -52,7 +52,7 @@ module PortableSkeletons
   # The controller bases: an app class whose superclass the signatures
   # declare, through classes they declare, down to one of these is a
   # controller.
-  ROOTS = PortableParameters::BASES
+  ROOTS = Controllers::BASES
 
   # Whether a class or module body holds only what Outline settles. A
   # library base's macro is settled when the class descends from that base,

@@ -17,7 +17,7 @@ module PortableTypedIds
     path = File.join(root, CODEC)
     return { unresolved: "no local identifier codec" } unless File.file?(path) && File.realpath(path).start_with?(root + "/")
     lock = File.binread(File.join(root, "Gemfile.lock"))
-    sources = PortableParameters.sources(lock, cache, files: MARKERS)
+    sources = LockedFiles.evidence(lock, cache, files: MARKERS)
     return { unresolved: "missing attribute registration sources" } unless sources
     { lock: Digest::SHA256.hexdigest(lock), codec: Digest::SHA256.file(path).hexdigest, sources: }
   end

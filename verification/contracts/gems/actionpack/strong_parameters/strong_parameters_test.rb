@@ -9,7 +9,7 @@ class StrongParametersTest < Minitest::Test
   # What the contract adds to the evidence of one file, as its read of the
   # locked source does.
   def added(path, source)
-    PortableParameters.source_evidence(path, source, ["BEGIN_MARKER"], "actionpack-example") do |file, text|
+    LockedFiles.file_evidence(path, source, ["BEGIN_MARKER"], "actionpack-example") do |file, text|
       next {} unless file.end_with?("/strong_parameters.rb")
       scalars = Contracts::StrongParameters.table(text)
       { table: scalars } if scalars == Contracts::StrongParameters::SCALARS

@@ -50,4 +50,17 @@ class ScalarsCertificateTest < Minitest::Test
   def test_an_overload_that_is_no_slice_is_not_certified
     assert_raises(RuntimeError) { accepted(["(::Integer) -> ::String"]) }
   end
+
+
+  # As many lengths as MANY, each read at its own place in the files.
+  LENGTHS = (1..MANY).to_a.freeze
+  WIDE = LENGTHS.map { { path: "app/models/parcel.rb", line: _1, length: _1 } }.freeze
+
+  def test_many_lengths_are_accepted
+    assert_equal [true, ""], accepted(LENGTHS.map { "(0, #{_1}) -> ::String" }, prefixes: WIDE)
+  end
+
+  def test_a_length_lost_among_many_is_refused
+    refute accepted(LENGTHS.drop(1).map { "(0, #{_1}) -> ::String" }, prefixes: WIDE).first
+  end
 end

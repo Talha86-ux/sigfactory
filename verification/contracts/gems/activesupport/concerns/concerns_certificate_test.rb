@@ -37,4 +37,25 @@ class ConcernsCertificateTest < Minitest::Test
   def test_a_host_type_left_out_of_the_shared_reader_is_refused
     refute accepted(row: ROW.merge(model_types: { "Crate" => "::Integer?", "Keeper" => "::String" })).first
   end
+
+
+  # A concern that as many models as MANY include, half of them through a
+  # parent, with a shared reader whose type text is long.
+  HOSTS = (1..MANY).map { "Crate#{_1}" }.freeze
+
+  def wide(shared: LONG_TYPE, last: LONG_TYPE)
+    direct = HOSTS.first(MANY / 2)
+    inherited = HOSTS.drop(MANY / 2).to_h { [_1, direct.first] }
+    types = direct.to_h { [_1, LONG_TYPE] }.merge(direct.first => last)
+    row = { name: "Stamped", reader: "id", direct:, inherited:, inherited_queries: inherited, model_types: types }
+    accepted(signatures: "interface ::Stamped::_Record\n  def id: () -> #{shared}\nend\n", row:)
+  end
+
+  def test_a_concern_of_many_hosts_is_accepted
+    assert_equal [true, ""], wide
+  end
+
+  def test_a_shared_reader_narrowed_among_many_hosts_is_refused
+    refute wide(last: "::Integer?").first
+  end
 end

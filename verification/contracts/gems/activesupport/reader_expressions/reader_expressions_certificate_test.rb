@@ -53,4 +53,22 @@ class ReaderExpressionsCertificateTest < Minitest::Test
       certified("reader_expressions", report: { readers: READERS }, signatures: "class ::Parcel\n  def words: () -> ::Array[::String]\nend\n")
     end
   end
+
+
+  # As many readers as MANY on one model.
+  NAMES = (1..MANY).map { "words_#{_1}" }.freeze
+
+  def wide(last: "::Array[::String]")
+    readers = NAMES.map { { owner: "::Parcel", name: _1, operation: "split", result: "::Array[::String]" } }
+    signatures = "class ::Parcel\n#{NAMES.map { |name| "  def #{name}: () -> #{name == NAMES.last ? last : '::Array[::String]'}\n" }.join}end\n"
+    certified("reader_expressions", report: { readers: }, signatures:)
+  end
+
+  def test_many_readers_are_accepted
+    assert_equal [true, ""], wide
+  end
+
+  def test_a_result_changed_among_many_readers_is_refused
+    refute wide(last: "bool").first
+  end
 end

@@ -70,4 +70,12 @@ end
     columns = (1..90).map { "field_#{_1}" }
     assert_equal [true, ""], certify(columns, signatures(columns))
   end
+
+
+  # A last that the application writes with a long type is refused by
+  # Lean, not by the text that holds it.
+  def test_a_last_with_a_long_type_is_refused
+    columns = (1..MANY).map { "field_#{_1}" }
+    refute certify(columns, signatures(columns, last: LAST.sub("::Parcel?", "::Set[#{LONG_TYPE}]?"))).first
+  end
 end

@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.DeviseControllers
 
 /-! Devise's controllers, for every application.

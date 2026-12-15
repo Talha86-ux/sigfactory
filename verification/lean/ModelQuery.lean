@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.ModelQuery
 
 structure Relation where

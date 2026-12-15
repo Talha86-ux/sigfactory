@@ -1,8 +1,6 @@
 -- What `assert_redirected_to` decides: the destination must match, and the
 -- status must be the one asked for, or, when none is asked for, a status
 -- from 300 to 399.
-import Std
-
 namespace Sigfactory.RedirectAssertions
 
 def statusMatches (actual : Nat) (expected : Option Nat) : Bool :=

@@ -1,5 +1,3 @@
-import Std
-
 -- An enum's mapping after the database adapter has decoded each stored
 -- value: an ordered list of labels and codes, whose storage type gives
 -- exact equality. A stored value reads the first label that has its code,

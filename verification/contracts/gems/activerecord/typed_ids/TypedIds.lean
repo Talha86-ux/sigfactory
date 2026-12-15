@@ -1,5 +1,3 @@
-import Std
-
 -- An identifier class per table, as the application's codec casts it.
 -- A value is cast to the identifier of the column's own table: a number
 -- or a digit string becomes one, an identifier of another table is

@@ -1,8 +1,6 @@
 -- What a constant bound to a literal or a frozen container holds after the
 -- application runs: a step that does not rebind it keeps the kind of each
 -- element, and a frozen array takes no new element.
-import Std
-
 namespace Sigfactory.Constants
 
 inductive Atom where

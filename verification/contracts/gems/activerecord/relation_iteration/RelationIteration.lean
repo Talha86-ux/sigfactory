@@ -1,5 +1,3 @@
-import Std
-
 -- Iteration of a relation's records: with a block, each yields every
 -- record and returns the same records; without one, it gives an
 -- enumerator of them. The contract writes `each` of a model's relation

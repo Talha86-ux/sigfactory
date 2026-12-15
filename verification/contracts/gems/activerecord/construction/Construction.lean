@@ -1,5 +1,3 @@
-import Std
-
 -- One hash builds one record. An array is only for create!.
 namespace Sigfactory.Construction
 

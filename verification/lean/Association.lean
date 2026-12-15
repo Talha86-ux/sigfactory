@@ -1,7 +1,5 @@
 -- A snapshot of an ordinary belongs_to lookup without a cached target.
 -- Keys identify rows. The visible predicate includes association scopes.
-import Std
-
 namespace Sigfactory.Association
 
 structure Database where

@@ -1,5 +1,3 @@
-import Std
-
 -- Column predicates (`name?`) and dirty predicates (`name_changed?`,
 -- `name_previously_changed?`, `saved_change_to_name?`,
 -- `will_save_change_to_name?`) on an Active Record model each return a

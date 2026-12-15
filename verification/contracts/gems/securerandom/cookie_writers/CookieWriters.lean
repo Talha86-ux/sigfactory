@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.CookieWriters
 
 def hexDigits : List Nat → List Nat

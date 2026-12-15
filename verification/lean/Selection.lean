@@ -1,7 +1,5 @@
 -- Base-table symbol projections for an ordinary inner join without
 -- custom SQL, eager loading or a change of the selected base model.
-import Std
-
 namespace Sigfactory.Selection
 
 inductive Column where

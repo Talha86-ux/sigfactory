@@ -1,5 +1,3 @@
-import Std
-
 -- The model of a has_many collection that a module extends. A relation
 -- carries the modules that extend it; attaching one keeps the model, an
 -- ordinary query step keeps the modules, a query that starts elsewhere

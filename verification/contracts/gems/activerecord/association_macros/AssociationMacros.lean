@@ -1,5 +1,3 @@
-import Std
-
 -- The model of the association macros a model's class body calls:
 -- `has_many`, `has_one`, `belongs_to`, and `has_and_belongs_to_many`.
 -- A declaration that the association contract types is written with its

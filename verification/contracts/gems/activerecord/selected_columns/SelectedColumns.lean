@@ -1,5 +1,3 @@
-import Std
-
 -- select and reselect on an Active Record model, its relation, and its
 -- collection. With fields and no block, select spawns a relation of the
 -- same model; with a block and no field it filters the records into an

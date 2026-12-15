@@ -1,5 +1,3 @@
-import Std
-
 -- A has_one reader asks the target's table for the rows that hold the
 -- owner's key, in the scope's order, and takes the first. The rows here
 -- are that answer; each names the key it holds and its model.

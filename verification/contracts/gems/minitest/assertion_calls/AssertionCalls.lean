@@ -1,8 +1,6 @@
 -- What an assertion of a test does: it gives back a value when it passes,
 -- and raises when it fails. A written return type is right when it is the
 -- value of a pass, and the run saw a failure raise.
-import Std
-
 namespace Sigfactory.AssertionCalls
 
 inductive Outcome where

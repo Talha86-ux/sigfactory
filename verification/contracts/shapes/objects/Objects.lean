@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.Objects
 
 inductive Tag where

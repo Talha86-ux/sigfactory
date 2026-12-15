@@ -1,8 +1,6 @@
 -- What a command that ends in an Action Cable broadcast returns: the
 -- subscribers when no guard stops it and a subscriber listens, and nil
 -- otherwise. The effects contract types such a command from this.
-import Std
-
 namespace Sigfactory.Effects
 
 -- Normal exits of a chain of methods ending in a test transport.

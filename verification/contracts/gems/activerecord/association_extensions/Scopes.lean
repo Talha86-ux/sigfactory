@@ -1,6 +1,5 @@
 -- Association scope fallback after a successful callback. A relation here
 -- has the required model capabilities. Query evaluation is outside the model.
-import Std
 namespace Sigfactory.Scopes
 
 inductive Kind where

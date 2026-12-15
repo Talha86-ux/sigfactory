@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.Capybara
 
 inductive Kind where

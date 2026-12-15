@@ -1,5 +1,3 @@
-import Std
-
 -- A relation as the value of a where key. Active Record's predicate
 -- builder hands a relation to its relation handler, which writes
 -- `key IN (subquery)`; a relation that selects nothing first selects its

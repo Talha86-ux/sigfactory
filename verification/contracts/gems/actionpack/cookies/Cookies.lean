@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.Cookies
 
 inductive Value where

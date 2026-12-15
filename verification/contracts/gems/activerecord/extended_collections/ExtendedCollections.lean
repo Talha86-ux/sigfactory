@@ -1,5 +1,3 @@
-import Std
-
 -- The model of the relations of a collection that a module extends. The
 -- written collection keeps the target's own methods, such as create! and
 -- pluck; where on the collection and on its query gives the extended

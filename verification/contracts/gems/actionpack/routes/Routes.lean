@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.Routes
 
 abbrev Helper := String × List String × Bool

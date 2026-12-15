@@ -1,8 +1,6 @@
 -- The request helpers of ActionController::TestCase: each calls process
 -- with its own HTTP method and forwards the rest of its keywords, so a
 -- helper takes every keyword of process but method.
-import Std
-
 namespace Sigfactory.ControllerTests
 
 def helperKeywords (process : List String) : List String :=

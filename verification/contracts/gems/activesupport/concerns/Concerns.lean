@@ -1,7 +1,5 @@
 -- Each host supplies either no reader or a finite set of return tags.
 -- A shared reader must work on every host and cover every observed result.
-import Std
-
 namespace Sigfactory.Concerns
 
 abbrev Host := Option (List Nat)

@@ -2,8 +2,6 @@
 -- the RBS skeleton that declares it with untyped slots: required ones,
 -- then optional ones, then an optional rest. A call with n positionals
 -- is accepted by one exactly when it is accepted by the other.
-import Std
-
 namespace Sigfactory.Skeleton
 
 def rubyAccepts (required optional : Nat) (rest : Bool) (n : Nat) : Bool :=

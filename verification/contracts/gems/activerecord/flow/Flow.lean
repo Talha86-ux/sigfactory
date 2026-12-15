@@ -1,7 +1,5 @@
 -- Normal returns on a single record query, distinct from a miss that
 -- raises. Neither this model nor the checker guarantees that a row exists.
-import Std
-
 namespace Sigfactory.Flow
 
 inductive Outcome (α : Type) where

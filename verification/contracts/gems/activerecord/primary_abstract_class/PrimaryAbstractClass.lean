@@ -1,5 +1,3 @@
-import Std
-
 -- The registration of an application's abstract root class: the first
 -- class that says primary_abstract_class is kept, the same class may say
 -- it again, and another class is refused while the first stays.

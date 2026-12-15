@@ -1,5 +1,3 @@
-import Std
-
 -- The model of joins and includes by association name. joins,
 -- left_joins, and left_outer_joins take the resolved associations, then
 -- the others, a Hash of nested ones, several at once, and SQL. An inner

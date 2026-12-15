@@ -1,7 +1,5 @@
 -- A Ruby method body selects one required positional argument. The RBS
 -- signature uses a single type variable at a slot and as its result.
-import Std
-
 namespace Sigfactory.Projection
 
 structure Selection where

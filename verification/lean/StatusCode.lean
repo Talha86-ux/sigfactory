@@ -3,8 +3,6 @@
 -- any other Symbol raises ArgumentError. Every other argument answers to_i.
 -- The model follows the method body that web/status_code_observation.rb pins
 -- by digest; it says nothing about a body with other lines.
-import Std
-
 namespace Sigfactory.StatusCode
 
 -- A Symbol by its name, or a value whose to_i answered n. The premise that

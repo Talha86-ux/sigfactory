@@ -1,5 +1,3 @@
-import Std
-
 -- A timestamp column of Postgres, as Rails reads it. Postgres keeps
 -- infinity and -infinity in a timestamp column, and its type reads them
 -- as a Float before the Rails codec sees a time. A finite value decodes

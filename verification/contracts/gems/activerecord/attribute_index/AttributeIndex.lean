@@ -1,5 +1,3 @@
-import Std
-
 -- A record's `[]` reads a column or alias by name with the type `pluck`
 -- gives it (or the stored column type when the model replaces the reader
 -- method), and returns `untyped` for any other Symbol or String key.

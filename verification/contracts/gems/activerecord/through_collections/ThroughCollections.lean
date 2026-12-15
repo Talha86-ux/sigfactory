@@ -1,5 +1,3 @@
-import Std
-
 -- What one collection of a has_many through says once its interfaces are
 -- written. Ruby gives each overload as RBS prints it, with the target's
 -- name as `T`, the collection's query as `Q`, and its where-chain as `C`,

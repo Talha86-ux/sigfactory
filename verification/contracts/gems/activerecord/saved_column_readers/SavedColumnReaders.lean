@@ -2,8 +2,6 @@
 -- save, reload, and destroy, and what the reader of a column gives in
 -- each phase. A validation and the database constraint are different
 -- refusals, and a default is not a NOT NULL column.
-import Std
-
 namespace Sigfactory.SavedColumnReaders
 
 inductive Phase where

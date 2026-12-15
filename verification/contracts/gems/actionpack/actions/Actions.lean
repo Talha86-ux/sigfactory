@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.Actions
 
 inductive Filter where

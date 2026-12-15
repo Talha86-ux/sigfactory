@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.GlobalId
 
 def alphabet : List Char :=

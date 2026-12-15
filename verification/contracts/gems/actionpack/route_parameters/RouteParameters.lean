@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.RouteParameters
 
 /-! The parameters of a request, as Rails merges them: the body, then the

@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.Scalars
 
 -- Bounds for String#[offset, length]. Negative offsets count from the end.

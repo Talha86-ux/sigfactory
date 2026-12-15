@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.PerformAllLater
 
 /-! `ActiveJob.perform_all_later`, for every application.

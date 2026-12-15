@@ -1,6 +1,4 @@
 -- A reader can be checked against a snapshot only while its binding stays valid.
-import Std
-
 namespace Sigfactory.Reader
 
 inductive Ty where

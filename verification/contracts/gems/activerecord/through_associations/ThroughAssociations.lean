@@ -1,5 +1,3 @@
-import Std
-
 -- The model of a has_many through two direct collections. A bridge row
 -- belongs to an owner; a source row hangs from a bridge row and is of the
 -- target's model. The owner's collection reads the source rows whose

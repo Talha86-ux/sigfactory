@@ -1,7 +1,5 @@
 -- Synchronous, ungrouped, successful column sums with an integer wrapper.
 -- A relation marked none bypasses the active attribute decoder.
-import Std
-
 namespace Sigfactory.Aggregate
 
 inductive Path where

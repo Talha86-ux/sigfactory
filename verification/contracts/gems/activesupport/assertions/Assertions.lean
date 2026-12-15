@@ -1,7 +1,5 @@
 -- A finite chain of unconditional tail calls. An earlier statement can
 -- fail, but cannot return normally from the enclosing method on its own.
-import Std
-
 namespace Sigfactory.Assertions
 
 inductive Body where

@@ -1,5 +1,3 @@
-import Std
-
 -- The dispatch of a method that delegate_missing_to generates: a method
 -- of the owner comes first, a public method of a present target is
 -- forwarded, and an absent target gives nil or raises by the nil policy.

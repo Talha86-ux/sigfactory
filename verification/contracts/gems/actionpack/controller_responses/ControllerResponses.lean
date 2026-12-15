@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.ControllerResponses
 
 inductive ReturnKind where

@@ -3,8 +3,6 @@
 -- expects: with a block, only the messages that the block sent. A payload
 -- assertion passes when a message carries the data. Each gives true when
 -- it passes and fails the test otherwise.
-import Std
-
 namespace Sigfactory.CableAssertions
 
 inductive Outcome where

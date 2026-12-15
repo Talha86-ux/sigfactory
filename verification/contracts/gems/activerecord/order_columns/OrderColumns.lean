@@ -1,5 +1,3 @@
-import Std
-
 -- The model of `order` and `last` on a model, its relation, and its
 -- collection. `order` takes a column of the model as a Symbol, a hash of
 -- columns to a direction, an `Arel.sql` literal, or a plain String that

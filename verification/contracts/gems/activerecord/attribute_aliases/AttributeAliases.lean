@@ -1,5 +1,3 @@
-import Std
-
 -- alias_attribute: Active Record resolves an alias to its column before it
 -- reads, writes, or queries. So each use of the alias is that use of the
 -- column, and the signatures must give both the same type.

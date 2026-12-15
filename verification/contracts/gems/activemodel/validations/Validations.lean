@@ -1,5 +1,3 @@
-import Std
-
 -- The built-in validators: each one adds an issue of its kind when its
 -- column's value fails it, and a record with no issue is valid. The
 -- contract gives `validates` one overload for each call the class body

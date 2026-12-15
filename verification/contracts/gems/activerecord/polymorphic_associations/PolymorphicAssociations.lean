@@ -1,5 +1,3 @@
-import Std
-
 -- The model of a polymorphic association. A stored row carries the tag
 -- of its owner's class and the owner's key. The inverse of an owner reads
 -- the rows with the owner's tag and the owner's key as it is stored; an

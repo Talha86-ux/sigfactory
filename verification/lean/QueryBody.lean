@@ -1,7 +1,5 @@
 -- The empty-list guard precedes removal of blank elements. Model
 -- subsequent failures separately from the initial ArgumentError.
-import Std
-
 namespace Sigfactory.QueryBody
 
 inductive Result where

@@ -1,5 +1,3 @@
-import Std
-
 -- The model of pluck by column name. One column gives an Array of its
 -- type; two columns, in the order asked for and the same column twice
 -- included, give an Array of pairs of their types; three or more give an

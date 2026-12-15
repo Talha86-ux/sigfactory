@@ -1,7 +1,5 @@
 -- One save inside an update, with no enclosing transaction. Rollback
 -- before the status assignment differs from rollback at commit time.
-import Std
-
 namespace Sigfactory.Updates
 
 inductive Phase where

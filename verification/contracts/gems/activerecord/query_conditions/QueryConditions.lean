@@ -1,5 +1,3 @@
-import Std
-
 -- The model of the conditions a model's query takes. Each key of the
 -- query record is a typed column, a typed belongs_to, or a loose key whose
 -- value stays untyped, and the rule gives each the values Active Record

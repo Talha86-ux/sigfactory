@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.DependencyCoverage
 
 structure Counts where

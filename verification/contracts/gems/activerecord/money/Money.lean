@@ -1,5 +1,3 @@
-import Std
-
 -- A money column, as the application's codec reads an integer column
 -- of cents. An ungrouped sum decodes the SQL result, so an empty table
 -- sums to a Money of 0, but a none relation runs no query and gives the

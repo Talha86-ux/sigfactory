@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.ReturningSelf
 
 inductive Body (Receiver : Type) where

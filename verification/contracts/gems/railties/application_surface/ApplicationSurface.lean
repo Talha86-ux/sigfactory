@@ -1,5 +1,3 @@
-import Std
-
 namespace Sigfactory.ApplicationSurface
 
 def application (cached registered : Option String) : Option String :=

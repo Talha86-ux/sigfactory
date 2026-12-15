@@ -1,6 +1,4 @@
 -- Positional call inclusion for one overload. Parameter extraction is external.
-import Std
-
 namespace Sigfactory
 
 structure Shape where

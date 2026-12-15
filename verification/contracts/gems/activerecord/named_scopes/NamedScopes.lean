@@ -1,5 +1,3 @@
-import Std
-
 /-
 The relation a named scope gives: the scope body's relation, or the
 original one when the body gives nil, with the scope's extension module

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With types from bodies on, a method can use the type of a direct write or an action callback write when every read sees that value. The class keeps the union.
+
 - For an untyped method result, `sigfactory untyped` now names the call or receiver the checker found untyped in the final expression.
 
 - Calling `none` on a model, relation or collection keeps the model's relation type, so later calls still check column names.

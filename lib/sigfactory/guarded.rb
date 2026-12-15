@@ -8,15 +8,15 @@ require_relative "assigned"
 require_relative "results"
 
 module Sigfactory
-  # Finds the defs that read an instance variable only where it holds a
-  # value, so the checker can read it there without nil.
+  # Finds where every read in a def sees the same write or excludes nil.
+  # The class keeps its type across all methods.
   #
   # The checker never narrows an instance variable: after
   # `return unless @user` it still reads `@user` as `User | nil`, and so it
   # does in an action that a before_action guards. A type with nil would
   # then flag every guarded read. A `@type ivar` note in the def tells the
   # checker the type in that def; the note holds for the whole def, so a
-  # def gets one only when each read of the variable in it is guarded.
+  # type must hold at every read, including reads in the parameters.
   #
   # A read is guarded when, on every path to it, a test of the variable
   # has excluded nil (`@x.nil?`, `!@x`, `@x.blank?` and their opposites in
@@ -62,25 +62,31 @@ module Sigfactory
     # methods, by owner and name, that no call the caller cannot see may
     # reach: each call of one is a call on self that the walk reads.
     # written holds the writes, by path, line, and name, whose value the
-    # checker typed without nil.
+    # checker typed without nil. writes holds the values themselves, so
+    # a def can exclude types written only in another action.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
+    # @rbs writes: Array[Results::Assignment]
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new)
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [])
       code = Assigned::Code.new(files)
       modules = module_defs(files)
       used = taken.transform_values(&:dup)
+      groups = writes.group_by { [_1.owner.to_s, _1.name] }
       variables.sort.flat_map do |owner, name, type|
-        held = held(type) or next []
+        held = held(type)
         next [] unless code.classes.key?(owner)
 
-        Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:).guarded.filter_map do |found|
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:)
+        choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
+        walk.guarded.each { |found| choices[found] ||= held } if held
+        choices.filter_map do |found, chosen|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
-          Note.new(path: found.path, line: place, owner: owner, name: name, type: held)
+          Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
       end
     end
@@ -218,6 +224,97 @@ module Sigfactory
           walk.run(found.node.body, entries.fetch([klass, name]))
           found if walk.needed.positive? && walk.bare.empty?
         end
+      end
+
+      # A note covers a whole def. A direct write must precede every
+      # read, with no other write or call that can change it afterwards.
+      # A callback may supply the write only for the actions it reaches.
+      #: (String, Array[Results::Assignment]) -> Array[[Assigned::Def, String]]
+      def narrower(type, writes)
+        return [] if writes.empty? || Results.arms(type).size < 2
+
+        @code.classes.fetch(@owner).defs.filter_map do |method, found|
+          node = found.node
+          body = node.body
+          next unless body.is_a?(Prism::StatementsNode)
+          next if node.parameters && Assigned::Code.reads(node.parameters).any? { _1.name == @name }
+
+          index = body.body.rindex { _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == @name }
+          if index
+            next if body.body.take(index + 1).any? { |part| mentions_read?(part) }
+
+            chosen = written_type(found, body.body.fetch(index), writes)
+            rest = body.body.drop(index + 1)
+          else
+            next unless mentions_read?(body)
+
+            chosen = action_type(method, found, writes)
+            rest = body.body
+          end
+          next unless chosen && Results.arms(chosen).to_set.proper_subset?(Results.arms(type).to_set)
+          next unless rest.any? { mentions_read?(_1) } && rest.none? { clears?(@owner, _1) }
+
+          [found, chosen]
+        end
+      end
+
+      #: (Prism::Node) -> bool
+      def mentions_read?(node)
+        return true if node.is_a?(Prism::InstanceVariableReadNode) && node.name == @name
+        return true if node.is_a?(Prism::InstanceVariableOrWriteNode) || node.is_a?(Prism::InstanceVariableAndWriteNode) ||
+          node.is_a?(Prism::InstanceVariableOperatorWriteNode)
+
+        node.compact_child_nodes.any? { mentions_read?(_1) }
+      end
+
+      #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
+      def written_type(found, statement, writes)
+        matching = writes.select do |write|
+          write.path == found.path && write.line == statement.location.start_line && !write.singleton &&
+            write.within == found.node.name.to_s
+        end
+        return unless matching.one?
+
+        value = matching.fetch(0).type
+        value unless Results.unwritten(value)
+      end
+
+      #: (Symbol, Assigned::Def, Array[Results::Assignment]) -> String?
+      def action_type(method, found, writes)
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        hosts = @controllers.select { _1.actions.include?(method.to_s) && _1.defined[method.to_s] == place }
+        return if hosts.empty?
+
+        types = hosts.map { callback_type(_1, method.to_s, writes) }
+        types.first if types.uniq.size == 1
+      end
+
+      # Walk backwards to the last effective writer. A later conditional
+      # writer can replace an earlier value on just one path.
+      #: (Facts::Controller, String, Array[Results::Assignment]) -> String?
+      def callback_type(host, action, writes)
+        host.callbacks.reverse_each do |callback|
+          next if (only = callback.only) && !only.include?(action)
+          next if callback.except.include?(action)
+
+          method = callback.method or return nil
+          key = method.to_sym
+          next unless writes?(host.name, key)
+          return nil if callback.conditional
+
+          pair = @code.find(host.name, key) or return nil
+          owner, found = pair
+          return nil unless owner == @owner && host.defined[method] == Facts::Place.new(path: found.path, line: found.node.location.start_line)
+
+          body = found.node.body
+          return nil unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+          write = body.body.fetch(0)
+          return nil unless write.is_a?(Prism::InstanceVariableWriteNode) && write.name == @name
+
+          return written_type(found, write, writes)
+        end
+        nil
       end
 
       # Whether a call on self from the class can write the variable: the

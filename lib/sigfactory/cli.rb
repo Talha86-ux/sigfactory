@@ -706,11 +706,8 @@ module Sigfactory
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
     end
 
-    # The defs that read an instance variable only where it holds a value,
-    # where types from bodies gave it a type with nil. The project gets a
-    # note there with the type without nil: the checker narrows no
-    # instance variable, so a guarded read would be flagged as a read of
-    # nil. A def where a note cannot go keeps the type with nil.
+    # Give the checker a narrower type only where it holds for every
+    # read in the def. Other annotations keep their lines.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs decisions: Results::Decisions
@@ -725,8 +722,8 @@ module Sigfactory
 
       taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
       files = ruby_texts(project)
-      seen, written = guard_starts(project, facts, declared, sources, files)
-      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:)
+      seen, written, writes = guard_starts(project, facts, declared, sources, files)
+      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:)
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
     end
 
@@ -740,7 +737,7 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs files: Hash[String, String]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]]]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment]]
     def guard_starts(project, facts, declared, sources, files)
       paths = files.keys
       answering = project.answering_results
@@ -756,7 +753,7 @@ module Sigfactory
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
       publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written]
+      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written, assignments]
     end
 
     # What sigfactory could not take from a file Steep raised on.

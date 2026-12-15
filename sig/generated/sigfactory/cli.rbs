@@ -250,11 +250,8 @@ module Sigfactory
     # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
     def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace] ]?
 
-    # The defs that read an instance variable only where it holds a value,
-    # where types from bodies gave it a type with nil. The project gets a
-    # note there with the type without nil: the checker narrows no
-    # instance variable, so a guarded read would be flagged as a read of
-    # nil. A def where a note cannot go keeps the type with nil.
+    # Give the checker a narrower type only where it holds for every
+    # read in the def. Other annotations keep their lines.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs decisions: Results::Decisions
@@ -275,8 +272,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs files: Hash[String, String]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]]]
-    def guard_starts: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [ Set[[ String, Symbol ]], Set[[ String, Integer, String ]] ]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment]]
+    def guard_starts: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [ Set[[ String, Symbol ]], Set[[ String, Integer, String ]], Array[Results::Assignment] ]
 
     # What sigfactory could not take from a file Steep raised on.
     # @rbs path: String

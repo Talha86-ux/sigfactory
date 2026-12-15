@@ -1,15 +1,15 @@
 # Generated from lib/sigfactory/guarded.rb with RBS::Inline
 
 module Sigfactory
-  # Finds the defs that read an instance variable only where it holds a
-  # value, so the checker can read it there without nil.
+  # Finds where every read in a def sees the same write or excludes nil.
+  # The class keeps its type across all methods.
   #
   # The checker never narrows an instance variable: after
   # `return unless @user` it still reads `@user` as `User | nil`, and so it
   # does in an action that a before_action guards. A type with nil would
   # then flag every guarded read. A `@type ivar` note in the def tells the
   # checker the type in that def; the note holds for the whole def, so a
-  # def gets one only when each read of the variable in it is guarded.
+  # type must hold at every read, including reads in the parameters.
   #
   # A read is guarded when, on every path to it, a test of the variable
   # has excluded nil (`@x.nil?`, `!@x`, `@x.blank?` and their opposites in
@@ -66,15 +66,17 @@ module Sigfactory
     # methods, by owner and name, that no call the caller cannot see may
     # reach: each call of one is a call on self that the walk reads.
     # written holds the writes, by path, line, and name, whose value the
-    # checker typed without nil.
+    # checker typed without nil. writes holds the values themselves, so
+    # a def can exclude types written only in another action.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
+    # @rbs writes: Array[Results::Assignment]
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]]) -> Array[Note]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment]) -> Array[Note]
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -141,6 +143,26 @@ module Sigfactory
       # guarded.
       # : () -> Array[Assigned::Def]
       def guarded: () -> Array[Assigned::Def]
+
+      # A note covers a whole def. A direct write must precede every
+      # read, with no other write or call that can change it afterwards.
+      # A callback may supply the write only for the actions it reaches.
+      # : (String, Array[Results::Assignment]) -> Array[[Assigned::Def, String]]
+      def narrower: (String, Array[Results::Assignment]) -> Array[[ Assigned::Def, String ]]
+
+      # : (Prism::Node) -> bool
+      def mentions_read?: (Prism::Node) -> bool
+
+      # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
+      def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
+
+      # : (Symbol, Assigned::Def, Array[Results::Assignment]) -> String?
+      def action_type: (Symbol, Assigned::Def, Array[Results::Assignment]) -> String?
+
+      # Walk backwards to the last effective writer. A later conditional
+      # writer can replace an earlier value on just one path.
+      # : (Facts::Controller, String, Array[Results::Assignment]) -> String?
+      def callback_type: (Facts::Controller, String, Array[Results::Assignment]) -> String?
 
       # Whether a call on self from the class can write the variable: the
       # def it reaches in the class or in a module of the app clears the

@@ -312,7 +312,7 @@ module Contracts
       end
       single = ->(owner, name, kind = :instance) { (types = declared.(owner, name, kind)).one? ? types.first : nil }
       method = lambda do |owner, singleton, name, overloads|
-        lean.record(owner: lean.word(owner), singleton: singleton.to_s, name: lean.word(name), overloads: lean.words(overloads))
+        lean.record(owner: lean.word(owner), singleton: singleton.to_s, name: lean.word(name), overloads: lean.list(overloads.map { lean.string(_1) }))
       end
       expected = []
       written = []

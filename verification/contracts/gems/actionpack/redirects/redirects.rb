@@ -213,7 +213,7 @@ module Contracts
       expected.push("(redirect_route, keywords) -> ::Integer", "(redirect_route, redirect_options) -> ::Integer") if route
       raise "Changed redirect method" unless shapes.map(&:first).sort == expected.sort
       ([rows(options.fields, options.optional_fields)] + shapes.map(&:last).reject(&:empty?)).each do |written|
-        keywords = written.map { |name, held, type| lean.record(name: lean.word(name), optional: held, type: lean.word(type)) }
+        keywords = written.map { |name, held, type| lean.record(name: lean.word(name), optional: held, type: lean.string(type)) }
         lean.decide "acceptsKeywords", types, lean.list(keywords), about: "The keywords of a redirect, against the flash types of the locked source."
       end
       rows = report.fetch("helpers").map { lean.record(name: lean.word(_1.fetch("name")), required: _1.fetch("required"), unresolved: _1.fetch("unresolved")) }

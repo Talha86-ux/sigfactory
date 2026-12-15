@@ -88,10 +88,11 @@ module Contracts
 
     # The helpers are defined on Devise's module by one def for every
     # mapping, so the gem types the methods that def made in the app, for
-    # the mappings the booted app holds.
-    gives "Devise::Controllers::Helpers#current_%{scope}", CURRENT,
-      by: [GENERATOR, "Devise.add_mapping", "Warden::Proxy#authenticate"], generator: GENERATOR, expands: "devise_mappings",
-      defined_by: 'def current_#{mapping}', shape: "()", keeps: "@current_%{scope}"
+    # the mappings the booted app holds. The gem does not ship
+    # current_<scope> yet. Its type is right, but the checker does not
+    # narrow it after `if current_user` or `user_signed_in?`, and does not
+    # know that `authenticate_user!` stops an action first, so most calls
+    # on it would be refused although they never see nil.
     gives "Devise::Controllers::Helpers#%{scope}_signed_in?", SIGNED_IN,
       by: [GENERATOR], generator: GENERATOR, expands: "devise_mappings", defined_by: 'def #{mapping}_signed_in?', shape: "()"
 

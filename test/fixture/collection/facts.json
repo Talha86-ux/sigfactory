@@ -6470,15 +6470,6 @@
     {
       "gem": "devise",
       "version": null,
-      "path": "lib/devise.rb",
-      "key": "Devise.add_mapping@0",
-      "digest": null,
-      "state": "missing",
-      "detail": "the bundle has no such gem"
-    },
-    {
-      "gem": "devise",
-      "version": null,
       "path": "lib/devise/controllers/helpers.rb",
       "key": "Devise::Controllers::Helpers.define_helpers@0",
       "digest": null,
@@ -6502,15 +6493,6 @@
       "digest": "fccdb4581df5ca2cd2257f22b3b7bd01623046acf340311b8cdd9065eba43811",
       "state": "active",
       "detail": null
-    },
-    {
-      "gem": "warden",
-      "version": null,
-      "path": "lib/warden/proxy.rb",
-      "key": "Warden::Proxy#authenticate@0",
-      "digest": null,
-      "state": "missing",
-      "detail": "the bundle has no such gem"
     }
   ],
   "typed_methods": [

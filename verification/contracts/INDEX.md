@@ -473,6 +473,20 @@ The request and the response of a controller inside a request: env is the Rack e
 - Takes for true: the response's headers are Rack's Headers, as on Rack 3
 - Lean model: none
 
+### mailbox_mail
+
+The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mailbox was made with, and mail the Mail::Message parsed from its source.
+
+- Folder: [gems/actionmailbox/mailbox_mail](gems/actionmailbox/mailbox_mail/)
+- Reads the signatures after: `request_and_response`
+- Stands on actionmailbox: 5 lines of 5 files
+- Stands on mail: 1 line of 1 file
+- Stands on activesupport: 2 lines of 2 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: Action Mailbox makes each mailbox with the inbound email it routes
+- Takes for true: no file of the application defines mail or inbound_email again on a mailbox or an inbound email
+- Lean model: none
+
 ### redirect_assertions
 
 assert_redirected_to in an integration test: a string or a pattern and a status, returning true.

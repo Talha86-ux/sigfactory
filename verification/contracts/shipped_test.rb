@@ -141,6 +141,9 @@ end
     assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
     assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil }], contract.gives
+    # A method of def self.name is named with a dot, as the reviewed list keys it.
+    contract.gives("ParcelPost::Stamp#ink", "() -> ::String", by: ["ParcelPost.ink", "ParcelPost::<<self#press"])
+    assert_equal ["ParcelPost.ink", "ParcelPost::<<self#press"], contract.gives.last.fetch(:by)
     assert_match(/reads: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "seal") }.message)
     assert_match(/writers: names the public methods in by: that write the variable, so it goes with reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", writers: ["code"]) }.message)
     assert_match(/writers: names methods of by:, or the accessor's own writer, by their names, not "press"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", writers: ["press"]) }.message)

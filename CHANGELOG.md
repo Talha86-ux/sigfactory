@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- In a mailbox, `mail` is `Mail::Message` and `inbound_email` is `ActionMailbox::InboundEmail` where no signature the app reads declares them, so `mail.in_reply_tooo` is now refused and a call such as `mail.to` or `mail.body` is no longer an untyped call. Both were untyped. As with `request`, each type is written only while the app holds the bodies sigfactory checked, and both stay untyped where a file of the app's checked code writes `@inbound_email` or calls a method named `show`, which writes a variable of that name in Action Mailbox. `sigfactory assumed` prints that the types take for granted that Action Mailbox makes each mailbox with the inbound email it routes. The skeleton now also holds `Mail::Message`, with untyped methods, in an app that loads the Mail gem.
+
 - On a model, its relations and its collection proxies, `first`, `last` and `take` return a record or nil without a count and an array of records with an integer count.
 
 - `sigfactory check` prints repeated calls on the same local or instance variable that may be nil once per method until a write, with the later line numbers. The baseline counts them once. `--json` and `--format json` keep every call and link later calls to the first with `folded_into` and `finding_id`.

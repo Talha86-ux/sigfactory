@@ -120,7 +120,7 @@ gives "ActionController::StrongParameters#params", PARAMS,
 
 - The first argument is the instance method, as `Owner#name`. The owner is the module or class that Ruby names as the method's owner, not a class that includes it.
 - The second is the RBS method type, with every class and module named from the root (`::Name`). `write` reads the same constant, so the type the pipeline writes and probes is the type the gem ships.
-- `by:` names the methods of the library whose bodies the type stands on, each as `Owner#name`. It is not empty, and it is narrower than the contract's markers on purpose: a change of another method the contract reads does not take this type away.
+- `by:` names the methods of the library whose bodies the type stands on, each as `Owner#name`, as `Owner::<<self#name` for a method of `class << self`, or as `Owner.name` for one that `def self.name` defines. It is not empty, and it is narrower than the contract's markers on purpose: a change of another method the contract reads does not take this type away.
 
 `ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts.json`, the one file the gem reads (`Sigfactory::Contracts.shipped`), and `--check` exits 1 when the file differs from what the folders give. `DIR` holds the shop's locked gems (`ruby verification/dependencies/cache_shop.rb DIR`).
 Each `gives` becomes one shipped contract, named `<gem>/<contract>: Owner#name`, so a premise that does not hold in an application withholds that one method.

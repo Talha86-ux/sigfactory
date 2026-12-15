@@ -3,6 +3,120 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "actionmailbox/mailbox_mail: ActionMailbox::Base#inbound_email",
+      "premises": [
+        {
+          "gem": "actionmailbox",
+          "path": "lib/action_mailbox/base.rb",
+          "key": "ActionMailbox::Base#initialize@0",
+          "bodies": [
+            "b2273e1099dfdd4d0884d612f594fca669484cedf987a3fd04bd70460f0948e5"
+          ]
+        },
+        {
+          "gem": "actionmailbox",
+          "path": "app/models/action_mailbox/inbound_email/incineratable/incineration.rb",
+          "key": "ActionMailbox::InboundEmail::Incineratable::Incineration#initialize@0",
+          "bodies": [
+            "b2273e1099dfdd4d0884d612f594fca669484cedf987a3fd04bd70460f0948e5"
+          ]
+        },
+        {
+          "gem": "actionmailbox",
+          "path": "app/controllers/rails/conductor/action_mailbox/inbound_emails_controller.rb",
+          "key": "Rails::Conductor::ActionMailbox::InboundEmailsController#show@0",
+          "bodies": [
+            "a30c81c889d37ae76400f663310bed57c94082da14df44db8fa8c406f9b05812"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionMailbox::Base",
+          "name": "inbound_email",
+          "gem": "actionmailbox",
+          "path": "lib/action_mailbox/base.rb",
+          "shape": "()",
+          "type": "() -> ::ActionMailbox::InboundEmail",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@inbound_email",
+          "reaches": null,
+          "writers": [
+            "show"
+          ]
+        }
+      ],
+      "assumed": [
+        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
+      ]
+    },
+    {
+      "name": "actionmailbox/mailbox_mail: ActionMailbox::Base#mail",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ]
+        },
+        {
+          "gem": "actionmailbox",
+          "path": "app/models/action_mailbox/inbound_email.rb",
+          "key": "ActionMailbox::InboundEmail#mail@0",
+          "bodies": [
+            "87310a477f79c7660e8ee8fe8209e2b4f11e039cd9fe2281e8cb0d8d99d3f7d3"
+          ]
+        },
+        {
+          "gem": "actionmailbox",
+          "path": "lib/action_mailbox/mail_ext/from_source.rb",
+          "key": "Mail.from_source@0",
+          "bodies": [
+            "a036e07131e09100cb0c11d4c34c03621a5b9625dbaf3443fa2ea8504fe9bc19"
+          ]
+        },
+        {
+          "gem": "mail",
+          "path": "lib/mail/mail.rb",
+          "key": "Mail.new@0",
+          "bodies": [
+            "89177dfdd741b97f17bb8df035475930e7c3ded910cc926b43b0cf335058fd61"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionMailbox::Base",
+          "name": "mail",
+          "gem": "actionmailbox",
+          "path": "lib/action_mailbox/base.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Mail::Message",
+          "defined_by": "c20589ed7ecfe28596747815ed5af8f03f852391dfebd5b899e6f96a1827d7f4",
+          "statement": "delegate :mail, :delivered!, :bounced!, to: :inbound_email",
+          "reads": null,
+          "reaches": "@inbound_email",
+          "writers": [
+            "show"
+          ]
+        }
+      ],
+      "assumed": [
+        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
+      ]
+    },
+    {
       "name": "actionpack/flash_and_session: ActionController::Base#flash",
       "premises": [
         {

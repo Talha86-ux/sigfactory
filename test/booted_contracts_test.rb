@@ -362,6 +362,58 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  MAILBOXES = <<~RUBY
+    class ApplicationMailbox < ActionMailbox::Base
+      routing all: :parcels
+    end
+  RUBY
+  PARCELS_MAILBOX = <<~RUBY
+    class ParcelsMailbox < ApplicationMailbox
+      def process
+        mail.subject
+        mail.in_reply_tooo
+        inbound_email.processed?
+      end
+    end
+  RUBY
+
+  # The shipped mail of a mailbox, in a copy of the shop that loads Action
+  # Mailbox, and the same with a file of the app that writes the mailbox's
+  # inbound email.
+  def test_the_shipped_contracts_type_a_mailboxs_mail
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      application = File.join(dir, "config/application.rb")
+      File.write(application, File.read(application).sub(%(require "action_cable/engine"\n),
+                                                         %(require "action_cable/engine"\nrequire "active_storage/engine"\nrequire "action_mailbox/engine"\n)))
+      Probe.write(dir, "app/mailboxes/application_mailbox.rb", MAILBOXES)
+      Probe.write(dir, "app/mailboxes/parcels_mailbox.rb", PARCELS_MAILBOX)
+      base = File.join(dir, "sig/sigfactory/action_mailbox/base.rbs")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_includes File.read(base), "  def mail: () -> ::Mail::Message\n"
+      assert_includes File.read(base), "  def inbound_email: () -> ::ActionMailbox::InboundEmail\n"
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/mailboxes/parcels_mailbox.rb")
+      assert_equal 1, status
+      assert_equal ["app/mailboxes/parcels_mailbox.rb:4:9: [error] Type `::Mail::Message` does not have method `in_reply_tooo`\n"],
+                   out.lines.grep(/parcels_mailbox/)
+      _, out, = Shop.sigfactory(dir, "assumed")
+      assert_includes out, "ActionMailbox::Base#mail: a mailbox is made by Action Mailbox, by its router or its test helper"
+
+      Probe.write(dir, "app/mailboxes/concerns/redirected.rb", <<~RUBY)
+        module Redirected
+          def redirect(email) = @inbound_email = email
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def mail: \(\*untyped, \*\*untyped\) .*-> untyped$/, File.read(base))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "ActionMailbox::Base method mail: sigfactory has a type for it as a method that reads @inbound_email, " \
+                           "and a file of the app writes @inbound_email (app/mailboxes/concerns/redirected.rb), so it stays untyped\n"
+    end
+  end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

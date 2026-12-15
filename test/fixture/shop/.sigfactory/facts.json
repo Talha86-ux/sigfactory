@@ -69975,6 +69975,2008 @@
       "app_methods": []
     },
     {
+      "library": "mail",
+      "namespace": {
+        "name": "Mail",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "RANDOM_TAG"
+        ],
+        "defined_methods": [
+          {
+            "name": "all",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "connection",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "defaults",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "delete_all",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "deliver",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "delivery_interceptors",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "delivery_method",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "eager_autoload!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "find",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "find_and_delete",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "first",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "inform_interceptors",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "mail"
+              ]
+            ]
+          },
+          {
+            "name": "inform_observers",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "mail"
+              ]
+            ]
+          },
+          {
+            "name": "last",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "new",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "random_tag",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "read",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "filename"
+              ]
+            ]
+          },
+          {
+            "name": "read_from_string",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "mail_as_string"
+              ]
+            ]
+          },
+          {
+            "name": "register_autoload",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "path"
+              ]
+            ]
+          },
+          {
+            "name": "register_interceptor",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "interceptor"
+              ]
+            ]
+          },
+          {
+            "name": "register_observer",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "observer"
+              ]
+            ]
+          },
+          {
+            "name": "retriever_method",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "something_random",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "uniq",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "unregister_interceptor",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "interceptor"
+              ]
+            ]
+          },
+          {
+            "name": "unregister_observer",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "observer"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "mail",
+      "namespace": {
+        "name": "Mail::Message",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "HEADER_SEPARATOR"
+        ],
+        "defined_methods": [
+          {
+            "name": "<=>",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "other"
+              ]
+            ]
+          },
+          {
+            "name": "==",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "other"
+              ]
+            ]
+          },
+          {
+            "name": "[]",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          },
+          {
+            "name": "[]=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "action",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "add_boundary",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "add_charset",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "add_content_transfer_encoding",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "add_content_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "add_date",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "date_val"
+              ]
+            ]
+          },
+          {
+            "name": "add_encoding_to_body",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "add_file",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "values"
+              ]
+            ]
+          },
+          {
+            "name": "add_message_id",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "msg_id_val"
+              ]
+            ]
+          },
+          {
+            "name": "add_mime_version",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "ver_val"
+              ]
+            ]
+          },
+          {
+            "name": "add_multipart_alternate_header",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "add_multipart_mixed_header",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "add_part",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "part"
+              ]
+            ]
+          },
+          {
+            "name": "add_required_fields",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "add_required_message_fields",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "all_parts",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "allowed_encodings",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "attachment",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "attachment?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "attachments",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "bcc",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "bcc=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "bcc_addrs",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "body",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "body=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "body_encoding",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "body_encoding=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "body_lazy",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "bounced?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "boundary",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "cc",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "cc=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "cc_addrs",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "charset",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "charset=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "comments",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "comments=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_description",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_description=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_disposition",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_disposition=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_id",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_id=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_location",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_location=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_transfer_encoding",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_transfer_encoding=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_type=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "content_type_parameters",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "convert_to_multipart",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "date",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "date=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "decode_body",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "decode_body_as_text",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "decoded",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "default",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "sym"
+              ],
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "deliver",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "deliver!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "delivery_handler",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "delivery_handler=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "delivery_method",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "method"
+              ],
+              [
+                "opt",
+                "settings"
+              ]
+            ]
+          },
+          {
+            "name": "delivery_status_part",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "delivery_status_report?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "destinations",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "diagnostic_code",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "do_delivery",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "encoded",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "envelope_date",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "envelope_from",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "error_status",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "errors",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "filename",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "final_recipient",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "find_attachment",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "find_first_mime_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "mt"
+              ]
+            ]
+          },
+          {
+            "name": "from",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "from=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "from_addrs",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_attachments?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_charset?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_content_transfer_encoding?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_content_type?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_date?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_message_id?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "has_mime_version?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "header",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "header=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "header_fields",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "headers",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "hash"
+              ]
+            ]
+          },
+          {
+            "name": "html_part",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "html_part=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "msg"
+              ]
+            ]
+          },
+          {
+            "name": "identify_and_set_transfer_encoding",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "in_reply_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "in_reply_to=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "inform_interceptors",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "inform_observers",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "init_with_hash",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "hash"
+              ]
+            ]
+          },
+          {
+            "name": "init_with_string",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "string"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "initialize_copy",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "original"
+              ]
+            ]
+          },
+          {
+            "name": "inspect",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "inspect_structure",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "is_marked_for_delete?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "keywords",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "keywords=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "main_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "mark_for_delete=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "message_id",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "message_id=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "mime_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "mime_version",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "mime_version=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "multipart?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "multipart_report?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "parse_message",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "part",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "params"
+              ]
+            ]
+          },
+          {
+            "name": "parts",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "perform_deliveries",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "perform_deliveries=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "process_body_raw",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "raise_delivery_errors",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "raise_delivery_errors=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "raw_envelope",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "raw_source",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "raw_source=",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "read",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "ready_to_send!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "received",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "received=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "references",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "references=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "remote_mta",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "reply",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "reply_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "reply_to=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_bcc",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_bcc=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_cc",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_cc=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_date",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_date=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_from",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_from=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_message_id",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_message_id=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_sender",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_sender=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "resent_to=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "retryable?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "return_path",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "return_path=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "sender",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "sender=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "separate_parts",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "set_envelope",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "set_envelope_header",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "skip_deletion",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "smtp_envelope_from",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "smtp_envelope_from=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "smtp_envelope_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "smtp_envelope_to=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "sub_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "subject",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "subject=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "text?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "text_part",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "text_part=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "msg"
+              ]
+            ]
+          },
+          {
+            "name": "to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "to=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "to_addrs",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "to_s",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "to_yaml",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "opts"
+              ]
+            ]
+          },
+          {
+            "name": "transport_encoding",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "transport_encoding=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "without_attachments!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "default_charset",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "default_charset=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "charset"
+              ]
+            ]
+          },
+          {
+            "name": "from_hash",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "hash"
+              ]
+            ]
+          },
+          {
+            "name": "from_yaml",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "str"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
       "library": "activesupport",
       "namespace": {
         "name": "Module::Concerning",
@@ -75294,6 +77296,14 @@
       "nesting": []
     },
     {
+      "path": "::ActionMailbox::Base",
+      "nesting": []
+    },
+    {
+      "path": "::ActionMailbox::InboundEmail",
+      "nesting": []
+    },
+    {
       "path": "::ActionView::Helpers::ControllerHelper",
       "nesting": []
     },
@@ -75375,6 +77385,10 @@
     },
     {
       "path": "::ListSentence",
+      "nesting": []
+    },
+    {
+      "path": "::Mail::Message",
       "nesting": []
     },
     {
@@ -75777,6 +77791,51 @@
   },
   "bodies": [
     {
+      "gem": "actionmailbox",
+      "version": "8.1.4.1",
+      "path": "app/controllers/rails/conductor/action_mailbox/inbound_emails_controller.rb",
+      "key": "Rails::Conductor::ActionMailbox::InboundEmailsController#show@0",
+      "digest": "a30c81c889d37ae76400f663310bed57c94082da14df44db8fa8c406f9b05812",
+      "state": "unloaded",
+      "detail": "the app cannot load Rails::Conductor::ActionMailbox::InboundEmailsController"
+    },
+    {
+      "gem": "actionmailbox",
+      "version": "8.1.4.1",
+      "path": "app/models/action_mailbox/inbound_email.rb",
+      "key": "ActionMailbox::InboundEmail#mail@0",
+      "digest": "87310a477f79c7660e8ee8fe8209e2b4f11e039cd9fe2281e8cb0d8d99d3f7d3",
+      "state": "unloaded",
+      "detail": "the app cannot load ActionMailbox::InboundEmail"
+    },
+    {
+      "gem": "actionmailbox",
+      "version": "8.1.4.1",
+      "path": "app/models/action_mailbox/inbound_email/incineratable/incineration.rb",
+      "key": "ActionMailbox::InboundEmail::Incineratable::Incineration#initialize@0",
+      "digest": "b2273e1099dfdd4d0884d612f594fca669484cedf987a3fd04bd70460f0948e5",
+      "state": "unloaded",
+      "detail": "the app cannot load ActionMailbox::InboundEmail::Incineratable::Incineration"
+    },
+    {
+      "gem": "actionmailbox",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailbox/base.rb",
+      "key": "ActionMailbox::Base#initialize@0",
+      "digest": "b2273e1099dfdd4d0884d612f594fca669484cedf987a3fd04bd70460f0948e5",
+      "state": "unloaded",
+      "detail": "the app cannot load ActionMailbox::Base"
+    },
+    {
+      "gem": "actionmailbox",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailbox/mail_ext/from_source.rb",
+      "key": "Mail.from_source@0",
+      "digest": "a036e07131e09100cb0c11d4c34c03621a5b9625dbaf3443fa2ea8504fe9bc19",
+      "state": "displaced",
+      "detail": "Mail does not answer the name"
+    },
+    {
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal.rb",
@@ -75881,6 +77940,15 @@
       "path": "lib/active_support/delegation.rb",
       "key": "ActiveSupport::Delegation::<<self#generate@0",
       "digest": "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "mail",
+      "version": "2.9.1",
+      "path": "lib/mail/mail.rb",
+      "key": "Mail.new@0",
+      "digest": "89177dfdd741b97f17bb8df035475930e7c3ded910cc926b43b0cf335058fd61",
       "state": "active",
       "detail": null
     },
@@ -76006,6 +78074,28 @@
           "kind": "module"
         }
       ]
+    },
+    {
+      "owner": "ActionMailbox::Base",
+      "name": "inbound_email",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailbox::Base",
+      "name": "mail",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     },
     {
       "owner": "ActionView::Helpers::ControllerHelper",

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 32,
+  "sigfactory": 33,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -72122,6 +72122,23 @@
             ]
           },
           {
+            "name": "check_templates",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "check_templates=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "on"
+              ]
+            ]
+          },
+          {
             "name": "types_from_bodies",
             "singleton": true,
             "visibility": "public",
@@ -83188,5 +83205,6 @@
       "constants": {}
     }
   ],
-  "types_from_bodies": false
+  "types_from_bodies": false,
+  "check_templates": false
 }

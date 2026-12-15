@@ -174,9 +174,10 @@ module Sigfactory
     # : (?Array[String]) -> Array[Query]
     def queries: (?Array[String]) -> Array[Query]
 
-    # The diagnostics with each one in a template at the template's place.
-    # The method a template is read as is sigfactory's, and no signature
-    # declares it, so what the checker says of that is left out.
+    # The diagnostics with each one in a template at the template's place,
+    # or at line 0 and saying so where the handler did not keep the line.
+    # The method a template is read as and the code the handler writes for
+    # itself are not the app's, so what the checker says of them is left out.
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def in_templates: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]

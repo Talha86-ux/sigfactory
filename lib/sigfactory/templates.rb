@@ -67,6 +67,30 @@ module Sigfactory
       named.include?("&") ? "local_assigns, output_buffer, #{named}" : "local_assigns, output_buffer, #{named}, &_"
     end
 
+    # What a diagnostic in a template says when its line is not the
+    # template's: a handler can write code of its own for one element and
+    # put it on a later line, as Slim does when it merges attributes.
+    MOVED = "The template's handler wrote this code; its line in the template is not known." #: String
+
+    # Whose the code is at a place the checker gave in the text it read, by
+    # the name that starts there: the template's on that line (:line) when
+    # the same line of the template writes the name, the template's on some
+    # other line (:file) when another line does, and the handler's own
+    # (:handler), such as its output buffer, when the template never writes
+    # it. A handler keeps the line of the code a template writes.
+    # @rbs read: Read
+    # @rbs source: String
+    # @rbs line: Integer
+    # @rbs column: Integer
+    #: (Read, String, Integer, Integer) -> (:line | :file | :handler)
+    def self.written(read, source, line, column)
+      name = read.text.lines[line - 1]&.[](column..)&.[](/\A[@$]*[A-Za-z_][A-Za-z0-9_]*[?!]?/) or return :handler
+      word = /(?<![A-Za-z0-9_@$])#{Regexp.escape(name)}(?![A-Za-z0-9_])/
+      return :line if source.lines[line - 1]&.match?(word)
+
+      source.match?(word) ? :file : :handler
+    end
+
     # The template's own place for a place the checker gave in the text it
     # read: the same line, which the handler kept, and column 0, because
     # the handler's Ruby has columns of its own. A place past the last line

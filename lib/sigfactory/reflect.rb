@@ -50,6 +50,28 @@ module Sigfactory
   #: () -> bool
   def self.types_from_bodies = @types_from_bodies
 
+  # @rbs!
+  #   self.@check_templates: bool
+
+  @check_templates = false
+
+  # Whether the checker reads the app's templates, each as a method of the
+  # view of its controller or mailer, and sigfactory check prints what it
+  # finds there. config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.check_templates = true
+  #
+  # @rbs on: bool
+  #: (bool) -> void
+  def self.check_templates=(on)
+    raise ArgumentError, "config/sigfactory.rb: check_templates takes true or false, not #{on.inspect}" unless on == true || on == false
+
+    @check_templates = on
+  end
+
+  #: () -> bool
+  def self.check_templates = @check_templates
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -221,7 +243,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 32,
+        sigfactory: 33,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -245,7 +267,8 @@ module Sigfactory
         controllers: controllers(root),
         templates: templates(root, views),
         answers: answers,
-        types_from_bodies: Sigfactory.types_from_bodies
+        types_from_bodies: Sigfactory.types_from_bodies,
+        check_templates: Sigfactory.check_templates
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.

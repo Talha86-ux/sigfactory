@@ -120,4 +120,28 @@ class TemplatesTest < Minitest::Test
       assert_empty project.answering_results.results.select { _1.path.start_with?("app/views/") }
     end
   end
+
+  # The check prints what the checker finds in a template only where
+  # config/sigfactory.rb turns templates on, and untyped names a template
+  # no handler compiled.
+  def test_the_check_reads_templates_only_when_the_app_turns_them_on
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      CHECKED.merge(VIEWS.slice("app/views/receipt_mailer/receipt.text.broken", "config/initializers/broken_handler.rb")).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Aapp/views/})
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
+      _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["app/views/receipt_mailer/receipt.html.erb:1:0"], on.lines.grep(%r{\Aapp/views/}).map { _1[/\A[^:]+:\d+:\d+/] }
+      assert_includes on, "store_nmae"
+
+      status, untyped, = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status
+      assert_includes untyped.lines, "app/views/receipt_mailer/receipt.text.broken template: its handler (broken) raised ArgumentError: this handler compiles nothing, so the checker does not read it\n"
+    end
+  end
 end

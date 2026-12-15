@@ -527,6 +527,9 @@ module Sigfactory
       end
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
+      # config/sigfactory.rb turns the templates on; until then the checker
+      # reads none of them, and a check prints what it printed before.
+      project.templating(Templates.read(facts)) if facts.check_templates
       [project, facts, denied_claims(declared, facts, sources), unsaved_code(project, facts), declared, sources]
     end
 
@@ -727,7 +730,11 @@ module Sigfactory
       decisions = Results::NONE
       _, decisions, = write_signatures(project, facts, declared, sources) if facts.types_from_bodies
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
-      entries = owned + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project))
+      unread = facts.templates.filter_map do |template|
+        reason = template.unread or next
+        [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil)]
+      end #: Array[[String, Facts::Untyped]]
+      entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project))
       entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|
         if json
           @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix })

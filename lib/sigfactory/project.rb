@@ -274,16 +274,24 @@ module Sigfactory
       end.map { in_template(_1) }
     end
 
-    # The diagnostics with each one in a template at the template's place.
-    # The method a template is read as is sigfactory's, and no signature
-    # declares it, so what the checker says of that is left out.
+    # The diagnostics with each one in a template at the template's place,
+    # or at line 0 and saying so where the handler did not keep the line.
+    # The method a template is read as and the code the handler writes for
+    # itself are not the app's, so what the checker says of them is left out.
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def in_templates(found)
       found.filter_map do |diagnostic, call|
-        next if @templates.key?(diagnostic.path) && diagnostic.id == UNDECLARED_DEFINITION
+        template = @templates[diagnostic.path] or next [diagnostic, call]
+        next if diagnostic.id == UNDECLARED_DEFINITION
 
-        [in_template(diagnostic), call]
+        source = File.read(File.join(@root, template.path), encoding: "UTF-8")
+        placed = in_template(diagnostic)
+        case Templates.written(template, source, diagnostic.line, diagnostic.column)
+        when :handler then next
+        when :file then placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}")
+        end
+        [placed, call]
       end
     end
 

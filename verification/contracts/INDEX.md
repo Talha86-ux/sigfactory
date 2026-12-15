@@ -37,6 +37,20 @@ An integer column that a model reads with Money::Type is a Money, and its sum, m
 - Takes for true: standard ungrouped calculations and attribute dispatch
 - Lean model: [Money.lean](gems/activerecord/money/Money.lean)
 
+## After the stage `through_associations`
+
+### polymorphic_associations
+
+A polymorphic belongs_to over an integer key and a string type column reads some record or nil, and its inverse has_many reads the records that carry the owner's tag and id, unless the owner's id is not an integer.
+
+- Folder: [gems/activerecord/polymorphic_associations](gems/activerecord/polymorphic_associations/)
+- Reads the signatures after: `through_associations`
+- Stands on activerecord: 6 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record class resolution, keys and model construction
+- Takes for true: Stored type and ID jointly identify an inverse association
+- Lean model: [PolymorphicAssociations.lean](gems/activerecord/polymorphic_associations/PolymorphicAssociations.lean)
+
 ## After the stage `tests`
 
 ### assertions

@@ -77,15 +77,6 @@ module PortableModelQueries
     "lib/active_record/associations/has_many_through_association.rb" => ["class HasManyThroughAssociation < HasManyAssociation # :nodoc:",
       "save_through_record(record)"]
   } }.freeze
-  POLYMORPHIC_MARKERS = { "activerecord" => {
-    "lib/active_record/associations/belongs_to_polymorphic_association.rb" => [
-      "type = owner[reflection.foreign_type]", "type.presence && owner.class.polymorphic_class_for(type)",
-      "target_type = record ? record.class.polymorphic_name : nil"
-    ],
-    "lib/active_record/associations/association_scope.rb" => ["polymorphic_type = transform_value(owner.class.polymorphic_name)"],
-    "lib/active_record/inheritance.rb" => ["store_full_class_name ? base_class.name : base_class.name.demodulize",
-      "def polymorphic_class_for(name)"]
-  } }.freeze
   NESTED_ATTRIBUTE_MARKERS = { "activerecord" => {
     "lib/active_record/nested_attributes.rb" => [
       "def accepts_nested_attributes_for(*attr_names)", "reflection.autosave = true",
@@ -103,7 +94,7 @@ module PortableModelQueries
     sources = LockedFiles.evidence(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
     optional_markers = [STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
-      THROUGH_ASSOCIATION_MARKERS, POLYMORPHIC_MARKERS, NESTED_ATTRIBUTE_MARKERS]
+      THROUGH_ASSOCIATION_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|
       sources.merge!(LockedFiles.evidence(lock, cache, files: markers) || {})
     end

@@ -228,41 +228,6 @@ module ModelQueryCertificates
         "through_row_preserves_links _ _ _ _ _ typed selected"
     end
   end
-
-  def self.verify_polymorphic(report, signature)
-    rows = report.fetch("polymorphic_associations")
-    return [] if rows.empty?
-    facts = %w[same_numeric_key inverse_separates_tags target_without_inverse sti_stores_base_tag missing_target
-      unknown_tag_raises typed_key_forward typed_key_inverse_misses typed_key_assignment_missing]
-    raise "Changed polymorphic conformance" unless report.dig("model_queries", "observation", "polymorphic") ==
-      facts.to_h { [_1, true] }
-    declarations = RBS::Parser.parse_signature(signature).last
-    rows.each_with_index.flat_map do |row, index|
-      owner = row.fetch("owner")
-      name = row.fetch("name")
-      model = members(declarations, "::#{owner}")
-      if row["polymorphic"]
-        result = definition(model, name.to_sym, :instance).map(&:to_s)
-        raise "Changed open polymorphic result" unless result == ["() -> ::ActiveRecord::Base?"]
-        []
-      elsif row["owner_key_type"]
-        readers = model.grep(RBS::AST::Members::MethodDefinition).select { _1.kind == :instance }
-        raise "Unverified polymorphic reader" if readers.any? { _1.name.to_s == name }
-        ["theorem unencoded_inverse_#{index} (tag : String) (rows : List PolymorphicRow) : " \
-          "polymorphicRows tag none rows = [] := missing_encoded_key_matches_no_row _ _"]
-      else
-        interface = row.fetch("interface")
-        result = definition(model, name.to_sym, :instance).map(&:to_s)
-        raise "Changed polymorphic collection" unless result == ["() -> #{interface}"]
-        found = definition(members(declarations, interface), :find, :instance).map(&:to_s)
-        target = "::#{row.fetch('target')}"
-        raise "Changed polymorphic collection element" unless found == ["() { (#{target}) -> boolish } -> #{target}?"]
-        ["theorem inverse_owner_#{index} (tag : String) (key : Nat) (rows : List PolymorphicRow) " \
-          "(row : PolymorphicRow) (selected : row ∈ polymorphicRows tag (some key) rows) : " \
-          "row.tag = tag ∧ row.key = key := polymorphic_row_preserves_tag_and_key _ _ _ _ selected"]
-      end
-    end
-  end
 end
 
 if $PROGRAM_NAME == __FILE__
@@ -273,6 +238,5 @@ if $PROGRAM_NAME == __FILE__
   lines = ["import ModelQuery", "import Enum", "open Sigfactory.ModelQuery"]
   lines.concat(ModelQueryCertificates.render(report, signature)) if report["observation"]
   lines.concat(ModelQueryCertificates.verify_through(portable, signature))
-  lines.concat(ModelQueryCertificates.verify_polymorphic(portable, signature))
   File.write(File.join(output, "ModelQueryChecks.lean"), lines.join("\n") + "\n")
 end

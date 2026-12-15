@@ -24,7 +24,6 @@ require_relative "../models/portable_association_extensions"
 require_relative "../models/portable_association_blocks"
 require_relative "../models/portable_singular_associations"
 require_relative "../models/portable_through_associations"
-require_relative "../models/portable_polymorphic_associations"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "portable_standard_libraries"
@@ -348,8 +347,6 @@ module Portable
     declared = yield("singular_associations", declared, models)
     report[:through_associations] = PortableThroughAssociations.enrich(files, rows, observation)
     declared = yield("through_associations", declared + report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join, models)
-    report[:polymorphic_associations] = PortablePolymorphicAssociations.enrich(files, rows, observation)
-    declared += PortablePolymorphicAssociations.signatures(report.fetch(:polymorphic_associations))
     text = PortableSchema.render(report) + declared
     RBS::Parser.parse_signature(text)
     text
@@ -571,7 +568,6 @@ module Portable
       association_blocks: PortableAssociationExtensions.probe(queries, report.fetch(:association_blocks), report[:model_queries].fetch(:models, [])),
       singular_associations: PortableSingularAssociations.probe(queries, report.fetch(:singular_associations)),
       through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
-      polymorphic_associations: PortablePolymorphicAssociations.probe(queries, report.fetch(:polymorphic_associations)),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + report.fetch(:through_associations)),
       effects: PortableProbes.effects(report, effects),

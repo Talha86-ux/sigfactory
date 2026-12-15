@@ -85,7 +85,6 @@ module ModelQueryConformance
     self.table_name = "conformance_shelves"
     has_many :parcels, -> { order(:label, :id) }, class_name: "ModelQueryConformance::Parcel", dependent: :destroy, extend: ShelfListing
     has_many :tags, through: :parcels
-    has_many :notes, as: :subject, class_name: "ModelQueryConformance::Note"
     accepts_nested_attributes_for :parcels
     has_many :priced_parcels, class_name: "ModelQueryConformance::Parcel", foreign_key: :shelf_id do
       def packed_total = where(phase: "packed").sum(:amount)
@@ -168,11 +167,6 @@ module ModelQueryConformance
     belongs_to :parcel, class_name: "ModelQueryConformance::Parcel"
   end
 
-  class Note < ActiveRecord::Base
-    self.table_name = "conformance_notes"
-    belongs_to :subject, polymorphic: true
-  end
-
   class Tally < ActiveRecord::Base
     self.table_name = "conformance_tallies"
   end
@@ -187,42 +181,6 @@ module ModelQueryConformance
   class Mark < ActiveRecord::Base
     self.table_name = "conformance_marks"
     belongs_to :tally, class_name: "ModelQueryConformance::Tally", counter_cache: :marks_count, touch: true
-  end
-
-  class TypedOwner < ActiveRecord::Base
-    self.table_name = "conformance_typed_owners"
-    Id = Class.new(TypedId)
-    attribute :id, Id.type
-    has_many :notes, as: :subject, class_name: "ModelQueryConformance::Note"
-  end
-
-  def self.polymorphic_association(shelf, keeper)
-    direct = Note.create!(subject: shelf)
-    unrelated = Note.create!(subject: keeper)
-    specialized = SpecialShelf.create!
-    sti = Note.create!(subject: specialized)
-    missing = Note.new(subject_type: keeper.class.polymorphic_name, subject_id: Keeper.maximum(:id) + 1)
-    typed = TypedOwner.create!
-    raw = Note.create!(subject_type: TypedOwner.polymorphic_name, subject_id: typed.id.value)
-    unknown_tag_raises = begin
-      Note.new(subject_type: "MissingPolymorphicModel", subject_id: 1).subject
-      false
-    rescue NameError => error
-      error.name == :MissingPolymorphicModel
-    end
-    actual = {
-      same_numeric_key: direct.subject_id == unrelated.subject_id,
-      inverse_separates_tags: shelf.notes.map(&:id) == [direct.id],
-      target_without_inverse: unrelated.reload.subject == keeper,
-      sti_stores_base_tag: sti.subject_type == Shelf.polymorphic_name && sti.reload.subject.instance_of?(SpecialShelf),
-      missing_target: Note.new.subject.nil? && missing.subject.nil?,
-      unknown_tag_raises:,
-      typed_key_forward: raw.reload.subject == typed,
-      typed_key_inverse_misses: typed.notes.empty?,
-      typed_key_assignment_missing: Note.new(subject: typed).subject_id.nil?
-    }
-    raise "Unexpected polymorphic association results" unless actual.values.all?
-    actual
   end
 
   def self.through_association(shelf, keeper)
@@ -325,7 +283,7 @@ module ModelQueryConformance
     { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative:, forms: }
   end
 
-  def self.run(singular_sources:, through_sources:, polymorphic_sources:,
+  def self.run(singular_sources:, through_sources:,
     nested_sources:, datetime_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
@@ -356,11 +314,6 @@ module ModelQueryConformance
         table.integer :parcel_id, null: false
         table.string :description
       end
-      create_table :conformance_notes do |table|
-        table.string :subject_type, null: false
-        table.integer :subject_id, null: false
-      end
-      create_table :conformance_typed_owners
       create_table :conformance_tallies do |table|
         table.integer :marks_count, null: false, default: 0
         table.datetime :updated_at
@@ -482,7 +435,6 @@ module ModelQueryConformance
       !Parcel.where(label: "rollback").exists?
     singular = singular_association(shelf) if singular_sources
     through = through_association(shelf, keeper) if through_sources
-    polymorphic = polymorphic_association(shelf, keeper) if polymorphic_sources
     nested_observation = nested_attributes(keeper) if nested_sources
     association_surfaces = { "has_many" => association_surface(shelf.parcels, Parcel), "through" => association_surface(shelf.tags, Tag) }
     reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
@@ -491,7 +443,7 @@ module ModelQueryConformance
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
-      singular:, through:, polymorphic:, nested_attributes: nested_observation,
+      singular:, through:, nested_attributes: nested_observation,
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
@@ -512,10 +464,9 @@ if $PROGRAM_NAME == __FILE__
     end
     singular_sources = plan.fetch("sources").key?("lib/active_record/associations/singular_association.rb")
     through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
-    polymorphic_sources = plan.fetch("sources").key?("lib/active_record/associations/belongs_to_polymorphic_association.rb")
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
-               ModelQueryConformance.run(singular_sources:, through_sources:, polymorphic_sources:,
+               ModelQueryConformance.run(singular_sources:, through_sources:,
                  nested_sources:, datetime_sources: plan["datetime"],
                  construction_sources: plan["construction"]).merge(plan)
              else

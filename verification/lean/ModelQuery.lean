@@ -127,26 +127,6 @@ theorem through_row_preserves_links (owner : Nat) (target : String)
   obtain ⟨bridge, present, linked⟩ := List.any_eq_true.mp kept.2
   exact ⟨typed row kept.1, bridge, present, by simpa using linked⟩
 
-structure PolymorphicRow where
-  tag : String
-  key : Nat
-  deriving DecidableEq
-
-def polymorphicRows (tag : String) (encodedKey : Option Nat) (rows : List PolymorphicRow) :
-    List PolymorphicRow :=
-  match encodedKey with
-  | none => []
-  | some key => rows.filter (fun row => row.tag == tag && row.key == key)
-
-theorem polymorphic_row_preserves_tag_and_key (tag : String) (key : Nat)
-    (rows : List PolymorphicRow) (row : PolymorphicRow)
-    (selected : row ∈ polymorphicRows tag (some key) rows) : row.tag = tag ∧ row.key = key := by
-  simp only [polymorphicRows, List.mem_filter] at selected
-  simpa using selected.2
-
-theorem missing_encoded_key_matches_no_row (tag : String) (rows : List PolymorphicRow) :
-    polymorphicRows tag none rows = [] := rfl
-
 structure NestedChild where
   owner : Nat
   id : Nat

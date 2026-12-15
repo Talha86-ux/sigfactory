@@ -16,8 +16,8 @@ require_relative "../web/portable_application"
 # the signature's type, because RBS takes no second declaration of it. The
 # report names each one.
 #
-#   ruby verification/application/portable_standard_libraries.rb > standard_library_plan.json
-module PortableStandardLibraries
+#   ruby verification/pipeline/standard_libraries.rb > standard_library_plan.json
+module StandardLibraries
   def self.root = File.join(Gem.loaded_specs.fetch("rbs").full_gem_path, "stdlib")
 
   # Every class and module the rbs gem declares for a standard library,
@@ -119,4 +119,4 @@ module PortableStandardLibraries
   end
 end
 
-puts JSON.pretty_generate(PortableStandardLibraries.plan) if $PROGRAM_NAME == __FILE__
+puts JSON.pretty_generate(StandardLibraries.plan) if $PROGRAM_NAME == __FILE__

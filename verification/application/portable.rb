@@ -22,7 +22,7 @@ require_relative "../queries/typed_id_queries"
 require_relative "../queries/money_queries"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
-require_relative "portable_standard_libraries"
+require_relative "../pipeline/standard_libraries"
 require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
@@ -465,7 +465,7 @@ module Portable
     # What the loaded classes of those libraries answer beyond the rbs
     # gem's closed declarations, untyped.
     standard, report[:standard_library_surface] = loaded.empty? ? [application, {}] :
-      PortableStandardLibraries.render(application, output, required_libraries(files) | loaded)
+      StandardLibraries.render(application, output, required_libraries(files) | loaded)
     File.write("#{output}/standard_libraries.rbs", standard) unless standard == application
     report[:with_standard_libraries] = loaded.empty? ? report[:with_application] : measure(response_files, standard, loaded)
     # The candidates a run named, after every stage sigfactory's own

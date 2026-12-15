@@ -345,7 +345,7 @@ gem_constants_observed() {
 }
 job "conformance gem constants" gem_constants_observed
 library_surface_observed() {
-  bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
+  bundle exec ruby verification/pipeline/standard_libraries.rb > "$output/standard_library_plan.json"
   (
     target_bundle
     conformance "$root"/verification/pipeline/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"

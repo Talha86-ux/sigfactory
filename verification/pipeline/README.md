@@ -192,7 +192,7 @@ add to it at boot is not listed and stays refused.
 The rbs gem's declaration of a library class is closed, and a gem adds
 methods to such classes: Active Support adds `html_escape_once` to
 `ERB::Util`, and `BigDecimal` answers the `minutes` it adds to `Numeric`.
-So [the generator](../application/portable_standard_libraries.rb) writes a plan of every
+So [the generator](standard_libraries.rb) writes a plan of every
 class and module the rbs gem declares for a library, the surface conformance
 lists what each loaded one answers, and the stage adds each method that
 no signature declares, untyped (`standard_library_surface` in the report,

@@ -3,8 +3,8 @@
 require "minitest/autorun"
 require "pathname"
 require "tmpdir"
-require_relative "portable_standard_libraries"
-require_relative "../pipeline/class_surface"
+require_relative "standard_libraries"
+require_relative "class_surface"
 
 # An invented library: a tray of stationery.
 module Stationery
@@ -25,7 +25,7 @@ module Stationery
   end
 end
 
-class PortableStandardLibrariesTest < Minitest::Test
+class StandardLibrariesTest < Minitest::Test
   UNTYPED = PortableApplication::UNTYPED
 
   # The library's signature, closed: it leaves out methods the classes answer.
@@ -66,7 +66,7 @@ class PortableStandardLibrariesTest < Minitest::Test
       File.write("#{dir}/stationery.rbs", LIBRARY)
       loader = RBS::EnvironmentLoader.new
       loader.add(path: Pathname(dir))
-      PortableStandardLibraries.surface(loader, signature, observed, dir)
+      StandardLibraries.surface(loader, signature, observed, dir)
     end
   end
 
@@ -119,7 +119,7 @@ class PortableStandardLibrariesTest < Minitest::Test
   end
 
   def test_the_plan_names_the_libraries_own_classes_and_no_core_class
-    names = PortableStandardLibraries.plan.fetch(:names)
+    names = StandardLibraries.plan.fetch(:names)
     assert_equal({ kind: "module", library: "erb" }, names.fetch("ERB::Util"))
     refute names.key?("Array")
     refute names.key?("Time")

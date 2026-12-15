@@ -9,7 +9,7 @@
 # with these gems has before the app requires one itself. So this file
 # requires nothing of its own before that list is taken.
 # With a plan of the names the rbs gem declares for the standard library
-# (portable_standard_libraries.rb), it lists what each loaded one answers.
+# (standard_libraries.rb), it lists what each loaded one answers.
 #
 #   bundle exec ruby library_surface_conformance.rb Gemfile.lock [APP [standard_library_plan.json]]
 

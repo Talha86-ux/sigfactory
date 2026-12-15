@@ -46,6 +46,7 @@ gh workflow run targets.yml --ref <branch> -f targets='["lobsters"]'
 ```
 
 The run keeps each target's document under `branches/<branch>/` on the `targets` branch as soon as that target's measure ends, and its page compares them with the last run of main.
+`ruby verification/targets/wait_numbers.rb <run id> lobsters` waits for one target and prints its numbers.
 `targets/compare.rb` prints the same comparison from two kept runs ([the targets README](targets/README.md#measure-a-branch)).
 
 ## What a contract stands on

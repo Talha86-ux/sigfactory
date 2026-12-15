@@ -81,6 +81,16 @@ gh api 'repos/{owner}/{repo}/contents/runs/<run>/lobsters.json?ref=targets' --jq
 
 The run before a change is the baseline; the new errors of the change itself are still read from its own run.
 
+To wait for one target of a run you dispatched, give the Actions run id and the target:
+
+```sh
+gh run list --workflow targets.yml --limit 3
+ruby verification/targets/wait_numbers.rb <run id> lobsters
+```
+
+It prints the place of the document and the target's row of `index.json`, as soon as that target is kept, and exits 1 when the run ends without it.
+It finds the document by the commit that kept it, which names the Actions run.
+
 ## Measure a branch
 
 Do not run a target in your own container to see what a change does.

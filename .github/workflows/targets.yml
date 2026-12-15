@@ -24,6 +24,10 @@ name: Targets
 # target in a container of their own:
 #   gh workflow run targets.yml --ref <branch> -f targets='["lobsters"]'
 #   gh workflow run targets.yml -f ref=<commit>
+# The ref of a dispatch is a branch or a tag; a commit goes in the ref
+# input, short or full. The first job turns that input into a full commit,
+# because actions/checkout reads anything but a full commit as the name
+# of a branch or a tag, and stops the run there when it names nothing.
 # Such a run keeps its documents under branches/<ref>/ on the targets
 # branch, never in place of a main run (keep_runs.rb --ref), and the run's
 # page compares them with the last main run (compare.rb).
@@ -38,7 +42,7 @@ on:
         type: boolean
         default: false
       ref:
-        description: A branch or commit to run in place of the one dispatched on (empty runs that one)
+        description: A branch, tag, or commit (short or full) to run in place of the one dispatched on (empty runs that one)
         type: string
         default: ""
       targets:
@@ -60,6 +64,33 @@ concurrency:
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
+  # The commit every other job checks out. A scheduled run, or a dispatch
+  # with no ref, takes the commit it started on, as it always did; the
+  # commits API resolves a branch, a tag, or a short commit, so all the
+  # jobs measure one commit even when a branch moves during the run.
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Resolve the ref to a commit
+        id: commit
+        env:
+          REF: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z $REF ]]; then
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha 2> /dev/null); then
+            echo "::error::The ref input '$REF' names no branch, tag, or commit on GitHub; pass a branch name or a pushed commit."
+            exit 1
+          fi
+          echo "$REF is $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   # A compare run also runs the rounds of types from bodies with scarp, at
   # a pinned commit and not a release, beside Steep's (compare_rounds.sh):
   # the rounds take a fifth of the time with scarp, and they switch to it
@@ -68,6 +99,7 @@ jobs:
   # builds it, and the binary is kept by the commit, so a run with the
   # same pin builds nothing.
   scarp:
+    needs: resolve
     if: inputs.compare
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -106,9 +138,9 @@ jobs:
   # no token that can write: the credentials do not stay in the checkout,
   # and only the keep job, which runs none of their code, pushes.
   measure:
-    needs: scarp
+    needs: [resolve, scarp]
     # A run that does not compare skips the scarp job and still measures.
-    if: ${{ !cancelled() && needs.scarp.result != 'failure' }}
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.scarp.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -140,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
       - name: Check out the target at its pinned commit
         run: git submodule update --init --depth 1 "verification/targets/${{ matrix.target }}"
@@ -336,8 +368,9 @@ jobs:
           retention-days: 30
 
   keep:
-    needs: measure
-    if: ${{ !cancelled() }}
+    needs: [resolve, measure]
+    # A ref that names nothing leaves no numbers to keep.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       # Commits to the targets branch.

@@ -87,6 +87,9 @@ gh workflow run targets.yml -f ref=<commit>
 
 `targets` is a JSON list, and all three targets run when it is empty.
 `ref` runs a commit with the workflow of the branch dispatched on, which is main when `--ref` is not given.
+To measure one commit, push it to any branch and pass it in `ref`, short or full, such as `gh workflow run targets.yml -f ref=<commit> -f targets='["lobsters"]'`; never pass a commit to `--ref`, which takes a branch or a tag.
+The first job of the run turns `ref` into a full commit, and every job checks out that commit, so a branch that moves during the run does not change what is measured.
+A `ref` that names no branch, tag, or commit on GitHub stops the run in that first job, with one line that says so, before any target is checked out.
 A run of anything but main keeps its documents under `branches/<ref>/<run>/<target>.json` (a slash in the ref becomes a hyphen), and each document names the ref in `ref`.
 It never writes `runs/`, `index.json`, or `README.md`, so it never takes the place of a main row.
 Each ref keeps its last five runs, and the twenty refs with the newest runs stay.

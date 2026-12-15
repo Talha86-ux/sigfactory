@@ -5,10 +5,13 @@ require "prism"
 # One model's sheet in the model query stage: what the stage collected
 # for the model before it writes a line.
 #
-# It holds three tables by key (a column, an enum, an alias, a nested
+# It holds four tables by key (a column, an enum, an alias, a nested
 # attribute, a writer): the type `create!` and `new` take for the key
-# (`write`), the type `where` takes (`where`), and the type `pluck` gives
-# (`pluck`). And it holds the members of each declaration the model gets,
+# (`write`), the type `where` takes (`where`), the type `pluck` gives,
+# which is also what a record reads for the key (`pluck`), and where a
+# pluck that reads the table's rows gives less, that type (`stored`): a
+# collection's pluck maps its records, built ones too, and keeps `pluck`.
+# And it holds the members of each declaration the model gets,
 # by the family that adds them: the model's class, its relation
 # (`_Query`), its collection (`_Rows`), its where chain, and its relation
 # after a left join.
@@ -36,7 +39,7 @@ class PortableModelSheet
     left: %i[where distinct pluck]
   }.freeze
 
-  attr_reader :name, :model, :klass, :target, :write, :where, :pluck, :facts
+  attr_reader :name, :model, :klass, :target, :write, :where, :pluck, :stored, :facts
 
   # How many keys and members were put on the sheet so far.
   attr_reader :entries
@@ -49,6 +52,7 @@ class PortableModelSheet
     @write = {}
     @where = {}
     @pluck = {}
+    @stored = {}
     @facts = {}
     @entries = 0
     @members = ORDER.to_h { |declaration, families| [declaration, families.to_h { [_1, +""] }] }
@@ -64,12 +68,14 @@ class PortableModelSheet
   def instance_defs = defs.reject(&:receiver).map { _1.name.to_s }
 
   # Puts one key in the tables: the type `create!` and `new` take for it,
-  # the type `where` takes, and the type `pluck` gives. A table that the
-  # call does not name does not get the key.
-  def key(name, write: nil, where: nil, pluck: nil)
+  # the type `where` takes, the type `pluck` gives, and the type a pluck
+  # of the table's rows gives. A table that the call does not name does
+  # not get the key.
+  def key(name, write: nil, where: nil, pluck: nil, stored: nil)
     @write[name] = write if write
     @where[name] = where if where
     @pluck[name] = pluck if pluck
+    @stored[name] = stored if stored
     @entries += 1
   end
 

@@ -21,7 +21,7 @@ module CallVerdicts
   HOLES = File.join(__dir__, "call_holes.txt")
   # The count of known holes, which may only go down: a lost verdict is a
   # failure to fix, not a hole to add.
-  HOLE_LIMIT = 85
+  HOLE_LIMIT = 83
 
   # A call is one method of a probe class: its body is the code, and the
   # signature gives it the argument and the result the verdict is about.

@@ -920,13 +920,20 @@ module PortableModelQueries
     # A column no type is read for plucks untyped values.
     pluck_untyped = sheet.model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
       .select { _1.match?(PortableSchema::IDENT) && !sheet.pluck.key?(_1) }.uniq
-    arms = pluck_arms(sheet.pluck.merge(pluck_untyped.to_h { [_1, "untyped"] }))
-    pluck = arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
+    untyped = pluck_untyped.to_h { [_1, "untyped"] }
+    # The class and a relation read the table's rows; a collection maps
+    # its loaded records, which can be built and not saved.
+    rows = sheet.pluck.merge(sheet.stored.slice(*sheet.pluck.keys))
+    text = lambda do |types|
+      arms = pluck_arms(types.merge(untyped))
+      arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
+    end
     class_pluck = !sheet.overridden.include?(:pluck)
-    sheet.member(:pluck, on_class(pluck), on: %i[model]) if class_pluck
-    sheet.member(:pluck, pluck, on: %i[collection relation])
+    sheet.member(:pluck, on_class(text.(rows)), on: %i[model]) if class_pluck
+    sheet.member(:pluck, text.(sheet.pluck), on: %i[collection])
+    sheet.member(:pluck, text.(rows), on: %i[relation])
     left_arms = sheet.facts.fetch(:left_arms)
-    sheet.member(:pluck, "  def pluck: #{(left_arms.map(&:last) + pluck_arms(sheet.pluck)).join("\n    | ")}\n", on: %i[left]) if left_arms.any?
+    sheet.member(:pluck, "  def pluck: #{(left_arms.map(&:last) + pluck_arms(rows)).join("\n    | ")}\n", on: %i[left]) if left_arms.any?
     sheet.facts.merge!(pluck_untyped:, class_pluck:)
   end
 
@@ -1048,7 +1055,7 @@ module PortableModelQueries
     found = ->(*names) { names.to_h { [_1, sheet.facts.fetch(_1)] } }
     { name: sheet.name, fields: sheet.write, query_types: sheet.where,
       **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key),
-      pluck_types: sheet.pluck, **found.(:enums), macros: survey.contracts.fetch(sheet.name),
+      pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
       **found.(:collection, :class_pluck, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :class_order, :class_last, :money_fields, :class_aggregates,
         :aliases, :nested_attributes, :validations, :factories, :string_builders),

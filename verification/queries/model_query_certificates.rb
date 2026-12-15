@@ -262,8 +262,12 @@ module ModelQueryCertificates
       untyped_columns = row.fetch("pluck_untyped", [])
       raise "Changed untyped pluck columns" if untyped_columns.any? { row.fetch("pluck_types").key?(_1) || !_1.match?(/\A[a-z_]\w*\z/) }
       pluck = row.fetch("pluck_types").merge(untyped_columns.to_h { [_1, "untyped"] })
-      verify_pluck(relation, pluck, :instance)
-      verify_pluck(model, pluck, :singleton) if row.fetch("class_pluck")
+      # The class and a relation read the table's rows (contracts/gems/
+      # activerecord/plucked_columns); a collection maps its records.
+      rows = pluck.merge(row.fetch("stored_types"))
+      raise "Changed stored pluck columns" unless (row.fetch("stored_types").keys - row.fetch("pluck_types").keys).empty?
+      verify_pluck(relation, rows, :instance)
+      verify_pluck(model, rows, :singleton) if row.fetch("class_pluck")
       first = definition(relation, :first!, :instance).map(&:to_s)
       raise "Changed first! result" unless first == ["() -> ::#{name}"]
       if report["ordered_finders"]

@@ -391,6 +391,21 @@ A model's alias_attribute of a string or text column: the alias is a key of crea
 - Takes for true: Direct aliases of physical string or text columns without later overrides
 - Lean model: [AttributeAliases.lean](gems/activerecord/attribute_aliases/AttributeAliases.lean)
 
+### plucked_columns
+
+pluck of a NOT NULL integer, string, text, boolean, or datetime column on the class or on a relation gives a value for each row; on a collection it can give nil for a record built and not saved.
+
+- Folder: [gems/activerecord/plucked_columns](gems/activerecord/plucked_columns/)
+- Reads the signatures after: `model_keys`
+- Stands on activerecord: 5 lines of 2 files
+- Stands on activemodel: 8 lines of 4 files
+- Its part `datetime` stands on activemodel: 1 line of 1 file
+- Its part `datetime` stands on activerecord: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Each stored value is one that the column's own type wrote: a row that other SQL wrote can hold a value that the type reads as nil
+- Takes for true: The code does not assign nil to a column of a record in a loaded relation before it plucks the relation
+- Lean model: none
+
 ## After the stage `model_members`
 
 ### record_factories

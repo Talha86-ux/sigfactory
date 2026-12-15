@@ -1,10 +1,6 @@
 # Known holes of call_verdicts.rb: the verdicts the pipeline does not give yet.
 # Take a line out when its verdict holds; add none.
 
-# A pluck of a NOT NULL column through where gives a nilable element.
-model queries: pluck of a not null column by ids
-model queries: pluck of a not null column
-
 # attribute takes any type: the type given is not held to the column.
 model declarations: attribute with another table's id
 model declarations: id attribute with another table's id

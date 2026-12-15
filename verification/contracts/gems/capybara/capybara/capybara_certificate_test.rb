@@ -17,20 +17,13 @@ class CapybaraCertificateTest < Minitest::Test
 
   def accepted(signatures: CapybaraCase::WRITTEN, dsl: DSL) = certified("capybara", report: { dsl: }, signatures:)
 
-  def test_the_written_returns_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_return_changed_in_the_rbs_is_refused
-    taken, printed = accepted(signatures: CapybaraCase::WRITTEN.sub("def page: () -> ::Capybara::Session", "def page: () -> ::String"))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
   # A return the generator lost is untyped in what it writes, and the
   # model still says what the locked body gives.
-  def test_a_return_turned_untyped_is_refused
-    refute accepted(signatures: CapybaraCase::WRITTEN.gsub("-> ::Capybara::Node::Element?", "-> untyped")).first
+  def test_the_written_returns_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a return changed in the rbs" => { signatures: CapybaraCase::WRITTEN.sub("def page: () -> ::Capybara::Session", "def page: () -> ::String") },
+      "a return turned untyped" => { signatures: CapybaraCase::WRITTEN.gsub("-> ::Capybara::Node::Element?", "-> untyped") }
+    ) { |**change| accepted(**change) }
   end
 
   def test_a_misspelling_that_the_conformance_listed_is_not_certified

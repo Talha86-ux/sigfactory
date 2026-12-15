@@ -6,13 +6,14 @@
 # how far an app is from a refactoring tool that needs every call typed.
 #
 #   ruby verification/targets/renamable.rb <run folder> <output folder> \
-#     --tydy <tydy checkout> [--jobs 4] [--top 10]
+#     --tydy <tydy checkout> [--top 10]
 #
 # The run folder is the output of rename_app.sh. Its checked folder
 # holds the app's files and the signatures after init.
 # The script runs scarp once there for the calls, then `tydy refs` for
 # every def under app/ and lib/, which reads those calls and writes
-# nothing. scarp must be on PATH. Each answer stays in the output folder
+# nothing; one tydy process answers them all. scarp must be on PATH.
+# Each answer stays in the output folder
 # (refs/), and summary.md holds the two tables.
 require "fileutils"
 require "json"
@@ -182,9 +183,9 @@ module Renamable
     "#{owners.include?(declaration[/\A[^#.]+/]) ? "app" : "library"} method #{declaration} returns untyped"
   end
 
-  def self.run(run_folder, output, tydy:, jobs:)
+  def self.run(run_folder, output, tydy:)
     root = File.expand_path("checked", run_folder)
-    abort "#{root} is not there: give the folder that rename_app.sh wrote" unless File.directory?(root)
+    abort "#{root} is not there: give the folder that targets/run.sh wrote" unless File.directory?(root)
     FileUtils.mkdir_p("#{output}/refs")
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)
@@ -196,23 +197,40 @@ module Renamable
     compiled = File.file?(manifest) ? JSON.parse(File.read(manifest)).to_set : Set.new
     methods = defs(root, compiled)
     File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))
-    queue = Queue.new
-    methods.each_with_index { queue << [_2, _1] }
     started = Time.now
-    Array.new(jobs) do
-      Thread.new do
-        while (item = (queue.pop(true) rescue nil))
-          index, method = item
-          file = format("%s/refs/%05d.jsonl", output, index)
-          next if File.exist?(file)
+    asked = methods.each_with_index.reject { |_, index| File.exist?(refs_file(output, index)) }
+    ask(asked, output, root:, calls:, tydy:) unless asked.empty?
+    File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds\n")
+  end
 
-          command = ["bundle", "exec", "ruby", "-I#{tydy}/lib", "#{tydy}/exe/tydy", "refs", method.target, "--root", root, "--calls", calls]
-          out, err, status = Open3.capture3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command)
-          File.write(file, JSON.generate(method: method.to_h, exit: status.exitstatus, err: err[0, 2000]) + "\n" + out)
-        end
+  def self.refs_file(output, index) = format("%s/refs/%05d.jsonl", output, index)
+
+  # One tydy process answers every method: a process a method read the
+  # calls, the RBS, and the sources again each time, which took 25 of the
+  # 40 minutes of a run on the largest target. Each answer is kept in the
+  # form one `tydy refs METHOD` gave: a head line, then what it printed.
+  def self.ask(asked, output, root:, calls:, tydy:)
+    list = "#{output}/asked.txt"
+    File.write(list, asked.map { _1.first.target + "\n" }.join)
+    command = ["bundle", "exec", "ruby", "-I#{tydy}/lib", "#{tydy}/exe/tydy", "refs", "--each", list, "--root", root, "--calls", calls]
+    pending = asked.dup
+    err = +""
+    status = Open3.popen3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command) do |stdin, stdout, stderr, wait|
+      stdin.close
+      reader = Thread.new { stderr.read }
+      stdout.each_line do |line|
+        record = JSON.parse(line)
+        method, index = pending.shift
+        abort "tydy answered #{record["method"]} where #{method&.target} was asked" unless method && record["method"] == method.target
+
+        error = record["error"] ? "tydy: #{record["error"]}\n" : ""
+        lines = record["lines"].map { JSON.generate(_1) + "\n" }.join
+        File.write(refs_file(output, index), JSON.generate(method: method.to_h, exit: record["exit"], err: error[0, 2000]) + "\n" + lines)
       end
-    end.each(&:join)
-    File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds with #{jobs} jobs\n")
+      err = reader.value
+      wait.value
+    end
+    abort "tydy refs --each stopped before #{pending.size} methods (exit #{status.exitstatus}):\n#{err.lines.last(10).join}" unless pending.empty?
   end
 
   # The answers read back: each method's result line, blockers, and
@@ -348,15 +366,14 @@ module Renamable
 end
 
 if $PROGRAM_NAME == __FILE__
-  options = { jobs: 4, top: 10 }
+  options = { top: 10 }
   OptionParser.new do |o|
     o.on("--tydy DIR") { options[:tydy] = File.expand_path(_1) }
-    o.on("--jobs N", Integer) { options[:jobs] = _1 }
     o.on("--top N", Integer) { options[:top] = _1 }
     o.on("--summary-only") { options[:summary_only] = true }
   end.parse!
-  abort "usage: renamable.rb <run folder> <output folder> --tydy DIR [--jobs N] [--top N]" unless ARGV.size == 2 && options[:tydy]
+  abort "usage: renamable.rb <run folder> <output folder> --tydy DIR [--top N]" unless ARGV.size == 2 && options[:tydy]
   run_folder, output = ARGV
-  Renamable.run(run_folder, output, tydy: options[:tydy], jobs: options[:jobs]) unless options[:summary_only]
+  Renamable.run(run_folder, output, tydy: options[:tydy]) unless options[:summary_only]
   Renamable.summary(run_folder, output, top: options[:top])
 end

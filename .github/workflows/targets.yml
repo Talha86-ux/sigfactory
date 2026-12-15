@@ -56,7 +56,7 @@ jobs:
     env:
       # renamable.rb asks tydy at a pinned commit, so a change in the
       # numbers comes from sigfactory or the target, not from tydy.
-      TYDY_COMMIT: dc132b73cbe1f38e9c883a377931b87f22681018
+      TYDY_COMMIT: 8d835d5c0ee4de733add949fd2914490e04cdd42
       SIGFACTORY_TARGET_WORK: /home/runner/sigfactory-targets
       SIGFACTORY_POSTGRES_URL: postgres://postgres:password@localhost:5432/postgres
       LANG: C.UTF-8
@@ -130,7 +130,7 @@ jobs:
                 ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
               fi
               ( bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" &&
-                ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --jobs "$(nproc)" ) \
+                ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
                 > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
               tail -n 3 "$RUNNER_TEMP/renamable.log" || true
             fi

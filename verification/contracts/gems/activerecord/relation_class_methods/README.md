@@ -15,7 +15,8 @@ Its report, `models`, lists each model with delegated class methods and their na
 ## What it stands on
 
 - Active Record's `_scoping(nil, registry) { instance_exec(...) || self }` in `lib/active_record/relation.rb`.
-- `relation_class_methods_conformance.rb` runs in the bundle the conformances share, on a table of its own in memory. It checks that calling a model's public class method on a relation runs it scoped to that relation, and hands over the instance, private, and protected method names of `ActiveRecord::Relation` and `ActiveRecord::Associations::CollectionProxy`.
+- The methods a relation answers a class method of its model with: a generated relation method (`GeneratedRelationMethods#generate_method`) or `ClassSpecificRelation#method_missing` in `lib/active_record/relation/delegation.rb`, each `scoping { model.method(...) }`, and `Relation#scoping` and `Relation#_scoping`, which give the block's value. So the copy on a relation or a collection proxy gives what the class method gives, with the model as `self`. The gem stands on this when it gives the copy the class method's result type (`Sigfactory.types_from_bodies`).
+- `relation_class_methods_conformance.rb` runs in the bundle the conformances share, on a table of its own in memory. It checks that calling a model's public class method on a relation runs it scoped to that relation, that a relation and a collection proxy give what the class method gives with the model as `self`, and hands over the instance, private, and protected method names of `ActiveRecord::Relation` and `ActiveRecord::Associations::CollectionProxy`.
 - The contract puts nothing on a sheet when the conformance did not run, ran on other files, or did not observe scoped class-method dispatch.
 
 ## Why it is right

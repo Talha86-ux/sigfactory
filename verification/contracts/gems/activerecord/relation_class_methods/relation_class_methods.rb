@@ -24,8 +24,20 @@ module Contracts
     # It puts members on each model's relation sheet when the members come.
     after "model_members"
 
+    # A relation and a collection proxy answer the class method through a
+    # method that runs it inside scoping and gives what it gives, so the
+    # copy on the relation has the class method's own result type.
     stands_on "activerecord",
-      "lib/active_record/relation.rb" => ["_scoping(nil, registry) { instance_exec(...) || self }"]
+      "lib/active_record/relation.rb" => [
+        "_scoping(nil, registry) { instance_exec(...) || self }",
+        "ActiveRecord::Relation#scoping: _scoping(self, registry, all_queries, &block)",
+        "ActiveRecord::Relation#_scoping: yield"
+      ],
+      "lib/active_record/relation/delegation.rb" => [
+        "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.\#{method}(...) }",
+        "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.public_send(method, *args, **kwargs, &block) }",
+        "ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { model.public_send(method, ...) }"
+      ]
     at_run_time "model.scope_registry",
       assumed: "Active Record scopes the relation's class method call through its own scope registry without overriding _scoping"
     # It runs a public class method on a relation on a table of its own,

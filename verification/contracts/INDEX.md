@@ -699,7 +699,7 @@ A model's public class methods called on its relation, run scoped to that relati
 
 - Folder: [gems/activerecord/relation_class_methods](gems/activerecord/relation_class_methods/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 1 line of 1 file
+- Stands on activerecord: 6 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation scoping and class method forwarding
 - Takes for true: Public class methods declared in the model's own class body

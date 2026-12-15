@@ -114,12 +114,17 @@ module Contracts
         wheres = [collection, query].map do |receiver|
           lean.list(signatures.methods(receiver, :where).flat_map(&:overloads).map { lean.string(_1.method_type.type.return_type.to_s) })
         end
+        # The target may also take conditions under joined table names.
+        # Compare every parameter list before checking the new return types.
+        inputs = ["::#{target}::_WhereChain", chain].map do |receiver|
+          lean.list(signatures.methods(receiver, :not).flat_map(&:overloads).map { lean.string(_1.method_type.type.param_to_s) })
+        end
         negation = lean.list(signatures.methods(chain, :not).flat_map(&:overloads).map { lean.string(_1.method_type.type.return_type.to_s) })
         steps = %i[order limit includes].filter_map do |name|
           returns = signatures.methods(query, name).flat_map(&:overloads).map { _1.method_type.type.return_type.to_s }
           lean.list(returns.map { lean.string(_1) }) unless returns.empty?
         end
-        lean.decide "kept", lean.string(result), lean.string(chain), lean.list(kept), lean.list(wheres), negation, lean.list(steps),
+        lean.decide "kept", lean.string(result), lean.string(chain), lean.list(kept), lean.list(wheres), *inputs, negation, lean.list(steps),
           about: "#{owner}##{association}"
         relation = "(#{lean.of('association_extensions', 'attach')} ⟨#{lean.word(target)}, []⟩ #{lean.word(mod)})"
         lean.state "#{lean.word(mod)} ∈ (#{lean.of('association_extensions', 'ordinaryQuery')} #{relation}).extensions",

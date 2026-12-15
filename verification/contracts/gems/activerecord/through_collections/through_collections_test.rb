@@ -69,6 +69,16 @@ class ThroughCollectionsTest < Minitest::Test
     certified("through_collections", report: { refined: rows.map { _1.transform_keys(&:to_s) } }, signatures: text)
   end
 
+  def test_each_negated_table_keeps_the_through_query
+    rows = ROWS.sub(/(def not:.*\n.*\n)/) { "#{$1}         | ({ shelves: ::Shelf::query_attributes }) -> ::Item::_Query\n" }
+    text, = written("through_collections", text: rows + initial(row), report: report([row]))
+    assert_equal [true, ""], certify(text, [row])
+    shape = "({ shelves: ::Shelf::query_attributes }) -> ::Account::_ItemsThroughQuery"
+    assert_includes text, shape
+    refute certify(text.sub(shape, shape.sub("shelves:", "items:")), [row]).first
+    refute certify(text.sub(shape, shape.sub(/ -> .*/, " -> ::Item::_Query")), [row]).first
+  end
+
   def test_the_certificate_holds_the_shape_with_the_roles_in_place
     text, = written("through_collections", text: ROWS + initial(row), report: report([row]))
     ok, printed = certify(text, [row])

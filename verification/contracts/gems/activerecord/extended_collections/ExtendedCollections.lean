@@ -17,10 +17,10 @@ overloads of a method with the collection's, `wheres` the returns of
 where on the collection and on its query, `negation` the returns of
 where.not, and `steps` the returns of each other step of the query. -/
 def kept (result chain : String) (plain : List (List String × List String)) (wheres : List (List String))
-    (negation : List String) (steps : List (List String)) : Bool :=
+    (inputs copied negation : List String) (steps : List (List String)) : Bool :=
   plain.all (fun pair => decide (pair.1 = pair.2)) &&
     decide (wheres.length = 2) && wheres.all (fun w => decide (w = whereReturns result chain)) &&
-    decide (negation = [result, result]) &&
+    decide (2 ≤ inputs.length) && decide (copied = inputs) && decide (negation = List.replicate inputs.length result) &&
     steps.all (fun returns => !returns.isEmpty && returns.all (fun r => decide (r = result)))
 
 /-- A block's method sums one column: some overload of the target query's
@@ -32,7 +32,7 @@ theorem a_sum_of_another_column_is_refused :
     sums ":total" "::Money" [([":count"], "::Money")] = false := by decide
 
 theorem a_where_that_lost_the_module_is_refused (result chain plain : String) (h : plain ≠ result) :
-    kept result chain [] [[plain, chain, result, result], whereReturns result chain] [result, result] [] = false := by
+    kept result chain [] [[plain, chain, result, result], whereReturns result chain] ["query", "fragment"] ["query", "fragment"] [result, result] [] = false := by
   simp [kept, whereReturns, h]
 
 end Sigfactory.ExtendedCollections

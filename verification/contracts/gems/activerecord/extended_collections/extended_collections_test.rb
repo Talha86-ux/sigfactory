@@ -105,6 +105,16 @@ class ExtendedCollectionsTest < Minitest::Test
     certified("extended_collections", report: { refined: }, signatures: text)
   end
 
+  def test_the_negated_table_keeps_its_argument_and_the_extension
+    rows = ROWS.sub(/(def not:.*\n.*\n)/) { "#{$1}         | ({ shelves: ::Shelf::query_attributes }) -> ::Parcel::_Query\n" }
+    text, = written("extended_collections", text: rows + INITIAL, report: report([row]), checked: FILES)
+    assert_equal [true, ""], certify(text)
+    shape = "({ shelves: ::Shelf::query_attributes }) -> (::Crate::_ParcelsQuery & ::ParcelListing)"
+    assert_includes text, shape
+    refute certify(text.sub(shape, shape.sub("shelves:", "items:"))).first
+    refute certify(text.sub(shape, shape.sub(/ -> .*/, " -> ::Parcel::_Query"))).first
+  end
+
   def test_the_certificate_holds_each_step_to_the_extended_relation
     text, = written("extended_collections", text: ROWS + INITIAL, report: report([row]), checked: FILES)
     ok, printed = certify(text)

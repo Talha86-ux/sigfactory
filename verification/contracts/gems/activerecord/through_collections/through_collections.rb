@@ -94,7 +94,12 @@ module Contracts
         writes = [collection, query].product(%w[create! destroy_all]).filter_map do |receiver, method|
           method unless signatures.methods(receiver, method).empty?
         end
-        lean.decide "written", firsts, wheres, strings.(signatures.overloads(chain, "not")),
+        # The target's first two forms are the record and the SQL fragment.
+        # Each further form names a table and must keep its condition type.
+        joined = signatures.overloads("::#{target}::_WhereChain", "not").drop(2).map do |form|
+          form.sub(/ -> #{Regexp.escape("::#{target}::_Query")}\z/) { " -> #{query}" }
+        end
+        lean.decide "written", firsts, wheres, strings.(joined), strings.(signatures.overloads(chain, "not")),
           strings.(signatures.overloads(query, "delete_all")), strings.(writes), about: "::#{owner}##{name}"
       end
     end

@@ -16,15 +16,15 @@ def negations : List String := ["(T::query_attributes) -> Q", "(::String, *untyp
 
 -- `firsts` and `wheres'` hold the overloads of the collection and then
 -- of its query; `writes` the write methods found on either.
-def written (firsts wheres' : List (List String)) (negation deleteAll writes : List String) : Bool :=
-  firsts == [["() -> T"], ["() -> T"]] && wheres' == [wheres, wheres] && negation == negations &&
+def written (firsts wheres' : List (List String)) (joined negation deleteAll writes : List String) : Bool :=
+  firsts == [["() -> T"], ["() -> T"]] && wheres' == [wheres, wheres] && negation == (negations ++ joined) &&
     deleteAll == ["() -> ::Integer"] && writes.isEmpty
 
 theorem a_collection_that_writes_is_refused :
-    written [["() -> T"], ["() -> T"]] [wheres, wheres] negations ["() -> ::Integer"] ["create!"] = false := by decide +kernel
+    written [["() -> T"], ["() -> T"]] [wheres, wheres] [] negations ["() -> ::Integer"] ["create!"] = false := by decide +kernel
 
 theorem a_query_of_the_target_is_refused :
     written [["() -> T"], ["() -> T"]] [wheres, wheres.map (fun w => if w == "() -> C" then w else "(T::query_attributes) -> T::_Query")]
-      negations ["() -> ::Integer"] [] = false := by decide +kernel
+      [] negations ["() -> ::Integer"] [] = false := by decide +kernel
 
 end Sigfactory.ThroughCollections

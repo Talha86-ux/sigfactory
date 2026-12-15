@@ -6,6 +6,8 @@ module Sigfactory
   # reads the same kinds to say what a failed call got wrong.
   module Registry
     # kind: what the arguments name. returns: what a call returns, by name.
+    # unsaved is a record whose row may not be written yet: no database
+    # has held it to its NOT NULL columns, so a reader of one can be nil.
     # many: a columns method takes any number of columns. directions: order
     # takes column: :asc | :desc keywords. block: the method takes a block
     # that receives a record. also: overloads written as they are, with

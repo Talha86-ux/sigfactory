@@ -50,6 +50,15 @@ class DiagnosisTest < Minitest::Test
                  [diagnostic.message, diagnostic.line, diagnostic.column]
   end
 
+  def test_a_record_that_may_not_be_saved_is_its_model_to_a_keyword
+    unsaved = "(::Order & ::Order::_Unsaved)"
+    assert_equal "LineItem.quantity takes Integer, not String.",
+                 rewrite("new", "singleton(::LineItem)", keyword("order", unsaved), keyword("quantity", "::String")).message
+    assert_equal "LineItem.order takes Order, not Coupon.",
+                 rewrite("new", "singleton(::LineItem)", keyword("order", "(::Coupon & ::Coupon::_Unsaved)")).message
+    assert_equal "missing_column", rewrite("update", "(::LineItem & ::LineItem::_Unsaved)", keyword("skus")).kind
+  end
+
   def test_what_the_facts_do_not_explain_keeps_steeps_words
     assert_equal STEEP, rewrite("where", "singleton(::Report)", keyword("nme"))
     assert_equal STEEP, rewrite("where", "singleton(::LineItem)", keyword("sku"))

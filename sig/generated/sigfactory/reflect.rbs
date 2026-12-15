@@ -106,6 +106,28 @@ module Sigfactory
       def enum: (untyped, ?untyped, **untyped) -> untyped
     end
 
+    # The default of each attribute call that gives one, by class and
+    # attribute name. Rails keeps it only inside the attributes it builds
+    # a new record from, where nothing tells a lambda from a value.
+    ATTRIBUTE_DEFAULTS: Hash[untyped, Hash[String, untyped]]
+
+    # What the default of an attribute call is when the call gives none:
+    # nil is a default a call can give.
+    NO_DEFAULT: Object
+
+    # Records the default of every attribute call made after it is
+    # installed. An enum hands its default to attribute, so it is here too.
+    # The parameters are the ones Rails writes, because the facts hold the
+    # shape of the method a model answers, and that is this one.
+    module AttributeRecorder
+      # @rbs name: untyped
+      # @rbs type: untyped
+      # @rbs default: untyped
+      # @rbs options: untyped
+      # : (untyped, ?untyped, ?default: untyped, **untyped) -> untyped
+      def attribute: (untyped, ?untyped, ?default: untyped, **untyped) -> untyped
+    end
+
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and
@@ -370,6 +392,16 @@ module Sigfactory
     # @rbs untyped: Array[Hash[Symbol, untyped]]
     # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
     def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+    # Whether a new record reads a value for the column before anything
+    # assigns to it. The model's own default counts when it is a value: a
+    # lambda can answer nil, and Reflect does not run it. With none, the
+    # default the schema writes down counts. One the database computes,
+    # such as a function, is not there before the row is written.
+    # @rbs klass: untyped
+    # @rbs column: untyped
+    # : (untyped, untyped) -> bool
+    def self.defaulted?: (untyped, untyped) -> bool
 
     # @rbs type: untyped
     # : (untyped) -> untyped

@@ -106,6 +106,12 @@ module Sigfactory
       def members: () -> [ :at, :message, :model, :kind, :name, :suggestion ]
     end
 
+    # A model with the interface of its records that may not be saved, as
+    # the checker prints it inside another type and on its own.
+    UNSAVED: Regexp
+
+    UNSAVED_GROUP: Regexp
+
     RECEIVERS: Hash[String, Symbol]
 
     # @rbs diagnostic: Diagnostic
@@ -183,6 +189,13 @@ module Sigfactory
     # @rbs type: String
     # : (String) -> String
     def self.plain: (String) -> String
+
+    # A record whose row may not be written yet, read as its model. A
+    # keyword takes it wherever it takes the model, and a sentence about
+    # what a keyword takes names the model alone.
+    # @rbs type: String
+    # : (String) -> String
+    def self.saved: (String) -> String
 
     # @rbs items: Array[String]
     # : (Array[String]) -> String

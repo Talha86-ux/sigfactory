@@ -84,7 +84,7 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
       File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 22); run sigfactory rbs\n"],
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 23); run sigfactory rbs\n"],
                    Shop.sigfactory(dir, "check", "--frozen")
     end
   end
@@ -130,7 +130,7 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 413, out.lines.count { !_1.start_with?("  fix: ") }
+      assert_equal 414, out.lines.count { !_1.start_with?("  fix: ") }
       assert_includes out, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       assert_includes out, "ReceiptMailer what its actions return: the signatures the app reads do not declare ActionMailer::MessageDelivery, so it is untyped\n"
       assert_includes out, <<~TEXT
@@ -235,7 +235,7 @@ class CLITest < Minitest::Test
       entries = out.lines.map { JSON.parse(_1) }
       assert_includes entries, { "owner" => "Comment", "subject" => "association commentable",
                                  "reason" => "a polymorphic association can hold a record of any model", "fix" => nil }
-      assert_equal 413, entries.size
+      assert_equal 414, entries.size
     end
   end
 

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 22,
+  "sigfactory": 23,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -1788,6 +1788,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -1795,6 +1796,7 @@
         {
           "name": "commentable_type",
           "null": false,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -1802,6 +1804,7 @@
         {
           "name": "commentable_id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -1809,6 +1812,7 @@
         {
           "name": "body",
           "null": false,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveRecord::Type::Text"
@@ -1816,6 +1820,7 @@
         {
           "name": "created_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -1926,6 +1931,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -1933,6 +1939,7 @@
         {
           "name": "code",
           "null": false,
+          "defaulted": false,
           "type": "UpcaseString",
           "untyped": "UpcaseString is a type sigfactory does not know",
           "reads": null,
@@ -1941,6 +1948,7 @@
         {
           "name": "percent",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -1948,6 +1956,7 @@
         {
           "name": "expires_on",
           "null": true,
+          "defaulted": false,
           "reads": "::Date",
           "writes": "::Date",
           "type": "ActiveRecord::Type::Date"
@@ -1955,6 +1964,7 @@
         {
           "name": "type",
           "null": true,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -2186,6 +2196,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Customer::Id",
           "writes": "::Customer::Id | ::Integer | ::String",
           "type": "TypedId::Type"
@@ -2193,6 +2204,7 @@
         {
           "name": "name",
           "null": false,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -2200,6 +2212,7 @@
         {
           "name": "email",
           "null": true,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -2207,6 +2220,7 @@
         {
           "name": "preferences",
           "null": true,
+          "defaulted": false,
           "type": "ActiveRecord::Type::Json",
           "untyped": "a JSON column has no declared shape",
           "reads": null,
@@ -2215,6 +2229,7 @@
         {
           "name": "settings",
           "null": true,
+          "defaulted": true,
           "type": "ActiveRecord::Type::Serialized",
           "untyped": "a serialized column holds whatever its coder loads",
           "reads": null,
@@ -2223,6 +2238,7 @@
         {
           "name": "invite_token",
           "null": true,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -2230,6 +2246,7 @@
         {
           "name": "created_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -2237,6 +2254,7 @@
         {
           "name": "updated_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -2499,6 +2517,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -2506,6 +2525,7 @@
         {
           "name": "code",
           "null": false,
+          "defaulted": false,
           "type": "UpcaseString",
           "untyped": "UpcaseString is a type sigfactory does not know",
           "reads": null,
@@ -2514,6 +2534,7 @@
         {
           "name": "percent",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -2521,6 +2542,7 @@
         {
           "name": "expires_on",
           "null": true,
+          "defaulted": false,
           "reads": "::Date",
           "writes": "::Date",
           "type": "ActiveRecord::Type::Date"
@@ -2528,6 +2550,7 @@
         {
           "name": "type",
           "null": true,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -2703,6 +2726,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -2710,6 +2734,7 @@
         {
           "name": "order_id",
           "null": false,
+          "defaulted": false,
           "reads": "::Order::Id",
           "writes": "::Order::Id | ::Integer | ::String",
           "type": "TypedId::Type"
@@ -2717,6 +2742,7 @@
         {
           "name": "sku",
           "null": false,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -2724,6 +2750,7 @@
         {
           "name": "quantity",
           "null": false,
+          "defaulted": true,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -2731,6 +2758,7 @@
         {
           "name": "unit_price",
           "null": false,
+          "defaulted": false,
           "reads": "::Money",
           "writes": "::Money | ::Integer",
           "type": "Money::Type"
@@ -2738,6 +2766,7 @@
         {
           "name": "created_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -2745,6 +2774,7 @@
         {
           "name": "updated_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -4406,6 +4436,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Order::Id",
           "writes": "::Order::Id | ::Integer | ::String",
           "type": "TypedId::Type"
@@ -4413,6 +4444,7 @@
         {
           "name": "customer_id",
           "null": false,
+          "defaulted": false,
           "reads": "::Customer::Id",
           "writes": "::Customer::Id | ::Integer | ::String",
           "type": "TypedId::Type"
@@ -4420,6 +4452,7 @@
         {
           "name": "coupon_id",
           "null": true,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -4427,6 +4460,7 @@
         {
           "name": "status",
           "null": false,
+          "defaulted": true,
           "reads": "\"pending\" | \"paid\" | \"shipped\"",
           "writes": "\"pending\" | \"paid\" | \"shipped\" | :pending | :paid | :shipped",
           "type": "ActiveRecord::Enum::EnumType"
@@ -4434,6 +4468,7 @@
         {
           "name": "total",
           "null": false,
+          "defaulted": true,
           "reads": "::Money",
           "writes": "::Money | ::Integer",
           "type": "Money::Type"
@@ -4441,6 +4476,7 @@
         {
           "name": "placed_at",
           "null": true,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -4448,6 +4484,7 @@
         {
           "name": "note",
           "null": true,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveRecord::Type::Text"
@@ -4455,6 +4492,7 @@
         {
           "name": "created_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -4462,6 +4500,7 @@
         {
           "name": "updated_at",
           "null": false,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -4471,6 +4510,7 @@
         {
           "name": "gift_wrap",
           "null": true,
+          "defaulted": false,
           "reads": "bool",
           "writes": "bool",
           "type": "ActiveModel::Type::Boolean"
@@ -5062,6 +5102,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -5069,6 +5110,7 @@
         {
           "name": "shipment_id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -5076,6 +5118,7 @@
         {
           "name": "place",
           "null": false,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -5083,6 +5126,7 @@
         {
           "name": "scanned_at",
           "null": true,
+          "defaulted": false,
           "reads": "::ActiveSupport::TimeWithZone",
           "writes": "::ActiveSupport::TimeWithZone | ::Time",
           "type": "ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter"
@@ -5143,6 +5187,7 @@
         {
           "name": "id",
           "null": false,
+          "defaulted": false,
           "reads": "::Integer",
           "writes": "::Integer",
           "type": "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer"
@@ -5150,6 +5195,7 @@
         {
           "name": "number",
           "null": false,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -5157,6 +5203,7 @@
         {
           "name": "carrier",
           "null": true,
+          "defaulted": false,
           "reads": "::String",
           "writes": "::String",
           "type": "ActiveModel::Type::String"
@@ -31036,7 +31083,8 @@
           "Tracking::Lookup",
           "ActiveRecord::SignedId::DeprecateSignedIdVerifierSecret",
           "Sigfactory::Reflect::EnumRecorder",
-          "Sigfactory::Reflect::ScopeRecorder"
+          "Sigfactory::Reflect::ScopeRecorder",
+          "Sigfactory::Reflect::AttributeRecorder"
         ],
         "self_type": null,
         "constants": [],
@@ -59443,6 +59491,7 @@
         "extends": [],
         "self_type": null,
         "constants": [
+          "ATTRIBUTE_DEFAULTS",
           "BUILT_IN",
           "CHAINS",
           "DECLARED",
@@ -59451,6 +59500,7 @@
           "IN_ZONE",
           "KEYWORD",
           "MISSING_TARGETS",
+          "NO_DEFAULT",
           "SCOPE_EXTENSIONS",
           "SHAPELESS",
           "TIME_ZONE_CONVERTER",
@@ -59607,6 +59657,21 @@
             "singleton": true,
             "visibility": "public",
             "parameters": []
+          },
+          {
+            "name": "defaulted?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "column"
+              ]
+            ]
           },
           {
             "name": "defined",
@@ -60079,6 +60144,49 @@
               [
                 "req",
                 "request"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "Sigfactory::Reflect::AttributeRecorder",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "attribute",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "type"
+              ],
+              [
+                "key",
+                "default"
+              ],
+              [
+                "keyrest",
+                "options"
               ]
             ]
           }

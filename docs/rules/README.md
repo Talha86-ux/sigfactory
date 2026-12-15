@@ -15,6 +15,20 @@ An attribute has two types: what a read returns, and what an assignment or a que
 
 Readers assume a saved record: the primary key reads as present, and a `NOT NULL` column reads as non-nil.
 
+A record from `new`, `build`, or `find_or_initialize_by` may not be saved, and no database has held it to those columns. It is the model with the interface `Model::_Unsaved`, where the primary key and each `NOT NULL` column read as their type or `nil`:
+
+```ruby
+item = LineItem.new(order: order)
+item.sku.upcase     # refused: sku can be nil until a row holds it
+item.quantity.succ  # passes: the schema gives quantity a default
+```
+
+- A column keeps its type where a new record reads a default for it: one the schema writes down, or one that `attribute` or `enum` gives as a value. A default that is a lambda, or one the database computes, does not count.
+- The block of `new`, `build`, `create`, and the like takes the same record, since it runs before the row is written.
+- The record goes wherever the model is asked for, and a saved record wherever this one is.
+- The checker does not follow a save. A read after `save!` on the same variable can still be `nil` to it; read the column from the record another call returns, or check for `nil`.
+- `create` and `find_or_create_by` return the model as a saved record, though a record that failed validation is not saved.
+
 A `belongs_to` association reads as its record or `nil`, whether required or not: the foreign key can point at a deleted row, a scope can hide the target, and assigning `nil` returns `nil` before the record is saved. `optional:` specifies whether the foreign key may be null, not whether the reader can return `nil`.
 
 ## Custom types

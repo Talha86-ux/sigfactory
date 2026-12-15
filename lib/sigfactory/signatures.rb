@@ -20,8 +20,11 @@ module Sigfactory
     # name pattern and a method type. %{reads} and %{writes} are the
     # attribute's types as a read and an assignment see them; %{was} is a
     # read that can be nil; %{change} is a [before, after] pair or nil.
+    # The pattern of an attribute's reader among ATTRIBUTE_METHODS.
+    READER = "%s" #: String
+
     ATTRIBUTE_METHODS = [
-      ["%s", "() -> %{reads}"],
+      [READER, "() -> %{reads}"],
       ["%s=", "(%{writes}) -> %{writes}"],
       ["%s?", "() -> bool"],
       ["%s_changed?", "(?from: %{compared}, ?to: %{compared}) -> bool"],
@@ -1862,6 +1865,14 @@ module Sigfactory
     #: (String) -> String
     def self.record_interface(model) = "::#{model}::_Record"
 
+    # The interface that holds what differs on a record of the model whose
+    # row may not be written yet: each reader that is never nil on a saved
+    # record, with nil. A plain model type is a saved record, as most code
+    # reads it, so the other state is the one with a type of its own.
+    # @rbs model: String
+    #: (String) -> String
+    def self.unsaved_interface(model) = "::#{model}::_Unsaved"
+
     # The tables a query on the model can name: its own, and those of the
     # models it is associated with, which a join brings in.
     # @rbs model: Facts::Model
@@ -1911,6 +1922,7 @@ module Sigfactory
       # @rbs @key_reads: String
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
+      # @rbs @unsaved: Hash[String, String]
       # @rbs @scope_interfaces: Hash[String, String]
       # @rbs @overloads: Hash[Registry::Entry, Array[String]]
       # @rbs @parts: [Array[String], Array[String], Array[String]]?
@@ -1931,6 +1943,9 @@ module Sigfactory
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         @written = Set.new #: Set[[String, bool, String]]
+        # Each reader this signature wrote with no nil, with what it
+        # reads before the row is written.
+        @unsaved = {} #: Hash[String, String]
         @scope_interfaces = scope_interfaces
         # Each receiver answers most entries, with the same overloads.
         @overloads = {} #: Hash[Registry::Entry, Array[String]]
@@ -1979,6 +1994,7 @@ module Sigfactory
       def to_rbs
         kept, members, record = parts
         interface = Signatures.record_interface(@model.name)
+        unsaved = @unsaved.map { |name, reads| "def #{Signatures.method_name(name)}: () -> #{reads}" }
         sections = [
           [*class_methods, *@skeleton.mixins, "include #{interface}"],
           members,
@@ -1991,6 +2007,10 @@ module Sigfactory
 
           interface #{interface}
           #{indent(record)}
+          end
+
+          interface #{Signatures.unsaved_interface(@model.name)}
+          #{indent(unsaved)}
           end
 
           class #{@relation} < ::#{RELATION}
@@ -2133,8 +2153,14 @@ module Sigfactory
 
       #: () -> Array[String?]
       def attribute_methods
+        columns = @model.attributes.to_set(&:name)
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
           reads = attribute.reads || "untyped"
+          # The database holds a column that is NOT NULL to a value, and
+          # only once the row is written. Before that the reader is nil,
+          # unless a default gives a new record a value. No row holds a
+          # virtual attribute, which reads the same before and after.
+          held = columns.include?(attribute.name) && !attribute.null && !attribute.defaulted && reads != "untyped"
           writes = attribute.writes || "untyped"
           types = {
             reads: attribute.null ? Signatures.optional(reads) : Signatures.group(reads),
@@ -2143,7 +2169,11 @@ module Sigfactory
             was: Signatures.optional(reads),
             change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(reads)}, #{Signatures.optional(reads)}]?"
           }
-          ATTRIBUTE_METHODS.map { |pattern, type| define(format(pattern, attribute.name), [format(type, **types)]) }
+          ATTRIBUTE_METHODS.map do |pattern, type|
+            written = define(format(pattern, attribute.name), [format(type, **types)])
+            @unsaved[attribute.name] = Signatures.optional(reads) if written && pattern == READER && held
+            written
+          end
         end
       end
 
@@ -2159,6 +2189,8 @@ module Sigfactory
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
+            reads = @unsaved[target]
+            @unsaved[name] = reads if suffix.empty? && reads
             "alias #{Signatures.alias_name("#{name}#{suffix}")} #{Signatures.alias_name("#{target}#{suffix}")}"
           end
         end
@@ -2437,6 +2469,7 @@ module Sigfactory
         case returns
         when :relation then @relation
         when :record then @name
+        when :unsaved then "(#{unsaved})"
         when :record_or_nil then "#{@name}?"
         when :bool then "bool"
         when :true then "true"
@@ -2447,7 +2480,14 @@ module Sigfactory
 
       # @rbs entry: Registry::Entry
       #: (Registry::Entry) -> String
-      def block(entry) = entry.block ? " ?{ (#{@name}) -> void }" : ""
+      def block(entry) = entry.block ? " ?{ (#{unsaved}) -> void }" : ""
+
+      # A record of the model whose row may not be written yet. It is the
+      # model too, so it goes wherever the model does. Every block the
+      # registry names runs before the row is written, also the block of a
+      # method that saves, so each takes this.
+      #: () -> String
+      def unsaved = "#{@name} & #{Signatures.unsaved_interface(@model.name)}"
 
       # Each keyword an order takes: a column with its direction, or a table
       # with its columns' directions. The columns of a table are not checked.

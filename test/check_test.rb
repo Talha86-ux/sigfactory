@@ -452,6 +452,37 @@ class CheckTest < Minitest::Test
     assert_equal [], found.map(&:to_s)
   end
 
+  # No database has held a record from new to its NOT NULL columns, so its
+  # key and its sku can be nil, in the block too. Its quantity has a
+  # default in the schema, a saved line item has them all, and the new
+  # record goes wherever a line item does.
+  def test_a_record_from_new_reads_nil_until_a_row_holds_its_columns
+    found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)
+      class Probe
+        def run(customer, order)
+          item = LineItem.new(sku: "A-1") { _1.sku.upcase }
+          item.sku.upcase
+          item.id.succ
+          item.quantity.succ
+          order.line_items.build.sku.upcase
+          LineItem.find_or_initialize_by(sku: "A-1").sku.upcase
+          LineItem.find(1).sku.upcase
+          LineItem.create!(sku: "A-1").id.succ
+          saved = LineItem.find(1)
+          saved = item
+          item = saved
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:3:45: [error] Type `(::String | nil)` does not have method `upcase`",
+      "app/probe.rb:4:13: [error] Type `(::String | nil)` does not have method `upcase`",
+      "app/probe.rb:5:12: [error] Type `(::Integer | nil)` does not have method `succ`",
+      "app/probe.rb:7:31: [error] Type `(::String | nil)` does not have method `upcase`",
+      "app/probe.rb:8:51: [error] Type `(::String | nil)` does not have method `upcase`"
+    ], found
+  end
+
   # A required belongs_to still returns nil when the target row is gone.
   def test_a_required_belongs_to_reader_may_be_nil
     found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)

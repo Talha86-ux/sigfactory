@@ -25,7 +25,7 @@ class SignaturesPropertyTest < Minitest::Test
   def attribute(tc, attribute_name)
     reads = tc.draw(optional(sampled_from(TYPES)))
     writes = reads && tc.draw(sampled_from(TYPES))
-    Sigfactory::Facts::Attribute.new(name: attribute_name, null: tc.draw(booleans), reads: reads, writes: writes,
+    Sigfactory::Facts::Attribute.new(name: attribute_name, null: tc.draw(booleans), defaulted: tc.draw(booleans), reads: reads, writes: writes,
                                   type: "ActiveModel::Type::Value", untyped: reads ? nil : "a type sigfactory does not know")
   end
 
@@ -291,7 +291,7 @@ class SignaturesPropertyTest < Minitest::Test
       association = Sigfactory::Facts::Association.new(name: "customer", macro: macro, model: "Customer", foreign_key: "customer_id",
                                                     optional: optional, scoped: tc.draw(booleans), defaulted: false, collection: false,
                                                     ids: nil, extensions: [])
-      attribute = Sigfactory::Facts::Attribute.new(name: "id", null: false, reads: "::Integer", writes: "::Integer", type: "integer", untyped: nil)
+      attribute = Sigfactory::Facts::Attribute.new(name: "id", null: false, defaulted: false, reads: "::Integer", writes: "::Integer", type: "integer", untyped: nil)
       model = Sigfactory::Facts::Model.new(name: "Order", superclass: "ApplicationRecord", table: "orders", primary_key: "id",
                                         path: "app/models/order.rb", attributes: [attribute], virtual_attributes: [], aliases: {},
                                         associations: [association], enums: [], scopes: [], scope_extensions: [], relation_methods: [],
@@ -310,6 +310,38 @@ class SignaturesPropertyTest < Minitest::Test
       decl = RBS::Parser.parse_signature(text)[2].find { _1.is_a?(RBS::AST::Declarations::Interface) && _1.name.to_s == "::Order::_Record" }
       member = decl.members.find { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == :customer }
       assert_equal "() -> ::Customer?", member.overloads.fetch(0).method_type.to_s
+    end
+  end
+
+  # The readers of an interface, each with the type it returns. An alias
+  # reads what its target reads.
+  def readers(interface)
+    defined = interface.members.grep(RBS::AST::Members::MethodDefinition).to_h { [_1.name, _1.overloads.fetch(0).method_type.type.return_type] }
+    aliases = interface.members.grep(RBS::AST::Members::Alias).to_h { [_1.new_name, defined[_1.old_name]] }
+    defined.merge(aliases.compact)
+  end
+
+  # A record that may not be saved differs from a saved one only where a
+  # reader gains nil: every reader of the _Unsaved interface is a reader of
+  # the model with the same type and no nil. So a saved record goes
+  # wherever the other is asked for, and the reverse. Only a column that
+  # the database holds to a value, and that no default fills before the
+  # row is written, is in it.
+  def test_a_record_that_may_not_be_saved_differs_from_a_saved_one_by_nil_alone
+    Hegel.test(**SETTINGS) do |tc|
+      facts = draw_facts(tc)
+      signatures = Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts)))
+      facts.models.each do |model|
+        decls = RBS::Parser.parse_signature(signatures.fetch(Sigfactory::Signatures.path_of(model.name)))[2]
+        record, unsaved = %w[_Record _Unsaved].map { |name| decls.find { _1.name.to_s == "::#{model.name}::#{name}" } }
+        saved = readers(record)
+        readers(unsaved).each do |name, type|
+          assert_kind_of RBS::Types::Optional, type, "#{model.name}##{name}"
+          assert_equal saved.fetch(name), type.type, "#{model.name}##{name}"
+        end
+        columns = model.attributes.reject { _1.null || _1.defaulted || _1.reads.nil? }.map { _1.name.to_sym }
+        assert_empty readers(unsaved).keys - columns - model.aliases.keys.map(&:to_sym), model.name
+      end
     end
   end
 

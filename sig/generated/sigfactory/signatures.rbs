@@ -14,6 +14,9 @@ module Sigfactory
     # name pattern and a method type. %{reads} and %{writes} are the
     # attribute's types as a read and an assignment see them; %{was} is a
     # read that can be nil; %{change} is a [before, after] pair or nil.
+    # The pattern of an attribute's reader among ATTRIBUTE_METHODS.
+    READER: String
+
     ATTRIBUTE_METHODS: Array[[ String, String ]]
 
     # The methods Rails defines for an association that holds one record.
@@ -1020,6 +1023,14 @@ module Sigfactory
     # : (String) -> String
     def self.record_interface: (String) -> String
 
+    # The interface that holds what differs on a record of the model whose
+    # row may not be written yet: each reader that is never nil on a saved
+    # record, with nil. A plain model type is a saved record, as most code
+    # reads it, so the other state is the one with a type of its own.
+    # @rbs model: String
+    # : (String) -> String
+    def self.unsaved_interface: (String) -> String
+
     # The tables a query on the model can name: its own, and those of the
     # models it is associated with, which a join brings in.
     # @rbs model: Facts::Model
@@ -1047,6 +1058,8 @@ module Sigfactory
       @overloads: Hash[Registry::Entry, Array[String]]
 
       @scope_interfaces: Hash[String, String]
+
+      @unsaved: Hash[String, String]
 
       @written: Set[[ String, bool, String ]]
 
@@ -1258,6 +1271,13 @@ module Sigfactory
       # @rbs entry: Registry::Entry
       # : (Registry::Entry) -> String
       def block: (Registry::Entry) -> String
+
+      # A record of the model whose row may not be written yet. It is the
+      # model too, so it goes wherever the model does. Every block the
+      # registry names runs before the row is written, also the block of a
+      # method that saves, so each takes this.
+      # : () -> String
+      def unsaved: () -> String
 
       # Each keyword an order takes: a column with its direction, or a table
       # with its columns' directions. The columns of a table are not checked.

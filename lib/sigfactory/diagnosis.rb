@@ -64,6 +64,11 @@ module Sigfactory
       :suggestion #: String?
     )
 
+    # A model with the interface of its records that may not be saved, as
+    # the checker prints it inside another type and on its own.
+    UNSAVED = /(::[\w:]+) & \1::_Unsaved/ #: Regexp
+    UNSAVED_GROUP = /\(#{UNSAVED.source}\)/ #: Regexp
+
     RECEIVERS = {
       "ActiveRecord_Relation" => :relation,
       "ActiveRecord_Associations_CollectionProxy" => :proxy,
@@ -225,7 +230,7 @@ module Sigfactory
     # @rbs query: bool
     #: (String, Array[String], query: bool) -> bool
     def self.fits?(type, accepted, query:)
-      members(type).all? do |member|
+      members(saved(type)).all? do |member|
         if %w[untyped nil bot].include?(member) || accepted.include?(member)
           true
         elsif (inner = member[/\A::(?:Array|Range)\[(.+)\]\z/, 1])
@@ -292,7 +297,14 @@ module Sigfactory
 
     # @rbs type: String
     #: (String) -> String
-    def self.plain(type) = type.gsub(/(?<![\w:])::/, "")
+    def self.plain(type) = saved(type).gsub(/(?<![\w:])::/, "")
+
+    # A record whose row may not be written yet, read as its model. A
+    # keyword takes it wherever it takes the model, and a sentence about
+    # what a keyword takes names the model alone.
+    # @rbs type: String
+    #: (String) -> String
+    def self.saved(type) = type.gsub(UNSAVED_GROUP, '\1').gsub(UNSAVED, '\1')
 
     # @rbs items: Array[String]
     #: (Array[String]) -> String

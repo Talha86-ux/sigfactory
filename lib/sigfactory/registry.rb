@@ -7,6 +7,8 @@ module Sigfactory
   # reads the same kinds to say what a failed call got wrong.
   module Registry
     # kind: what the arguments name. returns: what a call returns, by name.
+    # unsaved is a record whose row may not be written yet: no database
+    # has held it to its NOT NULL columns, so a reader of one can be nil.
     # many: a columns method takes any number of columns. directions: order
     # takes column: :asc | :desc keywords. block: the method takes a block
     # that receives a record. also: overloads written as they are, with
@@ -66,13 +68,16 @@ module Sigfactory
       entry("delete_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
       entry("find_or_create_by", :conditions, :record, block: true),
       entry("find_or_create_by!", :conditions, :record, block: true),
-      entry("find_or_initialize_by", :conditions, :record, block: true),
+      entry("find_or_initialize_by", :conditions, :unsaved, block: true),
       entry("create_with", :conditions, :relation, also: ["(nil) -> %{returns}"]),
 
       # Attributes name what an assignment accepts. A Hash with String keys,
-      # such as permitted params, is taken as it is.
-      entry("new", :attributes, :record, block: true, common: true),
-      entry("build", :attributes, :record, receivers: %i[relation proxy], block: true, common: true),
+      # such as permitted params, is taken as it is. create can return a
+      # record that failed validation, which is not saved either, and it
+      # keeps the saved type: most code reads what it returns as saved,
+      # and nobody has counted what the other type would refuse.
+      entry("new", :attributes, :unsaved, block: true, common: true),
+      entry("build", :attributes, :unsaved, receivers: %i[relation proxy], block: true, common: true),
       entry("create", :attributes, :record, block: true, common: true),
       entry("create!", :attributes, :record, block: true, common: true),
       entry("update", :attributes, :bool, receivers: %i[record], common: true),

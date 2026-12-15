@@ -172,10 +172,15 @@ module Sigfactory
 
     # One column. reads is what a read returns and writes what an assignment
     # or a query condition accepts, both as RBS; nil when untyped says why.
+    # defaulted says a new record reads a value for it before anything
+    # assigns to it: the schema or the model gives it a default that is a
+    # value, not a lambda and not what the database computes.
     class Attribute < Data
       attr_reader name(): String
 
       attr_reader null(): bool
+
+      attr_reader defaulted(): bool
 
       attr_reader reads(): String?
 
@@ -185,12 +190,12 @@ module Sigfactory
 
       attr_reader untyped(): String?
 
-      def self.new: (String name, bool null, String? reads, String? writes, String type, String? untyped) -> instance
-                  | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
+      def self.new: (String name, bool null, bool defaulted, String? reads, String? writes, String type, String? untyped) -> instance
+                  | (name: String, null: bool, defaulted: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
 
-      def self.members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+      def self.members: () -> [ :name, :null, :defaulted, :reads, :writes, :type, :untyped ]
 
-      def members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+      def members: () -> [ :name, :null, :defaulted, :reads, :writes, :type, :untyped ]
     end
 
     # model is nil when sigfactory cannot name the model it holds; the model's

@@ -197,6 +197,32 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "  def self.find: ((::Order::Id | ::Integer | ::String) id) -> ::Order\n"
   end
 
+  # The database holds a NOT NULL column to a value once the row is
+  # written. A record from new has no row yet, so it is the model with an
+  # interface where each such reader can be nil. A column that can be
+  # null reads the same either way and is not in it, and neither is one
+  # with a default, such as the status and the total: a new order reads
+  # the default.
+  def test_a_record_from_new_reads_nil_where_a_saved_one_does_not
+    assert_includes order, "  def customer_id: () -> ::Customer::Id\n"
+    assert_includes order, <<~RBS
+      interface ::Order::_Unsaved
+        def id: () -> ::Order::Id?
+        def customer_id: () -> ::Customer::Id?
+        def created_at: () -> ::ActiveSupport::TimeWithZone?
+        def updated_at: () -> ::ActiveSupport::TimeWithZone?
+      end
+    RBS
+    assert_match(/^  def self\.new: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
+    assert_match(/^  def self\.find_or_initialize_by: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
+    assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
+  end
+
+  # create saves, and its block still runs before the row is written.
+  def test_a_block_takes_the_record_before_its_row_is_written
+    assert_match(/^  def self\.create!: .*\n +\| \(::Hash\[::String, untyped\] attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order$/, order)
+  end
+
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation
     customer = written.fetch("customer.rbs")
     # The orders extend a module, so the macro takes a block too.

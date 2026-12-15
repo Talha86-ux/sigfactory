@@ -2,9 +2,10 @@
 
 # Reads the class or module of a locked file by its whole name, for a
 # contract whose premise sits in a class body and not in a method: what
-# the class's superclass is, and which mixins its body says as statements
-# of their own. A line of text says that the line is somewhere in the
-# file; the tree says where it runs.
+# the class's superclass is, which mixins and aliases its body says as
+# statements of their own, the value of a constant it assigns, and the
+# methods it defines in a loop of class_eval. A line of text says that the
+# line is somewhere in the file; the tree says where it runs.
 #
 # Boundary: it reads one file's text with Prism. It finds a class or a
 # module by the nesting it is written in (`module A` around `class B`, or
@@ -60,6 +61,40 @@ module Contracts
             node.arguments&.arguments if node.name == :alias_method && !node.receiver && !node.block
           end
         names.map(&:unescaped) if names&.size == 2 && names.all?(Prism::SymbolNode)
+      end
+    end
+
+    # The value of a constant that the body of the class or module assigns
+    # as a statement of its own, as written, without a `.freeze` at its
+    # end. Nil when the body does not assign it there.
+    def constant(source, name, constant)
+      body = find(source, name)&.body
+      return unless body.is_a?(Prism::StatementsNode)
+      node = body.body.find { _1.is_a?(Prism::ConstantWriteNode) && _1.name.to_s == constant } or return
+      value = node.value
+      value = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze && !value.arguments && value.receiver
+      value.slice
+    end
+
+    # The methods that the body of the class or module defines in a loop as
+    # a statement of its own, `LIST.each do |name| class_eval <<~TEXT ...
+    # end`, in order, each as [list as written, the lines of the text]. A
+    # line is stripped, empty lines are left out, and an interpolation
+    # stays as written, such as `def #{name}(...)`. A loop with another
+    # body, or a text that is not a heredoc, is not one of them.
+    def evals(source, name)
+      body = find(source, name)&.body
+      return [] unless body.is_a?(Prism::StatementsNode)
+      body.body.filter_map do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name == :each && node.receiver && !node.arguments
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode) && block.body.body.size == 1
+        call = block.body.body.first
+        next unless call.is_a?(Prism::CallNode) && call.name == :class_eval && !call.receiver && !call.block
+        text = call.arguments&.arguments&.first
+        next unless text.is_a?(Prism::InterpolatedStringNode) && text.opening&.start_with?("<<")
+        written = text.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : _1.slice }.join
+        [node.receiver.slice, written.lines.map(&:strip).reject(&:empty?)]
       end
     end
 

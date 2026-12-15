@@ -213,8 +213,9 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Hash[String, String]
-    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Hash[String, String]
+    # @rbs calls: Hash[String, Array[String]?]?
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
+    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -225,8 +226,9 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Array[[String, Facts::Untyped]]
-    def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Array[[ String, Facts::Untyped ]]
+    # @rbs calls: Hash[String, Array[String]?]?
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
+    def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[ String, Facts::Untyped ]]
 
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
@@ -372,37 +374,39 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @record_hosts: Set[String]?
-
-      @parameters: Hash[[ String, String ], Hash[String, String]]
-
-      @from_calls: Hash[[ String, String ], Facts::Method]?
-
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
-
-      @variables: Hash[String, Array[Results::Variable]]
-
-      @results: Hash[[ String, bool, String ], Results::Decision]
-
-      @written: Hash[String, String]
-
-      @contracted: Hash[[ String, String ], String]
-
-      @before_enumerable: Hash[String, Array[[ String, String ]]]
-
-      @model_class_methods: Array[[ String, String ]]?
-
-      @shared: Hash[String, Array[String]]
-
-      @models: Hash[String, Model]
-
-      @facts: Facts
-
-      @library: Hash[String, Facts::Outside]
+      @standard: Array[Facts::Outside]
 
       @outside: Set[String]
 
-      @standard: Array[Facts::Outside]
+      @library: Hash[String, Facts::Outside]
+
+      @facts: Facts
+
+      @models: Hash[String, Model]
+
+      @shared: Hash[String, Array[String]]
+
+      @model_class_methods: Array[[ String, String ]]?
+
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
+
+      @contracted: Hash[[ String, String ], String]
+
+      @written: Hash[String, String]
+
+      @module_calls: Hash[String, Array[String]?]?
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @record_hosts: Set[String]?
 
       attr_reader files: Hash[String, String]
 
@@ -426,7 +430,7 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped) -> void
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -488,6 +492,15 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> bool
       def record_host?: (String) -> bool
+
+      # The names that the modules taking the model's record interface as
+      # their self type can call on it, as their texts spell them, or nil
+      # when one of those texts was not read or may call any name. Only
+      # these record methods need the interface; the model declares the rest
+      # on itself.
+      # @rbs model: String
+      # : (String) -> Set[String]?
+      def record_calls: (String) -> Set[String]?
 
       # What every view that mixes in the helper module named answers
       # besides ActionView::Base and the module itself: the public methods
@@ -954,6 +967,11 @@ module Sigfactory
       # its self type (Writer#record_host?).
       # : () -> bool
       def record_host?: () -> bool
+
+      # What the modules that take this model's record interface as self
+      # can call on it (Writer#record_calls).
+      # : () -> Set[String]?
+      def record_calls: () -> Set[String]?
 
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
@@ -1447,6 +1465,14 @@ module Sigfactory
       def to_rbs: () -> String
 
       private
+
+      # The lines of the record that the model's interface keeps: all of
+      # them when the modules that take it may call any name, else the
+      # methods they call, class for their self.class, and an alias with
+      # its target, which RBS reads on the same declaration.
+      # @rbs record: Array[String]
+      # : (Array[String]) -> Array[String]
+      def on_interface: (Array[String]) -> Array[String]
 
       # The model's own methods, the skeleton's other members, the methods
       # of the record interface, and which of those copy a method of a module

@@ -46,7 +46,13 @@ module Shop
   # What the shop's test folder defines, read from its source as sigfactory
   # reads it: the Steepfile checks the folder and the autoloaders never
   # load it.
-  def self.outlines = @outlines ||= Sigfactory::Workspace.new(DIR).outlines(facts, Sigfactory::Project.open(DIR).checked_files)
+  def self.outlines = @outlines ||= Sigfactory::Workspace.new(DIR).outlines(facts, checked)
+
+  # What each module of the shop can call on its self, as sigfactory reads
+  # it from the checked files.
+  def self.module_calls = @module_calls ||= Sigfactory::Workspace.new(DIR).module_calls(checked)
+
+  def self.checked = @checked ||= Sigfactory::Project.open(DIR).checked_files
 
   # The shop's own signature files, by path, as an app keeps them.
   def self.app_signatures = Sigfactory::Declarations.app_files(DIR).to_h { [_1, File.read(File.join(DIR, _1))] }

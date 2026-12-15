@@ -195,6 +195,13 @@ module Sigfactory
     # : (Array[String], Facts) -> Hash[String, String]
     def written_variables: (Array[String], Facts) -> Hash[String, String]
 
+    # What each module of the checked files can call on its self
+    # (Outline.module_calls), over every file that opens it: nil for a
+    # module one of them sends a name it does not spell.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Hash[String, Array[String]?]
+    def module_calls: (Array[String]) -> Hash[String, Array[String]?]
+
     # The classes and modules of the app as the booted app and the checked
     # files say. The booted app's word stands for what it loaded; a class
     # only a checked file defines takes the superclass every file that
@@ -227,8 +234,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> Array[String]
-    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> Array[String]
+    # @rbs calls: Hash[String, Array[String]?]?
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
+    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
 
     # The first signature file that differs from what the facts and the
     # outlines give, that is missing, or that they no longer give.
@@ -237,8 +245,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> String?
-    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> String?
+    # @rbs calls: Hash[String, Array[String]?]?
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
+    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
 
     # The most rounds of writing and checking before sigfactory stops
     # looking for types that no longer change.

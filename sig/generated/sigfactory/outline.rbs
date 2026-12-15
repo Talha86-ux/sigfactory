@@ -102,6 +102,28 @@ module Sigfactory
     # : (String, Array[String]) -> Array[String]
     def self.calls: (String, Array[String]) -> Array[String]
 
+    # What each module the text opens can call on its self: every name its
+    # body calls, writes through a call, defines, or spells as a symbol,
+    # on any receiver, keyed by the module's name as written in its
+    # nesting. A module whose body passes a name it does not spell to
+    # `send`, `public_send`, `__send__`, `method`, `public_method`,
+    # `respond_to?`, `try`, or `try!` gets nil: it may call any name. A
+    # model's record methods that no module of the model's own calls need
+    # not sit on the interface the module takes as self, so the model can
+    # declare them on itself, where a call reaches their def.
+    # @rbs text: String
+    # : (String) -> Hash[String, Array[String]?]
+    def self.module_calls: (String) -> Hash[String, Array[String]?]
+
+    # The calls whose first argument names the method they reach.
+    COMPUTED: Array[Symbol]
+
+    # The names a node's subtree calls, writes through a call, defines, or
+    # spells as a symbol, or nil when it sends a name it does not spell.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]?
+    def self.called: (Prism::Node) -> Array[String]?
+
     # Where the text writes the instance variables named, as `writes`
     # sees them, each with the plain class whose own object the write is
     # on, or nil. A write is on a plain class's object when it sits in

@@ -142,6 +142,75 @@ module Sigfactory
       wanted & found
     end
 
+    # What each module the text opens can call on its self: every name its
+    # body calls, writes through a call, defines, or spells as a symbol,
+    # on any receiver, keyed by the module's name as written in its
+    # nesting. A module whose body passes a name it does not spell to
+    # `send`, `public_send`, `__send__`, `method`, `public_method`,
+    # `respond_to?`, `try`, or `try!` gets nil: it may call any name. A
+    # model's record methods that no module of the model's own calls need
+    # not sit on the interface the module takes as self, so the model can
+    # declare them on itself, where a call reaches their def.
+    # @rbs text: String
+    #: (String) -> Hash[String, Array[String]?]
+    def self.module_calls(text)
+      return {} unless text.include?("module ")
+
+      result = Prism.parse(text)
+      return {} unless result.success?
+
+      found = {} #: Hash[String, Array[String]?]
+      queue = [[result.value, []]] #: Array[[Prism::Node, Array[String]]]
+      while (pair = queue.pop)
+        node, nesting = pair
+        if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+          inner = [*nesting, node.constant_path.slice.delete_prefix("::")]
+          if node.is_a?(Prism::ModuleNode)
+            name = inner.join("::")
+            before = found.fetch(name, [])
+            names = called(node)
+            found[name] = before && names && (before + names).uniq
+          end
+          node.compact_child_nodes.each { queue << [_1, inner] }
+        else
+          node.compact_child_nodes.each { queue << [_1, nesting] }
+        end
+      end
+      found
+    end
+
+    # The calls whose first argument names the method they reach.
+    COMPUTED = %i[send public_send __send__ method public_method respond_to? try try!].freeze #: Array[Symbol]
+
+    # The names a node's subtree calls, writes through a call, defines, or
+    # spells as a symbol, or nil when it sends a name it does not spell.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]?
+    def self.called(node)
+      found = [] #: Array[String]
+      queue = [node] #: Array[Prism::Node]
+      while (current = queue.pop)
+        case current
+        when Prism::CallNode
+          found << current.name.to_s
+          if COMPUTED.include?(current.name)
+            first = current.arguments&.arguments&.first
+            case first
+            when Prism::SymbolNode, Prism::StringNode then found << first.unescaped
+            when nil then nil
+            else return nil
+            end
+          end
+        when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
+          found << current.read_name.to_s << current.write_name.to_s
+        when Prism::DefNode then found << current.name.to_s
+        when Prism::SymbolNode then found << current.unescaped
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      found.uniq
+    end
+
     # Where the text writes the instance variables named, as `writes`
     # sees them, each with the plain class whose own object the write is
     # on, or nil. A write is on a plain class's object when it sits in

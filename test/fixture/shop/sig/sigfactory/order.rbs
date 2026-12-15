@@ -4,6 +4,256 @@ class ::Order < ::ApplicationRecord
   extend ::Order::Printable::ClassMethods
   include ::Order::_Record
 
+  def id: () -> ::Order::Id
+  def id=: ((::Order::Id | ::Integer | ::String)) -> (::Order::Id | ::Integer | ::String)
+  def id?: () -> bool
+  def id_changed?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
+  def id_change: () -> [::Order::Id?, ::Order::Id?]?
+  def id_will_change!: () -> void
+  def id_was: () -> ::Order::Id?
+  def id_previously_changed?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
+  def id_previous_change: () -> [::Order::Id?, ::Order::Id?]?
+  def id_previously_was: () -> ::Order::Id?
+  def id_before_last_save: () -> ::Order::Id?
+  def id_change_to_be_saved: () -> [::Order::Id?, ::Order::Id?]?
+  def id_in_database: () -> ::Order::Id?
+  def saved_change_to_id: () -> [::Order::Id?, ::Order::Id?]?
+  def saved_change_to_id?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
+  def will_save_change_to_id?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
+  def restore_id!: () -> void
+  def clear_id_change: () -> void
+  def id_before_type_cast: () -> untyped
+  def id_for_database: () -> untyped
+  def customer_id: () -> ::Customer::Id
+  def customer_id=: ((::Customer::Id | ::Integer | ::String)) -> (::Customer::Id | ::Integer | ::String)
+  def customer_id?: () -> bool
+  def customer_id_changed?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
+  def customer_id_change: () -> [::Customer::Id?, ::Customer::Id?]?
+  def customer_id_will_change!: () -> void
+  def customer_id_was: () -> ::Customer::Id?
+  def customer_id_previously_changed?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
+  def customer_id_previous_change: () -> [::Customer::Id?, ::Customer::Id?]?
+  def customer_id_previously_was: () -> ::Customer::Id?
+  def customer_id_before_last_save: () -> ::Customer::Id?
+  def customer_id_change_to_be_saved: () -> [::Customer::Id?, ::Customer::Id?]?
+  def customer_id_in_database: () -> ::Customer::Id?
+  def saved_change_to_customer_id: () -> [::Customer::Id?, ::Customer::Id?]?
+  def saved_change_to_customer_id?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
+  def will_save_change_to_customer_id?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
+  def restore_customer_id!: () -> void
+  def clear_customer_id_change: () -> void
+  def customer_id_before_type_cast: () -> untyped
+  def customer_id_for_database: () -> untyped
+  def coupon_id: () -> ::Integer?
+  def coupon_id=: (::Integer?) -> ::Integer?
+  def coupon_id?: () -> bool
+  def coupon_id_changed?: (?from: ::Integer?, ?to: ::Integer?) -> bool
+  def coupon_id_change: () -> [::Integer?, ::Integer?]?
+  def coupon_id_will_change!: () -> void
+  def coupon_id_was: () -> ::Integer?
+  def coupon_id_previously_changed?: (?from: ::Integer?, ?to: ::Integer?) -> bool
+  def coupon_id_previous_change: () -> [::Integer?, ::Integer?]?
+  def coupon_id_previously_was: () -> ::Integer?
+  def coupon_id_before_last_save: () -> ::Integer?
+  def coupon_id_change_to_be_saved: () -> [::Integer?, ::Integer?]?
+  def coupon_id_in_database: () -> ::Integer?
+  def saved_change_to_coupon_id: () -> [::Integer?, ::Integer?]?
+  def saved_change_to_coupon_id?: (?from: ::Integer?, ?to: ::Integer?) -> bool
+  def will_save_change_to_coupon_id?: (?from: ::Integer?, ?to: ::Integer?) -> bool
+  def restore_coupon_id!: () -> void
+  def clear_coupon_id_change: () -> void
+  def coupon_id_before_type_cast: () -> untyped
+  def coupon_id_for_database: () -> untyped
+  def status=: (("pending" | "paid" | "shipped" | :pending | :paid | :shipped)) -> ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)
+  def status?: () -> bool
+  def status_changed?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
+  def status_change: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
+  def status_will_change!: () -> void
+  def status_was: () -> ("pending" | "paid" | "shipped")?
+  def status_previously_changed?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
+  def status_previous_change: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
+  def status_previously_was: () -> ("pending" | "paid" | "shipped")?
+  def status_before_last_save: () -> ("pending" | "paid" | "shipped")?
+  def status_change_to_be_saved: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
+  def status_in_database: () -> ("pending" | "paid" | "shipped")?
+  def saved_change_to_status: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
+  def saved_change_to_status?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
+  def will_save_change_to_status?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
+  def restore_status!: () -> void
+  def clear_status_change: () -> void
+  def status_before_type_cast: () -> untyped
+  def status_for_database: () -> untyped
+  def total: () -> ::Money
+  def total=: ((::Money | ::Integer)) -> (::Money | ::Integer)
+  def total?: () -> bool
+  def total_changed?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
+  def total_change: () -> [::Money?, ::Money?]?
+  def total_will_change!: () -> void
+  def total_was: () -> ::Money?
+  def total_previously_changed?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
+  def total_previous_change: () -> [::Money?, ::Money?]?
+  def total_previously_was: () -> ::Money?
+  def total_before_last_save: () -> ::Money?
+  def total_change_to_be_saved: () -> [::Money?, ::Money?]?
+  def total_in_database: () -> ::Money?
+  def saved_change_to_total: () -> [::Money?, ::Money?]?
+  def saved_change_to_total?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
+  def will_save_change_to_total?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
+  def restore_total!: () -> void
+  def clear_total_change: () -> void
+  def total_before_type_cast: () -> untyped
+  def total_for_database: () -> untyped
+  def placed_at: () -> ::ActiveSupport::TimeWithZone?
+  def placed_at=: ((::ActiveSupport::TimeWithZone | ::Time)?) -> (::ActiveSupport::TimeWithZone | ::Time)?
+  def placed_at?: () -> bool
+  def placed_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def placed_at_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def placed_at_will_change!: () -> void
+  def placed_at_was: () -> ::ActiveSupport::TimeWithZone?
+  def placed_at_previously_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def placed_at_previous_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def placed_at_previously_was: () -> ::ActiveSupport::TimeWithZone?
+  def placed_at_before_last_save: () -> ::ActiveSupport::TimeWithZone?
+  def placed_at_change_to_be_saved: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def placed_at_in_database: () -> ::ActiveSupport::TimeWithZone?
+  def saved_change_to_placed_at: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def saved_change_to_placed_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def will_save_change_to_placed_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def restore_placed_at!: () -> void
+  def clear_placed_at_change: () -> void
+  def placed_at_before_type_cast: () -> untyped
+  def placed_at_for_database: () -> untyped
+  def note=: (::String?) -> ::String?
+  def note?: () -> bool
+  def note_changed?: (?from: ::String?, ?to: ::String?) -> bool
+  def note_change: () -> [::String?, ::String?]?
+  def note_will_change!: () -> void
+  def note_was: () -> ::String?
+  def note_previously_changed?: (?from: ::String?, ?to: ::String?) -> bool
+  def note_previous_change: () -> [::String?, ::String?]?
+  def note_previously_was: () -> ::String?
+  def note_before_last_save: () -> ::String?
+  def note_change_to_be_saved: () -> [::String?, ::String?]?
+  def note_in_database: () -> ::String?
+  def saved_change_to_note: () -> [::String?, ::String?]?
+  def saved_change_to_note?: (?from: ::String?, ?to: ::String?) -> bool
+  def will_save_change_to_note?: (?from: ::String?, ?to: ::String?) -> bool
+  def restore_note!: () -> void
+  def clear_note_change: () -> void
+  def note_before_type_cast: () -> untyped
+  def note_for_database: () -> untyped
+  def created_at: () -> ::ActiveSupport::TimeWithZone
+  def created_at=: ((::ActiveSupport::TimeWithZone | ::Time)) -> (::ActiveSupport::TimeWithZone | ::Time)
+  def created_at?: () -> bool
+  def created_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def created_at_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def created_at_will_change!: () -> void
+  def created_at_was: () -> ::ActiveSupport::TimeWithZone?
+  def created_at_previously_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def created_at_previous_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def created_at_previously_was: () -> ::ActiveSupport::TimeWithZone?
+  def created_at_before_last_save: () -> ::ActiveSupport::TimeWithZone?
+  def created_at_change_to_be_saved: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def created_at_in_database: () -> ::ActiveSupport::TimeWithZone?
+  def saved_change_to_created_at: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def saved_change_to_created_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def will_save_change_to_created_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def restore_created_at!: () -> void
+  def clear_created_at_change: () -> void
+  def created_at_before_type_cast: () -> untyped
+  def created_at_for_database: () -> untyped
+  def updated_at: () -> ::ActiveSupport::TimeWithZone
+  def updated_at=: ((::ActiveSupport::TimeWithZone | ::Time)) -> (::ActiveSupport::TimeWithZone | ::Time)
+  def updated_at?: () -> bool
+  def updated_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def updated_at_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def updated_at_will_change!: () -> void
+  def updated_at_was: () -> ::ActiveSupport::TimeWithZone?
+  def updated_at_previously_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def updated_at_previous_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def updated_at_previously_was: () -> ::ActiveSupport::TimeWithZone?
+  def updated_at_before_last_save: () -> ::ActiveSupport::TimeWithZone?
+  def updated_at_change_to_be_saved: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def updated_at_in_database: () -> ::ActiveSupport::TimeWithZone?
+  def saved_change_to_updated_at: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
+  def saved_change_to_updated_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def will_save_change_to_updated_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
+  def restore_updated_at!: () -> void
+  def clear_updated_at_change: () -> void
+  def updated_at_before_type_cast: () -> untyped
+  def updated_at_for_database: () -> untyped
+  def gift_wrap: () -> bool?
+  def gift_wrap=: (bool?) -> bool?
+  def gift_wrap?: () -> bool
+  def gift_wrap_changed?: (?from: bool?, ?to: bool?) -> bool
+  def gift_wrap_change: () -> [bool?, bool?]?
+  def gift_wrap_will_change!: () -> void
+  def gift_wrap_was: () -> bool?
+  def gift_wrap_previously_changed?: (?from: bool?, ?to: bool?) -> bool
+  def gift_wrap_previous_change: () -> [bool?, bool?]?
+  def gift_wrap_previously_was: () -> bool?
+  def gift_wrap_before_last_save: () -> bool?
+  def gift_wrap_change_to_be_saved: () -> [bool?, bool?]?
+  def gift_wrap_in_database: () -> bool?
+  def saved_change_to_gift_wrap: () -> [bool?, bool?]?
+  def saved_change_to_gift_wrap?: (?from: bool?, ?to: bool?) -> bool
+  def will_save_change_to_gift_wrap?: (?from: bool?, ?to: bool?) -> bool
+  def restore_gift_wrap!: () -> void
+  def clear_gift_wrap_change: () -> void
+  def gift_wrap_before_type_cast: () -> untyped
+  def gift_wrap_for_database: () -> untyped
+  alias remark= note=
+  alias remark? note?
+  def customer: () -> ::Customer?
+  def customer=: (::Customer?) -> ::Customer?
+  def build_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
+  def create_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
+  def create_customer!: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
+  def reload_customer: () -> ::Customer?
+  def reset_customer: () -> void
+  def customer_changed?: () -> bool
+  def customer_previously_changed?: () -> bool
+  def coupon: () -> ::Coupon?
+  def coupon=: (::Coupon?) -> ::Coupon?
+  def build_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
+  def create_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
+  def create_coupon!: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
+  def reload_coupon: () -> ::Coupon?
+  def reset_coupon: () -> void
+  def coupon_changed?: () -> bool
+  def coupon_previously_changed?: () -> bool
+  def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
+  def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])
+  def line_item_ids: () -> ::Array[::Integer]
+  def line_item_ids=: (::Array[::Integer]) -> ::Array[::Integer]
+  def pending?: () -> bool
+  def pending!: () -> true
+  def paid?: () -> bool
+  def paid!: () -> true
+  def shipped?: () -> bool
+  def shipped!: () -> true
+  def update: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped) -> bool
+            | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> bool
+            | (::Hash[::String, untyped] attributes) -> bool
+  def update!: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped) -> true
+             | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> true
+             | (::Hash[::String, untyped] attributes) -> true
+  def assign_attributes: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped) -> void
+                       | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> void
+                       | (::Hash[::String, untyped] attributes) -> void
+  def update_columns: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?remark: ::String?, ?touch: untyped) -> bool
+                    | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?remark: ::String?, ?touch: untyped } attributes) -> bool
+                    | (::Hash[::String, untyped] attributes) -> bool
+  def update_column: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String name, untyped value, ?touch: untyped) -> bool
+  def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
+  def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
+  def toggle: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> ::Order
+  def toggle!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> bool
+  def line_items_attributes=: (untyped attributes) ?{ (?) -> untyped } -> untyped
+  def annotate: (untyped text, ?untyped author, ?pinned: untyped) ?{ (?) -> untyped } -> untyped
+
   def self.statuses: () -> ::ActiveSupport::HashWithIndifferentAccess
   def self.placed: (*untyped, **untyped) -> (::Order::ActiveRecord_Relation & ::Order::_Scope_placed)
   def self.printable: (*untyped, **untyped) -> ::Order::ActiveRecord_Relation
@@ -123,258 +373,9 @@ end
 
 interface ::Order::_Record
   def class: () -> singleton(::Order)
-  def id: () -> ::Order::Id
-  def id=: ((::Order::Id | ::Integer | ::String)) -> (::Order::Id | ::Integer | ::String)
-  def id?: () -> bool
-  def id_changed?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
-  def id_change: () -> [::Order::Id?, ::Order::Id?]?
-  def id_will_change!: () -> void
-  def id_was: () -> ::Order::Id?
-  def id_previously_changed?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
-  def id_previous_change: () -> [::Order::Id?, ::Order::Id?]?
-  def id_previously_was: () -> ::Order::Id?
-  def id_before_last_save: () -> ::Order::Id?
-  def id_change_to_be_saved: () -> [::Order::Id?, ::Order::Id?]?
-  def id_in_database: () -> ::Order::Id?
-  def saved_change_to_id: () -> [::Order::Id?, ::Order::Id?]?
-  def saved_change_to_id?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
-  def will_save_change_to_id?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
-  def restore_id!: () -> void
-  def clear_id_change: () -> void
-  def id_before_type_cast: () -> untyped
-  def id_for_database: () -> untyped
-  def customer_id: () -> ::Customer::Id
-  def customer_id=: ((::Customer::Id | ::Integer | ::String)) -> (::Customer::Id | ::Integer | ::String)
-  def customer_id?: () -> bool
-  def customer_id_changed?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
-  def customer_id_change: () -> [::Customer::Id?, ::Customer::Id?]?
-  def customer_id_will_change!: () -> void
-  def customer_id_was: () -> ::Customer::Id?
-  def customer_id_previously_changed?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
-  def customer_id_previous_change: () -> [::Customer::Id?, ::Customer::Id?]?
-  def customer_id_previously_was: () -> ::Customer::Id?
-  def customer_id_before_last_save: () -> ::Customer::Id?
-  def customer_id_change_to_be_saved: () -> [::Customer::Id?, ::Customer::Id?]?
-  def customer_id_in_database: () -> ::Customer::Id?
-  def saved_change_to_customer_id: () -> [::Customer::Id?, ::Customer::Id?]?
-  def saved_change_to_customer_id?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
-  def will_save_change_to_customer_id?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
-  def restore_customer_id!: () -> void
-  def clear_customer_id_change: () -> void
-  def customer_id_before_type_cast: () -> untyped
-  def customer_id_for_database: () -> untyped
-  def coupon_id: () -> ::Integer?
-  def coupon_id=: (::Integer?) -> ::Integer?
-  def coupon_id?: () -> bool
-  def coupon_id_changed?: (?from: ::Integer?, ?to: ::Integer?) -> bool
-  def coupon_id_change: () -> [::Integer?, ::Integer?]?
-  def coupon_id_will_change!: () -> void
-  def coupon_id_was: () -> ::Integer?
-  def coupon_id_previously_changed?: (?from: ::Integer?, ?to: ::Integer?) -> bool
-  def coupon_id_previous_change: () -> [::Integer?, ::Integer?]?
-  def coupon_id_previously_was: () -> ::Integer?
-  def coupon_id_before_last_save: () -> ::Integer?
-  def coupon_id_change_to_be_saved: () -> [::Integer?, ::Integer?]?
-  def coupon_id_in_database: () -> ::Integer?
-  def saved_change_to_coupon_id: () -> [::Integer?, ::Integer?]?
-  def saved_change_to_coupon_id?: (?from: ::Integer?, ?to: ::Integer?) -> bool
-  def will_save_change_to_coupon_id?: (?from: ::Integer?, ?to: ::Integer?) -> bool
-  def restore_coupon_id!: () -> void
-  def clear_coupon_id_change: () -> void
-  def coupon_id_before_type_cast: () -> untyped
-  def coupon_id_for_database: () -> untyped
   def status: () -> ("pending" | "paid" | "shipped")
-  def status=: (("pending" | "paid" | "shipped" | :pending | :paid | :shipped)) -> ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)
-  def status?: () -> bool
-  def status_changed?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
-  def status_change: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
-  def status_will_change!: () -> void
-  def status_was: () -> ("pending" | "paid" | "shipped")?
-  def status_previously_changed?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
-  def status_previous_change: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
-  def status_previously_was: () -> ("pending" | "paid" | "shipped")?
-  def status_before_last_save: () -> ("pending" | "paid" | "shipped")?
-  def status_change_to_be_saved: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
-  def status_in_database: () -> ("pending" | "paid" | "shipped")?
-  def saved_change_to_status: () -> [("pending" | "paid" | "shipped")?, ("pending" | "paid" | "shipped")?]?
-  def saved_change_to_status?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
-  def will_save_change_to_status?: (?from: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?, ?to: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped)?) -> bool
-  def restore_status!: () -> void
-  def clear_status_change: () -> void
-  def status_before_type_cast: () -> untyped
-  def status_for_database: () -> untyped
-  def total: () -> ::Money
-  def total=: ((::Money | ::Integer)) -> (::Money | ::Integer)
-  def total?: () -> bool
-  def total_changed?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
-  def total_change: () -> [::Money?, ::Money?]?
-  def total_will_change!: () -> void
-  def total_was: () -> ::Money?
-  def total_previously_changed?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
-  def total_previous_change: () -> [::Money?, ::Money?]?
-  def total_previously_was: () -> ::Money?
-  def total_before_last_save: () -> ::Money?
-  def total_change_to_be_saved: () -> [::Money?, ::Money?]?
-  def total_in_database: () -> ::Money?
-  def saved_change_to_total: () -> [::Money?, ::Money?]?
-  def saved_change_to_total?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
-  def will_save_change_to_total?: (?from: (::Money | ::Integer)?, ?to: (::Money | ::Integer)?) -> bool
-  def restore_total!: () -> void
-  def clear_total_change: () -> void
-  def total_before_type_cast: () -> untyped
-  def total_for_database: () -> untyped
-  def placed_at: () -> ::ActiveSupport::TimeWithZone?
-  def placed_at=: ((::ActiveSupport::TimeWithZone | ::Time)?) -> (::ActiveSupport::TimeWithZone | ::Time)?
-  def placed_at?: () -> bool
-  def placed_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def placed_at_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def placed_at_will_change!: () -> void
-  def placed_at_was: () -> ::ActiveSupport::TimeWithZone?
-  def placed_at_previously_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def placed_at_previous_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def placed_at_previously_was: () -> ::ActiveSupport::TimeWithZone?
-  def placed_at_before_last_save: () -> ::ActiveSupport::TimeWithZone?
-  def placed_at_change_to_be_saved: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def placed_at_in_database: () -> ::ActiveSupport::TimeWithZone?
-  def saved_change_to_placed_at: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def saved_change_to_placed_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def will_save_change_to_placed_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def restore_placed_at!: () -> void
-  def clear_placed_at_change: () -> void
-  def placed_at_before_type_cast: () -> untyped
-  def placed_at_for_database: () -> untyped
   def note: () -> ::String?
-  def note=: (::String?) -> ::String?
-  def note?: () -> bool
-  def note_changed?: (?from: ::String?, ?to: ::String?) -> bool
-  def note_change: () -> [::String?, ::String?]?
-  def note_will_change!: () -> void
-  def note_was: () -> ::String?
-  def note_previously_changed?: (?from: ::String?, ?to: ::String?) -> bool
-  def note_previous_change: () -> [::String?, ::String?]?
-  def note_previously_was: () -> ::String?
-  def note_before_last_save: () -> ::String?
-  def note_change_to_be_saved: () -> [::String?, ::String?]?
-  def note_in_database: () -> ::String?
-  def saved_change_to_note: () -> [::String?, ::String?]?
-  def saved_change_to_note?: (?from: ::String?, ?to: ::String?) -> bool
-  def will_save_change_to_note?: (?from: ::String?, ?to: ::String?) -> bool
-  def restore_note!: () -> void
-  def clear_note_change: () -> void
-  def note_before_type_cast: () -> untyped
-  def note_for_database: () -> untyped
-  def created_at: () -> ::ActiveSupport::TimeWithZone
-  def created_at=: ((::ActiveSupport::TimeWithZone | ::Time)) -> (::ActiveSupport::TimeWithZone | ::Time)
-  def created_at?: () -> bool
-  def created_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def created_at_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def created_at_will_change!: () -> void
-  def created_at_was: () -> ::ActiveSupport::TimeWithZone?
-  def created_at_previously_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def created_at_previous_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def created_at_previously_was: () -> ::ActiveSupport::TimeWithZone?
-  def created_at_before_last_save: () -> ::ActiveSupport::TimeWithZone?
-  def created_at_change_to_be_saved: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def created_at_in_database: () -> ::ActiveSupport::TimeWithZone?
-  def saved_change_to_created_at: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def saved_change_to_created_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def will_save_change_to_created_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def restore_created_at!: () -> void
-  def clear_created_at_change: () -> void
-  def created_at_before_type_cast: () -> untyped
-  def created_at_for_database: () -> untyped
-  def updated_at: () -> ::ActiveSupport::TimeWithZone
-  def updated_at=: ((::ActiveSupport::TimeWithZone | ::Time)) -> (::ActiveSupport::TimeWithZone | ::Time)
-  def updated_at?: () -> bool
-  def updated_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def updated_at_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def updated_at_will_change!: () -> void
-  def updated_at_was: () -> ::ActiveSupport::TimeWithZone?
-  def updated_at_previously_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def updated_at_previous_change: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def updated_at_previously_was: () -> ::ActiveSupport::TimeWithZone?
-  def updated_at_before_last_save: () -> ::ActiveSupport::TimeWithZone?
-  def updated_at_change_to_be_saved: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def updated_at_in_database: () -> ::ActiveSupport::TimeWithZone?
-  def saved_change_to_updated_at: () -> [::ActiveSupport::TimeWithZone?, ::ActiveSupport::TimeWithZone?]?
-  def saved_change_to_updated_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def will_save_change_to_updated_at?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
-  def restore_updated_at!: () -> void
-  def clear_updated_at_change: () -> void
-  def updated_at_before_type_cast: () -> untyped
-  def updated_at_for_database: () -> untyped
-  def gift_wrap: () -> bool?
-  def gift_wrap=: (bool?) -> bool?
-  def gift_wrap?: () -> bool
-  def gift_wrap_changed?: (?from: bool?, ?to: bool?) -> bool
-  def gift_wrap_change: () -> [bool?, bool?]?
-  def gift_wrap_will_change!: () -> void
-  def gift_wrap_was: () -> bool?
-  def gift_wrap_previously_changed?: (?from: bool?, ?to: bool?) -> bool
-  def gift_wrap_previous_change: () -> [bool?, bool?]?
-  def gift_wrap_previously_was: () -> bool?
-  def gift_wrap_before_last_save: () -> bool?
-  def gift_wrap_change_to_be_saved: () -> [bool?, bool?]?
-  def gift_wrap_in_database: () -> bool?
-  def saved_change_to_gift_wrap: () -> [bool?, bool?]?
-  def saved_change_to_gift_wrap?: (?from: bool?, ?to: bool?) -> bool
-  def will_save_change_to_gift_wrap?: (?from: bool?, ?to: bool?) -> bool
-  def restore_gift_wrap!: () -> void
-  def clear_gift_wrap_change: () -> void
-  def gift_wrap_before_type_cast: () -> untyped
-  def gift_wrap_for_database: () -> untyped
   alias remark note
-  alias remark= note=
-  alias remark? note?
-  def customer: () -> ::Customer?
-  def customer=: (::Customer?) -> ::Customer?
-  def build_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
-  def create_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
-  def create_customer!: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
-  def reload_customer: () -> ::Customer?
-  def reset_customer: () -> void
-  def customer_changed?: () -> bool
-  def customer_previously_changed?: () -> bool
-  def coupon: () -> ::Coupon?
-  def coupon=: (::Coupon?) -> ::Coupon?
-  def build_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
-  def create_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
-  def create_coupon!: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
-  def reload_coupon: () -> ::Coupon?
-  def reset_coupon: () -> void
-  def coupon_changed?: () -> bool
-  def coupon_previously_changed?: () -> bool
-  def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
-  def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])
-  def line_item_ids: () -> ::Array[::Integer]
-  def line_item_ids=: (::Array[::Integer]) -> ::Array[::Integer]
-  def pending?: () -> bool
-  def pending!: () -> true
-  def paid?: () -> bool
-  def paid!: () -> true
-  def shipped?: () -> bool
-  def shipped!: () -> true
-  def update: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped) -> bool
-            | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> bool
-            | (::Hash[::String, untyped] attributes) -> bool
-  def update!: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped) -> true
-             | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> true
-             | (::Hash[::String, untyped] attributes) -> true
-  def assign_attributes: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped) -> void
-                       | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> void
-                       | (::Hash[::String, untyped] attributes) -> void
-  def update_columns: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?remark: ::String?, ?touch: untyped) -> bool
-                    | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?remark: ::String?, ?touch: untyped } attributes) -> bool
-                    | (::Hash[::String, untyped] attributes) -> bool
-  def update_column: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String name, untyped value, ?touch: untyped) -> bool
-  def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
-  def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
-  def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
-  def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
-  def toggle: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> ::Order
-  def toggle!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> bool
-  def line_items_attributes=: (untyped attributes) ?{ (?) -> untyped } -> untyped
-  def annotate: (untyped text, ?untyped author, ?pinned: untyped) ?{ (?) -> untyped } -> untyped
   def heading: () ?{ (?) -> untyped } -> untyped
   def tally: () ?{ (?) -> untyped } -> untyped
 end

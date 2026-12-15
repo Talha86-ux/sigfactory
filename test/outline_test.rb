@@ -513,4 +513,31 @@ class OutlineTest < Minitest::Test
     assert_equal %w[set_seal! seal= ink! count! dab!], Sigfactory::Outline.calls(text, names)
     assert_empty Sigfactory::Outline.calls("stamp.set_seal!(", %w[set_seal!])
   end
+
+  # A module can call on its self what its body calls, writes, defines,
+  # or spells as a symbol, on any receiver, over every place it is
+  # opened; one that sends a name it does not spell may call any.
+  def test_module_calls_are_what_each_module_can_call_on_its_self
+    text = <<~RUBY
+      module Stamped
+        module Inked
+          def dab = ink(self.color ||= 1)
+          before_save :dry
+        end
+      end
+      class Desk
+        module Drawer
+          def open(name) = public_send(name)
+        end
+      end
+      module Stamped::Inked
+        def wipe; end
+      end
+    RUBY
+    found = Sigfactory::Outline.module_calls(text)
+    assert_equal %w[before_save color color= dab dry ink wipe], found.fetch("Stamped::Inked").sort
+    assert_equal %w[before_save color color= dab dry ink], found.fetch("Stamped").sort
+    assert_nil found.fetch("Desk::Drawer")
+    assert_equal({}, Sigfactory::Outline.module_calls("class Desk\nend\n"))
+  end
 end

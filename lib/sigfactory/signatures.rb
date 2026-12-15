@@ -274,8 +274,9 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Hash[String, String]
-    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}) = Writer.new(facts, declared, outlines, contracts, decisions, written:).files
+    # @rbs calls: Hash[String, Array[String]?]?
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
+    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:).files
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -286,8 +287,9 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Array[[String, Facts::Untyped]]
-    def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}) = Writer.new(facts, declared, outlines, contracts, decisions, written:).untyped
+    # @rbs calls: Hash[String, Array[String]?]?
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
+    def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:).untyped
 
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
@@ -622,6 +624,7 @@ module Sigfactory
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @written: Hash[String, String]
+      # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
@@ -648,7 +651,8 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}) #: void
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) #: void
+        @module_calls = calls
         merged = Signatures.merge(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
@@ -784,6 +788,25 @@ module Sigfactory
       def record_host?(model)
         hosts = @record_hosts ||= @facts.namespaces.filter_map { sole_model(_1.name) if _1.kind == "module" }.to_set
         hosts.include?(model)
+      end
+
+      # The names that the modules taking the model's record interface as
+      # their self type can call on it, as their texts spell them, or nil
+      # when one of those texts was not read or may call any name. Only
+      # these record methods need the interface; the model declares the rest
+      # on itself.
+      # @rbs model: String
+      #: (String) -> Set[String]?
+      def record_calls(model)
+        calls = @module_calls or return nil
+        names = Set.new #: Set[String]
+        @facts.namespaces.each do |namespace|
+          next unless namespace.kind == "module" && sole_model(namespace.name) == model
+
+          called = calls[namespace.name] or return nil
+          names.merge(called)
+        end
+        names
       end
 
       # What every view that mixes in the helper module named answers
@@ -1776,6 +1799,11 @@ module Sigfactory
       #: () -> bool
       def record_host? = @writer.record_host?(@name)
 
+      # What the modules that take this model's record interface as self
+      # can call on it (Writer#record_calls).
+      #: () -> Set[String]?
+      def record_calls = @writer.record_calls(@name)
+
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
       def initialize(namespace, writer) #: void
@@ -2636,16 +2664,19 @@ module Sigfactory
         kept, members, record, copies = parts
         interface = Signatures.record_interface(@model.name)
         unsaved = @unsaved.map { |name, reads| "def #{Signatures.method_name(name)}: () -> #{reads}" }
-        # A model that no module takes as its self type declares its record
-        # methods on itself, and has no interface.
+        # A model declares its record methods on itself, where a call reaches
+        # their def, but for the ones a module that takes the model's record
+        # interface as self can call: those stay on the interface, which the
+        # model includes. A model that no module takes has no interface.
         host = @skeleton.record_host?
         none = [] #: Array[String]
+        shared = host ? on_interface(record) : none
         sections = [
           [*class_methods, *@skeleton.mixins, *(host ? ["include #{interface}"] : none)],
           # The copies of the methods of the modules the model includes
           # stand for the modules on the interface alone: on the class, a
           # call reaches the module's own declaration.
-          host ? none : record - copies,
+          record - shared - copies,
           members,
           kept
         ].reject(&:empty?)
@@ -2654,7 +2685,7 @@ module Sigfactory
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          #{"interface #{interface}\n#{indent(record)}\nend\n\n" if host}interface #{Signatures.unsaved_interface(@model.name)}
+          #{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 
@@ -2677,6 +2708,24 @@ module Sigfactory
       end
 
       private
+
+      # The lines of the record that the model's interface keeps: all of
+      # them when the modules that take it may call any name, else the
+      # methods they call, class for their self.class, and an alias with
+      # its target, which RBS reads on the same declaration.
+      # @rbs record: Array[String]
+      #: (Array[String]) -> Array[String]
+      def on_interface(record)
+        calls = @skeleton.record_calls or return record
+        names = calls.to_set << "class"
+        aliases = record.filter_map { _1.match(/\Aalias (`[^`]+`|\S+) (`[^`]+`|\S+)/)&.captures&.map { |name| name.to_s.delete("`") } }
+        loop do
+          size = names.size
+          aliases.each { |pair| names.merge(pair) if pair.any? { names.include?(_1) } }
+          break if names.size == size
+        end
+        record.select { |line| names.include?(line[/\A(?:def|alias) (`[^`]+`|\S+?):? /, 1].to_s.delete("`")) }
+      end
 
       # The model's own methods, the skeleton's other members, the methods
       # of the record interface, and which of those copy a method of a module
@@ -2719,6 +2768,8 @@ module Sigfactory
         own.includes.filter_map { @facts.namespace(_1) }.select { _1.kind == "module" }.flat_map do |mod|
           mod.defined_methods.filter_map do |method|
             next if method.singleton || method.visibility != "public" || method.name.include?("`") || @skeleton.declared_on?(mod.name, method.name)
+            # The model's own def of the name is the one Ruby reaches.
+            next if own.defined_methods.any? { !_1.singleton && _1.name == method.name }
 
             name = Signatures.method_name(method.name)
             "def #{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped" if names.add?(name)

@@ -215,7 +215,8 @@ class SignaturesPropertyTest < Minitest::Test
   def test_the_signatures_of_any_facts_parse
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
-      Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts))).each do |path, text|
+      facts = with_concern(tc, facts) if tc.draw(booleans)
+      Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts)), calls: draw_calls(tc, facts)).each do |path, text|
         RBS::Parser.parse_signature(text)
       rescue RBS::ParsingError => e
         flunk "#{path}: #{e.message}\n#{text}"
@@ -268,8 +269,9 @@ class SignaturesPropertyTest < Minitest::Test
   def test_every_defined_method_is_declared_exactly_once
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
+      facts = with_concern(tc, facts) if tc.draw(booleans)
       declared = draw_declared(tc, facts)
-      counts = declared_methods([*Sigfactory::Signatures.of(facts, declarations(declared)).values, app_text(declared)], facts).tally
+      counts = declared_methods([*Sigfactory::Signatures.of(facts, declarations(declared), calls: draw_calls(tc, facts)).values, app_text(declared)], facts).tally
       facts.namespaces.each do |namespace|
         namespace.defined_methods.reject { _1.name.include?("`") }.each do |method|
           key = [namespace.name, method.singleton ? :singleton : :instance, method.name]
@@ -284,8 +286,46 @@ class SignaturesPropertyTest < Minitest::Test
   def test_no_method_is_declared_twice
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
-      counts = declared_methods(Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts))).values, facts).tally
+      facts = with_concern(tc, facts) if tc.draw(booleans)
+      counts = declared_methods(Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts)), calls: draw_calls(tc, facts)).values, facts).tally
       assert_equal({}, counts.select { _2 > 1 })
+    end
+  end
+
+  # The facts with one more module, which one drawn model alone includes,
+  # so it takes the model's record interface as self.
+  def with_concern(tc, facts)
+    model = tc.draw(sampled_from(facts.models.map(&:name)))
+    concern = namespace(tc, "Concerned", []).with(kind: "module", superclass: nil, self_type: "ApplicationRecord", includes: [], extends: [], record: nil)
+    namespaces = facts.namespaces.map { _1.name == model ? _1.with(includes: [*_1.includes, "Concerned"]) : _1 }
+    facts.with(namespaces: [*namespaces, concern].sort_by(&:name))
+  end
+
+  # What the modules of the facts can call on their self: for each module,
+  # nil (it may call any name) or some of the names the facts know.
+  def draw_calls(tc, facts)
+    names = (facts.namespaces.flat_map { |namespace| namespace.defined_methods.map(&:name) } +
+             facts.models.flat_map { |model| model.attributes.map(&:name) }).uniq.sort
+    facts.namespaces.select { _1.kind == "module" }.to_h do |namespace|
+      [namespace.name, (tc.draw(subsequences(names)) unless tc.draw(booleans))]
+    end
+  end
+
+  # A model declares a public record method on itself only when no module
+  # that takes its record interface as self can call it: a call in such a
+  # module reaches the method through the interface.
+  def test_a_module_reaches_each_record_method_it_calls_through_the_interface
+    Hegel.test(**SETTINGS) do |tc|
+      facts = with_concern(tc, draw_facts(tc))
+      calls = draw_calls(tc, facts)
+      decls = Sigfactory::Signatures.of(facts, declarations(draw_declared(tc, facts)), calls:).values.flat_map { RBS::Parser.parse_signature(_1)[2] }
+      decls.grep(RBS::AST::Declarations::Module).each do |mod|
+        record = mod.self_types.map(&:name).map(&:to_s).find { _1.end_with?("::_Record") } or next
+        called = calls[mod.name.to_s.delete_prefix("::")] or next
+        model = decls.find { _1.is_a?(RBS::AST::Declarations::Class) && _1.name.to_s == record.delete_suffix("::_Record") }
+        on_class = model.members.grep(RBS::AST::Members::MethodDefinition).select { _1.kind == :instance && _1.visibility != :private }.map { _1.name.to_s }
+        assert_empty on_class & called - ["initialize"], "#{model.name} declares what #{mod.name} calls"
+      end
     end
   end
 

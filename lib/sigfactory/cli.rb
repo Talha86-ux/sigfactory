@@ -162,7 +162,7 @@ module Sigfactory
     def write_signatures(project, facts, declared, sources)
       unless facts.types_from_bodies
         @workspace.forget_decisions
-        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts)), Results::NONE, []]
+        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
@@ -530,7 +530,7 @@ module Sigfactory
           @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
           return nil
         end
-        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts)))
+        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)))
           @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
           return nil
         end
@@ -767,7 +767,7 @@ module Sigfactory
         reason = template.unread or next
         [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil)]
       end #: Array[[String, Facts::Untyped]]
-      entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts))
+      entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|
         if json
           @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix })

@@ -11,6 +11,8 @@ module Sigfactory
   # itself too, so that it knows each one it read. It also reads what the
   # app's own files claim, which FalseSignatures holds against the app.
   class Declarations
+    @method_names: Set[String]?
+
     @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
 
     @methods: Array[FalseSignatures::Claims::Method]
@@ -185,6 +187,14 @@ module Sigfactory
     # @rbs member: String
     # : (String, Symbol, String) -> bool
     def member?: (String, Symbol, String) -> bool
+
+    # Whether any class, module, or interface declares a method of the
+    # name. A library may call a method of a name it declares on any
+    # object it is handed, as Enumerable calls each, so such a name is
+    # not one whose calls the app's code shows.
+    # @rbs method: String
+    # : (String) -> bool
+    def method_named?: (String) -> bool
 
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or

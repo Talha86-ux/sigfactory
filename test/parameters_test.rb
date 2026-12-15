@@ -168,4 +168,20 @@ class ParametersTest < Minitest::Test
       [10, "::Store::Crate", "fast", "symbol"]
     ], found
   end
+
+  def test_a_public_method_is_seen_when_only_calls_on_self_the_checker_resolved_reach_it
+    found = method("pack")
+    seen = Set[["::Crate", :pack]]
+    assert_equal seen, P.seen([found], [call, call(line: 4, receiver: "self")], [], {})
+    other = call("pack", line: 8, receiver: "lvar", receiver_type: "::Crate")
+    assert_empty P.seen([found], [call, other], [], {}), "a caller on another receiver did what the walk does not see"
+    unresolved = call("pack", line: 9, kind: "untyped", receiver: "lvar", reached: [])
+    assert_empty P.seen([found], [call, unresolved], [], {}), "an untyped receiver may be a crate"
+    elsewhere = call("pack", line: 9, receiver: "lvar", receiver_type: "::Box", reached: ["::Box#pack"])
+    assert_equal seen, P.seen([found], [call, elsewhere], [], {}), "a call that reaches another method is not one of its"
+    assert_empty P.seen([found], [call], [], { "pack" => "app/views/crates/show.html.erb" })
+    assert_empty P.seen([found], [call], [P::Name.new(path: PATH, line: 2, owner: "::Crate", name: "pack", how: "symbol")], {})
+    assert_empty P.seen([method("pack", open: "Rails runs it")], [call], [], {})
+    assert_empty P.seen([found], [], [], {}), "no call reaches it"
+  end
 end

@@ -1003,6 +1003,36 @@ module Sigfactory
         end
       end
 
+      # The public instance methods of the app's own classes and modules,
+      # as Parameters takes them, each with the reason a call the checker
+      # does not read may reach it, nil where the calls decide: Rails runs
+      # the public methods of a controller or a mailer by name, a view
+      # calls a helper's, a library calls a writer by its name or a method
+      # it declares, and an override shares its callers.
+      #: () -> Array[Parameters::Method]
+      def own_publics
+        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
+        reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
+        ran = (@facts.views || []).map(&:owner).to_set
+        helpers = (@facts.views || []).flat_map(&:helpers).to_set
+        own.sort.flat_map do |owner|
+          namespace_of(owner).defined_methods.filter_map do |method|
+            next if method.singleton || method.visibility != "public" || method.name == "initialize"
+
+            name = method.name
+            callers = own.select { reach.fetch(_1).include?(owner) }
+            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+                     elsif (runner = callers.find { ran.include?(_1) }) then "Rails runs the public methods of #{runner} by name"
+                     elsif helpers.include?(owner) then "a view mixes in #{owner}"
+                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
+                     else overridden(owner, name, callers)
+                     end
+            Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
+                                   callers: callers.sort.map { "::#{_1}" }, open: reason)
+          end
+        end
+      end
+
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
       # callers are the classes that inherit it.

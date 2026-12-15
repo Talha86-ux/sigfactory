@@ -18,8 +18,10 @@ module Sigfactory
   # an action and every before_action that each controller runs for it
   # with a method ends guarded on each path that reaches the action, at
   # least one without a condition; or when it is private or protected,
-  # no symbol names it, and the class calls it only where the variable is
-  # guarded. A write starts no guard: its value can be nil. A read that
+  # or public with every call the caller can see (seen), no symbol names
+  # it, and the class calls it only where the variable is guarded. A
+  # write starts a guard only where the checker typed its value without
+  # nil (written): another value can be nil. A read that
   # only tests the variable (`nil?`, `!`, `&.`, a condition) is fine
   # either way and needs no guard.
   #
@@ -60,13 +62,19 @@ module Sigfactory
 
     # The notes for the variables, each given as its owner, its name with
     # the @, and the type of it the signatures write. taken holds, by
-    # path, the lines that have a note already.
+    # path, the lines that have a note already. seen holds the public
+    # methods, by owner and name, that no call the caller cannot see may
+    # reach: each call of one is a call on self that the walk reads.
+    # written holds the writes, by path, line, and name, whose value the
+    # checker typed without nil.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
     # @rbs taken: Hash[String, Set[Integer]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
+    # @rbs seen: Set[[String, Symbol]]
+    # @rbs written: Set[[String, Integer, String]]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]]) -> Array[Note]
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -106,6 +114,10 @@ module Sigfactory
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
+      @written: Set[[ String, Integer, String ]]
+
+      @seen: Set[[ String, Symbol ]]
+
       @writers: Hash[[ String, Symbol ], bool]
 
       @ends: Hash[[ String, Symbol ], bool]
@@ -122,8 +134,8 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -155,6 +167,11 @@ module Sigfactory
       # The def a call on self reaches, by where it is written.
       # : (String, Symbol) -> [String, Symbol]?
       def target: (String, Symbol) -> [ String, Symbol ]?
+
+      # Whether the write at the line of the file gives the variable a
+      # value the checker typed without nil.
+      # : (String, Integer) -> bool
+      def holds?: (String, Integer) -> bool
 
       # A call site of a def, with whether the variable is guarded there.
       # : ([String, Symbol], bool) -> void
@@ -199,6 +216,8 @@ module Sigfactory
       # How many reads need a value.
       attr_reader needed: Integer
 
+      @path: String
+
       @halts: bool
 
       @name: Symbol
@@ -207,8 +226,8 @@ module Sigfactory
 
       @walk: Walk
 
-      # : (Walk, String, Symbol, halts: bool) -> void
-      def initialize: (Walk, String, Symbol, halts: bool) -> void
+      # : (Walk, String, Symbol, String, halts: bool) -> void
+      def initialize: (Walk, String, Symbol, String, halts: bool) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With `Sigfactory.types_from_bodies = true`, more reads of an instance variable after a guard lose their nil. A write whose value the checker types without nil, such as `@repo = Repo.new(...)`, now starts a guard, so a before_action that writes it guards the action. A public method now starts guarded like a private one when every call of its name that the checker reads is a call on self, the checker resolved each one, no symbol, string, or send of a name that is not given names it, no file the check does not read (a template, a test, a script) holds its name, no signature declares a method of the name, and it is no action of a controller or a mailer and no helper of a view.
+
 - On a model, its relations and its collection proxies, `find_signed` returns a record or nil, and takes a signed id with `purpose:` and `on_rotation:`. It was untyped.
 
 - With `Sigfactory.types_from_bodies = true`, a variable that a method writes from itself, as `@rows = @rows.where(kept: true)` or `@count += 1`, gets the union of all its writes. The first round leaves such a write out, since the checker cannot type its value before the variable is declared, and the next rounds count it as any other write. Before, that write kept the variable untyped. If the write is still untyped once the variable is declared, the variable stays untyped.

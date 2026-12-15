@@ -129,4 +129,48 @@ class GuardedTest < Minitest::Test
     assert_equal "  def show # @type ivar @parcel: ::Parcel\n", noted.lines[3]
     assert_equal PARCELS.lines.size, noted.lines.size
   end
+
+  FETCHER = <<~CODE
+    class Fetcher
+      def fetch
+        return @page if @page
+
+        @page = { title: "" }
+        return @page if offline?
+
+        fill
+      end
+
+      def fill
+        @page[:title] = "x"
+        @page
+      end
+
+      def again
+        @page = load
+        fill
+      end
+
+      def offline? = false
+    end
+  CODE
+
+  FETCHER_VARIABLES = [["::Fetcher", "@page", "::Hash[::Symbol, ::String] | nil"]].freeze
+
+  def fetcher(**options)
+    Sigfactory::Guarded.notes({ "fetcher.rb" => FETCHER }, [], FETCHER_VARIABLES, **options).map { [_1.path, _1.line, _1.name] }
+  end
+
+  def test_a_write_the_checker_typed_without_nil_starts_a_guard_in_its_def
+    assert_equal [["fetcher.rb", 2, "@page"]], fetcher(written: Set[["fetcher.rb", 5, "@page"]])
+    assert_empty fetcher
+  end
+
+  def test_a_public_method_whose_every_call_is_seen_starts_guarded_like_a_private_one
+    seen = Set[["::Fetcher", :fill]]
+    assert_equal [["fetcher.rb", 2, "@page"]], fetcher(written: Set[["fetcher.rb", 5, "@page"]], seen:)
+    # fill starts guarded only once the write in again holds a value too.
+    assert_equal [["fetcher.rb", 2, "@page"], ["fetcher.rb", 11, "@page"]],
+                 fetcher(written: Set[["fetcher.rb", 5, "@page"], ["fetcher.rb", 17, "@page"]], seen:)
+  end
 end

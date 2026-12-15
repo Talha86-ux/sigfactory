@@ -145,6 +145,21 @@ module Sigfactory
     # : (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
     def self.decide: (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
 
+    # The public methods, by owner and name, that only calls on self the
+    # checker resolved can reach: Guarded then reads every way in, as it
+    # does for a private method. A public method may be called on any
+    # receiver, so each call of its name counts, whatever its receiver,
+    # and a call that reaches it on another receiver keeps it out, since
+    # the walk does not see what that caller did to the variable. unread
+    # holds, by name, a file the check does not read that names it: a
+    # template, a test, or a script may call it there.
+    # @rbs methods: Array[Method]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs unread: Hash[String, String]
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[String, Symbol]]
+    def self.seen: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[ String, Symbol ]]
+
     # The methods a call of the method reaches as the checker names them.
     # @rbs method: Method
     # : (Method) -> String
@@ -167,8 +182,9 @@ module Sigfactory
     # @rbs by_name: Hash[String, Array[Call]]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+    # @rbs any_receiver: bool
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
 
     # Whether the call hands a method name that is no literal to the send
     # family on a receiver that may be an instance of one of the callers.

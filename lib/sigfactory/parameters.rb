@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 require_relative "facts"
 require_relative "results"
 
@@ -117,6 +118,29 @@ module Sigfactory
       end
     end
 
+    # The public methods, by owner and name, that only calls on self the
+    # checker resolved can reach: Guarded then reads every way in, as it
+    # does for a private method. A public method may be called on any
+    # receiver, so each call of its name counts, whatever its receiver,
+    # and a call that reaches it on another receiver keeps it out, since
+    # the walk does not see what that caller did to the variable. unread
+    # holds, by name, a file the check does not read that names it: a
+    # template, a test, or a script may call it there.
+    # @rbs methods: Array[Method]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs unread: Hash[String, String]
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[String, Symbol]]
+    def self.seen(methods, calls, names, unread)
+      by_name = calls.group_by(&:name)
+      methods.each_with_object(Set.new) do |method, found|
+        next if method.open || unread.key?(method.name)
+        next if opening(method, by_name, calls, names, any_receiver: true)
+
+        found << [method.owner, method.name.to_sym]
+      end
+    end
+
     # The methods a call of the method reaches as the checker names them.
     # @rbs method: Method
     #: (Method) -> String
@@ -142,8 +166,9 @@ module Sigfactory
     # @rbs by_name: Hash[String, Array[Call]]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
-    def self.opening(method, by_name, calls, names)
+    # @rbs any_receiver: bool
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false)
       left = "so sigfactory leaves its parameters untyped"
       callers = method.callers.to_set
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
@@ -159,11 +184,17 @@ module Sigfactory
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"
+      target = target(method)
       by_name.fetch(called_as(method), []).each do |call|
-        next if call.kind == "typed"
+        on_self = call.receiver.nil? || call.receiver == "self"
+        if call.kind == "typed"
+          next unless any_receiver && !on_self && call.reached.include?(target)
+
+          return "the call at #{call.path}:#{call.line} reaches it on another receiver, #{left}"
+        end
         # A private method is reached through self alone; another receiver's
         # call of the name is not this method.
-        next unless initialize || call.receiver.nil? || call.receiver == "self"
+        next unless initialize || any_receiver || on_self
 
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end

@@ -634,6 +634,15 @@ module Sigfactory
       # : (?templates: bool) -> Array[Parameters::Method]
       def own_parameters: (?templates: bool) -> Array[Parameters::Method]
 
+      # The public instance methods of the app's own classes and modules,
+      # as Parameters takes them, each with the reason a call the checker
+      # does not read may reach it, nil where the calls decide: Rails runs
+      # the public methods of a controller or a mailer by name, a view
+      # calls a helper's, a library calls a writer by its name or a method
+      # it declares, and an override shares its callers.
+      # : () -> Array[Parameters::Method]
+      def own_publics: () -> Array[Parameters::Method]
+
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
       # callers are the classes that inherit it.

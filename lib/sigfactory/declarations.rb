@@ -23,6 +23,7 @@ module Sigfactory
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
+    # @rbs @method_names: Set[String]?
 
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
@@ -212,6 +213,7 @@ module Sigfactory
     # @rbs others: Hash[String, Hash[Symbol, untyped]]
     #: (Hash[String, Hash[Symbol, untyped]]) -> self
     def absorb(others)
+      @method_names = nil
       others.each do |name, other|
         params = [] #: Array[String]
         entry = @entries[name] ||= { type_params: params, superclass: false, self_type: false, alias: false, module: false, members: Set.new }
@@ -233,6 +235,7 @@ module Sigfactory
     # @rbs directives: bool
     #: (Array[RBS::AST::Declarations::t], ?app: bool, ?directives: bool) -> self
     def add(decls, app: false, directives: false)
+      @method_names = nil
       decls.each { walk(_1, RBS::Namespace.root) }
       return self unless app
 
@@ -299,6 +302,19 @@ module Sigfactory
     # @rbs member: String
     #: (String, Symbol, String) -> bool
     def member?(name, kind, member) = @entries.dig(name, :members)&.include?([kind, member]) || false
+
+    # Whether any class, module, or interface declares a method of the
+    # name. A library may call a method of a name it declares on any
+    # object it is handed, as Enumerable calls each, so such a name is
+    # not one whose calls the app's code shows.
+    # @rbs method: String
+    #: (String) -> bool
+    def method_named?(method)
+      names = @method_names ||= @entries.each_value.with_object(Set.new) do |entry, found|
+        entry[:members].each { |kind, member| found << member if %i[instance singleton].include?(kind) }
+      end #: Set[String]
+      names.include?(method)
+    end
 
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or

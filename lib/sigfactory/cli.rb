@@ -547,7 +547,7 @@ module Sigfactory
       project.templating(Templates.read(facts)) if facts.check_templates
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
-      held_code(project, facts, decisions, unsaved, guarded)
+      held_code(project, facts, decisions, unsaved, guarded, declared, sources)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
     end
 
@@ -561,14 +561,73 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs guarded: Array[Guards::Note]
-    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], ?Array[Guards::Note]) -> void
-    def held_code(project, facts, decisions, unsaved, guarded = [])
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
+    def held_code(project, facts, decisions, unsaved, guarded, declared, sources)
       variables = decisions.variables.filter_map { |variable| (type = variable.type) && [variable.owner, variable.name, type] } #: Array[[String, String, String]]
       return if variables.empty?
 
       taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
-      notes = Guarded.notes(ruby_texts(project), facts.controllers, variables, taken: taken)
+      files = ruby_texts(project)
+      seen, written = guard_starts(project, facts, declared, sources, files)
+      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:)
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
+    end
+
+    # What lets a def start guarded beside what the text says: the public
+    # methods that only calls on self the checker resolved can reach, and
+    # the writes of an instance variable whose value the checker typed
+    # without nil. Both come from one more read of the checked files; the
+    # project reads them again before the check.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs files: Hash[String, String]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]]]
+    def guard_starts(project, facts, declared, sources, files)
+      paths = files.keys
+      assignments = project.answering_results.assignments(paths)
+      calls = project.calls(paths)
+      project.reread
+      written = assignments.group_by { [_1.path, _1.line, _1.name] }
+                           .select { |_, rows| rows.all? { Results.arms(_1.type).none? { |arm| HOLLOW.include?(arm) || arm.end_with?("?") } } }
+                           .keys.to_set #: Set[[String, Integer, String]]
+      names = files.flat_map { |path, text| Parameters.names_in(path, text) }
+      publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
+      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set)), written]
+    end
+
+    # The types of a written value that may hold no value, or say nothing
+    # of it.
+    HOLLOW = %w[nil untyped top void bot].freeze #: Array[String]
+
+    # The files of the app that may call one of its methods and that the
+    # check does not read: templates, tests, scripts, and tasks. Each name
+    # such a file holds, with the first file that holds it.
+    UNREAD = %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].freeze #: Array[String]
+
+    # The folders that hold no code of the app.
+    NOT_CODE = %w[.git .sigfactory node_modules tmp log vendor public coverage sig].freeze #: Array[String]
+
+    # @rbs checked: Set[String]
+    #: (Set[String]) -> Hash[String, String]
+    def unread_names(checked)
+      root = @workspace.root
+      found = {} #: Hash[String, String]
+      Dir.glob("**/*", File::FNM_DOTMATCH, base: root).sort.each do |path|
+        next if checked.include?(path) || NOT_CODE.include?(path.split("/").first)
+
+        full = File.join(root, path)
+        next unless File.file?(full)
+
+        base = File.basename(path)
+        next unless UNREAD.include?(File.extname(path)) || base == "Rakefile" || (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+
+        File.read(full, encoding: "UTF-8").scrub.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path }
+      end
+      found
     end
 
     # The defs of the app's controllers that every way in reaches only

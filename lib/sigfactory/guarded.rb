@@ -25,8 +25,10 @@ module Sigfactory
   # an action and every before_action that each controller runs for it
   # with a method ends guarded on each path that reaches the action, at
   # least one without a condition; or when it is private or protected,
-  # no symbol names it, and the class calls it only where the variable is
-  # guarded. A write starts no guard: its value can be nil. A read that
+  # or public with every call the caller can see (seen), no symbol names
+  # it, and the class calls it only where the variable is guarded. A
+  # write starts a guard only where the checker typed its value without
+  # nil (written): another value can be nil. A read that
   # only tests the variable (`nil?`, `!`, `&.`, a condition) is fine
   # either way and needs no guard.
   #
@@ -56,13 +58,19 @@ module Sigfactory
 
     # The notes for the variables, each given as its owner, its name with
     # the @, and the type of it the signatures write. taken holds, by
-    # path, the lines that have a note already.
+    # path, the lines that have a note already. seen holds the public
+    # methods, by owner and name, that no call the caller cannot see may
+    # reach: each call of one is a call on self that the walk reads.
+    # written holds the writes, by path, line, and name, whose value the
+    # checker typed without nil.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
     # @rbs taken: Hash[String, Set[Integer]]
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {})
+    # @rbs seen: Set[[String, Symbol]]
+    # @rbs written: Set[[String, Integer, String]]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new)
       code = Assigned::Code.new(files)
       modules = module_defs(files)
       used = taken.transform_values(&:dup)
@@ -70,7 +78,7 @@ module Sigfactory
         held = held(type) or next []
         next [] unless code.classes.key?(owner)
 
-        Walk.new(code, modules, controllers, owner, name.to_sym).guarded.filter_map do |found|
+        Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:).guarded.filter_map do |found|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: held)
         end
@@ -182,9 +190,11 @@ module Sigfactory
       # @rbs @calls: Hash[[String, Symbol], Array[bool]]
       # @rbs @ends: Hash[[String, Symbol], bool]
       # @rbs @writers: Hash[[String, Symbol], bool]
+      # @rbs @seen: Set[[String, Symbol]]
+      # @rbs @written: Set[[String, Integer, String]]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol) -> void
-      def initialize(code, modules, controllers, owner, name)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new)
         @code = code
         @modules = modules
         @controllers = controllers
@@ -193,6 +203,8 @@ module Sigfactory
         @calls = Hash.new { |hash, at| hash[at] = [] }
         @ends = {}
         @writers = {}
+        @seen = seen
+        @written = written
       end
 
       # The defs that read the variable where it needs a value, each read
@@ -202,7 +214,7 @@ module Sigfactory
         defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
         entries = settle(defs)
         defs.filter_map do |klass, name, found|
-          walk = Path.new(self, klass, @name, halts: false)
+          walk = Path.new(self, klass, @name, found.path, halts: false)
           walk.run(found.node.body, entries.fetch([klass, name]))
           found if walk.needed.positive? && walk.bare.empty?
         end
@@ -270,6 +282,11 @@ module Sigfactory
         [found.first, name]
       end
 
+      # Whether the write at the line of the file gives the variable a
+      # value the checker typed without nil.
+      #: (String, Integer) -> bool
+      def holds?(path, line) = @written.include?([path, line, @name.to_s])
+
       # A call site of a def, with whether the variable is guarded there.
       #: ([String, Symbol], bool) -> void
       def called(key, guarded) = @calls[key] << guarded
@@ -283,11 +300,11 @@ module Sigfactory
         entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
         loop do
           @calls = Hash.new { |hash, at| hash[at] = [] }
-          defs.each { |klass, name, found| Path.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
+          defs.each { |klass, name, found| Path.new(self, klass, @name, found.path, halts: false).run(found.node.body, entries.fetch([klass, name])) }
           calls = @calls
           changed = false
           defs.each do |klass, name, found|
-            next if found.visibility == :public || named?(name)
+            next if (found.visibility == :public && !@seen.include?([klass, name])) || named?(name)
 
             sites = calls.fetch([klass, name], [])
             now = !sites.empty? && sites.all?
@@ -334,7 +351,7 @@ module Sigfactory
 
         @ends[key] = false
         found = @code.find(klass, name) or return false
-        @ends[key] = Path.new(self, klass, @name, halts: true).run(found.last.node.body, false) != false
+        @ends[key] = Path.new(self, klass, @name, found.last.path, halts: true).run(found.last.node.body, false) != false
       end
 
       #: (Symbol) -> bool
@@ -357,11 +374,13 @@ module Sigfactory
       # @rbs @klass: String
       # @rbs @name: Symbol
       # @rbs @halts: bool
+      # @rbs @path: String
 
-      #: (Walk, String, Symbol, halts: bool) -> void
-      def initialize(walk, klass, name, halts:)
+      #: (Walk, String, Symbol, String, halts: bool) -> void
+      def initialize(walk, klass, name, path, halts:)
         @walk = walk
         @klass = klass
+        @path = path
         @name = name
         @halts = halts
         @bare = []
@@ -460,7 +479,7 @@ module Sigfactory
           state
         when Prism::InstanceVariableWriteNode
           after = step(node.value, state)
-          after == :gone || node.name != @name ? after : false
+          after == :gone || node.name != @name ? after : @walk.holds?(@path, node.location.start_line)
         when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : false

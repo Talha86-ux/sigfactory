@@ -20,7 +20,7 @@ class InitTest < Minitest::Test
 
   # The diagnostics the first baseline shelves for the shop with no
   # collection.
-  NO_COLLECTION_BASELINE = 43
+  NO_COLLECTION_BASELINE = 42
 
   NEXT = <<~TEXT
     From here, sigfactory check prints what is new since the baseline, and sigfactory unchecked lists the query calls sigfactory could not check.

@@ -1,8 +1,8 @@
 # Changelog
 
 ## [Unreleased]
-- On a model, its relations and its collection proxies, `first`, `last` and `take` return a record or nil without a count and an array of records with an integer count.
 
+- On a model, its relations and its collection proxies, `first`, `last` and `take` return a record or nil without a count and an array of records with an integer count.
 
 - `sigfactory check` prints repeated calls on the same local or instance variable that may be nil once per method until a write, with the later line numbers. The baseline counts them once. `--json` and `--format json` keep every call and link later calls to the first with `folded_into` and `finding_id`.
 

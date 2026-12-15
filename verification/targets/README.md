@@ -97,6 +97,12 @@ The first share counts every method asked about. The second drops names fixed by
 
 A manual Targets run with `compare` saves four summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. Only shipped-off feeds the main table. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
 
+The shipped-on comparison includes `controller_variables` for up to 15 controller variables that block the most distinct methods.
+Each entry lists the methods, the decision from the body rounds, the writes with their types and the first read that may come before a write.
+A missing decision or write is a gap in the evidence.
+An empty list means the report found no such blockers.
+To repeat the join on the same settled copy and rename answers, run `bundle exec ruby verification/targets/controller_variables.rb APP RENAME RENAMABLE` before the job removes them.
+
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).
 Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left; `--summary-only` reads them again.

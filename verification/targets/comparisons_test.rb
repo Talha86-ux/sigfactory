@@ -13,12 +13,15 @@ class ComparisonsTest < Minitest::Test
         folder = File.join(root, "comparison-shop-shipped-#{setting}")
         Dir.mkdir(folder)
         File.write("#{folder}/summary.json", "{}")
+        File.write("#{folder}/controller_variables.json", "[]") if setting == "on"
         reason = setting == "off" ? "the receiver is untyped" : "the call goes through the interface _Item, and an object may stand behind it"
         names = setting == "off" ? %w[price price] : %w[price cost]
         File.write("#{folder}/blockers.jsonl", names.each_with_index.map { |name, i| JSON.generate([name, "shop.rb", i, reason]) }.join("\n"))
       end
       results = Comparisons.collect(root, "shop")
       assert_equal %w[shipped-off shipped-on], results.keys
+      refute results["shipped-off"].key?("controller_variables")
+      assert_equal [], results["shipped-on"]["controller_variables"]
       assert_equal [["shop.rb", 0, "_Item"]], results["shipped-on"]["interface_matches"]
     end
   end

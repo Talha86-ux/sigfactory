@@ -31,6 +31,8 @@ module Comparisons
         next unless File.file?(summary)
 
         counts[mode] = JSON.parse(File.read(summary))
+        variables = File.join(folder, "controller_variables.json")
+        counts[mode]["controller_variables"] = JSON.parse(File.read(variables)) if File.file?(variables)
         folder
       end
       counts["#{contracts}-on"]["interface_matches"] = matches(off, on) if off && on

@@ -148,7 +148,7 @@ storage types, repeated labels and custom decoders remain unresolved.
 The query interface also covers single-column `pluck` for recognized
 columns, `first!` on an ungrouped model relation and `includes` for a
 recognized association. Collection `pluck` allows nil for unsaved
-records in a loaded association. [Enum.lean](../lean/Enum.lean) proves that
+records in a loaded association. [EnumMembers.lean](../contracts/gems/activerecord/enum_members/EnumMembers.lean) proves that
 every decoded result is a declared label or nil and that the first
 matching code determines the decoded label. The certificate checks the
 canonical label for each storage code and the emitted enum declaration.

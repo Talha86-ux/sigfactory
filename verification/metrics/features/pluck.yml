@@ -1,4 +1,4 @@
 feature: pluck
 calls: [pluck]
-lean: [Pluck]
+lean: [ColumnPlucks]
 checked_on: [codetriage]

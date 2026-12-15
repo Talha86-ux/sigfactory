@@ -1,4 +1,4 @@
 feature: joins and selected columns
 calls: [joins, select]
-lean: [Joins, Selection]
+lean: [JoinedRelations, Selection]
 checked_on: [codetriage]

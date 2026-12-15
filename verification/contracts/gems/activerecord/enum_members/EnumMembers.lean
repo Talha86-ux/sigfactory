@@ -50,6 +50,65 @@ theorem readsBack_reads {α : Type} [DecidableEq α] (first m : MappingOf α)
   have := List.all_eq_true.mp checked (label, code) mem
   simpa using this
 
+-- What a query by a label, a stored value, and an assigned label give.
+theorem unmapped_query_retains_storage_value (name : String) (mapping : MappingOf String)
+    (unknown : codeFor name mapping = none) : queryValue name mapping = name := by
+  simp [queryValue, unknown]
+
+theorem missing {α : Type} [DecidableEq α] (value : α) (m : MappingOf α) :
+    read value m = none ↔ ∀ label, (label, value) ∉ m := by
+  induction m with
+  | nil => simp [read]
+  | cons pair rest ih =>
+    obtain ⟨k, v⟩ := pair
+    by_cases h : v = value
+    · subst v
+      simp [read]
+      exact ⟨k, by simp⟩
+    · simp [read, h, Ne.symm h, ih]
+
+def Unique {α : Type} (m : MappingOf α) : Prop :=
+  ∀ a b v, (a, v) ∈ m → (b, v) ∈ m → a = b
+
+theorem roundTrip {α : Type} [DecidableEq α] (m : MappingOf α) :
+    (∀ a v, (a, v) ∈ m → read v m = some a) ↔ Unique m := by
+  constructor
+  · intro ok a b v ha hb
+    exact Option.some.inj ((ok a v ha).symm.trans (ok b v hb))
+  · induction m with
+    | nil => simp
+    | cons pair rest ih =>
+      obtain ⟨k, c⟩ := pair
+      intro unique a v mem
+      simp only [read]
+      split
+      · next h =>
+          subst c
+          rw [unique k a v (by simp) mem]
+      · next h =>
+          apply ih (fun x y w hx hy => unique x y w (by simp [hx]) (by simp [hy]))
+          simpa [Ne.symm h] using mem
+
+theorem first_matching_code {α : Type} [DecidableEq α]
+    (earlier rest : MappingOf α) (label : String) (code : α)
+    (skipped : ∀ row ∈ earlier, row.2 ≠ code) :
+    read code (earlier ++ (label, code) :: rest) = some label := by
+  induction earlier with
+  | nil => simp [read]
+  | cons row earlier ih =>
+    obtain ⟨name, stored⟩ := row
+    have different := skipped (name, stored) (by simp)
+    simp [read, different, ih (fun row present => skipped row (by simp [present]))]
+
+theorem attached_label_retained {α : Type} (label : String) (mapping : MappingOf α)
+    (code : α) (defined : codeFor label mapping = some code) : assignedLabel label mapping = some label := by
+  simp [assignedLabel, defined]
+
+theorem stored_reads_its_label {α : Type} [DecidableEq α] (m : MappingOf α)
+    (label : String) (code : α) (mem : (label, code) ∈ m) (unique : Unique m) :
+    read code m = some label :=
+  (roundTrip m).2 unique label code mem
+
 -- What the conformance saw on its own tables.
 example : queryValue "packed" [("ready", "r"), ("packed", "p")] = "p" := by decide
 example : read "legacy" [("ready", "r"), ("packed", "p")] = none := by decide

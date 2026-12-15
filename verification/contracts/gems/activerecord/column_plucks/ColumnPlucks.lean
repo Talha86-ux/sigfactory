@@ -47,4 +47,56 @@ theorem a_pair_keeps_its_order (columns : List (String × String)) (left right :
     exact List.mem_append_left _ (List.mem_append_right _
       (List.mem_flatMap.mpr ⟨left, hl, List.mem_map.mpr ⟨right, hr, rfl⟩⟩))
 
+
+-- What a pluck gives on rows that already passed their attribute
+-- decoders, from SQL or from a loaded association: each value as the
+-- column read it, nil included, in the order the columns were asked for.
+section Rows
+
+variable {α : Type}
+
+inductive Source (α : Type) where
+  | sql (rows : List α)
+  | loaded (targets : List α)
+
+def project (column : α → Option String) : Source α → List (Option String)
+  | .sql rows => rows.map column
+  | .loaded targets => targets.map column
+
+theorem present (column : α → Option String) (rows : List α) :
+    none ∉ project column (.sql rows) ↔ ∀ row ∈ rows, column row ≠ none := by
+  simp [project]
+
+theorem appendMissing (column : α → Option String) (rows : List α)
+    (newRow : α) (missing : column newRow = none) :
+    project column (.loaded (rows ++ [newRow])) =
+      project column (.sql rows) ++ [none] := by
+  simp [project, missing]
+
+example : project id (.sql [some "sample"]) = [some "sample"] ∧
+    project id (.loaded [some "sample", none]) = [some "sample", none] := by decide
+
+-- Several columns stay in the order they were asked for. A repeated
+-- column is asked for twice. A missing value stays missing.
+def columns (projectors : List (α → Option String)) : Source α → List (List (Option String))
+  | .sql rows => rows.map (fun row => projectors.map (· row))
+  | .loaded targets => targets.map (fun row => projectors.map (· row))
+
+theorem duplicateColumn (column : α → Option String) (rows : List α) :
+    columns [column, column] (.sql rows) =
+      rows.map (fun row => [column row, column row]) := by
+  simp [columns]
+
+theorem orderMatters (left right : α → Option String) (row : α)
+    (h : left row ≠ right row) :
+    columns [left, right] (.sql [row]) ≠ columns [right, left] (.sql [row]) := by
+  simp [columns, h]
+
+theorem nilStays (left right : α → Option String) (row : α)
+    (h : right row = none) :
+    columns [left, right] (.sql [row]) = [[left row, none]] := by
+  simp [columns, h]
+
+end Rows
+
 end Sigfactory.ColumnPlucks

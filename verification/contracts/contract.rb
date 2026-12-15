@@ -123,7 +123,8 @@ module Contracts
       # `attr_internal` makes one, `reads:` names the variable, and `by:`
       # holds every def of the contract's gems that writes it: the type of
       # the reader is the type of what they write. `writers:` names, by
-      # name, each of those defs that is public: a call of one in the app
+      # name, each of those defs that is public, and the writer an accessor
+      # makes beside the reader: a call of one in the app
       # can write any value there, so the gem withholds the type where the
       # app's code calls one.
       def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [])
@@ -142,8 +143,8 @@ module Contracts
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
         raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:" if writers.any? && reads.nil?
-        stray = writers.reject { |name| name.is_a?(String) && by.any? { _1.end_with?("##{name}") } }
-        raise ArgumentError, "gives #{method}: writers: names methods of by: by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
+        stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=") }
+        raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
         @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers: }
       end

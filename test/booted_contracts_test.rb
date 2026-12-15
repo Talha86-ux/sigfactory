@@ -259,11 +259,13 @@ class BootedContractsTest < Minitest::Test
       def show = request.fullpath
 
       def wrong = request.fulpath
+
+      def answered = response.stauts
     end
   RUBY
   REQUEST_LINE = "ActionController::Metal method request: "
 
-  def test_the_shipped_contract_types_a_controllers_request
+  def test_the_shipped_contracts_type_a_controllers_request_and_response
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -272,9 +274,11 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_includes File.read(metal), "  def request: () -> ::ActionDispatch::Request\n"
+      assert_includes File.read(metal), "  def response: () -> ::ActionDispatch::Response\n"
       status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/parcels_controller.rb")
       assert_equal 1, status
-      assert_equal ["app/controllers/parcels_controller.rb:4:22: [error] Type `::ActionDispatch::Request` does not have method `fulpath`\n"], out.lines.grep(/parcels_controller/)
+      assert_equal ["app/controllers/parcels_controller.rb:4:22: [error] Type `::ActionDispatch::Request` does not have method `fulpath`\n",
+                    "app/controllers/parcels_controller.rb:6:26: [error] Type `::ActionDispatch::Response` does not have method `stauts`\n"], out.lines.grep(/parcels_controller/)
       _, out, = Shop.sigfactory(dir, "assumed")
       assert_includes out, "ActionController::Metal#request: the controller runs inside a request that dispatch set"
 
@@ -302,6 +306,18 @@ class BootedContractsTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "untyped")
       assert_includes out, "#{REQUEST_LINE}sigfactory has a type for it as a reader of @_request, and a file of the app calls set_request! " \
                            "(app/controllers/concerns/hand_over.rb), which writes any value it is given there, so it stays untyped\n"
+
+      # response= is public and passes what it is given on to set_response!.
+      Probe.write(dir, "app/controllers/concerns/answer.rb", <<~RUBY)
+        module Answer
+          def answer(other) = self.response = other
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def response: \(\) .* -> untyped$/, File.read(metal))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "ActionController::Metal method response: sigfactory has a type for it as a reader of @_response, and a file of the app calls response= " \
+                           "(app/controllers/concerns/answer.rb), which writes any value it is given there, so it stays untyped\n"
     end
   end
 

@@ -82,7 +82,7 @@ sigfactory は検査対象ファイル内で未解決の定数を収集し、そ
 ### 確かめた型を持つライブラリのメソッド
 
 読み込み済みの RBS に宣言がないことのあるライブラリのメソッドについて、sigfactory はいくつかの型を、確かめたときのメソッドの本体とともに同梱しています。
-いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、コントローラの `flash` が `() -> ::ActionDispatch::Flash::FlashHash`、`session` が `() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request` です。
+いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、コントローラの `flash` が `() -> ::ActionDispatch::Flash::FlashHash`、`session` が `() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request`、`ActionController::Metal#response` が `() -> ::ActionDispatch::Response` です。
 セッションはリクエストの `Session` か、コントローラのテストの `ActionController::TestSession` で、後者は `SessionHash` のサブクラスです。
 `ActionDispatch::TestProcess` と `ActionView::Helpers::ControllerHelper` の `flash` と `session` も同じ型です。テストではこの 2 つがコントローラより先にその名前を答えるためです。
 起動したアプリは、そのメソッドのどの本体を持っているか、そしてクラスがその名前をその本体で答えるかを報告します。
@@ -91,9 +91,10 @@ sigfactory は検査対象ファイル内で未解決の定数を収集し、そ
 本体が違うなら sigfactory を更新し、アプリや gem のモジュールが先にその名前を答えるならアプリ自身の RBS ファイルでメソッドを宣言してください。
 RBS コレクションがそのメソッドを宣言しているアプリでは、コレクションの型をそのまま使います。
 
-`request` は `@_request` を読む Ruby 自身のアクセサで、Action Pack がリクエストを振り分けるときにそこへ書きます。
-型はそこに書かれたものの型なので、起動したアプリがそのメソッドをいまもそのアクセサだと答え、アプリの検査するコードのどのファイルも `@_request` に書かないとき(`=`、`||=`、名前をリテラルで渡す `instance_variable_set`)だけ、型を書きます。
-Action Pack の `set_request!` は渡されたリクエストをそこへ書く公開メソッドなので、どのファイルもこれを呼ばないこと(名前で、または名前をリテラルで渡す `send` で)も条件です。
+`request` と `response` は `@_request` と `@_response` を読む Ruby 自身のアクセサで、Action Pack がリクエストを振り分けるときにそこへ書きます。
+型はそこに書かれたものの型なので、起動したアプリがそのメソッドをいまもそのアクセサだと答え、アプリの検査するコードのどのファイルもその変数に書かないとき(`=`、`||=`、名前をリテラルで渡す `instance_variable_set`)だけ、型を書きます。
+渡されたものをそこへ書く Action Pack の公開メソッドを、どのファイルも呼ばないことも条件です。
+`request` では `set_request!`、`request=`、`dispatch`、`response` では `set_response!`、`response=`、`dispatch` です(名前で、または名前をリテラルで渡す `send`、`public_send`、`__send__`、`method` で)。
 振り分けの前は `nil` を返すので、この型はコントローラがリクエストの中で request を読むことを前提にしています。
 `sigfactory assumed` は、アプリが受け取るそういう型ごとに、その前提の文を出します。
 

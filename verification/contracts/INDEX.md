@@ -466,7 +466,7 @@ The request and the response of a controller inside a request: env is the Rack e
 
 - Folder: [gems/actionpack/request_and_response](gems/actionpack/request_and_response/)
 - Reads the signatures after: `flash_and_session`
-- Stands on actionpack: 8 lines of 4 files
+- Stands on actionpack: 13 lines of 4 files
 - Stands on rack: 8 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request

@@ -213,6 +213,7 @@ module Contracts
 
     # The calls that make Ruby's own attribute readers.
     READERS = %w[attr_reader attr_accessor attr attr_internal attr_internal_reader attr_internal_accessor].freeze
+    ACCESSORS = %w[attr_accessor attr_internal attr_internal_accessor].freeze
 
     # The member of Ruby's own reader of a variable. The reader is named
     # once by a call in a file the contract stands on; which variable it
@@ -224,17 +225,25 @@ module Contracts
       method = row.fetch(:method)
       owner, name = method.split("#", 2)
       found = sources.flat_map do |(gem, path), source|
-        class_statements(Prism.parse(source).value, owner).select do |node|
+        statements = class_statements(Prism.parse(source).value, owner)
+        statements.select do |node|
           node.is_a?(Prism::CallNode) && node.receiver.nil? && READERS.include?(node.name.to_s) &&
             node.arguments&.arguments&.any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == name }
-        end.map { [gem, path, _1] }
+        end.map { [gem, path, _1, statements] }
       end
       raise Refused, "#{folder.name} gives #{method} as a reader of #{row[:reads]}, and no file it stands on in the shop's lock names #{name} in a call of #{READERS.join(', ')}" if found.empty?
       raise Refused, "#{folder.name} gives #{method} as a reader, which #{found.map { "#{_1}/#{_2}:#{_3.location.start_line}" }.join(" and ")} name: stand on one" if found.size > 1
 
-      gem, path, = found.first
+      gem, path, call, statements = found.first
       writers = writers(folder, row.fetch(:reads), lock, cache)
-      missing = writers.keys.reject { row.fetch(:by).include?(_1) }
+      # An accessor makes a writer of the same variable beside the reader,
+      # public unless the call comes after a bare private or protected.
+      if ACCESSORS.include?(call.name.to_s)
+        before = statements.take_while { !_1.equal?(call) }
+        hidden = before.reverse.find { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && %i[private protected public].include?(_1.name) && _1.arguments.nil? }
+        writers["#{owner}##{name}="] = hidden.nil? || hidden.name == :public
+      end
+      missing = writers.keys.reject { row.fetch(:by).include?(_1) || _1 == "#{owner}##{name}=" }
       unless missing.empty?
         raise Refused, "#{folder.name} gives #{method} as a reader of #{row[:reads]}, which #{missing.join(', ')} also #{missing.size == 1 ? "writes" : "write"}: " \
                        "put each in by:, after reading its body, so the type holds what every writer writes"
@@ -254,29 +263,54 @@ module Contracts
     # Each def of the contract's gems in the shop's lock that writes the
     # variable, as `Owner#name`, with whether the def is public: an
     # assignment of any kind, one target of several, or
-    # `instance_variable_set` with the name as a literal. A write outside a
-    # def is refused, since no body of it can be read.
+    # `instance_variable_set` with the name as a literal. A def of the same
+    # owner that calls one of those on self, as `dispatch` calls
+    # `set_request!`, writes the variable too: what it passes is what the
+    # reader gives. A write outside a def is refused, since no body of it
+    # can be read.
     def self.writers(folder, variable, lock, cache)
-      gems = stood(folder).map(&:first).uniq
-      gems.flat_map do |name|
+      found = defs_at(folder, lock, cache, variable, "writes #{variable}") { written_lines(_1, variable) }
+      loop do
+        reached = found.keys.flat_map do |key|
+          owner, method = key.split("#", 2)
+          defs_at(folder, lock, cache, method, "calls #{method}") { self_calls(_1, method) }.select { |at, _| at.start_with?("#{owner}#") }.to_a
+        end.to_h
+        added = reached.reject { found.key?(_1) }
+        break found.sort.to_h if added.empty?
+
+        found.merge!(added)
+      end
+    end
+
+    # The defs of the contract's gems that hold a line the block gives for
+    # a file's tree, each as `Owner#name` with whether it is public.
+    def self.defs_at(folder, lock, cache, needle, doing)
+      stood(folder).map(&:first).uniq.flat_map do |name|
         found = []
-        mentioning(lock, cache, name, variable).each do |path, source|
-          lines = written_lines(Prism.parse(source).value, variable)
+        mentioning(lock, cache, name, needle).each do |path, source|
+          tree = Prism.parse(source).value
+          lines = yield(tree)
           next if lines.empty?
 
-          tree = Prism.parse(source).value
           hidden = hidden_defs(tree)
           defs = Sigfactory::Bodies.of(source)
           lines.each do |line|
             inner = defs.select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
-            raise Refused, "#{folder.name}: #{name} #{path}:#{line} writes #{variable} outside a def, which no reviewed body can hold" unless inner
+            raise Refused, "#{folder.name}: #{name} #{path}:#{line} #{doing} outside a def, which no reviewed body can hold" unless inner
 
             key = inner.key.sub(/@\d+\z/, "")
             found << [key, !hidden.include?(key) && !key.include?("::<<self#") && !key.end_with?("#initialize")]
           end
         end
         found
-      end.uniq.sort.to_h
+      end.uniq.to_h
+    end
+
+    # The lines of the tree that call the method on self, with no receiver
+    # or with `self`.
+    def self.self_calls(node, method)
+      own = node.is_a?(Prism::CallNode) && node.name.to_s == method && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) ? [node.location.start_line] : []
+      own + node.compact_child_nodes.flat_map { self_calls(_1, method) }
     end
 
     # The instance methods that the text makes private or protected, as

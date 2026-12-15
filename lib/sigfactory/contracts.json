@@ -322,6 +322,14 @@
           "bodies": [
             "887831fb72ab3a91ab329b64d6a8806cc7113c58ede2de90f6b65eab8b064d3e"
           ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#dispatch@0",
+          "bodies": [
+            "66ab45cabbc7908d5c0943eb0e66a483dc537d4dbce6739098e54b85ef857dad"
+          ]
         }
       ],
       "typed": [
@@ -336,12 +344,72 @@
           "statement": null,
           "reads": "@_request",
           "writers": [
+            "dispatch",
+            "request=",
             "set_request!"
           ]
         }
       ],
       "assumed": [
-        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request! through a name built at run time, which sigfactory cannot see"
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
+      ]
+    },
+    {
+      "name": "actionpack/request_and_response: ActionController::Metal#response",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#initialize@0",
+          "bodies": [
+            "2b8eeb48efbe9eac8de8bf1859899da6db37e289d53485b449ffde8581397fc1"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#set_response!@0",
+          "bodies": [
+            "fb966a0c2f78069ccc3cd85c996f5140ad147663ca5373c085da60a85d9d7b9b"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#response=@0",
+          "bodies": [
+            "e29c6c5f7db92f7ba5565d61933de537a5cc687893e0360cc4169cd24eb7d25d"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#dispatch@0",
+          "bodies": [
+            "66ab45cabbc7908d5c0943eb0e66a483dc537d4dbce6739098e54b85ef857dad"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Metal",
+          "name": "response",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "shape": "()",
+          "type": "() -> ::ActionDispatch::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@_response",
+          "writers": [
+            "dispatch",
+            "response=",
+            "set_response!"
+          ]
+        }
+      ],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ]
     },
     {

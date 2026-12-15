@@ -6305,6 +6305,15 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#dispatch@0",
+      "digest": "66ab45cabbc7908d5c0943eb0e66a483dc537d4dbce6739098e54b85ef857dad",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
       "key": "ActionController::Metal#initialize@0",
       "digest": "2b8eeb48efbe9eac8de8bf1859899da6db37e289d53485b449ffde8581397fc1",
       "state": "active",
@@ -6314,8 +6323,26 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#response=@0",
+      "digest": "e29c6c5f7db92f7ba5565d61933de537a5cc687893e0360cc4169cd24eb7d25d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
       "key": "ActionController::Metal#set_request!@0",
       "digest": "887831fb72ab3a91ab329b64d6a8806cc7113c58ede2de90f6b65eab8b064d3e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#set_response!@0",
+      "digest": "fb966a0c2f78069ccc3cd85c996f5140ad147663ca5373c085da60a85d9d7b9b",
       "state": "active",
       "detail": null
     },
@@ -6413,6 +6440,17 @@
       "defined_as": "unread",
       "defined_by": null,
       "reads": "@_request",
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Metal",
+      "name": "response",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/module/attr_internal.rb",
+      "defined_as": "unread",
+      "defined_by": null,
+      "reads": "@_response",
       "ahead": []
     },
     {

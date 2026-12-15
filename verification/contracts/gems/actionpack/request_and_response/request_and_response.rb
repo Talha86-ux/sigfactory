@@ -27,7 +27,9 @@ module Contracts
       ],
       "lib/action_dispatch/http/response.rb" => ["@headers = Headers.new"],
       "lib/action_controller/metal.rb" => ["ActionController::Metal#initialize: @_request = nil",
-        "ActionController::Metal#set_request!: @_request = request"]
+        "ActionController::Metal#set_request!: @_request = request", "ActionController::Metal#dispatch: set_request!(request)",
+        "ActionController::Metal#initialize: @_response = nil", "ActionController::Metal#set_response!: @_response = response",
+        "ActionController::Metal#response=: set_response!(response)", "ActionController::Metal#dispatch: set_response!(response)"]
     stands_on "rack",
       "lib/rack/request.rb" => [
         "@env[name]", "script_name + path_info", "query_string.empty? ? path : \"\#{path}?\#{query_string}\"",
@@ -37,17 +39,24 @@ module Contracts
         "def user_agent;      get_header('HTTP_USER_AGENT')                  end"
       ],
       "lib/rack/headers.rb" => ["super(KNOWN_HEADERS[key] || key.downcase.freeze, value)"]
-    # The type of a controller's request, which the gem ships too. request
-    # is Ruby's own reader of @_request, which attr_internal names request.
-    # initialize writes nil there and set_request! the request that dispatch
-    # makes; the assumption below says the reader is read after that.
-    # set_request! is public, so the gem withholds the type where the
-    # app calls it.
+    # The types of a controller's request and response, which the gem
+    # ships too. Each is Ruby's own reader of a variable that attr_internal
+    # names: request reads @_request and response @_response. initialize
+    # writes nil there; set_request!, set_response!, and the request= that
+    # attr_internal makes write what they are given; response= and
+    # dispatch pass what they are given on to those. The assumption below
+    # says the readers are read after dispatch. The public writers are in
+    # writers:, so the gem withholds a type where the app calls one.
     gives "ActionController::Metal#request", "() -> ::ActionDispatch::Request", reads: "@_request",
-      by: ["ActionController::Metal#initialize", "ActionController::Metal#set_request!"], writers: ["set_request!"]
+      by: ["ActionController::Metal#initialize", "ActionController::Metal#set_request!", "ActionController::Metal#dispatch"],
+      writers: ["set_request!", "dispatch", "request="]
+    gives "ActionController::Metal#response", "() -> ::ActionDispatch::Response", reads: "@_response",
+      by: ["ActionController::Metal#initialize", "ActionController::Metal#set_response!", "ActionController::Metal#response=",
+           "ActionController::Metal#dispatch"],
+      writers: ["set_response!", "response=", "dispatch"]
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
       "request and response are there; in a class body, in initialize, or on a controller made with new they are nil; " \
-      "and the app never calls set_request! through a name built at run time, which sigfactory cannot see"
+      "and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
     at_run_time "the env hash", free: "a value read from the env or from a header is untyped, so the types say nothing of what " \
       "the server or a middleware put there"
     # It reads the readers on a request and a response of the booted application.

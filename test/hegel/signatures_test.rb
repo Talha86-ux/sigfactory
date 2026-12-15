@@ -213,6 +213,26 @@ class SignaturesPropertyTest < Minitest::Test
     [keywords, symbols]
   end
 
+  # Steep joins the arms of a method on a union of models only where their
+  # tags agree. A column name has one tag in every model, so the arms that
+  # take it always join; two names of one model share a tag only where they
+  # read the same type there, so an arm stays one type; and no column takes
+  # the tag of the arms that take no column.
+  def test_a_column_tag_joins_only_arms_of_one_type
+    Hegel.test(**SETTINGS) do |tc|
+      models = draw_facts(tc).models
+      each = tc.draw(booleans)
+      tags = Sigfactory::Signatures.column_tags(models, each)
+      models.each do |model|
+        Sigfactory::Signatures.queried(model).group_by { tags.fetch(_1.name) }.each do |tag, attributes|
+          assert_operator tag, :>, Sigfactory::Signatures::EXPRESSION_TAG
+          reads = attributes.map { Sigfactory::Signatures.column_read(_1, each) }
+          assert_equal 1, reads.uniq.size, "#{model.name}: #{attributes.map(&:name)} share #{tag}"
+        end
+      end
+    end
+  end
+
   def test_the_signatures_of_any_facts_parse
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)

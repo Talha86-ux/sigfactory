@@ -1528,7 +1528,7 @@ module Sigfactory
       )
     end
 
-    # Each overload of a method as Overloads reads it. An overload with
+    # Each overload of a method as Overloads reads it. An overload that uses
     # type parameters of its own returns what each call makes of them, so
     # its text says nothing alone: it is written as returning a type no
     # other overload can, and so disagrees with every other one.
@@ -1538,7 +1538,7 @@ module Sigfactory
       overloads = member.respond_to?(:overloads) ? member.overloads.map(&:method_type) : [] #: Array[untyped]
       overloads.each_with_index.map do |method_type, index|
         function = method_type.type
-        returns = method_type.type_params.empty? ? expanded_alias(function.return_type).to_s : "<generic #{index}>"
+        returns = generic?(method_type) ? "<generic #{index}>" : expanded_alias(function.return_type).to_s
         block = method_type.block && (method_type.block.required ? "required" : "optional")
         if function.is_a?(::RBS::Types::Function)
           Overloads::Overload.new(
@@ -1552,6 +1552,21 @@ module Sigfactory
                                   block: block, returns: returns, any: true)
         end
       end
+    end
+
+    # Whether an overload's type parameters reach what it takes or returns.
+    # Signatures tags the arms of a column method with type parameters that
+    # the arm names nowhere (Signatures.column_tags); such an arm returns
+    # the type it says.
+    # @rbs method_type: untyped
+    #: (untyped) -> bool
+    def generic?(method_type)
+      names = method_type.type_params.map(&:name)
+      return false if names.empty?
+
+      used = method_type.type.free_variables
+      used.merge(method_type.block.type.free_variables) if method_type.block
+      names.any? { used.include?(_1) }
     end
 
     # A type with every alias in it written out, so two overloads that

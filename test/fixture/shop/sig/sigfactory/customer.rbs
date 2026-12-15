@@ -272,29 +272,29 @@ class ::Customer < ::ApplicationRecord
   def self.select: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Customer::ActiveRecord_Relation
                  | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def self.group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id column) -> ::Array[::Customer::Id]
-                | (:name column) -> ::Array[::String]
-                | (:email | :invite_token column) -> ::Array[::String?]
-                | (:preferences | :settings column) -> ::Array[untyped]
-                | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id column) -> ::Customer::Id?
-               | (:name | :email | :invite_token column) -> ::String?
-               | (:preferences | :settings column) -> untyped
-               | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-               | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id column) -> ::Customer::Id?
-                  | (:name | :email | :invite_token column) -> ::String?
-                  | (:preferences | :settings column) -> untyped
-                  | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id column) -> ::Customer::Id?
-                  | (:name | :email | :invite_token column) -> ::String?
-                  | (:preferences | :settings column) -> untyped
-                  | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
+                | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
+                | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
+                | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]
+                | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+                | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id column) -> ::Customer::Id?
+               | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+               | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+               | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+               | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id column) -> ::Customer::Id?
+                  | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+                  | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+                  | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id column) -> ::Customer::Id?
+                  | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+                  | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+                  | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::Customer) -> T } -> T
   def self.average: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -383,29 +383,29 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Customer::ActiveRecord_Relation
             | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id column) -> ::Array[::Customer::Id]
-           | (:name column) -> ::Array[::String]
-           | (:email | :invite_token column) -> ::Array[::String?]
-           | (:preferences | :settings column) -> ::Array[untyped]
-           | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id column) -> ::Customer::Id?
-          | (:name | :email | :invite_token column) -> ::String?
-          | (:preferences | :settings column) -> untyped
-          | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id column) -> ::Customer::Id?
-             | (:name | :email | :invite_token column) -> ::String?
-             | (:preferences | :settings column) -> untyped
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id column) -> ::Customer::Id?
-             | (:name | :email | :invite_token column) -> ::String?
-             | (:preferences | :settings column) -> untyped
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
+           | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
+           | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
+           | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id column) -> ::Customer::Id?
+          | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+          | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+          | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+             | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+             | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Customer) -> T } -> T
   def average: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -502,29 +502,29 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def select: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Customer::ActiveRecord_Relation
             | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id column) -> ::Array[::Customer::Id]
-           | (:name column) -> ::Array[::String]
-           | (:email | :invite_token column) -> ::Array[::String?]
-           | (:preferences | :settings column) -> ::Array[untyped]
-           | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id column) -> ::Customer::Id?
-          | (:name | :email | :invite_token column) -> ::String?
-          | (:preferences | :settings column) -> untyped
-          | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id column) -> ::Customer::Id?
-             | (:name | :email | :invite_token column) -> ::String?
-             | (:preferences | :settings column) -> untyped
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id column) -> ::Customer::Id?
-             | (:name | :email | :invite_token column) -> ::String?
-             | (:preferences | :settings column) -> untyped
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
+           | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
+           | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
+           | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id column) -> ::Customer::Id?
+          | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+          | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+          | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+             | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:name | :email | :invite_token column) -> ::String?
+             | [T1, T2, T3, T4, T5] (:preferences | :settings column) -> untyped
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Customer) -> T } -> T
   def average: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

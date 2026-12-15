@@ -157,21 +157,21 @@ class ::Tracking::Shipment < ::Tracking::Record
   def self.select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Shipment::ActiveRecord_Relation
                  | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
   def self.group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id column) -> ::Array[::Integer]
-                | (:number column) -> ::Array[::String]
-                | (:carrier column) -> ::Array[::String?]
-                | (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id column) -> ::Integer?
-               | (:number | :carrier column) -> ::String?
-               | (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id column) -> ::Integer?
-                  | (:number | :carrier column) -> ::String?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id column) -> ::Integer?
-                  | (:number | :carrier column) -> ::String?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id column) -> ::Array[::Integer]
+                | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
+                | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
+                | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id column) -> ::Integer?
+               | [T1, T2, T3] (:number | :carrier column) -> ::String?
+               | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id column) -> ::Integer?
+                  | [T1, T2, T3] (:number | :carrier column) -> ::String?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id column) -> ::Integer?
+                  | [T1, T2, T3] (:number | :carrier column) -> ::String?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def self.average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -257,21 +257,21 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Shipment::ActiveRecord_Relation
             | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
   def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id column) -> ::Array[::Integer]
-           | (:number column) -> ::Array[::String]
-           | (:carrier column) -> ::Array[::String?]
-           | (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id column) -> ::Integer?
-          | (:number | :carrier column) -> ::String?
-          | (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id column) -> ::Integer?
-             | (:number | :carrier column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id column) -> ::Integer?
-             | (:number | :carrier column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id column) -> ::Array[::Integer]
+           | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
+           | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
+           | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id column) -> ::Integer?
+          | [T1, T2, T3] (:number | :carrier column) -> ::String?
+          | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id column) -> ::Integer?
+             | [T1, T2, T3] (:number | :carrier column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id column) -> ::Integer?
+             | [T1, T2, T3] (:number | :carrier column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -366,21 +366,21 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Shipment::ActiveRecord_Relation
             | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
   def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id column) -> ::Array[::Integer]
-           | (:number column) -> ::Array[::String]
-           | (:carrier column) -> ::Array[::String?]
-           | (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id column) -> ::Integer?
-          | (:number | :carrier column) -> ::String?
-          | (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id column) -> ::Integer?
-             | (:number | :carrier column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id column) -> ::Integer?
-             | (:number | :carrier column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id column) -> ::Array[::Integer]
+           | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
+           | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
+           | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id column) -> ::Integer?
+          | [T1, T2, T3] (:number | :carrier column) -> ::String?
+          | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id column) -> ::Integer?
+             | [T1, T2, T3] (:number | :carrier column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id column) -> ::Integer?
+             | [T1, T2, T3] (:number | :carrier column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Tracking::Shipment) -> T } -> T
   def average: (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

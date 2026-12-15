@@ -851,4 +851,27 @@ class CheckTest < Minitest::Test
     assert_equal ["app/probe.rb:2:9: [error] Steep cannot parse this file, so none of it is checked: SyntaxError: unexpected end-of-input, assuming it is closing the parent top level context"],
                  Probe.check("class Probe\n  def run\n", rbs: "class Probe\nend\n").map(&:to_s)
   end
+  # A call on a union of models weighs only the arms of one column at a
+  # time: with every arm of every member joined, eight models took Steep
+  # past a gigabyte. The answers are those of each member: a column that
+  # two models read as different types gives both, and one that a member
+  # lacks is refused.
+  def test_a_column_method_on_a_union_of_models_answers_for_each_member
+    found = Probe.check(<<~RUBY, rbs: "class Probe\n  def run: () -> untyped\nend\n").map(&:to_s)
+      class Probe
+        def run
+          [Comment, Coupon, Customer, GiftCoupon, LineItem, Order, Tracking::Scan, Tracking::Shipment].map { |model| model.maximum(:id).sumary }
+          [Comment, Customer, LineItem, Order].map { |model| model.pluck(:created_at).sumary }
+          [Customer, LineItem].map { |model| model.pick(:sku) }
+          [LineItem, Order].map { |model| model.minimum(:updated_at).sumary }
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:3:130: [error] Type `(::Integer | nil | ::Customer::Id | ::Order::Id)` does not have method `sumary`",
+      "app/probe.rb:4:80: [error] Type `::Array[::ActiveSupport::TimeWithZone]` does not have method `sumary`",
+      "app/probe.rb:5:39: [error] Cannot find compatible overloading of method `pick` of type `(singleton(::Customer) | singleton(::LineItem))`",
+      "app/probe.rb:6:63: [error] Type `(::ActiveSupport::TimeWithZone | nil)` does not have method `sumary`"
+    ], found
+  end
 end

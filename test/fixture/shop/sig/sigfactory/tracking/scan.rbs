@@ -178,24 +178,24 @@ class ::Tracking::Scan < ::Tracking::Record
   def self.select: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Scan::ActiveRecord_Relation
                  | () { (::Tracking::Scan) -> boolish } -> ::Array[::Tracking::Scan]
   def self.group: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id | :shipment_id column) -> ::Array[::Integer]
-                | (:place column) -> ::Array[::String]
-                | (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
-                | (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id | :shipment_id column) -> ::Integer?
-               | (:place column) -> ::String?
-               | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-               | (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id | :shipment_id column) -> ::Integer?
-                  | (:place column) -> ::String?
-                  | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id | :shipment_id column) -> ::Integer?
-                  | (:place column) -> ::String?
-                  | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id | :shipment_id column) -> ::Array[::Integer]
+                | [T1, T2, T3] (:place column) -> ::Array[::String]
+                | [T1, T2, T3, T4] (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
+                | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+               | [T1, T2, T3] (:place column) -> ::String?
+               | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+               | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+                  | [T1, T2, T3] (:place column) -> ::String?
+                  | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+                  | [T1, T2, T3] (:place column) -> ::String?
+                  | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::Tracking::Scan) -> T } -> T
   def self.average: (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -282,24 +282,24 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Scan::ActiveRecord_Relation
             | () { (::Tracking::Scan) -> boolish } -> ::Array[::Tracking::Scan]
   def group: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :shipment_id column) -> ::Array[::Integer]
-           | (:place column) -> ::Array[::String]
-           | (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
-           | (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :shipment_id column) -> ::Integer?
-          | (:place column) -> ::String?
-          | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :shipment_id column) -> ::Integer?
-             | (:place column) -> ::String?
-             | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :shipment_id column) -> ::Integer?
-             | (:place column) -> ::String?
-             | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :shipment_id column) -> ::Array[::Integer]
+           | [T1, T2, T3] (:place column) -> ::Array[::String]
+           | [T1, T2, T3, T4] (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
+           | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+          | [T1, T2, T3] (:place column) -> ::String?
+          | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+             | [T1, T2, T3] (:place column) -> ::String?
+             | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+             | [T1, T2, T3] (:place column) -> ::String?
+             | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Tracking::Scan) -> T } -> T
   def average: (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -394,24 +394,24 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
   def select: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Scan::ActiveRecord_Relation
             | () { (::Tracking::Scan) -> boolish } -> ::Array[::Tracking::Scan]
   def group: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :shipment_id column) -> ::Array[::Integer]
-           | (:place column) -> ::Array[::String]
-           | (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
-           | (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :shipment_id column) -> ::Integer?
-          | (:place column) -> ::String?
-          | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :shipment_id column) -> ::Integer?
-             | (:place column) -> ::String?
-             | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :shipment_id column) -> ::Integer?
-             | (:place column) -> ::String?
-             | (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :shipment_id column) -> ::Array[::Integer]
+           | [T1, T2, T3] (:place column) -> ::Array[::String]
+           | [T1, T2, T3, T4] (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
+           | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+          | [T1, T2, T3] (:place column) -> ::String?
+          | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+             | [T1, T2, T3] (:place column) -> ::String?
+             | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :shipment_id column) -> ::Integer?
+             | [T1, T2, T3] (:place column) -> ::String?
+             | [T1, T2, T3, T4] (:scanned_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Tracking::Scan) -> T } -> T
   def average: (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

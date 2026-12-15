@@ -698,6 +698,7 @@ module Sigfactory
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @record_hosts: Set[String]?
+      # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -736,6 +737,7 @@ module Sigfactory
         @awaited = merged.outside.nil?
         @untyped = []
         @models = {} #: Hash[String, Model]
+        @column_tags = {} #: Hash[bool, Hash[String, Integer]]
         @shared = {} #: Hash[String, Array[String]]
         @before_enumerable = {} #: Hash[String, Array[[String, String]]]
         outside.each do |found|
@@ -914,6 +916,11 @@ module Sigfactory
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
       end
+
+      # The tag of each column name across the models (Signatures.column_tags).
+      # @rbs each: bool
+      #: (bool) -> Hash[String, Integer]
+      def column_tags(each) = @column_tags[each] ||= Signatures.column_tags(@facts.models, each)
 
       # The model named, with its skeleton, made once: its record methods
       # are read again for each module that several models include.
@@ -2288,6 +2295,10 @@ module Sigfactory
       #: (String, String) -> bool
       def type_alias?(namespace, name) = @writer.awaited || @writer.declared.member?(namespace, :type, name)
 
+      # @rbs each: bool
+      #: (bool) -> Hash[String, Integer]
+      def column_tags(each) = @writer.column_tags(each)
+
       # Whether the class or module is one outside the app's code that no
       # signature declares, which sigfactory writes as the booted app
       # described it.
@@ -2746,6 +2757,52 @@ module Sigfactory
     # @rbs type: String
     #: (String) -> String
     def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\z/) ? type : "(#{type})"
+
+    # The tag of an arm that takes no column of a model: SQL, Arel's
+    # nodes, or several columns at once. A column's tag is larger.
+    EXPRESSION_TAG = 1 #: Integer
+
+    # What a column reads as one value of a method that reads it: each
+    # value of a column that can be nil can be nil, and one value can be
+    # nil when no row is found, whatever the column.
+    # @rbs attribute: Facts::Attribute
+    # @rbs each: bool
+    #: (Facts::Attribute, bool) -> String
+    def self.column_read(attribute, each)
+      reads = attribute.reads || "untyped"
+      each && attribute.null ? optional(reads) : reads
+    end
+
+    # The tag of each column name, the same in every model: two names of
+    # one model share a tag only where they read the same type there.
+    # Steep, which scarp follows, joins the overloads of a method on a
+    # union of receivers in pairs, one from each member, and drops a pair
+    # whose counts of type parameters differ (MethodType.try_type_params).
+    # An arm with as many unused type parameters as its tag then joins only
+    # the arms of the same tag, which name the same columns, so a call on a
+    # union of n models with k arms each weighs at most as many overloads
+    # as there are tags, not k to the n. A pair of arms that share no
+    # column takes no symbol either, so dropping it changes no answer. The
+    # names most models share come first and take the smallest tags, which
+    # keeps the arms short.
+    # @rbs models: Array[Facts::Model]
+    # @rbs each: bool
+    #: (Array[Facts::Model], bool) -> Hash[String, Integer]
+    def self.column_tags(models, each)
+      reads = models.map { |model| queried(model).to_h { [_1.name, column_read(_1, each)] } }
+      names = reads.flat_map(&:keys).tally.sort_by { |name, count| [-count, name] }.map(&:first)
+      tags = {} #: Hash[String, Integer]
+      names.each do |name|
+        taken = reads.select { _1.key?(name) }.flat_map { |columns| columns.filter_map { |other, read| tags[other] if read != columns[name] } }.to_set
+        tags[name] = (EXPRESSION_TAG + 1..).find { !taken.include?(_1) } || raise
+      end
+      tags
+    end
+
+    # An arm's tag, as that many type parameters that the arm names nowhere.
+    # @rbs tag: Integer
+    #: (Integer) -> String
+    def self.tagged(tag) = "[#{(1..tag).map { "T#{_1}" }.join(", ")}] "
 
     # A method name as RBS spells it: one Ruby cannot call bare is quoted.
     # @rbs name: String
@@ -3668,20 +3725,23 @@ module Sigfactory
         any = "#{columns} | #{expression}"
         case entry.returns
         when :each_read, :one_read
+          # Each arm is tagged (Signatures.column_tags), so that a call on a
+          # union of models stays cheap. The arms that take no column share
+          # the smallest tag: those of two models join, and a column arm
+          # joins neither of them.
           each = entry.returns == :each_read
-          by_type = Signatures.queried(@model).group_by do |attribute|
-            reads = attribute.reads || "untyped"
-            each && attribute.null ? Signatures.optional(reads) : reads
-          end
-          typed = by_type.map do |reads, attributes|
+          tags = @skeleton.column_tags(each)
+          other = Signatures.tagged(EXPRESSION_TAG)
+          typed = Signatures.queried(@model).group_by { tags.fetch(_1.name) }.map do |tag, attributes|
+            reads = Signatures.column_read(attributes.first || raise, each)
             names = attributes.map { Signatures.symbol(_1.name) }.join(" | ")
-            "(#{names} column) -> #{each ? "::Array[#{reads}]" : Signatures.optional(reads)}"
+            "#{Signatures.tagged(tag)}(#{names} column) -> #{each ? "::Array[#{reads}]" : Signatures.optional(reads)}"
           end
           if entry.many
             many = each ? "::Array[::Array[untyped]]" : "::Array[untyped]?"
-            typed + ["(#{any}, #{any}, *(#{any})) -> #{many}", "(#{expression} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
+            typed + ["#{other}(#{any}, #{any}, *(#{any})) -> #{many}", "#{other}(#{expression} column) -> #{each ? "::Array[untyped]" : "untyped"}"]
           else
-            typed + ["(#{expression} column) -> untyped"]
+            typed + ["#{other}(#{expression} column) -> untyped"]
           end
         else
           directions = entry.directions ? self.directions : {} #: Hash[String, String]

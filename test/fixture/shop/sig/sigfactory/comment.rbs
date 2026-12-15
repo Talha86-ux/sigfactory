@@ -186,24 +186,24 @@ class ::Comment < ::ApplicationRecord
   def self.select: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Comment::ActiveRecord_Relation
                  | () { (::Comment) -> boolish } -> ::Array[::Comment]
   def self.group: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id | :commentable_id column) -> ::Array[::Integer]
-                | (:commentable_type | :body column) -> ::Array[::String]
-                | (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id | :commentable_id column) -> ::Integer?
-               | (:commentable_type | :body column) -> ::String?
-               | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-               | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id | :commentable_id column) -> ::Integer?
-                  | (:commentable_type | :body column) -> ::String?
-                  | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id | :commentable_id column) -> ::Integer?
-                  | (:commentable_type | :body column) -> ::String?
-                  | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id | :commentable_id column) -> ::Array[::Integer]
+                | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::Array[::String]
+                | [T1, T2, T3] (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+                | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+               | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+               | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+               | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+                  | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+                  | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+                  | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+                  | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::Comment) -> T } -> T
   def self.average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -293,24 +293,24 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Comment::ActiveRecord_Relation
             | () { (::Comment) -> boolish } -> ::Array[::Comment]
   def group: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :commentable_id column) -> ::Array[::Integer]
-           | (:commentable_type | :body column) -> ::Array[::String]
-           | (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :commentable_id column) -> ::Integer?
-          | (:commentable_type | :body column) -> ::String?
-          | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :commentable_id column) -> ::Integer?
-             | (:commentable_type | :body column) -> ::String?
-             | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :commentable_id column) -> ::Integer?
-             | (:commentable_type | :body column) -> ::String?
-             | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :commentable_id column) -> ::Array[::Integer]
+           | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::Array[::String]
+           | [T1, T2, T3] (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+          | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+          | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+             | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+             | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+             | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+             | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Comment) -> T } -> T
   def average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -405,24 +405,24 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def select: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Comment::ActiveRecord_Relation
             | () { (::Comment) -> boolish } -> ::Array[::Comment]
   def group: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :commentable_id column) -> ::Array[::Integer]
-           | (:commentable_type | :body column) -> ::Array[::String]
-           | (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :commentable_id column) -> ::Integer?
-          | (:commentable_type | :body column) -> ::String?
-          | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :commentable_id column) -> ::Integer?
-             | (:commentable_type | :body column) -> ::String?
-             | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :commentable_id column) -> ::Integer?
-             | (:commentable_type | :body column) -> ::String?
-             | (:created_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :commentable_id column) -> ::Array[::Integer]
+           | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::Array[::String]
+           | [T1, T2, T3] (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+          | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+          | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+             | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+             | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :commentable_id column) -> ::Integer?
+             | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::String?
+             | [T1, T2, T3] (:created_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Comment) -> T } -> T
   def average: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

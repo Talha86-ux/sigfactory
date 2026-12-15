@@ -318,41 +318,41 @@ class ::Order < ::ApplicationRecord
   def self.select: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Order::ActiveRecord_Relation
                  | () { (::Order) -> boolish } -> ::Array[::Order]
   def self.group: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id column) -> ::Array[::Order::Id]
-                | (:customer_id column) -> ::Array[::Customer::Id]
-                | (:coupon_id column) -> ::Array[::Integer?]
-                | (:status column) -> ::Array["pending" | "paid" | "shipped"]
-                | (:total column) -> ::Array[::Money]
-                | (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
-                | (:note | :remark column) -> ::Array[::String?]
-                | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id column) -> ::Order::Id?
-               | (:customer_id column) -> ::Customer::Id?
-               | (:coupon_id column) -> ::Integer?
-               | (:status column) -> ("pending" | "paid" | "shipped")?
-               | (:total column) -> ::Money?
-               | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-               | (:note | :remark column) -> ::String?
-               | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id column) -> ::Order::Id?
-                  | (:customer_id column) -> ::Customer::Id?
-                  | (:coupon_id column) -> ::Integer?
-                  | (:status column) -> ("pending" | "paid" | "shipped")?
-                  | (:total column) -> ::Money?
-                  | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (:note | :remark column) -> ::String?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id column) -> ::Order::Id?
-                  | (:customer_id column) -> ::Customer::Id?
-                  | (:coupon_id column) -> ::Integer?
-                  | (:status column) -> ("pending" | "paid" | "shipped")?
-                  | (:total column) -> ::Money?
-                  | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (:note | :remark column) -> ::String?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
+                | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
+                | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
+                | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array["pending" | "paid" | "shipped"]
+                | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
+                | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
+                | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?]
+                | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+                | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id column) -> ::Order::Id?
+               | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+               | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+               | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+               | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+               | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+               | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+               | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id column) -> ::Order::Id?
+                  | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+                  | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+                  | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+                  | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+                  | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id column) -> ::Order::Id?
+                  | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+                  | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+                  | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+                  | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+                  | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::Order) -> T } -> T
   def self.average: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -459,41 +459,41 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Order::ActiveRecord_Relation
             | () { (::Order) -> boolish } -> ::Array[::Order]
   def group: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id column) -> ::Array[::Order::Id]
-           | (:customer_id column) -> ::Array[::Customer::Id]
-           | (:coupon_id column) -> ::Array[::Integer?]
-           | (:status column) -> ::Array["pending" | "paid" | "shipped"]
-           | (:total column) -> ::Array[::Money]
-           | (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
-           | (:note | :remark column) -> ::Array[::String?]
-           | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id column) -> ::Order::Id?
-          | (:customer_id column) -> ::Customer::Id?
-          | (:coupon_id column) -> ::Integer?
-          | (:status column) -> ("pending" | "paid" | "shipped")?
-          | (:total column) -> ::Money?
-          | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:note | :remark column) -> ::String?
-          | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id column) -> ::Order::Id?
-             | (:customer_id column) -> ::Customer::Id?
-             | (:coupon_id column) -> ::Integer?
-             | (:status column) -> ("pending" | "paid" | "shipped")?
-             | (:total column) -> ::Money?
-             | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (:note | :remark column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id column) -> ::Order::Id?
-             | (:customer_id column) -> ::Customer::Id?
-             | (:coupon_id column) -> ::Integer?
-             | (:status column) -> ("pending" | "paid" | "shipped")?
-             | (:total column) -> ::Money?
-             | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (:note | :remark column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
+           | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
+           | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
+           | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array["pending" | "paid" | "shipped"]
+           | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
+           | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
+           | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id column) -> ::Order::Id?
+          | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+          | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+          | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+          | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+          | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+          | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+             | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+             | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+             | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+             | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+             | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+             | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Order) -> T } -> T
   def average: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -598,41 +598,41 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def select: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Order::ActiveRecord_Relation
             | () { (::Order) -> boolish } -> ::Array[::Order]
   def group: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id column) -> ::Array[::Order::Id]
-           | (:customer_id column) -> ::Array[::Customer::Id]
-           | (:coupon_id column) -> ::Array[::Integer?]
-           | (:status column) -> ::Array["pending" | "paid" | "shipped"]
-           | (:total column) -> ::Array[::Money]
-           | (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
-           | (:note | :remark column) -> ::Array[::String?]
-           | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id column) -> ::Order::Id?
-          | (:customer_id column) -> ::Customer::Id?
-          | (:coupon_id column) -> ::Integer?
-          | (:status column) -> ("pending" | "paid" | "shipped")?
-          | (:total column) -> ::Money?
-          | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:note | :remark column) -> ::String?
-          | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id column) -> ::Order::Id?
-             | (:customer_id column) -> ::Customer::Id?
-             | (:coupon_id column) -> ::Integer?
-             | (:status column) -> ("pending" | "paid" | "shipped")?
-             | (:total column) -> ::Money?
-             | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (:note | :remark column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id column) -> ::Order::Id?
-             | (:customer_id column) -> ::Customer::Id?
-             | (:coupon_id column) -> ::Integer?
-             | (:status column) -> ("pending" | "paid" | "shipped")?
-             | (:total column) -> ::Money?
-             | (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (:note | :remark column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
+           | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
+           | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
+           | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array["pending" | "paid" | "shipped"]
+           | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
+           | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
+           | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id column) -> ::Order::Id?
+          | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+          | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+          | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+          | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+          | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+          | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+             | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+             | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+             | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Customer::Id?
+             | [T1, T2, T3, T4] (:coupon_id column) -> ::Integer?
+             | [T1, T2, T3, T4, T5, T6, T7] (:status column) -> ("pending" | "paid" | "shipped")?
+             | [T1, T2, T3, T4, T5, T6, T7, T8] (:total column) -> ::Money?
+             | [T1, T2, T3] (:placed_at | :created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Order) -> T } -> T
   def average: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

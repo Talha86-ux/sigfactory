@@ -473,6 +473,8 @@ module Sigfactory
 
       @record_hosts: Set[String]?
 
+      @column_tags: Hash[bool, Hash[String, Integer]]
+
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -583,6 +585,11 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
+
+      # The tag of each column name across the models (Signatures.column_tags).
+      # @rbs each: bool
+      # : (bool) -> Hash[String, Integer]
+      def column_tags: (bool) -> Hash[String, Integer]
 
       # The model named, with its skeleton, made once: its record methods
       # are read again for each module that several models include.
@@ -1215,6 +1222,10 @@ module Sigfactory
       # : (String, String) -> bool
       def type_alias?: (String, String) -> bool
 
+      # @rbs each: bool
+      # : (bool) -> Hash[String, Integer]
+      def column_tags: (bool) -> Hash[String, Integer]
+
       # Whether the class or module is one outside the app's code that no
       # signature declares, which sigfactory writes as the booted app
       # described it.
@@ -1443,6 +1454,40 @@ module Sigfactory
     # @rbs type: String
     # : (String) -> String
     def self.group: (String) -> String
+
+    # The tag of an arm that takes no column of a model: SQL, Arel's
+    # nodes, or several columns at once. A column's tag is larger.
+    EXPRESSION_TAG: Integer
+
+    # What a column reads as one value of a method that reads it: each
+    # value of a column that can be nil can be nil, and one value can be
+    # nil when no row is found, whatever the column.
+    # @rbs attribute: Facts::Attribute
+    # @rbs each: bool
+    # : (Facts::Attribute, bool) -> String
+    def self.column_read: (Facts::Attribute, bool) -> String
+
+    # The tag of each column name, the same in every model: two names of
+    # one model share a tag only where they read the same type there.
+    # Steep, which scarp follows, joins the overloads of a method on a
+    # union of receivers in pairs, one from each member, and drops a pair
+    # whose counts of type parameters differ (MethodType.try_type_params).
+    # An arm with as many unused type parameters as its tag then joins only
+    # the arms of the same tag, which name the same columns, so a call on a
+    # union of n models with k arms each weighs at most as many overloads
+    # as there are tags, not k to the n. A pair of arms that share no
+    # column takes no symbol either, so dropping it changes no answer. The
+    # names most models share come first and take the smallest tags, which
+    # keeps the arms short.
+    # @rbs models: Array[Facts::Model]
+    # @rbs each: bool
+    # : (Array[Facts::Model], bool) -> Hash[String, Integer]
+    def self.column_tags: (Array[Facts::Model], bool) -> Hash[String, Integer]
+
+    # An arm's tag, as that many type parameters that the arm names nowhere.
+    # @rbs tag: Integer
+    # : (Integer) -> String
+    def self.tagged: (Integer) -> String
 
     # A method name as RBS spells it: one Ruby cannot call bare is quoted.
     # @rbs name: String

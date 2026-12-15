@@ -188,28 +188,28 @@ class ::Coupon < ::ApplicationRecord
   def self.select: (*(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Coupon::ActiveRecord_Relation
                  | () { (::Coupon) -> boolish } -> ::Array[::Coupon]
   def self.group: (*(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id | :percent column) -> ::Array[::Integer]
-                | (:code column) -> ::Array[untyped]
-                | (:expires_on column) -> ::Array[::Date?]
-                | (:type column) -> ::Array[::String?]
-                | (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id | :percent column) -> ::Integer?
-               | (:code column) -> untyped
-               | (:expires_on column) -> ::Date?
-               | (:type column) -> ::String?
-               | (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id | :percent column) -> ::Integer?
-                  | (:code column) -> untyped
-                  | (:expires_on column) -> ::Date?
-                  | (:type column) -> ::String?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id | :percent column) -> ::Integer?
-                  | (:code column) -> untyped
-                  | (:expires_on column) -> ::Date?
-                  | (:type column) -> ::String?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id | :percent column) -> ::Array[::Integer]
+                | [T1, T2, T3] (:code column) -> ::Array[untyped]
+                | [T1, T2, T3, T4] (:expires_on column) -> ::Array[::Date?]
+                | [T1, T2, T3, T4, T5] (:type column) -> ::Array[::String?]
+                | [T1] (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id | :percent column) -> ::Integer?
+               | [T1, T2, T3] (:code column) -> untyped
+               | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+               | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+               | [T1] (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id | :percent column) -> ::Integer?
+                  | [T1, T2, T3] (:code column) -> untyped
+                  | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+                  | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id | :percent column) -> ::Integer?
+                  | [T1, T2, T3] (:code column) -> untyped
+                  | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+                  | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def self.average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -299,28 +299,28 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Coupon::ActiveRecord_Relation
             | () { (::Coupon) -> boolish } -> ::Array[::Coupon]
   def group: (*(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :percent column) -> ::Array[::Integer]
-           | (:code column) -> ::Array[untyped]
-           | (:expires_on column) -> ::Array[::Date?]
-           | (:type column) -> ::Array[::String?]
-           | (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :percent column) -> ::Integer?
-          | (:code column) -> untyped
-          | (:expires_on column) -> ::Date?
-          | (:type column) -> ::String?
-          | (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :percent column) -> ::Integer?
-             | (:code column) -> untyped
-             | (:expires_on column) -> ::Date?
-             | (:type column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :percent column) -> ::Integer?
-             | (:code column) -> untyped
-             | (:expires_on column) -> ::Date?
-             | (:type column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :percent column) -> ::Array[::Integer]
+           | [T1, T2, T3] (:code column) -> ::Array[untyped]
+           | [T1, T2, T3, T4] (:expires_on column) -> ::Array[::Date?]
+           | [T1, T2, T3, T4, T5] (:type column) -> ::Array[::String?]
+           | [T1] (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :percent column) -> ::Integer?
+          | [T1, T2, T3] (:code column) -> untyped
+          | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+          | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+          | [T1] (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :percent column) -> ::Integer?
+             | [T1, T2, T3] (:code column) -> untyped
+             | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+             | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :percent column) -> ::Integer?
+             | [T1, T2, T3] (:code column) -> untyped
+             | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+             | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -420,28 +420,28 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
   def select: (*(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Coupon::ActiveRecord_Relation
             | () { (::Coupon) -> boolish } -> ::Array[::Coupon]
   def group: (*(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :percent column) -> ::Array[::Integer]
-           | (:code column) -> ::Array[untyped]
-           | (:expires_on column) -> ::Array[::Date?]
-           | (:type column) -> ::Array[::String?]
-           | (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :percent column) -> ::Integer?
-          | (:code column) -> untyped
-          | (:expires_on column) -> ::Date?
-          | (:type column) -> ::String?
-          | (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :percent column) -> ::Integer?
-             | (:code column) -> untyped
-             | (:expires_on column) -> ::Date?
-             | (:type column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :percent column) -> ::Integer?
-             | (:code column) -> untyped
-             | (:expires_on column) -> ::Date?
-             | (:type column) -> ::String?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :percent column) -> ::Array[::Integer]
+           | [T1, T2, T3] (:code column) -> ::Array[untyped]
+           | [T1, T2, T3, T4] (:expires_on column) -> ::Array[::Date?]
+           | [T1, T2, T3, T4, T5] (:type column) -> ::Array[::String?]
+           | [T1] (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :percent column) -> ::Integer?
+          | [T1, T2, T3] (:code column) -> untyped
+          | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+          | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+          | [T1] (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :percent column) -> ::Integer?
+             | [T1, T2, T3] (:code column) -> untyped
+             | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+             | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :percent column) -> ::Integer?
+             | [T1, T2, T3] (:code column) -> untyped
+             | [T1, T2, T3, T4] (:expires_on column) -> ::Date?
+             | [T1, T2, T3, T4, T5] (:type column) -> ::String?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::Coupon) -> T } -> T
   def average: (:id | :code | :percent | :expires_on | :type | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

@@ -434,32 +434,32 @@ class ::LineItem < ::ApplicationRecord
   def self.select: (*(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::LineItem::ActiveRecord_Relation
                  | () { (::LineItem) -> boolish } -> ::Array[::LineItem]
   def self.group: (*(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def self.pluck: (:id | :quantity column) -> ::Array[::Integer]
-                | (:order_id column) -> ::Array[::Order::Id]
-                | (:sku column) -> ::Array[::String]
-                | (:unit_price column) -> ::Array[::Money]
-                | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-                | (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-                | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def self.pick: (:id | :quantity column) -> ::Integer?
-               | (:order_id column) -> ::Order::Id?
-               | (:sku column) -> ::String?
-               | (:unit_price column) -> ::Money?
-               | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-               | (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-               | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.minimum: (:id | :quantity column) -> ::Integer?
-                  | (:order_id column) -> ::Order::Id?
-                  | (:sku column) -> ::String?
-                  | (:unit_price column) -> ::Money?
-                  | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def self.maximum: (:id | :quantity column) -> ::Integer?
-                  | (:order_id column) -> ::Order::Id?
-                  | (:sku column) -> ::String?
-                  | (:unit_price column) -> ::Money?
-                  | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-                  | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.pluck: [T1, T2] (:id | :quantity column) -> ::Array[::Integer]
+                | [T1, T2, T3, T4] (:order_id column) -> ::Array[::Order::Id]
+                | [T1, T2, T3, T4, T5] (:sku column) -> ::Array[::String]
+                | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Array[::Money]
+                | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+                | [T1] (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def self.pick: [T1, T2] (:id | :quantity column) -> ::Integer?
+               | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+               | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+               | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+               | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+               | [T1] (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+               | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.minimum: [T1, T2] (:id | :quantity column) -> ::Integer?
+                  | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+                  | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+                  | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+                  | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def self.maximum: [T1, T2] (:id | :quantity column) -> ::Integer?
+                  | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+                  | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+                  | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+                  | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+                  | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def self.sum: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
               | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def self.average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -552,32 +552,32 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
   def select: (*(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::LineItem::ActiveRecord_Relation
             | () { (::LineItem) -> boolish } -> ::Array[::LineItem]
   def group: (*(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :quantity column) -> ::Array[::Integer]
-           | (:order_id column) -> ::Array[::Order::Id]
-           | (:sku column) -> ::Array[::String]
-           | (:unit_price column) -> ::Array[::Money]
-           | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :quantity column) -> ::Integer?
-          | (:order_id column) -> ::Order::Id?
-          | (:sku column) -> ::String?
-          | (:unit_price column) -> ::Money?
-          | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :quantity column) -> ::Integer?
-             | (:order_id column) -> ::Order::Id?
-             | (:sku column) -> ::String?
-             | (:unit_price column) -> ::Money?
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :quantity column) -> ::Integer?
-             | (:order_id column) -> ::Order::Id?
-             | (:sku column) -> ::String?
-             | (:unit_price column) -> ::Money?
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :quantity column) -> ::Array[::Integer]
+           | [T1, T2, T3, T4] (:order_id column) -> ::Array[::Order::Id]
+           | [T1, T2, T3, T4, T5] (:sku column) -> ::Array[::String]
+           | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Array[::Money]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :quantity column) -> ::Integer?
+          | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+          | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+          | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+          | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :quantity column) -> ::Integer?
+             | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+             | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :quantity column) -> ::Integer?
+             | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+             | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -672,32 +672,32 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def select: (*(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::LineItem::ActiveRecord_Relation
             | () { (::LineItem) -> boolish } -> ::Array[::LineItem]
   def group: (*(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
-  def pluck: (:id | :quantity column) -> ::Array[::Integer]
-           | (:order_id column) -> ::Array[::Order::Id]
-           | (:sku column) -> ::Array[::String]
-           | (:unit_price column) -> ::Array[::Money]
-           | (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
-           | (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
-           | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
-  def pick: (:id | :quantity column) -> ::Integer?
-          | (:order_id column) -> ::Order::Id?
-          | (:sku column) -> ::String?
-          | (:unit_price column) -> ::Money?
-          | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-          | (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
-          | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def minimum: (:id | :quantity column) -> ::Integer?
-             | (:order_id column) -> ::Order::Id?
-             | (:sku column) -> ::String?
-             | (:unit_price column) -> ::Money?
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
-  def maximum: (:id | :quantity column) -> ::Integer?
-             | (:order_id column) -> ::Order::Id?
-             | (:sku column) -> ::String?
-             | (:unit_price column) -> ::Money?
-             | (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
-             | (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def pluck: [T1, T2] (:id | :quantity column) -> ::Array[::Integer]
+           | [T1, T2, T3, T4] (:order_id column) -> ::Array[::Order::Id]
+           | [T1, T2, T3, T4, T5] (:sku column) -> ::Array[::String]
+           | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Array[::Money]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1] (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
+           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+  def pick: [T1, T2] (:id | :quantity column) -> ::Integer?
+          | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+          | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+          | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+          | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+          | [T1] (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
+          | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def minimum: [T1, T2] (:id | :quantity column) -> ::Integer?
+             | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+             | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+  def maximum: [T1, T2] (:id | :quantity column) -> ::Integer?
+             | [T1, T2, T3, T4] (:order_id column) -> ::Order::Id?
+             | [T1, T2, T3, T4, T5] (:sku column) -> ::String?
+             | [T1, T2, T3, T4, T5, T6] (:unit_price column) -> ::Money?
+             | [T1, T2, T3] (:created_at | :updated_at column) -> ::ActiveSupport::TimeWithZone?
+             | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
   def sum: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
          | [T] (?T initial_value) { (::LineItem) -> T } -> T
   def average: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped

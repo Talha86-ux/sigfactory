@@ -464,6 +464,8 @@ class ContractsTest < Minitest::Test
       "theorem emitted_0 : accepts [\"ink\", \"wax\"] (.minute, 60) = true := by decide\n" \
       "/-- the floor -/\ntheorem emitted_1 : (3 : Int) ≤ floorOf 3 := floor_holds _\n", lean.text
     assert_raises(RuntimeError) { lean.word("a \"quote\"") }
+    assert_equal '"(\"a\" | \"b\")?"', lean.string('("a" | "b")?')
+    assert_raises(RuntimeError) { lean.string("a\nb") }
     assert_raises(RuntimeError) { lean.tag("Minute now") }
   end
 

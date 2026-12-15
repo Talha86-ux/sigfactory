@@ -572,6 +572,13 @@ module Contracts
       "\"#{text}\""
     end
 
+    # A string of Lean, escaping quotes and backslashes for printable ASCII
+    # texts such as RBS types that contain string literals (for example enum unions).
+    def string(text)
+      raise "Not printable ASCII: #{text.inspect}" unless text.match?(/\A[ -~]*\z/)
+      "\"#{text.gsub("\\", "\\\\\\\\").gsub('"', '\\"')}\""
+    end
+
     # A constructor of the model, such as `.minute`, from a plain name.
     # A name that Ruby writes with underscores is the same name as Lean
     # writes it: `read_only` is `.readOnly`.

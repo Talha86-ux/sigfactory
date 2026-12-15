@@ -408,6 +408,17 @@ pluck of a NOT NULL integer, string, text, boolean, or datetime column on the cl
 
 ## After the stage `model_members`
 
+### attribute_index
+
+A record's [] reads each known column, enum, or alias with its attribute type (and any other Symbol or String untyped), and keeps Active Record's writer for a stored column with a custom reader.
+
+- Folder: [gems/activerecord/attribute_index](gems/activerecord/attribute_index/)
+- Reads the signatures after: `model_members`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record attribute [] lookup and generated attribute writers
+- Takes for true: No custom [] override unless defined directly in the model's class body
+- Lean model: [AttributeIndex.lean](gems/activerecord/attribute_index/AttributeIndex.lean)
+
 ### record_factories
 
 A model's zero-argument class method that binds Model.create! to a local, writes only known child associations on it, and returns that local: returns the model.

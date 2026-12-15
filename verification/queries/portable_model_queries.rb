@@ -632,7 +632,7 @@ module PortableModelQueries
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
   MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction
-    column_writers index predicates orders].freeze
+    column_writers predicates orders].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -973,26 +973,6 @@ module PortableModelQueries
       writers.each { |column| sheet.member(:writers, "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n", on: %i[model]) }
     end
     sheet.facts.merge!(writers:, writers_booted: !class_construct && !!booted)
-  end
-
-  # A record's [] reads an attribute by name as its reader does. A column
-  # whose reader the model replaces keeps Active Record's writer and []
-  # of the stored value, which the conformance checks.
-  def self.index(sheet, survey)
-    instance_defs = sheet.instance_defs
-    return unless survey.keyed["index"] && !instance_defs.include?("[]")
-    pluck_types = sheet.pluck
-    stored = sheet.model.fetch(:columns).filter_map do |column|
-      kind = column[:kind]
-      next unless column[:reason] == "explicit model definition" && PortableSchema::TYPES.key?(kind) && !pluck_types.key?(column[:name])
-      [column.fetch(:name), PortableSchema::TYPES.fetch(kind)]
-    end.to_h
-    stored.each do |column, type|
-      next if instance_defs.include?("#{column}=") || sheet.facts.fetch(:writers).include?(column)
-      sheet.member(:index, "  def #{column}=: (#{type}) -> (#{type})\n", on: %i[model])
-    end
-    arms = pluck_types.merge(stored).map { |field, type| "(:#{field}) -> (#{type})" }
-    sheet.member(:index, "  def []: #{(arms + ['(::Symbol | ::String) -> untyped']).join("\n    | ")}\n", on: %i[model])
   end
 
   def self.predicates(sheet, survey)

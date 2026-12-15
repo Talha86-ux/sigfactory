@@ -214,7 +214,9 @@ and retention. The certificate verifies the specialized RBS results
 and checks that creation and projection retain their original types.
 
 Literal `through:` and `as:` declarations can be checked as macro calls
-while their readers remain unresolved. Alternate current scopes,
+while their readers remain unresolved. The macro overloads are a contract
+of their own in
+[contracts/gems/activerecord/association_macros](../contracts/gems/activerecord/association_macros/README.md). Alternate current scopes,
 overriding extension methods and dynamic module expressions remain
 outside this rule.
 A query of a `has_many :through` association, such as
@@ -280,7 +282,7 @@ It also holds the members of each declaration the model gets, by the family that
 A family reads the sheet's tables, adds its keys or its members, and says what it found, which becomes the model's row of the report.
 Then the stage writes each sheet.
 
-A family is one method of the stage (`conditions`, `macros`, `aggregates`, `joins`, `plucks`, `orders`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
+A family is one method of the stage (`conditions`, `aggregates`, `joins`, `plucks`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
 The first that moved is the attribute alias contract, [contracts/gems/activerecord/attribute_aliases](../contracts/gems/activerecord/attribute_aliases/README.md), and the validation contract, [contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md), followed it.
 The stage runs the families by turn, each over every sheet, in this order:
 

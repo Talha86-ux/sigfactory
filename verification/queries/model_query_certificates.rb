@@ -39,31 +39,6 @@ module ModelQueryCertificates
     raise "Changed where contract" unless methods.sort == expected.sort
   end
 
-  def self.verify_macros(model, declarations)
-    declarations.group_by { _1.fetch("kind") }.each do |kind, rows|
-      signatures = definition(model, kind.to_sym, :singleton)
-      # The untyped overloads keep the library call for declarations no row
-      # types; a scope lambda among them may read its target's query.
-      loose, typed = signatures.map(&:to_s).partition do
-        _1.match?(/\A\(:\w+, \*untyped, \*\*untyped\) \?\{ \(\*untyped\) -> untyped \} -> void\z/) ||
-          _1.match?(/\A\(:\w+, \^\(\) \[self: (?:::[A-Z]\w*)+::_Query\] -> untyped, \*\*untyped\) \?\{ \(\*untyped\) -> untyped \} -> void\z/)
-      end
-      actual = typed.sort
-      raise "Untyped declaration hides a typed one" unless (loose.map { _1[/\A\(:(\w+)/, 1] } & rows.map { _1.fetch("name") }).empty?
-      expected = rows.map do |row|
-        args = [":#{row.fetch('name')}"]
-        if row["order"]
-          query = "::#{row.fetch('target')}::_Query"
-          args << "^() [self: #{query}] -> #{query}"
-        end
-        args << row.fetch("options") if row["options"]
-        block = " { () [self: singleton(::#{row['block_extension']})] -> void }" if row["block_extension"]
-        RBS::Parser.parse_method_type("(#{args.join(', ')})#{block} -> void").to_s
-      end.sort
-      raise "Changed association declaration contract" unless actual == expected
-    end
-  end
-
   def self.verify_pluck(members, types, kind)
     return if types.empty?
     actual = definition(members, :pluck, kind).map(&:to_s).sort
@@ -199,7 +174,6 @@ module ModelQueryCertificates
       end
       expected_type = RBS::Parser.parse_type("{ #{expected_query} }")
       raise "Changed query fields" unless query_aliases.one? && query_aliases.first.type == expected_type
-      verify_macros(model, row.fetch("macros"))
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
       verify_where(model, name, :singleton) if row.fetch("class_where")

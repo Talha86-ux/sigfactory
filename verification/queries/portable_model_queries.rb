@@ -267,40 +267,6 @@ module PortableModelQueries
     edge.slice(:kind, :name, :target, :line, :block_extension).merge(order:, options:)
   end
 
-  # The model a declaration's scope lambda runs on: the class_name it
-  # names, else the source of a through, else the declared name, matched to
-  # one model by its table for a collection and by its stem otherwise. Nil
-  # when the second argument is not a lambda with no parameters, or when no
-  # one model matches.
-  def self.scope_target(call, models)
-    arguments = call.arguments&.arguments || []
-    lambda = arguments[1]
-    return unless lambda.is_a?(Prism::LambdaNode) && lambda.parameters.nil?
-    options = arguments[2].is_a?(Prism::KeywordHashNode) ? arguments[2].elements : []
-    option = ->(key) do
-      element = options.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == key }
-      element&.value
-    end
-    return if options.any? { !_1.is_a?(Prism::AssocNode) }
-    class_name = option.("class_name")
-    if class_name
-      return unless class_name.is_a?(Prism::StringNode)
-      return models.key?(class_name.unescaped) ? class_name.unescaped : nil
-    end
-    return if option.("polymorphic")
-    name = PortableSchema.literal(arguments.first)
-    if option.("through")
-      source = option.("source")
-      return if source && !source.is_a?(Prism::SymbolNode)
-      name = source ? source.unescaped : name
-      matches = models.select { |_, model| model[:table] == name || model[:stem] == name }
-    else
-      collection = %i[has_many has_and_belongs_to_many].include?(call.name)
-      matches = models.select { |_, model| (collection ? model[:table] : model[:stem]) == name }
-    end
-    matches.size == 1 ? matches.keys.first : nil
-  end
-
   def self.association_declaration(call)
     return unless call.name == :has_many && !call.receiver && !call.block
     args = call.arguments&.arguments
@@ -620,7 +586,7 @@ module PortableModelQueries
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction].freeze
+  MEMBERS = %i[conditions nested_members enum_members aggregates joins plucks construction].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -733,6 +699,7 @@ module PortableModelQueries
     # A model has no alias, validation, factory, string builder, column writer, or order column until the contracts of those find one.
     sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
       writers: [], writers_booted: false, order_columns: [], after_sheets: [],
+      association_contracts: survey.contracts.fetch(name),
       collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
   end
@@ -808,59 +775,6 @@ module PortableModelQueries
       "  def destroy_all: () -> ::Array[#{target}]\n" \
       "  def first!: () -> #{target}\n", on: %i[relation])
     sheet.facts.merge!(where_associations: associations, loose_query_keys: loose_keys, table_key:, class_where:, class_create:)
-  end
-
-  # The association macros of the class body, one overload a declaration.
-  def self.macros(sheet, survey)
-    models, queried = survey.models, survey.queried
-    grouped = survey.contracts.fetch(sheet.name).group_by { _1[:kind] }
-    # A kind no row types still gets the scope lambdas read, where every
-    # declaration of that kind names itself with a literal.
-    body_calls = sheet.calls.reject(&:receiver)
-    %i[has_many has_one belongs_to has_and_belongs_to_many].each do |kind|
-      next if grouped.key?(kind)
-      calls_of_kind = body_calls.select { _1.name == kind }
-      next unless calls_of_kind.any? && calls_of_kind.all? { PortableSchema.literal(_1.arguments&.arguments&.first) }
-      next unless calls_of_kind.any? { (scope = scope_target(_1, models)) && queried.include?(scope) }
-      grouped[kind] = []
-    end
-    macros = grouped.map do |kind, associations|
-      signatures = associations.map do |edge|
-        arguments = [":#{edge.fetch(:name)}"]
-        if edge[:order]
-          scope = "::#{edge.fetch(:target)}::_Query"
-          arguments << "^() [self: #{scope}] -> #{scope}"
-        end
-        arguments << edge[:options] if edge[:options]
-        block = " { () [self: singleton(::#{edge[:block_extension]})] -> void }" if edge[:block_extension]
-        "(#{arguments.join(', ')})#{block} -> void"
-      end
-      # A declaration of the same kind that no contract types keeps the
-      # library's untyped call, so the typed overloads do not refuse it.
-      loose = sheet.calls.filter_map do |call|
-        next unless call.name == kind && !call.receiver
-        literal = PortableSchema.literal(call.arguments&.arguments&.first)
-        ":#{literal}" if literal && associations.none? { _1[:name] == literal }
-      end.uniq
-      # Active Record runs a scope lambda on the target's relation, not on
-      # the declaring class. Where the call names its target plainly and
-      # the target has a query interface, the lambda reads that interface.
-      scoped = sheet.calls.filter_map do |call|
-        next unless call.name == kind && !call.receiver
-        literal = PortableSchema.literal(call.arguments&.arguments&.first)
-        next unless literal && loose.include?(":#{literal}")
-        scope = scope_target(call, models)
-        ":#{literal}" if scope && queried.include?(scope)
-      end.uniq
-      scoped.each do |key|
-        call = sheet.calls.find { _1.name == kind && ":#{PortableSchema.literal(_1.arguments&.arguments&.first)}" == key }
-        scope = scope_target(call, models)
-        signatures << "(#{key}, ^() [self: ::#{scope}::_Query] -> untyped, **untyped) ?{ (*untyped) -> untyped } -> void"
-      end
-      signatures.concat(loose.map { "(#{_1}, *untyped, **untyped) ?{ (*untyped) -> untyped } -> void" })
-      "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
-    end.join
-    sheet.member(:macros, macros, on: %i[model])
   end
 
   def self.enum_members(sheet, _survey)

@@ -449,6 +449,17 @@ pluck of a NOT NULL integer, string, text, boolean, or datetime column on the cl
 
 ## After the stage `model_members`
 
+### association_macros
+
+A model's has_many, has_one, belongs_to, and has_and_belongs_to_many take each typed declaration with its scope lambda on the target's query, its options, and its block's extension, and keep the library's untyped call for every other declaration.
+
+- Folder: [gems/activerecord/association_macros](gems/activerecord/association_macros/)
+- Reads the signatures after: `model_members`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: The association builders take the options the association contract recognized
+- Takes for true: A class body declares its associations with literal names
+- Lean model: [AssociationMacros.lean](gems/activerecord/association_macros/AssociationMacros.lean)
+
 ### column_predicates
 
 Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared.

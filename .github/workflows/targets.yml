@@ -104,7 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      SCARP_COMMIT: ${{ inputs.scarp_commit || '27a44c78c299446958cd45c38d306b9cad9a104f' }}
+      SCARP_COMMIT: ${{ inputs.scarp_commit || '9ade919138f600136f77a7bf6abaf41bda60c97b' }}
       # The Rust that scarp's own CI builds with at that commit.
       RUST_VERSION: "1.97.0"
     steps:

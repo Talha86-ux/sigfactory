@@ -180,11 +180,23 @@ module Sigfactory
 
     PARAMETERIZED_DELIVERY: String
 
-    # The interfaces that hold the app's route helpers, by what a class or
+    # The modules that hold the app's route helpers, by what a class or
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of
-    # its own; an interface is not a constant, so no Ruby can reach for it.
-    # Rails mixes in the mounted helpers, such as main_app, beside them.
+    # its own, under Sigfactory, which no Ruby defines. They are modules,
+    # not interfaces: a call of an interface's method may reach any object
+    # that has a method of that name, so a refactoring tool could not tell
+    # a call of the route helper repo_path from one of an app's own
+    # Repo#repo_path. Rails mixes in the mounted helpers, such as main_app,
+    # beside them.
+    ROUTE_PATHS: String
+
+    ROUTE_URLS: String
+
+    ROUTE_POLYMORPHIC: String
+
+    ROUTE_MOUNTED: String
+
     ROUTE_HELPERS: Hash[String, Array[String]]
 
     ROUTE_HELPERS_PATH: String
@@ -975,7 +987,7 @@ module Sigfactory
       # : (String, Array[Facts::View]) -> String
       def common_view: (String, Array[Facts::View]) -> String
 
-      # The route helper interfaces the owner of a view includes: a
+      # The route helper modules the owner of a view includes: a
       # controller has the path and url helpers, a mailer the url ones.
       # @rbs view: Facts::View
       # : (Facts::View) -> Array[String]
@@ -1046,13 +1058,13 @@ module Sigfactory
       def mounted_helpers: () -> String
 
       # Whether one of the app's own signature files declares the method
-      # where the route interfaces meet it: on a class or module whose
+      # where the route modules meet it: on a class or module whose
       # signature includes them, or in a module or an interface that one of
       # those includes, and on the url_helpers module, which extends them.
-      # RBS refuses a class that gets one method from its own declaration
-      # and an interface, or from two interfaces, so there the app's
-      # declaration wins. A declaration on any other class leaves the
-      # helpers alone: the interfaces are shared by every includer, so one
+      # There the app's declaration wins, as it did when the helpers were
+      # interfaces, which RBS refuses beside a declaration of the same
+      # method. A declaration on any other class leaves the helpers alone:
+      # the modules are shared by every includer, so one
       # unrelated method of the same name would take the helper from all.
       # @rbs name: String
       # : (String) -> bool

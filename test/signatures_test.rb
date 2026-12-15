@@ -349,7 +349,7 @@ class SignaturesTest < Minitest::Test
         end
       RUBY
     )
-    helpers = "  include ::_RoutePathHelpers\n  include ::_RouteUrlHelpers\n  include ::_RoutePolymorphicHelpers\n  include ::_RouteMountedHelpers\n"
+    helpers = "  include ::Sigfactory::RoutePathHelpers\n  include ::Sigfactory::RouteUrlHelpers\n  include ::Sigfactory::RoutePolymorphicHelpers\n  include ::Sigfactory::RouteMountedHelpers\n"
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::CheckoutTest < ::ActionDispatch::IntegrationTest\n#{helpers}end\n", files.fetch("checkout_test.rbs")
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::BrowserTest < ::ActionDispatch::SystemTestCase\n#{helpers}end\n", files.fetch("browser_test.rbs")
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::CartBrowserTest < ::BrowserTest\nend\n", files.fetch("cart_browser_test.rbs")
@@ -486,10 +486,10 @@ class SignaturesTest < Minitest::Test
 
   def test_a_mounted_helper_declared_by_the_app_is_left_to_the_app
     routes = written.fetch("_route_helpers.rbs")
-    assert_includes routes, "interface ::_RouteMountedHelpers\n  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\nend"
+    assert_includes routes, "module ::Sigfactory::RouteMountedHelpers\n  def main_app: () -> (::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers)\nend"
     app = { "sig/receipt_link.rbs" => "class ReceiptLink\n  def main_app: () -> ReceiptLink\nend\n" }
     routes = written_with(app).fetch("_route_helpers.rbs")
-    assert_includes routes, "interface ::_RouteMountedHelpers\nend"
+    assert_includes routes, "module ::Sigfactory::RouteMountedHelpers\nend"
     refute_includes routes, "def main_app:"
     RBS::Parser.parse_signature(routes)
   end
@@ -503,7 +503,7 @@ class SignaturesTest < Minitest::Test
     unrelated = { "sig/ledger.rbs" => "class Ledger\n  def order_path: () -> Integer\n  def main_app: () -> Ledger\n  def polymorphic_url: () -> Integer\nend\n" }
     routes = written_with(unrelated).fetch("_route_helpers.rbs")
     assert_includes routes, "  def order_path: (*untyped, **untyped) -> ::String\n"
-    assert_includes routes, "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n"
+    assert_includes routes, "  def main_app: () -> (::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers)\n"
     assert_includes routes, "  def polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
 
     met = { "sig/receipt_link.rbs" => "interface _Linked\n  def order_path: () -> Integer\nend\nclass ReceiptLink\n  include _Linked\nend\n" }

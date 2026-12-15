@@ -244,14 +244,22 @@ module Sigfactory
     PARAMETERIZED = "ActionMailer::Parameterized::Mailer" #: String
     PARAMETERIZED_DELIVERY = "ActionMailer::Parameterized::MessageDelivery" #: String
 
-    # The interfaces that hold the app's route helpers, by what a class or
+    # The modules that hold the app's route helpers, by what a class or
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of
-    # its own; an interface is not a constant, so no Ruby can reach for it.
-    # Rails mixes in the mounted helpers, such as main_app, beside them.
-    ROUTE_HELPERS = { "paths" => %w[_RoutePathHelpers _RouteUrlHelpers _RoutePolymorphicHelpers _RouteMountedHelpers],
-                      "urls" => %w[_RouteUrlHelpers _RoutePolymorphicHelpers _RouteMountedHelpers],
-                      "mounted" => %w[_RouteMountedHelpers] }.freeze #: Hash[String, Array[String]]
+    # its own, under Sigfactory, which no Ruby defines. They are modules,
+    # not interfaces: a call of an interface's method may reach any object
+    # that has a method of that name, so a refactoring tool could not tell
+    # a call of the route helper repo_path from one of an app's own
+    # Repo#repo_path. Rails mixes in the mounted helpers, such as main_app,
+    # beside them.
+    ROUTE_PATHS = "Sigfactory::RoutePathHelpers" #: String
+    ROUTE_URLS = "Sigfactory::RouteUrlHelpers" #: String
+    ROUTE_POLYMORPHIC = "Sigfactory::RoutePolymorphicHelpers" #: String
+    ROUTE_MOUNTED = "Sigfactory::RouteMountedHelpers" #: String
+    ROUTE_HELPERS = { "paths" => [ROUTE_PATHS, ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
+                      "urls" => [ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
+                      "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
 
     # The view classes the checker reads the app's templates in.
@@ -1824,7 +1832,7 @@ module Sigfactory
         view_class(name, common, given, routes)
       end
 
-      # The route helper interfaces the owner of a view includes: a
+      # The route helper modules the owner of a view includes: a
       # controller has the path and url helpers, a mailer the url ones.
       # @rbs view: Facts::View
       #: (Facts::View) -> Array[String]
@@ -1979,7 +1987,7 @@ module Sigfactory
       #: () -> String
       def url_helpers_module
         # The url_helpers module holds the named routes alone, not main_app.
-        "module ::#{URL_HELPERS_MODULE}\n#{%w[_RoutePathHelpers _RouteUrlHelpers].map { "  extend ::#{_1}\n" }.join}end\n"
+        "module ::#{URL_HELPERS_MODULE}\n#{[ROUTE_PATHS, ROUTE_URLS].map { "  extend ::#{_1}\n" }.join}end\n"
       end
 
       # Each route helper returns a String. Its arguments fill the route's
@@ -1988,14 +1996,15 @@ module Sigfactory
       # declares where the helpers meet it is the app's.
       #: () -> String
       def route_helpers
-        { "_RouteUrlHelpers" => "_url", "_RoutePathHelpers" => "_path" }.map do |interface, suffix|
+        modules = { ROUTE_URLS => "_url", ROUTE_PATHS => "_path" }.map do |name, suffix|
           methods = @facts.route_helpers.filter_map do |name|
             next unless name.end_with?(suffix) && !route_helper_declared?(name)
 
             "def #{Signatures.method_name(name)}: (*untyped, **untyped) -> ::String"
           end
-          "interface ::#{interface}\n#{methods.map { "  #{_1}\n" }.join}end\n"
-        end.push(polymorphic_routes, mounted_helpers).join("\n")
+          "module ::#{name}\n#{methods.map { "  #{_1}\n" }.join}end\n"
+        end
+        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers].join("\n")
       end
 
       # The module of the named routes includes Rails' polymorphic routes,
@@ -2006,7 +2015,7 @@ module Sigfactory
         methods = POLYMORPHIC_ROUTES.reject { route_helper_declared?(_1) }.map do |name|
           "  def #{name}: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
         end
-        "interface ::_RoutePolymorphicHelpers\n#{methods.join}end\n"
+        "module ::#{ROUTE_POLYMORPHIC}\n#{methods.join}end\n"
       end
 
       # Rails defines main_app on every app's routes. It answers the app's
@@ -2014,18 +2023,18 @@ module Sigfactory
       # routes are the ones in reach.
       #: () -> String
       def mounted_helpers
-        main_app = route_helper_declared?("main_app") ? "" : "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n"
-        "interface ::_RouteMountedHelpers\n#{main_app}end\n"
+        main_app = route_helper_declared?("main_app") ? "" : "  def main_app: () -> (::#{ROUTE_PATHS} & ::#{ROUTE_URLS})\n"
+        "module ::#{ROUTE_MOUNTED}\n#{main_app}end\n"
       end
 
       # Whether one of the app's own signature files declares the method
-      # where the route interfaces meet it: on a class or module whose
+      # where the route modules meet it: on a class or module whose
       # signature includes them, or in a module or an interface that one of
       # those includes, and on the url_helpers module, which extends them.
-      # RBS refuses a class that gets one method from its own declaration
-      # and an interface, or from two interfaces, so there the app's
-      # declaration wins. A declaration on any other class leaves the
-      # helpers alone: the interfaces are shared by every includer, so one
+      # There the app's declaration wins, as it did when the helpers were
+      # interfaces, which RBS refuses beside a declaration of the same
+      # method. A declaration on any other class leaves the helpers alone:
+      # the modules are shared by every includer, so one
       # unrelated method of the same name would take the helper from all.
       # @rbs name: String
       #: (String) -> bool

@@ -182,8 +182,8 @@ class TemplatesTest < Minitest::Test
       assert_equal [0, ""], [status, err]
       views = File.read(File.join(dir, "sig/sigfactory/_views.rbs"))
       any = views[/^class ::Sigfactory::AnyView .*?^end\n/m]
-      assert_includes any, "  include ::_RouteUrlHelpers\n"
-      refute_includes any, "_RoutePathHelpers"
+      assert_includes any, "  include ::Sigfactory::RouteUrlHelpers\n"
+      refute_includes any, "Sigfactory::RoutePathHelpers"
 
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       project = Sigfactory::Project.open(dir)

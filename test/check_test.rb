@@ -251,7 +251,7 @@ class CheckTest < Minitest::Test
   # Rails gives main_app wherever it mixes in the route helpers, and it
   # answers the app's route helpers.
   def test_main_app_answers_the_route_helpers
-    rbs = "class Probe\n  include ::_RouteMountedHelpers\n  def run: () -> untyped\nend\n"
+    rbs = "class Probe\n  include ::Sigfactory::RouteMountedHelpers\n  def run: () -> untyped\nend\n"
     found = Probe.check(<<~PROBE, rbs: rbs).map(&:to_s)
       class Probe
         def run
@@ -260,7 +260,7 @@ class CheckTest < Minitest::Test
         end
       end
     PROBE
-    assert_equal ["app/probe.rb:4:13: [error] Type `(::_RoutePathHelpers & ::_RouteUrlHelpers)` does not have method `ordr_path`"], found
+    assert_equal ["app/probe.rb:4:13: [error] Type `(::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers)` does not have method `ordr_path`"], found
   end
 
   # A library's module under Rails' own namespace, such as one a gem mixes
@@ -299,7 +299,7 @@ class CheckTest < Minitest::Test
 
   # The module of the named routes includes Rails' polymorphic routes.
   def test_the_route_helpers_answer_the_polymorphic_routes
-    rbs = "class Probe\n  include ::_RoutePolymorphicHelpers\n  def run: (untyped) -> untyped\nend\n"
+    rbs = "class Probe\n  include ::Sigfactory::RoutePolymorphicHelpers\n  def run: (untyped) -> untyped\nend\n"
     found = Probe.check(<<~PROBE, rbs: rbs).map(&:to_s)
       class Probe
         def run(order)

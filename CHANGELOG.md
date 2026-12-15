@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The route helpers are now declared on modules under `Sigfactory` (`Sigfactory::RoutePathHelpers`, `Sigfactory::RouteUrlHelpers`, `Sigfactory::RoutePolymorphicHelpers`, `Sigfactory::RouteMountedHelpers`), not on the interfaces `_RoutePathHelpers` and the like. A check refuses the same calls, and a message names the module where it named the interface. A refactoring tool can now tell a call of the route helper `repo_path` from one of an app method with the same name, such as `Repo#repo_path`: the call of an interface method may reach any object with a method of that name.
+
 - With `Sigfactory.types_from_bodies = true`, more reads of an instance variable after a guard lose their nil. A write whose value the checker types without nil, such as `@repo = Repo.new(...)`, now starts a guard, so a before_action that writes it guards the action. A public method now starts guarded like a private one when every call of its name that the checker reads is a call on self, the checker resolved each one, no symbol, string, or send of a name that is not given names it, no file the check does not read (a template, a test, a script) holds its name, no signature declares a method of the name, and it is no action of a controller or a mailer and no helper of a view.
 
 - With `Sigfactory.types_from_bodies = true`, Steep can lose an untyped branch when the method stores the result in a local. A return of the local now keeps that uncertainty.

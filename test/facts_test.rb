@@ -247,7 +247,7 @@ class FactsTest < Minitest::Test
     assert_equal "urls", Shop.facts.namespace("OrderMention")&.url_helpers
     assert_includes File.read(File.join(Shop::DIR, "sig/sigfactory/order_mention.rbs")), <<~RBS
       module ::OrderMention : ::ActionMailer::Base
-        include ::_RouteUrlHelpers
+        include ::Sigfactory::RouteUrlHelpers
     RBS
   end
 

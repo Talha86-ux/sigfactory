@@ -1184,7 +1184,44 @@ module Sigfactory
             end
           end
         end
+        # A wrapper can lose its own type to another wrapper. Drop a
+        # whole round at once so the order of the answers cannot decide
+        # the reason. A cycle of equal types needs no member removed.
+        loop do
+          drop = [] #: Array[[String, String]]
+          (answers || []).each do |answer|
+            type = types[[answer.owner, answer.name]] or next
+            reason = obstruction(answer, type, types) or next
+
+            message, fix = refusal(answer.name, reason)
+            leave(answer.owner, "method #{answer.name}", message, fix)
+            drop << [answer.owner, answer.name]
+          end
+          break if drop.empty?
+
+          drop.each { types.delete(_1) }
+        end
         types
+      end
+
+      # A class with its own member hides the method in RBS too. A module
+      # can be ahead in Ruby alone if a mixin is missing from RBS, so both
+      # methods must have the same checked type.
+      # @rbs answer: Facts::TypedMethod
+      # @rbs type: String
+      # @rbs types: Hash[[String, String], String]
+      #: (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
+      def obstruction(answer, type, types)
+        answer.ahead.each do |ahead|
+          name = ahead.name
+          next if name && ahead.kind == "class" && (!known?(name) || instance_method?(name, answer.name))
+
+          reason = "#{name || "a #{ahead.kind} with no name"} answers the name ahead of #{answer.owner}"
+          wrapper = name && ahead.kind == "module" ? types[[name, answer.name]] : nil
+          return reason unless wrapper
+          return "#{reason} with another type" unless wrapper == type
+        end
+        nil
       end
 
       # Why the app does not get the contract's type of the method, with
@@ -1214,19 +1251,19 @@ module Sigfactory
         end
 
         here = held(member, method, answer) or return nil
+        refusal(member.name, here)
+      end
+
+      # @rbs name: String
+      # @rbs here: String
+      #: (String, String) -> [String, String]
+      def refusal(name, here)
         ["sigfactory has a type for it, and here #{here}, so it stays untyped",
-         "declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+         "declare #{name} on the app's class in the app's own signature files if you know its type there"]
       end
 
       # What the app holds that the member's type was not checked for, nil
       # when it holds the method the type is for.
-      # A class that answers the name itself ahead of the owner is no
-      # reason: its own member, which its skeleton or a signature writes,
-      # stands before the owner's in RBS as its def does in Ruby, and a
-      # class no signature knows is the type of nothing the checker reads.
-      # A module is one, known or not: whether RBS puts it before the owner
-      # in each class Ruby does depends on every mixin between them being
-      # written, and one that no signature knows is not.
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
@@ -1258,9 +1295,6 @@ module Sigfactory
 
         shape = Signatures.parameters(method.parameters)
         return "it takes #{shape}, not #{member.shape}" unless shape == member.shape
-
-        first = answer.ahead.find { |ahead| ahead.kind != "class" || ahead.name.nil? || (known?(ahead.name) && !instance_method?(ahead.name, member.name)) }
-        return "#{first.name || "a #{first.kind} with no name"} answers the name ahead of #{member.owner}" if first
 
         unknown = Contracts.names([member]).find { !known?(_1) }
         "its type names #{unknown}, which no signature the app reads declares" if unknown

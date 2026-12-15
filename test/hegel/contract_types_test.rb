@@ -26,6 +26,64 @@ class ContractTypesPropertyTest < Minitest::Test
   UNTYPED = "  def controller_path: () ?{ (untyped) -> untyped } -> untyped\n"
   TYPED = "  def controller_path: () -> ::String\n"
 
+  # Each module can stand ahead of the next in a different class. The
+  # last answer can therefore change the first through the middle one.
+  OWNERS = [OWNER, "LoudPath", "ShopPath"].freeze
+  METHOD = F::Method.new(name: MEMBER.name, singleton: false, visibility: "public", parameters: [])
+
+  def chain(links)
+    base = Shop.facts.outside.find { _1.namespace.name == OWNER }
+    wrappers = OWNERS.drop(1).map do |name|
+      base.with(namespace: base.namespace.with(name: name, kind: "module", superclass: nil, includes: [], defined_methods: [METHOD]))
+    end
+    answers = OWNERS.zip(links).map do |owner, names|
+      F::TypedMethod.new(owner: owner, name: MEMBER.name, state: "defined", gem: MEMBER.gem, path: PATH,
+                         defined_as: "def", defined_by: nil, ahead: names.map { F::Ahead.new(name: _1, kind: "module") })
+    end
+    Shop.facts.with(outside: [base] + wrappers, typed_methods: answers, models: [], namespaces: [], views: [], patches: [], controllers: [])
+  end
+
+  def contracts_for(types)
+    OWNERS.zip(types).map do |owner, type|
+      PATHS.with(name: owner, premises: [], typed: [MEMBER.with(owner: owner, type: type)])
+    end
+  end
+
+  def held(facts, contracts)
+    writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, [], contracts)
+    OWNERS.select { writer.contract_type(_1, METHOD) }
+  end
+
+  def test_a_chain_needs_every_wrapper
+    facts = chain([["LoudPath"], ["ShopPath"], []])
+    contracts = contracts_for([MEMBER.type] * 3)
+    assert_equal OWNERS, held(facts, contracts)
+    broken = contracts.last.with(premises: [PREMISE])
+    assert_empty held(facts, contracts.take(2) + [broken])
+
+    different = contracts_for([MEMBER.type, "() -> ::Integer", "() -> ::Integer"])
+    assert_equal OWNERS.drop(1), held(facts, different)
+    entries = Sigfactory::Signatures.untyped(facts, Shop.declarations, [], different)
+    assert entries.any? { |owner, entry| owner == OWNER && entry.reason.include?("LoudPath answers the name ahead of #{OWNER} with another type") }
+  end
+
+  def test_mutual_wrappers_keep_the_same_type
+    facts = chain([["LoudPath"], ["ShopPath"], ["LoudPath"]])
+    assert_equal OWNERS, held(facts, contracts_for([MEMBER.type] * 3))
+  end
+
+  def test_order_does_not_matter_and_removing_a_wrapper_never_adds_a_type
+    Hegel.test(**SETTINGS) do |tc|
+      links = OWNERS.map { |owner| tc.draw(arrays(sampled_from(OWNERS.drop(1)), max_size: 2)).uniq - [owner] }
+      facts = chain(links)
+      contracts = contracts_for(OWNERS.map { tc.draw(sampled_from([MEMBER.type, "() -> ::Integer"])) })
+      expected = held(facts, contracts)
+      assert_equal expected, held(facts, tc.draw(sampled_from(contracts.permutation.to_a)))
+      removed = tc.draw(sampled_from(contracts.drop(1)))
+      assert_empty held(facts, contracts - [removed]) - expected
+    end
+  end
+
   # What can stand ahead of the owner, and whether the type survives it:
   # only a class that no signature of the shop knows does not stand in
   # the type's way.

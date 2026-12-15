@@ -186,6 +186,18 @@ module Sigfactory
     # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
     def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace] ]?
 
+    # The defs that read an instance variable only where it holds a value,
+    # where types from bodies gave it a type with nil. The project gets a
+    # note there with the type without nil: the checker narrows no
+    # instance variable, so a guarded read would be flagged as a read of
+    # nil. A def where a note cannot go keeps the type with nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # @rbs unsaved: Array[Unsaved::Note]
+    # : (Project, Facts, Results::Decisions, Array[Unsaved::Note]) -> void
+    def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note]) -> void
+
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project
     # gets those lines, so the checker reads self there as a record that

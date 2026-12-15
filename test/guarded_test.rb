@@ -1,0 +1,132 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/guarded"
+
+# Which defs of a made-up parcels controller and a courier class read an
+# instance variable only where a guard shows it holds a value: an action
+# that a before_action guards, the callback itself after its guard, a
+# private method called only after a guard, and the cases that keep nil.
+class GuardedTest < Minitest::Test
+  PARCELS = <<~RUBY
+    class ParcelsController < ApplicationController
+      before_action :find_parcel, only: [:show, :edit]
+
+      def show
+        @title = @parcel.label
+        respond_to do |format|
+          format.html { @parcel.weight }
+        end
+      end
+
+      def edit
+        reset_parcel
+        @parcel.label
+      end
+
+      def index
+        @parcel.label
+      end
+
+      private
+
+      def find_parcel
+        @parcel = Parcel.find_by(code: params[:code])
+
+        if @parcel.nil?
+          render :not_found
+          return false
+        end
+
+        redirect_to(code: @parcel.code) if params[:code] != @parcel.code
+      end
+
+      def reset_parcel
+        @parcel = nil
+      end
+    end
+  RUBY
+
+  COURIER = <<~RUBY
+    class Courier
+      def leave
+        FileUtils.rm_rf(@folder) if @folder
+      end
+
+      def size
+        return 0 unless @folder
+
+        measure
+      end
+
+      def early
+        @folder.size
+        return unless @folder
+      end
+
+      def tested
+        @folder.nil? || @folder&.empty?
+      end
+
+      private
+
+      def measure
+        @folder.size
+      end
+    end
+  RUBY
+
+  PARCELS_CONTROLLER = Sigfactory::Facts::Controller.new(
+    name: "::ParcelsController",
+    actions: %w[show edit index],
+    callbacks: [Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: %w[show edit], except: [], conditional: false)],
+    defined: { "show" => Sigfactory::Facts::Place.new(path: "parcels.rb", line: 4), "edit" => Sigfactory::Facts::Place.new(path: "parcels.rb", line: 11),
+               "index" => Sigfactory::Facts::Place.new(path: "parcels.rb", line: 16) }
+  )
+
+  FILES = { "parcels.rb" => PARCELS, "courier.rb" => COURIER }.freeze
+
+  VARIABLES = [["::ParcelsController", "@parcel", "::Parcel | nil"], ["::Courier", "@folder", "::String | nil"]].freeze
+
+  def notes(controllers = [PARCELS_CONTROLLER], **options)
+    Sigfactory::Guarded.notes(FILES, controllers, VARIABLES, **options).map { [_1.path, _1.line, _1.name, _1.type] }
+  end
+
+  def test_the_guarded_defs_take_the_type_without_nil
+    assert_equal [
+      ["courier.rb", 2, "@folder", "::String"],
+      ["courier.rb", 23, "@folder", "::String"],
+      ["parcels.rb", 4, "@parcel", "::Parcel"],
+      ["parcels.rb", 22, "@parcel", "::Parcel"]
+    ], notes.sort
+  end
+
+  # edit calls a method that writes nil, index has no guarding callback,
+  # early reads before its guard, and size and tested only test the
+  # variable, so they need no note.
+  def test_a_read_that_no_guard_covers_keeps_nil
+    lines = notes.map { _1.first(2) }
+    [["parcels.rb", 11], ["parcels.rb", 16], ["courier.rb", 6], ["courier.rb", 13], ["courier.rb", 18]].each { refute_includes lines, _1 }
+  end
+
+  def test_a_callback_with_a_condition_or_a_block_guards_no_action
+    conditional = PARCELS_CONTROLLER.with(callbacks: [PARCELS_CONTROLLER.callbacks.first.with(conditional: true)])
+    refute_includes notes([conditional]).map { _1.first(2) }, ["parcels.rb", 4]
+    block = PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)])
+    refute_includes notes([block]).map { _1.first(2) }, ["parcels.rb", 4]
+  end
+
+  def test_a_taken_line_moves_the_note_to_a_statement_of_the_body
+    assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
+  end
+
+  def test_a_type_without_nil_needs_no_note
+    assert_empty Sigfactory::Guarded.notes(FILES, [PARCELS_CONTROLLER], [["::Courier", "@folder", "::String"], ["::Courier", "@other", "nil"]])
+  end
+
+  def test_the_note_is_a_comment_the_checker_reads_for_the_def
+    noted = Sigfactory::Implements.held(PARCELS, { 4 => ["@parcel", "::Parcel"] })
+    assert_equal "  def show # @type ivar @parcel: ::Parcel\n", noted.lines[3]
+    assert_equal PARCELS.lines.size, noted.lines.size
+  end
+end

@@ -1,0 +1,487 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "facts"
+require_relative "assigned"
+require_relative "results"
+
+module Sigfactory
+  # Finds the defs that read an instance variable only where it holds a
+  # value, so the checker can read it there without nil.
+  #
+  # The checker never narrows an instance variable: after
+  # `return unless @user` it still reads `@user` as `User | nil`, and so it
+  # does in an action that a before_action guards. A type with nil would
+  # then flag every guarded read. A `@type ivar` note in the def tells the
+  # checker the type in that def; the note holds for the whole def, so a
+  # def gets one only when each read of the variable in it is guarded.
+  #
+  # A read is guarded when, on every path to it, a test of the variable
+  # has excluded nil (`@x.nil?`, `!@x`, `@x.blank?` and their opposites in
+  # an if, unless, `and`, or `or`) with no write of the variable and no
+  # call on self that can write it since. A def starts guarded when it is
+  # an action and every before_action that each controller runs for it
+  # with a method ends guarded on each path that reaches the action, at
+  # least one without a condition; or when it is private or protected,
+  # no symbol names it, and the class calls it only where the variable is
+  # guarded. A write starts no guard: its value can be nil. A read that
+  # only tests the variable (`nil?`, `!`, `&.`, a condition) is fine
+  # either way and needs no guard.
+  #
+  # It is pure: the app's Ruby texts, the facts' controllers, and the
+  # types of the variables in; the notes out. It knows Prism, and nothing
+  # of Steep or files.
+  module Guarded
+    # A note for the checker: at the end of a line of a def, the variable
+    # of the class and its type without nil.
+    Note = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :owner, #: String
+      :name, #: String
+      :type #: String
+    )
+
+    # The calls on a variable that nil answers too, so a read that makes
+    # one needs no guard.
+    TESTS = %i[nil? blank? present? presence ! is_a? instance_of? kind_of? respond_to?].to_set.freeze #: Set[Symbol]
+
+    # A test that is true when the variable holds no value.
+    EMPTY = %i[nil? blank?].to_set.freeze #: Set[Symbol]
+
+    # A test that is true when the variable holds a value.
+    HELD = %i[present? presence].to_set.freeze #: Set[Symbol]
+
+    # The notes for the variables, each given as its owner, its name with
+    # the @, and the type of it the signatures write. taken holds, by
+    # path, the lines that have a note already.
+    # @rbs files: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs taken: Hash[String, Set[Integer]]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {})
+      code = Assigned::Code.new(files)
+      used = taken.transform_values(&:dup)
+      variables.sort.flat_map do |owner, name, type|
+        held = held(type) or next []
+        next [] unless code.classes.key?(owner)
+
+        Walk.new(code, controllers, owner, name.to_sym).guarded.filter_map do |found|
+          place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
+          Note.new(path: found.path, line: place, owner: owner, name: name, type: held)
+        end
+      end
+    end
+
+    # The type without nil, or nil when nil is all it holds or it holds
+    # no nil.
+    # @rbs type: String
+    #: (String) -> String?
+    def self.held(type)
+      arms = Results.arms(type)
+      return nil unless arms.include?("nil")
+
+      left = arms - ["nil"]
+      left.empty? ? nil : Results.union(left)
+    end
+
+    # The line of the def that takes the note: the def's own line, else
+    # the last line of a statement of its body that nothing follows. The
+    # note then moves no line and no column, and the checker reads it as
+    # the def's: a note inside an if or a block would hold only there.
+    # @rbs found: Assigned::Def
+    # @rbs text: String
+    # @rbs used: Set[Integer]
+    #: (Assigned::Def, String, Set[Integer]) -> Integer?
+    def self.place(found, text, used)
+      node = found.node
+      return nil if node.equal_loc
+
+      lines = text.lines
+      header = node.rparen_loc || node.name_loc
+      candidates = [header.end_line]
+      body = node.body
+      if body.is_a?(Prism::StatementsNode)
+        body.body.each { candidates << _1.location.end_line unless heredoc?(_1) }
+      end
+      line = candidates.find do |at|
+        next false if used.include?(at)
+
+        offset = at == header.end_line ? header.end_column : last_column(node, at)
+        rest = lines[at - 1].to_s.byteslice(offset..).to_s
+        offset && rest.strip.empty?
+      end
+      used << line if line
+      line
+    end
+
+    # The column where the statement that ends on the line ends.
+    # @rbs node: Prism::DefNode
+    # @rbs line: Integer
+    #: (Prism::DefNode, Integer) -> Integer
+    def self.last_column(node, line)
+      body = node.body #: Prism::StatementsNode
+      body.body.reverse.find { _1.location.end_line == line }&.location&.end_column || 0
+    end
+
+    # Whether the statement holds a heredoc, whose text runs on past the
+    # line its opening is on.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.heredoc?(node)
+      pending = [node] #: Array[Prism::Node]
+      until pending.empty?
+        child = pending.pop or break
+        case child
+        when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode
+          return true if child.opening_loc&.slice&.start_with?("<<")
+        end
+
+        pending.concat(child.compact_child_nodes)
+      end
+      false
+    end
+
+    # The defs of one variable of one class and its subclasses, and which
+    # of them read it only where it is guarded.
+    class Walk
+      # @rbs @code: Assigned::Code
+      # @rbs @controllers: Array[Facts::Controller]
+      # @rbs @owner: String
+      # @rbs @name: Symbol
+      # @rbs @calls: Hash[[String, Symbol], Array[bool]]
+      # @rbs @ends: Hash[[String, Symbol], bool]
+      # @rbs @writers: Hash[[String, Symbol], bool]
+
+      #: (Assigned::Code, Array[Facts::Controller], String, Symbol) -> void
+      def initialize(code, controllers, owner, name)
+        @code = code
+        @controllers = controllers
+        @owner = owner
+        @name = name
+        @calls = Hash.new { |hash, at| hash[at] = [] }
+        @ends = {}
+        @writers = {}
+      end
+
+      # The defs that read the variable where it needs a value, each read
+      # guarded.
+      #: () -> Array[Assigned::Def]
+      def guarded
+        defs = @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
+        entries = settle(defs)
+        defs.filter_map do |klass, name, found|
+          walk = Path.new(self, klass, @name, halts: false)
+          walk.run(found.node.body, entries.fetch([klass, name]))
+          found if walk.needed.positive? && walk.bare.empty?
+        end
+      end
+
+      # Whether a call on self from the class can write the variable: the
+      # def it reaches writes it, or calls on self that can.
+      #: (String, Symbol) -> bool
+      def writes?(klass, name)
+        key = [klass, name] #: [String, Symbol]
+        return @writers.fetch(key) if @writers.key?(key)
+
+        @writers[key] = false
+        found = @code.find(klass, name) or return false
+        node = found.last.node
+        @writers[key] = Assigned::Code.writes(node).include?(@name) || self_calls(node).any? { writes?(klass, _1) }
+      end
+
+      # The def a call on self reaches, by where it is written.
+      #: (String, Symbol) -> [String, Symbol]?
+      def target(klass, name)
+        found = @code.find(klass, name) or return nil
+        [found.first, name]
+      end
+
+      # A call site of a def, with whether the variable is guarded there.
+      #: ([String, Symbol], bool) -> void
+      def called(key, guarded) = @calls[key] << guarded
+
+      private
+
+      # Whether each def starts guarded, read again until nothing changes:
+      # a written start never makes a call less guarded.
+      #: (Array[[String, Symbol, Assigned::Def]]) -> Hash[[String, Symbol], bool]
+      def settle(defs)
+        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        loop do
+          @calls = Hash.new { |hash, at| hash[at] = [] }
+          defs.each { |klass, name, found| Path.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
+          calls = @calls
+          changed = false
+          defs.each do |klass, name, found|
+            next if found.visibility == :public || named?(name)
+
+            sites = calls.fetch([klass, name], [])
+            now = !sites.empty? && sites.all?
+            changed ||= now != entries[[klass, name]]
+            entries[[klass, name]] = now
+          end
+          return entries unless changed
+        end
+      end
+
+      # An action that each controller running it reaches only through
+      # before_actions that leave the variable guarded.
+      #: (String, Symbol, Assigned::Def) -> bool
+      def action?(klass, name, found)
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        running = @controllers.select { _1.actions.include?(name.to_s) && _1.defined[name.to_s] == place }
+        !running.empty? && running.all? { guards?(_1, name.to_s) }
+      end
+
+      # Whether the before_actions that run for the action leave the
+      # variable guarded: each one that can write it ends guarded, and one
+      # without a condition does. A block callback may write it, and the
+      # text of a block is not read here.
+      #: (Facts::Controller, String) -> bool
+      def guards?(controller, action)
+        running = controller.callbacks.select do |callback|
+          next false if (only = callback.only) && !only.include?(action)
+
+          !callback.except.include?(action)
+        end
+        return false if running.any? { _1.method.nil? }
+
+        guarding = running.select { ends_guarded?(controller.name, _1.method.to_s.to_sym) }
+        writing = running.select { writes?(controller.name, _1.method.to_s.to_sym) }
+        guarding.any? { !_1.conditional } && writing.all? { guarding.include?(_1) }
+      end
+
+      # Whether the def a callback names ends with the variable guarded on
+      # each path that goes on to the action.
+      #: (String, Symbol) -> bool
+      def ends_guarded?(klass, name)
+        key = [klass, name] #: [String, Symbol]
+        return @ends.fetch(key) if @ends.key?(key)
+
+        @ends[key] = false
+        found = @code.find(klass, name) or return false
+        @ends[key] = Path.new(self, klass, @name, halts: true).run(found.last.node.body, false) != false
+      end
+
+      #: (Symbol) -> bool
+      def named?(name) = @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
+
+      #: (Prism::Node) -> Array[Symbol]
+      def self_calls(node)
+        found = [] #: Array[Symbol]
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          found << child.name if child.is_a?(Prism::CallNode) && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
+          pending.concat(child.compact_child_nodes)
+        end
+        found
+      end
+    end
+
+    # One walk of a def's body in the order Ruby runs it, with whether the
+    # variable is guarded: true, false, or :gone where the path has ended.
+    class Path
+      # @rbs!
+      #   type state = bool | :gone
+
+      # The reads that need a value and are not guarded.
+      attr_reader :bare #: Array[Prism::Location]
+
+      # How many reads need a value.
+      attr_reader :needed #: Integer
+
+      # @rbs @walk: Walk
+      # @rbs @klass: String
+      # @rbs @name: Symbol
+      # @rbs @halts: bool
+
+      #: (Walk, String, Symbol, halts: bool) -> void
+      def initialize(walk, klass, name, halts:)
+        @walk = walk
+        @klass = klass
+        @name = name
+        @halts = halts
+        @bare = []
+        @needed = 0
+      end
+
+      #: (Prism::Node?, bool) -> state
+      def run(node, guarded) = node ? step(node, guarded) : guarded
+
+      private
+
+      #: (state, state) -> state
+      def meet(left, right)
+        return right if left == :gone
+        return left if right == :gone
+
+        left && right
+      end
+
+      # The state after a part that may not run, or may run more than
+      # once: a write there, or a call that can write, ends the guard.
+      #: (Prism::Node?, state) -> state
+      def maybe(node, state)
+        return state if node.nil? || state == :gone
+
+        step(node, state)
+        writes?(node) ? false : state
+      end
+
+      #: (Prism::Node) -> bool
+      def writes?(node)
+        return true if Assigned::Code.writes(node).include?(@name)
+
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          if child.is_a?(Prism::CallNode) && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode)) && @walk.writes?(@klass, child.name)
+            return true
+          end
+
+          pending.concat(child.compact_child_nodes)
+        end
+        false
+      end
+
+      #: (Prism::Node?) -> bool
+      def ours?(node) = node.is_a?(Prism::InstanceVariableReadNode) && node.name == @name
+
+      # What a condition says of the variable: :held when it is true only
+      # when the variable holds a value, :empty when it is true only when
+      # it holds none, nil when it says neither.
+      #: (Prism::Node?) -> Symbol?
+      def test(node)
+        node = node.body.body.last if node.is_a?(Prism::ParenthesesNode) && node.body.is_a?(Prism::StatementsNode) && node.body.body.size == 1
+        return :held if ours?(node)
+        return nil unless node.is_a?(Prism::CallNode)
+
+        if node.name == :! && node.arguments.nil?
+          inner = test(node.receiver)
+          return { held: :empty, empty: :held }[inner] if inner
+        end
+        return nil unless ours?(node.receiver) && node.arguments.nil?
+        return :empty if EMPTY.include?(node.name)
+
+        HELD.include?(node.name) ? :held : nil
+      end
+
+      # Steps a condition, then the two branches with what it says.
+      #: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
+      def branch(predicate, state, yes, no)
+        said = test(predicate)
+        at = said ? state : step(predicate, state)
+        return at if at == :gone
+
+        meet(step(yes, at || said == :held), no ? step(no, at || said == :empty) : (at || said == :empty))
+      end
+
+      #: (Prism::Node?, state) -> state
+      def step(node, state)
+        return state if state == :gone || node.nil?
+
+        case node
+        when Prism::InstanceVariableReadNode
+          read(node, state)
+          state
+        when Prism::InstanceVariableWriteNode
+          after = step(node.value, state)
+          after == :gone || node.name != @name ? after : false
+        when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          after = step(node.value, state)
+          after == :gone || node.name != @name ? after : false
+        when Prism::MultiWriteNode
+          after = step(node.value, state)
+          targets = [*node.lefts, node.rest, *node.rights].compact
+          after != :gone && targets.any? { _1.is_a?(Prism::InstanceVariableTargetNode) && _1.name == @name } ? false : after
+        when Prism::StatementsNode
+          node.body.inject(state) { |at, child| step(child, at) }
+        when Prism::ParenthesesNode then step(node.body, state)
+        when Prism::BeginNode
+          body = step(node.else_clause, step(node.statements, state))
+          rescued = rescues(node.rescue_clause, state == true && !writes?(node))
+          ensured = maybe(node.ensure_clause&.statements, state)
+          ensured == :gone ? :gone : meet(body, rescued)
+        when Prism::RescueModifierNode then meet(step(node.expression, state), step(node.rescue_expression, false))
+        when Prism::IfNode then branch(node.predicate, state, node.statements, node.subsequent)
+        when Prism::UnlessNode then branch(node.predicate, state, node.else_clause, node.statements)
+        when Prism::ElseNode then step(node.statements, state)
+        when Prism::CaseNode, Prism::CaseMatchNode
+          at = step(node.predicate, state)
+          branches = node.conditions.map do |branch|
+            case branch
+            when Prism::WhenNode then step(branch.statements, branch.conditions.inject(at) { |each, condition| step(condition, each) })
+            else step(branch.statements, step(branch.pattern, at))
+            end
+          end #: Array[state]
+          branches.inject(node.else_clause ? step(node.else_clause, at) : at) { |left, right| meet(left, right) }
+        when Prism::WhileNode, Prism::UntilNode
+          at = step(node.predicate, state)
+          maybe(node.statements, at)
+        when Prism::AndNode
+          at = test(node.left) ? state : step(node.left, state)
+          return at if at == :gone
+
+          right = step(node.right, at || test(node.left) == :held)
+          meet(at || test(node.left) == :empty, right)
+        when Prism::OrNode
+          at = test(node.left) ? state : step(node.left, state)
+          return at if at == :gone
+
+          right = step(node.right, at || test(node.left) == :empty)
+          meet(at || test(node.left) == :held, right)
+        when Prism::ReturnNode, Prism::BreakNode, Prism::NextNode
+          step(node.arguments, state)
+          :gone
+        when Prism::BlockNode, Prism::LambdaNode then maybe(node.body, state)
+        when Prism::DefNode then state
+        when Prism::CallNode then call(node, state)
+        else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+        end
+      end
+
+      # A read of the variable: one that only tests it needs no value.
+      #: (Prism::InstanceVariableReadNode, state) -> void
+      def read(node, state)
+        return unless node.name == @name
+
+        @needed += 1
+        @bare << node.location unless state == true
+      end
+
+      #: (Prism::RescueNode?, state) -> state
+      def rescues(clause, state)
+        return :gone unless clause
+
+        meet(step(clause.statements, state), rescues(clause.subsequent, state))
+      end
+
+      #: (Prism::CallNode, state) -> state
+      def call(node, state)
+        receiver = node.receiver
+        at = if ours?(receiver) && (TESTS.include?(node.name) || node.safe_navigation?)
+               state
+             else
+               step(receiver, state)
+             end
+        at = step(node.arguments, at)
+        block = node.block
+        at = maybe(block, at) if block
+        return at if at == :gone
+
+        on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        return at unless on_self
+        return :gone if receiver.nil? && (@halts ? Assigned::HALTS : Assigned::ENDS).include?(node.name)
+
+        key = @walk.target(@klass, node.name)
+        @walk.called(key, at == true) if key
+        @walk.writes?(@klass, node.name) ? false : at
+      end
+    end
+  end
+end

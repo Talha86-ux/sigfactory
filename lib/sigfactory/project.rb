@@ -24,6 +24,7 @@ module Sigfactory
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
+    # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
@@ -93,6 +94,7 @@ module Sigfactory
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
       @unsaved_at = {}
+      @held_at = {}
       @templates = {}
       @loaded = false
       @checked = Set.new
@@ -165,6 +167,15 @@ module Sigfactory
       @unsaved_at = notes
     end
 
+    # Names the lines of defs that read an instance variable only where it
+    # holds a value, by path, each with the variable's name and its type
+    # without nil (Guarded). The checker then reads it so in that def.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def held_at(notes)
+      @held_at = notes
+    end
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -187,6 +198,8 @@ module Sigfactory
 
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
+      held = @held_at[path]
+      text = Implements.held(text, held) if held
       Implements.annotate(text, @known, @self_of, @instance_of)
     end
 
@@ -361,6 +374,7 @@ module Sigfactory
       @added_libraries = other.added_libraries
       @known, @self_of, @instance_of = other.implemented
       @unsaved_at = other.unsaved_notes
+      @held_at = other.held_notes
       @templates = other.templates
       @service = nil
       reread
@@ -380,6 +394,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes = @unsaved_at
+
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def held_notes = @held_at
 
     private
 

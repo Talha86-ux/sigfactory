@@ -4,6 +4,7 @@
 require "json"
 require "optparse"
 require_relative "assigned"
+require_relative "guarded"
 require_relative "init"
 require_relative "workspace"
 require_relative "project"
@@ -525,14 +526,35 @@ module Sigfactory
           return nil
         end
       else
-        write_signatures(project, facts, declared, sources)
+        _, decisions, = write_signatures(project, facts, declared, sources)
       end
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.
       project.templating(Templates.read(facts)) if facts.check_templates
-      [project, facts, denied_claims(declared, facts, sources), unsaved_code(project, facts), declared, sources]
+      unsaved = unsaved_code(project, facts)
+      held_code(project, facts, decisions, unsaved)
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
+    end
+
+    # The defs that read an instance variable only where it holds a value,
+    # where types from bodies gave it a type with nil. The project gets a
+    # note there with the type without nil: the checker narrows no
+    # instance variable, so a guarded read would be flagged as a read of
+    # nil. A def where a note cannot go keeps the type with nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # @rbs unsaved: Array[Unsaved::Note]
+    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note]) -> void
+    def held_code(project, facts, decisions, unsaved)
+      variables = decisions.variables.filter_map { |variable| (type = variable.type) && [variable.owner, variable.name, type] } #: Array[[String, String, String]]
+      return if variables.empty?
+
+      taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
+      notes = Guarded.notes(ruby_texts(project), facts.controllers, variables, taken: taken)
+      project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
     end
 
     # The defs and blocks of the checked code that run before a model's row

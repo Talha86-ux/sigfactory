@@ -1,0 +1,233 @@
+# Generated from lib/sigfactory/guarded.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the defs that read an instance variable only where it holds a
+  # value, so the checker can read it there without nil.
+  #
+  # The checker never narrows an instance variable: after
+  # `return unless @user` it still reads `@user` as `User | nil`, and so it
+  # does in an action that a before_action guards. A type with nil would
+  # then flag every guarded read. A `@type ivar` note in the def tells the
+  # checker the type in that def; the note holds for the whole def, so a
+  # def gets one only when each read of the variable in it is guarded.
+  #
+  # A read is guarded when, on every path to it, a test of the variable
+  # has excluded nil (`@x.nil?`, `!@x`, `@x.blank?` and their opposites in
+  # an if, unless, `and`, or `or`) with no write of the variable and no
+  # call on self that can write it since. A def starts guarded when it is
+  # an action and every before_action that each controller runs for it
+  # with a method ends guarded on each path that reaches the action, at
+  # least one without a condition; or when it is private or protected,
+  # no symbol names it, and the class calls it only where the variable is
+  # guarded. A write starts no guard: its value can be nil. A read that
+  # only tests the variable (`nil?`, `!`, `&.`, a condition) is fine
+  # either way and needs no guard.
+  #
+  # It is pure: the app's Ruby texts, the facts' controllers, and the
+  # types of the variables in; the notes out. It knows Prism, and nothing
+  # of Steep or files.
+  module Guarded
+    # A note for the checker: at the end of a line of a def, the variable
+    # of the class and its type without nil.
+    class Note < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      def self.new: (String path, Integer line, String owner, String name, String type) -> instance
+                  | (path: String, line: Integer, owner: String, name: String, type: String) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :name, :type ]
+
+      def members: () -> [ :path, :line, :owner, :name, :type ]
+    end
+
+    # The calls on a variable that nil answers too, so a read that makes
+    # one needs no guard.
+    TESTS: Set[Symbol]
+
+    # A test that is true when the variable holds no value.
+    EMPTY: Set[Symbol]
+
+    # A test that is true when the variable holds a value.
+    HELD: Set[Symbol]
+
+    # The notes for the variables, each given as its owner, its name with
+    # the @, and the type of it the signatures write. taken holds, by
+    # path, the lines that have a note already.
+    # @rbs files: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs taken: Hash[String, Set[Integer]]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
+
+    # The type without nil, or nil when nil is all it holds or it holds
+    # no nil.
+    # @rbs type: String
+    # : (String) -> String?
+    def self.held: (String) -> String?
+
+    # The line of the def that takes the note: the def's own line, else
+    # the last line of a statement of its body that nothing follows. The
+    # note then moves no line and no column, and the checker reads it as
+    # the def's: a note inside an if or a block would hold only there.
+    # @rbs found: Assigned::Def
+    # @rbs text: String
+    # @rbs used: Set[Integer]
+    # : (Assigned::Def, String, Set[Integer]) -> Integer?
+    def self.place: (Assigned::Def, String, Set[Integer]) -> Integer?
+
+    # The column where the statement that ends on the line ends.
+    # @rbs node: Prism::DefNode
+    # @rbs line: Integer
+    # : (Prism::DefNode, Integer) -> Integer
+    def self.last_column: (Prism::DefNode, Integer) -> Integer
+
+    # Whether the statement holds a heredoc, whose text runs on past the
+    # line its opening is on.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.heredoc?: (Prism::Node) -> bool
+
+    # The defs of one variable of one class and its subclasses, and which
+    # of them read it only where it is guarded.
+    class Walk
+      @writers: Hash[[ String, Symbol ], bool]
+
+      @ends: Hash[[ String, Symbol ], bool]
+
+      @calls: Hash[[ String, Symbol ], Array[bool]]
+
+      @name: Symbol
+
+      @owner: String
+
+      @controllers: Array[Facts::Controller]
+
+      @code: Assigned::Code
+
+      # : (Assigned::Code, Array[Facts::Controller], String, Symbol) -> void
+      def initialize: (Assigned::Code, Array[Facts::Controller], String, Symbol) -> void
+
+      # The defs that read the variable where it needs a value, each read
+      # guarded.
+      # : () -> Array[Assigned::Def]
+      def guarded: () -> Array[Assigned::Def]
+
+      # Whether a call on self from the class can write the variable: the
+      # def it reaches writes it, or calls on self that can.
+      # : (String, Symbol) -> bool
+      def writes?: (String, Symbol) -> bool
+
+      # The def a call on self reaches, by where it is written.
+      # : (String, Symbol) -> [String, Symbol]?
+      def target: (String, Symbol) -> [ String, Symbol ]?
+
+      # A call site of a def, with whether the variable is guarded there.
+      # : ([String, Symbol], bool) -> void
+      def called: ([ String, Symbol ], bool) -> void
+
+      private
+
+      # Whether each def starts guarded, read again until nothing changes:
+      # a written start never makes a call less guarded.
+      # : (Array[[String, Symbol, Assigned::Def]]) -> Hash[[String, Symbol], bool]
+      def settle: (Array[[ String, Symbol, Assigned::Def ]]) -> Hash[[ String, Symbol ], bool]
+
+      # An action that each controller running it reaches only through
+      # before_actions that leave the variable guarded.
+      # : (String, Symbol, Assigned::Def) -> bool
+      def action?: (String, Symbol, Assigned::Def) -> bool
+
+      # Whether the before_actions that run for the action leave the
+      # variable guarded: each one that can write it ends guarded, and one
+      # without a condition does. A block callback may write it, and the
+      # text of a block is not read here.
+      # : (Facts::Controller, String) -> bool
+      def guards?: (Facts::Controller, String) -> bool
+
+      # Whether the def a callback names ends with the variable guarded on
+      # each path that goes on to the action.
+      # : (String, Symbol) -> bool
+      def ends_guarded?: (String, Symbol) -> bool
+
+      # : (Symbol) -> bool
+      def named?: (Symbol) -> bool
+
+      # : (Prism::Node) -> Array[Symbol]
+      def self_calls: (Prism::Node) -> Array[Symbol]
+    end
+
+    # One walk of a def's body in the order Ruby runs it, with whether the
+    # variable is guarded: true, false, or :gone where the path has ended.
+    class Path
+      type state = bool | :gone
+
+      # The reads that need a value and are not guarded.
+      attr_reader bare: Array[Prism::Location]
+
+      # How many reads need a value.
+      attr_reader needed: Integer
+
+      @halts: bool
+
+      @name: Symbol
+
+      @klass: String
+
+      @walk: Walk
+
+      # : (Walk, String, Symbol, halts: bool) -> void
+      def initialize: (Walk, String, Symbol, halts: bool) -> void
+
+      # : (Prism::Node?, bool) -> state
+      def run: (Prism::Node?, bool) -> state
+
+      private
+
+      # : (state, state) -> state
+      def meet: (state, state) -> state
+
+      # The state after a part that may not run, or may run more than
+      # once: a write there, or a call that can write, ends the guard.
+      # : (Prism::Node?, state) -> state
+      def maybe: (Prism::Node?, state) -> state
+
+      # : (Prism::Node) -> bool
+      def writes?: (Prism::Node) -> bool
+
+      # : (Prism::Node?) -> bool
+      def ours?: (Prism::Node?) -> bool
+
+      # What a condition says of the variable: :held when it is true only
+      # when the variable holds a value, :empty when it is true only when
+      # it holds none, nil when it says neither.
+      # : (Prism::Node?) -> Symbol?
+      def test: (Prism::Node?) -> Symbol?
+
+      # Steps a condition, then the two branches with what it says.
+      # : (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
+      def branch: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
+
+      # : (Prism::Node?, state) -> state
+      def step: (Prism::Node?, state) -> state
+
+      # A read of the variable: one that only tests it needs no value.
+      # : (Prism::InstanceVariableReadNode, state) -> void
+      def read: (Prism::InstanceVariableReadNode, state) -> void
+
+      # : (Prism::RescueNode?, state) -> state
+      def rescues: (Prism::RescueNode?, state) -> state
+
+      # : (Prism::CallNode, state) -> state
+      def call: (Prism::CallNode, state) -> state
+    end
+  end
+end

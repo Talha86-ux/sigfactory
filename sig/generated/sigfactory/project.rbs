@@ -12,6 +12,8 @@ module Sigfactory
 
     @templates: Hash[String, Templates::Read]
 
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -112,6 +114,13 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def unsaved_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines of defs that read an instance variable only where it
+    # holds a value, by path, each with the variable's name and its type
+    # without nil (Guarded). The checker then reads it so in that def.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def held_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
 
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
@@ -242,6 +251,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, [String, String]]]
+    def held_notes: () -> Hash[String, Hash[Integer, [ String, String ]]]
 
     private
 

@@ -7,23 +7,27 @@
 module Refusals
   ORDER = %w[no_type unchecked interface fixed other].freeze
   INTERFACE = /goes through the interface ([^,]+),/
+  # Routes and default renders that reach a method without spelling its name.
+  ROUTED = /by its conventional name|a resources route may reach|without spelling its name|a route may reach .* by name|a route of this file may reach|renders this template by default/
 
   def self.kind(reason)
     case reason
     when /the receiver is untyped|could not resolve the call/ then "no_type"
     when /a template names |file the type checker did not read/ then "unchecked"
     when INTERFACE then "interface"
-    when /constructor called through|declared by a library|looks up .* by name|names the method by a literal|calls the method by name|alias names the method|observes the method name/
+    when /constructor called through|declared by a library|looks up .* by name|alias names the method|observes the method name/, ROUTED
       "fixed"
     else "other"
     end
   end
 
-  # A route may be reported as an assumption even for a successful rename.
-  # A bare spelling alone does not tell us that another program calls it.
+  # A name is fixed only when something outside the app's own spelling
+  # decides it: a library, Rails' conventions, or a route that does not
+  # spell the action. A spelling in the app (a literal, `&:name`, a route
+  # that names the action) is an edit tydy can make, so it does not fix
+  # the name, and a router assumption on a successful rename does not either.
   def self.fixed?(answer)
-    answer.blockers.any? { kind(_1.fetch("reason")) == "fixed" } ||
-      answer.assumptions.any? { _1.fetch("reason").include?("which a router calls by name") }
+    answer.blockers.any? { kind(_1.fetch("reason")) == "fixed" }
   end
 
   def self.count(methods, allowed = [])

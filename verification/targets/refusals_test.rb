@@ -25,11 +25,28 @@ class RefusalsTest < Minitest::Test
     assert_equal({ "::Parcel::_Record" => 2 }, counts["interfaces"])
   end
 
-  def test_a_route_also_removes_a_success_from_the_second_numerator
+  def test_a_spelled_route_leaves_a_success_free
     route = Answer.new([], [{ "reason" => "the string names show as an action, which a router calls by name" }])
     counts = Refusals.count([], [route, answer([])])
-    assert_equal 1, counts["fixed_names"]
-    assert_equal 1, counts["free_renamable"]
+    assert_equal 0, counts["fixed_names"]
+    assert_equal 2, counts["free_renamable"]
+  end
+
+  def test_a_spelling_in_the_app_does_not_fix_the_name
+    ["the string \"price\" names the method by a literal", "send calls the method by name"].each do |reason|
+      assert_equal "other", Refusals.kind(reason)
+    end
+  end
+
+  def test_a_route_or_a_render_that_does_not_spell_the_name_fixes_it
+    ["resources :posts on line 3 reaches show by its conventional name",
+     "a resources route may reach show without spelling it, and tydy does not read routes",
+     "a route on this line reaches PostsController#show without spelling its name",
+     "a route may reach show by name: the routes call a method",
+     "a route of this file may reach show, and it was not compiled: no text",
+     "Rails renders this template by default for show, so its file name follows the action's name"].each do |reason|
+      assert_equal "fixed", Refusals.kind(reason), reason
+    end
   end
 
   def test_reason_order_cannot_change_the_partition

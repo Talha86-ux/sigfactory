@@ -8,11 +8,13 @@
 # folder, so it needs `lean` and no application.
 
 require "minitest/autorun"
+require "hegel"
 require_relative "../../../contract_case"
 require_relative "order_columns"
 
 class OrderColumnsCertificateTest < Minitest::Test
   include Contracts::ContractCase
+  include Hegel::Syntax::Methods
 
   LAST = "  def last: (?nil) -> ::Parcel?\n          | (::Integer) -> ::Array[::Parcel]\n"
 
@@ -48,6 +50,31 @@ class OrderColumnsCertificateTest < Minitest::Test
       "a column too few" => { text: signatures(%w[id]) },
       "a last of another class" => { columns: %w[id], text: signatures(%w[id], last: LAST.sub("::Array[::Parcel]", "::Array[::Stamp]")) }
     ) { |columns: %w[id label], text: signatures(%w[id label])| certify(columns, text) }
+  end
+
+  def test_the_written_keys_survive_the_round_trip_in_both_positions
+    Hegel.test(test_cases: 40, seed: 12) do |tc|
+      size = tc.draw(integers(min_value: 1, max_value: 12))
+      columns = Array.new(size) { |i| "stamp_#{i}" }
+      members = Contracts::Written.new(signatures(columns)).methods("Parcel", :order, kind: :singleton)
+      decoded = Contracts::OrderColumns.send(:decode_order, members.first.overloads.map(&:method_type))
+      assert_equal columns, decoded.fetch(:keys)
+      assert_equal columns, decoded.fetch(:rest)
+    end
+  end
+
+  def test_a_single_key_is_required_in_both_positions
+    columns = %w[stamp_0]
+    [true, false].each do |raw|
+      order = Contracts::OrderColumns.order_members(columns, "::Parcel", raw:)
+      text = signatures(columns, order:, last: raw ? LAST : "")
+      report = { models: [{ name: "Parcel", order_columns: columns, raw:, class_order: true, class_last: raw, collection: false }] }
+      assert_certificate(
+        "the wrong key in both positions" => [changed(text, ":stamp_0", ":label")],
+        "a different rest" => [changed(text, "*(:stamp_0)", "*(:label)")],
+        "no rest" => [changed(text, ", *(:stamp_0)", "")]
+      ) { |signature = text| certified("order_columns", report:, signatures: signature) }
+    end
   end
 
   # Without the finders, the relation has the Symbol and hash forms alone,

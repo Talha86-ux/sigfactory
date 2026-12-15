@@ -179,16 +179,17 @@ module Contracts
             function.required_keywords.empty? && function.optional_keywords.empty? && !function.rest_keywords && type.type_params.empty? && !type.block
           first = lone ? function.required_positionals.first.type : nil
           tail = function.rest_positionals&.type
-          takes = if first.is_a?(RBS::Types::Union) && first.types.all? { _1.is_a?(RBS::Types::Literal) && _1.literal.is_a?(Symbol) }
-                    keys, rest = first.types.map { _1.literal.to_s }, union_literals(tail, Symbol)
+          symbols = literals(first, Symbol)
+          takes = if symbols.any?
+                    keys, rest = symbols, literals(tail, Symbol)
                     :keys
                   elsif first.is_a?(RBS::Types::Record)
                     fields = first.all_fields.to_h { |field, (field_type, required)| [field.to_s, required ? nil : field_type.to_s] }
                     :fields
                   elsif first.is_a?(RBS::Types::ClassInstance) && first.to_s == "::Arel::Nodes::SqlLiteral"
                     :literal
-                  elsif first.is_a?(RBS::Types::Union) && first.types.all? { _1.is_a?(RBS::Types::Literal) && _1.literal.is_a?(String) }
-                    texts, rest_texts = first.types.map(&:literal), union_literals(tail, String)
+                  elsif (strings = literals(first, String)).any?
+                    texts, rest_texts = strings, literals(tail, String)
                     :texts
                   else
                     :other
@@ -199,9 +200,12 @@ module Contracts
           counts: [keys.size, rest.size, fields.size, texts.size, rest_texts.size] }
       end
 
-      def union_literals(type, kind)
-        return [] unless type.is_a?(RBS::Types::Union)
-        type.types.select { _1.is_a?(RBS::Types::Literal) && _1.literal.is_a?(kind) }.map { _1.literal.to_s }
+      # RBS removes the parentheses around a single column, so the
+      # argument and its rest are literals when there is only one key.
+      def literals(type, kind)
+        members = type.is_a?(RBS::Types::Union) ? type.types : [type]
+        return [] unless members.all? { _1.is_a?(RBS::Types::Literal) && _1.literal.is_a?(kind) }
+        members.map { _1.literal.to_s }
       end
 
       # What the written overloads give one column, in the words of the

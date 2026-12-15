@@ -13,7 +13,7 @@
 
 require "prism"
 require_relative "../../contract"
-require_relative "../../../values/portable_numeric"
+require_relative "../numeric_parsers/portable_numeric"
 
 module Contracts
   class ParsedCollections < Contract

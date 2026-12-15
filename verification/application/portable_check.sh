@@ -20,9 +20,13 @@ fi
 # the target's bundle: SIGFACTORY_TARGET_GEMFILE names it where the shop cannot
 # boot on the target's gems (CodeTriage has no sqlite3), and falls back to
 # SIGFACTORY_CONFORMANCE_GEMFILE.
+# A conformance on the application boots a copy of the target, and only
+# SIGFACTORY_TARGET_GEMFILE names one (application/application_of_run.rb).
 target_gemfile=$conformance_gemfile
+named_target_gemfile=
 if [[ -n ${SIGFACTORY_TARGET_GEMFILE:-} ]]; then
   target_gemfile=$(cd "$(dirname "$SIGFACTORY_TARGET_GEMFILE")" && pwd)/$(basename "$SIGFACTORY_TARGET_GEMFILE")
+  named_target_gemfile=$target_gemfile
 fi
 # SIGFACTORY_CANDIDATES names files or folders of signatures that
 # sigfactory did not make, with a colon between two. Each method type in
@@ -136,14 +140,16 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
       conformance "$folder/${contract}_conformance.rb" "${given[@]}" --lock "$app/Gemfile.lock" --cache "$cache" > "$output/contracts/$contract/observations.json"
     elif [[ ,$reads, == *,application,* ]]; then
       (
-        # The application of the run: the copy of the target where a
-        # bundle of its own is named, which holds that Gemfile, and the
-        # shop otherwise. The conformance boots the folder it runs in, in
-        # the test environment. Nothing keys what the application's own
-        # code answers, so the result is never a kept one.
-        if [[ -n $target_gemfile && $target_gemfile != "$conformance_gemfile" ]]; then
+        # The application of the run: the copy of the target that
+        # SIGFACTORY_TARGET_GEMFILE names, or the shop when the run checks
+        # the shop. A target run with no copy stops here with the reason.
+        # The conformance boots the folder it runs in, in the test
+        # environment. Nothing keys what the application's own code
+        # answers, so the result is never a kept one.
+        application=$(ruby verification/application/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile")
+        if [[ $application != "$root/test/fixture/shop" ]]; then
           target_bundle
-          cd "${target_gemfile%/*}"
+          cd "$application"
         else
           conformance_bundle
           # The shop configures a development database alone; its test

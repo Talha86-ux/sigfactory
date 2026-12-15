@@ -33,18 +33,31 @@ get its calls, such as for
 [a comparison with another set of signatures](../metrics/README.md#with-and-without-the-rbs-collection).
 Keep it local too.
 
-The conformances boot the shop with the shop's own gems. When the target locks
-other versions, set `SIGFACTORY_CONFORMANCE_GEMFILE` to the Gemfile of a copy of
-the target whose bundle is installed, and the conformances load those gems
-instead, so they observe the versions the target locks.
+Two variables say where the conformances run on a target:
+
+- `SIGFACTORY_TARGET_GEMFILE` names the Gemfile of a copy of the target whose
+  bundle is installed. The conformances that boot the application, those a
+  contract marks `on: :application`, boot that copy, and the conformances that
+  load gems and not the shop, such as Nokogiri's, use its bundle. It is the
+  only variable that names the application: a target run in which such a
+  conformance runs stops without it, and stops when it names the shop or a
+  folder with no `config/application.rb`
+  ([application_of_run.rb](application_of_run.rb)).
+- `SIGFACTORY_CONFORMANCE_GEMFILE` names the gems the shop boots on. The
+  conformances that boot the shop load the shop's own gems by default; when
+  the target locks other versions, name a Gemfile with those versions, so they
+  observe the versions the target locks. It never makes the shop the
+  application of a target run. Without `SIGFACTORY_TARGET_GEMFILE`, the
+  conformances that load gems use this bundle.
 
 ```sh
-SIGFACTORY_CONFORMANCE_GEMFILE=/path/to/prepared-copy/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+SIGFACTORY_TARGET_GEMFILE=/path/to/booted-copy/Gemfile SIGFACTORY_CONFORMANCE_GEMFILE=/path/to/shop-gems/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
 ```
 
-When the shop cannot boot on the target's gems, such as a target without
-sqlite3, set `SIGFACTORY_TARGET_GEMFILE` instead. Only the conformances that load
-gems and not the shop, such as Nokogiri's, then use the target's bundle.
+The shop's Gemfile with another lock must hold what the shop needs at the
+target's versions: with the shop's own lock and a target that locks another
+globalid, the run stops with "Could not find 'globalid'".
+[targets/run.sh](../targets/run.sh) makes both for CodeTriage and Lobsters.
 
 A source marker is one line, or a list of the lines that different versions
 write for the same behavior. Add a version's line to the list only after

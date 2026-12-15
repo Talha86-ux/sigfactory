@@ -4,7 +4,8 @@
 # a made-up parcel model and a concern: a callback method, a callback
 # block, a condition, a method reached through two calls, a method in the
 # concern, a writer, and a method that nothing reaches. Then the errors
-# of the second group that sit in the reached code.
+# of the second group that sit in the reached code, and the lines that
+# can take a note about self.
 
 require "minitest/autorun"
 require_relative "unsaved_code"
@@ -103,5 +104,77 @@ class UnsavedCodeTest < Minitest::Test
       { path: "app/models/parcel.rb", line: 24, id: "Ruby::NoMethod", through: "writer label= > shout" },
       { path: "app/models/concerns/stamped.rb", line: 2, id: "Ruby::NoMethod", through: "validate > weight_known > stamp_text" }
     ], Contracts::UnsavedCode.within(errors, reached)
+  end
+  def test_a_reached_def_or_block_in_the_models_own_class_takes_a_note_on_its_opening_line
+    places, left = Contracts::UnsavedCode.places(FILES, reached)
+    assert_equal [
+      { owner: "::Parcel", path: "app/models/parcel.rb", line: 17, through: "validate > weight_known" },
+      { owner: "::Parcel", path: "app/models/parcel.rb", line: 9, through: "writer label=" },
+      { owner: "::Parcel", path: "app/models/parcel.rb", line: 23, through: "writer label= > shout" }
+    ], places.map(&:to_h)
+    one_line = "the line its parameters end on holds more, or it has no line of its own"
+    assert_equal [
+      ["app/models/parcel.rb", 7, one_line], ["app/models/parcel.rb", 5, one_line],
+      ["app/models/concerns/stamped.rb", 2, "it is written in a module, a singleton class, or another def"],
+      ["app/models/parcel.rb", 21, one_line]
+    ], left.map { _1.values_at(:path, :first, :left) }
+  end
+
+  LEDGER = <<~RUBY
+    class Record
+      def settle
+        total
+      end
+    end
+
+    module Post
+      class Ledger < Record
+        validate do
+          check
+        end
+
+        before_save do |ledger| # keeps the total
+          total
+        end
+
+        validate -> do
+          check
+        end
+
+        def check(strict = true,
+                  deep: false)
+          total
+        end
+
+        class << self
+          def open
+            new
+          end
+        end
+      end
+    end
+  RUBY
+
+  def at(owner, first, last, through) = Contracts::UnsavedCode::Reached.new(owner:, path: "app/models/ledger.rb", first:, last:, through:)
+
+  def test_the_note_goes_where_the_parameters_end_and_only_where_self_is_the_model
+    rows = [at("Post::Ledger", 9, 11, "validate block"), at("Post::Ledger", 13, 15, "before_save block"),
+            at("Post::Ledger", 17, 19, "validate block"), at("Post::Ledger", 21, 24, "validate block > check"),
+            at("Post::Ledger", 2, 4, "before_save block > settle"), at("Post::Ledger", 27, 29, "open"), at("Post::Ledger", 40, 41, "gone")]
+    places, left = Contracts::UnsavedCode.places({ "app/models/ledger.rb" => LEDGER }, rows)
+    assert_equal [["::Post::Ledger", 9], ["::Post::Ledger", 17], ["::Post::Ledger", 22]], places.map { [_1.owner, _1.line] }
+    assert_equal({
+      13 => "the line its parameters end on holds more, or it has no line of its own",
+      2 => "it is written in ::Record, where self is more than this model",
+      27 => "it is written in a module, a singleton class, or another def",
+      40 => "no def and no block spans these lines"
+    }, left.to_h { [_1[:first], _1[:left]] })
+  end
+
+  def test_code_that_two_models_reach_takes_one_note_where_one_of_them_is_its_class
+    rows = [at("Post::Ledger", 2, 4, "before_save block > settle"), at("Record", 2, 4, "validate > settle")]
+    places, left = Contracts::UnsavedCode.places({ "app/models/ledger.rb" => LEDGER }, rows)
+    assert_equal [{ owner: "::Record", path: "app/models/ledger.rb", line: 2, through: "validate > settle" }], places.map(&:to_h)
+    assert_empty left
   end
 end

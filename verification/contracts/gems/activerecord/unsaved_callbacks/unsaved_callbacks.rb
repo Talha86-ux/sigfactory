@@ -7,9 +7,9 @@
 # whose row is not written yet, or holds other values than the record:
 # each callback of those chains, each writer that the model's own code
 # defines, and initialize, with what they reach through calls on self
-# (contracts/unsaved_code.rb). The pipeline then tells apart the errors
-# of the second group of the saved world that sit in that code, where a
-# kept nil is real.
+# (contracts/unsaved_code.rb). The pipeline then makes the checker read
+# self in that code as a record that may not be saved yet, where a kept
+# nil is real (contracts/saved_world.rb).
 #
 # Boundary: this file reads the rows of a booted copy on the models and
 # the application's files. It loads no gem;

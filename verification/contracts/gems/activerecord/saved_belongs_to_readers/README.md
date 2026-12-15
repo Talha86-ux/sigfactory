@@ -38,5 +38,5 @@ The key of a saved record holds a value, since the column is NOT NULL, and the f
 
 - No row of the target is deleted between the load of the record and the read. The foreign key refuses the delete while the row is in the database, and a loaded target is kept.
 - The code does not assign nil to the reader or to the key of a saved record.
-- The reader runs on a record that the database holds. A callback before the first save, and code on a record from `new`, can see the nil: those errors are real there, and they are in the second group.
+- The reader runs on a record that the database holds. A callback before the first save, and code on a record from `new`, can see the nil. The second text of the pipeline gives a record from `new`, and self in the code before the write, a type that keeps the nil, so those errors stay in the first group ("The saved world" in [the layout](../../../README.md)).
 - The foreign key is checked by the database for every row.

@@ -12,7 +12,7 @@ It writes no signature. It names the code that can run while a record's row does
 
 The callbacks and the place of each method come from a booted copy of the application (`models/writer_conformance.rb`), because a concern, a parent class, or a gem can add a callback that the model's text does not show. A run with no booted copy says nothing.
 
-Its report has `chains`, the chains and kinds its conformance saw run before the write, and `reached`, one row per def or block with its owner, path, first and last line, and `through`, the names that lead to it, such as `validate > check_weight > label`. The pipeline lists the errors of the saved world's second group that sit in those lines as `unsaved` ("The saved world" in [the layout](../../../README.md)).
+Its report has `chains`, the chains and kinds its conformance saw run before the write, and `reached`, one row per def or block with its owner, path, first and last line, and `through`, the names that lead to it, such as `validate > check_weight > label`. The pipeline makes the checker read self in that code as a record that may not be saved yet, and lists the errors that only that type gives as `unsaved` ("The saved world" in [the layout](../../../README.md)).
 
 ## What it stands on
 

@@ -33,4 +33,4 @@ A NOT NULL column holds no NULL in a row of the database, and the lines above gi
 
 - Each stored value is one that the column's own type wrote. A row that other SQL wrote can hold a value that the type reads as nil.
 - The code does not assign nil to the attribute of a saved record.
-- The reader runs on a record that the database holds. A callback before the first save, and code on a record from `new`, can see the nil: those errors are real there, and they are in the second group.
+- The reader runs on a record that the database holds. A callback before the first save, and code on a record from `new`, can see the nil. The second text of the pipeline gives a record from `new`, and self in the code before the write, a type that keeps the nil, so those errors stay in the first group ("The saved world" in [the layout](../../../README.md)).

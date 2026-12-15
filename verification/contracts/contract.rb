@@ -373,11 +373,13 @@ module Contracts
     #
     # The contract adds no signature by this, and the signatures keep
     # the nil. The pipeline writes a second text from them, the saved
-    # world (saved_world.rb), and checks the application against both:
-    # an error that only the kept nil gives is listed apart. A reader
-    # that the signatures at the end write with another type than
-    # `written:` is left as it is there. The report holds the readers as
-    # `saved`.
+    # world (saved_world.rb): the class holds the reader as a saved
+    # record gives it, and a record that may not be saved yet has a
+    # type of its own that keeps the nil. It checks the application
+    # against both texts, and an error that passes in the second is
+    # listed apart. A reader that the signatures at the end write with
+    # another type than `written:` is left as it is there. The report
+    # holds the readers as `saved`.
     def when_saved(owner, reader, written:, gives:, because:)
       types = [written, gives].map { RBS::Parser.parse_type(_1)&.to_s }
       raise ArgumentError, "#{@contract.name}: #{owner}##{reader} gives #{gives} once saved, which is the type it is written with" if types.uniq.one?

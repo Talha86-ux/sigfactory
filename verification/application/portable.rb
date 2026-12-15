@@ -471,20 +471,36 @@ module Portable
     hinted, report[:candidates] = Candidates.render(standard, output, loaded)
     report[:with_candidates] = hinted == standard ? report[:with_standard_libraries] : measure(response_files, hinted, loaded)
     File.write("#{output}/candidates.rbs", hinted) unless hinted == standard
-    # The saved world: the last signatures with each reader as a saved
-    # record gives it, where a contract said so. The signatures above
-    # keep every nil, so the counts above are theirs. One more check
-    # here tells apart the errors that only a kept nil gives
-    # (contracts/saved_world.rb).
+    # The saved world: the last signatures with the class of each model
+    # as its saved record, where a contract said what a saved record
+    # gives, and with a type of its own for the record that may not be
+    # saved yet: `new` gives it, and the code that can run before the row
+    # is written reads self as it, by a note in the checked files. The
+    # signatures above keep every nil, so the counts above are theirs.
+    # Two more checks here, of the classes alone and of the whole second
+    # text, tell the errors apart (contracts/saved_world.rb).
     world = Contracts::SavedWorld.of(hinted, contracts.saved_readers)
     unless world.written.empty?
-      File.write("#{output}/saved_world.rbs", world.text)
-      groups = Contracts::SavedWorld.groups(report[:with_candidates].fetch(:diagnostics), measure(response_files, world.text, loaded).fetch(:diagnostics))
-      # The errors of the second group in code that can run before the
-      # row is written, where the kept nil is real (unsaved_code.rb).
-      reached = report.dig(:contracts, :unsaved_callbacks, :reached)
-      unsaved = reached && Contracts::UnsavedCode.within(groups.fetch(:second), reached.map { Contracts::UnsavedCode::Reached.new(**_1) })
-      report[:saved_world] = { readers: world.written.size, left: world.left, **groups, **(unsaved ? { unsaved: } : {}) }
+      unsaved = Contracts::SavedWorld.unsaved(world)
+      File.write("#{output}/saved_world.rbs", unsaved.text)
+      reached = (report.dig(:contracts, :unsaved_callbacks, :reached) || []).map { Contracts::UnsavedCode::Reached.new(**_1) }
+      places, unnoted = Contracts::UnsavedCode.places(response_files, reached)
+      notes = places.filter_map { |place| unsaved.type_of(place.owner)&.then { { path: place.path, line: place.line, note: "# @type self: #{_1}" } } }
+      noted = Contracts.annotated(response_files, notes)
+      plain = measure(response_files, world.text, loaded).fetch(:diagnostics)
+      groups = Contracts::SavedWorld.groups(report[:with_candidates].fetch(:diagnostics), measure(noted, unsaved.text, loaded).fetch(:diagnostics), plain)
+      # An error that only the unsaved type gives says which names lead
+      # to it where it sits in the reached code; one with no such names
+      # is about a record from `new`. `missed` are the errors of the
+      # second group in reached code: the kept nil is real there, and no
+      # note could say so.
+      at = ->(row) { row.values_at(:path, :line, :column, :id) }
+      led = Contracts::UnsavedCode.within(groups.fetch(:unsaved), reached).to_h { [at.(_1), _1] }
+      report[:saved_world] = { readers: world.written.size, left: world.left, unsaved_types: unsaved.owners.size,
+        constructors: unsaved.constructed.size, constructors_left: unsaved.left, notes:, unnoted:,
+        **groups, unsaved: groups.fetch(:unsaved).map { led.fetch(at.(_1), _1) },
+        missed: Contracts::UnsavedCode.within(groups.fetch(:second), reached) }
+      keep_checked(noted, unsaved.text, "#{output}/saved_world", loaded)
     end
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)

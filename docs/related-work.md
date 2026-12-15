@@ -24,18 +24,31 @@ What sigfactory shares with them: the nil belongs to a state of the object, not 
 Where sigfactory differs:
 
 - The object is a record of an ORM, and the state changes at a save or a load, not at the end of a constructor.
-- The fact that a field has a value in the committed state is not declared by a person. It is read from the application: a NOT NULL column, a foreign key, and a default.
+- The fact that a field has a value in the committed state is not declared by a person. It is read from the application: a NOT NULL column and a foreign key.
 - No type is added to the language. The signatures stay plain RBS, and Steep or scarp checks them.
 
-What the pipeline does today is in [the saved world](../verification/contracts/README.md#the-saved-world): it keeps the nil in the signatures, writes a second text for a saved record, checks both, and lists apart the errors that only the nil gives.
-That is a count of the places where the state matters, taken with no rule of its own about nil.
-It does not yet give the two states two types, as the two papers do.
+What the pipeline does is in [the saved world](../verification/contracts/README.md#the-saved-world).
+It gives the two states two types, in plain RBS:
+
+- The class of a model is the committed state: its readers are those of a saved record.
+- An interface of the model holds the same readers with the nil, and the class together with that interface is the free state. `new` gives it.
+- A method's receiver is committed unless the method can run before the row is written. Which methods can is not declared by a person either: it is read from the callbacks of the booted application and the calls on self from them.
+
+The default is the one of Summers and Müller: a receiver is committed unless something says otherwise.
+It is a premise here, not a checked fact: nothing stops code from calling a method that no callback reaches on a record from `new`.
+The pipeline also keeps the count that shows what the premise buys: it checks the application with the nil in every reader too, and lists the errors that pass only by the premise.
+
+A tool that generates signatures for Active Record meets the same choice for the one type it writes.
+
+- Tapioca, the generator of RBI files for Sorbet, has the option `ActiveRecordColumnTypes` for its Active Record columns compiler: `persisted`, the default, writes a reader as the column's constraints give it for a saved record; `nilable` writes every reader with nil; `untyped` writes none.
+
+sigfactory's class reads as `persisted` does. What it adds is the other state: the record from `new` and the code before the write keep the nil, so the errors that `persisted` cannot show are shown there.
 
 ## Types for Rails from a running application
 
-- Brianna M. Ren and Jeffrey S. Foster. "Just-in-time static type checking for dynamic languages." PLDI 2016. (Hummingbird)
+- Brianna M. Ren and Jeffrey S. Foster. "Just-in-time static type checking for dynamic languages." PLDI 2016. (Hummingbird) <https://arxiv.org/abs/1604.03641>
   Type annotations are made while the application runs its metaprogramming, and each method body is checked statically when it is first called.
-- Milod Kazerounian, Sankha Narayan Guria, Niki Vazou, Jeffrey S. Foster, and David Van Horn. "Type-level computations for Ruby libraries." PLDI 2019. (CompRDL)
+- Milod Kazerounian, Sankha Narayan Guria, Niki Vazou, Jeffrey S. Foster, and David Van Horn. "Type-level computations for Ruby libraries." PLDI 2019. (CompRDL) <https://arxiv.org/abs/1904.03521>
   A library method's type can compute from its receiver and arguments, so the keys of `where` are the columns of the table.
 
 sigfactory answers the same need: the methods and the meanings that Rails makes at run time.
@@ -44,7 +57,7 @@ The knowledge about a library method that those systems take from an annotation 
 
 ## Types from a sample of the outside world
 
-- Tomas Petricek, Gustavo Guerra, and Don Syme. "Types from data: making structured data first-class citizens in F#." PLDI 2016.
+- Tomas Petricek, Gustavo Guerra, and Don Syme. "Types from data: making structured data first-class citizens in F#." PLDI 2016. <https://arxiv.org/abs/1605.02941>
   A type is inferred from sample documents, with a proof of *relative type safety*: a typed program does not fail as long as its input has the shape of the samples.
 
 sigfactory's promise has the same form.

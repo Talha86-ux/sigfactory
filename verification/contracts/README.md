@@ -229,21 +229,45 @@ page.when_saved("Stamp", "ink", written: "::String?", gives: "::String", because
 `written:` is the type the stages before give the reader, and `because:` is the fact of this application that makes the sentence true, for the person who reads an error.
 The contract stands on its premises as one that adds a line does, and its report holds the readers as `saved`.
 
-At the end of the chain the pipeline writes a second text from the last signatures, [the saved world](saved_world.rb): each reader that a contract named has the type of `gives:` there.
-A reader is changed only where the last signatures declare it once, with no parameter, and with the type of `written:`; any other is left as it is, with the reason in the report.
-The checker runs on both texts, and the report (`saved_world` in `portable.json`) has the errors in two groups:
+At the end of the chain the pipeline writes a second text from the last signatures, [the saved world](saved_world.rb). It reads the class of a model as its saved record, and gives the record that may not be saved yet a type of its own:
+
+- The class holds each reader that a contract named with the type of `gives:`. A reader is changed only where the last signatures declare it once, with no parameter, and with the type of `written:`; any other is left as it is, with the reason in the report.
+- Each model with such a reader gets an interface, `_Unsaved`, that holds those readers with the type of `written:`. A class below the model takes the interface too.
+- `new` of the model gives the class and the interface (`instance & ::Stamp::_Unsaved`), with the parameters of its `initialize`. The checker reads a method of such a type from the last member that has it, so the readers keep their nil there and every other method is the class's own. `new` is left as it is where the text does not settle what it takes, with the reason in the report.
+- The code that can run before the row is written reads self as that type. The [unsaved callbacks](gems/activerecord/unsaved_callbacks/README.md) contract names that code where a booted copy of the application ran: each callback of the chains that run before the write, each writer that the model's own code defines, and initialize, with the methods they reach through calls on self ([unsaved_code.rb](unsaved_code.rb)). The pipeline puts a note (`# @type self: ::Stamp & ::Stamp::_Unsaved`) at the end of the line that such a def or block opens on, in the files the checker reads.
+
+```rbs
+class ::Stamp
+  def ink: () -> ::String
+end
+interface ::Stamp::_Unsaved
+  def ink: () -> ::String?
+end
+class ::Stamp
+  def self.new: (*untyped, **untyped) -> (instance & ::Stamp::_Unsaved)
+end
+```
+
+What the second text takes as true without a fact of the application is a premise, in two parts:
+
+- An instance method that the code before the write does not reach runs on a saved record.
+- A record from `new` is saved before it is handed over as the plain class. A method that takes a `::Stamp` reads its argument as saved.
+
+The checker runs on the signatures as written, on the classes alone, and on the whole second text, and the report (`saved_world` in `portable.json`) has the errors in groups:
 
 | Group | Which errors | What it means |
 | --- | --- | --- |
-| `first` | The errors of the saved world | They stand for a saved record too. `uncovered` lists those among them that the signatures as written do not show: the checker stops at the first refusal of an expression, so a nil can hide one. |
-| `second` | The errors of the signatures as written that the saved world does not have at the same place | Only a kept nil gives them: they are true of a record from `new`, and of code that runs before the first save. |
+| `first` | The errors of the second text | The ones to fix. `uncovered` lists those among them that the signatures as written do not show: the checker stops at the first refusal of an expression, so a nil can hide one. |
+| `unsaved` | The errors of `first` that the classes alone do not give | Only the unsaved type gives them: the nil is real there. Each one in the code before the write has `through`, the names that lead to it, such as `validate > check_weight`; one with no `through` is about a record from `new`. |
+| `second` | The errors of the signatures as written that the second text does not have at the same place | They pass by the premise. `missed` lists those among them that sit in the code before the write, where no note could say what self is. |
 
-No rule of the pipeline says which error is about a nil: the two runs of the checker do.
+No rule of the pipeline says which error is about a nil: the runs of the checker do.
 
-Where a booted copy of the application ran, `unsaved` lists the errors of `second` that sit in code that can run before the row is written, each with `through`, the names that lead to it, such as `validate > check_weight`.
-The [unsaved callbacks](gems/activerecord/unsaved_callbacks/README.md) contract names that code: each callback of the chains that run before the write, each writer that the model's own code defines, and initialize, with the methods they reach through calls on self ([unsaved_code.rb](unsaved_code.rb)).
-There the kept nil is real. The other errors of `second` sit in code that the walk does not reach from those roots.
-The counts of every stage are those of the signatures as written, as before, and `<output>/saved_world.rbs` is the second text.
+A note goes only where self is the model: on a def or a block that is written in the body of the model's own class, on a line that ends where its parameters end. The report lists the other reached code as `unnoted`, each row with the reason: code in a concern or in a class above the model, where self is every class that has the method, and code that has no line of its own, such as a one-line block. The errors of such code stay in `second`, and `missed` counts them.
+
+The premise has holes that the checker does not see: a reader that is read after `self.ink = nil` in the same method, and a record from `new` that calls a method which nothing before the write reaches (`Stamp.new.label`). A record that `build` or `create` of an association or a relation gives is untyped in these signatures, so they say nothing of it.
+
+The counts of every stage are those of the signatures as written, as before. `<output>/saved_world.rbs` is the second text, and `<output>/saved_world/` is the folder the checker read for it, with the notes in its files.
 
 
 ## Moving a contract here

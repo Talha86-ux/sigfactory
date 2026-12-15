@@ -333,7 +333,7 @@ loaded a gem that none of these name, such as a path gem
 is never kept when a walked file loads a file, requires a computed path or
 one outside the repository, or reads a variable by a computed name, or
 when a variable it reads names a folder. `writer_conformance`,
-`temporal_postgres_conformance`, and `library_surface_conformance` are run
+`postgres_timestamps_conformance`, and `library_surface_conformance` are run
 every time, and so is a conformance that runs in the application of the run
 (`on: :application`), which the pipeline never takes a kept result for.
 A reused evidence file carries `reused_from` (the time and commit of the

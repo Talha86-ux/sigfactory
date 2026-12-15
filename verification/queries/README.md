@@ -98,22 +98,9 @@ They make no persistence claim.
 Iteration with `each` is a contract of its own:
 [contracts/gems/activerecord/relation_iteration](../contracts/gems/activerecord/relation_iteration/README.md).
 
-For conventional SQLite datetime columns, readers preserve `Time`,
-`ActiveSupport::TimeWithZone`, and `nil` as possible results. The conformance checks
-both Rails timezone settings, NULL on reload, a required field before it
-has been assigned, and epoch seconds in both modes. This contract relies
-on standard codecs and supported writes to the datetime fields.
-
-For Postgres timestamp columns, readers add `Float` to that union:
-Postgres stores `infinity` and `-infinity`, and the Postgres type casts
-them to `Float::INFINITY` and `-Float::INFINITY` before Rails sees a time.
-`temporal_postgres_conformance.rb` runs in the target's bundle against the
-database `SIGFACTORY_POSTGRES_URL` names, in a table of its own that it
-drops. It checks the loaded Postgres and time zone sources against the
-archive, and observes both time zone settings, NULL, an unset required
-field, epoch seconds, and both infinities. `ModelQuery.lean` proves that a
-finite stored time reads as the SQLite contract does and that each
-infinity reads as a Float. Without the URL the columns stay untyped.
+Datetime columns are two contracts of their own, one for SQLite and one for Postgres:
+[contracts/gems/activerecord/sqlite_datetimes](../contracts/gems/activerecord/sqlite_datetimes/README.md) and
+[contracts/gems/activerecord/postgres_timestamps](../contracts/gems/activerecord/postgres_timestamps/README.md).
 
 Literal `validates` declarations on known string columns are a contract
 of their own, in

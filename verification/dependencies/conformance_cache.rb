@@ -50,7 +50,7 @@ module ConformanceCache
   # Conformances run every time in this version, with the reason.
   UNKEPT = {
     "writer_conformance" => "it reads the app's own code from a booted copy of the target",
-    "temporal_postgres_conformance" => "it reads a database server",
+    "postgres_timestamps_conformance" => "it reads a database server",
     "library_surface_conformance" => "it reads the app folder it takes"
   }.freeze
   # Conformances run every time while a variable is set, with the reason.

@@ -24,28 +24,6 @@ module ModelQueryConformance
     model.singleton_class.remove_method(:sigfactory_forwarded) if model.singleton_class.method_defined?(:sigfactory_forwarded)
   end
 
-  def self.datetime
-    plain = const_set(:ConformancePlainDate, Class.new(ActiveRecord::Base))
-    zoned = const_set(:ConformanceZonedDate, Class.new(ActiveRecord::Base))
-    plain.table_name = zoned.table_name = "conformance_datetime_records"
-    plain.time_zone_aware_attributes = false
-    zoned.time_zone_aware_attributes = true
-    zoned.time_zone_aware_types = [:datetime]
-    stamp = Time.utc(2022, 7, 8, 9, 10, 11)
-    Time.use_zone("Tokyo") do
-      saved = plain.create!(observed_at: stamp, required_at: stamp)
-      absent = plain.create!(required_at: stamp)
-      without_zone = plain.find(saved.id).observed_at
-      with_zone = zoned.find(saved.id).observed_at
-      evidence = { plain: without_zone.instance_of?(Time), zoned: with_zone.instance_of?(ActiveSupport::TimeWithZone),
-        stored_nil: plain.find(absent.id).observed_at.nil? && zoned.find(absent.id).observed_at.nil?,
-        unset_required: plain.new.required_at.nil? && zoned.new.required_at.nil?,
-        same_epoch: without_zone.to_i == stamp.to_i && with_zone.to_i == stamp.to_i }
-      raise "Unexpected datetime values" unless evidence.values.all?
-      evidence
-    end
-  end
-
   class Shelf < ActiveRecord::Base
     self.table_name = "conformance_shelves"
     has_many :parcels, -> { order(:label, :id) }, class_name: "ModelQueryConformance::Parcel", dependent: :destroy
@@ -124,16 +102,10 @@ module ModelQueryConformance
     belongs_to :tally, class_name: "ModelQueryConformance::Tally", counter_cache: :marks_count, touch: true
   end
 
-  def self.run(nested_sources:, datetime_sources:)
+  def self.run(nested_sources:)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
     ActiveRecord::Schema.define do
-      if datetime_sources
-        create_table :conformance_datetime_records do |table|
-          table.datetime :observed_at
-          table.datetime :required_at, null: false
-        end
-      end
       create_table :conformance_shelves do |table|
         table.string :type
       end
@@ -270,7 +242,6 @@ module ModelQueryConformance
       exists: [true, false], negated: complement.model.name, scope:,
       nested_attributes: nested_observation,
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
-      datetime_observation: (datetime if datetime_sources),
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
       rollback_class: rollback.class.name, rollback_persisted: rollback.persisted? }
   end
@@ -287,7 +258,7 @@ if $PROGRAM_NAME == __FILE__
     end
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
-               ModelQueryConformance.run(nested_sources:, datetime_sources: plan["datetime"]).merge(plan)
+               ModelQueryConformance.run(nested_sources:).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }
              end

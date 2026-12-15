@@ -4,7 +4,7 @@ A `has_many` collection that a module extends: by `extend: SomeModule`, or by a 
 
 ## What it writes
 
-It is a contract before the schema render ([the form](../../../README.md#a-contract-before-the-schema-render)), at the place `temporal`: a block reads the codec of a money column, which the column stages give first. It types the reader of each such association that the scan left (`gives`), and the render writes it.
+It is a contract before the schema render ([the form](../../../README.md#a-contract-before-the-schema-render)), after `postgres_timestamps`: a block reads the codec of a money column, which the column contracts give first. It types the reader of each such association that the scan left (`gives`), and the render writes it.
 
 - A `has_many` with `extend: ParcelListing`, no block, and at most an ordering scope, where `ParcelListing` is a module that one file of the application's models or lib defines once, at the top of the file, with methods that each take nothing and return one literal, none of them a method of a relation or a collection proxy. The reader gives `(::Crate::_Parcels & ::ParcelListing)`, and the contract declares `module ::ParcelListing` with each method and the literal's type.
 - A `has_many :parcels do ... end` with no other argument, whose block defines one method `where(enum: "value").sum(:column)` of the target, where the column holds money and the enum has the value. Rails puts the block in the module `Crate::ParcelsAssociationExtension`. The reader gives `(::Crate::_Parcels & ::Crate::ParcelsAssociationExtension)`, and the contract declares the module, with the collection as its self, and the method as `() -> (::Money | 0)`.

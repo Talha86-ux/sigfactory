@@ -34,7 +34,6 @@ module Contracts
   # the models as the scan read them (models/portable_scanned_model.rb).
   PLACES = %w[
     scanned
-    temporal
     tests
     testing
     formatted

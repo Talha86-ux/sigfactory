@@ -30,7 +30,7 @@ module Contracts
     about "A has_many collection that a module extends, by `extend:` or by a block, gives the collection with the module, and the module has the methods its body defines with the types they return."
     # The block reads the codec of a money column, which the money stage
     # gives, so it comes after the column stages.
-    after "temporal"
+    after "postgres_timestamps"
 
     stands_on "activerecord",
       "lib/active_record/associations/builder/collection_association.rb" => [

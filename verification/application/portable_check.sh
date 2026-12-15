@@ -205,11 +205,6 @@ if [[ ${#candidate_paths[@]} -gt 0 ]]; then
     conformance "$root"/verification/signatures/candidate_conformance.rb "$output/candidate_plan.json" "$app/Gemfile.lock" "$output/library_surface_observations.json"
   ) > "$output/candidate_observations.json"
 fi
-bundle exec ruby verification/queries/portable_temporal.rb "$app/Gemfile.lock" "$cache" > "$output/temporal_postgres_plan.json"
-(
-  target_bundle
-  conformance "$root"/verification/queries/temporal_postgres_conformance.rb "$output/temporal_postgres_plan.json"
-) > "$output/temporal_postgres_observations.json"
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence"
 if [[ -n $dependency_bundle ]]; then
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache" "$dependency_bundle"

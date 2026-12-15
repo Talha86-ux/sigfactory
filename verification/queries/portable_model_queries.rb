@@ -5,7 +5,6 @@ require_relative "../models/portable_schema"
 require_relative "../models/portable_enum"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
-require_relative "portable_temporal"
 require_relative "portable_model_sheet"
 require_relative "../web/portable_application"
 
@@ -60,14 +59,7 @@ module PortableModelQueries
     optional_markers.each do |markers|
       sources.merge!(LockedFiles.evidence(lock, cache, files: markers) || {})
     end
-    temporal_sources = LockedFiles.evidence(lock, cache, files: PortableTemporal::MARKERS)
-    [temporal_sources].compact.each do |extra|
-      sources.merge!(extra) do |_path, original, added|
-        original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
-      end
-    end
-    { lock: Digest::SHA256.hexdigest(lock), sources:,
-      datetime: !!temporal_sources }
+    { lock: Digest::SHA256.hexdigest(lock), sources: }
   end
 
   # A range's endpoints are bound as the column, including a nil end.
@@ -146,7 +138,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources datetime]
+    flags = %w[lock sources]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -243,7 +235,6 @@ module PortableModelQueries
       end
     end
     [rbs, { observation:, models: sheets.map { row(survey, _1) },
-      temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
   end

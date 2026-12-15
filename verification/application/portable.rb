@@ -314,7 +314,7 @@ module Portable
   # The places before the schema render, each after the stage it is named
   # for. A contract there says what a reader of a model gives
   # (models/portable_scanned_model.rb).
-  SCAN_PLACES = %w[scanned temporal].freeze
+  SCAN_PLACES = %w[scanned].freeze
 
   # The signatures of the models' readers. The stages from the scan to
   # the render each type readers that the scan left: they change the rows
@@ -332,14 +332,6 @@ module Portable
     rows = report.fetch(:models)
     models = PortableScannedModel.all(rows, files, schema)
     declared = yield("scanned", +"", models)
-    report[:temporal] = PortableTemporal.enrich(root, rows, observation, cache, "#{output}/temporal_postgres_observations.json")
-    # The association extensions (contracts/gems/activerecord/association_extensions)
-    # run at this place, after the column stages: a block reads the codec
-    # of a column. The has_one readers
-    # (contracts/gems/activerecord/singular_associations) come after them,
-    # and the has_many through readers
-    # (contracts/gems/activerecord/through_associations) after those.
-    declared = yield("temporal", declared + PortableTemporal.signatures(report.fetch(:temporal)), models)
     text = PortableSchema.render(report) + declared
     RBS::Parser.parse_signature(text)
     text
@@ -555,7 +547,6 @@ module Portable
     end
     report[:probes] = {
       contracts: contracts.probes,
-      temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
       typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),
       money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),

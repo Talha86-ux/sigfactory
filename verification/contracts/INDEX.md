@@ -37,14 +37,46 @@ An integer column that a model reads with Money::Type is a Money, and its sum, m
 - Takes for true: standard ungrouped calculations and attribute dispatch
 - Lean model: [Money.lean](gems/activerecord/money/Money.lean)
 
-## After the stage `temporal`
+### sqlite_datetimes
+
+A datetime column of a SQLite application reads as a Time, a TimeWithZone, or nil, with the epoch that was stored.
+
+- Folder: [gems/activerecord/sqlite_datetimes](gems/activerecord/sqlite_datetimes/)
+- Reads the signatures after: `money`
+- Stands on activemodel: 2 lines of 1 file
+- Stands on activerecord: 2 lines of 1 file
+- Stands on activesupport: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Asks the application: `config/database.yml`
+- Asks the application: `Gemfile.lock`
+- Takes for true: standard SQLite datetime storage
+- Takes for true: ordinary Rails datetime readers and supported assignments
+- Takes for true: no untyped writes or custom codecs
+- Lean model: [SqliteDatetimes.lean](gems/activerecord/sqlite_datetimes/SqliteDatetimes.lean)
+
+### postgres_timestamps
+
+A timestamp column of a Postgres application reads as a Time, a TimeWithZone, a Float for an infinity, or nil.
+
+- Folder: [gems/activerecord/postgres_timestamps](gems/activerecord/postgres_timestamps/)
+- Reads the signatures after: `sqlite_datetimes`
+- Stands on activemodel: 2 lines of 1 file
+- Stands on activerecord: 6 lines of 2 files
+- Stands on activesupport: 2 lines of 1 file
+- Conformance: runs on the target's own bundle
+- Asks the application: `config/database.yml`
+- Asks the application: `Gemfile.lock`
+- Takes for true: standard Postgres timestamp storage
+- Takes for true: ordinary Rails datetime readers and supported assignments
+- Takes for true: no untyped writes or custom codecs
+- Lean model: [PostgresTimestamps.lean](gems/activerecord/postgres_timestamps/PostgresTimestamps.lean)
 
 ### association_extensions
 
 A has_many collection that a module extends, by `extend:` or by a block, gives the collection with the module, and the module has the methods its body defines with the types they return.
 
 - Folder: [gems/activerecord/association_extensions](gems/activerecord/association_extensions/)
-- Reads the signatures after: `temporal`
+- Reads the signatures after: `postgres_timestamps`
 - Stands on activerecord: 6 lines of 4 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: No other code redefines the extension's methods or extends the collection again

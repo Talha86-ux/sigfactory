@@ -2,7 +2,6 @@
 
 require "json"
 require "rbs"
-require_relative "portable_temporal"
 require_relative "portable_model_queries"
 
 module ModelQueryCertificates
@@ -27,25 +26,6 @@ module ModelQueryCertificates
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]
-    temporals = report.dig("temporal", "fields") || []
-    unless temporals.empty?
-      expected = PortableTemporal::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed datetime conformance" unless source.fetch("datetime") && source.fetch("datetime_observation") == expected
-      zoned = definition(members(declarations, "::ActiveSupport::TimeWithZone"), :to_i, :instance).map(&:to_s)
-      raise "Changed epoch type" unless zoned == ["() -> ::Integer"]
-      temporals.each do |field|
-        reader = definition(members(declarations, "::#{field.fetch('owner')}"), field.fetch("name").to_sym, :instance)
-        expected = RBS::Parser.parse_method_type("() -> #{report.dig('temporal', 'type') || PortableTemporal::TYPE}").to_s
-        raise "Changed datetime reader type" unless reader.map(&:to_s) == [expected]
-      end
-      observations << 'theorem observed_datetime_epoch (stored : Option Int) (zoned : Bool) : (decodeDateTime stored zoned).map epochSeconds = stored := datetime_retains_epoch stored zoned'
-      if report.dig("temporal", "adapter") == "postgresql"
-        raise "Changed Postgres datetime type" unless report.dig("temporal", "type") == PortableTemporal::POSTGRES_TYPE
-        observations << 'theorem observed_postgres_datetime (stored : Option Int) (zoned : Bool) : decodePostgresDateTime (stored.map .finite) zoned = (decodeDateTime stored zoned).map .time := postgres_finite_datetime_is_rails_datetime stored zoned'
-        observations << 'theorem observed_postgres_infinity (zoned : Bool) : decodePostgresDateTime (some .infinity) zoned = some (.float true) := postgres_infinity_is_float zoned'
-        observations << 'theorem observed_postgres_negative_infinity (zoned : Bool) : decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := postgres_negative_infinity_is_float zoned'
-      end
-    end
     observations + report.fetch("models").each_with_index.flat_map do |row, index|
       name = row.fetch("name")
       raise "Invalid model name" unless name.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)

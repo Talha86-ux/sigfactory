@@ -27,6 +27,13 @@ class ControllerVariablesTest < Minitest::Test
     end
   end
 
+  def test_no_data_is_not_a_file_with_no_calls
+    shop = { "path" => "orders.rb", "kind" => "ruby" }
+    assert_raises(RuntimeError) { ControllerVariables.check_calls([]) }
+    assert_raises(RuntimeError) { ControllerVariables.check_calls([shop.merge("status" => "no_data")]) }
+    assert_nil ControllerVariables.check_calls([shop.merge("calls" => []), { "kind" => "rbs" }])
+  end
+
   def test_ties_at_the_limit_use_the_name
     rows = 16.times.map { answer("::Order#item", "instance variable @item#{_1} of OrdersController") }
     assert_equal rows.map.with_index { |_, i| "@item#{i}" }.sort.first(15),

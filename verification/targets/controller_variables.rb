@@ -40,12 +40,25 @@ module ControllerVariables
     end
   end
 
+  # A checker with a broken signature can write a calls file with no
+  # calls. That does not mean that no variable blocked a rename.
+  def self.check_calls(files)
+    ruby = files.select { _1["kind"] == "ruby" }
+    raise "No Ruby files in the calls document" if ruby.empty?
+
+    missing = ruby.reject { _1["calls"].is_a?(Array) }
+    raise "Missing calls for #{missing.first.fetch('path')}" unless missing.empty?
+  end
+
   def self.run(app, run_folder, output)
     facts = Sigfactory::Workspace.new(app).facts
     abort "Expected facts with types from bodies enabled" unless facts&.types_from_bodies
     decisions = JSON.parse(File.read(File.join(app, ".sigfactory/results.json"))).fetch("variables")
+    check_calls(JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files"))
+    methods = JSON.parse(File.read(File.join(output, "methods.json")))
     answers = Renamable.read_answers(run_folder, output)
-    abort "No rename answers" if answers.empty?
+    abort "Rename answers do not cover the requested methods" unless !answers.empty? &&
+      answers.map(&:target).sort == methods.map { _1.fetch("target") }.sort
     abort "Incomplete rename answers" if answers.any? { _1.renamable.nil? }
 
     project = Sigfactory::Project.open(app)

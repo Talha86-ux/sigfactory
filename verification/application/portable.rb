@@ -323,6 +323,13 @@ module Portable
     schema = File.binread("#{root}/db/schema.rb")
     lock = File.binread("#{root}/Gemfile.lock")
     report = PortableSchema.scan(files.select { |name, _| name.start_with?("app/") }, schema, booted_tables(output, files))
+    # Whether the booted copy saw a default scope on the model. The model's
+    # text cannot say "none": a concern, a parent class, or a gem can add
+    # one. Without a booted copy the row says nothing.
+    booted_models(output, files).each do |name, row|
+      model = report.fetch(:models).find { _1[:owner] == name }
+      model[:default_scoped] = row["default_scoped"] if model && row.key?("default_scoped")
+    end
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)
     report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, report.fetch(:models), "#{output}/typed_id_observations.json")

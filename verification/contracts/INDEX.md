@@ -630,6 +630,20 @@ Devise's helpers for each literal devise_for in the routes, and the test helpers
 
 ## After the stage `with_application`
 
+### saved_belongs_to_readers
+
+The reader of a belongs_to whose key column is NOT NULL and has a foreign key to the target's table gives the target on a saved record: it is nil only until the record is saved.
+
+- Folder: [gems/activerecord/saved_belongs_to_readers](gems/activerecord/saved_belongs_to_readers/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord: 8 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: No row of the target is deleted between the load of the record and the read
+- Takes for true: The code does not assign nil to the reader or to the key of a saved record
+- Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
+- Takes for true: The foreign key is checked by the database for every row: it was added with validation and is not deferred
+- Lean model: none
+
 ### saved_column_readers
 
 The reader of a NOT NULL integer, string, text, boolean, or datetime column gives a value on a saved record: it is nil only until the record is saved.

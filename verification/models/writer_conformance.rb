@@ -34,6 +34,11 @@ rows = models.sort_by(&:name).filter_map do |model|
     private_instance: (model.private_instance_methods - base.private_instance_methods).map(&:to_s).sort,
     singleton: (model.singleton_class.public_instance_methods - base.singleton_class.public_instance_methods).map(&:to_s).sort,
     # method_missing above Active Record could answer any writer.
-    missing: above.any? { _1.instance_methods(false).include?(:method_missing) || _1.private_instance_methods(false).include?(:method_missing) } }]
+    missing: above.any? { _1.instance_methods(false).include?(:method_missing) || _1.private_instance_methods(false).include?(:method_missing) },
+    # Whether a query on the model, an association's included, adds a
+    # default scope: what Active Record's build_default_scope asks, a
+    # scope that a macro, a concern, a parent class, or a gem added, or a
+    # default_scope class method that is not Active Record's own.
+    default_scoped: model.default_scopes.any? || !base.is_a?(model.method(:default_scope).owner) }]
 end
 puts JSON.pretty_generate(rails: Rails.version, models: rows.to_h)

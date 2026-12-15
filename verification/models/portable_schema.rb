@@ -31,7 +31,9 @@ module PortableSchema
     raise "Expected schema dump" unless root.is_a?(Prism::CallNode) && root.name == :define &&
       root.receiver&.slice&.match?(/\AActiveRecord::Schema(?:\[[\d.]+\])?\z/)
     tables = {}
+    keys = []
     root.block.body.body.each do |call|
+      keys << [call, literal(call.arguments.arguments.first), 1] if call.is_a?(Prism::CallNode) && call.name == :add_foreign_key && !call.receiver && call.arguments
       next unless call.is_a?(Prism::CallNode) && call.name == :create_table && !call.receiver
       name = literal(call.arguments.arguments.first) or next
       raise "Duplicate table" if tables.key?(name)
@@ -44,6 +46,7 @@ module PortableSchema
       end
       (block.body&.body || []).each do |column|
         next unless column.is_a?(Prism::CallNode) && column.receiver&.slice == "t"
+        keys << [column, name, 0] if column.name == :foreign_key && column.arguments
         next if %i[index foreign_key check_constraint].include?(column.name)
         names = if column.name == :timestamps
                   %w[created_at updated_at]
@@ -63,7 +66,38 @@ module PortableSchema
       end
       tables[name] = columns
     end
+    keys.each do |call, from, at|
+      to, column = foreign_key(call, at)
+      evidence = tables.dig(from, column) if from && to
+      evidence&.merge!(references: to, references_line: call.location.start_line)
+    end
     tables
+  end
+
+  # The table a foreign key points to and the column it is on, or nil.
+  # A column that another table's key points to is the referenced row's
+  # id only when the key names no other primary key; a key that is not
+  # validated or is deferred can leave a dangling value in the column, so
+  # those, and any option not read here, give no fact. With no `column:`,
+  # the column is the singular of the table under the conventional
+  # inflection the scan assumes for every table.
+  def self.foreign_key(call, at)
+    arguments = call.arguments.arguments
+    to = literal(arguments[at])
+    rest = arguments.drop(at + 1)
+    return unless to && rest.size <= 1
+    options = {}
+    if (hash = rest.first)
+      return unless hash.is_a?(Prism::KeywordHashNode)
+      hash.elements.each do |entry|
+        return unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode)
+        options[entry.key.unescaped] = entry.value
+      end
+    end
+    return unless (options.keys - %w[column name on_delete on_update primary_key]).empty?
+    return if options["primary_key"] && literal(options["primary_key"]) != "id"
+    column = options["column"] ? literal(options["column"]) : ("#{to.delete_suffix('s')}_id" if to.end_with?("s") && !to.end_with?("ss"))
+    [to, column] if column
   end
 
   def self.datetime_literal?(column)
@@ -187,7 +221,9 @@ module PortableSchema
     return result.merge(reason: "dynamic or overridden") unless name && !row[:blocked].include?(name)
     return result.merge(reason: "unsupported options") if call.name == :has_one && !singular
     args = call.arguments.arguments.drop(1)
-    args.shift if args.first.is_a?(Prism::LambdaNode)
+    # A scope narrows what the reader finds; a belongs_to edge says so, for the
+    # contracts that read what the reader gives.
+    scoped = args.shift if args.first.is_a?(Prism::LambdaNode)
     return result.merge(reason: "unsupported options") if (call.block && !block_extension) || args.size > 1 ||
       !association_options(args.first, extension:, class_name: singular && singular[:class_name], belongs_to: call.name == :belongs_to)
     many = call.name == :has_many
@@ -201,7 +237,7 @@ module PortableSchema
     fk = "#{to[:stem]}_id"
     return result.merge(reason: "no matching keys") unless tables[from[:table]][fk] && tables[to[:table]]["id"]
     result.merge(target: target[:owner], foreign_key: fk, key_table: from[:table],
-                 type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?")
+                 type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?", **(scoped && call.name == :belongs_to ? { scoped: true } : {}))
   end
 
   # The class the models inherit: ApplicationRecord where the app defines it

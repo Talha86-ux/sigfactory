@@ -101,5 +101,26 @@ module Contracts
         [status.success?, printed]
       end
     end
+
+    # What Lean prints when a decided statement does not hold. A run that
+    # failed for another reason, such as a broken import or a syntax
+    # error in the certificate, prints something else.
+    REFUSED = /is false/
+
+    # Holds a certificate to what it is for: Lean accepts it for the good
+    # evidence, and refuses it for each change. The block gives what
+    # `certified` gives, for the good evidence when it gets no argument,
+    # and for a change when it gets the change's keywords (a Hash) or
+    # arguments (an Array). The test names each change and what it takes
+    # away; nothing here makes a change up, so the test fails when its
+    # subject is taken away.
+    def assert_certificate(refused: REFUSED, **changes, &certify)
+      assert_equal [true, ""], certify.call, "Lean refused the good evidence"
+      changes.each do |change, arguments|
+        taken, printed = arguments.is_a?(Hash) ? certify.call(**arguments) : certify.call(*arguments)
+        refute taken, "Lean accepted the change: #{change}"
+        assert_match refused, printed, "The change failed for another reason than Lean's refusal: #{change}"
+      end
+    end
   end
 end

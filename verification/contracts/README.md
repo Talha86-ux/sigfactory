@@ -366,6 +366,7 @@ A contract that moves from an area directory writes the same signatures after th
 
 Follow "Say what a Lean proof holds for" in [the skill](../../.agents/skills/sigfactory-lean-verification/SKILL.md).
 In short: the model proves a checker for every application, `certify` decodes the two sides of one run and compares nothing itself, the two sides come from two places, and a test runs `certify` and Lean on made-up folders where the subject is taken away ([`contract_case.rb`](contract_case.rb) builds the model once and gives a test `certified`, and `written` for what a contract writes on a made-up run; a test has no lock and no archives, so it names the evidence the run stands on as `sources:`, the parts of the contract that stand as `parts:`, and what the conformance saw on it as `seen:`, and never puts a method of its own on the contract).
+A test that takes the subject away in several ways names each change and hands them to `assert_certificate`, which runs Lean on the good evidence and on each change, and holds a change to Lean's refusal (`is false`), so a certificate that fails for another reason, such as a broken import, does not count. A case that is particular to one contract, such as `certify` refusing in Ruby before Lean runs, stays written out.
 
 ## What the layout does not give yet
 

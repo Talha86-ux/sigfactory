@@ -36,6 +36,9 @@ git -C "$checked" checkout --quiet --detach "$(git -C "$pin" rev-parse HEAD)"
 # Keep the clone's own Git index. A tree of just the checked files loses
 # templates and any Ruby code outside the Steepfile.
 cp "$app"/{Gemfile,Gemfile.lock,Steepfile} "$checked/"
-mkdir -p "$checked/config" "$checked/sig"
+mkdir -p "$checked/config"
 cp "$app/config/sigfactory.rb" "$checked/config/"
-cp -R "$app/sig/." "$checked/sig/"
+# A contract may have gone away since the last committed signatures.
+# Copying over them would leave files that the gem removed.
+if [[ -e $checked/sig ]]; then mv "$checked/sig" "$run/before"; fi
+cp -R "$app/sig" "$checked/sig"

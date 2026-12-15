@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+# Check the search tree without booting Rails. The shop has a template
+# outside the check and a signature that the gem no longer writes.
+require "minitest/autorun"
+require "tmpdir"
+require "fileutils"
+
+class RenameAppTest < Minitest::Test
+  def test_the_clone_keeps_the_template_and_uses_only_current_signatures
+    Dir.mktmpdir do |dir|
+      pin = "#{dir}/shop"
+      app = "#{dir}/app"
+      checked = "#{dir}/run/checked"
+      FileUtils.mkdir_p(["#{pin}/sig", "#{pin}/app/views", "#{app}/config", "#{app}/sig"])
+      FileUtils.touch(["#{pin}/sig/old.rbs", "#{pin}/app/views/order.html.erb"])
+      %w[Gemfile Gemfile.lock Steepfile config/sigfactory.rb sig/order.rbs].each { FileUtils.touch("#{app}/#{_1}") }
+      system("git", "init", "-q", pin, exception: true)
+      system("git", "-C", pin, "add", ".", exception: true)
+      system("git", "-C", pin, "-c", "user.name=Shop", "-c", "user.email=shop@localhost", "commit", "-qm", "Set up shop", exception: true)
+      system("bash", File.join(__dir__, "rename_app.sh"), pin, app, "#{dir}/run", "shipped-off", exception: true)
+      assert_equal ["order.rbs"], Dir.children("#{checked}/sig")
+      assert File.file?("#{checked}/app/views/order.html.erb")
+      assert_includes IO.popen(["git", "-C", checked, "ls-files"], &:read), "app/views/order.html.erb"
+    end
+  end
+end

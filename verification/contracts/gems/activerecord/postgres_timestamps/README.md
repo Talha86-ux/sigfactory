@@ -23,7 +23,7 @@ Its report lists the `fields` and the `type`.
 ## Why it is right
 
 `PostgresTimestamps.lean` models the decoding: a finite timestamp reads as any datetime column does, and each infinity reads as a Float.
-The finite decoding is a copy of the one in `SqliteDatetimes.lean`, because a folder model imports no file outside its folder.
+Both adapters use the finite decoding and its epoch proof in `shared/FiniteDateTime.lean`.
 The certificate states these for the epoch that the conformance stored and read back, and holds each written reader to the report.
 
 ## What it assumes

@@ -1,3 +1,4 @@
+import Rows
 import Names
 
 -- What `redirect_to` does: it assigns the status and the location to the
@@ -120,16 +121,14 @@ def acceptsSymbols (rows : List PathHelper) (written : List String) : Bool :=
 theorem accepted_symbols_cover (rows : List PathHelper) (written : List String)
     (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ destinations rows) :
     s ∈ written := by
-  simp only [acceptsSymbols, sameNames_eq_plain, sameNamesPlain, Bool.and_eq_true, List.all_eq_true] at h
-  have := h.1 s hs
-  simpa using this
+  rw [acceptsSymbols, sameNames_eq_plain] at h
+  exact (Rows.covers h).1 s hs
 
 theorem accepted_symbols_exact (rows : List PathHelper) (written : List String)
     (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ written) :
     s ∈ destinations rows := by
-  simp only [acceptsSymbols, sameNames_eq_plain, sameNamesPlain, Bool.and_eq_true, List.all_eq_true] at h
-  have := h.2 s hs
-  simpa using this
+  rw [acceptsSymbols, sameNames_eq_plain] at h
+  exact (Rows.covers h).2 s hs
 
 theorem destination_needs_no_part (row : PathHelper) (s : String)
     (h : destination row = some s) : row.required = 0 ∧ row.unresolved = false := by

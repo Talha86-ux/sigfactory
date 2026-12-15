@@ -1,3 +1,4 @@
+import Rows
 namespace Sigfactory.GlobalId
 
 def alphabet : List Char :=
@@ -64,7 +65,6 @@ theorem unseen_kind_is_refused : checkKinds [.text, .texts] [.text] = false := b
 /-- A return type that is accepted takes every kind the run saw. -/
 theorem accepted_takes_each_seen (written seen : List Kind) (kind : Kind)
     (accepted : checkKinds written seen = true) (found : kind ∈ seen) : kind ∈ written := by
-  simp only [checkKinds, Bool.and_eq_true, List.all_eq_true] at accepted
-  simpa using accepted.1 kind found
+  exact (Rows.covers accepted).1 kind found
 
 end Sigfactory.GlobalId

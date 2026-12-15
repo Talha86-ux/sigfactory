@@ -15,7 +15,7 @@ require "prism"
 require_relative "../../contract"
 require "readers/schema"
 require "readers/literal_classes"
-require_relative "portable_objects"
+require "readers/required_parameter"
 
 module Contracts
   class Objects < Contract
@@ -176,7 +176,7 @@ module Contracts
         end
       end
       constructor, = definitions[:initialize]
-      return unless constructor && (input = PortableObjects.parameter(constructor))
+      return unless constructor && (input = RequiredParameter.of(constructor))
       return unless constructor.body.is_a?(Prism::StatementsNode) && constructor.body.body.one?
       assign = constructor.body.body.first
       return unless assign.is_a?(Prism::MultiWriteNode) && !assign.rest && assign.rights.empty?
@@ -188,7 +188,7 @@ module Contracts
       args = call.arguments&.arguments
       return unless args&.one? && args.first.is_a?(Prism::LocalVariableReadNode) && args.first.name == input
       helper, visible = definitions[call.name]
-      return unless helper && !visible && PortableObjects.parameter(helper) && call.name != :initialize
+      return unless helper && !visible && RequiredParameter.of(helper) && call.name != :initialize
       exits = exit_types(helper) or return
       types = exits.first[:types]
       return unless types.size == slots.size

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "prism"
-require_relative "../objects/portable_objects"
+require_relative "../../../readers/required_parameter"
 require_relative "portable_tally"
 
 # Where a helper maps a collection through a parser and compacts it, for
@@ -16,7 +16,7 @@ module PortableNumeric
   # Source of the input type is an already typed array parameter and
   # one lexical map block passing its element directly to the parser.
   def self.map_sites(helper)
-    input = PortableObjects.parameter(helper)
+    input = RequiredParameter.of(helper)
     return [] unless input && helper.body.is_a?(Prism::StatementsNode)
     reassigned = helper.body.breadth_first_search do |node|
       node.type.to_s.match?(/\Alocal_variable_.*(?:write|target)_node\z/) && node.name == input

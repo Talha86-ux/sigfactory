@@ -12,6 +12,7 @@
 require "prism"
 require_relative "../../contract"
 require_relative "portable_numeric"
+require "readers/required_parameter"
 
 module Contracts
   class NumericParsers < Contract
@@ -61,7 +62,7 @@ module Contracts
     # another shape: guards `return <Float> if input == "<text>"`, then
     # `input.match?(/.../) ? input.to_f : nil`.
     def self.parser(method)
-      input = PortableObjects.parameter(method)
+      input = RequiredParameter.of(method)
       return unless input && method.body.is_a?(Prism::StatementsNode)
       *guards, tail = method.body.body
       exits = guards.map do |guard|

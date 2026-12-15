@@ -1,0 +1,197 @@
+# Generated from lib/sigfactory/guards.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the defs of the app's controllers that every way in reaches only
+  # after a before callback that stops the request unless a reader holds a
+  # value, as Devise's `authenticate_user!` does for `current_user`. The
+  # checker reads the reader there with the type the library gives it
+  # once the callback has let the request go on, which a note on the def
+  # says: self is the controller and an interface whose reader has no nil.
+  #
+  # One rule decides a callback, whoever wrote it. A callback that the
+  # app's code does not define is the library's, and it guards when the
+  # caller says that the library's own def answers the name in the booted
+  # app. A callback that the app defines guards when its body is exactly
+  # one statement that stops the request unless the reader holds a value:
+  # `redirect_to`, `head`, `render`, or `raise`, with `unless <test>`,
+  # `unless <reader>`, or `if <reader>.nil?`. Rails stops the chain once a
+  # before callback has performed a response, and an exception leaves it
+  # anyway. Any other body does not guard, and the reason says why.
+  #
+  # A def is guarded when it is an action, each controller that runs it
+  # descends from ActionController::Base or ActionController::API through
+  # the app's classes (a Devise controller skips Devise's check), and each
+  # runs the callback for it with no if: or unless:; or when it is private
+  # or protected, no symbol names it, and only guarded defs call it. A def
+  # that calls a method that can sign the user out or in again, or writes
+  # the variable the reader keeps its value in, here or in an app def it
+  # reaches, gets no note: the reader can be nil after it.
+  #
+  # It is pure: the app's Ruby texts, the facts' controllers, and the
+  # guards in; the notes and the reasons out. It knows Prism and the
+  # facts, and nothing of Steep, files, or Devise's names.
+  module Guards
+    # A callback that leaves the reader with a value once it lets the
+    # request go on. test is the predicate that is true when the reader
+    # holds one, type the interface that gives the reader without nil,
+    # clears the methods that can change the reader's value, kept the
+    # variable the reader keeps its value in, and library whether the
+    # library's own def answers the callback's name in the booted app.
+    class Guard < Data
+      attr_reader callback(): String
+
+      attr_reader reader(): String
+
+      attr_reader test(): String
+
+      attr_reader type(): String
+
+      attr_reader clears(): Array[String]
+
+      attr_reader kept(): String?
+
+      attr_reader library(): bool
+
+      def self.new: (String callback, String reader, String test, String type, Array[String] clears, String? kept, bool library) -> instance
+                  | (callback: String, reader: String, test: String, type: String, clears: Array[String], kept: String?, library: bool) -> instance
+
+      def self.members: () -> [ :callback, :reader, :test, :type, :clears, :kept, :library ]
+
+      def members: () -> [ :callback, :reader, :test, :type, :clears, :kept, :library ]
+    end
+
+    # A note for the checker: at the end of a line of a def, the type of
+    # self there.
+    class Note < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String
+
+      attr_reader type(): String
+
+      def self.new: (String path, Integer line, String owner, String type) -> instance
+                  | (path: String, line: Integer, owner: String, type: String) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :type ]
+
+      def members: () -> [ :path, :line, :owner, :type ]
+    end
+
+    # Why a callback of the app's that a controller runs does not guard.
+    class Refusal < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader callback(): String
+
+      attr_reader reason(): String
+
+      def self.new: (String path, Integer line, String callback, String reason) -> instance
+                  | (path: String, line: Integer, callback: String, reason: String) -> instance
+
+      def self.members: () -> [ :path, :line, :callback, :reason ]
+
+      def members: () -> [ :path, :line, :callback, :reason ]
+    end
+
+    # The calls that stop a before callback's request.
+    HALTS: Array[Symbol]
+
+    # The classes a controller of the app has to descend from, through
+    # the app's own classes, for the library's callback to run its check.
+    ROOTS: Array[String]
+
+    # @rbs files: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs guards: Array[Guard]
+    # @rbs taken: Hash[String, Set[Integer]]
+    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]]) -> [Array[Note], Array[Refusal]]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]]) -> [ Array[Note], Array[Refusal] ]
+
+    # Why the body of a callback the app defines does not guard the
+    # reader, or nil when it does.
+    # @rbs node: Prism::DefNode
+    # @rbs guard: Guard
+    # : (Prism::DefNode, Guard) -> String?
+    def self.refusal: (Prism::DefNode, Guard) -> String?
+
+    # `unless <test>` or `unless <reader>`.
+    # : (Prism::Node, Guard) -> bool
+    def self.unless_holds?: (Prism::Node, Guard) -> bool
+
+    # `if <reader>.nil?`.
+    # : (Prism::Node, Guard) -> bool
+    def self.if_empty?: (Prism::Node, Guard) -> bool
+
+    # A call on self of the name with no arguments and no block.
+    # : (Prism::Node?, String) -> bool
+    def self.bare?: (Prism::Node?, String) -> bool
+
+    # The names a def calls on self, and whether it writes one of the
+    # variables.
+    # : (Prism::Node) -> Array[Symbol]
+    def self.self_calls: (Prism::Node) -> Array[Symbol]
+
+    # The guarded defs of the app's controllers, read for each guard.
+    class Walk
+      @loose_calls: Hash[String, Set[Symbol]]
+
+      @module_calls: Set[Symbol]
+
+      @refusals: Hash[[ String, Integer, String ], Refusal]
+
+      @guards: Array[Guard]
+
+      @controllers: Array[Facts::Controller]
+
+      @files: Hash[String, String]
+
+      @code: Assigned::Code
+
+      # : (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
+      def initialize: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
+
+      # : (Hash[String, Set[Integer]]) -> [Array[Note], Array[Refusal]]
+      def notes: (Hash[String, Set[Integer]]) -> [ Array[Note], Array[Refusal] ]
+
+      private
+
+      # Whether each def is guarded, read again until nothing changes: a
+      # private def is guarded only when each def that calls it is.
+      # : (Array[[String, Symbol, Assigned::Def]], Guard) -> Hash[[String, Symbol], bool]
+      def settle: (Array[[ String, Symbol, Assigned::Def ]], Guard) -> Hash[[ String, Symbol ], bool]
+
+      # An action that each controller running it reaches only through
+      # the guard.
+      # : (String, Symbol, Assigned::Def, Guard) -> bool
+      def action?: (String, Symbol, Assigned::Def, Guard) -> bool
+
+      # Whether the controller runs the guard for the action, with no
+      # condition, and the guard stops the request.
+      # : (Facts::Controller, String, Guard) -> bool
+      def guards?: (Facts::Controller, String, Guard) -> bool
+
+      # Whether the callback the controller runs stops the request unless
+      # the reader holds a value, and nothing of the app's answers a name
+      # the rule stands on.
+      # : (String, Guard) -> bool
+      def stops?: (String, Guard) -> bool
+
+      # Whether the class reaches one of the roots through the app's own
+      # classes: the chain ends at the first class the texts do not define.
+      # : (String) -> bool
+      def rooted?: (String) -> bool
+
+      # : (String, Symbol) -> bool
+      def named?: (String, Symbol) -> bool
+
+      # Whether the def, or an app def it reaches through calls on self,
+      # can change the reader's value.
+      # : (String, Symbol, Guard, Set[[String, Symbol]]) -> bool
+      def clears?: (String, Symbol, Guard, Set[[ String, Symbol ]]) -> bool
+    end
+  end
+end

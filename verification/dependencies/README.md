@@ -476,12 +476,21 @@ A reviewed body says what the archive holds, not what Ruby runs.
 `run_evidence.rb`, loaded before a conformance in the bundle the conformance runs in, writes what the run stood on when the conformance ends:
 
 ```sh
+out=$(mktemp -d)
+shop="$PWD/test/fixture/shop"
+lock="$shop/Gemfile.lock"
 bundle exec ruby verification/dependencies/method_review.rb reached "$lock" "$cache" > "$out/reached"
-SIGFACTORY_RUN_EVIDENCE="$out/evidence" SIGFACTORY_REACHED="$out/reached" \
-  bundle exec ruby -r "$PWD/verification/dependencies/run_evidence.rb" verification/contracts/gems/actionpack/strong_parameters/strong_parameters_conformance.rb
+rule="$PWD/verification/contracts/gems/actionpack/strong_parameters"
+evidence="$PWD/verification/dependencies/run_evidence.rb"
+lean --run "$rule/StrongParameters.lean" > "$out/cases"
+(
+  cd "$shop" || exit 1
+  SIGFACTORY_RUN_EVIDENCE="$out/evidence" SIGFACTORY_REACHED="$out/reached" \
+    bundle exec ruby -r "$evidence" "$rule/strong_parameters_conformance.rb" --cases "$out/cases"
+)
 ```
 
-The first command runs once for a lock, in sigfactory's own bundle. It prints each method that a marker sits in on that lock, with the digest of its body in the gem's archive, one a line.
+Run this from the repository root with `cache` set to the absolute path of the verified shop archives. The `reached` command runs once for a lock, in sigfactory's own bundle. It prints each method that a marker sits in on that lock, with the digest of its body in the gem's archive, one a line.
 The reviewed list holds the methods of every lock that was read. On one lock, a listed name can be made in another way: Rails 8.1 makes `ActionDispatch::Integration::Runner#get` with a string eval, and the alpha writes a def. No contract reads such a method on that lock, so the facts at the end of a conformance are about the reached methods alone.
 Without `SIGFACTORY_REACHED` they are about every method on the list, and `definitions.judged` in the evidence is `listed` in place of `reached`. A pipeline requires `reached`.
 A `SIGFACTORY_REACHED` that names no file stops the process before the conformance runs.

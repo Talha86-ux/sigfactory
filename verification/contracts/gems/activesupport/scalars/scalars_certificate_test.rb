@@ -21,30 +21,16 @@ class ScalarsCertificateTest < Minitest::Test
 
   def accepted(arms, prefixes: PREFIXES) = certified("scalars", report: { prefixes: }, signatures: signatures(arms))
 
-  def test_the_written_prefixes_are_accepted
-    assert_equal [true, ""], accepted(["(0, 1) -> ::String", "(0, 3) -> ::String"])
-  end
+  WRITTEN = ["(0, 1) -> ::String", "(0, 3) -> ::String"].freeze
 
-  def test_an_offset_past_the_start_is_refused
-    taken, printed = accepted(["(0, 1) -> ::String", "(1, 3) -> ::String"])
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_return_that_is_not_a_string_is_refused
-    refute accepted(["(0, 1) -> ::String", "(0, 3) -> ::String?"]).first
-  end
-
-  def test_a_negative_length_is_refused
-    refute accepted(["(0, -1) -> ::String"], prefixes: [{ path: "app/models/parcel.rb", line: 2, length: -1 }]).first
-  end
-
-  def test_a_length_that_the_rbs_lost_is_refused
-    refute accepted(["(0, 1) -> ::String"]).first
-  end
-
-  def test_a_length_that_the_files_do_not_use_is_refused
-    refute accepted(["(0, 1) -> ::String", "(0, 3) -> ::String", "(0, 4) -> ::String"]).first
+  def test_the_written_prefixes_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "an offset past the start" => { arms: ["(0, 1) -> ::String", "(1, 3) -> ::String"] },
+      "a return that is not a string" => { arms: ["(0, 1) -> ::String", "(0, 3) -> ::String?"] },
+      "a negative length" => { arms: ["(0, -1) -> ::String"], prefixes: [{ path: "app/models/parcel.rb", line: 2, length: -1 }] },
+      "a length that the rbs lost" => { arms: ["(0, 1) -> ::String"] },
+      "a length that the files do not use" => { arms: ["(0, 1) -> ::String", "(0, 3) -> ::String", "(0, 4) -> ::String"] }
+    ) { |arms: WRITTEN, prefixes: PREFIXES| accepted(arms, prefixes:) }
   end
 
   def test_an_overload_that_is_no_slice_is_not_certified
@@ -56,11 +42,9 @@ class ScalarsCertificateTest < Minitest::Test
   LENGTHS = (1..MANY).to_a.freeze
   WIDE = LENGTHS.map { { path: "app/models/parcel.rb", line: _1, length: _1 } }.freeze
 
-  def test_many_lengths_are_accepted
-    assert_equal [true, ""], accepted(LENGTHS.map { "(0, #{_1}) -> ::String" }, prefixes: WIDE)
-  end
-
-  def test_a_length_lost_among_many_is_refused
-    refute accepted(LENGTHS.drop(1).map { "(0, #{_1}) -> ::String" }, prefixes: WIDE).first
+  def test_many_lengths_are_accepted_and_a_length_lost_among_them_is_refused
+    assert_certificate(
+      "a length lost among many" => [LENGTHS.drop(1)]
+    ) { |lengths = LENGTHS| accepted(lengths.map { "(0, #{_1}) -> ::String" }, prefixes: WIDE) }
   end
 end

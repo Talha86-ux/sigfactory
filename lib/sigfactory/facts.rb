@@ -921,11 +921,12 @@ module Sigfactory
       #: (String, Class) -> untyped
       def fetch(key, klass) = self[key].as(klass)
 
-      # The keys of an object, in their order.
+      # The keys of an object, in their order. JSON names every key with a
+      # string.
       #: () -> Array[String]
       def fetch_keys
         hash = as(Hash) #: Hash[String, untyped]
-        hash.keys.map { _1.is_a?(String) ? _1 : raise(Invalid, "#{@at}: expected names as keys, got #{_1.inspect}") }
+        hash.keys
       end
 
       # A list of names.

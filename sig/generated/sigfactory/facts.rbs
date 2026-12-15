@@ -991,7 +991,8 @@ module Sigfactory
                | (String, singleton(Array)) -> Array[untyped]
                | (String, Class) -> untyped
 
-      # The keys of an object, in their order.
+      # The keys of an object, in their order. JSON names every key with a
+      # string.
       # : () -> Array[String]
       def fetch_keys: () -> Array[String]
 

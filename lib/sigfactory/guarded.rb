@@ -64,16 +64,42 @@ module Sigfactory
     #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
     def self.notes(files, controllers, variables, taken: {})
       code = Assigned::Code.new(files)
+      modules = module_defs(files)
       used = taken.transform_values(&:dup)
       variables.sort.flat_map do |owner, name, type|
         held = held(type) or next []
         next [] unless code.classes.key?(owner)
 
-        Walk.new(code, controllers, owner, name.to_sym).guarded.filter_map do |found|
+        Walk.new(code, modules, controllers, owner, name.to_sym).guarded.filter_map do |found|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: held)
         end
       end
+    end
+
+    # The defs of the app's modules, by name: a class that includes a
+    # module runs them as its own, so a call on self that no class
+    # defines may reach one.
+    # @rbs files: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
+    def self.module_defs(files)
+      found = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[Prism::DefNode]]
+      files.each_value do |text|
+        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        until pending.empty?
+          pair = pending.pop or break
+          node, in_class = pair
+          case node
+          when Prism::ClassNode, Prism::SingletonClassNode then in_class = true
+          when Prism::ModuleNode then in_class = false
+          when Prism::DefNode
+            found[node.name] << node if !in_class && node.receiver.nil?
+            next
+          end
+          node.compact_child_nodes.each { pending << [_1, in_class] }
+        end
+      end
+      found
     end
 
     # The type without nil, or nil when nil is all it holds or it holds
@@ -149,6 +175,7 @@ module Sigfactory
     # of them read it only where it is guarded.
     class Walk
       # @rbs @code: Assigned::Code
+      # @rbs @modules: Hash[Symbol, Array[Prism::DefNode]]
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @owner: String
       # @rbs @name: Symbol
@@ -156,9 +183,10 @@ module Sigfactory
       # @rbs @ends: Hash[[String, Symbol], bool]
       # @rbs @writers: Hash[[String, Symbol], bool]
 
-      #: (Assigned::Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize(code, controllers, owner, name)
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol) -> void
+      def initialize(code, modules, controllers, owner, name)
         @code = code
+        @modules = modules
         @controllers = controllers
         @owner = owner
         @name = name
@@ -181,16 +209,58 @@ module Sigfactory
       end
 
       # Whether a call on self from the class can write the variable: the
-      # def it reaches writes it, or calls on self that can.
+      # def it reaches in the class or in a module of the app clears the
+      # guard, or it is the writer attr_writer makes. A name no text of
+      # the app defines is a library's, and a library writes no variable
+      # that the app names but through instance_variable_set, which clears
+      # wherever it is called on self.
       #: (String, Symbol) -> bool
       def writes?(klass, name)
         key = [klass, name] #: [String, Symbol]
         return @writers.fetch(key) if @writers.key?(key)
 
-        @writers[key] = false
-        found = @code.find(klass, name) or return false
-        node = found.last.node
-        @writers[key] = Assigned::Code.writes(node).include?(@name) || self_calls(node).any? { writes?(klass, _1) }
+        @writers[key] = true
+        found = @code.find(klass, name)
+        nodes = found ? [found.last.node] : @modules.fetch(name, [])
+        @writers[key] = nodes.empty? ? name.to_s == "#{@name.to_s.delete_prefix("@")}=" : nodes.any? { clears?(klass, _1) }
+      end
+
+      # Whether running the node can leave the variable with another
+      # value: it writes it, yields or calls a block (which may write it
+      # through self), calls super, or makes a call on self that can.
+      #: (String, Prism::Node) -> bool
+      def clears?(klass, node)
+        return true if Assigned::Code.writes(node).include?(@name)
+
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          case child
+          when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then return true
+          when Prism::CallNode then return true if clearing?(klass, child)
+          end
+          pending.concat(child.compact_child_nodes)
+        end
+        false
+      end
+
+      # Whether the call alone can write the variable: a call of a block
+      # held in a local, instance_variable_set or a send of a name the
+      # text does not give on self, or a call on self that can write it.
+      # A call on another receiver cannot.
+      #: (String, Prism::CallNode) -> bool
+      def clearing?(klass, node)
+        receiver = node.receiver
+        return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
+        return false unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        return true if node.name == :instance_variable_set
+        return writes?(klass, node.name) unless %i[send public_send __send__].include?(node.name)
+
+        first = node.arguments&.arguments&.first
+        case first
+        when Prism::SymbolNode, Prism::StringNode then writes?(klass, first.unescaped.to_sym)
+        else true
+        end
       end
 
       # The def a call on self reaches, by where it is written.
@@ -269,18 +339,6 @@ module Sigfactory
 
       #: (Symbol) -> bool
       def named?(name) = @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
-
-      #: (Prism::Node) -> Array[Symbol]
-      def self_calls(node)
-        found = [] #: Array[Symbol]
-        pending = [node] #: Array[Prism::Node]
-        until pending.empty?
-          child = pending.pop or break
-          found << child.name if child.is_a?(Prism::CallNode) && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
-          pending.concat(child.compact_child_nodes)
-        end
-        found
-      end
     end
 
     # One walk of a def's body in the order Ruby runs it, with whether the
@@ -334,20 +392,7 @@ module Sigfactory
       end
 
       #: (Prism::Node) -> bool
-      def writes?(node)
-        return true if Assigned::Code.writes(node).include?(@name)
-
-        pending = [node] #: Array[Prism::Node]
-        until pending.empty?
-          child = pending.pop or break
-          if child.is_a?(Prism::CallNode) && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode)) && @walk.writes?(@klass, child.name)
-            return true
-          end
-
-          pending.concat(child.compact_child_nodes)
-        end
-        false
-      end
+      def writes?(node) = @walk.clears?(@klass, node)
 
       #: (Prism::Node?) -> bool
       def ours?(node) = node.is_a?(Prism::InstanceVariableReadNode) && node.name == @name
@@ -440,6 +485,9 @@ module Sigfactory
           :gone
         when Prism::BlockNode, Prism::LambdaNode then maybe(node.body, state)
         when Prism::DefNode then state
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
+          after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+          after == :gone ? after : false
         when Prism::CallNode then call(node, state)
         else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         end
@@ -475,12 +523,11 @@ module Sigfactory
         return at if at == :gone
 
         on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        return at unless on_self
         return :gone if receiver.nil? && (@halts ? Assigned::HALTS : Assigned::ENDS).include?(node.name)
 
-        key = @walk.target(@klass, node.name)
+        key = on_self ? @walk.target(@klass, node.name) : nil
         @walk.called(key, at == true) if key
-        @walk.writes?(@klass, node.name) ? false : at
+        @walk.clearing?(@klass, node) ? false : at
       end
     end
   end

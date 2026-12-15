@@ -7,8 +7,12 @@ require "sigfactory/guarded"
 # A def drawn as a row of statements that guard, write, read, or test the
 # variable, or call a method that writes it. A def gets a note exactly when
 # it reads the variable at least once where it needs a value and each such
-# read comes after a guard with no write or writing call since: the note
-# holds for the whole def, so one unguarded read must keep nil.
+# read comes after a guard with nothing since that can write it: a write,
+# a call on self that reaches a writer in the class or in a module of the
+# app, the writer attr_writer makes, instance_variable_set, a send of a
+# name the text does not give, yield, or super. A call of a library's
+# method or on another receiver writes nothing. The note holds for the
+# whole def, so one unguarded read must keep nil.
 class GuardedPropertyTest < Minitest::Test
   include Hegel::Syntax::Methods
 
@@ -23,6 +27,16 @@ class GuardedPropertyTest < Minitest::Test
     "@box or return" => :guard,
     "@box = find_box" => :clear,
     "empty_box" => :clear,
+    "send(:empty_box)" => :clear,
+    "send(next_name)" => :clear,
+    "instance_variable_set(:@box, nil)" => :clear,
+    "self.box = nil" => :clear,
+    "unpack_box" => :clear,
+    "yield" => :clear,
+    "super" => :clear,
+    "send(:polish)" => nil,
+    "courier.box = nil" => nil,
+    "polish" => nil,
     "@box.size" => :read,
     "weigh(@box)" => :read,
     "@box.nil?" => nil,
@@ -48,7 +62,8 @@ class GuardedPropertyTest < Minitest::Test
       rows = tc.draw(arrays(sampled_from(STATEMENTS.keys), max_size: 6))
       body = rows.map { "    #{_1}\n" }.join
       text = "class Shelf\n  def look\n#{body}  end\n\n  private\n\n  def empty_box\n    @box = nil\n  end\nend\n"
-      notes = Sigfactory::Guarded.notes({ "shelf.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]])
+      packing = "module Packing\n  def unpack_box\n    @box = nil\n  end\nend\n"
+      notes = Sigfactory::Guarded.notes({ "shelf.rb" => text, "packing.rb" => packing }, [], [["::Shelf", "@box", "::Box | nil"]])
       assert_equal expected(rows), notes.any? { _1.line == 2 }, text
       assert(notes.all? { _1.type == "::Box" })
     end

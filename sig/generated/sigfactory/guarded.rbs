@@ -68,6 +68,13 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
     def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]]) -> Array[Note]
 
+    # The defs of the app's modules, by name: a class that includes a
+    # module runs them as its own, so a call on self that no class
+    # defines may reach one.
+    # @rbs files: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
+    def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
+
     # The type without nil, or nil when nil is all it holds or it holds
     # no nil.
     # @rbs type: String
@@ -111,10 +118,12 @@ module Sigfactory
 
       @controllers: Array[Facts::Controller]
 
+      @modules: Hash[Symbol, Array[Prism::DefNode]]
+
       @code: Assigned::Code
 
-      # : (Assigned::Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize: (Assigned::Code, Array[Facts::Controller], String, Symbol) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -122,9 +131,26 @@ module Sigfactory
       def guarded: () -> Array[Assigned::Def]
 
       # Whether a call on self from the class can write the variable: the
-      # def it reaches writes it, or calls on self that can.
+      # def it reaches in the class or in a module of the app clears the
+      # guard, or it is the writer attr_writer makes. A name no text of
+      # the app defines is a library's, and a library writes no variable
+      # that the app names but through instance_variable_set, which clears
+      # wherever it is called on self.
       # : (String, Symbol) -> bool
       def writes?: (String, Symbol) -> bool
+
+      # Whether running the node can leave the variable with another
+      # value: it writes it, yields or calls a block (which may write it
+      # through self), calls super, or makes a call on self that can.
+      # : (String, Prism::Node) -> bool
+      def clears?: (String, Prism::Node) -> bool
+
+      # Whether the call alone can write the variable: a call of a block
+      # held in a local, instance_variable_set or a send of a name the
+      # text does not give on self, or a call on self that can write it.
+      # A call on another receiver cannot.
+      # : (String, Prism::CallNode) -> bool
+      def clearing?: (String, Prism::CallNode) -> bool
 
       # The def a call on self reaches, by where it is written.
       # : (String, Symbol) -> [String, Symbol]?
@@ -160,9 +186,6 @@ module Sigfactory
 
       # : (Symbol) -> bool
       def named?: (Symbol) -> bool
-
-      # : (Prism::Node) -> Array[Symbol]
-      def self_calls: (Prism::Node) -> Array[Symbol]
     end
 
     # One walk of a def's body in the order Ruby runs it, with whether the

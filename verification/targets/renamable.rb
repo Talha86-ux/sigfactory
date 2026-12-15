@@ -264,13 +264,17 @@ module Renamable
     renamable = done.select(&:renamable)
     refused = done.reject(&:renamable)
     run_time = done.count { |answer| answer.assumptions.any? { _1["reason"].end_with?(RUN_TIME) } }
+    counts = { "asked" => answers.size,
+               "renamable" => renamable.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } },
+               "renamable_with_other_assumptions" => renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
+               "refused" => refused.size, "tydy_failed" => answers.size - done.size }
     lines = ["# tydy refs on #{File.basename(run_folder)}", ""]
     table(lines, %w[verdict methods], [
-      ["asked", answers.size],
-      ["renamable, with no assumption but a name made at run time", renamable.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } }],
-      ["renamable, with other assumptions", renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } }],
-      ["refused", refused.size],
-      ["tydy failed", answers.size - done.size]
+      ["asked", counts["asked"]],
+      ["renamable, with no assumption but a name made at run time", counts["renamable"]],
+      ["renamable, with other assumptions", counts["renamable_with_other_assumptions"]],
+      ["refused", counts["refused"]],
+      ["tydy failed", counts["tydy_failed"]]
     ])
     made = done.flat_map { |answer| answer.assumptions.select { _1["reason"].end_with?(RUN_TIME) } }.map { "#{_1["path"]}:#{_1["line"]}" }.uniq
     lines += ["", "A name made at run time is assumed for #{run_time} of #{done.size} methods, from #{made.size} places: #{made.first(5).join(", ")}.",
@@ -281,6 +285,7 @@ module Renamable
     refused.each do |answer|
       answer.blockers.group_by { shape(_1["reason"]) }.each { |kind, rows| kinds[kind] << [answer.target, rows.first] }
     end
+    refused_by_reason = kinds.sort_by { |kind, rows| [-rows.size, kind] }.to_h { [_1, _2.size] }
     table(lines, ["reason", "refused methods", "one place"], kinds.sort_by { |kind, rows| [-rows.size, kind] }.first(top).map do |kind, rows|
       target, row = rows.first
       [kind, rows.size, "#{target}: #{row["path"].to_s.empty? ? "(the RBS)" : "#{row["path"].sub(%r{\A.*/gems/}, "gems/")}:#{row["line"]}"}"]
@@ -307,6 +312,8 @@ module Renamable
     end
     table(lines, ["kind", "unlocks", "methods it blocks"], kinds.except("other blocker").sort_by { |kind, row| [-row[:unlocks], -row[:blocks].size, kind] }.map { [_1, _2[:unlocks], _2[:blocks].size] })
     File.write("#{output}/summary.md", lines.join("\n") + "\n")
+    # The same verdicts for a program to read, such as the scheduled job.
+    File.write("#{output}/summary.json", JSON.pretty_generate(counts.merge("refused_by_reason" => refused_by_reason)) + "\n")
     puts lines
   end
 end

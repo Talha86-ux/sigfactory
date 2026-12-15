@@ -54,6 +54,7 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 `numbers.rb` writes one JSON document per target: the commits, `run.sh`'s exit status, the errors of the last stage by id, the untyped calls, and every error with its path, line, column, id, and message.
 When `run.sh` passes, the job also runs the gem itself on a copy of the target that `gem_app.sh` makes, as an app runs it after `sigfactory init`, and `own_results.rb` on that copy.
 The document then holds `gem`: each line of `sigfactory check --no-baseline`, the untyped calls, and how many of the app's methods and instance variables would get a type, with what that changes.
+It also runs `renamable.rb` on the run, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
 
@@ -93,7 +94,7 @@ ruby verification/targets/renamable.rb /tmp/runs/codetriage-1 /tmp/renamable/cod
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).
 Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left; `--summary-only` reads them again.
-`summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks.
+`summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks. `summary.json` holds the verdicts and the refusals by reason.
 One `tydy refs` takes several seconds on a real app, so a target with a thousand methods takes about half an hour.
 
 ## Count what the checker's own result types would change

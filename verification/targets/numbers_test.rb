@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require "tmpdir"
+require "open3"
 require_relative "numbers"
 require_relative "keep_runs"
 require_relative "run_folder"
@@ -68,6 +69,32 @@ class NumbersTest < Minitest::Test
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
       gem = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 5 })["gem"]
       assert_equal({ "status" => 5, "log" => ["bundle failed"] }, gem)
+    end
+  end
+
+  def test_the_renamable_methods_of_the_run
+    Dir.mktmpdir do |dir|
+      Dir.mkdir("#{dir}/renamable")
+      File.write("#{dir}/renamable/summary.json", JSON.generate("asked" => 10, "renamable" => 4, "renamable_with_other_assumptions" => 2, "refused" => 4,
+                                                                 "tydy_failed" => 0, "refused_by_reason" => { "the receiver is untyped, so the call may reach _" => 4 }))
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      document = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, renamable: { folder: "#{dir}/renamable", status: 0 })
+      assert_equal 0, document["renamable"]["status"]
+      assert_equal 4, document["renamable"]["refused_by_reason"]["the receiver is untyped, so the call may reach _"]
+      KeepRuns.keep("#{dir}/kept", "2026-12-15T0300Z-abcdef0", [document])
+      assert_includes File.read("#{dir}/kept/README.md"), "| 1 errors, 12 untyped; renamable 6/10 |"
+      refute JSON.parse(File.read("#{dir}/kept/index.json")).first["targets"]["parcels"]["renamable"].key?("refused_by_reason")
+    end
+  end
+
+  def test_the_command_reads_each_folder_with_its_status
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      File.write("#{dir}/renamable.log", "tydy failed\n")
+      out = IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--renamable", "#{dir}/renamable", "3"], &:read)
+      assert_equal({ "status" => 3, "log" => ["tydy failed"] }, JSON.parse(out)["renamable"])
+      _, status = Open3.capture2e("ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--gem", "#{dir}/own")
+      refute status.success?
     end
   end
 

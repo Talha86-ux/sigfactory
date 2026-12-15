@@ -46,6 +46,7 @@ module KeepRuns
       row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
       gem = document["gem"]
       row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
+      row["renamable"] = document["renamable"].except("refused_by_reason", "log") if document["renamable"]
       [document.fetch("target"), row]
     end
     sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")
@@ -56,7 +57,7 @@ module KeepRuns
     targets = index.flat_map { _1.fetch("targets").keys }.uniq.sort
     lines = ["# The numbers of the targets", "",
              "The last #{KEPT} scheduled runs of `verification/targets/run.sh`, newest first.",
-             "Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write.",
+             "Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write; then the methods tydy can rename with the run's signatures.",
              "`runs/<run>/<target>.json` lists each error and each check line.", "",
              "| Run | sigfactory | #{targets.join(' | ')} |",
              "| --- | --- |#{' --- |' * targets.size}"]
@@ -73,7 +74,12 @@ module KeepRuns
 
     pipeline = "#{numbers.fetch('errors')} errors, #{numbers.fetch('untyped_calls') || '?'} untyped"
     gem = numbers["gem"]
-    gem ? "#{pipeline}; gem #{gem_cell(gem)}" : pipeline
+    cell = gem ? "#{pipeline}; gem #{gem_cell(gem)}" : pipeline
+    renamable = numbers["renamable"]
+    return cell unless renamable
+    return "#{cell}; renamable failed (exit #{renamable.fetch('status')})" unless renamable.fetch("status").zero?
+
+    "#{cell}; renamable #{renamable.fetch('renamable') + renamable.fetch('renamable_with_other_assumptions')}/#{renamable.fetch('asked')}"
   end
 
   def self.gem_cell(gem)

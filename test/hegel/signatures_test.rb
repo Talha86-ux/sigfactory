@@ -453,6 +453,12 @@ class SignaturesPropertyTest < Minitest::Test
   def test_facts_round_trip_through_json
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
+      if tc.draw(booleans)
+        names = tc.draw(arrays(sampled_from(ODD_NAMES), min_size: 1, max_size: 5, unique: true))
+        methods = names.sort.map { defined_method(tc, _1, false).with(visibility: "public") }
+        object = Sigfactory::Facts::ApplicationObject.new(superclass: "Shop::Application", defined_methods: methods)
+        facts = facts.with(application_object: object)
+      end
       assert_equal facts, Sigfactory::Facts.parse(facts.to_json)
     end
   end

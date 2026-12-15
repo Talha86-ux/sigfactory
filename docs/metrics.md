@@ -1,0 +1,90 @@
+# Metrics
+
+These are the numbers that say how far sigfactory is from [the goal](goals.md#the-goal).
+Each run of [the Targets workflow](../.github/workflows/targets.yml) writes them for each target application, under `kpi` in the target's document (`verification/targets/numbers.rb`, from `verification/targets/kpi.rb`).
+`keep_runs.rb` copies `kpi` into the row of the target in `index.json` on the `targets` branch, so a chart reads one file.
+
+## Rules for every number
+
+- A number that the run cannot give is `null`, and its group names why under `reasons`, by the key of the number. A missing number is never zero.
+- `kpi.version` says which definitions the numbers follow. It goes up when a definition changes, so a chart never joins two meanings.
+- The numbers come from what the run already holds. `kpi.rb` runs nothing and writes nothing, so a kept run folder gives the same numbers again.
+- `health` holds the exit status of the run (`run`), of the gem on a copy of the target (`gem`), and of `renamable.rb` (`renamable`). Read it first: a group whose step failed is all `null`.
+
+## A. Rename (`rename`)
+
+The share of the application's methods that tydy renames with sigfactory's signatures alone ([the yardstick](goals.md#the-yardstick), number 1).
+
+| Key | Meaning |
+| --- | --- |
+| `methods` | The methods `renamable.rb` asked tydy about |
+| `fixed_names` | Those whose name is fixed from outside the code: an action a route names, `initialize`, a hook a library looks up by name |
+| `renamable` | The methods tydy renames, with or without other assumptions |
+| `free_renamable` | The renamable methods whose name is not fixed from outside |
+| `share_of_all` | `renamable / methods` |
+| `share_of_free` | `free_renamable / (methods - fixed_names)` |
+| `goal_share_of_free` | The goal for `share_of_free`: 0.9 |
+
+## B. Check lines (`check`)
+
+The goal is that every line `sigfactory check` prints is true: false lines are zero.
+
+| Key | Meaning |
+| --- | --- |
+| `lines`, `real`, `false`, `unsure`, `ungraded` | The lines with every switch on, by verdict. `null` until a run turns on both `types_from_bodies` and `check_templates` and a ledger grades each line |
+| `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
+| `types_from_bodies` | The lines with types from bodies on |
+
+## C. Hand-written signatures (`hand_written`)
+
+| Key | Meaning |
+| --- | --- |
+| `signature_lines` | Lines of the application's own `sig/**/*.rbs`, outside `sig/sigfactory/`, that are neither blank nor a comment |
+| `methods_typed` | The application's methods that sigfactory types with types from bodies on |
+
+## D. Types (`types`)
+
+With types from bodies on: `methods` and `methods_typed`, `ivars` and `ivars_typed`, and `untyped_calls`, the calls in the checked code whose receiver is still untyped.
+
+## E. Refusals (`refusals`)
+
+| Key | Meaning |
+| --- | --- |
+| `refused` | The methods tydy refuses to rename |
+| `by_group` | Those methods by the first group of reasons that applies: no type, a file the checker did not read, a type too wide, a name fixed from outside |
+| `by_reason` | Those methods by each reason tydy gave |
+| `freed_if_one_kind_went_away` | For each kind of reason, the methods that kind alone holds back (`refusal_sets.json`) |
+
+## F. Code read (`read`)
+
+| Key | Meaning |
+| --- | --- |
+| `ruby_files` | The `.rb` and `.rake` files of the target's checkout, outside `vendor`, `node_modules`, `tmp`, `log`, and `.git` |
+| `ruby_files_read` | Those the checker typed (`calls.json` of `renamable.rb`) |
+| `templates`, `templates_compiled` | `null`: only the templates mode of a compare run compiles the templates |
+| `routes_compiled` | `null`: the checker does not read compiled routes yet |
+
+## G. Trust (`trust`)
+
+What the gem and `verification/` stand on, read from the sigfactory commit the run measured. It is the same for every target of a run.
+
+| Key | Meaning |
+| --- | --- |
+| `shipped_contracts` | The contracts in `lib/sigfactory/contracts.json` |
+| `contracts` | The contract folders `verification/contracts/INDEX.md` lists |
+| `lean_models`, `lean_theorems`, `lean_sorry`, `lean_axioms` | As [the daily metrics](../verification/metrics/README.md) count them |
+| `premises` | The counts of `verification/metrics/premises.ratchet.json`, which may only go down |
+
+## H. Speed (`speed`)
+
+| Key | Meaning |
+| --- | --- |
+| `rbs_cold_seconds`, `rbs_warm_seconds`, `check_seconds` | `null`: the run does not time sigfactory's own commands yet |
+| `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`) |
+| `job_seconds` | From the start of the run to the end of `numbers.rb` |
+
+## The daily metrics workflow
+
+[The metrics workflow](../.github/workflows/metrics.yml) stays until a dashboard on GitHub Pages reads `index.json`.
+Today it is the one job that publishes the Pages site and the badges, and the one that builds the Lean models every day.
+Its Lean counts are also in `trust` above, so the dashboard can take its place without losing a number.

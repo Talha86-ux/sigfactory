@@ -25,12 +25,16 @@
 # runs of one commit, one with kept results and one with none, agree on
 # every other number the pipeline gives (Numbers.same_pipeline).
 #
+# The document ends with the run's KPIs (kpi.rb, docs/metrics.md), which
+# the dashboard reads: each one, or null with the reason it is missing.
+#
 # A run that failed has no numbers. The document still says which commits
 # it ran, with its exit status and the last lines of its log, so a missing
 # number is never read as zero.
 
 require "json"
 require_relative "last_stage"
+require_relative "kpi"
 
 module Numbers
   # How many lines of a failed run's log the document keeps.
@@ -39,9 +43,20 @@ module Numbers
   # and what later steps of the job add (gem, renamable).
   PIPELINE = %w[target sigfactory target_commit status stage errors errors_by_id untyped_calls lines].freeze
 
+  # The checkout of sigfactory the run measured.
+  ROOT = File.expand_path("../..", __dir__)
+
   # target: the folder name under verification/targets.
   # status: run.sh's exit status.
-  def self.of(target:, output:, status:, sigfactory:, started: nil, gem: nil, renamable: nil)
+  # trust: the KPIs of the checkout itself (Kpi.trust), the same for every
+  # target; read from ROOT when not given.
+  def self.of(target:, output:, status:, sigfactory:, started: nil, gem: nil, renamable: nil, trust: nil, finished: Time.now.utc)
+    document = measured(target:, output:, status:, sigfactory:, started:, gem:, renamable:)
+    document.merge("kpi" => Kpi.of(document, renamable: renamable&.fetch(:folder), target_dir: File.join(__dir__, target),
+                                             trust: trust || (@trust ||= Kpi.trust(ROOT)), finished:))
+  end
+
+  def self.measured(target:, output:, status:, sigfactory:, started:, gem:, renamable:)
     document = { "target" => target, "sigfactory" => sigfactory, "target_commit" => target_commit(target),
                  "started" => started, "status" => status,
                  "stages" => stages(output), "conformances_reused" => reused(output) }

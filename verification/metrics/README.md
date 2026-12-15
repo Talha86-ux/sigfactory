@@ -5,6 +5,7 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of each target application sigfactory can type, in the order of [the research goals](../../docs/goals.md#target-applications): CodeTriage, then Writebook. Lobsters and Campfire join when their turn comes. Fizzy is tried on a local copy only, and its numbers are not published.
 It appends one JSON line per target to `history.jsonl` on the `metrics` branch and publishes a chart and three badges to GitHub Pages.
 No number is committed to `main`, so a change to `main` never has to update one.
+The numbers each run of the Targets workflow keeps for each target, and why this workflow stays for now, are in [docs/metrics.md](../../docs/metrics.md).
 
 ## What one line holds
 

@@ -4,7 +4,7 @@
 [![CodeTriage calls with a Lean model](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-features.json)](https://meganemura.github.io/sigfactory/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/)
 
-The badges come from [a daily run on CodeTriage](https://meganemura.github.io/sigfactory/), the first of the [target applications](docs/goals.md#target-applications), at a pinned commit. The page also shows the next ones. [verification/metrics](verification/metrics/README.md) says what each one counts.
+The badges come from [a daily run on CodeTriage](https://meganemura.github.io/sigfactory/), the first of the [target applications](docs/goals.md#target-applications), at a pinned commit. The page also shows the next ones. [verification/metrics](verification/metrics/README.md) says what each one counts. [docs/metrics.md](docs/metrics.md) defines the numbers each run of the Targets workflow keeps for each target.
 
 sigfactory reads the models of a booted Rails app and generates RBS signatures (and JSON facts) for their columns and associations. With those signatures, plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table. `sigfactory check` runs Steep and rewrites each of those refusals in the model's own words.
 

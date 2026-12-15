@@ -153,7 +153,8 @@ class NumbersTest < Minitest::Test
       index = JSON.parse(File.read("#{dir}/kept/index.json"))
       assert_equal "2026-12-22T0300Z-abcdef0", index.first["run"]
       assert_equal({ "status" => 0, "stage" => "with_candidates", "errors" => 1, "untyped_calls" => 12 },
-        index.first["targets"]["parcels"].except("target_commit"))
+        index.first["targets"]["parcels"].except("target_commit", "kpi"))
+      assert_equal Kpi::VERSION, index.first["targets"]["parcels"]["kpi"]["version"], "the index carries each target's KPIs"
       readme = File.read("#{dir}/kept/README.md")
       assert_includes readme, "| Run | sigfactory | crates | parcels |"
       assert_includes readme, "| 2026-12-22T0300Z-abcdef0 | aaaaaaa | failed (exit 1) | 1 errors, 12 untyped |"

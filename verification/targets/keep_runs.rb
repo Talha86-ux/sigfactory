@@ -80,6 +80,7 @@ module KeepRuns
       if (views = document.dig("comparison", "templates"))
         row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
       end
+      row["kpi"] = document["kpi"] if document["kpi"]
       [document.fetch("target"), row]
     end
     sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")

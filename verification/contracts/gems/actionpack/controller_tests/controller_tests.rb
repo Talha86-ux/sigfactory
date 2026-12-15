@@ -17,12 +17,23 @@ module Contracts
     about "The request helpers of ActionController::TestCase: get, post, patch, put, delete, and head take the keywords of process but method."
     after "integration"
 
-    PROCESS = "def process(action, method: \"GET\", params: nil, session: nil, body: nil, flash: {}, format: nil, xhr: false, as: nil)"
     VERBS = %w[get post patch put delete head].freeze
 
     stands_on "actionpack", "lib/action_controller/test_case.rb" => [
-      "class TestCase < ActiveSupport::TestCase", "module Behavior", "include Behavior", PROCESS,
-      *VERBS.flat_map { ["def #{_1}(action, **args)", "process(action, method: \"#{_1.upcase}\", **args)"] }
+      "class TestCase < ActiveSupport::TestCase", "module Behavior", "include Behavior",
+      "ActionController::TestCase::Behavior#process: def process(action, method: \"GET\", params: nil, session: nil, body: nil, flash: {}, format: nil, xhr: false, as: nil)",
+      "ActionController::TestCase::Behavior#get: def get(action, **args)",
+      "ActionController::TestCase::Behavior#get: process(action, method: \"GET\", **args)",
+      "ActionController::TestCase::Behavior#post: def post(action, **args)",
+      "ActionController::TestCase::Behavior#post: process(action, method: \"POST\", **args)",
+      "ActionController::TestCase::Behavior#patch: def patch(action, **args)",
+      "ActionController::TestCase::Behavior#patch: process(action, method: \"PATCH\", **args)",
+      "ActionController::TestCase::Behavior#put: def put(action, **args)",
+      "ActionController::TestCase::Behavior#put: process(action, method: \"PUT\", **args)",
+      "ActionController::TestCase::Behavior#delete: def delete(action, **args)",
+      "ActionController::TestCase::Behavior#delete: process(action, method: \"DELETE\", **args)",
+      "ActionController::TestCase::Behavior#head: def head(action, **args)",
+      "ActionController::TestCase::Behavior#head: process(action, method: \"HEAD\", **args)"
     ]
     assumes "standard Rails controller test case", "normal returns for standard request values"
 
@@ -35,7 +46,9 @@ module Contracts
 
     # The keywords of the locked process, read from its marker line.
     def self.process_keywords
-      node = Prism.parse("#{PROCESS}\nend").value.statements.body.first
+      markers = premises.fetch("actionpack").fetch("lib/action_controller/test_case.rb")
+      line = markers.find { _1.start_with?("ActionController::TestCase::Behavior#process: ") }
+      node = Prism.parse("#{line.split(': ', 2).last}\nend").value.statements.body.first
       node.parameters.keywords.map { _1.name.to_s }
     end
 

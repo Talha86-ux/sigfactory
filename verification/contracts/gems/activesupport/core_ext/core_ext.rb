@@ -55,7 +55,7 @@ module Contracts
     # The readers that a string eval defines, such as month and day, are no
     # def that a marker can name, so the block reads the loop that defines them.
     stands_on "activesupport", "lib/active_support/time_with_zone.rb" => [
-      "# An instance of ActiveSupport::TimeWithZone is never blank", "def blank?",
+      "ActiveSupport::TimeWithZone#blank?: def blank?", "ActiveSupport::TimeWithZone#blank?: false",
       "def change(options)", "new_time = time.change(options)", "def method_missing(...)",
       "wrap_with_time_zone time.__send__(...)", ["include Comparable, DateAndTime::Compatibility", "include Comparable"], "def <=>(other)",
       "utc <=> other", "def httpdate", "utc.httpdate", "def between?(min, max)", "utc.between?(min, max)",

@@ -141,7 +141,7 @@ Run the pipeline first. A changed body of a contract with `OBSERVED_BY` does not
 
 | Task | Command or starting point |
 | --- | --- |
-| Core Lean models and Ruby conformances | `bash verification/check.sh` |
+| Every test and Lean model under `verification/` that a plain checkout can check | `bash verification/check.sh` (it finds them: never add a line to it) |
 | The methods to read after a lock changed | `ruby verification/dependencies/method_review.rb diff <Gemfile.lock> <cache>`. See [the review notes](../../../verification/dependencies/README.md#reviewed-method-bodies). |
 | The premises by kind, and the ratchet | `ruby verification/metrics/premises.rb` and `ruby verification/metrics/premises.rb --check` |
 | Ruby tests for verification | `bundle exec ruby -e 'Dir["verification/*/*_test.rb"].sort.each { |file| require_relative file }'` |

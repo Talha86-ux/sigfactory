@@ -3,7 +3,7 @@
 A contract here is one folder. The pipeline finds the folder, and no shared file names the contract.
 Two sessions that add two contracts change no file in common, but for one sorted line a method in [the reviewed list](../metrics/premises.lock.json).
 
-Most contracts still sit in the area directories beside this one ([the index](../README.md#layout)), each with lines of its own in `application/portable.rb`, `application/portable_check.sh`, and `check.sh`.
+Most contracts still sit in the area directories beside this one ([the index](../README.md#layout)), each with lines of its own in `application/portable.rb` and `application/portable_check.sh`.
 They move here one at a time. A new contract starts here.
 
 [INDEX.md](INDEX.md) lists the contracts that are here, in the order the pipeline runs them, each with what its head says: what it is about, the lines it stands on, where its conformance runs, and what it takes for true.
@@ -166,7 +166,7 @@ end
 
 All of it lands in `<output>/contracts/<name>/`.
 
-`check.sh` builds each Lean model and runs each `*_test.rb` of each folder.
+`check.sh` checks every `.lean` file and runs every `*_test.rb` it finds under `verification/`, so a folder adds no line to it.
 
 ## Order
 
@@ -285,7 +285,7 @@ A contract that moves from an area directory writes the same signatures after th
 
 1. Name the contract as its stage is named in the chain of `application/portable.rb` (the key of its report, such as `core_ext`).
 2. Say `after` the element that runs just before the stage in the chain: a place, or a contract that has moved. For a stage that is still a module, that is the place named as the stage.
-3. Take the stage's lines out of `application/portable.rb`, `application/portable_check.sh`, and `check.sh`. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `formatted` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
+3. Take the stage's lines out of `application/portable.rb` and `application/portable_check.sh`. `check.sh` names no test and no model, so nothing changes there. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `formatted` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
 4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`. Where the chain kept a measure after the stage and more contracts now run at the same place, it asks for the one in the middle: `report[:parameterized] = contracts.measured("strong_parameters") || report[:formatted]`. The measure that a place gives back is the one after its last contract, so it changes its meaning when another contract joins the place: ask by name.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
 6. Write the index again: `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. When a rebase stops on that file, write it again, do not merge it by hand.

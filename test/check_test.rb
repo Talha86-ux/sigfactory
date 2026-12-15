@@ -435,6 +435,69 @@ class CheckTest < Minitest::Test
     ], found.map(&:to_s)
   end
 
+  # Rails' readers that can be nil are pure, so a read after a test of the
+  # same reader is not nil. The checker forgets the test after a call on
+  # the same variable, as order.reload, and reads nil again. Where it does
+  # not, after a call on self or in a loop, sigfactory says at the read
+  # what can change the record.
+  def test_a_read_after_a_test_is_not_nil_until_the_record_can_change
+    rbs = <<~RBS
+      class Probe
+        def run: (Customer customer, Order order) -> untyped
+        def reloaded: (Order order) -> untyped
+        def each_time: (Order order, Array[String] notes) -> untyped
+      end
+
+      class Order
+        def recheck: () -> untyped
+        def rewrite: () -> untyped
+      end
+    RBS
+    found = Probe.check(<<~RUBY, rbs: rbs)
+      class Probe
+        def run(customer, order)
+          return unless order.note && order.coupon
+          order.note.upcase
+          order.coupon.code.upcase
+        end
+
+        def reloaded(order)
+          return unless order.note
+          order.reload
+          order.note.upcase
+        end
+
+        def each_time(order, notes)
+          return unless order.note
+          notes.each do |note|
+            order.note.upcase
+            order.note = note
+          end
+        end
+      end
+
+      class Order
+        def recheck
+          return unless note
+          reload
+          note.upcase
+        end
+
+        def rewrite
+          return if !coupon
+          self.coupon = nil
+          coupon.code
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:11:15: [error] Type `(::String | nil)` does not have method `upcase`",
+      "app/probe.rb:17:12: [error] Order#note can be nil here. It was checked on line 15, but the call note= on line 18 can change it.",
+      "app/probe.rb:27:4: [error] Order#note can be nil here. It was checked on line 25, but the call reload on line 26 can change it.",
+      "app/probe.rb:33:4: [error] Order#coupon can be nil here. It was checked on line 31, but the call coupon= on line 32 can change it."
+    ], found.map(&:to_s)
+  end
+
   # What a macro such as has_secure_token or accepts_nested_attributes_for
   # generates is answered, untyped, and an assignment takes every public
   # writer the model has, such as a store key's.

@@ -44,7 +44,7 @@ class ::Order < ::ApplicationRecord
   def clear_customer_id_change: () -> void
   def customer_id_before_type_cast: () -> untyped
   def customer_id_for_database: () -> untyped
-  def coupon_id: () -> ::Integer?
+  %a{pure} def coupon_id: () -> ::Integer?
   def coupon_id=: (::Integer?) -> ::Integer?
   def coupon_id?: () -> bool
   def coupon_id_changed?: (?from: ::Integer?, ?to: ::Integer?) -> bool
@@ -103,7 +103,7 @@ class ::Order < ::ApplicationRecord
   def clear_total_change: () -> void
   def total_before_type_cast: () -> untyped
   def total_for_database: () -> untyped
-  def placed_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def placed_at: () -> ::ActiveSupport::TimeWithZone?
   def placed_at=: ((::ActiveSupport::TimeWithZone | ::Time)?) -> (::ActiveSupport::TimeWithZone | ::Time)?
   def placed_at?: () -> bool
   def placed_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
@@ -182,7 +182,7 @@ class ::Order < ::ApplicationRecord
   def clear_updated_at_change: () -> void
   def updated_at_before_type_cast: () -> untyped
   def updated_at_for_database: () -> untyped
-  def gift_wrap: () -> bool?
+  %a{pure} def gift_wrap: () -> bool?
   def gift_wrap=: (bool?) -> bool?
   def gift_wrap?: () -> bool
   def gift_wrap_changed?: (?from: bool?, ?to: bool?) -> bool
@@ -204,7 +204,7 @@ class ::Order < ::ApplicationRecord
   def gift_wrap_for_database: () -> untyped
   alias remark= note=
   alias remark? note?
-  def customer: () -> ::Customer?
+  %a{pure} def customer: () -> ::Customer?
   def customer=: (::Customer?) -> ::Customer?
   def build_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
   def create_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
@@ -213,7 +213,7 @@ class ::Order < ::ApplicationRecord
   def reset_customer: () -> void
   def customer_changed?: () -> bool
   def customer_previously_changed?: () -> bool
-  def coupon: () -> ::Coupon?
+  %a{pure} def coupon: () -> ::Coupon?
   def coupon=: (::Coupon?) -> ::Coupon?
   def build_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
   def create_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
@@ -374,19 +374,19 @@ end
 interface ::Order::_Record
   def class: () -> singleton(::Order)
   def status: () -> ("pending" | "paid" | "shipped")
-  def note: () -> ::String?
+  %a{pure} def note: () -> ::String?
   alias remark note
   def heading: () ?{ (?) -> untyped } -> untyped
   def tally: () ?{ (?) -> untyped } -> untyped
 end
 
 interface ::Order::_Unsaved
-  def id: () -> ::Order::Id?
-  def customer_id: () -> ::Customer::Id?
-  def status: () -> ("pending" | "paid" | "shipped")?
-  def total: () -> ::Money?
-  def created_at: () -> ::ActiveSupport::TimeWithZone?
-  def updated_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def id: () -> ::Order::Id?
+  %a{pure} def customer_id: () -> ::Customer::Id?
+  %a{pure} def status: () -> ("pending" | "paid" | "shipped")?
+  %a{pure} def total: () -> ::Money?
+  %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
 end
 
 class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation

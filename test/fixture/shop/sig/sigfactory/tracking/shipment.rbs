@@ -41,7 +41,7 @@ class ::Tracking::Shipment < ::Tracking::Record
   def clear_number_change: () -> void
   def number_before_type_cast: () -> untyped
   def number_for_database: () -> untyped
-  def carrier: () -> ::String?
+  %a{pure} def carrier: () -> ::String?
   def carrier=: (::String?) -> ::String?
   def carrier?: () -> bool
   def carrier_changed?: (?from: ::String?, ?to: ::String?) -> bool
@@ -191,8 +191,8 @@ class ::Tracking::Shipment < ::Tracking::Record
 end
 
 interface ::Tracking::Shipment::_Unsaved
-  def id: () -> ::Integer?
-  def number: () -> ::String?
+  %a{pure} def id: () -> ::Integer?
+  %a{pure} def number: () -> ::String?
 end
 
 class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation

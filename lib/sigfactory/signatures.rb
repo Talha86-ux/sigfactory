@@ -27,6 +27,10 @@ module Sigfactory
     # The pattern of an attribute's reader among ATTRIBUTE_METHODS.
     READER = "%s" #: String
 
+    # The name of the method a line of a signature declares, past an
+    # annotation such as %a{pure}.
+    DECLARED = /\A(?:%a\{pure\} )?def ([^:]+):/ #: Regexp
+
     ATTRIBUTE_METHODS = [
       [READER, "() -> %{reads}"],
       ["%s=", "(%{writes}) -> %{writes}"],
@@ -1179,7 +1183,7 @@ module Sigfactory
           if !models_only?(name)
             [] #: Array[String]
           else
-            lists = includers.map { |includer| model_of(includer.name).record_methods.to_h { [_1[/\Adef ([^:]+):/, 1].to_s, _1] } }
+            lists = includers.map { |includer| model_of(includer.name).record_methods.to_h { [_1[DECLARED, 1].to_s, _1] } }
             # The module's own methods are its already.
             own = @facts.namespace(name)&.defined_methods&.map { Signatures.method_name(_1.name) } || []
             names = lists.map { _1.keys.to_set }.reduce(:&).to_a.sort - ["class", "", *own]
@@ -2587,6 +2591,49 @@ module Sigfactory
     #: (String) -> String
     def self.record_interface(model) = "::#{model}::_Record"
 
+    # A reader of Rails' own that can be nil, marked so the checker keeps
+    # what a test of it found for the reads after the test, as in
+    # `return unless story.domain; story.domain.name`. Rails' reader of a
+    # column or a singular association returns what the record holds and
+    # changes nothing, so two reads in a row give the same value. A call
+    # between them can change what the record holds, which the checker does
+    # not see; ChangedReads names those reads.
+    # @rbs declaration: String
+    #: (String) -> String
+    def self.pure(declaration) = "%a{pure} #{declaration}"
+
+    # The declarations of the readers marked pure, and of the methods
+    # Rails generates for a model that change nothing of the record, each
+    # as the checker names what a call reached (`::Story::_Record#domain`).
+    # A method the app's own files define on the model is in neither: what
+    # the app wrote is what runs.
+    # @rbs facts: Facts
+    #: (Facts) -> [Set[String], Set[String]]
+    def self.reader_declarations(facts)
+      pure = Set.new #: Set[String]
+      read_only = Set.new #: Set[String]
+      facts.models.each do |model|
+        own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+        holders = ["::#{model.name}", record_interface(model.name)]
+        typed = model.attributes.select { _1.null && (_1.reads || "untyped") != "untyped" }.map(&:name) +
+                model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
+        (typed - own.to_a).each { |name| holders.each { pure << "#{_1}##{name}" } }
+        (unsaved_readers(model) - own.to_a).each { pure << "#{unsaved_interface(model.name)}##{_1}" }
+        names = (model.attributes + model.virtual_attributes).flat_map do |attribute|
+          ATTRIBUTE_METHODS.map(&:first).reject { _1.end_with?("=", "!") || _1.start_with?("restore_", "clear_") }.map { format(_1, attribute.name) }
+        end
+        model.associations.each do |association|
+          names << association.name
+          names << association.ids if association.collection && association.ids
+          names.concat(BELONGS_TO_METHODS.map { format(_1.first, association.name) }) if association.macro == "belongs_to"
+        end
+        # An attr_accessor reader returns its variable.
+        names.concat(model.accessors)
+        (names - own.to_a).each { |name| holders.each { read_only << "#{_1}##{name}" } }
+      end
+      [pure, read_only]
+    end
+
     # The interface that holds what differs on a record of the model whose
     # row may not be written yet: each reader that is never nil on a saved
     # record, with nil. A plain model type is a saved record, as most code
@@ -2741,7 +2788,7 @@ module Sigfactory
       def to_rbs
         kept, members, record, copies = parts
         interface = Signatures.record_interface(@model.name)
-        unsaved = @unsaved.map { |name, reads| "def #{Signatures.method_name(name)}: () -> #{reads}" }
+        unsaved = @unsaved.map { |name, reads| Signatures.pure("def #{Signatures.method_name(name)}: () -> #{reads}") }
         # A model declares its record methods on itself, where a call reaches
         # their def, but for the ones a module that takes the model's record
         # interface as self can call: those stay on the interface, which the
@@ -2802,7 +2849,7 @@ module Sigfactory
           aliases.each { |pair| names.merge(pair) if pair.any? { names.include?(_1) } }
           break if names.size == size
         end
-        record.select { |line| names.include?(line[/\A(?:def|alias) (`[^`]+`|\S+?):? /, 1].to_s.delete("`")) }
+        record.select { |line| names.include?(line[/\A(?:%a\{pure\} )?(?:def|alias) (`[^`]+`|\S+?):? /, 1].to_s.delete("`")) }
       end
 
       # The model's own methods, the skeleton's other members, the methods
@@ -2826,7 +2873,7 @@ module Sigfactory
           members, moved = @skeleton.members.partition { !_1.start_with?("def ") || _1.start_with?("def self.", "def initialize:") }
           # A model that writes its own class method, or an alias by that
           # name, keeps that one.
-          own_class = @skeleton.defines?(false, "class") || (kept + record).any? { _1.start_with?("def class:", "private def class:", "alias class ") }
+          own_class = @skeleton.defines?(false, "class") || (kept + record).any? { _1[DECLARED, 1] == "class" || _1.start_with?("private def class:", "alias class ") }
           record.unshift("def class: () -> singleton(#{@name})") unless own_class
           record.concat(moved)
           copies = module_methods(record)
@@ -2841,7 +2888,7 @@ module Sigfactory
       # @rbs written: Array[String]
       #: (Array[String]) -> Array[String]
       def module_methods(written)
-        names = written.filter_map { _1[/\Adef ([^:]+):/, 1] }.to_set
+        names = written.filter_map { _1[DECLARED, 1] }.to_set
         own = @facts.namespace(@model.name) or return []
         own.includes.filter_map { @facts.namespace(_1) }.select { _1.kind == "module" }.flat_map do |mod|
           mod.defined_methods.filter_map do |method|
@@ -2947,8 +2994,10 @@ module Sigfactory
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
             written = define(format(pattern, attribute.name), [format(type, **types)])
-            @unsaved[attribute.name] = Signatures.optional(reads) if written && pattern == READER && held
-            written
+            next written unless written && pattern == READER
+
+            @unsaved[attribute.name] = Signatures.optional(reads) if held
+            attribute.null && reads != "untyped" ? Signatures.pure(written) : written
           end
         end
       end
@@ -3034,8 +3083,10 @@ module Sigfactory
         reads = association.held ? target : "#{target}?"
         methods.map do |pattern, type|
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
-          @unsaved[association.name] = "#{target}?" if written && pattern == SINGULAR_METHODS.first.first && association.held
-          written
+          next written unless written && pattern == SINGULAR_METHODS.first.first
+
+          @unsaved[association.name] = "#{target}?" if association.held
+          association.held ? written : Signatures.pure(written)
         end
       end
 

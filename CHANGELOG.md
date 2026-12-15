@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- After a test such as `return unless story.domain`, a read of the same column or singular association reader is no longer nil: Rails' readers that can be nil are declared `%a{pure}`. The checker forgets the test after a call on the same variable, such as `story.reload`. Where it does not, after a call on self, `yield`, `super`, a new value of the variable, or a change later in the same loop or block, `sigfactory check` names the read: `Story#domain can be nil here. It was checked on line 12, but the call reload on line 13 can change it.` A record passed to a method as an argument is not followed.
+
 - With `Sigfactory.types_from_bodies = true`, a value that an untyped argument passes to a method with several overloads keeps its type when every overload the call can reach returns the same type, as `Model.where(untyped)` or `Model.new(untyped)` do. Before, any untyped argument to such a method made the value untyped. A call whose reachable overloads return different types, as `Model.find(untyped)` with a record and an array, stays untyped.
 
 - A model with `delegated_type` now has a type for the readers Active Record makes for each listed class: `entry.message?` is `bool`, and `entry.message` is `Message` or nil, so `entry.message&.subjcet` is refused. Both were untyped. The booted app says which classes each model lists, and the types are written only while the app holds the body of `define_delegated_type_methods` that sigfactory checked and the method is the one it made. The role itself, `entry.entryable`, stays untyped: Active Record gives a record of whatever class the type column names, also one outside the list. `sigfactory assumed` prints what the types take for granted.

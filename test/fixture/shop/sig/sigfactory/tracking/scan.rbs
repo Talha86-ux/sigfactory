@@ -61,7 +61,7 @@ class ::Tracking::Scan < ::Tracking::Record
   def clear_place_change: () -> void
   def place_before_type_cast: () -> untyped
   def place_for_database: () -> untyped
-  def scanned_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def scanned_at: () -> ::ActiveSupport::TimeWithZone?
   def scanned_at=: ((::ActiveSupport::TimeWithZone | ::Time)?) -> (::ActiveSupport::TimeWithZone | ::Time)?
   def scanned_at?: () -> bool
   def scanned_at_changed?: (?from: (::ActiveSupport::TimeWithZone | ::Time)?, ?to: (::ActiveSupport::TimeWithZone | ::Time)?) -> bool
@@ -81,7 +81,7 @@ class ::Tracking::Scan < ::Tracking::Record
   def clear_scanned_at_change: () -> void
   def scanned_at_before_type_cast: () -> untyped
   def scanned_at_for_database: () -> untyped
-  def shipment: () -> ::Tracking::Shipment?
+  %a{pure} def shipment: () -> ::Tracking::Shipment?
   def shipment=: (::Tracking::Shipment?) -> ::Tracking::Shipment?
   def build_shipment: (?untyped attributes) ?{ (::Tracking::Shipment) -> void } -> ::Tracking::Shipment
   def create_shipment: (?untyped attributes) ?{ (::Tracking::Shipment) -> void } -> ::Tracking::Shipment
@@ -215,9 +215,9 @@ class ::Tracking::Scan < ::Tracking::Record
 end
 
 interface ::Tracking::Scan::_Unsaved
-  def id: () -> ::Integer?
-  def shipment_id: () -> ::Integer?
-  def place: () -> ::String?
+  %a{pure} def id: () -> ::Integer?
+  %a{pure} def shipment_id: () -> ::Integer?
+  %a{pure} def place: () -> ::String?
 end
 
 class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation

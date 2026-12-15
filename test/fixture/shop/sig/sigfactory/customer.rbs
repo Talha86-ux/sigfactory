@@ -44,7 +44,7 @@ class ::Customer < ::ApplicationRecord
   def clear_name_change: () -> void
   def name_before_type_cast: () -> untyped
   def name_for_database: () -> untyped
-  def email: () -> ::String?
+  %a{pure} def email: () -> ::String?
   def email=: (::String?) -> ::String?
   def email?: () -> bool
   def email_changed?: (?from: ::String?, ?to: ::String?) -> bool
@@ -104,7 +104,7 @@ class ::Customer < ::ApplicationRecord
   def clear_settings_change: () -> void
   def settings_before_type_cast: () -> untyped
   def settings_for_database: () -> untyped
-  def invite_token: () -> ::String?
+  %a{pure} def invite_token: () -> ::String?
   def invite_token=: (::String?) -> ::String?
   def invite_token?: () -> bool
   def invite_token_changed?: (?from: ::String?, ?to: ::String?) -> bool
@@ -170,7 +170,7 @@ class ::Customer < ::ApplicationRecord
   def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])
   def order_ids: () -> ::Array[::Order::Id]
   def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[(::Order::Id | ::Integer | ::String)]
-  def last_order: () -> ::Order?
+  %a{pure} def last_order: () -> ::Order?
   def last_order=: (::Order?) -> ::Order?
   def build_last_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order
   def create_last_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order
@@ -314,10 +314,10 @@ class ::Customer < ::ApplicationRecord
 end
 
 interface ::Customer::_Unsaved
-  def id: () -> ::Customer::Id?
-  def name: () -> ::String?
-  def created_at: () -> ::ActiveSupport::TimeWithZone?
-  def updated_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def id: () -> ::Customer::Id?
+  %a{pure} def name: () -> ::String?
+  %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
 end
 
 class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation

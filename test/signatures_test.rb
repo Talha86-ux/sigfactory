@@ -193,8 +193,8 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "  def status: () -> (\"pending\" | \"paid\" | \"shipped\")\n"
     assert_includes order, "  def status=: ((\"pending\" | \"paid\" | \"shipped\" | :pending | :paid | :shipped)) -> " \
                            "(\"pending\" | \"paid\" | \"shipped\" | :pending | :paid | :shipped)\n"
-    assert_includes order, "  def placed_at: () -> ::ActiveSupport::TimeWithZone?\n"
-    assert_includes order, "  def coupon_id: () -> ::Integer?\n"
+    assert_includes order, "  %a{pure} def placed_at: () -> ::ActiveSupport::TimeWithZone?\n"
+    assert_includes order, "  %a{pure} def coupon_id: () -> ::Integer?\n"
     assert_includes order, "  def self.find: ((::Order::Id | ::Integer | ::String) id) -> ::Order\n"
   end
 
@@ -209,12 +209,12 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "  def customer_id: () -> ::Customer::Id\n"
     assert_includes order, <<~RBS
       interface ::Order::_Unsaved
-        def id: () -> ::Order::Id?
-        def customer_id: () -> ::Customer::Id?
-        def status: () -> ("pending" | "paid" | "shipped")?
-        def total: () -> ::Money?
-        def created_at: () -> ::ActiveSupport::TimeWithZone?
-        def updated_at: () -> ::ActiveSupport::TimeWithZone?
+        %a{pure} def id: () -> ::Order::Id?
+        %a{pure} def customer_id: () -> ::Customer::Id?
+        %a{pure} def status: () -> ("pending" | "paid" | "shipped")?
+        %a{pure} def total: () -> ::Money?
+        %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
+        %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
       end
     RBS
     assert_match(/^  def self\.new: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
@@ -229,9 +229,9 @@ class SignaturesTest < Minitest::Test
   def test_a_belongs_to_the_database_holds_reads_its_record_once_saved
     item = written.fetch("line_item.rbs")
     assert_includes item, "  def order: () -> ::Order\n  def order=: (::Order?) -> ::Order?\n"
-    assert_match(/^interface ::LineItem::_Unsaved\n(  def .*\n)*  def order: \(\) -> ::Order\?\n/, item)
-    assert_includes order, "  def customer: () -> ::Customer?\n"
-    refute_match(/^interface ::Order::_Unsaved\n(  def .*\n)*  def customer:/, order)
+    assert_match(/^interface ::LineItem::_Unsaved\n(  .*def .*\n)*  %a\{pure\} def order: \(\) -> ::Order\?\n/, item)
+    assert_includes order, "  %a{pure} def customer: () -> ::Customer?\n"
+    refute_match(/^interface ::Order::_Unsaved\n(  .*def .*\n)*  .*def customer:/, order)
   end
 
   # create saves, and its block still runs before the row is written.

@@ -480,14 +480,14 @@ class ::LineItem < ::ApplicationRecord
 end
 
 interface ::LineItem::_Unsaved
-  def id: () -> ::Integer?
-  def order_id: () -> ::Order::Id?
-  def sku: () -> ::String?
-  def quantity: () -> ::Integer?
-  def unit_price: () -> ::Money?
-  def created_at: () -> ::ActiveSupport::TimeWithZone?
-  def updated_at: () -> ::ActiveSupport::TimeWithZone?
-  def order: () -> ::Order?
+  %a{pure} def id: () -> ::Integer?
+  %a{pure} def order_id: () -> ::Order::Id?
+  %a{pure} def sku: () -> ::String?
+  %a{pure} def quantity: () -> ::Integer?
+  %a{pure} def unit_price: () -> ::Money?
+  %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def order: () -> ::Order?
 end
 
 class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation

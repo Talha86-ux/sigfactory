@@ -100,7 +100,7 @@ class LibraryModelTest < Minitest::Test
   def test_the_signature_is_a_models_around_what_the_library_defines
     written = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines).fetch("tracking/shipment.rbs")
     assert_includes written, "class ::Tracking::Shipment < ::Tracking::Record\n"
-    assert_includes written, "  def carrier: () -> ::String?\n"
+    assert_includes written, "  %a{pure} def carrier: () -> ::String?\n"
     assert_includes written, "  def scans: () -> ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy\n"
     assert_includes written, "  def delivered?: () ?{ (untyped) -> untyped } -> untyped\n"
     assert_equal 1, written.scan("def delivered?:").size

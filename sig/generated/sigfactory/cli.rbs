@@ -266,6 +266,16 @@ module Sigfactory
     # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
 
+    # The reads the checker took as not nil after a test of a reader that
+    # Signatures marks pure, where a change of the record can come between
+    # the test and the read, as diagnostics the shelf can hold. It reuses
+    # the typing of the check just run.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[String]) -> Array[Diagnostic]
+    def changed_reads: (Project, Facts, Array[String]) -> Array[Diagnostic]
+
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]

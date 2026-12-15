@@ -224,11 +224,11 @@ class ::Comment < ::ApplicationRecord
 end
 
 interface ::Comment::_Unsaved
-  def id: () -> ::Integer?
-  def commentable_type: () -> ::String?
-  def commentable_id: () -> ::Integer?
-  def body: () -> ::String?
-  def created_at: () -> ::ActiveSupport::TimeWithZone?
+  %a{pure} def id: () -> ::Integer?
+  %a{pure} def commentable_type: () -> ::String?
+  %a{pure} def commentable_id: () -> ::Integer?
+  %a{pure} def body: () -> ::String?
+  %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
 end
 
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation

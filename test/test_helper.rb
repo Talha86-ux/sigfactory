@@ -327,9 +327,12 @@ module Probe
       notes, = Sigfactory::Unsaved.notes(files, Sigfactory::Unsaved.reached(files, facts.models))
       project.unsaved_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Sigfactory::Signatures.unsaved(_1.owner.delete_prefix("::"))] } })
       unsaved = notes.map(&:reached)
-      project.diagnostics(untyped: untyped).map do |diagnostic, call|
+      found = project.diagnostics(untyped: untyped).map do |diagnostic, call|
         (call ? Sigfactory::Diagnosis.rewrite(diagnostic, call, facts, Sigfactory::Unsaved.around(diagnostic.path, diagnostic.line, unsaved)) : diagnostic)
       end
+      # And the reads a change can make nil after their test.
+      changed = Sigfactory::ChangedReads.of(files, project.calls, *Sigfactory::Signatures.reader_declarations(facts)).map(&:diagnostic)
+      changed.empty? ? found : (found + changed).sort_by { [_1.path, _1.line, _1.column] }
     end
   end
 

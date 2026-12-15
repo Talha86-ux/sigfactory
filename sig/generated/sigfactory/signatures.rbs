@@ -17,6 +17,10 @@ module Sigfactory
     # The pattern of an attribute's reader among ATTRIBUTE_METHODS.
     READER: String
 
+    # The name of the method a line of a signature declares, past an
+    # annotation such as %a{pure}.
+    DECLARED: Regexp
+
     ATTRIBUTE_METHODS: Array[[ String, String ]]
 
     # The methods Rails defines for an association that holds one record.
@@ -1392,6 +1396,26 @@ module Sigfactory
     # @rbs model: String
     # : (String) -> String
     def self.record_interface: (String) -> String
+
+    # A reader of Rails' own that can be nil, marked so the checker keeps
+    # what a test of it found for the reads after the test, as in
+    # `return unless story.domain; story.domain.name`. Rails' reader of a
+    # column or a singular association returns what the record holds and
+    # changes nothing, so two reads in a row give the same value. A call
+    # between them can change what the record holds, which the checker does
+    # not see; ChangedReads names those reads.
+    # @rbs declaration: String
+    # : (String) -> String
+    def self.pure: (String) -> String
+
+    # The declarations of the readers marked pure, and of the methods
+    # Rails generates for a model that change nothing of the record, each
+    # as the checker names what a call reached (`::Story::_Record#domain`).
+    # A method the app's own files define on the model is in neither: what
+    # the app wrote is what runs.
+    # @rbs facts: Facts
+    # : (Facts) -> [Set[String], Set[String]]
+    def self.reader_declarations: (Facts) -> [ Set[String], Set[String] ]
 
     # The interface that holds what differs on a record of the model whose
     # row may not be written yet: each reader that is never nil on a saved

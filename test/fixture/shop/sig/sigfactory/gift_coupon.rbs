@@ -61,7 +61,7 @@ class ::GiftCoupon < ::Coupon
   def clear_percent_change: () -> void
   def percent_before_type_cast: () -> untyped
   def percent_for_database: () -> untyped
-  def expires_on: () -> ::Date?
+  %a{pure} def expires_on: () -> ::Date?
   def expires_on=: (::Date?) -> ::Date?
   def expires_on?: () -> bool
   def expires_on_changed?: (?from: ::Date?, ?to: ::Date?) -> bool
@@ -81,7 +81,7 @@ class ::GiftCoupon < ::Coupon
   def clear_expires_on_change: () -> void
   def expires_on_before_type_cast: () -> untyped
   def expires_on_for_database: () -> untyped
-  def type: () -> ::String?
+  %a{pure} def type: () -> ::String?
   def type=: (::String?) -> ::String?
   def type?: () -> bool
   def type_changed?: (?from: ::String?, ?to: ::String?) -> bool
@@ -224,8 +224,8 @@ class ::GiftCoupon < ::Coupon
 end
 
 interface ::GiftCoupon::_Unsaved
-  def id: () -> ::Integer?
-  def percent: () -> ::Integer?
+  %a{pure} def id: () -> ::Integer?
+  %a{pure} def percent: () -> ::Integer?
 end
 
 class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation

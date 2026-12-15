@@ -4,6 +4,7 @@
 require "json"
 require "optparse"
 require_relative "assigned"
+require_relative "changed_reads"
 require_relative "guarded"
 require_relative "init"
 require_relative "workspace"
@@ -274,7 +275,7 @@ module Sigfactory
       end
       wanted = paths.map { @workspace.relative(_1) }
       checked = project.diagnostics(wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied, unsaved, wanted))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -663,7 +664,23 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
-      explained(project.diagnostics(paths, untyped: untyped), facts, denied, unsaved, paths)
+      checked = project.diagnostics(paths, untyped: untyped)
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths)
+    end
+
+    # The reads the checker took as not nil after a test of a reader that
+    # Signatures marks pure, where a change of the record can come between
+    # the test and the read, as diagnostics the shelf can hold. It reuses
+    # the typing of the check just run.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    #: (Project, Facts, Array[String]) -> Array[Diagnostic]
+    def changed_reads(project, facts, paths)
+      pure, read_only = Signatures.reader_declarations(facts)
+      files = ruby_texts(project)
+      files = files.slice(*paths) unless paths.empty?
+      ChangedReads.of(files, project.calls(paths), pure, read_only).map(&:diagnostic)
     end
 
     # What the project gave for the paths, each diagnostic in the model's

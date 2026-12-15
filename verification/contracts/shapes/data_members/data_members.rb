@@ -33,7 +33,15 @@ module Contracts
       return unless names.uniq == names && names.all? { _1.match?(/\A[a-z][a-z0-9_]*\z/) }
       return if names.intersect?(%w[initialize method_missing respond_to_missing inherited method_added])
 
-      [line, names]
+      [line, names, members]
+    end
+
+    # Data itself cannot be built. Its subclasses take the fields in
+    # order or by name. Methods in the block add no constructor arguments.
+    def self.constructors(members)
+      positional = members.map { "untyped" }
+      keywords = members.map { "#{_1}: untyped" }
+      [positional, keywords].uniq.map { "(#{_1.join(', ')}) -> instance" }
     end
 
     def self.write(page)
@@ -66,16 +74,18 @@ module Contracts
         next unless node.body.is_a?(Prism::StatementsNode)
         stmt = node.body.body.grep(Prism::ConstantWriteNode).find { _1.name == row[:name] }
         next unless stmt && stmt.location.start_line == row[:line] && path == row[:path]
-        line, names = shape(stmt.value)
+        line, names, members = shape(stmt.value)
         next unless names && page.takes_note?(path, line, after: stmt.value.block.opening_loc.end_column)
 
         name = "#{owner}::#{stmt.name}"
         old = "::#{name}: untyped\n"
         next unless page.text.lines.include?(old)
         page.rewrite { _1.sub(old, "") }
-        page.add("class ::#{name} < ::Data\n" + names.map { "  def #{_1}: () -> untyped\n" }.join + "end\n")
+        forms = constructors(members).join("\n    | ")
+        build = %w[new []].map { "  def self.#{_1}: #{forms}\n" }.join
+        page.add("class ::#{name} < ::Data\n" + build + names.map { "  def #{_1}: () -> untyped\n" }.join + "end\n")
         page.annotate(path, line, "# @implements ::#{name}")
-        rows << { name:, names:, path:, line: }
+        rows << { name:, names:, members:, path:, line: }
       end
       page.note(rows:)
     end
@@ -93,6 +103,9 @@ module Contracts
       expected = report.fetch("rows").map do |row|
         name = row.fetch("name")
         readers = row.fetch("names").all? { signatures.overloads(name, _1.to_sym, kind: :instance) == ["() -> untyped"] }
+        forms = constructors(row.fetch("members"))
+        builds = %i[new []].all? { signatures.overloads(name, _1, kind: :singleton) == forms }
+        lean.decide "dataClass", builds, readers, about: "#{name} constructors"
         lean.decide "dataClass", signatures.superclass(name) == "Data", readers, about: name
         [row.fetch("path"), row.fetch("line"), "# @implements ::#{name}"]
       end

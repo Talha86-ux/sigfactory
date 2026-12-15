@@ -8,3 +8,6 @@ Only plain methods without arguments are covered. A repeated name, a
 computed member or a block that can change the class in other ways leaves
 the constant alone. The values of the members and the methods stay untyped.
 This assumes Ruby's Data is in scope and the class is not changed later.
+
+Both new and [] take the members in order or by name. Methods defined
+inside the block do not add constructor arguments.

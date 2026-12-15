@@ -45,6 +45,21 @@ class DataMembersTest < Minitest::Test
     assert_equal 1, Contracts::DataMembers.probe(text, report)
   end
 
+  def test_build_with_just_the_fields
+    text, = shop
+    calls = <<~RUBY
+      Order::Item.new(10, 2).total
+      Order::Item.new(tax: 2, price: 10).price
+      Order::Item[10, 2].tax
+      Order::Item[price: 10, tax: 2].total
+      Order::Item.new(10)
+      Order::Item.new(10, 2, 1)
+      Order::Item.new(price: 10, tax: 2, total: 12)
+    RUBY
+    errors = Portable.measure({ "app/models/cart.rb" => calls }, text).fetch(:diagnostics)
+    assert_equal [5, 6, 7], errors.map { _1[:line] }.uniq.sort, errors.inspect
+  end
+
   def test_leave_uncertain_constants_alone
     [":price, :price", "price", "*fields", ":total", ":price, **options"].each do |args|
       refute shop(SOURCE.sub(":price, :tax", args))[1][:written]
@@ -68,6 +83,7 @@ class DataMembersTest < Minitest::Test
   def test_certificate_needs_the_readers_and_the_owner
     text, report, = shop
     assert_certificate(
+      no_constructor: [text.sub("self.new", "self.build")],
       missing_reader: [text.sub("def price: () -> untyped", "")],
       wrong_parent: [text.sub("::Data", "::Object")],
       no_note: [text, report.merge(annotations: [])]

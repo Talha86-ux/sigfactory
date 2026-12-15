@@ -537,6 +537,25 @@ module Sigfactory
     # : (untyped, untyped) -> String
     def body_type: (untyped, untyped) -> String
 
+    # The type Steep gives a value, or untyped when a call in it chose one
+    # of several overloads by an untyped argument: Steep takes the first
+    # overload an untyped argument fits, so the type would hold for that
+    # overload alone, as `Array(x)` gives the empty tuple of `Array(nil)`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> String
+    def value_type: (untyped, untyped) -> String
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def overload_by_untyped?: (untyped, untyped) -> bool
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def untyped_argument?: (untyped, untyped) -> bool
+
     # @rbs node: untyped
     # : (untyped) -> [Integer, Integer]
     def place: (untyped) -> [ Integer, Integer ]

@@ -797,8 +797,8 @@ module Sigfactory
     def return_value_type(node, typing)
       case node.children.size
       when 0 then "nil"
-      when 1 then type_of(node.children[0], typing)
-      else "[#{node.children.map { type_of(_1, typing) }.join(", ")}]"
+      when 1 then value_type(node.children[0], typing)
+      else "[#{node.children.map { value_type(_1, typing) }.join(", ")}]"
       end
     end
 
@@ -887,7 +887,7 @@ module Sigfactory
     # @rbs found: Array[Results::Assignment]
     #: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
     def record_assignment(path, node, name, typing, owner, within, singleton, found)
-      type = typing.type_of(node: node).to_s
+      type = overload_by_untyped?(node, typing) ? "untyped" : typing.type_of(node: node).to_s
       found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: singleton)
     rescue Steep::Typing::UnknownNodeError
       nil
@@ -1122,7 +1122,47 @@ module Sigfactory
     # @rbs typing: untyped
     #: (untyped, untyped) -> String
     def body_type(node, typing)
-      %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? type_of(node.children[0], typing) : type_of(node, typing)
+      %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? value_type(node.children[0], typing) : value_type(node, typing)
+    end
+
+    # The type Steep gives a value, or untyped when a call in it chose one
+    # of several overloads by an untyped argument: Steep takes the first
+    # overload an untyped argument fits, so the type would hold for that
+    # overload alone, as `Array(x)` gives the empty tuple of `Array(nil)`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> String
+    def value_type(node, typing)
+      overload_by_untyped?(node, typing) ? "untyped" : type_of(node, typing)
+    end
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def overload_by_untyped?(node, typing)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return false if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+
+      if %i[send csend].include?(node.type) && node.children.drop(2).any? { untyped_argument?(_1, typing) }
+        call = begin
+          typing.call_of(node: node)
+        rescue StandardError
+          nil
+        end
+        decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
+        return true if decls.any? { |decl| (member = decl.method_def.member).respond_to?(:overloads) && member.overloads.size > 1 }
+      end
+      node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_argument?(node, typing)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && type_of(_1.children[1], typing) == "untyped" } if node.type == :hash
+
+      type_of(%i[splat block_pass kwsplat].include?(node.type) ? node.children[0] : node, typing) == "untyped"
     end
 
     # @rbs node: untyped

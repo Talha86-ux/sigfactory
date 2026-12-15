@@ -23,6 +23,12 @@ class TypesFromBodiesTest < Minitest::Test
       def label = "tag"
 
       def kind = "shelf"
+
+      # The checker picks the first overload of Array that an untyped
+      # argument fits, the one for nil.
+      def names(value) = Array(value)
+
+      def untagged? = third.nil?
     end
   RUBY
 
@@ -58,6 +64,8 @@ class TypesFromBodiesTest < Minitest::Test
       assert_includes shelf, "  @size: ::Integer\n"
       # The family agrees on kind and not on label.
       assert_match(/-> ::String\z/, line_of(shelf, "kind"))
+      assert_match(/-> untyped\z/, line_of(shelf, "names"))
+      assert_match(/-> bool\z/, line_of(shelf, "untagged?"))
       assert_match(/-> untyped\z/, line_of(shelf, "label"))
       gift = File.read(File.join(dir, "sig/sigfactory/gift_tag.rbs"))
       assert_match(/-> ::String\z/, line_of(gift, "kind"))

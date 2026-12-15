@@ -106,8 +106,9 @@ conformance() {
   return "$status"
 }
 # Each step's wall time goes to stages.tsv in the output, one line per
-# step: its name and seconds. A step ends where the next one starts, so
-# the lines add up to the run. numbers.rb reads them.
+# step: its name and seconds. A step ends where the next one starts, and
+# steps that run at the same time (job) each give their own seconds,
+# so their lines overlap. numbers.rb reads them.
 stage_name= stage_start=
 stage() {
   local now
@@ -139,6 +140,69 @@ compiled_model() {
   LEAN_PATH="$lean_build" lean -o "$lean_build/$name.olean" "$model"
   echo "$digest" > "$lean_build/$name.sha256"
 }
+# Steps that read none of each other's output run at the same time, up to
+# SIGFACTORY_JOBS of them (the processors, by default). Each keeps its
+# stderr, the questions it asks, and its time apart, and joined adds them
+# to the run in the order the steps were started, so the output is the one
+# a run of one step at a time writes. Only stages.tsv differs: the seconds
+# of steps that ran at the same time overlap.
+job_folder=$(mktemp -d)
+trap 'rm -f "$lean_build"/*.olean "$lean_build"/*.ilean "$lean_build"/*.sha256 && rmdir "$lean_build"; rm -f "$job_folder"/* && rmdir "$job_folder"' EXIT
+job_limit=${SIGFACTORY_JOBS:-$(nproc)}
+job_names=()
+declare -A took=()
+job() {
+  local name=$1 index=${#job_names[@]}
+  shift
+  while (($(jobs -rp | wc -l) >= job_limit)); do
+    wait -n || true
+  done
+  job_names+=("$name")
+  (
+    export SIGFACTORY_OBSERVED="$job_folder/$index.questions"
+    start=$(date +%s%N)
+    # Not `"$@" || status=$?`: Bash ignores set -e in a function called on
+    # the left of ||, so a failed command in the step would go unseen.
+    set +e
+    (
+      set -e
+      "$@"
+    ) 2> "$job_folder/$index.err"
+    status=$?
+    set -e
+    echo $((($(date +%s%N) - start) / 1000000)) > "$job_folder/$index.ms"
+    echo "$status" > "$job_folder/$index.status"
+  ) &
+}
+# Waits for every step, then adds the stderr and the questions of each in
+# the order they started. The first step that failed stops the run, with
+# its stderr last.
+joined() {
+  wait
+  local index name
+  for index in "${!job_names[@]}"; do
+    name=${job_names[$index]}
+    cat "$job_folder/$index.err" >&2
+    if [[ -f $job_folder/$index.questions ]]; then
+      cat "$job_folder/$index.questions" >> "$SIGFACTORY_OBSERVED"
+    fi
+    took[$name]=$((${took[$name]:-0} + $(cat "$job_folder/$index.ms")))
+    if [[ $(cat "$job_folder/$index.status") != 0 ]]; then
+      echo "the step $name failed" >&2
+      exit 1
+    fi
+  done
+  rm -f "$job_folder"/*
+  job_names=()
+}
+# A stages.tsv line for each named step, with the time its parts took.
+staged() {
+  local name
+  for name in "$@"; do
+    printf '%s\t%d.%03d\n' "$name" $((${took[$name]:-0} / 1000)) $((${took[$name]:-0} % 1000)) >> "$output/stages.tsv"
+    unset 'took[$name]'
+  done
+}
 stage "reached and inventory"
 # A lookup that meets a body nobody read asks here whether a conformance will
 # observe it (dependencies/method_digests.rb), in place of stopping the
@@ -157,87 +221,104 @@ bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$ca
 # the target's own bundle in place of the one the conformances share, or
 # the locked archives to install gems from.
 bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/contracts.txt"
+# The conformance of one folder contract, which reads nothing another
+# conformance writes.
+observed() {
+  local contract=$1 folder=$2 model=$3 reads=$4 given=()
+  if [[ ,$reads, == *,cases,* ]]; then
+    lean --run "$model" > "$output/contracts/$contract/cases.txt"
+    given+=(--cases "$output/contracts/$contract/cases.txt")
+  fi
+  if [[ ,$reads, == *,plan,* ]]; then
+    bundle exec ruby verification/contracts/plan.rb "$contract" "$app" "$cache" > "$output/contracts/$contract/plan.json"
+    given+=(--plan "$output/contracts/$contract/plan.json")
+  fi
+  if [[ ,$reads, == *,archives,* ]]; then
+    # Here, in the verifier's bundle: the conformance installs the
+    # locked archives itself and runs on them in a child Ruby.
+    conformance "$folder/${contract}_conformance.rb" "${given[@]}" --lock "$app/Gemfile.lock" --cache "$cache" > "$output/contracts/$contract/observations.json"
+  elif [[ ,$reads, == *,application,* ]]; then
+    (
+      # The application of the run: the copy of the target that
+      # SIGFACTORY_TARGET_GEMFILE names, or the shop when the run checks
+      # the shop. A target run with no copy stops here with the reason.
+      # The conformance boots the folder it runs in, in the test
+      # environment. Nothing keys what the application's own code
+      # answers, so the result is never a kept one.
+      application=$(ruby verification/application/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile")
+      if [[ $application != "$root/test/fixture/shop" ]]; then
+        target_bundle
+        cd "$application"
+      else
+        conformance_bundle
+        # The shop configures a development database alone; its test
+        # environment runs on one in memory.
+        export DATABASE_URL=sqlite3::memory:
+      fi
+      export RAILS_ENV=test
+      SIGFACTORY_CONFORMANCE_CACHE= conformance "$folder/${contract}_conformance.rb" "${given[@]}"
+    ) > "$output/contracts/$contract/observations.json"
+  else
+    (
+      if [[ ,$reads, == *,target,* ]]; then
+        target_bundle
+      else
+        conformance_bundle
+      fi
+      conformance "$folder/${contract}_conformance.rb" "${given[@]}"
+    ) > "$output/contracts/$contract/observations.json"
+  fi
+}
+stage
+contracts=()
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
-  stage "conformance $contract"
+  contracts+=("conformance $contract")
   mkdir -p "$output/contracts/$contract"
   if [[ -f $folder/${contract}_conformance.rb ]]; then
-    given=()
-    if [[ ,$reads, == *,cases,* ]]; then
-      lean --run "$model" > "$output/contracts/$contract/cases.txt"
-      given+=(--cases "$output/contracts/$contract/cases.txt")
-    fi
-    if [[ ,$reads, == *,plan,* ]]; then
-      bundle exec ruby verification/contracts/plan.rb "$contract" "$app" "$cache" > "$output/contracts/$contract/plan.json"
-      given+=(--plan "$output/contracts/$contract/plan.json")
-    fi
-    if [[ ,$reads, == *,archives,* ]]; then
-      # Here, in the verifier's bundle: the conformance installs the
-      # locked archives itself and runs on them in a child Ruby.
-      conformance "$folder/${contract}_conformance.rb" "${given[@]}" --lock "$app/Gemfile.lock" --cache "$cache" > "$output/contracts/$contract/observations.json"
-    elif [[ ,$reads, == *,application,* ]]; then
-      (
-        # The application of the run: the copy of the target that
-        # SIGFACTORY_TARGET_GEMFILE names, or the shop when the run checks
-        # the shop. A target run with no copy stops here with the reason.
-        # The conformance boots the folder it runs in, in the test
-        # environment. Nothing keys what the application's own code
-        # answers, so the result is never a kept one.
-        application=$(ruby verification/application/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile")
-        if [[ $application != "$root/test/fixture/shop" ]]; then
-          target_bundle
-          cd "$application"
-        else
-          conformance_bundle
-          # The shop configures a development database alone; its test
-          # environment runs on one in memory.
-          export DATABASE_URL=sqlite3::memory:
-        fi
-        export RAILS_ENV=test
-        SIGFACTORY_CONFORMANCE_CACHE= conformance "$folder/${contract}_conformance.rb" "${given[@]}"
-      ) > "$output/contracts/$contract/observations.json"
-    else
-      (
-        if [[ ,$reads, == *,target,* ]]; then
-          target_bundle
-        else
-          conformance_bundle
-        fi
-        conformance "$folder/${contract}_conformance.rb" "${given[@]}"
-      ) > "$output/contracts/$contract/observations.json"
-    fi
+    job "conformance $contract" observed "$contract" "$folder" "$model" "$reads"
   fi
 done 3< "$output/contracts.txt"
-stage "conformance model queries"
-bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/queries/model_query_conformance.rb "$output/model_query_plan.json"
-) > "$output/model_query_observations.json"
+model_queries_observed() {
+  bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
+  (
+    conformance_bundle
+    conformance "$root"/verification/queries/model_query_conformance.rb "$output/model_query_plan.json"
+  ) > "$output/model_query_observations.json"
+}
+job "conformance model queries" model_queries_observed
 # The writers a model's own class and mixins define above Active Record, read
 # from a booted copy of the target; without one, no column writer is typed
 # on a model whose Model.new is not.
-stage "conformance writers"
-(
-  if [[ -n $target_gemfile ]]; then
+writers_observed() {
+  (
+    if [[ -n $target_gemfile ]]; then
+      target_bundle
+      conformance "$root"/verification/models/writer_conformance.rb "${target_gemfile%/*}" 2>/dev/null ||
+        echo '{"unresolved": "the copy of the target did not boot"}'
+    else
+      echo '{"unresolved": "no booted copy of the target"}'
+    fi
+  ) > "$output/writer_observations.json"
+}
+job "conformance writers" writers_observed
+gem_constants_observed() {
+  bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
+  (
     target_bundle
-    conformance "$root"/verification/models/writer_conformance.rb "${target_gemfile%/*}" 2>/dev/null ||
-      echo '{"unresolved": "the copy of the target did not boot"}'
-  else
-    echo '{"unresolved": "no booted copy of the target"}'
-  fi
-) > "$output/writer_observations.json"
-stage "conformance gem constants"
-bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
-(
-  target_bundle
-  conformance "$root"/verification/dependencies/gem_constant_conformance.rb "$output/gem_constant_plan.json"
-) > "$output/gem_constant_observations.json"
-stage "conformance library surface"
-bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
-(
-  target_bundle
-  conformance "$root"/verification/application/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
-) > "$output/library_surface_observations.json"
+    conformance "$root"/verification/dependencies/gem_constant_conformance.rb "$output/gem_constant_plan.json"
+  ) > "$output/gem_constant_observations.json"
+}
+job "conformance gem constants" gem_constants_observed
+library_surface_observed() {
+  bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
+  (
+    target_bundle
+    conformance "$root"/verification/application/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
+  ) > "$output/library_surface_observations.json"
+}
+job "conformance library surface" library_surface_observed
+joined
+staged "${contracts[@]}" "conformance model queries" "conformance writers" "conformance gem constants" "conformance library surface"
 if [[ ${#candidate_paths[@]} -gt 0 ]]; then
   stage "conformance candidates"
   bundle exec ruby verification/signatures/candidates.rb plan "${candidate_paths[@]}" > "$output/candidate_plan.json"
@@ -283,29 +364,52 @@ if [[ -n $dependency_bundle ]]; then
   LEAN_PATH="$lean_build" lean "$output/CompositionChecks.lean"
 fi
 stage "validate contracts"
+validated() {
+  bundle exec rbs -I "$1" validate
+}
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   # A contract at a place the chain calls open wrote signatures that name
   # what a later stage declares; application_surface.rbs, validated
   # above, holds them.
   if [[ -f $output/contracts/$contract/signature.rbs && ! -f $output/contracts/$contract/open ]]; then
-    bundle exec rbs -I "$output/contracts/$contract/signature.rbs" validate
+    job "validate contracts" validated "$output/contracts/$contract/signature.rbs"
   fi
 done 3< "$output/contracts.txt"
-bundle exec rbs -I "$output/model_queries.rbs" validate
+job "validate contracts" validated "$output/model_queries.rbs"
+joined
+unset 'took[validate contracts]'
 # The certificate of each folder contract: its writer reads the contract's
 # folder of this run, and Lean checks what it wrote against the model.
-while IFS=$'\t' read -r -u 3 contract folder model reads; do
-  stage "certificate $contract"
+# The writers run at the same time, then the models are compiled one at a
+# time in the order of the contracts, since two contracts can need the
+# same model, and then the checks run at the same time again.
+stage
+certificates=()
+certified() {
   # The writer prints the models that the certificate needs: the
   # contract's own, after those of the contracts it certifies with.
-  bundle exec ruby verification/contracts/certify.rb "$contract" "$output/contracts/$contract" > "$output/contracts/$contract/models.txt"
+  bundle exec ruby verification/contracts/certify.rb "$1" "$output/contracts/$1" > "$output/contracts/$1/models.txt"
+}
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
+  certificates+=("certificate $contract")
+  job "certificate $contract" certified "$contract"
+done 3< "$output/contracts.txt"
+joined
+checked() {
+  LEAN_PATH="$lean_build" lean "$1"
+}
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
   if [[ -f $output/contracts/$contract/Checks.lean ]]; then
+    start=$(date +%s%N)
     while read -r needed; do
       compiled_model "$needed"
     done < "$output/contracts/$contract/models.txt"
-    LEAN_PATH="$lean_build" lean "$output/contracts/$contract/Checks.lean"
+    took["certificate $contract"]=$((took["certificate $contract"] + ($(date +%s%N) - start) / 1000000))
+    job "certificate $contract" checked "$output/contracts/$contract/Checks.lean"
   fi
 done 3< "$output/contracts.txt"
+joined
+staged "${certificates[@]}"
 stage "certificate skeleton"
 bundle exec ruby verification/application/skeleton_certificates.rb "$output"
 compiled_model verification/lean/Skeleton.lean

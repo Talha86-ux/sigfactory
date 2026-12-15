@@ -419,6 +419,17 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 - Takes for true: No custom [] override unless defined directly in the model's class body
 - Lean model: [AttributeIndex.lean](gems/activerecord/attribute_index/AttributeIndex.lean)
 
+### column_predicates
+
+Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared.
+
+- Folder: [gems/activerecord/column_predicates](gems/activerecord/column_predicates/)
+- Reads the signatures after: `model_members`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record query and dirty attribute predicates
+- Takes for true: No custom predicate override unless defined directly in the model's class body
+- Lean model: [ColumnPredicates.lean](gems/activerecord/column_predicates/ColumnPredicates.lean)
+
 ### record_factories
 
 A model's zero-argument class method that binds Model.create! to a local, writes only known child associations on it, and returns that local: returns the model.

@@ -505,29 +505,12 @@ module ModelQueryConformance
       string_key: Parcel.where("label" => "nested").ids == Parcel.where(label: "nested").ids &&
         Parcel.where("conformance_parcels.label" => "nested").ids == Parcel.where(label: "nested").ids
     }
-    board = Board.new.tap { _1.marks_count = 3 }
     # A datetime column takes a DateTime, which Active Support converts to
     # the same instant.
     keyed[:datetime_write] = Tally.new(updated_at: DateTime.new(2020, 1, 2, 3, 4, 5)).updated_at.to_i == Time.utc(2020, 1, 2, 3, 4, 5).to_i
     # A string column casts a Symbol it is given to the Symbol's name.
     keyed[:symbol_write] = Parcel.new(label: :written).label == "written" &&
       Parcel.new.tap { _1.label = :assigned }.label == "assigned"
-    # A column's ? answers true or false only: nil, zero, and a blank string
-    # are false. It reads through the reader, so a replaced reader counts.
-    keyed[:predicate] = [Tally.new(marks_count: nil).marks_count?, Tally.new(marks_count: 0).marks_count?,
-      Tally.new(marks_count: 2).marks_count?, Parcel.new(label: " ").label?, nested.label?, Tally.new.updated_at?,
-      board.marks_count?] == [false, false, true, false, true, false, true]
-    # Each column's dirty predicates answer true or false, with or without
-    # the from: and to: options, before and after a save.
-    dirty = Tally.create!(marks_count: 1)
-    dirty.marks_count = 2
-    before = [dirty.marks_count_changed?, dirty.marks_count_changed?(from: 1), dirty.marks_count_changed?(to: 3),
-      dirty.will_save_change_to_marks_count?, dirty.will_save_change_to_marks_count?(from: 1, to: 2), dirty.updated_at_changed?]
-    dirty.save!
-    after = [dirty.marks_count_changed?, dirty.marks_count_previously_changed?, dirty.marks_count_previously_changed?(from: 2),
-      dirty.saved_change_to_marks_count?, dirty.saved_change_to_marks_count?(to: 2), dirty.id_previously_changed?]
-    keyed[:dirty] = before == [true, true, false, true, true, false] && after == [false, true, false, true, true, false] &&
-      (before + after).all? { _1 == true || _1 == false }
     raise "Unexpected keyed query results" unless keyed.values.all?
     # A finite range binds its ends, an endless range leaves one end nil,
     # and a set is the array handler. where(shelf: shelf) is the parent's

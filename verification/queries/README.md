@@ -280,7 +280,7 @@ Active Record runs the scope lambda of an association, such as `has_many :votes,
 
 `includes` also takes several associations, nested ones in a Hash, and those the contract did not resolve, and keeps the model's query. `exists?` takes an id or conditions, untyped, and answers a bool. `count` takes a column or a SQL fragment and answers an Integer. `pluck` of one column keeps that column's type. Two columns, including the same column twice, return a pair in the order asked for, and a column with no value is nil inside the pair. Three or more columns return a row whose elements stay untyped.
 
-Each column also has its dirty predicates, `name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, and `will_save_change_to_name?`, each with optional `from:` and `to:` and a bool result. The conformance checks them on the locked Rails before and after a save. A def of the model's own keeps its body.
+Each column's query predicate (`name?`) and four dirty predicates are a contract of their own, in [contracts/gems/activerecord/column_predicates](../contracts/gems/activerecord/column_predicates/README.md).
 
 `find_by` and `find_by!` also take the conditions `where` takes, after the single-column arms: Active Record runs them as `where(...).take`, which the flow contract anchors in the locked source. So several keys, and an association's key, are checked as `where` checks them.
 

@@ -632,7 +632,7 @@ module PortableModelQueries
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
   MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction
-    column_writers predicates orders].freeze
+    column_writers orders].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -973,32 +973,6 @@ module PortableModelQueries
       writers.each { |column| sheet.member(:writers, "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n", on: %i[model]) }
     end
     sheet.facts.merge!(writers:, writers_booted: !class_construct && !!booted)
-  end
-
-  def self.predicates(sheet, survey)
-    instance_defs = sheet.instance_defs
-    # Active Record answers name? for each column with true or false,
-    # which the conformance checks. A def of the model's own keeps its body.
-    if survey.keyed["predicate"]
-      sheet.model.fetch(:columns).each do |column|
-        predicate = "#{column.fetch(:name)}?"
-        next unless column[:name].to_s.match?(PortableSchema::IDENT) && !instance_defs.include?(predicate)
-        next if sheet.declares?("  def #{predicate}:", upto: :predicates)
-        sheet.member(:predicates, "  def #{predicate}: () -> bool\n", on: %i[model])
-      end
-    end
-    # The dirty predicates of each column answer true or false, which the
-    # conformance checks with and without from: and to:.
-    if survey.keyed["dirty"]
-      sheet.model.fetch(:columns).each do |column|
-        column_name = column.fetch(:name).to_s
-        next unless column_name.match?(PortableSchema::IDENT)
-        ["#{column_name}_changed?", "#{column_name}_previously_changed?", "saved_change_to_#{column_name}?", "will_save_change_to_#{column_name}?"].each do |dirty|
-          next if instance_defs.include?(dirty) || sheet.declares?("  def #{dirty}:", upto: :dirty)
-          sheet.member(:dirty, "  def #{dirty}: (?from: untyped, ?to: untyped) -> bool\n", on: %i[model])
-        end
-      end
-    end
   end
 
   def self.orders(sheet, survey)

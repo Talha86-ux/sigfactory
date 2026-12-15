@@ -79,9 +79,11 @@ end
 - A method that a signature the app reads declares keeps that declaration. So does `initialize`, a writer (`name=`), a method with overloads, a method the app's files define twice, a method defined in a block, and a method that overrides one that a signature declares.
 - The methods of one name that override each other in the app's own classes and modules get one type or none: the checker does not hold an override to the method it overrides.
 - An instance variable gets the union of the values its class writes, and `nil` unless `initialize` writes it or every way into a method that reads it writes it first. A variable that a module writes, one written outside an instance method, and one that another class of the same inheritance line writes too stay untyped.
+- A value is untyped where a call in it chose one of several overloads by an untyped argument: the checker takes the first overload such an argument fits, so `Array(value)` with an untyped `value` would get the empty tuple of `Array(nil)`.
+- A predicate's type, such as the result of `nil?`, is written as `bool`.
 - Nothing is typed from a call site.
 
-`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file. Where the installed scarp does not print the types of bodies, the rounds use Steep.
+`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 60 seconds (6 rounds) and 172 seconds (5 rounds).
 
 ### Tests and other non-autoloaded code
 

@@ -69,8 +69,11 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
-    # This one where scarp prints results, and a Steep project that reads
-    # the files as this one does where it does not.
+    # A Steep project that reads the files as this one does. Where scarp
+    # prints results, they still lack two things the rounds need: the type
+    # of the write in `@x ||= value`, and which overload an untyped argument
+    # chose (Project#value_type). Without them a result can be close, and
+    # sigfactory writes a type exact or not at all.
     # : () -> Project
     def answering_results: () -> Project
 

@@ -556,6 +556,13 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def untyped_argument?: (untyped, untyped) -> bool
 
+    # Whether Steep gave the value untyped. A node Steep kept no type for,
+    # such as a literal in the keywords of a call, is not one.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def untyped_value?: (untyped, untyped) -> bool
+
     # @rbs node: untyped
     # : (untyped) -> [Integer, Integer]
     def place: (untyped) -> [ Integer, Integer ]

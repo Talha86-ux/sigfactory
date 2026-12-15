@@ -30,6 +30,9 @@ end
 module ActiveSupport
   class CurrentAttributes
   end
+
+  module Concern
+  end
 end
 
 module AbstractController

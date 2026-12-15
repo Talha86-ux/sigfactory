@@ -76,8 +76,11 @@ module Sigfactory
     # of the class body.
     # @rbs self_of: ^(String) -> String?
     # @rbs instance_of: ^(String) -> String?
-    #: (String, ^(String) -> bool, ?^(String) -> String?, ?^(String) -> String?) -> String
-    def self.annotate(text, known, self_of = ->(_) {}, instance_of = ->(_) {})
+    # path, from the root, names the module a Module.new block makes for
+    # self_of, as `<concern:path:line>` with the line of its included block.
+    # @rbs path: String?
+    #: (String, ^(String) -> bool, ?^(String) -> String?, ?^(String) -> String?, ?String?) -> String
+    def self.annotate(text, known, self_of = ->(_) {}, instance_of = ->(_) {}, path = nil)
       return text unless text.include?(" do") || text.include?("module ")
 
       result = Prism.parse(text)
@@ -112,6 +115,12 @@ module Sigfactory
           each.defs.each { notes[_1] ||= "@type self: #{selfish}" if _1 }
         end
         notes[each.line] = "@implements ::#{each.name}"
+      end
+      if path && text.include?("Module.new")
+        concerns(result.value).each do |line, included|
+          selfish = self_of.call("<concern:#{path}:#{included}>")
+          notes[line] = "@type self: #{selfish}" if selfish && !notes.key?(line)
+        end
       end
       callbacks.each do |each|
         next if notes.key?(each.line) || !(each.owner.start_with?(ON_LOAD) || known.call(each.owner))
@@ -335,6 +344,24 @@ module Sigfactory
 
       defs = statements(node.body).grep(Prism::DefNode).map { note_line(_1) }.compact
       found << Found.new(line: node.location.start_line, name: name, run_elsewhere: true, defs: defs, block: false) unless defs.empty?
+    end
+
+    # Each block of `Module.new do` that extends ActiveSupport::Concern and
+    # calls `included do`, as the line the block opens on and the line of
+    # the included block, which is where Ruby says the block is.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[[Integer, Integer]]
+    def self.concerns(node)
+      found = [] #: Array[[Integer, Integer]]
+      if node.is_a?(Prism::CallNode) && node.name == :new && (receiver = node.receiver).is_a?(Prism::ConstantReadNode) && receiver.name == :Module &&
+         (line = do_line(node.block)) && (block = node.block).is_a?(Prism::BlockNode)
+        body = statements(block.body)
+        included = body.find { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && _1.name == :included && _1.arguments.nil? }
+        opened = included.block if included.is_a?(Prism::CallNode)
+        found << [line, opened.opening_loc.start_line] if opened.is_a?(Prism::BlockNode) && body.any? { concern?(_1) }
+      end
+      node.compact_child_nodes.each { found.concat(concerns(_1)) }
+      found
     end
 
     # Whether the statement is `extend ActiveSupport::Concern`.

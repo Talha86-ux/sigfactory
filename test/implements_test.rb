@@ -20,6 +20,38 @@ class ImplementsTest < Minitest::Test
     assert_equal "Shop::Order", Sigfactory::Implements.path(node.call("Shop::Order"))
   end
 
+  # A Module.new block that extends Concern and has an included block is
+  # named by the path and the line of the included block, which is where
+  # Ruby says the block is. Without the path, or where self_of knows no
+  # module for it, nothing is written.
+  def test_a_module_new_concern_takes_the_self_of_its_stand_in
+    text = <<~RUBY
+      module Stamped
+        def self.[](column)
+          Module.new do
+            extend ActiveSupport::Concern
+
+            included do
+              before_save { column }
+            end
+          end
+        end
+
+        def self.plain = Module.new do
+          included do
+          end
+        end
+      end
+    RUBY
+    asked = [] #: Array[String]
+    self_of = ->(name) { asked << name; name == "<concern:app/models/stamped.rb:6>" ? "singleton(::Stand)" : nil }
+    written = Sigfactory::Implements.annotate(text, ALL, self_of, ->(_) {}, "app/models/stamped.rb")
+    assert_equal text.sub("    Module.new do\n", "    Module.new do # @type self: singleton(::Stand)\n"), written
+    assert_equal ["<concern:app/models/stamped.rb:6>"], asked
+    assert_equal text, Sigfactory::Implements.annotate(text, ALL, self_of, ->(_) {})
+    assert_equal text, Sigfactory::Implements.annotate(text, ALL, ->(_) {}, ->(_) {}, "app/models/stamped.rb")
+  end
+
   def test_a_concerns_class_methods_are_the_modules_and_run_on_its_class
     assert_equal <<~RUBY, annotate(<<~RUBY)
       module Shop

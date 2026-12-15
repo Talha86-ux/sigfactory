@@ -179,6 +179,17 @@ module Sigfactory
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH: String
 
+    # The modules that stand for the app's concerns with no name.
+    CONCERNS_PATH: String
+
+    # Where an anonymous concern's stand-ins are declared.
+    CONCERNS: String
+
+    # How Implements names the module a Module.new block makes, when the
+    # block extends ActiveSupport::Concern: the path and the line of its
+    # included block.
+    ANONYMOUS_CONCERN: Regexp
+
     POLYMORPHIC_ROUTES: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -760,6 +771,16 @@ module Sigfactory
       # : (String, String, String, ?String?) -> nil
       def leave: (String, String, String, ?String?) -> nil
 
+      # The name of the module that stands for an anonymous concern, by the
+      # path and the line of its included block, where the booted app
+      # settles the classes that include it and a signature declares each.
+      # RBS cannot name a module that has none, and the checker gives the
+      # block of Module.new the self Module, which has no class macros.
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (String, Integer) -> String?
+      def anonymous_concern: (String, Integer) -> String?
+
       private
 
       # Where Ruby looks for a method of the class or module named after
@@ -836,6 +857,12 @@ module Sigfactory
       # the autoloaded files; it still gets its model signature.
       # : () -> Hash[String, String]
       def write: () -> Hash[String, String]
+
+      # The stand-in of each anonymous concern: a module whose included
+      # block runs with the hosts' classes as self, as Concern runs it on
+      # each class that includes the module.
+      # : () -> String?
+      def anonymous_concerns: () -> String?
 
       # A class that answers any call through method_missing, written as an
       # untyped constant, since a skeleton would refuse the calls that

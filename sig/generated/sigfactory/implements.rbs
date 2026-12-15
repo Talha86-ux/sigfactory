@@ -55,8 +55,11 @@ module Sigfactory
     # of the class body.
     # @rbs self_of: ^(String) -> String?
     # @rbs instance_of: ^(String) -> String?
-    # : (String, ^(String) -> bool, ?^(String) -> String?, ?^(String) -> String?) -> String
-    def self.annotate: (String, ^(String) -> bool, ?^(String) -> String?, ?^(String) -> String?) -> String
+    # path, from the root, names the module a Module.new block makes for
+    # self_of, as `<concern:path:line>` with the line of its included block.
+    # @rbs path: String?
+    # : (String, ^(String) -> bool, ?^(String) -> String?, ?^(String) -> String?, ?String?) -> String
+    def self.annotate: (String, ^(String) -> bool, ?^(String) -> String?, ?^(String) -> String?, ?String?) -> String
 
     # A block to annotate: the line it opens on, the module or class its
     # defs define, whether something other than that one runs them, and the
@@ -172,6 +175,13 @@ module Sigfactory
     # @rbs found: Array[Found]
     # : (Prism::ModuleNode | Prism::ClassNode, String, Array[Found]) -> void
     def self.own_methods: (Prism::ModuleNode | Prism::ClassNode, String, Array[Found]) -> void
+
+    # Each block of `Module.new do` that extends ActiveSupport::Concern and
+    # calls `included do`, as the line the block opens on and the line of
+    # the included block, which is where Ruby says the block is.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[Integer, Integer]]
+    def self.concerns: (Prism::Node) -> Array[[ Integer, Integer ]]
 
     # Whether the statement is `extend ActiveSupport::Concern`.
     # @rbs node: Prism::Node

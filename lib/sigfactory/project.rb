@@ -201,7 +201,7 @@ module Sigfactory
       text = Implements.noted(text, notes) if notes
       held = @held_at[path]
       text = Implements.held(text, held) if held
-      Implements.annotate(text, @known, @self_of, @instance_of)
+      Implements.annotate(text, @known, @self_of, @instance_of, path)
     end
 
     # The project of the app at root, checked by scarp where its gem and

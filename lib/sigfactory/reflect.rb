@@ -260,7 +260,7 @@ module Sigfactory
       # app holds them by now.
       expansions = expansions(asked["typed_methods"])
       facts = {
-        sigfactory: 37,
+        sigfactory: 38,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -288,7 +288,8 @@ module Sigfactory
         answers: answers,
         types_from_bodies: Sigfactory.types_from_bodies,
         check_templates: Sigfactory.check_templates,
-        untyped_constants: untyped_constants
+        untyped_constants: untyped_constants,
+        anonymous_concerns: anonymous_concerns(root, inputs)
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -387,6 +388,52 @@ module Sigfactory
         named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
         { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
       end.sort_by { _1[:name] }
+    end
+
+    # Each module with no name that extends ActiveSupport::Concern and has
+    # an included block in one of the app's files, with the classes that
+    # include any module made with that block. Concern runs the block once
+    # on each class that includes the module itself, so a subclass, which
+    # only inherits what the block did, is no host. A module that includes it runs the block too, and a
+    # class with no name cannot be written, so either leaves the hosts
+    # unsettled. Reflect sees them only after the eager load.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    #: (String, Inputs) -> Array[Hash[Symbol, untyped]]
+    def self.anonymous_concerns(root, inputs)
+      # By identity: a module of the app or a gem can define its own hash.
+      concerns = {} #: Hash[Module, [String, Integer]]
+      concerns.compare_by_identity
+      ObjectSpace.each_object(Module) do |mod|
+        next if Namespaces::MODULE_NAME.bind_call(mod) || !mod.singleton_class.include?(ActiveSupport::Concern)
+
+        block = mod.instance_variable_get(:@_included_block)
+        file, line = block.source_location if block.is_a?(Proc)
+        next unless file && line && File.file?(file)
+
+        path = File.realpath(file).delete_prefix("#{root}/")
+        concerns[mod] = [path, line] if inputs.files.key?(path)
+      end
+      return [] if concerns.empty?
+
+      hosts = concerns.keys.to_h { [_1, []] }.compare_by_identity #: Hash[Module, Array[Module]]
+      ObjectSpace.each_object(Module) do |mod|
+        # Extending a module runs no included block.
+        next if concerns.key?(mod) || mod.singleton_class?
+
+        inherited = (mod.is_a?(Class) && mod.superclass&.ancestors) || [] #: Array[Module]
+        mod.ancestors.each do |concern|
+          hosts.fetch(concern) << mod if concerns.key?(concern) && inherited.none? { _1.equal?(concern) }
+        end
+      end
+      # Each call of a method that makes the module makes another one with
+      # the same block, so the hosts are those of all of them.
+      concerns.keys.group_by { concerns.fetch(_1) }.map do |(path, line), mods|
+        found = mods.flat_map { hosts.fetch(_1) }
+        names = found.map { Namespaces::MODULE_NAME.bind_call(_1) }
+        settled = found.all?(Class) && names.all?
+        { path: path, line: line, hosts: settled ? names.uniq.sort : nil }
+      end.sort_by { [_1[:path], _1[:line]] }
     end
 
     # The options the app sets on Rails.application.config that no class

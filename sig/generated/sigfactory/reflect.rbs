@@ -197,6 +197,18 @@ module Sigfactory
     # : () -> Array[Hash[Symbol, String]]
     def self.load_hooks: () -> Array[Hash[Symbol, String]]
 
+    # Each module with no name that extends ActiveSupport::Concern and has
+    # an included block in one of the app's files, with the classes that
+    # include any module made with that block. Concern runs the block once
+    # on each class that includes the module itself, so a subclass, which
+    # only inherits what the block did, is no host. A module that includes it runs the block too, and a
+    # class with no name cannot be written, so either leaves the hosts
+    # unsettled. Reflect sees them only after the eager load.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    # : (String, Inputs) -> Array[Hash[Symbol, untyped]]
+    def self.anonymous_concerns: (String, Inputs) -> Array[Hash[Symbol, untyped]]
+
     # The options the app sets on Rails.application.config that no class
     # defines, such as `config.app_version = ...`: Rails keeps them in one
     # table and answers each by method_missing.

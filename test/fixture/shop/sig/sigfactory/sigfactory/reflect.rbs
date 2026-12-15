@@ -18,6 +18,7 @@ module ::Sigfactory::Reflect
   def self.accessors: (untyped klass, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.action_callbacks: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.affix: (untyped option, untyped name) ?{ (untyped) -> untyped } -> untyped
+  def self.anonymous_concerns: (untyped root, untyped inputs) ?{ (untyped) -> untyped } -> untyped
   def self.answers_any?: (untyped name) ?{ (untyped) -> untyped } -> untyped
   def self.association: (untyped klass, untyped reflection, untyped models, untyped untyped, untyped checked) ?{ (untyped) -> untyped } -> untyped
   def self.associations: (untyped klass, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped

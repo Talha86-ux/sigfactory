@@ -241,6 +241,17 @@ module Sigfactory
 
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH = "_views.rbs" #: String
+
+    # The modules that stand for the app's concerns with no name.
+    CONCERNS_PATH = "_concerns.rbs" #: String
+
+    # Where an anonymous concern's stand-ins are declared.
+    CONCERNS = "Sigfactory::Concerns" #: String
+
+    # How Implements names the module a Module.new block makes, when the
+    # block extends ActiveSupport::Concern: the path and the line of its
+    # included block.
+    ANONYMOUS_CONCERN = /\A<concern:(.+):(\d+)>\z/ #: Regexp
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -349,6 +360,10 @@ module Sigfactory
       writer = Writer.new(facts, declared, outlines)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       self_of = lambda do |name|
+        if (place = name.match(ANONYMOUS_CONCERN))
+          stand_in = writer.anonymous_concern(place[1].to_s, place[2].to_i)
+          next stand_in && "singleton(::#{stand_in})"
+        end
         concern = name.delete_suffix("::ClassMethods")
         if concern != name
           model = writer.sole_class(concern) || writer.patched_into(name, :extends)
@@ -1271,6 +1286,22 @@ module Sigfactory
         nil
       end
 
+      # The name of the module that stands for an anonymous concern, by the
+      # path and the line of its included block, where the booted app
+      # settles the classes that include it and a signature declares each.
+      # RBS cannot name a module that has none, and the checker gives the
+      # block of Module.new the self Module, which has no class macros.
+      # @rbs path: String
+      # @rbs line: Integer
+      #: (String, Integer) -> String?
+      def anonymous_concern(path, line)
+        concern = @facts.anonymous_concerns.find { _1.path == path && _1.line == line } or return nil
+        hosts = concern.hosts
+        return nil if hosts.nil? || hosts.empty? || !hosts.all? { _1.match?(CONSTANT_PATH) && known?(_1) }
+
+        "#{CONCERNS}::Included#{Digest::SHA256.hexdigest("#{path}:#{line}")[0, 12]}"
+      end
+
       private
 
       # Where Ruby looks for a method of the class or module named after
@@ -1507,7 +1538,31 @@ module Sigfactory
           text = untyped_constant(name)
           (texts[Signatures.path_of(name)] ||= []) << text if text
         end
+        (concerns = anonymous_concerns) && texts[CONCERNS_PATH] = [concerns]
         texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
+      end
+
+      # The stand-in of each anonymous concern: a module whose included
+      # block runs with the hosts' classes as self, as Concern runs it on
+      # each class that includes the module.
+      #: () -> String?
+      def anonymous_concerns
+        modules = @facts.anonymous_concerns.filter_map do |concern|
+          place = "#{concern.path}:#{concern.line}"
+          name = anonymous_concern(concern.path, concern.line)
+          unless name
+            reason = concern.hosts.nil? ? "a module or a class with no name includes it" : "a class that includes it is one that no signature declares"
+            reason = "no class includes it" if concern.hosts&.empty?
+            leave(place, "the concern whose included block is at #{place}", "#{reason}, so its block keeps the self Module")
+            next
+          end
+
+          hosts = (concern.hosts || []).map { "singleton(::#{_1})" }.join(" | ")
+          "module ::#{name}\n  def self.included: (?untyped base) ?{ () [self: #{hosts}] -> untyped } -> untyped\nend\n"
+        end
+        return nil if modules.empty?
+
+        ["module ::Sigfactory\nend\n", "module ::#{CONCERNS}\nend\n", *modules].join("\n")
       end
 
       # A class that answers any call through method_missing, written as an

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 37,
+  "sigfactory": 38,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -75720,6 +75720,21 @@
             ]
           },
           {
+            "name": "anonymous_concerns",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "root"
+              ],
+              [
+                "req",
+                "inputs"
+              ]
+            ]
+          },
+          {
             "name": "answers_any?",
             "singleton": true,
             "visibility": "public",
@@ -87135,5 +87150,6 @@
   ],
   "types_from_bodies": false,
   "check_templates": false,
-  "untyped_constants": []
+  "untyped_constants": [],
+  "anonymous_concerns": []
 }

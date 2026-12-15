@@ -8,9 +8,7 @@ require "sigfactory/reflect"
 class ReflectTest < Minitest::Test
   class Product; end
   class Item < Class.new(Class.new(Product)); end
-  class CustomType
-    def deserialize(value) = value
-  end
+  class CustomType; end
 
   # A library module whose own `name` is not Module's, as REXML::Functions
   # has for the XPath function of that name: it takes an argument and
@@ -131,54 +129,9 @@ class ReflectTest < Minitest::Test
     assert_equal({ Item.name => Product.name, "BasicObject" => nil }, answers.to_h { [_1[:name], _1[:superclass]] })
   end
 
-  # A type that reads what the database or the code hands it.
-  class Plain
-    def deserialize(value) = value
-    def cast(value) = value
-  end
-
-  # A model as Reflect asks it about defaults: its types by column.
-  class Stocked
-    def self.attribute_types = %w[sku quantity note].to_h { [_1, Plain.new] }
-  end
-
-  COLUMN = Struct.new(:name, :null, :default)
-
-  def defaulted?(model, name, default) = Sigfactory::Reflect.defaulted?(model, COLUMN.new(name, false, default))
-
-  # A new record reads the default the schema writes down, until the
-  # model gives the attribute a default of its own. That one counts when
-  # it is a value: a lambda can answer nil, and nil is no value.
-  def test_a_default_counts_when_a_new_record_reads_a_value_from_it
-    model = Class.new(Stocked)
-    refute defaulted?(model, "sku", nil)
-    assert defaulted?(model, "quantity", "1")
-    Sigfactory::Reflect::ATTRIBUTE_DEFAULTS[model] = { "sku" => "none", "quantity" => -> { 1 }, "note" => nil }
-    assert defaulted?(model, "sku", nil)
-    refute defaulted?(model, "quantity", "1")
-    refute defaulted?(model, "note", "empty")
-    assert defaulted?(Class.new(model), "sku", nil)
-    refute Sigfactory::Reflect.defaulted?(model, Sigfactory::Reflect::Virtual.new(name: "sku", null: true))
-  ensure
-    Sigfactory::Reflect::ATTRIBUTE_DEFAULTS.delete(model)
-  end
-
-  # The recorder keeps a default only where the call gives one, nil too,
-  # and hands Rails the call as it came.
-  def test_the_default_of_an_attribute_call_is_kept_and_the_call_goes_on
-    host = Class.new { def self.attribute(name, type = nil, **options, &block) = [name, type, options, block&.call] }
-    host.singleton_class.prepend(Sigfactory::Reflect::AttributeRecorder)
-    assert_equal [:sku, nil, {}, nil], host.attribute(:sku)
-    assert_equal [:note, :string, { default: nil, limit: 5 }, 1], host.attribute(:note, :string, default: nil, limit: 5) { 1 }
-    assert_equal [:size, :integer, { limit: 2 }, 2], host.attribute(:size, :integer, limit: 2) { 2 }
-    assert_equal({ "note" => nil }, Sigfactory::Reflect::ATTRIBUTE_DEFAULTS[host])
-  ensure
-    Sigfactory::Reflect::ATTRIBUTE_DEFAULTS.delete(host)
-  end
-
   def test_an_unknown_type_has_neither_a_declared_nor_a_builtin_mapping
-    model = Class.new { define_singleton_method(:attribute_types) { { "quantity" => CustomType.new } } }
-    column = COLUMN.new("quantity", false, nil)
+    model = Struct.new(:attribute_types).new({ "quantity" => CustomType.new })
+    column = Struct.new(:name, :null).new("quantity", false)
     left = []
     field = Sigfactory::Reflect.attribute(model, column, [], left)
     assert_nil field[:reads]

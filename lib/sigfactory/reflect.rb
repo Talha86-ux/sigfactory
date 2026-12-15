@@ -139,33 +139,6 @@ module Sigfactory
       end
     end
 
-    # The default of each attribute call that gives one, by class and
-    # attribute name. Rails keeps it only inside the attributes it builds
-    # a new record from, where nothing tells a lambda from a value.
-    ATTRIBUTE_DEFAULTS = {} #: Hash[untyped, Hash[String, untyped]]
-
-    # What the default of an attribute call is when the call gives none:
-    # nil is a default a call can give.
-    NO_DEFAULT = Object.new.freeze #: Object
-
-    # Records the default of every attribute call made after it is
-    # installed. An enum hands its default to attribute, so it is here too.
-    # The parameters are the ones Rails writes, because the facts hold the
-    # shape of the method a model answers, and that is this one.
-    module AttributeRecorder
-      # @rbs name: untyped
-      # @rbs type: untyped
-      # @rbs default: untyped
-      # @rbs options: untyped
-      #: (untyped, ?untyped, ?default: untyped, **untyped) -> untyped
-      def attribute(name, type = nil, default: NO_DEFAULT, **options)
-        return super(name, type, **options) if NO_DEFAULT.equal?(default)
-
-        (ATTRIBUTE_DEFAULTS[self] ||= {})[name.to_s] = default
-        super
-      end
-    end
-
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and
@@ -180,7 +153,6 @@ module Sigfactory
       inputs = Inputs.read(root, Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + Inputs::SIGNATURES)
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
-      ActiveRecord::Base.singleton_class.prepend(AttributeRecorder)
       Module.prepend(MissingRecorder)
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
@@ -222,7 +194,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 23,
+        sigfactory: 22,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -777,8 +749,7 @@ module Sigfactory
       type = unwrap(klass.attribute_types.fetch(name))
       type_name = type.class.name.to_s
       # A record read from the database has its key, so a key column reads as present.
-      row = { name: name, null: column.null && !keys.include?(name), defaulted: defaulted?(klass, column),
-              reads: nil, writes: nil, type: type_name } #: Hash[Symbol, untyped]
+      row = { name: name, null: column.null && !keys.include?(name), reads: nil, writes: nil, type: type_name } #: Hash[Symbol, untyped]
       unless name.match?(KEYWORD)
         untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
       end
@@ -810,25 +781,6 @@ module Sigfactory
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
       row
-    end
-
-    # Whether a new record reads a value for the column before anything
-    # assigns to it. The model's own default counts when it is a value: a
-    # lambda can answer nil, and Reflect does not run it. With none, the
-    # default the schema writes down counts. One the database computes,
-    # such as a function, is not there before the row is written.
-    # @rbs klass: untyped
-    # @rbs column: untyped
-    #: (untyped, untyped) -> bool
-    def self.defaulted?(klass, column)
-      return false if column.is_a?(Virtual)
-
-      type = klass.attribute_types.fetch(column.name)
-      declared = klass.ancestors.find { ATTRIBUTE_DEFAULTS[_1]&.key?(column.name) }
-      return !type.deserialize(column.default).nil? unless declared
-
-      default = ATTRIBUTE_DEFAULTS.fetch(declared).fetch(column.name)
-      !default.is_a?(Proc) && !type.cast(default).nil?
     end
 
     # @rbs type: untyped
@@ -1821,7 +1773,7 @@ module Sigfactory
       # prepends to record what Rails keeps no record of.
       # @rbs modules: Array[untyped]
       #: (Array[untyped]) -> Array[String]
-      def names(modules) = (modules - [EnumRecorder, ScopeRecorder, AttributeRecorder, MissingRecorder]).filter_map { name_of(_1) }
+      def names(modules) = (modules - [EnumRecorder, ScopeRecorder, MissingRecorder]).filter_map { name_of(_1) }
 
       # The nearest named superclass: an anonymous one, such as the one
       # Data.define makes, has no name a signature can write.

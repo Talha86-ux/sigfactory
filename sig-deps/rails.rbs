@@ -61,10 +61,6 @@ module Sigfactory::Reflect
     def enum: (untyped, ?untyped, **untyped) -> untyped
   end
 
-  interface _AttributeHost
-    def attribute: (untyped, ?untyped, **untyped) -> untyped
-  end
-
   module MissingRecorder : _MissingHost
   end
 
@@ -72,8 +68,5 @@ module Sigfactory::Reflect
   end
 
   module EnumRecorder : _EnumHost
-  end
-
-  module AttributeRecorder : _AttributeHost
   end
 end

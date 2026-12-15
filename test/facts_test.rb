@@ -83,9 +83,6 @@ class FactsTest < Minitest::Test
                   ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"]],
                  order.attributes.values_at(0, 3, 5).map { [_1.name, _1.reads, _1.writes] }
     assert_equal [false, true], order.attributes.values_at(0, 5).map(&:null)
-    # The enum gives the status its default, and the schema the total's.
-    # Nothing gives a new order its key or its customer.
-    assert_equal %w[status total], order.attributes.select(&:defaulted).map(&:name)
     assert_equal ["placed", "printable"], order.scopes
     assert_equal [%w[customer belongs_to Customer], %w[coupon belongs_to Coupon], %w[line_items has_many LineItem]],
                  order.associations.map { [_1.name, _1.macro, _1.model] }
@@ -278,7 +275,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 23", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 22", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

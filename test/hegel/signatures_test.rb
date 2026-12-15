@@ -25,7 +25,7 @@ class SignaturesPropertyTest < Minitest::Test
   def attribute(tc, attribute_name)
     reads = tc.draw(optional(sampled_from(TYPES)))
     writes = reads && tc.draw(sampled_from(TYPES))
-    Sigfactory::Facts::Attribute.new(name: attribute_name, null: tc.draw(booleans), defaulted: tc.draw(booleans), reads: reads, writes: writes,
+    Sigfactory::Facts::Attribute.new(name: attribute_name, null: tc.draw(booleans), reads: reads, writes: writes,
                                   type: "ActiveModel::Type::Value", untyped: reads ? nil : "a type sigfactory does not know")
   end
 
@@ -291,7 +291,7 @@ class SignaturesPropertyTest < Minitest::Test
       association = Sigfactory::Facts::Association.new(name: "customer", macro: macro, model: "Customer", foreign_key: "customer_id",
                                                     optional: optional, scoped: tc.draw(booleans), defaulted: false, collection: false,
                                                     ids: nil, extensions: [])
-      attribute = Sigfactory::Facts::Attribute.new(name: "id", null: false, defaulted: false, reads: "::Integer", writes: "::Integer", type: "integer", untyped: nil)
+      attribute = Sigfactory::Facts::Attribute.new(name: "id", null: false, reads: "::Integer", writes: "::Integer", type: "integer", untyped: nil)
       model = Sigfactory::Facts::Model.new(name: "Order", superclass: "ApplicationRecord", table: "orders", primary_key: "id",
                                         path: "app/models/order.rb", attributes: [attribute], virtual_attributes: [], aliases: {},
                                         associations: [association], enums: [], scopes: [], scope_extensions: [], relation_methods: [],
@@ -325,8 +325,7 @@ class SignaturesPropertyTest < Minitest::Test
   # reader gains nil: every reader of the _Unsaved interface is a reader of
   # the model with the same type and no nil. So a saved record goes
   # wherever the other is asked for, and the reverse. Only a column that
-  # the database holds to a value, and that no default fills before the
-  # row is written, is in it.
+  # the database holds to a value is in it.
   def test_a_record_that_may_not_be_saved_differs_from_a_saved_one_by_nil_alone
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
@@ -339,7 +338,7 @@ class SignaturesPropertyTest < Minitest::Test
           assert_kind_of RBS::Types::Optional, type, "#{model.name}##{name}"
           assert_equal saved.fetch(name), type.type, "#{model.name}##{name}"
         end
-        columns = model.attributes.reject { _1.null || _1.defaulted || _1.reads.nil? }.map { _1.name.to_sym }
+        columns = model.attributes.reject { _1.null || _1.reads.nil? }.map { _1.name.to_sym }
         assert_empty readers(unsaved).keys - columns - model.aliases.keys.map(&:to_sym), model.name
       end
     end

@@ -453,9 +453,10 @@ class CheckTest < Minitest::Test
   end
 
   # No database has held a record from new to its NOT NULL columns, so its
-  # key and its sku can be nil, in the block too. Its quantity has a
-  # default in the schema, a saved line item has them all, and the new
-  # record goes wherever a line item does.
+  # key and its sku can be nil, in the block too. So can its quantity,
+  # which has a default in the schema: the caller of new can hand it nil.
+  # A saved line item has them all, and the new record goes wherever a
+  # line item does.
   def test_a_record_from_new_reads_nil_until_a_row_holds_its_columns
     found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)
       class Probe
@@ -478,6 +479,7 @@ class CheckTest < Minitest::Test
       "app/probe.rb:3:45: [error] Type `(::String | nil)` does not have method `upcase`",
       "app/probe.rb:4:13: [error] Type `(::String | nil)` does not have method `upcase`",
       "app/probe.rb:5:12: [error] Type `(::Integer | nil)` does not have method `succ`",
+      "app/probe.rb:6:18: [error] Type `(::Integer | nil)` does not have method `succ`",
       "app/probe.rb:7:31: [error] Type `(::String | nil)` does not have method `upcase`",
       "app/probe.rb:8:51: [error] Type `(::String | nil)` does not have method `upcase`"
     ], found

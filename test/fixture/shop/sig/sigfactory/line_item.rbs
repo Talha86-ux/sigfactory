@@ -463,6 +463,7 @@ interface ::LineItem::_Unsaved
   def id: () -> ::Integer?
   def order_id: () -> ::Order::Id?
   def sku: () -> ::String?
+  def quantity: () -> ::Integer?
   def unit_price: () -> ::Money?
   def created_at: () -> ::ActiveSupport::TimeWithZone?
   def updated_at: () -> ::ActiveSupport::TimeWithZone?

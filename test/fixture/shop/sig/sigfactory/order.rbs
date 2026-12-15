@@ -358,6 +358,8 @@ end
 interface ::Order::_Unsaved
   def id: () -> ::Order::Id?
   def customer_id: () -> ::Customer::Id?
+  def status: () -> ("pending" | "paid" | "shipped")?
+  def total: () -> ::Money?
   def created_at: () -> ::ActiveSupport::TimeWithZone?
   def updated_at: () -> ::ActiveSupport::TimeWithZone?
 end

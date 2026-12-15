@@ -30,7 +30,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 23 #: Integer
+    FORMAT = 22 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -108,13 +108,9 @@ module Sigfactory
 
     # One column. reads is what a read returns and writes what an assignment
     # or a query condition accepts, both as RBS; nil when untyped says why.
-    # defaulted says a new record reads a value for it before anything
-    # assigns to it: the schema or the model gives it a default that is a
-    # value, not a lambda and not what the database computes.
     Attribute = Data.define(
       :name, #: String
       :null, #: bool
-      :defaulted, #: bool
       :reads, #: String?
       :writes, #: String?
       :type, #: String
@@ -645,7 +641,6 @@ module Sigfactory
         Attribute.new(
           name: fetch("name", String),
           null: boolean("null"),
-          defaulted: boolean("defaulted"),
           reads: rbs("reads"),
           writes: rbs("writes"),
           type: fetch("type", String),

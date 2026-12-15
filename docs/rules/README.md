@@ -20,10 +20,10 @@ A record from `new`, `build`, or `find_or_initialize_by` may not be saved, and n
 ```ruby
 item = LineItem.new(order: order)
 item.sku.upcase     # refused: sku can be nil until a row holds it
-item.quantity.succ  # passes: the schema gives quantity a default
+item.quantity.succ  # refused too, though the schema gives quantity a default
 ```
 
-- A column keeps its type where a new record reads a default for it: one the schema writes down, or one that `attribute` or `enum` gives as a value. A default that is a lambda, or one the database computes, does not count.
+- A default does not take a column out. It is what a new record reads until something assigns, and the caller of `new` can assign `nil` over it: `LineItem.new(quantity: params[:quantity])` holds `nil` when the request sends none. Code that runs before the save, such as a validation, then reads `nil`.
 - The block of `new`, `build`, `create`, and the like takes the same record, since it runs before the row is written.
 - The record goes wherever the model is asked for, and a saved record wherever this one is.
 - The checker does not follow a save. A read after `save!` on the same variable can still be `nil` to it; read the column from the record another call returns, or check for `nil`.

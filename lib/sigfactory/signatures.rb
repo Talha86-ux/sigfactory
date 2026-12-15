@@ -2157,10 +2157,12 @@ module Sigfactory
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
           reads = attribute.reads || "untyped"
           # The database holds a column that is NOT NULL to a value, and
-          # only once the row is written. Before that the reader is nil,
-          # unless a default gives a new record a value. No row holds a
-          # virtual attribute, which reads the same before and after.
-          held = columns.include?(attribute.name) && !attribute.null && !attribute.defaulted && reads != "untyped"
+          # only once the row is written. Before that the reader can be
+          # nil. A default does not change that: it is what a new record
+          # reads until something assigns, and the caller of new can
+          # assign nil, as a request with a null value does. No row holds
+          # a virtual attribute, which reads the same before and after.
+          held = columns.include?(attribute.name) && !attribute.null && reads != "untyped"
           writes = attribute.writes || "untyped"
           types = {
             reads: attribute.null ? Signatures.optional(reads) : Signatures.group(reads),

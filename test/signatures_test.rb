@@ -200,15 +200,18 @@ class SignaturesTest < Minitest::Test
   # The database holds a NOT NULL column to a value once the row is
   # written. A record from new has no row yet, so it is the model with an
   # interface where each such reader can be nil. A column that can be
-  # null reads the same either way and is not in it, and neither is one
-  # with a default, such as the status and the total: a new order reads
-  # the default.
+  # null reads the same either way and is not in it. One with a default,
+  # such as the status and the total, is in it: the default is what a new
+  # order reads until something assigns, and new takes nil from its
+  # caller.
   def test_a_record_from_new_reads_nil_where_a_saved_one_does_not
     assert_includes order, "  def customer_id: () -> ::Customer::Id\n"
     assert_includes order, <<~RBS
       interface ::Order::_Unsaved
         def id: () -> ::Order::Id?
         def customer_id: () -> ::Customer::Id?
+        def status: () -> ("pending" | "paid" | "shipped")?
+        def total: () -> ::Money?
         def created_at: () -> ::ActiveSupport::TimeWithZone?
         def updated_at: () -> ::ActiveSupport::TimeWithZone?
       end

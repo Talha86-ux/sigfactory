@@ -20,25 +20,18 @@ class ActionsCertificateTest < Minitest::Test
 
   def accepted(**) = certified("actions", report: { controllers: [controller(**)] }, signatures: "")
 
-  def test_the_notes_of_each_selector_are_accepted
-    assert_equal [true, ""], accepted
+  def test_the_notes_of_each_selector_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a callback said to run on a skipped action" => { entries: [["show", true, "::Item"], ["index", true, "::Item?"]] },
+      "a record required where the callback skips" => { entries: [["show", true, "::Item"], ["index", false, "::Item"]] },
+      "a record required from a finder that may give nil" => { via: "find_by", entries: [["show", true, "::Item"]] }
+    ) { |**change| accepted(**change) }
+  end
+
+  def test_the_notes_of_the_other_selectors_are_accepted
     assert accepted(mode: "except", entries: [["show", false, "::Item?"], ["index", true, "::Item"]]).first
     assert accepted(mode: "all", entries: [["show", true, "::Item"], ["index", true, "::Item"]]).first
     assert accepted(via: "find_by", entries: [["show", true, "::Item?"], ["index", false, "::Item?"]]).first
-  end
-
-  def test_a_callback_said_to_run_on_a_skipped_action_is_refused
-    taken, printed = accepted(entries: [["show", true, "::Item"], ["index", true, "::Item?"]])
-    refute taken
-    refute_empty printed
-  end
-
-  def test_a_record_required_where_the_callback_skips_is_refused
-    refute accepted(entries: [["show", true, "::Item"], ["index", false, "::Item"]]).first
-  end
-
-  def test_a_record_required_from_a_finder_that_may_give_nil_is_refused
-    refute accepted(via: "find_by", entries: [["show", true, "::Item"]]).first
   end
 
 
@@ -54,11 +47,9 @@ class ActionsCertificateTest < Minitest::Test
 
   def entries = NAMES[0..-2].map { [_1, true, "::Item"] } + [[NAMES.last, false, "::Item?"]]
 
-  def test_a_controller_of_many_actions_is_accepted
-    assert_equal [true, ""], wide(entries)
-  end
-
-  def test_a_callback_said_to_run_on_the_skipped_action_among_many_is_refused
-    refute wide(entries[0..-2] + [[NAMES.last, true, "::Item?"]]).first
+  def test_a_controller_of_many_actions_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a callback said to run on the skipped action among many" => [entries[0..-2] + [[NAMES.last, true, "::Item?"]]]
+    ) { |changed = entries| wide(changed) }
   end
 end

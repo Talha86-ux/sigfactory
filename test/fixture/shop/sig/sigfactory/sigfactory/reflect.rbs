@@ -16,6 +16,7 @@ module ::Sigfactory::Reflect
   def self.accessors: (untyped klass, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.action_callbacks: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.affix: (untyped option, untyped name) ?{ (untyped) -> untyped } -> untyped
+  def self.answers_any?: (untyped name) ?{ (untyped) -> untyped } -> untyped
   def self.association: (untyped klass, untyped reflection, untyped models, untyped untyped, untyped checked) ?{ (untyped) -> untyped } -> untyped
   def self.associations: (untyped klass, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.attribute: (untyped klass, untyped column, untyped keys, untyped untyped) ?{ (untyped) -> untyped } -> untyped
@@ -27,6 +28,8 @@ module ::Sigfactory::Reflect
   def self.callbacks: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.checked_references: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.config_options: () ?{ (untyped) -> untyped } -> untyped
+  def self.constant_path: (untyped node) ?{ (untyped) -> untyped } -> untyped
+  def self.constant_paths: (untyped node, ?untyped found) ?{ (untyped) -> untyped } -> untyped
   def self.controllers: (untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.default_scoped?: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.defined: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped

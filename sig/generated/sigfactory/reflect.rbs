@@ -354,6 +354,28 @@ module Sigfactory
     # : (String, String?, Hash[String, untyped]) -> Array[String]
     def self.undeclared_locals: (String, String?, Hash[String, untyped]) -> Array[String]
 
+    # Whether the class or module of the name answers a call it does not
+    # define, through a method_missing of its own on either side. A
+    # skeleton of it would refuse calls that work, as the tags a Builder
+    # template writes.
+    # @rbs name: String
+    # : (String) -> bool
+    def self.answers_any?: (String) -> bool
+
+    # The constants a Ripper tree names, each as written, a path such as
+    # Net::HTTP as one. A template is a method body, so no class or module
+    # around a name changes what it means.
+    # @rbs node: untyped
+    # @rbs found: Array[String]
+    # : (untyped, ?Array[String]) -> Array[String]
+    def self.constant_paths: (untyped, ?Array[String]) -> Array[String]
+
+    # The path a constant node of a Ripper tree writes, or nil for any
+    # other node, as one whose head is not a constant.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def self.constant_path: (untyped) -> String?
+
     # The names in a Ripper tree that are written bare, with no receiver,
     # no arguments, and no parentheses, as a local variable is read.
     # @rbs node: untyped

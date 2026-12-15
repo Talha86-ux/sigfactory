@@ -73716,6 +73716,17 @@
             ]
           },
           {
+            "name": "answers_any?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          },
+          {
             "name": "association",
             "singleton": true,
             "visibility": "public",
@@ -73898,6 +73909,32 @@
             "singleton": true,
             "visibility": "public",
             "parameters": []
+          },
+          {
+            "name": "constant_path",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ]
+            ]
+          },
+          {
+            "name": "constant_paths",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ],
+              [
+                "opt",
+                "found"
+              ]
+            ]
           },
           {
             "name": "controllers",

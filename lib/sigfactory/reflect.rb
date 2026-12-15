@@ -243,6 +243,10 @@ module Sigfactory
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
+      compiled = templates(root, views)
+      # The checker reads the templates only where the app turns them on,
+      # and only then does a class a template alone names need a skeleton.
+      named_in_templates = Sigfactory.check_templates ? compiled.flat_map { constant_paths(Ripper.sexp(_1[:code].to_s)) }.uniq : [] #: Array[String]
       facts = {
         sigfactory: 34,
         ruby: Inputs::RUBY,
@@ -256,7 +260,8 @@ module Sigfactory
         outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
-                                                                    library.map { Namespaces::MODULE_NAME.bind_call(_1) }),
+                                                                    library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
+                                                                    named_in_templates.filter_map { reader.resolve(_1, []) }.reject { answers_any?(_1) }),
         referenced: referenced,
         libraries: libraries,
         bodies: nil,
@@ -266,7 +271,7 @@ module Sigfactory
         load_hooks: load_hooks,
         views: view_classes,
         controllers: controllers(root),
-        templates: templates(root, views),
+        templates: compiled,
         answers: answers,
         types_from_bodies: Sigfactory.types_from_bodies,
         check_templates: Sigfactory.check_templates
@@ -714,6 +719,55 @@ module Sigfactory
       return [] if views.empty?
 
       bare_names(Ripper.sexp(code)).uniq.reject { |name| views.any? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
+    end
+
+    # Whether the class or module of the name answers a call it does not
+    # define, through a method_missing of its own on either side. A
+    # skeleton of it would refuse calls that work, as the tags a Builder
+    # template writes.
+    # @rbs name: String
+    #: (String) -> bool
+    def self.answers_any?(name)
+      mod = Object.const_get(name)
+      sides = mod.is_a?(Class) ? [mod, mod.singleton_class] : [mod.singleton_class]
+      sides.any? { _1.instance_method(:method_missing).owner != BasicObject }
+    rescue StandardError, ScriptError
+      true
+    end
+
+    # The constants a Ripper tree names, each as written, a path such as
+    # Net::HTTP as one. A template is a method body, so no class or module
+    # around a name changes what it means.
+    # @rbs node: untyped
+    # @rbs found: Array[String]
+    #: (untyped, ?Array[String]) -> Array[String]
+    def self.constant_paths(node, found = [])
+      return found unless node.is_a?(Array)
+
+      path = constant_path(node)
+      return found << path if path
+
+      node.each { constant_paths(_1, found) }
+      found
+    end
+
+    # The path a constant node of a Ripper tree writes, or nil for any
+    # other node, as one whose head is not a constant.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def self.constant_path(node)
+      return nil unless node.is_a?(Array)
+
+      kind = node[0]
+      last = node.last
+      name = last[1] if last.is_a?(Array) && last[0] == :@const && last[1].is_a?(String)
+      return nil unless name
+
+      case kind
+      when :var_ref then name
+      when :top_const_ref then "::#{name}"
+      when :const_path_ref then (head = constant_path(node[1])) && "#{head}::#{name}"
+      end
     end
 
     # The names in a Ripper tree that are written bare, with no receiver,

@@ -353,11 +353,11 @@ The report records source evidence and assumptions for these gaps.
 
 ### Scalar return types
 
-The refined stage is a folder contract: [contracts/gems/activesupport/scalars](../contracts/gems/activesupport/scalars/README.md).
+The scalar return types are the `scalars` contract: [contracts/gems/activesupport/scalars](../contracts/gems/activesupport/scalars/README.md).
 
 ### Literal constants
 
-The declared stage adds an RBS type for supported constants declared
+The `constants` contract adds an RBS type for supported constants declared
 directly in conventional models. It covers scalar literals and frozen
 homogeneous arrays and hashes. The report records the initializer
 location and flags candidates it cannot type. It checks visible writes
@@ -375,7 +375,7 @@ element classes and allows the values to vary.
 
 ### Readers initialized by parallel assignment
 
-The constructed stage is a folder contract: [contracts/shapes/objects](../contracts/shapes/objects/README.md).
+The readers set by parallel assignment are the `objects` contract: [contracts/shapes/objects](../contracts/shapes/objects/README.md).
 A separate Rails conformance shows that an association
 projection can still include nil from an unsaved record even when the
 database column has a NOT NULL constraint.

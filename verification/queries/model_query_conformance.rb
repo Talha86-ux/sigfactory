@@ -48,21 +48,6 @@ module ModelQueryConformance
     model.singleton_class.remove_method(:sigfactory_forwarded) if model.singleton_class.method_defined?(:sigfactory_forwarded)
   end
 
-  def self.string_builder
-    letters = ("a".."z").to_a
-    random = Random.new(17)
-    results = (1..12).map do
-      (1..3).map { (1..3).map { letters.sample(random:) }.join }.join("-")
-    end
-    empty = ("z".."a").to_a
-    evidence = { letters: letters.size == 26 && letters.all? { _1.instance_of?(String) },
-      sample: results.all? { _1.delete("-").chars.all? { |letter| letters.include?(letter) } },
-      joined: results.all? { _1.instance_of?(String) && _1.match?(/\A[a-z]{3}(?:-[a-z]{3}){2}\z/) },
-      empty_sample: empty.sample.nil?, empty_join: empty.join == "" }
-    raise "Unexpected string-building behavior" unless evidence.values.all?
-    evidence
-  end
-
   def self.construction(shelf, keeper)
     yielded = nil
     record = Parcel.new(shelf:, keeper:, label: "built") { yielded = _1 }
@@ -706,7 +691,6 @@ module ModelQueryConformance
       collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
-      string_builder_observation: string_builder,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
       rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,
       enum: { ready:, encoded:, legacy:, missing_label:, integer: } }

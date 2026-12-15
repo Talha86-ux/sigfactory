@@ -120,10 +120,9 @@ A zero-argument class factory that binds `Model.create!` to a local and
 writes known child associations is a contract of its own, in
 [contracts/shapes/record_factories](../contracts/shapes/record_factories/README.md).
 
-Nested maps over literal integer ranges can build a string from sampled
-letters and joins. Sampling requires a known nonempty source array.
-Ruby conformance checks ordinary sampling and the empty-array cases, and
-Lean checks the inferred expression tree before the result enters the RBS.
+Nested maps over literal integer ranges that build a string from sampled
+letters and joins are a contract of their own, in
+[contracts/shapes/string_builders](../contracts/shapes/string_builders/README.md).
 
 [ModelQuery.lean](../lean/ModelQuery.lean) models the nominal record type across
 filtering and the result shape for single and batch construction. The

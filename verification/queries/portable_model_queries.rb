@@ -6,7 +6,6 @@ require_relative "../models/portable_money"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
-require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 require_relative "portable_model_sheet"
 require_relative "../web/portable_application"
@@ -642,7 +641,7 @@ module PortableModelQueries
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
   MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks iteration construction
-    column_writers index predicates orders string_builders class_methods].freeze
+    column_writers index predicates orders class_methods].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -738,8 +737,8 @@ module PortableModelQueries
     sheet.pluck.replace(pluck_types)
     child_fields = survey.contracts.fetch(name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
       .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
-    # A model has no alias, validation, or factory until the contracts of those find one.
-    sheet.found(enums: enumerations, aliases: [], validations: [], factories: [],
+    # A model has no alias, validation, factory, or string builder until the contracts of those find one.
+    sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
       collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
   end
@@ -1043,15 +1042,6 @@ module PortableModelQueries
     sheet.member(:order, order, on: ordered_finders ? %i[collection relation] : %i[relation])
     sheet.member(:last, last, on: %i[collection relation])
     sheet.facts.merge!(order_columns: columns, class_order:, class_last:)
-  end
-
-  def self.string_builders(sheet, survey)
-    string_builders = []
-    if survey.observation["string_builder_observation"] == PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
-      string_builders = PortableStringBuilders.scan(sheet.klass)
-      string_builders.each { |builder| sheet.member(:string_builders, "  def self.#{builder.fetch(:name)}: () -> ::String\n", on: %i[model]) }
-    end
-    sheet.facts[:string_builders] = string_builders
   end
 
   # A relation answers the model's public class methods, run scoped to

@@ -3,7 +3,6 @@
 require "json"
 require "rbs"
 require_relative "portable_temporal"
-require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 require_relative "portable_model_queries"
 require_relative "../models/model_certificates"
@@ -220,11 +219,6 @@ module ModelQueryCertificates
       observations << "theorem observed_writer_takes_the_field (write : Nat → String → String → Nat) (r : Nat) (k v : String) : assign write r [(k, v)] = write r k v := assign_one write r k v"
       observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
     end
-    if report.fetch("models").any? { _1.fetch("string_builders", []).any? }
-      expected = PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed string builder conformance" unless source.fetch("string_builder_observation") == expected
-      observations << "theorem observed_empty_sample : inferStringBuild (.sample (.alphabet 0)) = none := empty_sample_has_no_string_claim"
-    end
     observations + report.fetch("models").each_with_index.flat_map do |row, index|
       name = row.fetch("name")
       raise "Invalid model name" unless name.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
@@ -262,12 +256,6 @@ module ModelQueryCertificates
         readers = row.fetch("pluck_types").map { |field, type| RBS::Parser.parse_method_type("(:#{field}) -> (#{type})").to_s }
         raise "Changed attribute index" unless source.dig("keyed_queries", "index") && indexed.last == "(::Symbol | ::String) -> untyped" &&
           (readers - indexed).empty?
-      end
-      builders = row.fetch("string_builders", []).each_with_index.map do |builder, builder_index|
-        type = definition(model, builder.fetch("name").to_sym, :singleton).map(&:to_s)
-        raise "Changed string builder return" unless type == ["() -> ::String"]
-        term = string_build(builder.fetch("tree"))
-        "theorem inferred_string_builder_#{index}_#{builder_index} : inferStringBuild #{term} = some .string := by decide"
       end
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
@@ -315,22 +303,8 @@ module ModelQueryCertificates
       enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{actual.keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
-        enum_proofs + singular_proofs + nested_proofs + builders +
+        enum_proofs + singular_proofs + nested_proofs +
         (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])
-    end
-  end
-
-  def self.string_build(tree)
-    case tree.first
-    when "literal" then "StringBuild.literal"
-    when "alphabet", "mapped"
-      count = tree.fetch(1)
-      raise "Invalid string builder cardinality" unless count.is_a?(Integer) && count >= 0
-      child = " #{string_build(tree.fetch(2))}" if tree.first == "mapped"
-      "(.#{tree.first} #{count}#{child})"
-    when "sample", "join"
-      "(.#{tree.first} #{string_build(tree.fetch(1))})"
-    else raise "Unknown string builder expression"
     end
   end
 

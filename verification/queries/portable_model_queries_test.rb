@@ -90,22 +90,6 @@ class PortableModelQueriesTest < Minitest::Test
     assert_nil PortableModelQueries.association_declaration(dynamic)
   end
 
-  def test_string_builder_rejects_sampling_an_empty_range
-    source = <<~RUBY
-      class Room < ApplicationRecord
-        def self.new_slug
-          letters = ("a".."z").to_a
-          groups = (1..3).map { (1..3).map { letters.sample }.join }
-          groups.join("-")
-        end
-      end
-    RUBY
-    model = PortableSchema.parse(source).first
-    assert_equal ["new_slug"], PortableStringBuilders.scan(model).map { _1.fetch(:name) }
-    changed = PortableSchema.parse(source.sub('"a".."z"', '"z".."a"')).first
-    assert_empty PortableStringBuilders.scan(changed)
-  end
-
   def test_a_scope_lambda_runs_on_the_model_the_declaration_names
     models = { "Vote" => { table: "votes", stem: "vote" }, "Story" => { table: "stories", stem: "story" },
                "Hat" => { table: "hats", stem: "hat" } }

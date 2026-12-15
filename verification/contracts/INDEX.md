@@ -390,6 +390,17 @@ A model's zero-argument class method that binds Model.create! to a local, writes
 - Takes for true: The returned record does not establish that no outer transaction rolled back
 - Lean model: [RecordFactories.lean](shapes/record_factories/RecordFactories.lean)
 
+### string_builders
+
+A model's zero-argument class method that builds a string from bounded character/integer ranges, sample on nonempty arrays, and join: returns String.
+
+- Folder: [shapes/string_builders](shapes/string_builders/), a rule about the shape of any application's code
+- Reads the signatures after: `model_members`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Ruby core Range, Array#sample, and Array#join dispatch
+- Takes for true: No later override of the builder method
+- Lean model: [StringBuilders.lean](shapes/string_builders/StringBuilders.lean)
+
 ### validations
 
 A model's validates of a nullable string column with presence, uniqueness, a literal maximum length, or a literal format: one overload of validates for that column and those options.

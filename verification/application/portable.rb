@@ -475,7 +475,6 @@ module Portable
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),
       relation_iteration: PortableModelQueries.probe_iteration(queries, report[:model_queries]),
       temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
-      string_builders: PortableStringBuilders.probe(queries, report.fetch(:model_queries)),
       model_enums: PortableModelQueries.probe_enum(queries, report[:model_queries]),
       typed_ids: PortableTypedIds.probe(queries, report[:typed_ids]),
       money: PortableMoney.probe(queries, report[:money]),

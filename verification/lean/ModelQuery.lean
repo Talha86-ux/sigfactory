@@ -216,38 +216,6 @@ theorem postgres_infinity_is_float (zoned : Bool) :
 theorem postgres_negative_infinity_is_float (zoned : Bool) :
     decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := rfl
 
-inductive StringBuild where
-  | literal
-  | alphabet (count : Nat)
-  | mapped (count : Nat) (body : StringBuild)
-  | sample (input : StringBuild)
-  | join (input : StringBuild)
-
-inductive StringShape where
-  | string
-  | array (count : Nat)
-  deriving DecidableEq
-
-def inferStringBuild : StringBuild → Option StringShape
-  | .literal => some .string
-  | .alphabet count => some (.array count)
-  | .mapped count body =>
-    match inferStringBuild body with
-    | some .string => some (.array count)
-    | _ => none
-  | .sample input =>
-    match inferStringBuild input with
-    | some (.array (Nat.succ _)) => some .string
-    | _ => none
-  | .join input =>
-    match inferStringBuild input with
-    | some (.array _) => some .string
-    | _ => none
-
-theorem empty_sample_has_no_string_claim : inferStringBuild (.sample (.alphabet 0)) = none := rfl
-
-theorem joining_empty_letters_returns_string : inferStringBuild (.join (.alphabet 0)) = some .string := rfl
-
 inductive LastResult (α : Type) where
   | single (record : Option α)
   | many (records : List α)

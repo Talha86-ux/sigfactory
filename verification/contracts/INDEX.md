@@ -587,13 +587,13 @@ Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_
 
 ### core_ext
 
-Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, as do its httpdate, month, day, monday?, between?, and the difference of two times; remove, parameterize, starts_with?, ends_with?, megabytes, and compact_blank keep to their classes, and try is untyped.
+Core extensions of Active Support: blank? and present? give bool, html_safe a SafeBuffer, to_sentence a String, and beginning_of_day, change, pluralize, delegate, and the comparisons of a TimeWithZone keep to their classes, as do its httpdate, strftime, month, day, monday?, between?, the difference of two times, and a Time compared with it; remove, parameterize, starts_with?, ends_with?, megabytes, and compact_blank keep to their classes, and try is untyped.
 
 - Folder: [gems/activesupport/core_ext](gems/activesupport/core_ext/)
 - Reads the signatures after: `duration`
-- Stands on activesupport: 59 lines of 15 files
+- Stands on activesupport: 66 lines of 15 files
 - Reads from the locked code on each run: the readers that ActiveSupport::TimeWithZone hands to its time, read from the locked loop that defines them
-- Reads from the locked code on each run: the methods that Time#- runs, read from the order of the locked aliases
+- Reads from the locked code on each run: the methods that Time#- and Time#<=> run, read from the order of the locked aliases
 - Reads from the locked code on each run: that String#starts_with? and #ends_with? are aliases of start_with? and end_with?, read from the locked class body
 - Reads from the locked code on each run: that Object includes ActiveSupport::Tryable, read from the locked class body
 - Conformance: runs on the gems that the conformances share

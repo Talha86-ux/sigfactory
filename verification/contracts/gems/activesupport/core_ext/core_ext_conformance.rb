@@ -67,13 +67,15 @@ Contracts::Conformance.run("core_ext", application: false, plan: :required) do |
   holder = Class.new { delegate :size, :empty?, to: :to_s }
   delegated = check.observing { Class.new.class_eval { delegate :size, :length, to: :to_s } }
   early = Time.utc(2020, 1, 1)
-  compare = check.observing { { "time" => [early < zoned, early > zoned], "zoned" => [zoned < early, zoned > early] } }
+  compare = check.observing do
+    { "time" => [early < zoned, early > zoned, early <= zoned, early >= zoned], "zoned" => [zoned < early, zoned > early] }
+  end
 
   # 2025-01-06 is a Monday and 2025-01-01 a Wednesday.
   monday = Time.utc(2025, 1, 6).in_time_zone("UTC")
   later = Time.utc(2030, 1, 1)
   calls = check.observing do
-    { "httpdate" => zoned.httpdate.class.name, "month" => zoned.month.class.name, "day" => zoned.day.class.name,
+    { "httpdate" => zoned.httpdate.class.name, "strftime" => zoned.strftime("%Y %Z").class.name, "month" => zoned.month.class.name, "day" => zoned.day.class.name,
       "monday" => [monday.monday?, zoned.monday?],
       "between" => [zoned.between?(early, later), zoned.between?(later, monday)],
       "zoned_minus_time" => (zoned - early).class.name, "zoned_minus_zoned" => (zoned - monday).class.name,
@@ -82,6 +84,7 @@ Contracts::Conformance.run("core_ext", application: false, plan: :required) do |
   check.holds("the readers and httpdate take no argument") do
     %i[httpdate month day monday?].all? { |name| raises.call(ArgumentError) { zoned.public_send(name, 1) } }
   end
+  check.holds("strftime takes a format String") { raises.call(NoMethodError) { zoned.strftime(1) } }
   check.holds("between? takes two times") { raises.call(ArgumentError) { zoned.between?(early) } }
 
   called = check.observing do
@@ -96,6 +99,6 @@ Contracts::Conformance.run("core_ext", application: false, plan: :required) do |
   check.saw(blank:, zoned_blank_owner: zoned.method(:blank?).owner.name,
     html_safe: safe.class.name, sentence:, zone_unset:, zone_set:,
     calendar: calendar.transform_values { _1.class.name }, plural:,
-    compare:, compare_owner: zoned.method(:<).owner.name, zoned: calls, called:,
+    compare:, compare_owner: zoned.method(:<).owner.name, time_compare: [early.method(:<).owner.name, early.method(:<=>).original_name.to_s], zoned: calls, called:,
     delegate: delegated.map { _1.class.name }, delegate_owner: holder.method(:delegate).owner.name)
 end

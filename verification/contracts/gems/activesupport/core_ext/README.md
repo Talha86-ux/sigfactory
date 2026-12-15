@@ -12,15 +12,16 @@ The Active Support methods that are mixed into core classes: `value.blank?`, `"<
 - `Module#delegate` gives the `Symbol`s it defined.
 - `beginning_of_day` and `change` of a `Time` give a `Time`, and of a `TimeWithZone` a `TimeWithZone`.
 - `<`, `<=`, `>`, and `>=` of a `TimeWithZone` take a `Time` or a `TimeWithZone` and give `bool`.
-- Of a `TimeWithZone`, `httpdate` gives a `String`, `month` and `day` an `Integer`, `monday?` a `bool`, and `between?` of two times a `bool`. Each hands the call to its UTC or its local `Time`, or through `method_missing`, which gives back a value that is no time as it is.
+- Of a `TimeWithZone`, `httpdate` gives a `String`, `strftime` of a `String` a `String`, `month` and `day` an `Integer`, `monday?` a `bool`, and `between?` of two times a `bool`. Each hands the call to its UTC or its local `Time`, or through `method_missing`, which gives back a value that is no time as it is.
 - A `Time` or a `TimeWithZone` minus a `TimeWithZone` gives a `Float`. Of `Time#-` the contract adds only that overload in front of Ruby's own.
+- A `Time` compared with a `TimeWithZone` by `<`, `<=`, `>`, or `>=` gives `bool`. Comparable answers them through `Time#<=>`, whose wrapper compares with the UTC time of a `TimeWithZone`. The contract adds only that overload in front of Ruby's own.
 
 A method that the signatures already declare keeps its declaration.
 
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked Active Support.
-- Two things that no marker can name, read from the locked files on each run. `month` and `day` are defined by a string eval in a loop; the contract types each name of that loop whose body calls the same name on the local time. `Time#-` is the last of two wrappers, and the contract reads from the order of the aliases that it runs `minus_with_coercion`, then `minus_with_duration`, then Ruby's own.
+- Two things that no marker can name, read from the locked files on each run. `month` and `day` are defined by a string eval in a loop; the contract types each name of that loop whose body calls the same name on the local time. `Time#-` is the last of two wrappers, and the contract reads from the order of the aliases that it runs `minus_with_coercion`, then `minus_with_duration`, then Ruby's own. In the same way it reads that `Time#<=>` runs `compare_with_coercion`, then Ruby's own.
 - `core_ext_conformance.rb` runs on the bundle's own Active Support. It notes what `blank?` gives for eleven kinds of value and the class that each other method gives, and checks that `present?` is the negation of `blank?` and that each method refuses an argument that the signatures do not take.
 - The contract writes nothing when the conformance did not run or found other files loaded, and stops the run when it saw other values than the signatures say.
 

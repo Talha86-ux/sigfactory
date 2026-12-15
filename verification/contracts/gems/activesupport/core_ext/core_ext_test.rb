@@ -36,8 +36,8 @@ class CoreExtTest < Minitest::Test
   ZONE = "lib/active_support/time_with_zone.rb"
   CALCULATIONS = "lib/active_support/core_ext/time/calculations.rb"
 
-  def zoned_text(readers, minus)
-    sources = { ZONE => { zoned_readers: readers }, CALCULATIONS => { time_minus: minus } }
+  def zoned_text(readers, minus, compare = nil)
+    sources = { ZONE => { zoned_readers: readers }, CALCULATIONS => { time_minus: minus, time_compare: compare } }
     text, = written("core_ext", text: BEFORE, sources:, seen: Contracts::CoreExt::SEEN)
     text
   end
@@ -57,6 +57,7 @@ class CoreExtTest < Minitest::Test
     refute_includes text, "def month:"
     refute_includes text, "class ::Time\n  def -:"
     assert_includes text, "  def httpdate: () -> ::String\n"
+    assert_includes text, "  def strftime: (::String) -> ::String\n"
   end
 
   def test_the_loop_is_read_only_when_each_reader_calls_the_same_name_on_the_time
@@ -87,6 +88,26 @@ class CoreExtTest < Minitest::Test
     assert_equal Contracts::CoreExt::MINUS, Contracts::CoreExt.time_minus(Prism.parse(aliases).value)
     swapped = aliases.lines.values_at(0, 3, 4, 1, 2, 5).join
     assert_nil Contracts::CoreExt.time_minus(Prism.parse(swapped).value)
+  end
+
+  def test_a_time_takes_a_time_with_zone_in_a_comparison_only_after_the_wrapper
+    text = zoned_text([], nil, Contracts::CoreExt::COMPARE)
+    %w[< <= > >=].each do |operator|
+      assert_includes text, "class ::Time\n  def #{operator}: (::Time | ::ActiveSupport::TimeWithZone) -> bool\n      | ...\nend\n"
+    end
+    refute_includes zoned_text([], nil), "class ::Time\n  def <:"
+  end
+
+  def test_time_compare_is_read_from_the_order_of_the_aliases
+    aliases = <<~SOURCE
+      class Time
+        alias_method :compare_without_coercion, :<=>
+        alias_method :<=>, :compare_with_coercion
+      end
+    SOURCE
+    assert_equal Contracts::CoreExt::COMPARE, Contracts::CoreExt.time_compare(Prism.parse(aliases).value)
+    swapped = aliases.lines.values_at(0, 2, 1, 3).join
+    assert_nil Contracts::CoreExt.time_compare(Prism.parse(swapped).value)
   end
 
   STRINGS = "lib/active_support/core_ext/string/starts_ends_with.rb"

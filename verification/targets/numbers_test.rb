@@ -79,9 +79,11 @@ class NumbersTest < Minitest::Test
       Dir.mkdir("#{dir}/renamable")
       File.write("#{dir}/renamable/summary.json", JSON.generate("asked" => 10, "renamable" => 4, "renamable_with_other_assumptions" => 2, "refused" => 4,
                                                                  "tydy_failed" => 0, "refused_by_reason" => { "the receiver is untyped, so the call may reach _" => 4 }))
+      File.write("#{dir}/renamable/time.txt", "10 methods in 7 seconds\n")
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
       document = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, renamable: { folder: "#{dir}/renamable", status: 0 })
       assert_equal 0, document["renamable"]["status"]
+      assert_equal 7, document["renamable"]["seconds"]
       assert_equal 4, document["renamable"]["refused_by_reason"]["the receiver is untyped, so the call may reach _"]
       KeepRuns.keep("#{dir}/kept", "2026-12-15T0300Z-abcdef0", [document])
       assert_includes File.read("#{dir}/kept/README.md"), "| 1 errors, 12 untyped; renamable 6/10 |"

@@ -78,12 +78,15 @@ module Numbers
                          "untyped_calls" => own.fetch("untyped_calls").last, "check_lines" => own.fetch("check_lines").last } }
   end
 
-  # folder: renamable.rb's output; status: its exit status.
+  # folder: renamable.rb's output; status: its exit status. The seconds
+  # its tydy step took are kept too, since that step was once most of a run.
   def self.renamable_numbers(folder:, status:)
     summary = File.join(folder, "summary.json")
     return { "status" => status, "log" => log_tail(folder) } unless status.zero? && File.exist?(summary)
 
-    { "status" => 0 }.merge(JSON.parse(File.read(summary)))
+    time = File.join(folder, "time.txt")
+    seconds = File.exist?(time) ? File.read(time)[/ in (\d+) seconds/, 1]&.to_i : nil
+    { "status" => 0 }.merge(JSON.parse(File.read(summary))).merge({ "seconds" => seconds }.compact)
   end
 
   # The commit the repository pins the target at, which run.sh runs. It

@@ -269,7 +269,10 @@ module Contracts
         observed = observation.fetch("paths").map { RouteShapes.helper(_1) }
         # Since Lean 4.36 the elaborator does not reduce the String appends that
         # build helper names from rules; the kernel does, with no new axiom.
-        lean.state "sameCases (#{source.join(' ++ ')}) [#{observed.join(', ')}] = true", by: "by decide +kernel",
+        # The kernel compares the helpers with their names as numbers
+        # (`sameCases_map`), as it compares two strings byte by byte.
+        lean.state "sameCases (#{source.join(' ++ ')}) [#{observed.join(', ')}] = true",
+          by: "by rw [← sameCases_map helperKey_inj]; decide +kernel",
           about: "The routes the conformance saw are the ones the rules derive."
       end
       report.fetch("roots").each do |root|

@@ -9,7 +9,7 @@ require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "controller_responses"
 # The controllers of the files, as the chain hands them on.
-require_relative "../../../../application/controllers"
+require_relative "../../../../readers/controllers"
 
 class ControllerResponsesTest < Minitest::Test
   include Contracts::ContractCase

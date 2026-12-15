@@ -14,7 +14,7 @@
 require_relative "../../../contract"
 require_relative "route_plan"
 require_relative "route_queries"
-require_relative "../../../../application/controllers"
+require "readers/controllers"
 require_relative "route_shapes"
 require_relative "../../../../web/portable_application"
 require_relative "../../../../application/portable_returns"

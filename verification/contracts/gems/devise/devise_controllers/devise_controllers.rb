@@ -21,7 +21,7 @@
 require "prism"
 require_relative "../../../contract"
 require "readers/class_body"
-require_relative "../../../../application/controllers"
+require "readers/controllers"
 
 module Contracts
   class DeviseControllers < Contract

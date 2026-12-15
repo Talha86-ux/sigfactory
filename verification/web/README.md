@@ -5,7 +5,7 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 ## Parameters in controllers
 
 This contract has a folder of its own: [contracts/gems/actionpack/strong_parameters](../contracts/gems/actionpack/strong_parameters/README.md).
-`dependencies/locked_files.rb` reads the files of a locked gem by marker lines for every contract, and `application/controllers.rb` lists the controllers of an application with their ancestry.
+`dependencies/locked_files.rb` reads the files of a locked gem by marker lines for every contract, and `readers/controllers.rb` lists the controllers of an application with their ancestry.
 
 ## Named route helpers
 

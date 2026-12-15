@@ -8,7 +8,7 @@
 # loads no gem of the application; strong_parameters_conformance.rb does.
 
 require_relative "../../../contract"
-require_relative "../../../../application/controllers"
+require "readers/controllers"
 
 module Contracts
   class StrongParameters < Contract

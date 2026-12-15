@@ -8,7 +8,7 @@
 # Boundary: this file reads source text. It loads no gem of the
 # application and writes no signature.
 
-require_relative "../readers/schema"
+require_relative "schema"
 
 module Controllers
   BASES = %w[ActionController::Base ActionController::API].freeze

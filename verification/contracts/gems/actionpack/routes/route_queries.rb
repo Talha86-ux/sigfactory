@@ -8,7 +8,7 @@
 
 require "digest"
 require_relative "../../../../readers/schema"
-require_relative "../../../../application/controllers"
+require_relative "../../../../readers/controllers"
 
 module RouteQueries
   KEY = /\A[a-z_][a-z_0-9]*\z/

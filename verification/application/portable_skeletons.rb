@@ -11,7 +11,7 @@ require "rbs"
 require "set"
 require_relative "../../lib/sigfactory"
 require_relative "../readers/declared_superclasses"
-require_relative "controllers"
+require_relative "../readers/controllers"
 
 module PortableSkeletons
   # Calls a class body may make: each defines methods Outline reads, or

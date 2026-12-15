@@ -47,6 +47,9 @@ module KeepRuns
       gem = document["gem"]
       row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
       row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
+      if (views = document.dig("comparison", "templates"))
+        row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
+      end
       [document.fetch("target"), row]
     end
     sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")
@@ -86,7 +89,11 @@ module KeepRuns
     cell = "#{cell}; renamable #{total}/#{asked}"
     return cell unless renamable.key?("fixed_names")
 
-    "#{cell}; free names #{renamable.fetch('free_renamable')}/#{asked - renamable.fetch('fixed_names')}; template refusals #{renamable.fetch('template_lines')}"
+    cell = "#{cell}; free names #{renamable.fetch('free_renamable')}/#{asked - renamable.fetch('fixed_names')}; template refusals #{renamable.fetch('template_lines')}"
+    views = numbers["templates"] or return cell
+
+    renamed = views.fetch("renamable") + views.fetch("renamable_with_other_assumptions")
+    "#{cell}; with templates #{renamed}/#{views.fetch('asked')}, template refusals #{views.fetch('template_lines')}, checked #{views.fetch('checked_templates')}/#{views.fetch('compiled_templates')}"
   end
 
   def self.gem_cell(gem)

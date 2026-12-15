@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       compare:
-        description: Compare rename results with and without contracts and body types
+        description: Compare renames with contracts, body types and template checking
         type: boolean
         default: false
 
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON(inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on"]' || '["shipped-off"]') }}
+        mode: ${{ fromJSON(inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]') }}
         target: [codetriage, lobsters, writebook]
     # CodeTriage's datetime conformance makes and drops a table of its own
     # in Postgres. The user and password are this service's, which lives

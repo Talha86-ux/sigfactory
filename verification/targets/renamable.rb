@@ -99,8 +99,11 @@ module Renamable
     end
   end
 
-  def self.defs(root)
+  def self.defs(root, compiled = Set.new)
     UNDER.flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.sort.flat_map do |path|
+      # The wrapper method of a compiled view is not a def of the app.
+      next [] if compiled.include?(path)
+
       visitor = Defs.new(path)
       Prism.parse(File.read(File.join(root, path))).value.accept(visitor)
       visitor.found
@@ -189,7 +192,9 @@ module Renamable
       out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--output=#{calls}", chdir: root)
       abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
     end
-    methods = defs(root)
+    manifest = File.join(run_folder, "templates.json")
+    compiled = File.file?(manifest) ? JSON.parse(File.read(manifest)).to_set : Set.new
+    methods = defs(root, compiled)
     File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))
     queue = Queue.new
     methods.each_with_index { queue << [_2, _1] }
@@ -272,6 +277,13 @@ module Renamable
                "renamable_with_other_assumptions" => renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
                "refused" => refused.size, "tydy_failed" => answers.size - done.size }
     counts.merge!(Refusals.count(refused, renamable))
+    manifest = File.join(run_folder, "templates.json")
+    if File.file?(manifest)
+      compiled = JSON.parse(File.read(manifest)).to_set
+      files = JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files")
+      counts["compiled_templates"] = compiled.size
+      counts["checked_templates"] = files.count { compiled.include?(_1["path"]) && _1["status"] == "typed" }
+    end
     # The comparison needs examples of an interface replacing an untyped
     # receiver. Keep locations in the job artifact, out of the public table.
     File.open("#{output}/blockers.jsonl", "w") do |file|

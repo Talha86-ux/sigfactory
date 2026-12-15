@@ -95,7 +95,13 @@ It loads the schema into SQLite in the test copy. The schema load needs no Redis
 
 The first share counts every method asked about. The second drops names fixed by an outside use, including routes among the assumptions. A refusal counts once under the first reason that applies (missing type, unchecked file, interface, fixed name, other). Folder and interface counts include all blockers, once per method per folder or interface. Template lines count blockers.
 
-A manual Targets run with `compare` saves four summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. Only shipped-off feeds the main table. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
+A manual Targets run with `compare` saves five summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. The main table compares shipped-off with templates. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
+
+The templates comparison keeps shipped contracts and leaves body types off, like shipped-off.
+It sets `Sigfactory.check_templates = true` and puts the compiled Ruby beside each original template in the clone.
+The checker sees those Ruby files, but their wrapper methods do not count as methods of the app.
+The table gives the checked and compiled file counts, the rename share and the number of template refusal lines.
+The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
 
 The shipped-on comparison includes `controller_variables` for up to 15 controller variables that block the most distinct methods.
 Each entry lists the methods, the decision from the body rounds, the writes with their types and the first read that may come before a write.

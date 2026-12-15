@@ -8,7 +8,7 @@ app=${2:?initialized app}
 run=${3:?new run folder}
 mode=${4:?contract and body settings}
 case $mode in
-  shipped-off | shipped-on | bare-off | bare-on) ;;
+  shipped-off | shipped-on | bare-off | bare-on | templates) ;;
   *) echo "unknown rename setting: $mode" >&2; exit 2 ;;
 esac
 
@@ -17,7 +17,9 @@ esac
 if [[ $mode != shipped-off ]]; then
   (
     cd "$app"
-    if [[ $mode == *-on ]]; then
+    if [[ $mode == templates ]]; then
+      printf '\nSigfactory.check_templates = true\n' >> config/sigfactory.rb
+    elif [[ $mode == *-on ]]; then
       printf '\nSigfactory.types_from_bodies = true\n' >> config/sigfactory.rb
     fi
     for command in facts rbs; do
@@ -42,3 +44,6 @@ cp "$app/config/sigfactory.rb" "$checked/config/"
 # Copying over them would leave files that the gem removed.
 if [[ -e $checked/sig ]]; then mv "$checked/sig" "$run/before"; fi
 cp -R "$app/sig" "$checked/sig"
+if [[ $mode == templates ]]; then
+  bundle exec ruby "$(dirname "$0")/rename_templates.rb" "$app" "$run"
+fi

@@ -26,6 +26,7 @@ module Sigfactory
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
     :controllers, #: Array[Facts::Controller]
+    :templates, #: Array[Facts::Template]
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :answers, #: Array[Facts::Answer]
@@ -34,7 +35,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 30 #: Integer
+    FORMAT = 31 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -426,6 +427,21 @@ module Sigfactory
       :defined #: Hash[String, Place]
     )
 
+    # A template of the app, as its handler compiled it in the booted app:
+    # its path under the root, its handler and format, the controller or
+    # mailer whose views it is (nil when none is), the text of its strict
+    # locals comment, and either the Ruby the handler wrote, with the
+    # template's lines, or why it is unread.
+    Template = Data.define(
+      :path, #: String
+      :handler, #: String
+      :format, #: String?
+      :owner, #: String?
+      :locals, #: String?
+      :code, #: String?
+      :unread #: String?
+    )
+
     # One model. accessors are methods it answers with no declared type, such
     # as the keys of a store; untyped says why each is so. attributes are
     # the columns; virtual_attributes are the attributes with no column,
@@ -523,6 +539,7 @@ module Sigfactory
         load_hooks: load_hooks.map(&:to_h),
         views: views.map { { helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
+        templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
         types_from_bodies: types_from_bodies
       }
@@ -591,6 +608,7 @@ module Sigfactory
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
           views: each("views") { View.new(helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
+          templates: each("templates") { _1.template },
           answers: each("answers") { _1.answer },
           types_from_bodies: boolean("types_from_bodies")
         )
@@ -727,6 +745,17 @@ module Sigfactory
           end,
           defined: places
         )
+      end
+
+      # A template has its Ruby or the reason it has none, never both.
+      #: () -> Template
+      def template
+        code = optional("code", String)
+        unread = optional("unread", String)
+        raise Invalid, "#{@at}: a template has code or a reason it is unread, and this has #{code ? "both" : "neither"}" unless code.nil? ^ unread.nil?
+
+        Template.new(path: fetch("path", String), handler: fetch("handler", String), format: optional("format", String),
+                     owner: optional("owner", String), locals: optional("locals", String), code:, unread:)
       end
 
       # Where each method is written, by its name.

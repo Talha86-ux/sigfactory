@@ -296,6 +296,43 @@ module Sigfactory
     # : (String) -> Array[Hash[Symbol, untyped]]
     def self.controllers: (String) -> Array[Hash[Symbol, untyped]]
 
+    # The directories, relative to the root, that Action View finds the
+    # app's templates in: the view paths of controllers and mailers that
+    # are inside the root and not a gem's.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.view_roots: (String) -> Array[String]
+
+    # Each template under the view roots, as the Ruby its handler writes:
+    # the step Action View takes before it renders a template the first
+    # time, and nothing more, so no template is rendered, no view is
+    # built, and no data is read. A file whose name ends in no handler's
+    # extension is no template. The text is compiled as it is written, with
+    # a strict locals comment left in place, so the Ruby keeps the
+    # template's lines; the comment's text is kept beside it. A template
+    # belongs to the controller or the mailer whose controller_path is its
+    # folder, and a layout to the one its name is; any other has no owner.
+    # A template whose handler fails is kept with the error's first line.
+    # @rbs root: String
+    # @rbs dirs: Array[String]
+    # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.templates: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+
+    # One template's fact. Reflect asks the handler only for its Ruby.
+    # @rbs file: String
+    # @rbs path: String
+    # @rbs parsed: untyped
+    # @rbs handler_name: Symbol
+    # @rbs owners: Hash[String, String]
+    # : (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
+    def self.template_fact: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
+
+    # The app's controllers and mailers by their controller_path, the
+    # folder Action View looks in for their templates.
+    # @rbs root: String
+    # : (String) -> Hash[String, String]
+    def self.owners_by_path: (String) -> Hash[String, String]
+
     # The before callbacks of the chain Rails runs around an action. Rails
     # turns only: and except: into conditions that hold the action names;
     # any other condition, or more than one of either, is told as one the

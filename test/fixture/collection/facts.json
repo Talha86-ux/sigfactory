@@ -1,5 +1,5 @@
 {
-  "sigfactory": 30,
+  "sigfactory": 31,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -21725,6 +21725,7 @@
       }
     }
   ],
+  "templates": [],
   "answers": [
     {
       "name": "Checkout",

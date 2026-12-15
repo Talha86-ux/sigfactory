@@ -48,6 +48,21 @@ module ActionMailer
   end
 end
 
+module ActionView
+  class Template
+    STRICT_LOCALS_REGEX: Regexp
+
+    def self.handler_for_extension: (Symbol) -> untyped
+    def initialize: (String source, String identifier, untyped handler, locals: Array[untyped], format: Symbol?, variant: Symbol?, virtual_path: String) -> void
+  end
+
+  class Resolver
+    class PathParser
+      def parse: (String) -> untyped
+    end
+  end
+end
+
 module ActionCable
   def self.server: () -> untyped
 

@@ -175,7 +175,8 @@ module Sigfactory
     def self.write(path, request)
       root = File.realpath(Rails.root.to_s)
       roots = autoload_roots(root)
-      patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + Inputs::SIGNATURES
+      views = view_roots(root)
+      patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + Inputs::SIGNATURES
       inputs = Inputs.read(root, patterns + required(root, patterns))
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
@@ -218,9 +219,9 @@ module Sigfactory
       referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
-      views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
+      view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 30,
+        sigfactory: 31,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -231,7 +232,7 @@ module Sigfactory
         unloaded: unloaded(root, inputs),
         outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
-                                                                    views.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
+                                                                    view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) }),
         referenced: referenced,
         libraries: libraries,
@@ -240,8 +241,9 @@ module Sigfactory
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
-        views: views,
+        views: view_classes,
         controllers: controllers(root),
+        templates: templates(root, views),
         answers: answers,
         types_from_bodies: Sigfactory.types_from_bodies
       }
@@ -591,6 +593,92 @@ module Sigfactory
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
           callbacks: action_callbacks(klass), defined: defined(klass, root) }
+      end
+    end
+
+    # The directories, relative to the root, that Action View finds the
+    # app's templates in: the view paths of controllers and mailers that
+    # are inside the root and not a gem's.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.view_roots(root)
+      # The paths the app configures, which Rails hands each controller and
+      # mailer as its view paths: asking a controller class for them would
+      # load it, and loading runs load hooks that the facts record.
+      gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+      dirs = Rails.application.config.paths["app/views"].existent.filter_map { real(_1) } #: Array[String]
+      dirs.filter_map do |dir|
+        next unless dir.start_with?("#{root}/")
+        next if gems.any? { dir == _1 || dir.start_with?("#{_1}/") }
+
+        relative = dir.delete_prefix("#{root}/")
+        relative unless relative == "vendor" || relative.start_with?("vendor/")
+      end.uniq.sort
+    end
+
+    # Each template under the view roots, as the Ruby its handler writes:
+    # the step Action View takes before it renders a template the first
+    # time, and nothing more, so no template is rendered, no view is
+    # built, and no data is read. A file whose name ends in no handler's
+    # extension is no template. The text is compiled as it is written, with
+    # a strict locals comment left in place, so the Ruby keeps the
+    # template's lines; the comment's text is kept beside it. A template
+    # belongs to the controller or the mailer whose controller_path is its
+    # folder, and a layout to the one its name is; any other has no owner.
+    # A template whose handler fails is kept with the error's first line.
+    # @rbs root: String
+    # @rbs dirs: Array[String]
+    #: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.templates(root, dirs)
+      return [] unless defined?(ActionView::Template) && defined?(ActionView::Resolver::PathParser)
+
+      parser = ActionView::Resolver::PathParser.new
+      owners = owners_by_path(root)
+      dirs.flat_map do |dir|
+        Dir.glob("**/*", base: File.join(root, dir)).sort.filter_map do |inside|
+          file = File.join(root, dir, inside)
+          next unless File.file?(file)
+
+          parsed = parser.parse(inside)
+          handler_name = parsed.details.handler or next
+          template_fact(file, "#{dir}/#{inside}", parsed, handler_name, owners)
+        end
+      end
+    end
+
+    # One template's fact. Reflect asks the handler only for its Ruby.
+    # @rbs file: String
+    # @rbs path: String
+    # @rbs parsed: untyped
+    # @rbs handler_name: Symbol
+    # @rbs owners: Hash[String, String]
+    #: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
+    def self.template_fact(file, path, parsed, handler_name, owners)
+      prefix = parsed.path.prefix
+      owner = prefix == "layouts" ? owners[parsed.path.name] : owners[prefix]
+      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, locals: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
+      source = File.binread(file).force_encoding(Encoding::UTF_8)
+      return fact.merge(unread: "it is not UTF-8") unless source.valid_encoding?
+
+      fact[:locals] = source[ActionView::Template::STRICT_LOCALS_REGEX, 1]&.rstrip if defined?(ActionView::Template::STRICT_LOCALS_REGEX)
+      begin
+        handler = ActionView::Template.handler_for_extension(handler_name)
+        template = ActionView::Template.new(source.dup, file, handler, locals: [], format: parsed.details.format, variant: parsed.details.variant, virtual_path: parsed.path.virtual)
+        fact.merge(code: handler.call(template, source.dup).to_s)
+      rescue StandardError, ScriptError => e
+        fact.merge(unread: "its handler (#{handler_name}) raised #{e.class}: #{e.message.lines.first.to_s.strip}")
+      end
+    end
+
+    # The app's controllers and mailers by their controller_path, the
+    # folder Action View looks in for their templates.
+    # @rbs root: String
+    #: (String) -> Hash[String, String]
+    def self.owners_by_path(root)
+      return {} unless defined?(AbstractController::Base)
+
+      AbstractController::Base.descendants.select { own?(_1, root) && _1.respond_to?(:controller_path) }.sort_by(&:name).to_h do |klass|
+        [klass.controller_path, "::#{klass.name}"]
       end
     end
 

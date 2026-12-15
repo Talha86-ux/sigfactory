@@ -1,5 +1,5 @@
 {
-  "sigfactory": 30,
+  "sigfactory": 31,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -61449,6 +61449,17 @@
             ]
           },
           {
+            "name": "owners_by_path",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "root"
+              ]
+            ]
+          },
+          {
             "name": "place",
             "singleton": true,
             "visibility": "public",
@@ -61578,6 +61589,48 @@
             ]
           },
           {
+            "name": "template_fact",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "file"
+              ],
+              [
+                "req",
+                "path"
+              ],
+              [
+                "req",
+                "parsed"
+              ],
+              [
+                "req",
+                "handler_name"
+              ],
+              [
+                "req",
+                "owners"
+              ]
+            ]
+          },
+          {
+            "name": "templates",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "root"
+              ],
+              [
+                "req",
+                "dirs"
+              ]
+            ]
+          },
+          {
             "name": "typed_methods",
             "singleton": true,
             "visibility": "public",
@@ -61626,6 +61679,17 @@
               [
                 "req",
                 "models"
+              ]
+            ]
+          },
+          {
+            "name": "view_roots",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "root"
               ]
             ]
           },
@@ -71180,6 +71244,7 @@
       }
     }
   ],
+  "templates": [],
   "answers": [
     {
       "name": "Checkout",

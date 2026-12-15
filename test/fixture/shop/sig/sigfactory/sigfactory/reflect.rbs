@@ -48,6 +48,7 @@ module ::Sigfactory::Reflect
   def self.optional?: (untyped klass, untyped reflection) ?{ (untyped) -> untyped } -> untyped
   def self.outside?: (untyped method, untyped dirs) ?{ (untyped) -> untyped } -> untyped
   def self.own?: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped
+  def self.owners_by_path: (untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.place: (untyped location, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.public_constant?: (untyped mod) ?{ (untyped) -> untyped } -> untyped
   def self.real: (untyped path) ?{ (untyped) -> untyped } -> untyped
@@ -58,9 +59,12 @@ module ::Sigfactory::Reflect
   def self.spell: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.superclass_of: (untyped klass, untyped own) ?{ (untyped) -> untyped } -> untyped
   def self.target_of: (untyped reflection, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.template_fact: (untyped file, untyped path, untyped parsed, untyped handler_name, untyped owners) ?{ (untyped) -> untyped } -> untyped
+  def self.templates: (untyped root, untyped dirs) ?{ (untyped) -> untyped } -> untyped
   def self.typed_methods: (untyped request, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.unloaded: (untyped root, untyped inputs) ?{ (untyped) -> untyped } -> untyped
   def self.unwrap: (untyped type) ?{ (untyped) -> untyped } -> untyped
   def self.value_classes: (untyped models) ?{ (untyped) -> untyped } -> untyped
+  def self.view_roots: (untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.write: (untyped path, untyped request) ?{ (untyped) -> untyped } -> untyped
 end

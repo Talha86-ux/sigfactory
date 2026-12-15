@@ -256,7 +256,7 @@ The order is that of every contract here, and an application runs the ones its l
 
 `PLACES` in [`contracts.rb`](contracts.rb) has more places than the table: one after each stage that is still a module of an area directory and has a contract behind it, or will have one when its neighbour moves (`testing`, `routed`, `model_queries`, ...). They are there so that each contract can move alone and the pipeline still writes the same bytes.
 
-Between `formatted` and `application_surface` the pipeline measures the application after each stage that wrote, and after each contract that wrote at a place there. A contract at such a place needs no word for it.
+Between `formatted` and `application_surface` the pipeline measures the application after each stage that wrote, and after each contract that wrote at a place there. A contract at such a place needs no word for it. The measure after a contract is in `report[:measures]` under the contract's name, and only for a contract that changed the signatures or put a note in a checked file. A reader that wants the counts as they stood at some contract takes the last contract up to it that has a measure.
 
 ## A contract before the schema render
 
@@ -384,7 +384,7 @@ A contract that moves from an area directory writes the same signatures after th
 1. Name the contract as its stage is named in the chain of `application/portable.rb` (the key of its report, such as `core_ext`).
 2. Say `after` the element that runs just before the stage in the chain: a place, or a contract that has moved. For a stage that is still a module, that is the place named as the stage.
 3. Take the stage's lines out of `application/portable.rb` and `application/portable_check.sh`. `check.sh` names no test and no model, so nothing changes there. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `formatted` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
-4. What read `report[:<stage>]` reads `report[:contracts][:<name>]`. Where the chain kept a measure after the stage and more contracts now run at the same place, it asks for the one in the middle: `report[:parameterized] = contracts.measured("strong_parameters") || report[:formatted]`. The measure that a place gives back is the one after its last contract, so it changes its meaning when another contract joins the place: ask by name.
+4. What read `report[:<stage>]` reads `report[:contracts][:<name>]` for the contract's own report, and `report[:measures][:<name>]` for the checker's counts after it. Add no line to the chain that keeps the stage's old key: until 1.0 no old key stays for its readers. The place hands the next stage the measure after the last of its contracts that changed something, as the second value of `contracts.stage`, and the chain passes that value on, with no fallback to a key of its own.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
 6. Write the index again: `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. When a rebase stops on that file, write it again, do not merge it by hand.
 

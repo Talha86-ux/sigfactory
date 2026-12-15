@@ -290,7 +290,7 @@ only when the install is complete, so a killed run or two runs at the
 same time never leave a half folder. Without the variable it installs
 into a temporary folder and removes it at the end.
 
-`application/portable_check.sh` sets the variable to `.installed`
+`pipeline/check.sh` sets the variable to `.installed`
 under the archive cache argument when that folder is writable and the
 caller did not set it. Remove the folder to install again.
 
@@ -298,7 +298,7 @@ caller did not set it. Remove the folder to install again.
 
 `conformance_cache.rb` keeps what a conformance printed and the evidence it left, and
 gives them back while nothing the conformance stood on has changed.
-`application/portable_check.sh` uses it only when the caller names a
+`pipeline/check.sh` uses it only when the caller names a
 folder in `SIGFACTORY_CONFORMANCE_CACHE`; with no variable every conformance runs.
 A wrong hit would hide a real change, so a conformance that the key cannot
 name is run every time, with the reason on stderr (`conformance cache: not
@@ -344,7 +344,7 @@ cmp obs264.txt obs265.txt && cmp obs264.txt obs266.txt     # *_observations.json
 ```
 
 On the targets, one at a time at one commit, each with its own empty
-cache folder, then again (wall time of `portable_check.sh`, conformances
+cache folder, then again (wall time of `pipeline/check.sh`, conformances
 reused of 22):
 
 | Target | No variable | Cold | Warm |
@@ -365,7 +365,7 @@ A cache warm from CodeTriage reuses no conformance for Lobsters (219 s, then
 251 s, 309 errors): the key holds the app's lock, and the two locks
 differ. A cache is worth keeping per app, not across apps.
 
-`.github/workflows/metrics.yml` does not run `portable_check.sh`, so it
+`.github/workflows/metrics.yml` does not run `pipeline/check.sh`, so it
 sets no cache. To keep one between runs on a machine, set
 `SIGFACTORY_CONFORMANCE_CACHE` to a folder outside the output folder, one per
 app.
@@ -517,7 +517,7 @@ In the booted shop with every class loaded, 168 of the 235 are active, none is d
 A shop boot with one `params.expect` call and one `Rack::Utils.status_code` call takes 0.9 s alone and 2.4 s with the evidence; its closure holds 983 methods, 21 of them reached, and `ran_unlisted` is empty.
 A module prepended to `ActionController::Parameters` in that boot, with an `expect` that only calls `super`, gives one `displaced` method and the `premise stopped` line.
 
-`application/portable_check.sh` runs this for every conformance of a target.
+`pipeline/check.sh` runs this for every conformance of a target.
 It writes `reached` once, runs each of its 22 conformances through one shell function that loads `run_evidence.rb` with both variables set, and then runs `evidence_check.rb "$output/evidence"`.
 That check sums the states over the conformances and fails when a conformance judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
 The generators load none of the app's gems and run without it.
@@ -545,7 +545,7 @@ observed_by "redirects_conformance"
 
 The names are those of the conformance scripts, as their run evidence is named. A contract whose markers another contract looks up names that contract's conformance.
 
-`portable_check.sh` sets `SIGFACTORY_OBSERVED` to `$output/evidence/questions.jsonl`. With it set, a lookup that meets a body that is not on the list does not stop when every contract that holds the marker has an `OBSERVED_BY`. It appends one line, a question: the method, the digest of the body in the archive, the gem, the markers, and each contract with its conformances. `evidence_check.rb` answers each question from the closures in the same folder. The answer is yes when, for each contract, one of its conformances ran the method and the body that ran has the digest of the question. The check then prints the method as `observed`, and the run goes on. It stops on a question with the answer no:
+`pipeline/check.sh` sets `SIGFACTORY_OBSERVED` to `$output/evidence/questions.jsonl`. With it set, a lookup that meets a body that is not on the list does not stop when every contract that holds the marker has an `OBSERVED_BY`. It appends one line, a question: the method, the digest of the body in the archive, the gem, the markers, and each contract with its conformances. `evidence_check.rb` answers each question from the closures in the same folder. The answer is yes when, for each contract, one of its conformances ran the method and the body that ran has the digest of the question. The check then prints the method as `observed`, and the run goes on. It stops on a question with the answer no:
 
 ```
 premise stopped: queries/portable_model_queries.rb: activerecord lib/active_record/persistence.rb ActiveRecord::Persistence::ClassMethods#create@0: nobody read the body 547c9c4fcb45, and model_query_conformance did not run it

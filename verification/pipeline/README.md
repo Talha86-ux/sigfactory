@@ -8,7 +8,7 @@ Run from this repository with a trusted application checkout, a directory
 of pinned gem archives and a new output directory.
 
 ```sh
-bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+bash verification/pipeline/check.sh /path/to/app /path/to/cache tmp/static
 ```
 
 The lock must have checksums and the cache must select one variant per
@@ -51,7 +51,7 @@ Two variables say where the conformances run on a target:
   conformances that load gems use this bundle.
 
 ```sh
-SIGFACTORY_TARGET_GEMFILE=/path/to/booted-copy/Gemfile SIGFACTORY_CONFORMANCE_GEMFILE=/path/to/shop-gems/Gemfile bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/static
+SIGFACTORY_TARGET_GEMFILE=/path/to/booted-copy/Gemfile SIGFACTORY_CONFORMANCE_GEMFILE=/path/to/shop-gems/Gemfile bash verification/pipeline/check.sh /path/to/app /path/to/cache tmp/static
 ```
 
 The shop's Gemfile with another lock must hold what the shop needs at the
@@ -67,7 +67,7 @@ Pass an isolated archive-check output as a fourth argument to typecheck
 the same files with both generated environments.
 
 ```sh
-bash verification/application/portable_check.sh /path/to/app /path/to/cache tmp/combined tmp/archive-checked
+bash verification/pipeline/check.sh /path/to/app /path/to/cache tmp/combined tmp/archive-checked
 ```
 
 The linkage checks the application lock, archive identities and conformance

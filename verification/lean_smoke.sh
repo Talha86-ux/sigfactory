@@ -24,7 +24,7 @@ bundle exec ruby -rjson -e '
   puts "Verified #{count} dependency method declarations"
 ' "$output/dependencies/coverage.json"
 
-if ! bash verification/application/portable_check.sh test/fixture/shop "$cache" "$output/portable" \
+if ! bash verification/pipeline/check.sh test/fixture/shop "$cache" "$output/portable" \
   "$output/dependencies" > "$output/portable.log" 2>&1; then
   tail -n 25 "$output/portable.log" >&2
   exit 1

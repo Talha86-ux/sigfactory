@@ -3,7 +3,7 @@
 A contract here is one folder. The pipeline finds the folder, and no shared file names the contract.
 Two sessions that add two contracts change no file in common, but for one sorted line a method in [the reviewed list](../metrics/premises.lock.json).
 
-Most contracts still sit in the area directories beside this one ([the index](../README.md#layout)), each with lines of its own in `pipeline/chain.rb` and `application/portable_check.sh`.
+Most contracts still sit in the area directories beside this one ([the index](../README.md#layout)), each with lines of its own in `pipeline/chain.rb` and `pipeline/check.sh`.
 They move here one at a time. A new contract starts here.
 
 [INDEX.md](INDEX.md) lists the contracts that are here, in the order the pipeline runs them, each with what its head says: what it is about, the lines it stands on, where its conformance runs, and what it takes for true.
@@ -243,7 +243,7 @@ end
 
 ## What the pipeline does with a folder
 
-`application/portable_check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
+`pipeline/check.sh`, for each contract that the application's lock calls for (`list.rb` gives them):
 
 1. With a `_conformance.rb`: `lean --run` on a model with a `main` writes `cases.txt`, `plan.rb` writes `plan.json` for a contract that stands on files (the lock's digest, the evidence of each file, and what the contract asks about the application), and the conformance runs on both in the root of the shop, in the bundle the run names (the target's own for `on: :target`), with the run evidence. A conformance `on: :application` runs in the root of the application of the run instead, in its bundle and its test environment. A conformance `on: :archives` runs in the repository's root in the verifier's bundle, with the lock and the folder of locked archives too. Its output is `observations.json`. It stops the run when the gems disagree with the model.
 2. `pipeline/chain.rb` asks the contract to write at its place, and keeps `signature.rbs` (the signatures after this contract) and `report.json`.
@@ -404,7 +404,7 @@ A contract that moves from an area directory writes the same signatures after th
 
 1. Name the contract as its stage is named in the chain of `pipeline/chain.rb` (the key of its report, such as `core_ext`).
 2. Say `after` the element that runs just before the stage in the chain: a place, or a contract that has moved. For a stage that is still a module, that is the place named as the stage.
-3. Take the stage's lines out of `pipeline/chain.rb` and `application/portable_check.sh`. `check.sh` names no test and no model, so nothing changes there. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `numeric_parsers` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
+3. Take the stage's lines out of `pipeline/chain.rb` and `pipeline/check.sh`. `verification/check.sh` names no test and no model, so nothing changes there. If `PLACES` has a place with the contract's name, take it out of the list and take its `contracts.stage` line out of the chain: the contract has the name now, and the contracts that follow it name it as before. A stage between `numeric_parsers` and `application_surface` has its lines together, from `was = web` to the key of its measure (`report[:with_cookies] = measured`): all of them go, with its line in `report[:probes]`, and the lines of its neighbours stay as they are. The place before it takes the measure after the contract.
 4. What read `report[:<stage>]` reads `report[:contracts][:<name>]` for the contract's own report, and `report[:measures][:<name>]` for the checker's counts after it. Add no line to the chain that keeps the stage's old key: until 1.0 no old key stays for its readers. The place hands the next stage the measure after the last of its contracts that changed something, as the second value of `contracts.stage`, and the chain passes that value on, with no fallback to a key of its own.
 5. Compare the `.rbs` files of two runs of the pipeline, before and after.
 6. Write the index again: `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. When a rebase stops on that file, write it again, do not merge it by hand.

@@ -100,7 +100,7 @@ Three scripts say what the collection adds, on the same Ruby files:
 # The released gem with the collection: types.sh leaves the app in "$run/app".
 TYPES_COLLECTION=gem_rbs_collection bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
 (cd "$run/app" && bundle exec scarp check --format=json --calls --output="$run/with.json")
-# The pipeline with no collection: portable_check.sh leaves the folder in "$out/checked".
+# The pipeline with no collection: pipeline/check.sh leaves the folder in "$out/checked".
 (cd "$out/checked" && scarp check --format=json --calls --output="$run/without.json")
 ruby verification/metrics/call_gap.rb "$run/with.json" "$run/without.json" \
   --names collection,generated --under app,lib --source "$out/checked" --top 100000 --json > "$run/gap.json"
@@ -157,7 +157,7 @@ Then `method_review.rb diff OUT/app/Gemfile.lock OUT/cache <pinned cache>` lists
 On 2026-12-14, CodeTriage `b1041cb` with Rails 8.1.4.1 moved down to 8.1.4 (RubyGems has no later 8.1 patch): the 13 Rails gems moved, nokogiri lost its generic `ruby` variant (`platforms only`), and mini_portile2, which only that variant needed, went away. Two runs wrote the same lock, cache, and `moved.json` in about 30 seconds each.
 Two reviewed methods changed: `ActionDispatch::Cookies::CookieJar#[]=` and `ActionDispatch::Cookies::SerializedCookieJars#parse`.
 
-To check the target on the new lock, run `portable_check.sh` on `OUT/app` and `OUT/cache`, with `SIGFACTORY_TARGET_GEMFILE=OUT/app/Gemfile`.
+To check the target on the new lock, run `pipeline/check.sh` on `OUT/app` and `OUT/cache`, with `SIGFACTORY_TARGET_GEMFILE=OUT/app/Gemfile`.
 The conformances that boot the shop load the shop's own Rails, so move the shop too and name its bundle: `neighbour_lock.rb test/fixture/shop rails VERSION SHOP_OUT`, then `SIGFACTORY_CONFORMANCE_GEMFILE=SHOP_OUT/app/Gemfile`. With both named, the route conformance still boots the target's copy.
 The cable conformance installs the locked Action Cable from `OUT/cache` when the Ruby that runs it does not have that version.
 Then `measure.rb --bump PINNED_OUT,MOVED_OUT` adds the `bump` field to the line.
@@ -168,7 +168,7 @@ On 2026-12-14, at `531c021` with the route change, CodeTriage on Rails 8.1.4 gav
 A conformance's closure (`run_evidence.rb`) names each method of a gem or of Ruby's own library that ran, with its body digest.
 `dependencies/closure_sources.rb LOCKFILE CACHE CLOSURE [--git DIR]` reads each of those methods from the archive of the gem's locked version, or from Ruby's own library, and says whether the body is the same; it loads no gem.
 These numbers decide whether a machine that holds only a lock and its archives can compare bodies in place of running the conformances.
-They come from `portable_check.sh` at `1d74aae` on 2026-12-14, Ruby 3.4.10: 26 conformances on each target (25 on the shop).
+They come from `pipeline/check.sh` at `1d74aae` on 2026-12-14, Ruby 3.4.10: 26 conformances on each target (25 on the shop).
 
 Closure size, in methods:
 
@@ -210,7 +210,7 @@ Read back from the lock, with no run:
 ## A smaller unit than the closure
 
 A closure is every method a conformance ran, setup included, so most of a closure is not what the conformance observes.
-Two smaller units were measured against the neighbour lock of CodeTriage (Rails 8.1.4.1 and 8.1.4), on `portable_check.sh` runs of 2026-12-14 with tree digests. Neither changes which contracts apply.
+Two smaller units were measured against the neighbour lock of CodeTriage (Rails 8.1.4.1 and 8.1.4), on `pipeline/check.sh` runs of 2026-12-14 with tree digests. Neither changes which contracts apply.
 
 - By phase (A): a conformance marks the calls it observes with `RunEvidence.observing { ... }`, and `run_evidence.rb` writes each method of the closure with its phase (`setup`, `observed`, or `both`) to `<conformance>.phases`. The unit is the methods that ran while observing. Three conformances are marked: `cookie`, `parameters`, `redirect`.
 - By reach (B): from the calls in the conformance's own files, the methods of the closure whose names are reached through the bodies of the closure, by name. A body that calls `send`, `public_send`, `__send__`, `method_missing`, `instance_eval`, `instance_exec`, `class_eval`, `module_eval`, `define_method`, or `run_callbacks` stops the walk there.

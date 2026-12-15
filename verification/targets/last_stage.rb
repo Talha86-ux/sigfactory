@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The last stage of a run of application/portable_check.sh, read from the
+# The last stage of a run of pipeline/check.sh, read from the
 # portable.json of its output folder. pipeline/chain.rb writes each stage that
 # type checks the files as a hash with its diagnostics, in the order the
 # stages run, so the last such hash in the file is the last stage. Reading

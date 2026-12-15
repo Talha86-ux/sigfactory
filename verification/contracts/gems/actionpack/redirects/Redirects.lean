@@ -1,8 +1,6 @@
 -- What `redirect_to` does: it assigns the status and the location to the
 -- response and returns the status, the flash takes its own keys, and a
 -- symbol destination is a named route with no required parts.
-import Std
-
 namespace Sigfactory.Redirects
 
 structure Response where
@@ -95,9 +93,64 @@ def destination (row : PathHelper) : Option String :=
 /-- The symbols the observation allows, in the order of the rows. -/
 def destinations (rows : List PathHelper) : List String := rows.filterMap destination
 
-/-- Both lists name the same symbols, whatever their order. -/
-def sameNames (listed written : List String) : Bool :=
+/-- Both lists name the same symbols, whatever their order, as it reads:
+the checker `sameNames` is equal to it (`sameNames_eq_plain`). -/
+def sameNamesPlain (listed written : List String) : Bool :=
   listed.all (fun s => written.contains s) && written.all (fun s => listed.contains s)
+
+/-! The kernel compares two strings byte by byte through their UTF-8
+encoding, and a long list of names takes thousands of comparisons. Two
+numbers compare at once. So the checker compares the number of each name
+(`key`), which is one to one with the name (`key_inj`), and Lean proves
+that it decides the same as the plain checker. -/
+
+/-- The bijective base-257 numeral of a list of bytes: each byte is a digit
+from 1 to 256, the first byte the lowest. -/
+def numeral : List UInt8 → Nat
+  | [] => 0
+  | b :: bs => numeral bs * 257 + (b.toNat + 1)
+
+theorem numeral_inj : ∀ {l₁ l₂ : List UInt8}, numeral l₁ = numeral l₂ → l₁ = l₂
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp [numeral] at h
+  | _ :: _, [], h => by simp [numeral] at h
+  | b₁ :: bs₁, b₂ :: bs₂, h => by
+    simp only [numeral] at h
+    have := b₁.toNat_lt
+    have := b₂.toNat_lt
+    have hb : b₁.toNat = b₂.toNat := by omega
+    rw [numeral_inj (by omega : numeral bs₁ = numeral bs₂), UInt8.toNat_inj.mp hb]
+
+/-- A name as a number: the numeral of its UTF-8 bytes. -/
+def key (s : String) : Nat := numeral s.toByteArray.data.toList
+
+theorem key_inj {s t : String} (h : key s = key t) : s = t := by
+  apply String.toByteArray_inj.mp
+  have := numeral_inj h
+  cases hs : s.toByteArray; cases ht : t.toByteArray
+  simp_all [key]
+
+theorem key_beq (s t : String) : (key s == key t) = (s == t) := by
+  by_cases h : s = t
+  · subst h; simp
+  · have : key s ≠ key t := fun e => h (key_inj e)
+    rw [beq_eq_false_iff_ne.mpr this, beq_eq_false_iff_ne.mpr h]
+
+theorem contains_key (names : List String) (name : String) :
+    (names.map key).contains (key name) = names.contains name := by
+  induction names with
+  | nil => rfl
+  | cons head rest ih => simp only [List.map_cons, List.contains_cons, ih, key_beq]
+
+/-- `sameNamesPlain`, with the names compared by their numbers. -/
+def sameNames (listed written : List String) : Bool :=
+  let listedKeys := listed.map key
+  let writtenKeys := written.map key
+  listedKeys.all (fun s => writtenKeys.contains s) && writtenKeys.all (fun s => listedKeys.contains s)
+
+theorem sameNames_eq_plain (listed written : List String) :
+    sameNames listed written = sameNamesPlain listed written := by
+  simp only [sameNames, sameNamesPlain, List.all_map, Function.comp_def, contains_key]
 
 /-- The checker of the written alias of destinations: it names every symbol
 that the observed helpers allow, and nothing else. -/
@@ -107,14 +160,14 @@ def acceptsSymbols (rows : List PathHelper) (written : List String) : Bool :=
 theorem accepted_symbols_cover (rows : List PathHelper) (written : List String)
     (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ destinations rows) :
     s ∈ written := by
-  simp only [acceptsSymbols, sameNames, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [acceptsSymbols, sameNames_eq_plain, sameNamesPlain, Bool.and_eq_true, List.all_eq_true] at h
   have := h.1 s hs
   simpa using this
 
 theorem accepted_symbols_exact (rows : List PathHelper) (written : List String)
     (h : acceptsSymbols rows written = true) (s : String) (hs : s ∈ written) :
     s ∈ destinations rows := by
-  simp only [acceptsSymbols, sameNames, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [acceptsSymbols, sameNames_eq_plain, sameNamesPlain, Bool.and_eq_true, List.all_eq_true] at h
   have := h.2 s hs
   simpa using this
 

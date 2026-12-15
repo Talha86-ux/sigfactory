@@ -21,7 +21,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ColumnWriters < Contract
-    about "Each column whose writer is Active Record's takes and returns the type of its create_attributes field, where Model.new is typed or a booted copy lists custom writers above Active Record."
+    about "Each column whose writer is Active Record's takes the type of its create_attributes field and returns the value it was handed, where Model.new is typed or a booted copy lists custom writers above Active Record."
     # The constructor guard must stand on the sheet before we read it.
     after "construction"
 
@@ -29,9 +29,10 @@ module Contracts
       "lib/active_model/attribute_assignment.rb" => ['setter = :"#{k}="', "public_send(setter, v)"]
     at_run_time "public_send(setter, v)",
       guarded: "the contract writes a column writer only when Model.new is typed or a booted copy lists writers above Active Record, and skips enums, aliases, and writers defined by the class or its mixins"
-    # It assigns a column through its writer on a table of its own in
-    # memory and checks that the writer returns the assigned value and
-    # matches hash assignment through Model.new.
+    # It calls each writer with public_send, as assign_attributes does, on
+    # a table of its own in memory: the writer returns the value it was
+    # handed, the column holds it (nil clears a filled column), and the
+    # record matches one built through Model.new with the key in the hash.
     observed_by "column_writers_conformance"
     assumes "Ordinary Active Record generated column writers and Active Model attribute assignment",
       "No custom writer added dynamically after boot unless listed by the booted copy"
@@ -66,7 +67,14 @@ module Contracts
     end
 
     # The use of one integer column writer: a valid integer, nil, and a
-    # refused string.
+    # refused string. The subject of these uses is what the writer takes.
+    # The checker types an assignment expression (`record.count = 1`) as
+    # its right side, as Ruby gives it, so `as:` here holds whatever the
+    # signature says the writer returns: the same uses pass against a
+    # writer declared to return a Symbol. The returned half of the
+    # signature is reached only by a call that names the writer, such as
+    # public_send, which the checker types untyped; the conformance
+    # observes that half.
     def self.examples(probe, report)
       row = report.fetch("models").find { _1.fetch("writers").any? { |w| w.fetch("type") == "::Integer?" } } or return
       owner = "::#{row.fetch('name')}"

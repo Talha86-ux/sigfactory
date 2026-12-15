@@ -52,9 +52,10 @@ Contracts::Conformance.run("construction", database: :memory, plan: :required) d
     end
     permitted = ConstructionShop::Parcel.new(raw.permit(:label))
     # Each key of the hash goes through its writer, and the writer gives
-    # back what it was handed.
+    # back what it was handed. It is called as assign_attributes calls it:
+    # an assignment expression gives the value whatever the writer returns.
     written = ConstructionShop::Parcel.new
-    returned = (written.label = "built")
+    returned = written.public_send(:label=, "built")
     evidence = { record: record.instance_of?(ConstructionShop::Parcel) && record.new_record? && record.label == "built",
       block: yielded.equal?(record), subclass: special.instance_of?(ConstructionShop::SpecialShelf) && special.is_a?(ConstructionShop::Shelf),
       unknown_rejected: unknown, unpermitted_rejected: unpermitted,

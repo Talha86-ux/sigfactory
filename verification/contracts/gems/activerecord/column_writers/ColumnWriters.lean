@@ -46,22 +46,54 @@ theorem verified_writer_present (guarded : Bool) (actual expected : List (String
   simp [writersVerified] at ok
   exact ok.2 pair.1 pair.2 mem
 
-/-- The result of assigning one value to a column writer: the returned
-value is the assigned value, and the state matches hash assignment. -/
-def writerResult (key value : String) : String × List (String × String) :=
-  (value, assign (fun state k v => state ++ [(k, v)]) [] [(key, value)])
+/-- A value as the conformance prints it with Ruby's `inspect`: nil is
+not the empty string. -/
+inductive Value where
+  | none
+  | text (s : String)
+  | int (n : Int)
+  deriving BEq
+
+def Value.inspect : Value → String
+  | .none => "nil"
+  | .text s => "\"" ++ s ++ "\""
+  | .int n => toString n
+
+/-- Writing a key replaces its value, or adds it. -/
+def write (state : List (String × Value)) (key : String) (value : Value) : List (String × Value) :=
+  if state.any (fun pair => pair.1 == key) then
+    state.map (fun pair => if pair.1 == key then (key, value) else pair)
+  else
+    state ++ [(key, value)]
+
+def read (state : List (String × Value)) (key : String) : Value :=
+  match state.find? (fun pair => pair.1 == key) with
+  | some pair => pair.2
+  | none => .none
+
+/-- One call of a column writer on a record built from `start`: what the
+call returns (the value it was handed), what the column holds after it
+(the value, so writing nil over a filled column clears it), and whether
+the record matches one built from the same hash with the key in it. -/
+def writerResult (start : List (String × Value)) (key : String) (value : Value) : Value × Value × Bool :=
+  let state := write start key value
+  (value, read state key, state == assign write start [(key, value)])
+
+theorem writer_returns_its_value (start : List (String × Value)) (key : String) (value : Value) :
+    (writerResult start key value).1 = value := rfl
 
 end Sigfactory.ColumnWriters
 
 open Sigfactory.ColumnWriters
 
 def main : IO Unit := do
-  let cases : List (String × String × String) := [
-    ("label_built", "label", "built"),
-    ("label_empty", "label", ""),
-    ("count_3", "count", "3")
+  let cases : List (String × List (String × Value) × String × Value) := [
+    ("label_built", [], "label", .text "built"),
+    ("label_empty", [], "label", .text ""),
+    ("label_cleared", [("label", .text "built")], "label", .none),
+    ("count_3", [], "count", .int 3),
+    ("count_cleared", [("count", .int 3)], "count", .none)
   ]
-  for (name, key, value) in cases do
-    let (returned, state) := writerResult key value
-    let matchesHash := state == [(key, value)]
-    IO.println s!"{name} {returned}:{matchesHash}"
+  for (name, start, key, value) in cases do
+    let (returned, stored, matchesHash) := writerResult start key value
+    IO.println s!"{name} {returned.inspect}:{stored.inspect}:{matchesHash}"

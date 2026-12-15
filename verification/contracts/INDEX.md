@@ -700,7 +700,7 @@ Each column's query predicate (`name?`) and four dirty predicates (`name_changed
 
 ### column_writers
 
-Each column whose writer is Active Record's takes and returns the type of its create_attributes field, where Model.new is typed or a booted copy lists custom writers above Active Record.
+Each column whose writer is Active Record's takes the type of its create_attributes field and returns the value it was handed, where Model.new is typed or a booted copy lists custom writers above Active Record.
 
 - Folder: [gems/activerecord/column_writers](gems/activerecord/column_writers/)
 - Reads the signatures after: `construction`

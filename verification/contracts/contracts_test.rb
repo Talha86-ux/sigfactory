@@ -461,7 +461,7 @@ class ContractsTest < Minitest::Test
     lean.decide "accepts", lean.words(%w[ink wax]), lean.tuple(lean.tag("minute"), 60), about: "kinds"
     lean.state "(3 : Int) ≤ floorOf 3", by: "floor_holds _", about: "the floor"
     assert_equal "import PlainHead\nopen Sigfactory.PlainHead\n/-- kinds -/\n" \
-      "theorem emitted_0 : accepts [\"ink\", \"wax\"] (.minute, 60) = true := by decide\n" \
+      "theorem emitted_0 : accepts [\"ink\", \"wax\"] (.minute, 60) = true := by decide +kernel\n" \
       "/-- the floor -/\ntheorem emitted_1 : (3 : Int) ≤ floorOf 3 := floor_holds _\n", lean.text
     assert_raises(RuntimeError) { lean.word("a \"quote\"") }
     assert_equal '"(\"a\" | \"b\")?"', lean.string('("a" | "b")?')
@@ -487,7 +487,7 @@ class ContractsTest < Minitest::Test
       File.write(File.join(folder, "report.json"), JSON.generate(written: true, kind: "ink"))
       File.write(File.join(folder, "signature.rbs"), "")
       assert_equal "import Borrower\nimport LentModel\nopen Sigfactory.Borrower\n/-- the kind -/\n" \
-        "theorem emitted_0 : Sigfactory.LentModel.accepts \"ink\" = true := by decide\n", borrower.implementation.certificate(folder)
+        "theorem emitted_0 : Sigfactory.LentModel.accepts \"ink\" = true := by decide +kernel\n", borrower.implementation.certificate(folder)
     end
     assert_match(/does not say `certifies_with "stranger"`/, assert_raises(RuntimeError) { Contracts::Lean.new("Borrower").of("stranger", "accepts") }.message)
     assert_includes Contracts::Index.text(contracts.first(2)), "- Its certificate also uses the model of: `lent_model`\n"

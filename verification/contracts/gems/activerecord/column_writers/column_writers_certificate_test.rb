@@ -4,9 +4,11 @@ require "json"
 require "minitest/autorun"
 require "tmpdir"
 require_relative "../../../contracts"
+require_relative "../../../contract_case"
 require_relative "column_writers"
 
 class ColumnWritersCertificateTest < Minitest::Test
+  include Contracts::ContractCase
   def certify_with(signature, report)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "signature.rbs"), signature)
@@ -67,5 +69,21 @@ class ColumnWritersCertificateTest < Minitest::Test
 
   def test_returns_nil_when_nothing_was_written
     assert_nil certify_with("", { "written" => false, "models" => [] })
+  end
+  # A writer of a time column has a type of 120 characters, which the
+  # elaborator's `decide` cannot compare. Lean runs here, on a made-up
+  # output folder.
+  TIME = "::Time | ::ActiveSupport::TimeWithZone | ::DateTime | ::String | nil"
+
+  def stamped(signatures)
+    certified("column_writers", signatures:,
+      report: { models: [{ name: "Parcel", class_construct: true, writers_booted: false,
+                           writers: [{ column: "sent_at", type: TIME }] }] })
+  end
+
+  def test_a_long_writer_type_is_accepted_and_a_wrong_one_refused
+    written = "class ::Parcel\n  def sent_at=: (#{TIME}) -> (#{TIME})\nend\n"
+    assert_equal [true, ""], stamped(written)
+    refute stamped(written.sub("::DateTime | ", "")).first
   end
 end

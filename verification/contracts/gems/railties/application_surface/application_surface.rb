@@ -358,9 +358,7 @@ module Contracts
         config: option.(single.("::Rails::Application", :config)),
         methods: lean.list(written)
       )
-      # Route helper types are long strings, past the depth that `decide`
-      # reaches by default.
-      lean.state "accepts #{observed} #{written_side} = true", by: "by set_option maxRecDepth 4096 in decide",
+      lean.state "accepts #{observed} #{written_side} = true", by: Lean::DECIDED,
         about: "The written surface is the one the report gives."
     end
   end

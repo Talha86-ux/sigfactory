@@ -43,8 +43,8 @@ class ColumnPredicatesCertificateTest < Minitest::Test
     refute accepted(SIGNATURES.sub("  def label?: () -> bool\n", "")).first
     refute accepted(SIGNATURES.sub("  def label_changed?: (?from: untyped, ?to: untyped) -> bool\n", "")).first
   end
-  # A model with more names than one `decide` can walk: 60 columns give
-  # 300 names, and one theorem for them all is past Lean's depth.
+  # A model with more names than the elaborator's `decide` can walk: 60
+  # columns give 300 names in one theorem.
   WIDE = (1..60).map { "field_#{_1}" }
   def dirty_of(column) = ["#{column}_changed?", "#{column}_previously_changed?", "saved_change_to_#{column}?", "will_save_change_to_#{column}?"]
 

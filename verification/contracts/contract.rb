@@ -551,10 +551,20 @@ module Contracts
       "Sigfactory.#{model}.#{name}"
     end
 
+    # How a theorem of this file is decided: the kernel runs the checker.
+    # Plain `decide` runs it in the elaborator first, which stops at a
+    # depth that a long list or a long string passes, so a theorem held or
+    # failed by the size of the application: a model with 48 columns, or
+    # one writer whose type is 120 characters. The kernel has no such
+    # depth, and it is what checks the proof either way. A higher depth
+    # for the elaborator was refused, because a larger application passes
+    # that too.
+    DECIDED = "by decide +kernel"
+
     # `checker arguments = true`, for Lean to decide.
     def decide(checker, *arguments, about: nil)
       @lines << "/-- #{about} -/" if about
-      @lines << "theorem emitted_#{@count} : #{checker} #{arguments.join(' ')} = true := by decide"
+      @lines << "theorem emitted_#{@count} : #{checker} #{arguments.join(' ')} = true := #{DECIDED}"
       @count += 1
     end
 

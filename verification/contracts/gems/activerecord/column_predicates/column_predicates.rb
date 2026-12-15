@@ -61,40 +61,23 @@ module Contracts
       page.note(models: rows)
     end
 
-    # How many names one theorem holds. `decide` goes as deep as its lists
-    # are long, so one theorem for a whole model passed or failed by the
-    # number of the model's columns: about 240 names is past the depth
-    # Lean allows. A bound here keeps that depth the same for every app.
-    # Raising Lean's limit was refused: a larger model passes that too.
-    SLICE = 40
-
     # For each model, Lean decides that every emitted query predicate is
     # written as `() -> bool` and every emitted dirty predicate is written
-    # as `(?from: untyped, ?to: untyped) -> bool`, one theorem per slice
-    # of the model's names, each with the written entries of its names.
+    # as `(?from: untyped, ?to: untyped) -> bool`.
     def self.certify(lean, report, signatures)
       report.fetch("models").each do |model|
         owner = "::#{model.fetch('name')}"
-        slices(model.fetch("predicates"), model.fetch("dirty")).each do |predicates, dirty|
-          written = (predicates + dirty).uniq.filter_map do |name|
-            overloads = signatures.overloads(owner, name, kind: :instance)
-            [name, overloads.join(" | ")] unless overloads.empty?
-          end
-          lean.decide "declared",
-            lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.word(type)) }),
-            lean.words(predicates),
-            lean.words(dirty),
-            about: "#{model.fetch('name')}: column and dirty predicates return bool"
+        predicates = model.fetch("predicates")
+        dirty = model.fetch("dirty")
+        written = (predicates + dirty).uniq.filter_map do |name|
+          overloads = signatures.overloads(owner, name, kind: :instance)
+          [name, overloads.join(" | ")] unless overloads.empty?
         end
-      end
-    end
-
-    # The two lists of names dealt into pairs of lists that hold at most
-    # `SLICE` names together, each name in one pair and on its own side.
-    def self.slices(predicates, dirty)
-      named = predicates.map { [_1, :predicate] } + dirty.map { [_1, :dirty] }
-      named.each_slice(SLICE).map do |slice|
-        slice.partition { _2 == :predicate }.map { |side| side.map(&:first) }
+        lean.decide "declared",
+          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.word(type)) }),
+          lean.words(predicates),
+          lean.words(dirty),
+          about: "#{model.fetch('name')}: column and dirty predicates return bool"
       end
     end
   end

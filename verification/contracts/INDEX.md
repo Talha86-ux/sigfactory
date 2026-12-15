@@ -239,6 +239,21 @@ What a controller reads from a request: params, a raw read with [], and expect w
 - Takes for true: no custom parameter parser, forced parameter replacement, or overriding dispatch
 - Lean model: [StrongParameters.lean](gems/actionpack/strong_parameters/StrongParameters.lean)
 
+### devise_controllers
+
+Devise's controllers with the superclass the application sets, and sign_in_and_redirect on every controller.
+
+- Folder: [gems/devise/devise_controllers](gems/devise/devise_controllers/)
+- Reads the signatures after: `strong_parameters`
+- Stands on devise: 5 lines of 5 files
+- Reads from the locked code on each run: that DeviseController inherits the class that Devise.parent_controller names, read from the locked class line
+- Reads from the locked code on each run: that Devise::OmniauthCallbacksController inherits DeviseController, read from the locked class line
+- Reads from the locked code on each run: that Devise's engine calls Devise.include_helpers(Devise::Controllers) in an initializer on no condition, read from the locked engine
+- Conformance: runs on the application of the run, booted in its test environment
+- Takes for true: no file of the application defines DeviseController or Devise::OmniauthCallbacksController again
+- Takes for true: Devise.parent_controller does not change after the application boots
+- Lean model: [DeviseControllers.lean](gems/devise/devise_controllers/DeviseControllers.lean)
+
 ### routes
 
 Named route helpers: each _path helper of the application's routes, with its path keys, its format, and its query keys.

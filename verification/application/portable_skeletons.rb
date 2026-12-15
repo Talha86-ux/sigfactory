@@ -10,6 +10,8 @@ require "prism"
 require "rbs"
 require "set"
 require_relative "../../lib/sigfactory"
+require_relative "../signatures/superclasses"
+require_relative "../web/portable_parameters"
 
 module PortableSkeletons
   # Calls a class body may make: each defines methods Outline reads, or
@@ -46,6 +48,11 @@ module PortableSkeletons
       around_update before_destroy after_destroy around_destroy after_commit after_create_commit after_update_commit
       after_destroy_commit after_save_commit after_rollback after_initialize after_find after_touch]
   }.freeze
+
+  # The controller bases: an app class whose superclass the signatures
+  # declare, through classes they declare, down to one of these is a
+  # controller.
+  ROOTS = PortableParameters::BASES
 
   # Whether a class or module body holds only what Outline settles. A
   # library base's macro is settled when the class descends from that base,
@@ -356,7 +363,11 @@ module PortableSkeletons
     outlines = own.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     settled, nested, needs, attributes = bodies(own)
     declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
-    declared_classes = text.scan(/^\s*class ::([\w:]+)/).flatten.to_set
+    # Every class the signatures so far declare, nested ones included, as
+    # the signatures declare it: a contract may declare a library class
+    # with its superclass, and an app class may inherit it.
+    declared_superclasses = DeclaredSuperclasses.of(text)
+    declared_classes = declared_superclasses.keys.to_set
     names = outlines.keys.to_set
     # Library modules an earlier contract declares, such as a Rails helper
     # the Rails surface lists with every method untyped.
@@ -404,12 +415,15 @@ module PortableSkeletons
         reasons = []
         reasons << "its namespace is not declared" unless parent.empty? || declared.include?(parent) || kept.(parent) || core?(parent)
         superclass = shape[:superclass]
-        # A model's superclass another contract declares, such as
-        # ApplicationRecord, is declared before the skeletons. Other
-        # contracts, such as typed ids, come later and may declare the class.
+        # A superclass that the signatures so far declare as a class is one
+        # a model or a controller may inherit: ApplicationRecord, or a
+        # library's controller that a contract declares with its own
+        # superclass. Any other class there, such as a value type of Active
+        # Model, a later contract declares with its own members.
+        inherited = declared_classes.include?(superclass) &&
+          (descends?(name, "ActiveRecord::Base", shapes) || DeclaredSuperclasses.reaches?(superclass, ROOTS, declared_superclasses))
         reasons << "superclass #{superclass}" if superclass && kept.(superclass) != "class" && !core_exception?(superclass) &&
-          !LIBRARY_BASES.key?(superclass) && !gem_classes.include?(superclass) &&
-          !(declared_classes.include?(superclass) && descends?(name, "ActiveRecord::Base", shapes))
+          !LIBRARY_BASES.key?(superclass) && !gem_classes.include?(superclass) && !inherited
         needs.fetch(name, []).each do |bases|
           reasons << "macro of #{bases.join(' or ')}" unless bases.any? { descends?(name, _1, shapes) }
         end

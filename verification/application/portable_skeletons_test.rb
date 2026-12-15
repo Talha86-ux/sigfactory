@@ -96,6 +96,25 @@ class PortableSkeletonsTest < Minitest::Test
     RBS::Parser.parse_signature(rbs)
   end
 
+  # A library's controller that the signatures declare with a chain down to
+  # ActionController::Base is a superclass a controller may inherit. A
+  # value type they declare is not: its own contract declares the classes
+  # that inherit it, later.
+  def test_a_controller_inherits_a_declared_library_controller
+    files = { "app/controllers/clerks/callbacks_controller.rb" => "class Clerks::CallbacksController < Parcel::CallbacksController\n  def ledger = 1\nend\n",
+      "app/models/weight.rb" => "class Weight < Measure::Value\n  def cast(value) = value\nend\n" }
+    text = "module ::ActionController\nend\nclass ::ActionController::Base\nend\nclass ::ApplicationController < ::ActionController::Base\nend\n" \
+      "class ::ParcelController < ::ApplicationController\nend\nmodule ::Parcel\nend\nclass ::Parcel::CallbacksController < ::ParcelController\nend\n" \
+      "module ::Measure\nend\nclass ::Measure::Value\nend\n"
+    rbs, report = render(files, text)
+    assert_includes rbs, "class ::Clerks::CallbacksController < ::Parcel::CallbacksController\n  def ledger: () ?{ (?) -> untyped } -> untyped\nend\n"
+    refute_includes rbs, "Weight"
+    assert_equal "superclass Measure::Value", report.fetch(:left).fetch("Weight")
+    # With a link of the chain missing, the controller is none.
+    _, report = render(files, text.sub("class ::ParcelController < ::ApplicationController\nend\n", ""))
+    assert_equal "superclass Parcel::CallbacksController", report.fetch(:left).fetch("Clerks::CallbacksController")
+  end
+
   def test_a_declared_class_takes_the_library_modules_its_body_includes
     rbs, = render({ "test/jobs/digest_job_test.rb" => "class DigestJobTest < ActiveJob::TestCase\n  include ActionMailer::TestHelper\n  include Shelf\nend\n" },
       "module ::ActionMailer\nend\nmodule ::ActionMailer::TestHelper\nend\nmodule ::Shelf\nend\nclass ::DigestJobTest\nend\n")

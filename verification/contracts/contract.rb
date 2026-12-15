@@ -27,6 +27,7 @@
 require "json"
 require "rbs"
 require_relative "../web/portable_parameters"
+require_relative "../signatures/superclasses"
 
 module Contracts
   class Contract
@@ -452,6 +453,11 @@ module Contracts
       declared = methods(owner, name, kind:)
       declared.first.overloads.first.method_type.type.return_type.to_s if declared.one? && declared.first.overloads.one?
     end
+
+    # The superclass of a class as the signatures declare it, by the
+    # class's full name: nil where no declaration names one, and where
+    # nothing declares the class.
+    def superclass(name) = (@superclasses ||= DeclaredSuperclasses.in(@declarations))[name.delete_prefix("::")]
 
     # The alternatives of each type alias of a module, by the alias's name.
     def aliases(owner)

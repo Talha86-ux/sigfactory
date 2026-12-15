@@ -406,7 +406,7 @@ module Portable
     # checked files, and from there the measure reads the files with them
     # (`checked`). The numeric contract puts notes in them too, and the
     # stages after this place read them as `summarized`.
-    formatted, _, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
+    formatted, measured, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
     report[:propagated] = contracts.measured("flow") || report[:testing]
     report[:updated] = contracts.measured("updates") || report[:propagated]
     report[:linked] = contracts.measured("predicates") || report[:updated]
@@ -424,9 +424,7 @@ module Portable
     # (`web`, `measured`), and each stage that is a contract has a place
     # after it. So a stage leaves the chain for a folder with its own lines
     # alone, and two neighbours can leave in either order.
-    web, measured = contracts.stage("formatted", formatted, report[:parsed]) { measure(summarized, _1) }
-    report[:parameterized] = contracts.measured("strong_parameters") || report[:parsed]
-    report[:routed] = measured
+    web, measured = contracts.stage("formatted", formatted, measured) { measure(summarized, _1) }
 
     # The stages from here on check copies of the files that they
     # annotated. The place `routed` hands them on (`checked:`), and the

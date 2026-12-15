@@ -4,7 +4,7 @@
 # the loaded hook. This file reads only locked text and its observations.
 
 require_relative "../../../contract"
-require_relative "../../../class_body"
+require "readers/class_body"
 
 module Contracts
   class JobConcurrency < Contract

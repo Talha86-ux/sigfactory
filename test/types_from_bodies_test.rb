@@ -93,6 +93,48 @@ class TypesFromBodiesTest < Minitest::Test
     end
   end
 
+  # The section of the signature text that declares the class or module
+  # named, up to the next declaration.
+  def section_of(text, head) = text[/^#{Regexp.escape(head)}.*?(?=^(?:class|module|interface) |\z)/m].to_s
+
+  # A model's class method and a def of a concern's `class_methods do`
+  # each take the type of their body: Concern runs that block once. A
+  # relation and an association proxy of the model answer the name by
+  # calling the model's method, so they give the same type.
+  def test_a_class_method_types_its_copy_on_the_relation_and_the_proxy
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      customer = File.read(File.join(dir, "app/models/customer.rb"))
+      Probe.write(dir, "app/models/customer.rb", customer.sub(/^end\n\z/, "\n  def self.greeting = \"hello\"\nend\n"))
+      labelled = File.read(File.join(dir, "app/models/concerns/labelled.rb"))
+      # The checker takes the defs of the block as the module's only when
+      # each can take a note at the end of its line, so none is endless.
+      Probe.write(dir, "app/models/concerns/labelled.rb", labelled.sub("    def label_prefix = model_name.human\n", "    def label_prefix\n      model_name.human\n    end\n\n    def label_word\n      \"label\"\n    end\n"))
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+
+      text = File.read(File.join(dir, "sig/sigfactory/customer.rbs"))
+      assert_match(/-> ::String\z/, line_of(section_of(text, "class ::Customer < "), "self.greeting"))
+      %w[ActiveRecord_Relation ActiveRecord_Associations_CollectionProxy].each do |copy|
+        found = section_of(text, "class ::Customer::#{copy} ")
+        assert_match(/-> ::String\z/, line_of(found, "greeting"), copy)
+        assert_match(/-> ::String\z/, line_of(found, "label_word"), copy)
+      end
+      concern = File.read(File.join(dir, "sig/sigfactory/labelled/class_methods.rbs"))
+      assert_match(/-> ::String\z/, line_of(concern, "label_word"))
+
+      # Without the switch, the copies stay untyped as the class methods do.
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), File.read(File.join(dir, Sigfactory::Init::CONFIG)).sub("Sigfactory.types_from_bodies = true", ""))
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      found = section_of(File.read(File.join(dir, "sig/sigfactory/customer.rbs")), "class ::Customer::ActiveRecord_Relation ")
+      assert_match(/-> untyped\z/, line_of(found, "greeting"))
+    end
+  end
+
   def test_with_types_from_bodies_off_the_signatures_stay_as_the_skeleton_writes_them
     Shop.require!(self)
     Dir.mktmpdir do |dir|

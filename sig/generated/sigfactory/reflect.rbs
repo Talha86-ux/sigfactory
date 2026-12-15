@@ -522,6 +522,18 @@ module Sigfactory
     # : (untyped, Array[String], untyped) -> Array[Hash[Symbol, untyped]]
     def self.delegated: (untyped, Array[String], untyped) -> Array[Hash[Symbol, untyped]]
 
+    # The class or module whose method the model's class answers each name
+    # with: the singleton of the model or of a superclass (singleton), or a
+    # module the model extends, such as a concern's ClassMethods. A relation
+    # answers the name by calling that method on the model, so the method
+    # sigfactory types from its body types the relation's call too. A
+    # method of an anonymous module, or of a class no constant names, has
+    # no owner here.
+    # @rbs klass: untyped
+    # @rbs names: Array[String]
+    # : (untyped, Array[String]) -> Hash[String, Hash[Symbol, untyped]]
+    def self.class_method_owners: (untyped, Array[String]) -> Hash[String, Hash[Symbol, untyped]]
+
     # Whether Rails defined the class method on the model or a superclass
     # of the app's, rather than on Active Record for every model.
     # @rbs klass: untyped

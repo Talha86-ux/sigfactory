@@ -809,12 +809,29 @@ module Sigfactory
       def members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :code, :unread ]
     end
 
+    # The class or module whose method a model's class answers a name with:
+    # the model's own or a superclass's (singleton), or a module the model
+    # extends.
+    class MethodOwner < Data
+      attr_reader owner(): String
+
+      attr_reader singleton(): bool
+
+      def self.new: (String owner, bool singleton) -> instance
+                  | (owner: String, singleton: bool) -> instance
+
+      def self.members: () -> [ :owner, :singleton ]
+
+      def members: () -> [ :owner, :singleton ]
+    end
+
     # One model. accessors are methods it answers with no declared type, such
     # as the keys of a store; untyped says why each is so. attributes are
     # the columns; virtual_attributes are the attributes with no column,
     # which a record reads and assigns but a query cannot name. relation_methods
     # and proxy_methods are the class methods the app's own files define
-    # that its relation and its association proxy answer by calling them.
+    # that its relation and its association proxy answer by calling them,
+    # and class_method_owners names, for each of them, whose method it is.
     # generated_methods are the instance methods Rails generates for it, such
     # as has_secure_password's, by their shape.
     # unsaved is what runs on its record before the row is written.
@@ -847,6 +864,8 @@ module Sigfactory
 
       attr_reader proxy_methods(): Array[Method]
 
+      attr_reader class_method_owners(): Hash[String, MethodOwner]
+
       attr_reader generated_methods(): Array[Method]
 
       attr_reader accessors(): Array[String]
@@ -855,12 +874,12 @@ module Sigfactory
 
       attr_reader untyped(): Array[Untyped]
 
-      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped) -> instance
-                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped]) -> instance
+      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped) -> instance
+                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped]) -> instance
 
-      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :generated_methods, :accessors, :unsaved, :untyped ]
+      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped ]
 
-      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :generated_methods, :accessors, :unsaved, :untyped ]
+      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped ]
     end
 
     class Model

@@ -1064,6 +1064,14 @@ module Sigfactory
       # : (Facts::Method) -> String?
       def contract_type: (Facts::Method) -> String?
 
+      # The result type the checker's answers give the class method that a
+      # relation of this model answers a name with: the owner's method, a
+      # singleton one or one of a module the model extends.
+      # @rbs owner: Facts::MethodOwner
+      # @rbs method: Facts::Method
+      # : (Facts::MethodOwner, Facts::Method) -> String?
+      def class_method_type: (Facts::MethodOwner, Facts::Method) -> String?
+
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
       def initialize: (Facts::Namespace namespace, Writer writer) -> void
@@ -1717,7 +1725,13 @@ module Sigfactory
       def batches: (Symbol, bool, String) -> String?
 
       # The model's own class methods, which a relation or a proxy answers
-      # by calling them, as untyped as the skeleton writes them.
+      # by calling them. Active Record answers the name with
+      # `scoping { model.name(...) }`, which gives what the model's method
+      # gives, with the model as self: only the scope its queries start
+      # from differs, which moves the values, not their type. So a copy
+      # takes the result type the checker's answers give the method that
+      # the model's class answers the name with, and is untyped where that
+      # method is.
       # @rbs receiver: Symbol
       # @rbs written: Array[String]
       # : (Symbol, Array[String]) -> Array[String?]

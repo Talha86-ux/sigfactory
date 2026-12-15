@@ -260,7 +260,7 @@ module Sigfactory
       # app holds them by now.
       expansions = expansions(asked["typed_methods"])
       facts = {
-        sigfactory: 38,
+        sigfactory: 39,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -681,6 +681,8 @@ module Sigfactory
       raise ArgumentError, "#{klass.name} has no source file" unless file
 
       enums = enums(klass, untyped)
+      relation_methods = delegated(klass, dirs, ActiveRecord::Relation)
+      proxy_methods = delegated(klass, dirs, ActiveRecord::Associations::CollectionProxy)
       {
         name: klass.name,
         superclass: superclass_of(klass, own),
@@ -694,8 +696,9 @@ module Sigfactory
         enums: enums,
         scopes: scopes(klass, enums),
         scope_extensions: scope_extensions(klass),
-        relation_methods: delegated(klass, dirs, ActiveRecord::Relation),
-        proxy_methods: delegated(klass, dirs, ActiveRecord::Associations::CollectionProxy),
+        relation_methods: relation_methods,
+        proxy_methods: proxy_methods,
+        class_method_owners: class_method_owners(klass, (relation_methods + proxy_methods).map { _1.fetch(:name) }),
         generated_methods: model_generated(klass, dirs),
         accessors: accessors(klass, untyped),
         unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root) },
@@ -1181,6 +1184,27 @@ module Sigfactory
 
         method_fact(name, false, "public", method)
       end
+    end
+
+    # The class or module whose method the model's class answers each name
+    # with: the singleton of the model or of a superclass (singleton), or a
+    # module the model extends, such as a concern's ClassMethods. A relation
+    # answers the name by calling that method on the model, so the method
+    # sigfactory types from its body types the relation's call too. A
+    # method of an anonymous module, or of a class no constant names, has
+    # no owner here.
+    # @rbs klass: untyped
+    # @rbs names: Array[String]
+    #: (untyped, Array[String]) -> Hash[String, Hash[Symbol, untyped]]
+    def self.class_method_owners(klass, names)
+      names.uniq.sort.filter_map do |name|
+        owner = klass.method(name).owner
+        singleton = owner.singleton_class?
+        target = singleton ? owner.attached_object : owner
+        next unless target.is_a?(Module) && public_constant?(target)
+
+        [name, { owner: Namespaces::MODULE_NAME.bind_call(target), singleton: singleton }]
+      end.to_h
     end
 
     # Whether Rails defined the class method on the model or a superclass

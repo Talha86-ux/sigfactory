@@ -540,4 +540,31 @@ class OutlineTest < Minitest::Test
     assert_nil found.fetch("Desk::Drawer")
     assert_equal({}, Sigfactory::Outline.module_calls("class Desk\nend\n"))
   end
+  # A def straight in a block that the caller names as run once is no
+  # def in a block; one in a block inside it, one in another block, and
+  # one in a module that does not extend the named module still are.
+  def test_block_defs_leave_out_the_defs_of_a_block_that_runs_once
+    text = <<~RUBY
+      module Stamped
+        extend ActiveSupport::Concern
+        class_methods do
+          def latest = 1
+          def each_stamp
+            [1].each { def inner = 2 }
+          end
+        end
+        included do
+          def hooked = 3
+        end
+      end
+      module Plain
+        class_methods do
+          def other = 1
+        end
+      end
+    RUBY
+    assert_equal [4, 5, 6, 10, 15], Sigfactory::Outline.block_defs(text)
+    assert_equal [6, 10, 15], Sigfactory::Outline.block_defs(text, once: ["ActiveSupport::Concern#class_methods"])
+    assert_equal [4, 5, 6, 10, 15], Sigfactory::Outline.block_defs(text.sub("extend ActiveSupport::Concern", "extend Stamping"), once: ["ActiveSupport::Concern#class_methods"])
+  end
 end

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 38,
+  "sigfactory": 39,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -1851,6 +1851,7 @@
       "scope_extensions": [],
       "relation_methods": [],
       "proxy_methods": [],
+      "class_method_owners": {},
       "generated_methods": [
         {
           "name": "method_missing",
@@ -2085,6 +2086,28 @@
           ]
         }
       ],
+      "class_method_owners": {
+        "issuing": {
+          "owner": "Coupon",
+          "singleton": true
+        },
+        "issuing=": {
+          "owner": "Coupon",
+          "singleton": true
+        },
+        "issuing_default_value": {
+          "owner": "Coupon",
+          "singleton": true
+        },
+        "label_prefix": {
+          "owner": "Labelled::ClassMethods",
+          "singleton": false
+        },
+        "newest_first": {
+          "owner": "Coupon",
+          "singleton": true
+        }
+      },
       "generated_methods": [
         {
           "name": "issuing",
@@ -2361,6 +2384,16 @@
           ]
         }
       ],
+      "class_method_owners": {
+        "label_prefix": {
+          "owner": "Labelled::ClassMethods",
+          "singleton": false
+        },
+        "newest_first": {
+          "owner": "Customer",
+          "singleton": true
+        }
+      },
       "generated_methods": [
         {
           "name": "regenerate_invite_token",
@@ -2663,6 +2696,28 @@
           ]
         }
       ],
+      "class_method_owners": {
+        "issuing": {
+          "owner": "Coupon",
+          "singleton": true
+        },
+        "issuing=": {
+          "owner": "Coupon",
+          "singleton": true
+        },
+        "issuing_default_value": {
+          "owner": "Coupon",
+          "singleton": true
+        },
+        "label_prefix": {
+          "owner": "Labelled::ClassMethods",
+          "singleton": false
+        },
+        "newest_first": {
+          "owner": "Coupon",
+          "singleton": true
+        }
+      },
       "generated_methods": [],
       "accessors": [],
       "unsaved": {
@@ -2787,6 +2842,7 @@
       "scope_extensions": [],
       "relation_methods": [],
       "proxy_methods": [],
+      "class_method_owners": {},
       "generated_methods": [
         {
           "name": "method_missing",
@@ -4836,6 +4892,48 @@
           "parameters": []
         }
       ],
+      "class_method_owners": {
+        "not_paid": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "not_pending": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "not_shipped": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "paid": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "pending": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "placed": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "printable": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "printable_count": {
+          "owner": "Order::Printable::ClassMethods",
+          "singleton": false
+        },
+        "shipped": {
+          "owner": "Order",
+          "singleton": true
+        },
+        "statuses": {
+          "owner": "Order",
+          "singleton": true
+        }
+      },
       "generated_methods": [
         {
           "name": "line_items_attributes=",
@@ -5129,6 +5227,7 @@
       "scope_extensions": [],
       "relation_methods": [],
       "proxy_methods": [],
+      "class_method_owners": {},
       "generated_methods": [],
       "accessors": [],
       "unsaved": {
@@ -5204,6 +5303,7 @@
       "scope_extensions": [],
       "relation_methods": [],
       "proxy_methods": [],
+      "class_method_owners": {},
       "generated_methods": [
         {
           "name": "delivered?",
@@ -75921,6 +76021,21 @@
               [
                 "req",
                 "klass"
+              ]
+            ]
+          },
+          {
+            "name": "class_method_owners",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "names"
               ]
             ]
           },

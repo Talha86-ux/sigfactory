@@ -253,6 +253,12 @@ module Sigfactory
     # looking for types that no longer change.
     ROUNDS: Integer
 
+    # The calls whose block Ruby runs once, in the module that the call
+    # names: ActiveSupport::Concern#class_methods evaluates its block one
+    # time in the concern's ClassMethods module, so a def written there has
+    # one body, as a def in the module would.
+    RUNS_ONCE: Array[String]
+
     # What the rounds wrote, when the facts turn types from bodies on.
     class Settled < Data
       attr_reader decisions(): Results::Decisions

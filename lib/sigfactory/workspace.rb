@@ -484,6 +484,12 @@ module Sigfactory
     # looking for types that no longer change.
     ROUNDS = 12 #: Integer
 
+    # The calls whose block Ruby runs once, in the module that the call
+    # names: ActiveSupport::Concern#class_methods evaluates its block one
+    # time in the concern's ClassMethods module, so a def written there has
+    # one body, as a def in the module would.
+    RUNS_ONCE = %w[ActiveSupport::Concern#class_methods].freeze #: Array[String]
+
     # What the rounds wrote, when the facts turn types from bodies on.
     Settled = Data.define(
       :decisions, #: Results::Decisions
@@ -523,7 +529,7 @@ module Sigfactory
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes
-      in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       decisions = Results::NONE
       touched = [] #: Array[String]
       rounds = 0

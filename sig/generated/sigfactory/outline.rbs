@@ -86,10 +86,23 @@ module Sigfactory
 
     # The lines of the defs the text writes inside a block, which Ruby may
     # run more than once, or never, and so whose method no one body
-    # settles. A text that does not parse has none here.
+    # settles. A text that does not parse has none here. once names the
+    # calls whose block the caller knows runs once, as "Module#name": a
+    # call of name with no receiver and no arguments, written in the body
+    # of a module that extends Module, such as ActiveSupport::Concern's
+    # `class_methods do`. The defs written straight in such a block are
+    # not in a block here; a block inside it still is.
     # @rbs text: String
-    # : (String) -> Array[Integer]
-    def self.block_defs: (String) -> Array[Integer]
+    # @rbs once: Array[String]
+    # : (String, ?once: Array[String]) -> Array[Integer]
+    def self.block_defs: (String, ?once: Array[String]) -> Array[Integer]
+
+    # The blocks of the calls once names, written in the body of the
+    # module node.
+    # @rbs node: Prism::Node
+    # @rbs once: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[Prism::Node]
+    def self.once_blocks: (Prism::Node, Array[String]) -> Array[Prism::Node]
 
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the

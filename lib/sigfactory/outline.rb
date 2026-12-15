@@ -91,24 +91,64 @@ module Sigfactory
 
     # The lines of the defs the text writes inside a block, which Ruby may
     # run more than once, or never, and so whose method no one body
-    # settles. A text that does not parse has none here.
+    # settles. A text that does not parse has none here. once names the
+    # calls whose block the caller knows runs once, as "Module#name": a
+    # call of name with no receiver and no arguments, written in the body
+    # of a module that extends Module, such as ActiveSupport::Concern's
+    # `class_methods do`. The defs written straight in such a block are
+    # not in a block here; a block inside it still is.
     # @rbs text: String
-    #: (String) -> Array[Integer]
-    def self.block_defs(text)
+    # @rbs once: Array[String]
+    #: (String, ?once: Array[String]) -> Array[Integer]
+    def self.block_defs(text, once: [])
       return [] unless text.include?("def ")
 
       result = Prism.parse(text)
       return [] unless result.success?
 
       found = [] #: Array[Integer]
+      # A block is a grandchild of its module, through the body and the
+      # call, so the walk keeps the blocks that run once as it meets them.
+      runs_once = Set.new.compare_by_identity #: Set[Prism::Node]
       queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
       while (pair = queue.pop)
         node, in_block = pair
         found << node.location.start_line if in_block && node.is_a?(Prism::DefNode)
-        inside = in_block || node.is_a?(Prism::BlockNode)
-        node.compact_child_nodes.each { queue << [_1, inside] }
+        runs_once.merge(once_blocks(node, once))
+        node.compact_child_nodes.each do |child|
+          inside = in_block || (child.is_a?(Prism::BlockNode) && !runs_once.include?(child))
+          queue << [child, inside]
+        end
       end
       found.sort
+    end
+
+    # The blocks of the calls once names, written in the body of the
+    # module node.
+    # @rbs node: Prism::Node
+    # @rbs once: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[Prism::Node]
+    def self.once_blocks(node, once)
+      return [] if once.empty? || !node.is_a?(Prism::ModuleNode)
+
+      body = node.body
+      statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+      extended = statements.flat_map do |statement|
+        next [] unless statement.is_a?(Prism::CallNode) && statement.receiver.nil? && statement.name == :extend
+
+        (statement.arguments&.arguments || []).filter_map { written(_1)&.delete_prefix("::") }
+      end
+      names = once.filter_map do |call|
+        owner, name = call.split("#", 2)
+        name if extended.include?(owner)
+      end
+      statements.filter_map do |statement|
+        next unless statement.is_a?(Prism::CallNode) && statement.receiver.nil? && statement.arguments.nil?
+        next unless names.include?(statement.name.to_s)
+
+        block = statement.block
+        block if block.is_a?(Prism::BlockNode)
+      end
     end
 
     # Which of the methods named the text calls, on any receiver: by name,

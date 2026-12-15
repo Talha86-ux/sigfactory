@@ -39,7 +39,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 38 #: Integer
+    FORMAT = 39 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -486,12 +486,21 @@ module Sigfactory
       :unread #: String?
     )
 
+    # The class or module whose method a model's class answers a name with:
+    # the model's own or a superclass's (singleton), or a module the model
+    # extends.
+    MethodOwner = Data.define(
+      :owner, #: String
+      :singleton #: bool
+    )
+
     # One model. accessors are methods it answers with no declared type, such
     # as the keys of a store; untyped says why each is so. attributes are
     # the columns; virtual_attributes are the attributes with no column,
     # which a record reads and assigns but a query cannot name. relation_methods
     # and proxy_methods are the class methods the app's own files define
-    # that its relation and its association proxy answer by calling them.
+    # that its relation and its association proxy answer by calling them,
+    # and class_method_owners names, for each of them, whose method it is.
     # generated_methods are the instance methods Rails generates for it, such
     # as has_secure_password's, by their shape.
     # unsaved is what runs on its record before the row is written.
@@ -510,6 +519,7 @@ module Sigfactory
       :scope_extensions, #: Array[ScopeExtension]
       :relation_methods, #: Array[Method]
       :proxy_methods, #: Array[Method]
+      :class_method_owners, #: Hash[String, MethodOwner]
       :generated_methods, #: Array[Method]
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
@@ -565,6 +575,7 @@ module Sigfactory
             scope_extensions: model.scope_extensions.map { { scope: _1.scope, defined_methods: _1.defined_methods.map(&:to_json_value) } },
             relation_methods: model.relation_methods.map(&:to_json_value),
             proxy_methods: model.proxy_methods.map(&:to_json_value),
+            class_method_owners: model.class_method_owners.transform_values(&:to_h),
             generated_methods: model.generated_methods.map(&:to_json_value),
             unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h) },
             untyped: model.untyped.map { _1.to_h.except(:library) }
@@ -797,6 +808,10 @@ module Sigfactory
           end,
           relation_methods: each("relation_methods") { _1.defined_method },
           proxy_methods: each("proxy_methods") { _1.defined_method },
+          class_method_owners: fetch("class_method_owners", Hash).to_h do |name, owner|
+            found = Reader.new(owner, "#{@at}.class_method_owners.#{name}")
+            [name, MethodOwner.new(owner: found.fetch("owner", String), singleton: found.boolean("singleton"))]
+          end,
           generated_methods: each("generated_methods") { _1.defined_method },
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,

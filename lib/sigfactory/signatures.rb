@@ -1986,6 +1986,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (Facts::Method) -> String?
       def contract_type(method) = @writer.contract_type(@name, method)
+      # The result type the checker's answers give the class method that a
+      # relation of this model answers a name with: the owner's method, a
+      # singleton one or one of a module the model extends.
+      # @rbs owner: Facts::MethodOwner
+      # @rbs method: Facts::Method
+      #: (Facts::MethodOwner, Facts::Method) -> String?
+      def class_method_type(owner, method) = @writer.result_type(owner.owner, method.with(singleton: owner.singleton))
 
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
@@ -3350,7 +3357,13 @@ module Sigfactory
       end
 
       # The model's own class methods, which a relation or a proxy answers
-      # by calling them, as untyped as the skeleton writes them.
+      # by calling them. Active Record answers the name with
+      # `scoping { model.name(...) }`, which gives what the model's method
+      # gives, with the model as self: only the scope its queries start
+      # from differs, which moves the values, not their type. So a copy
+      # takes the result type the checker's answers give the method that
+      # the model's class answers the name with, and is untyped where that
+      # method is.
       # @rbs receiver: Symbol
       # @rbs written: Array[String]
       #: (Symbol, Array[String]) -> Array[String?]
@@ -3358,7 +3371,9 @@ module Sigfactory
         methods = { relation: @model.relation_methods, proxy: @model.proxy_methods }.fetch(receiver, [])
         # A name RBS cannot spell is left out of the skeleton, which says so.
         methods.reject { written.include?(_1.name) || _1.name.include?("`") }.map do |method|
-          define(method.name, ["#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"], owner: owner_of(receiver))
+          owner = @model.class_method_owners[method.name]
+          result = (owner && @skeleton.class_method_type(owner, method)) || "untyped"
+          define(method.name, ["#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{result}"], owner: owner_of(receiver))
         end
       end
 

@@ -31,6 +31,7 @@ module ::Sigfactory::Reflect
   def self.callback: (untyped chain, untyped kind, untyped filter, untyped root, untyped condition) ?{ (untyped) -> untyped } -> untyped
   def self.callbacks: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.checked_references: (untyped klass) ?{ (untyped) -> untyped } -> untyped
+  def self.class_method_owners: (untyped klass, untyped names) ?{ (untyped) -> untyped } -> untyped
   def self.config_options: () ?{ (untyped) -> untyped } -> untyped
   def self.constant_path: (untyped node) ?{ (untyped) -> untyped } -> untyped
   def self.constant_paths: (untyped node, ?untyped found) ?{ (untyped) -> untyped } -> untyped

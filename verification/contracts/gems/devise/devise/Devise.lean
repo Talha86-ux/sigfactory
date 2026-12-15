@@ -14,11 +14,12 @@ def runtime (method : String) : Kind :=
   else if method.startsWith "current_" then .optionalModel
   else .untyped
 
-/-- What the signature says. `current_<scope>` stays untyped: declaring
-the model or nil refuses calls that do not refine nil. `authenticate_!`
-throws, and `sign_in` and `login_as` return whatever Warden stores. -/
+/-- What the signature says. `current_<scope>` is the model or nil, as the
+body returns. `authenticate_!` throws, and `sign_in` and `login_as` return
+whatever Warden stores. -/
 def emitted (method : String) : Kind :=
   if method.endsWith "_signed_in?" then .bool
+  else if method.startsWith "current_" then .optionalModel
   else .untyped
 
 /-- The methods the contract writes, by what each one is. The certificate
@@ -41,6 +42,7 @@ def name (scope : String) : Helper → String
 /-- What the signature says of each helper, as `emitted` says of its name. -/
 def kind : Helper → Kind
   | .signedIn => .bool
+  | .current => .optionalModel
   | _ => .untyped
 
 /-- The checker of one written return: true only when the signature gives
@@ -52,6 +54,7 @@ theorem user_helpers_are_emitted :
       (fun helper => emitted (name "user" helper) == kind helper) = true := by native_decide
 
 theorem current_user_is_optional : runtime "current_user" = .optionalModel := by native_decide
+theorem current_user_is_emitted_as_it_runs : emitted "current_user" = runtime "current_user" := by native_decide
 theorem signed_in_is_bool : runtime "user_signed_in?" = .bool := by native_decide
 theorem authenticate_is_not_a_value : runtime "authenticate_user!" = .untyped := by native_decide
 theorem sign_in_stays_untyped : emitted "sign_in" = .untyped := by native_decide

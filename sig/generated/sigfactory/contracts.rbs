@@ -70,6 +70,15 @@ module Sigfactory
     # to it does, with the reader's writers, or the variable a def keeps
     # its value in, as `@errors ||= Errors.new(self)` does: a write of the
     # app's takes it away the same way.
+    #
+    # generator is the key of a def, as Bodies writes it, whose body
+    # defines the method when it runs, as Devise's `define_helpers` does
+    # with `class_eval` for each mapping: Ruby names a line inside that
+    # body as the method's source location. Such a member is a template
+    # until the app's values fill it. expands names the values the booted
+    # app gives (Reflect::EXPANSIONS), and name, type, and reaches hold
+    # `%{scope}` and `%{model}` until `expand` puts one value's in; a
+    # member of the shipped file never has one without the other.
     class Member < Data
       attr_reader owner(): String
 
@@ -93,12 +102,16 @@ module Sigfactory
 
       attr_reader writers(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String]) -> instance
+      attr_reader generator(): String?
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers ]
+      attr_reader expands(): String?
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands ]
     end
 
     # assumed holds what the type takes for granted and cannot show, each
@@ -190,20 +203,39 @@ module Sigfactory
     # : (Array[Contract]) -> Array[Asked]
     def self.asked: (Array[Contract]) -> Array[Asked]
 
-    # The methods the contracts type, each once, by owner and name: what
-    # the booted app is asked about beside the methods they stand on.
+    # The methods the contracts type, each once, by owner and name, with
+    # the values a template's name is filled with: what the booted app is
+    # asked about beside the methods they stand on. The app fills a
+    # template's name with its own values before it answers.
     # @rbs contracts: Array[Contract]
-    # : (Array[Contract]) -> Array[[String, String]]
-    def self.typed: (Array[Contract]) -> Array[[ String, String ]]
+    # : (Array[Contract]) -> Array[[String, String, String?]]
+    def self.typed: (Array[Contract]) -> Array[[ String, String, String? ]]
+
+    # Each contract with its template members filled by the app's values:
+    # one member for each value the app gave, none where it gave none. A
+    # member that is no template stays as it is.
+    # @rbs contracts: Array[Contract]
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
+    def self.expand: (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
+
+    # The member once for each value of its expansion, filled with that
+    # value; a member that is no template, as it is.
+    # @rbs member: Member
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]
+    def self.filled: (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]
 
     # Whether the answers leave out a method the contracts stand on or
-    # type, so the app has to be asked again. bodies and typed are nil for
-    # facts that were asked about none.
+    # type, or the values a template is filled with, so the app has to be
+    # asked again. bodies, typed, and expansions are nil for facts that
+    # were asked about none.
     # @rbs contracts: Array[Contract]
     # @rbs bodies: Array[Facts::Body]?
     # @rbs typed: Array[Facts::TypedMethod]?
-    # : (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?) -> bool
-    def self.unanswered?: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?) -> bool
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.unanswered?: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
 
     # Each contract with the premises that do not hold in the app that
     # gave these answers.

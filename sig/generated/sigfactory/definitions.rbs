@@ -69,8 +69,13 @@ module Sigfactory
     def self.reads: (UnboundMethod) -> String?
 
     # What stands on the line Ruby names as a method's source location:
-    # a def of the name, or another statement, such as a `delegate` call,
-    # with its digest. The innermost statement that starts on the line is
+    # a def of the name; a line inside the body of another def, which
+    # defined the method when it ran, as `class_eval` with `__FILE__` and
+    # `__LINE__` names a line of its string, with that def's key; or
+    # another statement, such as a `delegate` call, with its digest. A
+    # def's key says which def it is and not what its body holds: a
+    # contract stands on that body as a premise, and the premise holds the
+    # digest. The innermost statement that starts on the line is
     # the one: a call in a class body holds no statement of its own on
     # that line. A shared line, as the one a reader of attr_internal names,
     # does not say which method it made; that is for a contract to refuse.

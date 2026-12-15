@@ -5,7 +5,8 @@ The helpers that a literal `devise_for` defines on controllers, and the test hel
 ## What it writes
 
 - For each literal `devise_for` at the top of the draw block in `config/routes.rb`, `current_<scope>`, `<scope>_signed_in?`, `authenticate_<scope>!`, and `<scope>_session` on `ActionController::Base`. The names come from `Devise::Mapping` for that call. A `devise_for` inside `namespace`, or inside a condition, is not read: the file alone does not settle the model.
-- `<scope>_signed_in?` is bool. `current_<scope>` stays untyped: the conformance sees it return the mapping's class or nil, and `::User?` would refuse `present?`, `try`, and every call that sits behind `authenticate_<scope>!`, because that filter is not a type. `authenticate_<scope>!` stays untyped, because a failed authentication throws, and so does `<scope>_session`.
+- `<scope>_signed_in?` is bool, and `current_<scope>` is the mapping's class or nil, as `::User?`: the conformance sees it return one of the two. It is `::User?` also in an action behind `authenticate_<scope>!`, because that filter is not a type. `authenticate_<scope>!` stays untyped, because a failed authentication throws, and so does `<scope>_session`.
+- The gem ships the types of `current_<scope>` and `<scope>_signed_in?` (`gives`, with `define_helpers` as the generator), for each mapping the booted application holds, while `define_helpers` made the method there with a body that someone read, and no file of the application writes `@current_<scope>`.
 - `sign_in` where a test class includes `Devise::Test::ControllerHelpers` in its class body, and `login_as` where one includes `Warden::Test::Helpers` the same way. The record is required and `scope:` is an optional keyword. An include written inside a method adds nothing, and so does one in a class that the signatures before this contract do not declare: the include would close that class and lose the methods its own file defines.
 
 ## What it stands on

@@ -23,6 +23,7 @@ module Sigfactory
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
     :typed_methods, #: Array[Facts::TypedMethod]?
+    :expansions, #: Hash[String, Array[Hash[String, String]]]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
     :controllers, #: Array[Facts::Controller]
@@ -37,7 +38,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 36 #: Integer
+    FORMAT = 37 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -273,6 +274,10 @@ module Sigfactory
     # what stands on the line Ruby names as the definition's source
     # location: "def" for a def of the name, "statement" for another
     # statement, such as a `delegate` call, whose digest is defined_by,
+    # "generated" for a line inside the body of a def that defines the
+    # method when it runs, as `class_eval` with `__FILE__` and `__LINE__`
+    # names such a line, with that def's key (as Bodies writes it) in
+    # defined_by,
     # "unread" where the line cannot be read, and "none" where the owner
     # does not define the name. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
@@ -291,7 +296,12 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement unread none].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated unread none].freeze #: Array[String]
+
+    # The values the booted app gave for each name a template of a
+    # contract asks for (Reflect::EXPANSIONS), each as the keys it fills:
+    # a scope, which is a method name's part, and a model, a class name.
+    EXPANSION_KEYS = { "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/ }.freeze #: Hash[String, Regexp]
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is
@@ -545,6 +555,7 @@ module Sigfactory
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
         typed_methods: typed_methods&.map { _1.to_h.merge(ahead: _1.ahead.map(&:to_h)) },
+        expansions: expansions,
         patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
                                      library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
         config_options: config_options,
@@ -615,6 +626,7 @@ module Sigfactory
                                                                                                           gem: _1.optional("gem", String), path: _1.optional("path", String),
                                                                                                           defined_as: _1.one_of("defined_as", DEFINITIONS), defined_by: _1.optional("defined_by", String), reads: _1.optional("reads", String),
                                                                                                           ahead: _1.each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) }) },
+          expansions: self["expansions"].value.nil? ? nil : expansions,
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
                                          library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },
                                          superclasses: _1.each("superclasses") { |name| name.as(String) }, extended: _1.each("extended") { |name| name.as(String) }) },
@@ -628,6 +640,23 @@ module Sigfactory
           check_templates: boolean("check_templates"),
           untyped_constants: names("untyped_constants")
         )
+      end
+
+      # The values of each expansion, each a scope and a model that fit
+      # the forms a template puts them in.
+      #: () -> Hash[String, Array[Hash[String, String]]]
+      def expansions
+        fetch("expansions", Hash).keys.to_h do |name|
+          values = self["expansions"].each(name) do |value|
+            EXPANSION_KEYS.to_h do |key, form|
+              text = value.fetch(key, String)
+              raise Invalid, "#{value.at}.#{key}: #{text.inspect} is no #{key}" unless text.match?(form)
+
+              [key, text]
+            end
+          end
+          [name.to_s, values]
+        end
       end
 
       #: () -> Answer

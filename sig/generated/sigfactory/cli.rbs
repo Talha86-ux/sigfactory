@@ -89,7 +89,8 @@ module Sigfactory
     def outlines: (Project, Facts) -> Array[Outline::Namespace]
 
     # The variables that a contract's reader reads and the checked code
-    # writes, each with a file that writes it.
+    # writes, each with a file that writes it. The facts name the
+    # variables of a method a library made for one of the app's values.
     # @rbs project: Project
     # @rbs facts: Facts
     # : (Project, Facts) -> Hash[String, String]

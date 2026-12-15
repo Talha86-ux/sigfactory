@@ -156,6 +156,37 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["Minitest::Test", "run", "defined", "minitest", "lib/minitest/test.rb"], found.values_at(:owner, :name, :state, :gem, :path)
   end
 
+  # A library that makes a method when one of its defs runs, as Devise's
+  # define_helpers does for each mapping with class_eval and __FILE__ and
+  # __LINE__: Ruby names a line inside that def, and the answer names the
+  # def by its key.
+  MAKER = <<~'RUBY'
+    module DefinitionsProbe
+      module Desk
+        def self.seat(name)
+          class_eval <<-METHODS, __FILE__, __LINE__ + 1
+            def current_#{name}
+              @current_#{name} ||= name
+            end
+          METHODS
+          define_method("#{name}_seated?") { !!public_send("current_#{name}") }
+        end
+
+        seat(:clerk)
+      end
+    end
+  RUBY
+
+  def test_a_method_a_def_of_the_library_makes_is_named_by_that_def
+    File.write(File.join(@dir, "desk.rb"), MAKER)
+    load File.join(@dir, "desk.rb")
+    asked = [{ "owner" => "DefinitionsProbe::Desk", "name" => "current_clerk" }, { "owner" => "DefinitionsProbe::Desk", "name" => "clerk_seated?" }]
+    made = { state: "defined", gem: nil, path: "desk.rb", defined_as: "generated", defined_by: "DefinitionsProbe::Desk.seat@0", reads: nil, ahead: [] }
+    assert_equal [made, made], Sigfactory::Definitions.typed(asked, @dir).map { _1.except(:owner, :name) }
+    # The same method written as a def of its own is a def.
+    assert_equal "def", typed("Sheet", "fold").fetch(:defined_as)
+  end
+
   def test_what_answers_the_name_ahead_of_the_owner_is_listed
     assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, reads: nil, ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
     # A module prepended to the owner and one included in a subclass

@@ -62,7 +62,7 @@ module DeviseCase
     module ::ActionDispatch
     end
     class ::ActionController::Base
-    def current_user: () -> untyped
+    def current_user: () -> ::User?
     def user_signed_in?: () -> bool
     def authenticate_user!: (?untyped) -> untyped
     def user_session: () -> untyped

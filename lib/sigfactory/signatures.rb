@@ -685,7 +685,9 @@ module Sigfactory
         end
         @written = written
         @assumed = []
-        @contracted = contracted(Contracts.standing(contracts, merged.bodies), merged.typed_methods)
+        # A template is filled with the values the booted app gave, so a
+        # method a library made for each of them is one member of its own.
+        @contracted = contracted(Contracts.standing(Contracts.expand(contracts, merged.expansions), merged.bodies), merged.typed_methods)
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
@@ -1438,6 +1440,8 @@ module Sigfactory
           return "it reads #{answer.reads}, not #{member.reads}" unless answer.reads == member.reads
         elsif answer.reads
           return "it is an attribute reader of #{answer.reads}, not the method sigfactory checked"
+        elsif (generator = member.generator)
+          return "it is not made by #{generator.sub(/@\d+\z/, "")} of #{member.gem}/#{member.path}, which the type was checked for" unless answer.defined_as == "generated" && answer.defined_by == generator
         elsif member.defined_by
           return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless answer.defined_as == "statement" && answer.defined_by == member.defined_by
         else

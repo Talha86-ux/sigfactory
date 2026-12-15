@@ -24,7 +24,10 @@ require "rbs"
 require_relative "contracts"
 require_relative "../dependencies/locked_files"
 require_relative "../../lib/sigfactory/bodies"
+require_relative "../dependencies/inventory"
 require_relative "../../lib/sigfactory/contracts"
+require_relative "../../lib/sigfactory/facts"
+require_relative "../../lib/sigfactory/reflect"
 require_relative "../../lib/sigfactory/outline"
 require_relative "../../lib/sigfactory/signatures"
 
@@ -33,6 +36,7 @@ module Contracts
     FILE = Sigfactory::Contracts::FILE
     LOCK = File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__)
     COMMAND = "ruby verification/contracts/shipped.rb --cache DIR"
+    ARCHIVES = "ruby verification/dependencies/reviewed_archives.rb DIR"
 
     class Refused < StandardError; end
 
@@ -68,7 +72,11 @@ module Contracts
           typed = members&.fetch(method) do
             raise Refused, "the committed file has no member of #{method}: run `#{COMMAND}`"
           end&.with(type: row.fetch(:type))
-          typed ||= member(folder, row, sources ||= locked(folder, lock, cache), lock, cache)
+          typed ||= if row[:generator]
+                      generated(folder, row, reviewed, cache)
+                    else
+                      member(folder, row, sources ||= locked(folder, lock, cache), lock, cache)
+                    end
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], assumed: assumed(folder))
         end
       end
@@ -101,8 +109,14 @@ module Contracts
 
     # The type parses as one RBS method type, and each class, module,
     # interface, and alias it names is named from the root.
+    # A type made for each value of the app holds the values as %{key}, so
+    # a name stands in for each while it is parsed.
     def self.type(folder, row)
-      parsed = RBS::Parser.parse_method_type(row.fetch(:type))
+      keys = row.fetch(:type).scan(/%\{(\w+)\}/).flatten.uniq
+      unknown = keys - Sigfactory::Facts::EXPANSION_KEYS.keys
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that holds %{#{unknown.join('}, %{')}}, which no value of the app fills" unless unknown.empty?
+
+      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
       relative = []
@@ -118,6 +132,58 @@ module Contracts
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{relative.uniq.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written"
     rescue RBS::ParsingError => e
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type (#{e.message.lines.first.chomp})"
+    end
+
+    # A name of each kind for each value an app fills a type with, so that
+    # the type parses.
+    STAND_INS = { scope: "scope", model: "Model" }.freeze
+
+    # The member of the methods that one def of the library makes for each
+    # value the app holds. Its evidence is the generator's reviewed body:
+    # the body is read from each archive in the cache at the version the
+    # reviewed list names, and stands only where its digest is the one
+    # someone read. The def line that makes the method is found once in
+    # that body. The shop's lock is not read, since the gem may not be in
+    # it.
+    def self.generated(folder, row, reviewed, cache)
+      method = row.fetch(:method)
+      owner, name = method.split("#", 2)
+      generator = row.fetch(:generator)
+      expands = row.fetch(:expands)
+      unless Sigfactory::Reflect::EXPANSIONS.key?(expands)
+        raise Refused, "#{folder.name} gives #{method} for each value of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
+      end
+      raise Refused, "#{folder.name} gives #{method}, which #{generator} makes: the generator's body is read from its archives, so run `#{COMMAND}` after `#{ARCHIVES}`" unless cache
+
+      premise = premise(folder, generator, reviewed)
+      bodies = reviewed.fetch("#{premise.gem} #{premise.path} #{premise.key}").fetch("reviewed")
+      read = bodies.filter_map do |digest, id|
+        file = File.join(cache, "#{id}.gem")
+        next unless File.file?(file)
+
+        source = nil
+        Inventory.sources(file) { |path, entry| source = entry.read if path == premise.path }
+        body = source && Sigfactory::Bodies.of(source).find { _1.key == premise.key }
+        [id, source, body] if body&.digest == digest
+      end
+      if read.empty?
+        raise Refused, "#{folder.name} gives #{method}, which #{generator} makes, and no archive in the cache holds a body of it that someone read " \
+                       "(#{bodies.values.sort.join(', ')}): run `#{ARCHIVES}`"
+      end
+
+      text = row.fetch(:defined_by)
+      keeps = row[:keeps]
+      # The made method is text the generator evaluates, where a value of
+      # the app stands as an interpolation, such as `@current_#{mapping}`.
+      kept = keeps && /#{Regexp.escape(keeps).gsub(/%\\{\w+\\}/, '#\{\w+\}')}\s*(?:\|\||&&)?=[^=]/
+      read.each do |id, source, body|
+        held = source.lines[(body.first - 1)..(body.last - 1)]
+        lines = held.count { _1.strip == text }
+        raise Refused, "#{folder.name} gives #{method}, made by the line #{text.inspect}, which #{id} #{premise.path} holds #{lines} times in #{generator}: name a line it holds once" unless lines == 1
+        raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
+      end
+      Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:)
     end
 
     # The premise of one `by:` method: its reviewed bodies, in a file the
@@ -189,7 +255,7 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{path} writes no #{keeps}"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: [])
+                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: [], generator: nil, expands: nil)
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
@@ -230,7 +296,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [])
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
     end
 
     # The calls that make Ruby's own attribute readers.
@@ -279,7 +345,7 @@ module Contracts
                        "and writers: names #{named.empty? ? "none" : named.join(', ')}: name each public writer in writers:, so the gem withholds the type where the app calls one"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads),
-                                        reaches: nil, writers: named)
+                                        reaches: nil, writers: named, generator: nil, expands: nil)
     end
 
     # Each def of the contract's gems in the shop's lock that writes the

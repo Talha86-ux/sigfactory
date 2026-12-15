@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 5 #: Integer
+    FORMAT = 6 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -63,6 +63,15 @@ module Sigfactory
     # to it does, with the reader's writers, or the variable a def keeps
     # its value in, as `@errors ||= Errors.new(self)` does: a write of the
     # app's takes it away the same way.
+    #
+    # generator is the key of a def, as Bodies writes it, whose body
+    # defines the method when it runs, as Devise's `define_helpers` does
+    # with `class_eval` for each mapping: Ruby names a line inside that
+    # body as the method's source location. Such a member is a template
+    # until the app's values fill it. expands names the values the booted
+    # app gives (Reflect::EXPANSIONS), and name, type, and reaches hold
+    # `%{scope}` and `%{model}` until `expand` puts one value's in; a
+    # member of the shipped file never has one without the other.
     Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -74,7 +83,9 @@ module Sigfactory
       :statement, #: String?
       :reads, #: String?
       :reaches, #: String?
-      :writers #: Array[String]
+      :writers, #: Array[String]
+      :generator, #: String?
+      :expands #: String?
     )
 
     # assumed holds what the type takes for granted and cannot show, each
@@ -137,26 +148,64 @@ module Sigfactory
       end
     end
 
-    # The methods the contracts type, each once, by owner and name: what
-    # the booted app is asked about beside the methods they stand on.
+    # The methods the contracts type, each once, by owner and name, with
+    # the values a template's name is filled with: what the booted app is
+    # asked about beside the methods they stand on. The app fills a
+    # template's name with its own values before it answers.
     # @rbs contracts: Array[Contract]
-    #: (Array[Contract]) -> Array[[String, String]]
+    #: (Array[Contract]) -> Array[[String, String, String?]]
     def self.typed(contracts)
-      pairs = contracts.flat_map(&:typed).map { [_1.owner, _1.name] } #: Array[[String, String]]
-      pairs.uniq.sort
+      rows = contracts.flat_map(&:typed).map { [_1.owner, _1.name, _1.expands] } #: Array[[String, String, String?]]
+      rows.uniq.sort_by { [_1, _2, _3.to_s] }
+    end
+
+    # Each contract with its template members filled by the app's values:
+    # one member for each value the app gave, none where it gave none. A
+    # member that is no template stays as it is.
+    # @rbs contracts: Array[Contract]
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
+    def self.expand(contracts, expansions)
+      contracts.map do |contract|
+        next contract if contract.typed.none?(&:expands)
+
+        contract.with(typed: contract.typed.flat_map { filled(_1, expansions) })
+      end
+    end
+
+    # The member once for each value of its expansion, filled with that
+    # value; a member that is no template, as it is.
+    # @rbs member: Member
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]
+    def self.filled(member, expansions)
+      source = member.expands
+      return [member] unless source
+
+      values = expansions&.fetch(source, nil) || [] #: Array[Hash[String, String]]
+      values.map do |value|
+        fill = value.to_h { [_1.to_sym, _2] }
+        reaches = member.reaches
+        member.with(name: format(member.name, **fill), type: format(member.type, **fill), reaches: reaches && format(reaches, **fill), expands: nil)
+      end
     end
 
     # Whether the answers leave out a method the contracts stand on or
-    # type, so the app has to be asked again. bodies and typed are nil for
-    # facts that were asked about none.
+    # type, or the values a template is filled with, so the app has to be
+    # asked again. bodies, typed, and expansions are nil for facts that
+    # were asked about none.
     # @rbs contracts: Array[Contract]
     # @rbs bodies: Array[Facts::Body]?
     # @rbs typed: Array[Facts::TypedMethod]?
-    #: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?) -> bool
-    def self.unanswered?(contracts, bodies, typed)
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.unanswered?(contracts, bodies, typed, expansions = nil)
+      return true if contracts.flat_map(&:typed).any? { (source = _1.expands) && !expansions&.key?(source) }
+
       answered = (bodies || []).to_set { [_1.gem, _1.path, _1.key] }
       held = (typed || []).to_set { [_1.owner, _1.name] }
-      contracts.flat_map(&:premises).any? { !answered.include?([_1.gem, _1.path, _1.key]) } || typed(contracts).any? { !held.include?(_1) }
+      contracts.flat_map(&:premises).any? { !answered.include?([_1.gem, _1.path, _1.key]) } ||
+        typed(expand(contracts, expansions)).any? { !held.include?([_1, _2]) }
     end
 
     # Each contract with the premises that do not hold in the app that
@@ -239,7 +288,14 @@ module Sigfactory
                                shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"),
                                defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at),
                                reads: optional(member, "reads", typed_at), reaches: optional(member, "reaches", typed_at),
-                               writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") })
+                               writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") },
+                               generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at))
+            # A template is filled by the app's values, and its values fill
+            # only a template.
+            unless entry.expands.nil? == [entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
+              raise Invalid, "#{typed_at}: a member names the values it is filled with (expands) exactly when its name, type, or reaches holds %{...}"
+            end
+            raise Invalid, "#{typed_at}: a template member is defined by a generator" if entry.expands && entry.generator.nil?
             # Two types for one method would make the one an app gets
             # depend on the order of the file.
             other = typed[[entry.owner, entry.name]]

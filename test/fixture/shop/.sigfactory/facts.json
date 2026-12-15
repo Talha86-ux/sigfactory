@@ -1,5 +1,5 @@
 {
-  "sigfactory": 36,
+  "sigfactory": 37,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -75666,6 +75666,8 @@
           "DECLARED",
           "ENUM_OPTIONS",
           "ENUM_TYPE",
+          "EXPANSIONS",
+          "EXPANSION_FORMS",
           "IN_ZONE",
           "KEYWORD",
           "MISSING_TARGETS",
@@ -76025,6 +76027,17 @@
             ]
           },
           {
+            "name": "expansions",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "request"
+              ]
+            ]
+          },
+          {
             "name": "extensions",
             "singleton": true,
             "visibility": "public",
@@ -76036,6 +76049,21 @@
               [
                 "req",
                 "untyped"
+              ]
+            ]
+          },
+          {
+            "name": "filled",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "request"
+              ],
+              [
+                "req",
+                "expansions"
               ]
             ]
           },
@@ -77368,6 +77396,10 @@
       "nesting": []
     },
     {
+      "path": "::Devise::Controllers::Helpers",
+      "nesting": []
+    },
+    {
       "path": "::Dimensions",
       "nesting": []
     },
@@ -77961,6 +77993,24 @@
       "detail": null
     },
     {
+      "gem": "devise",
+      "version": null,
+      "path": "lib/devise.rb",
+      "key": "Devise.add_mapping@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "devise",
+      "version": null,
+      "path": "lib/devise/controllers/helpers.rb",
+      "key": "Devise::Controllers::Helpers.define_helpers@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
       "gem": "mail",
       "version": "2.9.1",
       "path": "lib/mail/mail.rb",
@@ -77977,6 +78027,15 @@
       "digest": "fccdb4581df5ca2cd2257f22b3b7bd01623046acf340311b8cdd9065eba43811",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "warden",
+      "version": null,
+      "path": "lib/warden/proxy.rb",
+      "key": "Warden::Proxy#authenticate@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
     }
   ],
   "typed_methods": [
@@ -78002,8 +78061,8 @@
       "state": "defined",
       "gem": "activesupport",
       "path": "lib/active_support/core_ext/module/attr_internal.rb",
-      "defined_as": "unread",
-      "defined_by": null,
+      "defined_as": "generated",
+      "defined_by": "Module#attr_internal_define@0",
       "reads": "@_request",
       "ahead": [
         {
@@ -78018,8 +78077,8 @@
       "state": "defined",
       "gem": "activesupport",
       "path": "lib/active_support/core_ext/module/attr_internal.rb",
-      "defined_as": "unread",
-      "defined_by": null,
+      "defined_as": "generated",
+      "defined_by": "Module#attr_internal_define@0",
       "reads": "@_response",
       "ahead": [
         {
@@ -78148,6 +78207,9 @@
       "ahead": []
     }
   ],
+  "expansions": {
+    "devise_mappings": []
+  },
   "patches": [
     {
       "name": "Array",

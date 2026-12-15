@@ -9,11 +9,15 @@
 # on no gem, and a statement that defines a method that no file or two
 # files hold, a delegate statement whose by: leaves out Module#delegate or
 # the generate it calls,
-# and a reader of a variable with a writer that by: leaves out.
+# a reader of a variable with a writer that by: leaves out, and a method a
+# generator makes whose body no archive of the cache holds as read.
 
 require "minitest/autorun"
 require "hegel"
+require "rubygems/package"
+require "stringio"
 require "tmpdir"
+require "zlib"
 require_relative "shipped"
 
 class ShippedTest < Minitest::Test
@@ -78,7 +82,7 @@ end
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
-    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
     expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.
@@ -155,7 +159,7 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil }], contract.gives
     # A method of def self.name is named with a dot, as the reviewed list keys it.
     contract.gives("ParcelPost::Stamp#ink", "() -> ::String", by: ["ParcelPost.ink", "ParcelPost::<<self#press"])
     assert_equal ["ParcelPost.ink", "ParcelPost::<<self#press"], contract.gives.last.fetch(:by)
@@ -168,6 +172,10 @@ end
     assert_match(/keeps: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code", keeps: "code") }.message)
     assert_match(/keeps: names the variable of a def, so it goes without reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", keeps: "@_seal") }.message)
     assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
+    assert_match(/generator: and expands: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp.define_marks", generator: "ParcelPost::Stamp.define_marks", defined_by: "def x", shape: "()") }.message)
+    assert_match(/generator: names a method of by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp#code", generator: "ParcelPost::Stamp.define_marks", expands: "devise_mappings", defined_by: "def x", shape: "()") }.message)
+    assert_match(/hold %\{...\} exactly when generator:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp#code") }.message)
+    assert_match(/keeps: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code", keeps: "@code_%{scope}") }.message)
   end
 
   LINES = "module ParcelPost\n  class Stamp\n    delegate :tag, to: :label\n    attr_internal :seal\n    def code(size = 1) = @code\n  end\nend\n"
@@ -334,5 +342,59 @@ end
     assert_match(%r{parcel_post lib/parcel_post/boot\.rb:1 writes @_seal outside a def}, message)
     message = mentioning({ STAMP => SEALS }) { sealed(root("gems/parcel_post/stamp_inks" => HEAD + by_reader(["ParcelPost::Stamp#code"], writers: []).sub("#seal", "#ink")), reviewed:) }
     assert_match(/no file it stands on in the shop's lock names ink in a call of attr_reader/, message)
+  end
+
+  # A method that one def of the gem makes for each value of the app. The
+  # gem need not be in the shop's lock: the generator's body is read from
+  # the gem's archive at each version the reviewed list names, and must
+  # have the digest someone read.
+  MARKS = "module ParcelPost\n  class Stamp\n    def self.define_marks(name)\n      class_eval <<~RUBY, __FILE__, __LINE__ + 1\n        def mark_\#{name}\n          @mark_\#{name} ||= Mark.new\n        end\n      RUBY\n    end\n  end\nend\n"
+  DEFINE = "ParcelPost::Stamp.define_marks"
+  MARKED = %(    stands_on "parcel_post", "#{STAMP}" => ["#{DEFINE}: def mark_\#{name}"]\n)
+
+  def by_generator(type = "() -> ::%{model}?", line: 'def mark_#{name}', expands: "devise_mappings", keeps: "@mark_%{scope}")
+    %(    gives "ParcelPost::Stamp#mark_%{scope}", #{type.inspect}, by: ["#{DEFINE}"], generator: "#{DEFINE}", expands: #{expands.inspect}, ) +
+      %(defined_by: #{line.inspect}, shape: "()", keeps: #{keeps.inspect}\n)
+  end
+
+  # A cache with the made-up gem's archive at one version, holding source.
+  def archive(source, id = "parcel_post-1.2.0")
+    cache = Dir.mktmpdir
+    Minitest.after_run { FileUtils.remove_entry(cache) }
+    gz = StringIO.new(+"")
+    Zlib::GzipWriter.wrap(gz) do |writer|
+      Gem::Package::TarWriter.new(writer) { _1.add_file_simple(STAMP, 0o644, source.bytesize) { |io| io.write(source) } }
+    end
+    File.open(File.join(cache, "#{id}.gem"), "wb") do |file|
+      Gem::Package::TarWriter.new(file) { _1.add_file_simple("data.tar.gz", 0o644, gz.string.bytesize) { |io| io.write(gz.string) } }
+    end
+    cache
+  end
+
+  def marks_reviewed(digest) = { "form" => REVIEWED.fetch("form"), "parcel_post #{STAMP} #{DEFINE}@0" => { "claim" => "define_marks makes mark_<name>.", "reviewed" => { digest => "parcel_post-1.2.0" } } }
+
+  def test_a_method_a_generator_makes_ships_with_the_generator_read_from_its_archive
+    digest = Sigfactory::Bodies.of(MARKS).find { _1.key == "#{DEFINE}@0" }.digest
+    dir = root("gems/parcel_post/stamp_made" => MARKED + by_generator)
+    contract = C.read(text(dir, reviewed: marks_reviewed(digest), cache: archive(MARKS))).first
+    member = contract.typed.first
+    assert_equal ["ParcelPost::Stamp", "mark_%{scope}", "parcel_post", STAMP, "()", "() -> ::%{model}?", 'def mark_#{name}', "#{DEFINE}@0", "devise_mappings", "@mark_%{scope}", nil],
+                 [member.owner, member.name, member.gem, member.path, member.shape, member.type, member.statement, member.generator, member.expands, member.reaches, member.defined_by]
+    assert_equal [["parcel_post", STAMP, "#{DEFINE}@0", [digest]]], contract.premises.map { [_1.gem, _1.path, _1.key, _1.bodies] }
+
+    no_archive = assert_raises(Contracts::Shipped::Refused) { text(dir, reviewed: marks_reviewed(digest), cache: Dir.mktmpdir) }.message
+    assert_match(/no archive in the cache holds a body of it that someone read \(parcel_post-1\.2\.0\): run `ruby verification\/dependencies\/reviewed_archives\.rb DIR`/, no_archive)
+    unread = assert_raises(Contracts::Shipped::Refused) { text(dir, reviewed: marks_reviewed("0" * 64), cache: archive(MARKS)) }.message
+    assert_match(/no archive in the cache holds a body of it that someone read/, unread)
+    assert_match(/run `ruby verification\/contracts\/shipped\.rb --cache DIR` after/, assert_raises(Contracts::Shipped::Refused) { text(dir, reviewed: marks_reviewed(digest), cache: nil) }.message)
+
+    missing = root("gems/parcel_post/stamp_made_lines" => MARKED + by_generator(line: 'def seal_#{name}'))
+    assert_match(/made by the line .*def seal_.*, which parcel_post-1\.2\.0 #{STAMP} holds 0 times/, assert_raises(Contracts::Shipped::Refused) { text(missing, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
+    unkept = root("gems/parcel_post/stamp_made_kept" => MARKED + by_generator(keeps: "@seal_%{scope}"))
+    assert_match(/keeps its value in @seal_%{scope}, and #{DEFINE} in parcel_post-1\.2\.0 #{STAMP} writes no such variable/, assert_raises(Contracts::Shipped::Refused) { text(unkept, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
+    elsewhere = root("gems/parcel_post/stamp_made_where" => MARKED + by_generator(expands: "stamp_inks"))
+    assert_match(/for each value of stamp_inks, which the app is not asked for/, assert_raises(Contracts::Shipped::Refused) { text(elsewhere, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
+    colored = root("gems/parcel_post/stamp_made_colors" => MARKED + by_generator("() -> ::%{color}"))
+    assert_match(/a type that holds %\{color\}, which no value of the app fills/, assert_raises(Contracts::Shipped::Refused) { text(colored, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
   end
 end

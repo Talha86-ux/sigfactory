@@ -16,17 +16,19 @@ class DeviseCertificateTest < Minitest::Test
   def accepted(signatures: DeviseCase::WRITTEN, mappings: [DeviseCase::MAPPING]) =
     certified("devise", report: { mappings: }, signatures:)
 
-  # `current_user` stays untyped; a signature that said bool would be one
-  # the model does not give it.
+  # `current_user` is the mapping's class or nil; a signature that said
+  # bool would be one the model does not give it.
   def test_the_written_returns_are_accepted_and_each_change_is_refused
     assert_certificate(
-      "a return changed in the rbs" => { signatures: DeviseCase::WRITTEN.sub("def current_user: () -> untyped", "def current_user: () -> bool") },
-      "a signed in helper turned untyped" => { signatures: DeviseCase::WRITTEN.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped") }
+      "a return changed in the rbs" => { signatures: DeviseCase::WRITTEN.sub("def current_user: () -> ::User?", "def current_user: () -> bool") },
+      "a signed in helper turned untyped" => { signatures: DeviseCase::WRITTEN.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped") },
+      "a current helper turned untyped" => { signatures: DeviseCase::WRITTEN.sub("def current_user: () -> ::User?", "def current_user: () -> untyped") }
     ) { |**change| accepted(**change) }
   end
 
+  # Another class or nil is no kind of the model: the mapping names one.
   def test_a_return_that_no_kind_names_is_not_certified
-    assert_raises(KeyError, RuntimeError) { accepted(signatures: DeviseCase::WRITTEN.sub("def current_user: () -> untyped", "def current_user: () -> ::User?")) }
+    assert_raises(KeyError, RuntimeError) { accepted(signatures: DeviseCase::WRITTEN.sub("def current_user: () -> ::User?", "def current_user: () -> ::Admin?")) }
   end
 
   def test_a_helper_that_the_rbs_lost_is_not_certified
@@ -36,7 +38,7 @@ class DeviseCertificateTest < Minitest::Test
 
   # As many mappings as MANY, each with its four helpers.
   NAMES = (1..MANY).map { "member#{_1}" }.freeze
-  HELPERS = "def current_user: () -> untyped\ndef user_signed_in?: () -> bool\n" \
+  HELPERS = "def current_user: () -> ::User?\ndef user_signed_in?: () -> bool\n" \
     "def authenticate_user!: (?untyped) -> untyped\ndef user_session: () -> untyped\n"
 
   def wide(last = HELPERS)

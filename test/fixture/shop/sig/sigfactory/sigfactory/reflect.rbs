@@ -5,6 +5,8 @@ module ::Sigfactory::Reflect
   DECLARED: untyped
   ENUM_OPTIONS: untyped
   ENUM_TYPE: untyped
+  EXPANSIONS: untyped
+  EXPANSION_FORMS: untyped
   IN_ZONE: untyped
   KEYWORD: untyped
   MISSING_TARGETS: untyped
@@ -36,7 +38,9 @@ module ::Sigfactory::Reflect
   def self.delegated: (untyped klass, untyped dirs, untyped relation) ?{ (untyped) -> untyped } -> untyped
   def self.eager_load: (untyped root, untyped roots) ?{ (untyped) -> untyped } -> untyped
   def self.enums: (untyped klass, untyped untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.expansions: (untyped request) ?{ (untyped) -> untyped } -> untyped
   def self.extensions: (untyped reflection, untyped untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.filled: (untyped request, untyped expansions) ?{ (untyped) -> untyped } -> untyped
   def self.generated: (untyped klass, untyped dirs) ?{ (untyped) -> untyped } -> untyped
   def self.generated_class_methods: (untyped klass, untyped dirs) ?{ (untyped) -> untyped } -> untyped
   def self.held?: (untyped klass, untyped reflection, untyped target, untyped checked) ?{ (untyped) -> untyped } -> untyped

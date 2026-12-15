@@ -149,6 +149,31 @@ module Sigfactory
     # : (String, String) -> void
     def self.write: (String, String) -> void
 
+    # The forms a value of an expansion has to fit: a scope goes into a
+    # method's name, and a model is a class's name.
+    EXPANSION_FORMS: Hash[String, Regexp]
+
+    # The values a template of a shipped contract is filled with, by the
+    # name the template gives (its `expands`), each read from the booted
+    # app as the scope and the model it fills. A library that defines
+    # methods for each value at boot keeps the values here, and the
+    # template's names are the ones it made for them.
+    EXPANSIONS: Hash[String, ^() -> Array[Hash[String, String]]]
+
+    # The values of each expansion a row of the request names, nil when
+    # it names none. A value that does not fit the forms is left out: no
+    # name or type can be made of it.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # : (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
+    def self.expansions: (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
+
+    # The request's rows with each template filled by the values of its
+    # expansion: one row for each value, none where the app gave none.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Array[Hash[String, untyped]]?, Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, untyped]]?
+    def self.filled: (Array[Hash[String, untyped]]?, Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, untyped]]?
+
     # What the app holds of each method of a library that a shipped
     # contract stands on, nil when the request names none. Definitions is
     # loaded here and not at the top: it needs Prism, and an app that no

@@ -103,9 +103,9 @@ class BootedContractsTest < Minitest::Test
     C::Contract.new(
       name: "mailers",
       premises: [premise("actionpack", PATHS, path, [digest.("actionpack", PATHS, path)]), premise("actionmailer", MAILER, mail, [digest.("actionmailer", MAILER, mail)])],
-      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: []),
+      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil),
               C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
-                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])],
+                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)],
       assumed: []
     )
   end
@@ -166,7 +166,7 @@ class BootedContractsTest < Minitest::Test
         digest = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", path))).find { _1.key == key }.digest
         premises << premise("actionpack", path, key, [digest])
         member = C::Member.new(owner: owner, name: "redirect_to", gem: "actionpack", path: path, shape: shape,
-                               type: type, defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
+                               type: type, defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
         C::Contract.new(name: part, premises: premises.dup, typed: [member], assumed: [])
       end
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
@@ -486,7 +486,10 @@ class BootedContractsTest < Minitest::Test
   def test_the_shops_facts_answer_for_the_shipped_contracts
     asked = C.asked(C.shipped).flat_map { |each| each.keys.map { [each.gem, each.path, _1] } }
     assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
-    assert_equal C.typed(C.shipped), Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
+    # A member made for each mapping of an app is asked about once filled,
+    # and the shop holds no Devise, so it fills none.
+    assert_equal({ "devise_mappings" => [] }, Shop.facts.expansions)
+    assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
 
@@ -505,7 +508,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     C::Contract.new(name: "headers", premises: [premise("actionpack", PATHS, path, [body])],
                     typed: [C::Member.new(owner: "ActionController::Metal", name: "headers", gem: "actionpack", path: METAL, shape: shape, type: "#{shape} -> ::Hash[untyped, untyped]",
-                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, reaches: nil, writers: [])], assumed: [])
+                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], assumed: [])
   end
 
   def test_a_method_a_delegate_line_defines_is_typed_while_that_line_defines_it
@@ -549,7 +552,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     [C::Contract.new(name: "action names", premises: [premise("actionpack", PATHS, path, [body])],
                      typed: [C::Member.new(owner: "AbstractController::Base", name: "action_name", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String",
-                                           defined_by: nil, statement: nil, reads: "@_action_name", reaches: nil, writers: [])],
+                                           defined_by: nil, statement: nil, reads: "@_action_name", reaches: nil, writers: [], generator: nil, expands: nil)],
                      assumed: ["the controller runs inside a request that dispatch set"])]
   end
 
@@ -595,6 +598,81 @@ class BootedContractsTest < Minitest::Test
       assert_match(/^  def action_name: \(\) .* -> untyped$/, File.read(base))
       _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
       assert_includes out, "AbstractController::Base method action_name: sigfactory has a type for it, and here it is no attribute reader of @_action_name, which the type is for, so it stays untyped\n"
+    end
+  end
+
+  # A contract on the methods one def of a library makes for each value of
+  # the app, as Devise's define_helpers makes current_user for each
+  # mapping. The shop's lock holds no Devise, so this test stands in for
+  # both halves, and the shipped Devise rows are held to their archive by
+  # the builder's own test. The mappings are a stand-in Devise module
+  # that answers `mappings` as Devise does, and the generator is Action
+  # View's register_detail, which makes `def <name>` in its own body
+  # through module_eval with its own file and line, as define_helpers
+  # does. The type is invented.
+  LOOKUP = "lib/action_view/lookup_context.rb"
+  REGISTER = "ActionView::LookupContext.register_detail@0"
+  ACCESSORS = "ActionView::LookupContext::Accessors"
+  MAPPINGS = <<~RUBY
+    module Devise
+      Mapping = Struct.new(:name, :class_name)
+
+      def self.mappings = { customer: Mapping.new(:customer, "Customer") }
+    end
+
+    ActionView::LookupContext.register_detail(:customer) { [] }
+  RUBY
+
+  def details(dir)
+    body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionview", LOOKUP))).find { _1.key == REGISTER }.digest
+    [C::Contract.new(name: "details", premises: [premise("actionview", LOOKUP, REGISTER, [body])],
+                     typed: [C::Member.new(owner: ACCESSORS, name: "%{scope}", gem: "actionview", path: LOOKUP, shape: "()", type: "() -> ::%{model}?",
+                                           defined_by: nil, statement: 'def #{name}', reads: nil, writers: [], generator: REGISTER, expands: "devise_mappings",
+                                           reaches: "@%{scope}_seen")],
+                     assumed: ["each mapping keeps its class"])]
+  end
+
+  def test_a_method_a_reviewed_def_makes_for_each_mapping_is_typed_while_that_def_made_it
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/mappings.rb", MAPPINGS)
+      contracts = details(dir)
+      accessors = File.join(dir, "sig/sigfactory/action_view/lookup_context/accessors.rbs")
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal({ "devise_mappings" => [{ "scope" => "customer", "model" => "Customer" }] }, facts.expansions)
+      held = facts.typed_methods.find { _1.name == "customer" } or flunk("the app was not asked about customer")
+      assert_equal [ACCESSORS, "defined", "actionview", LOOKUP, "generated", REGISTER], [held.owner, held.state, held.gem, held.path, held.defined_as, held.defined_by]
+      _, why, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes File.read(accessors), "  def customer: () -> ::Customer?\n", why.lines.grep(/customer/).join
+      _, out, = Shop.sigfactory(dir, "assumed", contracts: contracts)
+      assert_includes out, "#{ACCESSORS}#customer: each mapping keeps its class\n"
+
+      # A file of the app writes the variable the made method keeps its
+      # value in.
+      Probe.write(dir, "app/services/seer.rb", <<~RUBY)
+        class Seer
+          def see(context) = context.instance_variable_set(:@customer_seen, true)
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      assert_match(/^  def customer: \(\) .* -> untyped$/, File.read(accessors))
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "#{ACCESSORS} method customer: sigfactory has a type for it as a method that reads @customer_seen, and a file of the app writes @customer_seen (app/services/seer.rb), so it stays untyped\n"
+      File.delete(File.join(dir, "app/services/seer.rb"))
+
+      # The app makes the method with a def of its own, after the mapping
+      # made it: initializers run in the order of their names.
+      Probe.write(dir, "config/initializers/plain_customer.rb", <<~RUBY)
+        ActionView::LookupContext::Accessors.module_eval { def customer = @details[:customer] }
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      assert_match(/^  def customer: \(\) .* -> untyped$/, File.read(accessors))
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "#{ACCESSORS} method customer: sigfactory has a type for it, and here it is defined in config/initializers/plain_customer.rb, not in actionview/#{LOOKUP}, so it stays untyped\n"
     end
   end
 end

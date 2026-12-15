@@ -256,8 +256,11 @@ module Sigfactory
       answering, typed = resolved.partition { answers_any?(_1) }
       untyped_constants = answering.reject { declared&.include?(_1) || own.include?(_1) }.sort
       enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
+      # Devise's mappings and the like are made when the routes load, so the
+      # app holds them by now.
+      expansions = expansions(asked["typed_methods"])
       facts = {
-        sigfactory: 36,
+        sigfactory: 37,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -275,6 +278,7 @@ module Sigfactory
         libraries: libraries,
         bodies: nil,
         typed_methods: nil,
+        expansions: expansions,
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
@@ -289,8 +293,61 @@ module Sigfactory
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
       facts[:bodies] = bodies(asked["bodies"], root)
-      facts[:typed_methods] = typed_methods(asked["typed_methods"], root)
+      facts[:typed_methods] = typed_methods(filled(asked["typed_methods"], expansions), root)
       File.write(path, JSON.generate(facts))
+    end
+
+    # The forms a value of an expansion has to fit: a scope goes into a
+    # method's name, and a model is a class's name.
+    EXPANSION_FORMS = { "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/ }.freeze #: Hash[String, Regexp]
+
+    # The values a template of a shipped contract is filled with, by the
+    # name the template gives (its `expands`), each read from the booted
+    # app as the scope and the model it fills. A library that defines
+    # methods for each value at boot keeps the values here, and the
+    # template's names are the ones it made for them.
+    EXPANSIONS = {
+      # Devise defines current_<scope> and its other helpers for each
+      # mapping that devise_for made; the mapping's class is the user it
+      # signs in. Devise.mappings is keyed by the scope.
+      "devise_mappings" => lambda do
+        next [] unless Object.const_defined?(:Devise)
+
+        devise = Object.const_get(:Devise) #: untyped
+        next [] unless devise.respond_to?(:mappings)
+
+        devise.mappings.values.map { { "scope" => _1.name.to_s, "model" => _1.class_name.to_s } }
+      end
+    }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
+
+    # The values of each expansion a row of the request names, nil when
+    # it names none. A value that does not fit the forms is left out: no
+    # name or type can be made of it.
+    # @rbs request: Array[Hash[String, untyped]]?
+    #: (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
+    def self.expansions(request)
+      names = (request || []).filter_map { _1["expands"] }.uniq.sort
+      return nil if names.empty?
+
+      names.to_h do |name|
+        reader = EXPANSIONS.fetch(name, nil)
+        values = reader ? reader.call : [] #: Array[Hash[String, String]]
+        [name, values.select { |value| EXPANSION_FORMS.all? { |key, form| value[key].to_s.match?(form) } }.uniq.sort_by { _1.values }]
+      end
+    end
+
+    # The request's rows with each template filled by the values of its
+    # expansion: one row for each value, none where the app gave none.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Array[Hash[String, untyped]]?, Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, untyped]]?
+    def self.filled(request, expansions)
+      request&.flat_map do |row|
+        name = row["expands"] or next [row]
+        (expansions&.fetch(name, nil) || []).map do |value|
+          row.reject { |key, _| key == "expands" }.merge("name" => format(row.fetch("name"), **value.to_h { [_1.to_sym, _2] }))
+        end
+      end
     end
 
     # What the app holds of each method of a library that a shipped

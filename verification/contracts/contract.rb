@@ -134,7 +134,14 @@ module Contracts
       # def keeps its value in, as `@errors ||= Errors.new(self)` does, with
       # every def of the contract's gems that writes it in `by:`: a write of
       # the app's on such an object takes the type away.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil)
+      # For the methods that one def of the library makes for each value
+      # the app holds, as Devise's `define_helpers` makes `current_user`
+      # for each mapping, `generator:` names that def, which is in `by:`,
+      # `expands:` names where the booted app reads the values, and the
+      # method's name, its type, and `keeps:` hold them as `%{scope}`.
+      # `defined_by:` is then the text of the def line inside the
+      # generator's body, and `shape:` its parameters.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
@@ -155,10 +162,16 @@ module Contracts
 
         raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
         raise ArgumentError, "gives #{method}: a reader reads its variable itself, so through: goes without reads:" if through && reads
-        raise ArgumentError, "gives #{method}: keeps: names an instance variable, as \"@errors\"" unless keeps.nil? || (keeps.is_a?(String) && keeps.match?(/\A@[a-z_]\w*\z/))
-        raise ArgumentError, "gives #{method}: keeps: names the variable of a def, so it goes without reads:, through:, and defined_by:" if keeps && (reads || through || defined_by)
+        raise ArgumentError, "gives #{method}: keeps: names an instance variable, as \"@errors\"" unless keeps.nil? || (keeps.is_a?(String) && keeps.match?(generator ? /\A@[a-z_%][\w%{}]*\z/ : /\A@[a-z_]\w*\z/))
+        raise ArgumentError, "gives #{method}: keeps: names the variable of a def, so it goes without reads:, through:, and defined_by: (but for a method that generator: makes)" if keeps && (reads || through || (defined_by && generator.nil?))
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps: }
+        raise ArgumentError, "gives #{method}: generator: and expands: go together" unless generator.nil? == expands.nil?
+        raise ArgumentError, "gives #{method}: generator: names a method of by:" unless generator.nil? || by.include?(generator)
+        raise ArgumentError, "gives #{method}: a made method names the def line that makes it with defined_by: and shape:" if generator && defined_by.nil?
+        templated = [method, type, keeps].compact.any? { _1.include?("%{") }
+        raise ArgumentError, "gives #{method}: the name, the type, and keeps: hold %{...} exactly when generator: names the def that makes the method" unless templated == !generator.nil?
+
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands: }
       end
 
       # A value that the reviewed methods read while they run, and how the

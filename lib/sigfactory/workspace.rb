@@ -147,7 +147,7 @@ module Sigfactory
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
         bodies = Contracts.asked(@contracts).map(&:to_h)
-        typed = Contracts.typed(@contracts).map { |owner, name| { owner: owner, name: name } }
+        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands }.compact }
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?) }),
                    encoding: "UTF-8")
@@ -209,7 +209,7 @@ module Sigfactory
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
       unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
-      return reflect(claims, names, referenced, reading) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods)
+      return reflect(claims, names, referenced, reading) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -312,12 +312,14 @@ module Sigfactory
     # every run, as the outlines are. A write on the object of a class
     # that is plain in every checked file and in the booted app, with no
     # superclass but Object and no module mixed in, is not on an object of
-    # the library's, so it does not count.
+    # the library's, so it does not count. A method that a library made
+    # for a value of the app names its variable with that value, which the
+    # facts' expansions give.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
     def written_variables(checked, facts)
-      typed = @contracts.flat_map(&:typed)
+      typed = Contracts.expand(@contracts, facts.expansions).flat_map(&:typed)
       names = (typed.filter_map(&:reads) + typed.filter_map(&:reaches)).uniq
       writers = typed.flat_map(&:writers).uniq
       return {} if names.empty? && writers.empty?

@@ -6,10 +6,12 @@
 # on a test only when that test includes the helper module. A namespaced
 # or conditional `devise_for` is left untyped: the file does not settle
 # the model. The conformance sees `current_user` return that class or
-# nil. The signature leaves it untyped: `::User?` refuses `present?`,
-# `try`, and every call that sits behind `authenticate_user!`, and that
-# filter is not a type. `authenticate_user!` stays untyped because
-# failure throws. README.md beside this file says what it stands on.
+# nil, and the signature says so: `::User?`, the mapping's class or nil,
+# also behind `authenticate_user!`, since that filter is not a type.
+# `authenticate_user!` stays untyped because failure throws. The gem
+# ships the types of `current_<scope>` and `<scope>_signed_in?` for each
+# mapping the booted app holds, made by the reviewed `define_helpers`.
+# README.md beside this file says what it stands on.
 #
 # Boundary: this file reads the routes file, the test files, and what the
 # conformance saw, and writes signatures. It loads no gem;
@@ -77,10 +79,28 @@ module Contracts
       "current_<scope> returns the mapping class or nil",
       "a test helper include is written in the class body"
 
+    # The types of the two helpers that hold a value, for any mapping:
+    # `%{model}` is the mapping's class. The pipeline writes these
+    # constants, and the gem ships them.
+    CURRENT = "() -> ::%{model}?"
+    SIGNED_IN = "() -> bool"
+    GENERATOR = "Devise::Controllers::Helpers.define_helpers"
+
+    # The helpers are defined on Devise's module by one def for every
+    # mapping, so the gem types the methods that def made in the app, for
+    # the mappings the booted app holds.
+    gives "Devise::Controllers::Helpers#current_%{scope}", CURRENT,
+      by: [GENERATOR, "Devise.add_mapping", "Warden::Proxy#authenticate"], generator: GENERATOR, expands: "devise_mappings",
+      defined_by: 'def current_#{mapping}', shape: "()", keeps: "@current_%{scope}"
+    gives "Devise::Controllers::Helpers#%{scope}_signed_in?", SIGNED_IN,
+      by: [GENERATOR], generator: GENERATOR, expands: "devise_mappings", defined_by: 'def #{mapping}_signed_in?', shape: "()"
+
     CONTROLLER_HELPERS = "Devise::Test::ControllerHelpers"
     WARDEN_HELPERS = "Warden::Test::Helpers"
     # The kind of each written return that the model names.
     KINDS = { "bool" => "bool", "untyped" => "untyped" }.freeze
+    # A model's name as the mapping gives it.
+    MODEL = /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
 
     # Literal `devise_for :users` at the top of a draw block. A namespace
     # changes the model, and a condition chooses one, so neither is read.
@@ -204,8 +224,8 @@ module Contracts
       helpers = mappings.map { |row|
         name = row.fetch("name")
         <<~RBS
-          def current_#{name}: () -> untyped
-          def #{name}_signed_in?: () -> bool
+          def current_#{name}: #{format(CURRENT, model: row.fetch("model"))}
+          def #{name}_signed_in?: #{SIGNED_IN}
           def authenticate_#{name}!: (?untyped) -> untyped
           def #{name}_session: () -> untyped
         RBS
@@ -262,6 +282,7 @@ module Contracts
         raise "Devise current_#{row["name"]} was not #{row["model"]}" unless row["current"] == row["model"] && row["missing"] == "NilClass"
         raise "Devise #{row["name"]}_signed_in? was not bool" unless row["signed_in"] == "TrueClass" && row["signed_out"] == "FalseClass"
         raise "Bad Devise scope #{row["name"]}" unless row["name"].match?(/\A[a-z_]\w*\z/)
+        raise "Bad Devise model #{row["model"]}" unless row["model"].to_s.match?(MODEL)
       end
       raise "sign_in accepted no resource" unless page.observed["sign_in_without_resource"] == "ArgumentError"
       raise "login_as accepted no user" unless page.observed["login_as_without_user"] == "ArgumentError"
@@ -280,7 +301,7 @@ module Contracts
       if (row = report.fetch("mappings").first)
         name = row.fetch("name")
         probe.inherits "::ActionController::Base"
-        probe.accepts "current_#{name}", as: "untyped"
+        probe.accepts "current_#{name}", as: "::#{row.fetch("model")}?"
         probe.accepts "#{name}_signed_in?", as: "bool"
         probe.accepts "authenticate_#{name}!", as: "untyped"
         probe.refuses "current_#{name}(1)", as: "untyped", because: "Ruby::UnexpectedPositionalArgument"
@@ -307,14 +328,16 @@ module Contracts
       methods = report.fetch("mappings").flat_map do |row|
         name = row.fetch("name")
         [["current_#{name}", "current"], ["#{name}_signed_in?", "signedIn"], ["authenticate_#{name}!", "authenticate"], ["#{name}_session", "session"]]
-          .map { ["ActionController::Base", *_1] }
+          .map { ["ActionController::Base", *_1, row.fetch("model")] }
       end
-      methods += [[CONTROLLER_HELPERS, "sign_in", "signIn"], [WARDEN_HELPERS, "login_as", "loginAs"]]
-      methods.each do |owner, method, helper|
+      methods += [[CONTROLLER_HELPERS, "sign_in", "signIn", nil], [WARDEN_HELPERS, "login_as", "loginAs", nil]]
+      methods.each do |owner, method, helper, model|
         written = signatures.methods(owner, method.to_sym)
         raise "The written RBS declares #{owner}##{method} #{written.size} times" unless written.one?
         type = written.first.overloads.first.method_type.type.return_type.to_s
-        kind = KINDS.fetch(type) { raise "Devise return #{type} for #{method} is no kind of the model" }
+        # The mapping's own class or nil is the one model kind; another
+        # class or nil is no kind, so it is refused here.
+        kind = model && type == "::#{model}?" ? "optionalModel" : KINDS.fetch(type) { raise "Devise return #{type} for #{method} is no kind of the model" }
         lean.decide "writes", lean.tag(helper), lean.tag(kind), about: "What #{owner}##{method} gives, as the RBS writes it."
       end
     end

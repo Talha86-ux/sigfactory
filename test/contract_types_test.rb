@@ -14,7 +14,7 @@ class ContractTypesTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
   PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], assumed: [])
 
   FILE = "abstract_controller/base.rbs"
@@ -196,5 +196,38 @@ class ContractTypesTest < Minitest::Test
     assert_equal ["sigfactory has a type for it as a method that reads @_controller_path, and a file of the app writes @_controller_path (app/controllers/orders_controller.rb), so it stays untyped"], reasons.(app)
     assert_equal ["sigfactory has a type for it as a method that reads @_controller_path, and a file of the app calls controller_path= (app/controllers/orders_controller.rb), " \
                   "which writes any value it is given there, so it stays untyped"], reasons.(called)
+  end
+
+  # A method a def of the library makes for each of the app's values is a
+  # template filled with the value the facts hold, and is typed where the
+  # app's method is one that def made, and nowhere a file of the app
+  # writes the variable it keeps its value in.
+  def test_a_made_method_is_typed_where_the_def_that_was_checked_made_it
+    frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
+    template = MEMBER.with(name: "controller_%{scope}", type: "() -> ::%{model}", generator: "#{OWNER}.make@0", expands: "paths", reaches: "@controller_%{scope}")
+    made = C::Contract.new(name: "paths", premises: [PREMISE], typed: [template], assumed: ["each path is a String"])
+    values = { "paths" => [{ "scope" => "path", "model" => "String" }] }
+    held = { defined_as: "generated", defined_by: "#{OWNER}.make@0" }
+    with = ->(found = held, expansions = values) { facts(held: found).with(expansions: expansions) }
+    assert_equal plain.sub(UNTYPED, TYPED), written(with.(), [made]).fetch(FILE)
+    assert_empty reasons(with.(), [made])
+    assert_equal [["#{OWNER}#controller_path", "each path is a String"]], Sigfactory::Signatures.assumed(with.(), Shop.declarations, Shop.outlines, [made])
+    # Another def made it, or a def of its own is there.
+    [{ defined_as: "generated", defined_by: "#{OWNER}.other@0" }, { defined_as: "def", defined_by: nil }].each do |found|
+      assert_equal plain, written(with.(found), [made]).fetch(FILE), found.inspect
+      assert_equal frame.("it is not made by #{OWNER}.make of actionpack/#{PATH}, which the type was checked for"), reasons(with.(found), [made])
+    end
+    # A value the app did not give fills nothing.
+    assert_equal plain, written(with.(held, { "paths" => [{ "scope" => "name", "model" => "String" }] }), [made]).fetch(FILE)
+    assert_equal plain, written(with.(held, nil), [made]).fetch(FILE)
+    # A model no signature knows is no type.
+    unknown = { "paths" => [{ "scope" => "path", "model" => "Nowhere" }] }
+    assert_equal frame.("its type names Nowhere, which no signature the app reads declares"), reasons(with.(held, unknown), [made])
+    # A write of the app's to the variable it keeps its value in.
+    app = { "@controller_path" => "app/controllers/orders_controller.rb" }
+    untyped = Sigfactory::Signatures.untyped(with.(), Shop.declarations, Shop.outlines, [made], written: app).select { |owner, entry| owner == OWNER && entry.subject == "method controller_path" }
+    assert_equal [["sigfactory has a type for it as a method that reads @controller_path, and a file of the app writes @controller_path (app/controllers/orders_controller.rb), so it stays untyped",
+                   "leave @controller_path to actionpack, or declare controller_path on the app's class in the app's own signature files if you know its type there"]],
+                 untyped.map { [_2.reason, _2.fix] }
   end
 end

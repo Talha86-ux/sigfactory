@@ -12,7 +12,7 @@ class ContractsTest < Minitest::Test
   CREASE = C::Premise.new(gem: "paper", path: "lib/paper/sheet.rb", key: "Paper::Sheet#crease@0", bodies: %w[cc])
   INK = C::Premise.new(gem: "ink", path: "lib/ink.rb", key: "Ink.mix@0", bodies: %w[dd])
   FOLDS = C::Contract.new(name: "paper/folds", premises: [FOLD, CREASE],
-                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])], assumed: [])
+                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], assumed: [])
   INKS = C::Contract.new(name: "ink/mixes", premises: [INK, FOLD], typed: [], assumed: [])
 
   def body(premise, digest: premise.bodies.first, state: "active", detail: nil)
@@ -37,7 +37,7 @@ class ContractsTest < Minitest::Test
     # A method the contracts type is asked about too.
     assert C.unanswered?([FOLDS], bodies, nil)
     assert C.unanswered?([FOLDS], bodies, [held("Paper::Sheet", "crease")])
-    assert_equal [%w[Paper::Sheet fold]], C.typed([FOLDS, INKS])
+    assert_equal [["Paper::Sheet", "fold", nil]], C.typed([FOLDS, INKS])
   end
 
   def test_a_contract_stands_while_each_method_runs_a_body_that_was_checked
@@ -72,7 +72,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 5", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 6", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -87,8 +87,47 @@ class ContractsTest < Minitest::Test
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0], twice])))
   end
 
+  # A library that makes a method for each of the app's values, as Devise
+  # makes current_<scope> for each mapping, is shipped as a template.
+  CURRENT = C::Member.new(owner: "Paper::Desk", name: "current_%{scope}", gem: "paper", path: "lib/paper/desk.rb", shape: "()", type: "() -> ::%{model}?",
+                          defined_by: nil, statement: nil, reads: nil, reaches: "@current_%{scope}", writers: [], generator: "Paper::Desk.define_for@0", expands: "desk_seats")
+  SIGNED = CURRENT.with(name: "%{scope}_seated?", type: "() -> bool", reaches: nil)
+  DESKS = C::Contract.new(name: "paper/desks", premises: [FOLD], typed: [CURRENT, SIGNED], assumed: [])
+  SEATS = { "desk_seats" => [{ "scope" => "clerk", "model" => "Clerk" }, { "scope" => "chief", "model" => "Office::Chief" }] }.freeze
+
+  def test_a_template_is_filled_once_for_each_value_the_app_gave
+    filled = C.expand([DESKS, FOLDS], SEATS)
+    assert_equal FOLDS, filled.last
+    assert_equal [["current_clerk", "() -> ::Clerk?", "@current_clerk"], ["clerk_seated?", "() -> bool", nil],
+                  ["current_chief", "() -> ::Office::Chief?", "@current_chief"], ["chief_seated?", "() -> bool", nil]].sort,
+                 filled.first.typed.map { [_1.name, _1.type, _1.reaches] }.sort
+    assert(filled.first.typed.all? { _1.expands.nil? && _1.generator == "Paper::Desk.define_for@0" })
+    # No value, no member; a contract of templates alone then types nothing.
+    assert_empty C.expand([DESKS], { "desk_seats" => [] }).first.typed
+    assert_empty C.expand([DESKS], nil).first.typed
+    # The app is asked to fill the template itself.
+    assert_equal [["Paper::Desk", "%{scope}_seated?", "desk_seats"], ["Paper::Desk", "current_%{scope}", "desk_seats"]], C.typed([DESKS])
+  end
+
+  def test_facts_with_no_values_for_a_template_have_to_be_read_again
+    bodies = [body(FOLD)]
+    typed = [held("Paper::Desk", "current_clerk"), held("Paper::Desk", "clerk_seated?")]
+    assert C.unanswered?([DESKS], bodies, typed, nil)
+    assert C.unanswered?([DESKS], bodies, typed, SEATS)
+    refute C.unanswered?([DESKS], bodies, typed, { "desk_seats" => [SEATS["desk_seats"].first] })
+    refute C.unanswered?([DESKS], bodies, [], { "desk_seats" => [] })
+  end
+
+  def test_a_template_reads_back_and_names_its_values
+    assert_equal [DESKS], C.read(C.dump([DESKS]))
+    refusal = ->(member) { assert_raises(C::Invalid) { C.read(C.dump([DESKS.with(typed: [member])])) }.message }
+    assert_match(/exactly when its name, type, or reaches holds %\{\.\.\.\}/, refusal.(CURRENT.with(expands: nil)))
+    assert_match(/exactly when/, refusal.(FOLDS.typed.first.with(expands: "desk_seats")))
+    assert_match(/is defined by a generator/, refusal.(CURRENT.with(generator: nil)))
+  end
+
   def test_the_types_name_the_classes_an_app_has_to_know
-    members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])]
+    members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)]
     assert_equal %w[Array Ink Ink::Drop Integer Paper::Crease], C.names(members)
     assert_empty C.names([])
   end

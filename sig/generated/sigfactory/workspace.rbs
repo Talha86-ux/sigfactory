@@ -187,7 +187,9 @@ module Sigfactory
     # every run, as the outlines are. A write on the object of a class
     # that is plain in every checked file and in the booted app, with no
     # superclass but Object and no module mixed in, is not on an object of
-    # the library's, so it does not count.
+    # the library's, so it does not count. A method that a library made
+    # for a value of the app names its variable with that value, which the
+    # facts' expansions give.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]

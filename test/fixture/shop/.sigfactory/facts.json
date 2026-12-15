@@ -1,5 +1,5 @@
 {
-  "sigfactory": 33,
+  "sigfactory": 34,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -72311,6 +72311,21 @@
             ]
           },
           {
+            "name": "bare_names",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ],
+              [
+                "opt",
+                "found"
+              ]
+            ]
+          },
+          {
             "name": "bodies",
             "singleton": true,
             "visibility": "public",
@@ -72916,6 +72931,10 @@
               [
                 "req",
                 "owners"
+              ],
+              [
+                "req",
+                "contexts"
               ]
             ]
           },
@@ -72946,6 +72965,25 @@
               [
                 "req",
                 "root"
+              ]
+            ]
+          },
+          {
+            "name": "undeclared_locals",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "code"
+              ],
+              [
+                "req",
+                "owner"
+              ],
+              [
+                "req",
+                "contexts"
               ]
             ]
           },
@@ -72983,6 +73021,17 @@
               [
                 "req",
                 "models"
+              ]
+            ]
+          },
+          {
+            "name": "view_contexts",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "owners"
               ]
             ]
           },
@@ -74041,6 +74090,7 @@
       "psych",
       "random-formatter",
       "rdoc",
+      "ripper",
       "securerandom",
       "shellwords",
       "singleton",
@@ -74084,6 +74134,7 @@
       "psych",
       "random-formatter",
       "rdoc",
+      "ripper",
       "securerandom",
       "shellwords",
       "singleton",
@@ -80279,6 +80330,54 @@
       ],
       "superclasses": [
         "Regexp",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Ripper::TokenPattern",
+      "kind": "class",
+      "library": "ripper",
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "compile",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Ripper::TokenPattern",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Ripper::TokenPattern",
         "Object",
         "BasicObject"
       ],

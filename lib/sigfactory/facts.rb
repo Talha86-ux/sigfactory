@@ -36,7 +36,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 33 #: Integer
+    FORMAT = 34 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -433,14 +433,17 @@ module Sigfactory
     # A template of the app, as its handler compiled it in the booted app:
     # its path under the root, its handler and format, the controller or
     # mailer whose views it is (nil when none is), the text of its strict
-    # locals comment, and either the Ruby the handler wrote, with the
-    # template's lines, or why it is unread.
+    # locals comment, for a partial with none the bare names it reads that
+    # its view does not answer, which are its locals and so untyped, and
+    # either the Ruby the handler wrote, with the template's lines, or why
+    # it is unread.
     Template = Data.define(
       :path, #: String
       :handler, #: String
       :format, #: String?
       :owner, #: String?
       :locals, #: String?
+      :undeclared_locals, #: Array[String]?
       :code, #: String?
       :unread #: String?
     )
@@ -760,7 +763,9 @@ module Sigfactory
         raise Invalid, "#{@at}: a template has code or a reason it is unread, and this has #{code ? "both" : "neither"}" unless code.nil? ^ unread.nil?
 
         Template.new(path: fetch("path", String), handler: fetch("handler", String), format: optional("format", String),
-                     owner: optional("owner", String), locals: optional("locals", String), code:, unread:)
+                     owner: optional("owner", String), locals: optional("locals", String),
+                     undeclared_locals: optional("undeclared_locals", Array)&.map { _1.is_a?(String) ? _1 : raise(Invalid, "#{@at}.undeclared_locals: expected names, got #{_1.inspect}") },
+                     code:, unread:)
       end
 
       # Where each method is written, by its name.

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 33,
+  "sigfactory": 34,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -6247,6 +6247,7 @@
       "psych",
       "random-formatter",
       "rdoc",
+      "ripper",
       "securerandom",
       "shellwords",
       "singleton",
@@ -6285,6 +6286,7 @@
       "prettyprint",
       "random-formatter",
       "rdoc",
+      "ripper",
       "securerandom",
       "singleton",
       "socket",
@@ -19457,6 +19459,54 @@
       ],
       "superclasses": [
         "Regexp",
+        "Object",
+        "BasicObject"
+      ],
+      "extended": [
+        "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
+        "Sigfactory::Reflect::MissingRecorder",
+        "Zeitwerk::ConstAdded",
+        "Module::Concerning",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel"
+      ]
+    },
+    {
+      "name": "Ripper::TokenPattern",
+      "kind": "class",
+      "library": "ripper",
+      "includes": [],
+      "extends": [],
+      "prepends": [],
+      "methods": [],
+      "library_methods": [
+        {
+          "name": "compile",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": [
+            [
+              "rest"
+            ]
+          ]
+        }
+      ],
+      "ruby": true,
+      "ancestors": [
+        "Ripper::TokenPattern",
+        "ActiveSupport::Dependencies::RequireDependency",
+        "Object",
+        "ActiveSupport::ToJsonWithActiveSupportEncoder",
+        "JSON::GeneratorMethods",
+        "ActiveSupport::Tryable",
+        "Kernel",
+        "BasicObject"
+      ],
+      "superclasses": [
+        "Ripper::TokenPattern",
         "Object",
         "BasicObject"
       ],

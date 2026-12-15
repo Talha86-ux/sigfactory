@@ -50,7 +50,7 @@ module Sigfactory
     def self.read(facts)
       facts.templates.filter_map do |template|
         code = template.code or next
-        header = "class #{view_class(template.owner, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); "
+        header = "class #{view_class(template.owner, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); #{undeclared(template.undeclared_locals)}"
         Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max)
       end
     end
@@ -65,6 +65,15 @@ module Sigfactory
       return "local_assigns, output_buffer, &_" if named.nil? || named.empty?
 
       named.include?("&") ? "local_assigns, output_buffer, #{named}" : "local_assigns, output_buffer, #{named}, &_"
+    end
+
+    # The locals of a partial with no strict locals, as Action View makes
+    # them from what a render passes: each read from local_assigns, which
+    # no signature types, so each is untyped.
+    # @rbs names: Array[String]?
+    #: (Array[String]?) -> String
+    def self.undeclared(names)
+      (names || []).map { "#{_1} = local_assigns[:#{_1}]; " }.join
     end
 
     # What a diagnostic in a template says when its line is not the

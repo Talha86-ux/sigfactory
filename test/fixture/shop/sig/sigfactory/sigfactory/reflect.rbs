@@ -20,6 +20,7 @@ module ::Sigfactory::Reflect
   def self.associations: (untyped klass, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.attribute: (untyped klass, untyped column, untyped keys, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.autoload_roots: (untyped root) ?{ (untyped) -> untyped } -> untyped
+  def self.bare_names: (untyped node, ?untyped found) ?{ (untyped) -> untyped } -> untyped
   def self.bodies: (untyped request, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.broken_through: (untyped klass, untyped reflection) ?{ (untyped) -> untyped } -> untyped
   def self.callback: (untyped chain, untyped kind, untyped filter, untyped root, untyped condition) ?{ (untyped) -> untyped } -> untyped
@@ -59,12 +60,14 @@ module ::Sigfactory::Reflect
   def self.spell: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.superclass_of: (untyped klass, untyped own) ?{ (untyped) -> untyped } -> untyped
   def self.target_of: (untyped reflection, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.template_fact: (untyped file, untyped path, untyped parsed, untyped handler_name, untyped owners) ?{ (untyped) -> untyped } -> untyped
+  def self.template_fact: (untyped file, untyped path, untyped parsed, untyped handler_name, untyped owners, untyped contexts) ?{ (untyped) -> untyped } -> untyped
   def self.templates: (untyped root, untyped dirs) ?{ (untyped) -> untyped } -> untyped
   def self.typed_methods: (untyped request, untyped root) ?{ (untyped) -> untyped } -> untyped
+  def self.undeclared_locals: (untyped code, untyped owner, untyped contexts) ?{ (untyped) -> untyped } -> untyped
   def self.unloaded: (untyped root, untyped inputs) ?{ (untyped) -> untyped } -> untyped
   def self.unwrap: (untyped type) ?{ (untyped) -> untyped } -> untyped
   def self.value_classes: (untyped models) ?{ (untyped) -> untyped } -> untyped
+  def self.view_contexts: (untyped owners) ?{ (untyped) -> untyped } -> untyped
   def self.view_roots: (untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.write: (untyped path, untyped request) ?{ (untyped) -> untyped } -> untyped
 end

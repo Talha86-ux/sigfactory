@@ -121,6 +121,39 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  LOOSE = {
+    "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
+      <%= render "receipt_mailer/total", order: @order %>
+    ERB
+    "app/views/receipt_mailer/_total.html.erb" => <<~ERB
+      <p><%= order.number %> <%= store_name %> <%= store_nmae %></p>
+    ERB
+  }.freeze
+
+  # A partial with no strict locals takes whatever a render passes, so a
+  # bare name its view does not answer is a local, untyped, and a name its
+  # view answers stays a call.
+  def test_a_partial_with_no_strict_locals_reads_a_bare_name_as_a_local
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      LOOSE.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      assert_equal %w[order store_nmae], templates.fetch("app/views/receipt_mailer/_total.html.erb").undeclared_locals
+      assert_nil templates.fetch("app/views/receipt_mailer/receipt.html.erb").undeclared_locals
+
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      project.templating(Sigfactory::Templates.read(facts))
+      assert_empty project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
+    end
+  end
+
   # The check prints what the checker finds in a template only where
   # config/sigfactory.rb turns templates on, and untyped names a template
   # no handler compiled.

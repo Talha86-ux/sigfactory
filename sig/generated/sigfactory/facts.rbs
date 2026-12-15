@@ -730,8 +730,10 @@ module Sigfactory
     # A template of the app, as its handler compiled it in the booted app:
     # its path under the root, its handler and format, the controller or
     # mailer whose views it is (nil when none is), the text of its strict
-    # locals comment, and either the Ruby the handler wrote, with the
-    # template's lines, or why it is unread.
+    # locals comment, for a partial with none the bare names it reads that
+    # its view does not answer, which are its locals and so untyped, and
+    # either the Ruby the handler wrote, with the template's lines, or why
+    # it is unread.
     class Template < Data
       attr_reader path(): String
 
@@ -743,16 +745,18 @@ module Sigfactory
 
       attr_reader locals(): String?
 
+      attr_reader undeclared_locals(): Array[String]?
+
       attr_reader code(): String?
 
       attr_reader unread(): String?
 
-      def self.new: (String path, String handler, String? format, String? owner, String? locals, String? code, String? unread) -> instance
-                  | (path: String, handler: String, format: String?, owner: String?, locals: String?, code: String?, unread: String?) -> instance
+      def self.new: (String path, String handler, String? format, String? owner, String? locals, Array[String]? undeclared_locals, String? code, String? unread) -> instance
+                  | (path: String, handler: String, format: String?, owner: String?, locals: String?, undeclared_locals: Array[String]?, code: String?, unread: String?) -> instance
 
-      def self.members: () -> [ :path, :handler, :format, :owner, :locals, :code, :unread ]
+      def self.members: () -> [ :path, :handler, :format, :owner, :locals, :undeclared_locals, :code, :unread ]
 
-      def members: () -> [ :path, :handler, :format, :owner, :locals, :code, :unread ]
+      def members: () -> [ :path, :handler, :format, :owner, :locals, :undeclared_locals, :code, :unread ]
     end
 
     # One model. accessors are methods it answers with no declared type, such

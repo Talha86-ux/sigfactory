@@ -63,6 +63,13 @@ module Sigfactory
     # : (String?) -> String
     def self.parameters: (String?) -> String
 
+    # The locals of a partial with no strict locals, as Action View makes
+    # them from what a render passes: each read from local_assigns, which
+    # no signature types, so each is untyped.
+    # @rbs names: Array[String]?
+    # : (Array[String]?) -> String
+    def self.undeclared: (Array[String]?) -> String
+
     # What a diagnostic in a template says when its line is not the
     # template's: a handler can write code of its own for one element and
     # put it on a later line, as Slim does when it merges attributes.

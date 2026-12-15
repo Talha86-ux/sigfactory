@@ -339,8 +339,34 @@ module Sigfactory
     # @rbs parsed: untyped
     # @rbs handler_name: Symbol
     # @rbs owners: Hash[String, String]
-    # : (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
-    def self.template_fact: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
+    # @rbs contexts: Hash[String, untyped]
+    # : (String, String, untyped, Symbol, Hash[String, String], Hash[String, untyped]) -> Hash[Symbol, untyped]
+    def self.template_fact: (String, String, untyped, Symbol, Hash[String, String], Hash[String, untyped]) -> Hash[Symbol, untyped]
+
+    # The bare names a partial with no strict locals reads that its view
+    # does not answer: Action View makes each local a render passes a
+    # local variable of the compiled method, so such a name is a local and
+    # not a call. The view of a partial no one owns is any owner's. Where
+    # no view is known, every bare name stays a call.
+    # @rbs code: String
+    # @rbs owner: String?
+    # @rbs contexts: Hash[String, untyped]
+    # : (String, String?, Hash[String, untyped]) -> Array[String]
+    def self.undeclared_locals: (String, String?, Hash[String, untyped]) -> Array[String]
+
+    # The names in a Ripper tree that are written bare, with no receiver,
+    # no arguments, and no parentheses, as a local variable is read.
+    # @rbs node: untyped
+    # @rbs found: Array[String]
+    # : (untyped, ?Array[String]) -> Array[String]
+    def self.bare_names: (untyped, ?Array[String]) -> Array[String]
+
+    # The class each controller and mailer renders its views in, by the
+    # owner's name: the class Action View builds once from the helpers, and
+    # no instance of it.
+    # @rbs owners: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, untyped]
+    def self.view_contexts: (Hash[String, String]) -> Hash[String, untyped]
 
     # The app's controllers and mailers by their controller_path, the
     # folder Action View looks in for their templates.

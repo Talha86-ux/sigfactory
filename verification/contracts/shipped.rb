@@ -70,11 +70,11 @@ module Contracts
           throughs[method] = row[:through] if row[:through]
           type(folder, row)
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          # The type is the contract's own, also where the rest of the
+          # The type and what it stands on are the contract's own, also where the rest of the
           # member stands in.
           typed = members&.fetch(method) do
             raise Refused, "the committed file has no member of #{method}: run `#{COMMAND}`"
-          end&.with(type: row.fetch(:type))
+          end&.with(type: row.fetch(:type), by: row.fetch(:by))
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
                     else
@@ -182,7 +182,7 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:)
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by))
     end
 
     # The premise of the generator and, from each archive in the cache at
@@ -353,7 +353,7 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method} with the writer #{writer}, and #{path} has no attr_writer or attr_accessor that makes it" unless made
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands])
+                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands], by: row.fetch(:by))
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
@@ -394,7 +394,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil, by: row.fetch(:by))
     end
 
     # The calls that make Ruby's own attribute readers.
@@ -443,7 +443,7 @@ module Contracts
                        "and writers: names #{named.empty? ? "none" : named.join(', ')}: name each public writer in writers:, so the gem withholds the type where the app calls one"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads),
-                                        reaches: nil, writers: named, generator: nil, expands: nil)
+                                        reaches: nil, writers: named, generator: nil, expands: nil, by: row.fetch(:by))
     end
 
     # Each def of the contract's gems in the shop's lock that writes the

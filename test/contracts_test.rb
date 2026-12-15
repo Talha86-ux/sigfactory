@@ -72,7 +72,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 8", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 9", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -134,6 +134,23 @@ class ContractsTest < Minitest::Test
     members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)]
     assert_equal %w[Array Ink Ink::Drop Integer Paper::Crease], C.names(members)
     assert_empty C.names([])
+  end
+
+  # A member that names another shipped member's method among what its
+  # type stands on loses its type when that one has none; its own method
+  # and a method no member types do not count, and a chain falls one link
+  # a round.
+  def test_a_member_falls_with_a_member_it_reads_through
+    fold = FOLDS.typed.first
+    crease = fold.with(name: "crease", by: ["Paper::Sheet#crease", "Paper::Sheet#fold", "Ink.mix"])
+    press = fold.with(name: "press", by: ["Paper::Sheet#press", "Paper::Sheet#crease"])
+    members = [fold, crease, press]
+    assert_empty C.withdrawn(members, members)
+    assert_equal [[crease, fold]], C.withdrawn([crease, press], members)
+    assert_equal [[press, crease]], C.withdrawn([press], members)
+    assert_empty C.withdrawn([crease.with(by: ["Paper::Sheet#crease"])], members)
+    # by reads back as it was written.
+    assert_equal [FOLDS.with(typed: members)], C.read(C.dump([FOLDS.with(typed: members)]))
   end
 
   # The file is built from the contract folders where sigfactory is built

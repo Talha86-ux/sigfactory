@@ -83,7 +83,7 @@ end
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
-    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil, by: ["ParcelPost::Stamp#code"])
     expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], guards: [], assumed: [])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.

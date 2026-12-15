@@ -1466,9 +1466,11 @@ module Sigfactory
             end
           end
         end
-        # A wrapper can lose its own type to another wrapper. Drop a
-        # whole round at once so the order of the answers cannot decide
-        # the reason. A cycle of equal types needs no member removed.
+        # A wrapper can lose its own type to another wrapper, and a member
+        # loses it with a member it reads through. Drop a whole round at
+        # once so the order of the answers cannot decide the reason. A
+        # cycle of equal types needs no member removed.
+        members = standing.flat_map { _1.contract.typed }
         loop do
           drop = [] #: Array[[String, String]]
           (answers || []).each do |answer|
@@ -1479,6 +1481,13 @@ module Sigfactory
             leave(answer.owner.delete_suffix(SINGLETON), "method #{"self." if answer.owner.end_with?(SINGLETON)}#{answer.name}", message, fix)
             drop << [answer.owner, answer.name]
           end
+          Contracts.withdrawn(members.select { types.key?([_1.owner, _1.name]) }, members).each do |member, other|
+            next if drop.include?([member.owner, member.name])
+
+            leave(member.owner.delete_suffix(SINGLETON), "method #{"self." if member.owner.end_with?(SINGLETON)}#{member.name}",
+                  "its type reads through `#{called(other)}`, which stays untyped here, so it does not hold either", "give `#{called(other)}` its type, and this one follows")
+            drop << [member.owner, member.name]
+          end
           break if drop.empty?
 
           drop.each { types.delete(_1) }
@@ -1488,12 +1497,18 @@ module Sigfactory
           stood.contract.typed.each do |member|
             next unless types.key?([member.owner, member.name])
 
-            # A method of the object reads as Ruby calls it: `Rails.application`.
-            named = member.owner.end_with?(SINGLETON) ? "#{member.owner.delete_suffix(SINGLETON)}.#{member.name}" : "#{member.owner}##{member.name}"
-            stood.contract.assumed.each { @assumed << [named, _1] }
+            stood.contract.assumed.each { @assumed << [called(member), _1] }
           end
         end
         types
+      end
+
+      # A member's method as Ruby calls it: `Rails.application` for a
+      # method of the object, `Owner#name` for an instance method.
+      # @rbs member: Contracts::Member
+      #: (Contracts::Member) -> String
+      def called(member)
+        member.owner.end_with?(SINGLETON) ? "#{member.owner.delete_suffix(SINGLETON)}.#{member.name}" : member.method_name
       end
 
       # The public method of the name that a contract can type: one the
@@ -1555,7 +1570,7 @@ module Sigfactory
               method = contracted_method(guard.owner, name)
               answer = answers&.find { _1.owner == guard.owner && _1.name == name }
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
-                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil)
+                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, by: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -1863,10 +1878,12 @@ module Sigfactory
       # The options set on Rails.application.config, a reader and a writer
       # each, untyped: Rails answers them by method_missing, and what each
       # holds is the app's or the framework's to say. One a signature already
-      # declares on the class or a class it inherits from is left to it.
+      # declares on the class or a class it inherits from is left to it, and
+      # so is one the skeleton of such a class writes, where no signature
+      # declares the class and a contract's type names it.
       #: () -> String?
       def config_options
-        return nil unless @declared.declared?(CONFIGURATION)
+        return nil unless @declared.declared?(CONFIGURATION) || outside?(CONFIGURATION)
 
         methods = @facts.config_options.flat_map do |option|
           next [] unless option.match?(/\A[a-z_][A-Za-z0-9_]*\z/)
@@ -1982,7 +1999,11 @@ module Sigfactory
 
       # @rbs name: String
       #: (String) -> bool
-      def configured?(name) = CONFIGURATIONS.any? { @declared.member?(_1, :instance, name) }
+      def configured?(name)
+        CONFIGURATIONS.any? do |owner|
+          @declared.member?(owner, :instance, name) || (outside?(owner) && namespace_of(owner).defined_methods.any? { !_1.singleton && _1.name == name })
+        end
+      end
 
       #: () -> String
       def url_helpers_module

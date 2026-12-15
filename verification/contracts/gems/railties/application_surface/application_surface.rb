@@ -42,7 +42,7 @@ module Contracts
     at_run_time "@url_helpers_with_paths and @url_helpers_without_paths", assumed: "Each cached module still provides the helpers for the corresponding route set."
 
     stands_on "railties",
-      "lib/rails.rb" => ["def application", "@application ||= (app_class.instance if app_class)"],
+      "lib/rails.rb" => ["def application", "@application ||= (app_class.instance if app_class)", "def configuration"],
       "lib/rails/application.rb" => ["Rails.app_class = base", "def config # :nodoc:"],
       "lib/rails/engine.rb" => ["def routes(&block)", "@routes ||= config.route_set_class.new_with_config(config)"],
       "lib/rails/railtie/configuration.rb" => ["@@options[key] = args.first", "@@options[name]"]
@@ -64,6 +64,14 @@ module Contracts
     # value, so a call of that writer in the app takes the type away.
     gives "Rails::<<self#application", "() -> ::%{application}", by: ["Rails::<<self#application"],
                                                                 keeps: "@application", writers: ["application="], expands: "rails_application"
+    # An application's config is the one Configuration it keeps in
+    # @config, which `config=` can replace with any value.
+    gives "Rails::Application#config", "() -> ::Rails::Application::Configuration", by: ["Rails::Application#config"],
+                                                                                    keeps: "@config", writers: ["config="]
+    # Rails.configuration reads the application's config, so its type
+    # stands while both of those keep theirs.
+    gives "Rails::<<self#configuration", "() -> ::Rails::Application::Configuration",
+          by: ["Rails::<<self#configuration", "Rails::<<self#application", "Rails::Application#config"]
 
     UNTYPED = PortableApplication::UNTYPED
 

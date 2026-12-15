@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 8,
+  "sigfactory_contracts": 9,
   "digests": "tree-1",
   "contracts": [
     {
@@ -28,7 +28,10 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActionMailbox::Base#initialize"
+          ]
         }
       ],
       "guards": [],
@@ -94,7 +97,14 @@
           "reaches": "@inbound_email",
           "writers": [],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActionMailbox::InboundEmail#mail",
+            "Mail.from_source",
+            "Mail.new"
+          ]
         }
       ],
       "guards": [],
@@ -148,7 +158,12 @@
             "set_request!"
           ],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActionDispatch::Flash::RequestMethods#flash"
+          ]
         }
       ],
       "guards": [],
@@ -213,7 +228,13 @@
             "set_request!"
           ],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "Rack::Request::Helpers#session",
+            "ActionDispatch::Request#default_session"
+          ]
         }
       ],
       "guards": [],
@@ -258,7 +279,11 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActionDispatch::TestProcess#flash",
+            "ActionDispatch::Flash::RequestMethods#flash"
+          ]
         }
       ],
       "guards": [],
@@ -311,7 +336,12 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActionDispatch::TestProcess#session",
+            "Rack::Request::Helpers#session",
+            "ActionDispatch::Request#default_session"
+          ]
         }
       ],
       "guards": [],
@@ -368,7 +398,12 @@
             "set_request!"
           ],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActionDispatch::Flash::RequestMethods#flash"
+          ]
         }
       ],
       "guards": [],
@@ -433,7 +468,13 @@
             "set_request!"
           ],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "Rack::Request::Helpers#session",
+            "ActionDispatch::Request#default_session"
+          ]
         }
       ],
       "guards": [],
@@ -490,7 +531,12 @@
             "set_request!"
           ],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActionController::Metal#initialize",
+            "ActionController::Metal#set_request!",
+            "ActionController::Metal#dispatch"
+          ]
         }
       ],
       "guards": [],
@@ -552,7 +598,13 @@
             "set_response!"
           ],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActionController::Metal#initialize",
+            "ActionController::Metal#set_response!",
+            "ActionController::Metal#response=",
+            "ActionController::Metal#dispatch"
+          ]
         }
       ],
       "guards": [],
@@ -586,7 +638,10 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActionController::StrongParameters#params"
+          ]
         }
       ],
       "guards": [],
@@ -634,7 +689,12 @@
           "reaches": "@errors",
           "writers": [],
           "generator": null,
-          "expands": null
+          "expands": null,
+          "by": [
+            "ActiveModel::Validations#errors",
+            "ActiveModel::Validations#initialize_dup",
+            "ActiveModel::Validations#init_internals"
+          ]
         }
       ],
       "guards": [],
@@ -685,7 +745,12 @@
           "reaches": null,
           "writers": [],
           "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
-          "expands": "delegated_types"
+          "expands": "delegated_types",
+          "by": [
+            "ActiveRecord::DelegatedType#define_delegated_type_methods",
+            "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass",
+            "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for"
+          ]
         }
       ],
       "guards": [],
@@ -719,7 +784,10 @@
           "reaches": null,
           "writers": [],
           "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
-          "expands": "delegated_types"
+          "expands": "delegated_types",
+          "by": [
+            "ActiveRecord::DelegatedType#define_delegated_type_methods"
+          ]
         }
       ],
       "guards": [],
@@ -753,7 +821,10 @@
           "reaches": null,
           "writers": [],
           "generator": "Devise::Controllers::Helpers.define_helpers@0",
-          "expands": "devise_mappings"
+          "expands": "devise_mappings",
+          "by": [
+            "Devise::Controllers::Helpers.define_helpers"
+          ]
         }
       ],
       "guards": [],
@@ -951,7 +1022,112 @@
             "application="
           ],
           "generator": null,
-          "expands": "rails_application"
+          "expands": "rails_application",
+          "by": [
+            "Rails::<<self#application"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [
+        "The application installed at boot stays the instance of the class found in the application file.",
+        "The application root and the cached configuration belong to that same application.",
+        "Boot and later code leave the literal configuration values used by the contract in place.",
+        "The application keeps its configured route set with the helpers seen at boot.",
+        "Each cached module still provides the helpers for the corresponding route set."
+      ]
+    },
+    {
+      "name": "railties/application_surface: Rails::<<self#configuration",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#configuration@0",
+          "bodies": [
+            "cd5161846f8e05e0e3dd8a9da2ad9667e005a074609803e23940b8545079dc0d"
+          ]
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ]
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#config@0",
+          "bodies": [
+            "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "configuration",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::Rails::Application::Configuration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "Rails::<<self#configuration",
+            "Rails::<<self#application",
+            "Rails::Application#config"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [
+        "The application installed at boot stays the instance of the class found in the application file.",
+        "The application root and the cached configuration belong to that same application.",
+        "Boot and later code leave the literal configuration values used by the contract in place.",
+        "The application keeps its configured route set with the helpers seen at boot.",
+        "Each cached module still provides the helpers for the corresponding route set."
+      ]
+    },
+    {
+      "name": "railties/application_surface: Rails::Application#config",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#config@0",
+          "bodies": [
+            "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::Application",
+          "name": "config",
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "shape": "()",
+          "type": "() -> ::Rails::Application::Configuration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@config",
+          "writers": [
+            "config="
+          ],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "Rails::Application#config"
+          ]
         }
       ],
       "guards": [],

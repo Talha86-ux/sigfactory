@@ -46,48 +46,14 @@ module Sigfactory
       def members: () -> [ :gem, :path, :key, :bodies ]
     end
 
-    # An instance method the contract types. gem and path name the file
-    # the owner's definition was written in when the contract was checked;
-    # a method that is no def, as an attribute's reader is none, has no
-    # body to compare, and its file is what an app can be held to. type is
-    # the RBS method type, with every class and module named from the root
-    # (`::Name`), so it reads the same wherever it is written. shape is
-    # the method's parameters as an untyped skeleton writes them, from
-    # what Ruby reported when the contract was checked: the type is for a
-    # method of that shape and no other. defined_by is nil for a def; for
-    # a method that a call in a class body defines, as `delegate` does, it
-    # is the digest of the statement on the line Ruby names as the
-    # method's source location, and statement is that statement's text,
-    # kept for a reader: nothing is decided by the text. reads is the
-    # instance variable of a method that is Ruby's own attribute reader,
-    # such as one `attr_internal` makes: the type is the type of what was
-    # written to it, so it holds while the variable is the one the reader
-    # reads and the writers are the ones the contract checked. writers
-    # are the public methods of the library that write that variable with
-    # a value their caller passes, such as `set_request!`: a call of one
-    # in the app can put any value there. reaches is the
-    # variable that a method reads through such a reader, as a `delegate`
-    # to it does, with the reader's writers, or the variable a def keeps
-    # its value in, as `@errors ||= Errors.new(self)` does: a write of the
-    # app's takes it away the same way.
-    #
-    # generator is the key of a def, as Bodies writes it, whose body
-    # defines the method when it runs, as Devise's `define_helpers` does
-    # with `class_eval` for each mapping: Ruby names a line inside that
-    # body as the method's source location. Such a member is a template
-    # until the app's values fill it. expands names the values the booted
-    # app gives (Reflect::EXPANSIONS), and owner, name, type, and reaches
-    # hold its keys, such as `%{scope}` and `%{model}`, until `expand`
-    # puts one value's in; a member of the shipped file never has one
-    # without the other.
-    # A plain def can have a template type too, as `Rails.application`
-    # returns the app's own class: its name holds no `%{...}`, and no
-    # generator makes it.
-    #
-    # owner is the module or class Ruby names as the method's owner, or
-    # `Owner::<<self` for a method of the object of a module or class,
-    # which is an instance method of its singleton class, as Bodies keys a
     # def in `class << self`.
+    #
+    # by names the methods of the library the type stands on, as
+    # `Owner#name`, the way the contract's `by:` names them. When one of
+    # them is a method another shipped member types, and that member is
+    # left untyped in an app, this one is left untyped too (`withdrawn`):
+    # a type that reads through another method holds only while that
+    # method holds its own.
     class Member < Data
       attr_reader owner(): String
 
@@ -115,15 +81,39 @@ module Sigfactory
 
       attr_reader expands(): String?
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?) -> instance
+      attr_reader by(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, Array[String] by) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, by: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :by ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :by ]
     end
 
-    # A before callback of a library that stops the request unless a
+    class Member
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs gem: String
+      # @rbs path: String
+      # @rbs shape: String
+      # @rbs type: String
+      # @rbs defined_by: String?
+      # @rbs statement: String?
+      # @rbs reads: String?
+      # @rbs reaches: String?
+      # @rbs writers: Array[String]
+      # @rbs generator: String?
+      # @rbs expands: String?
+      # @rbs by: Array[String]
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?by: Array[String]) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?by: Array[String]) -> void
+
+      # How a `by:` list names the method.
+      # : () -> String
+      def method_name: () -> String
+    end
+
     # reader of the library holds a value, as Devise's
     # `authenticate_user!` does for `current_user`. In a def that every
     # way in reaches only after the callback (Guards), the reader has
@@ -322,6 +312,17 @@ module Sigfactory
     # an interface or an alias (`::Shop::_Sold`, `::Shop::price`) is not
     # one, and its namespace is.
     NAMED: Regexp
+
+    # The members of typed that lose their type because a method their
+    # `by` names is one another of the shipped members types and that one
+    # has none in the app, each with the member it read through. typed
+    # holds the members that have a type so far, and members every shipped
+    # one; the caller drops the members given and asks again until none is
+    # left, so a chain of members falls in as many rounds as it is long.
+    # @rbs typed: Array[Member]
+    # @rbs members: Array[Member]
+    # : (Array[Member], Array[Member]) -> Array[[Member, Member]]
+    def self.withdrawn: (Array[Member], Array[Member]) -> Array[[ Member, Member ]]
 
     # The classes and modules the types of the members name, which the
     # signatures an app reads have to know before a type can be written.

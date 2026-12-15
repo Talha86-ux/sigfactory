@@ -8,7 +8,7 @@ class ::Rails::Application < ::Rails::Engine
   def build_middleware_stack: () ?{ (untyped) -> untyped } -> untyped
   private def build_request: (untyped env) ?{ (untyped) -> untyped } -> untyped
   private def coerce_same_site_protection: (untyped protection) ?{ (untyped) -> untyped } -> untyped
-  def config: () ?{ (untyped) -> untyped } -> untyped
+  def config: () -> ::Rails::Application::Configuration
   def config=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def config_for: (untyped name, ?env: untyped) ?{ (untyped) -> untyped } -> untyped
   def console: () ?{ (untyped) -> untyped } -> untyped

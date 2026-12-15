@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 8 #: Integer
+    FORMAT = 9 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -80,8 +80,15 @@ module Sigfactory
     # owner is the module or class Ruby names as the method's owner, or
     # `Owner::<<self` for a method of the object of a module or class,
     # which is an instance method of its singleton class, as Bodies keys a
-    # def in `class << self`.
-    Member = Data.define(
+# def in `class << self`.
+#
+# by names the methods of the library the type stands on, as
+# `Owner#name`, the way the contract's `by:` names them. When one of
+# them is a method another shipped member types, and that member is
+# left untyped in an app, this one is left untyped too (`withdrawn`):
+# a type that reads through another method holds only while that
+# method holds its own.
+Member = Data.define(
       :owner, #: String
       :name, #: String
       :gem, #: String
@@ -93,11 +100,35 @@ module Sigfactory
       :reads, #: String?
       :reaches, #: String?
       :writers, #: Array[String]
-      :generator, #: String?
-      :expands #: String?
-    )
+  :generator, #: String?
+  :expands, #: String?
+  :by #: Array[String]
+)
 
-    # A before callback of a library that stops the request unless a
+class Member
+  # @rbs owner: String
+  # @rbs name: String
+  # @rbs gem: String
+  # @rbs path: String
+  # @rbs shape: String
+  # @rbs type: String
+  # @rbs defined_by: String?
+  # @rbs statement: String?
+  # @rbs reads: String?
+  # @rbs reaches: String?
+  # @rbs writers: Array[String]
+  # @rbs generator: String?
+  # @rbs expands: String?
+  # @rbs by: Array[String]
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?by: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, by: []) = super
+
+  # How a `by:` list names the method.
+  #: () -> String
+  def method_name = "#{owner}##{name}"
+end
+
+# A before callback of a library that stops the request unless a
     # reader of the library holds a value, as Devise's
     # `authenticate_user!` does for `current_user`. In a def that every
     # way in reaches only after the callback (Guards), the reader has
@@ -246,14 +277,14 @@ module Sigfactory
       return [member] unless source
 
       values = expansions&.fetch(source, nil) || [] #: Array[Hash[String, String]]
-      named = [member.owner, member.name, member.type, member.reaches.to_s].join.scan(/%\{(\w+)\}/).flatten.uniq
+      named = [member.owner, member.name, member.type, member.reaches.to_s, *member.by].join.scan(/%\{(\w+)\}/).flatten.uniq
       values.filter_map do |value|
         next unless named.all? { value.key?(_1) }
 
         fill = value.to_h { [_1.to_sym, _2] }
         reaches = member.reaches
         member.with(owner: format(member.owner, **fill), name: format(member.name, **fill), type: format(member.type, **fill),
-                    reaches: reaches && format(reaches, **fill), expands: nil)
+                    reaches: reaches && format(reaches, **fill), by: member.by.map { format(_1, **fill) }, expands: nil)
       end
     end
 
@@ -306,6 +337,24 @@ module Sigfactory
     # one, and its namespace is.
     NAMED = /(?<![\w:])::([A-Z]\w*(?:::[A-Z]\w*)*)/ #: Regexp
 
+# The members of typed that lose their type because a method their
+# `by` names is one another of the shipped members types and that one
+# has none in the app, each with the member it read through. typed
+# holds the members that have a type so far, and members every shipped
+# one; the caller drops the members given and asks again until none is
+# left, so a chain of members falls in as many rounds as it is long.
+# @rbs typed: Array[Member]
+# @rbs members: Array[Member]
+#: (Array[Member], Array[Member]) -> Array[[Member, Member]]
+def self.withdrawn(typed, members)
+  kept = typed.to_set(&:method_name)
+  shipped = members.to_h { [_1.method_name, _1] }
+  typed.filter_map do |member|
+    lost = member.by.find { _1 != member.method_name && shipped.key?(_1) && !kept.include?(_1) } or next
+    [member, shipped.fetch(lost)]
+  end
+end
+
     # The classes and modules the types of the members name, which the
     # signatures an app reads have to know before a type can be written.
     # @rbs members: Array[Member]
@@ -357,7 +406,8 @@ module Sigfactory
                                defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at),
                                reads: optional(member, "reads", typed_at), reaches: optional(member, "reaches", typed_at),
                                writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") },
-                               generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at))
+                               generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at),
+                               by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") })
             # A template is filled by the app's values, and its values fill
             # only a template.
             unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }

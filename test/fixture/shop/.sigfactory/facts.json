@@ -74880,6 +74880,1017 @@
     {
       "library": "railties",
       "namespace": {
+        "name": "Rails::Application::Configuration",
+        "kind": "class",
+        "superclass": "Rails::Engine::Configuration",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "add_autoload_paths_to_load_path",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "add_autoload_paths_to_load_path=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "allow_concurrency",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "allow_concurrency=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "annotations",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "api_only",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "api_only=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "asset_host",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "asset_host=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "assume_ssl",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "assume_ssl=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "autoflush_log",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "autoflush_log=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "autoload_lib",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "keyreq",
+                "ignore"
+              ]
+            ]
+          },
+          {
+            "name": "autoload_lib_once",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "keyreq",
+                "ignore"
+              ]
+            ]
+          },
+          {
+            "name": "beginning_of_week",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "beginning_of_week=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "broadcast_log_level",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "cache_classes",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "cache_classes=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "cache_store",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "cache_store=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "colorize_logging",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "colorize_logging=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "consider_all_requests_local",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "consider_all_requests_local=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "console",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "console=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "content_security_policy",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "content_security_policy_nonce_auto",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "content_security_policy_nonce_auto=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "content_security_policy_nonce_directives",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "content_security_policy_nonce_directives=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "content_security_policy_nonce_generator",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "content_security_policy_nonce_generator=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "content_security_policy_report_only",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "content_security_policy_report_only=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "credentials",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "credentials=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "credentials_defaults",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "database_configuration",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "debug_exception_response_format",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "debug_exception_response_format=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "default_log_file",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "disable_sandbox",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "disable_sandbox=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "dom_testing_default_html_version",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "dom_testing_default_html_version=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "eager_load",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "eager_load=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "enable_reloading",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "enable_reloading=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "encoding",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "encoding=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "exceptions_app",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "exceptions_app=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "file_watcher",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "file_watcher=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "filter_parameters",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "filter_parameters=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "filter_redirect",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "filter_redirect=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "force_ssl",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "force_ssl=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "generate_local_secret",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "helpers_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "helpers_paths=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "host_authorization",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "host_authorization=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "hosts",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "hosts=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ]
+            ]
+          },
+          {
+            "name": "inspect",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "load_database_yaml",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "load_defaults",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "target_version"
+              ]
+            ]
+          },
+          {
+            "name": "loaded_config_version",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "log_file_size",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "log_file_size=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "log_formatter",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "log_formatter=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "log_level",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "log_level=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "level"
+              ]
+            ]
+          },
+          {
+            "name": "log_tags",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "log_tags=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "logger",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "logger=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "permissions_policy",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "precompile_filter_parameters",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "precompile_filter_parameters=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "public_file_server",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "public_file_server=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "railties_order",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "railties_order=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "rake_eager_load",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "rake_eager_load=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "relative_url_root",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "relative_url_root=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "reload_classes_only_on_change",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "reload_classes_only_on_change=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "reloading_enabled?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "require_master_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "require_master_key=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "sandbox_by_default",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "sandbox_by_default=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "secret_key_base",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "secret_key_base=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "new_secret_key_base"
+              ]
+            ]
+          },
+          {
+            "name": "server_timing",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "server_timing=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "session_options",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "session_options=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "session_store",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "new_session_store"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "session_store?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "silence_healthcheck_path",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "silence_healthcheck_path=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "ssl_options",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "ssl_options=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "time_zone",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "time_zone=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "x",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "x=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "yjit",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "yjit=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "railties",
+      "namespace": {
         "name": "Rails::Engine",
         "kind": "class",
         "superclass": "Rails::Railtie",
@@ -75428,6 +76439,196 @@
             "singleton": true,
             "visibility": "public",
             "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "railties",
+      "namespace": {
+        "name": "Rails::Engine::Configuration",
+        "kind": "class",
+        "superclass": "Rails::Railtie::Configuration",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "all_autoload_once_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "all_autoload_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "all_eager_load_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "autoload_once_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "autoload_once_paths=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "autoload_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "autoload_paths=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "default_scope",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "default_scope=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "eager_load_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "eager_load_paths=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "generators",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "opt",
+                "root"
+              ]
+            ]
+          },
+          {
+            "name": "javascript_path",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "javascript_path=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "middleware",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "middleware=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "root",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "root=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "route_set_class",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "route_set_class=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
           }
         ],
         "record": null,
@@ -76136,6 +77337,185 @@
           },
           {
             "name": "subclasses",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "railties",
+      "namespace": {
+        "name": "Rails::Railtie::Configuration",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "actual_method?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "key"
+              ]
+            ]
+          },
+          {
+            "name": "after_initialize",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "after_routes_loaded",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "app_generators",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "app_middleware",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "before_configuration",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "before_eager_load",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "before_initialize",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "eager_load_namespaces",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "blk"
+              ]
+            ]
+          },
+          {
+            "name": "respond_to?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "include_private"
+              ]
+            ]
+          },
+          {
+            "name": "to_prepare",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "blk"
+              ]
+            ]
+          },
+          {
+            "name": "to_prepare_blocks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "watchable_dirs",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "watchable_files",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "eager_load_namespaces",
             "singleton": true,
             "visibility": "public",
             "parameters": []
@@ -77035,6 +78415,14 @@
       "nesting": []
     },
     {
+      "path": "::Rails::Application",
+      "nesting": []
+    },
+    {
+      "path": "::Rails::Application::Configuration",
+      "nesting": []
+    },
+    {
       "path": "::ReceiptFooter",
       "nesting": []
     },
@@ -77705,6 +79093,24 @@
       "detail": null
     },
     {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails.rb",
+      "key": "Rails::<<self#configuration@0",
+      "digest": "cd5161846f8e05e0e3dd8a9da2ad9667e005a074609803e23940b8545079dc0d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/application.rb",
+      "key": "Rails::Application#config@0",
+      "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "warden",
       "version": null,
       "path": "lib/warden/proxy.rb",
@@ -77915,6 +79321,28 @@
       "state": "defined",
       "gem": "railties",
       "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Rails::<<self",
+      "name": "configuration",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Rails::Application",
+      "name": "config",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails/application.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

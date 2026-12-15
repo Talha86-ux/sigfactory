@@ -6788,6 +6788,24 @@
       "detail": null
     },
     {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails.rb",
+      "key": "Rails::<<self#configuration@0",
+      "digest": "cd5161846f8e05e0e3dd8a9da2ad9667e005a074609803e23940b8545079dc0d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/application.rb",
+      "key": "Rails::Application#config@0",
+      "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "warden",
       "version": null,
       "path": "lib/warden/proxy.rb",
@@ -6963,6 +6981,28 @@
       "state": "defined",
       "gem": "railties",
       "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Rails::<<self",
+      "name": "configuration",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Rails::Application",
+      "name": "config",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails/application.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

@@ -886,6 +886,12 @@ module Sigfactory
       # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[ String, String ], String]
 
+      # A member's method as Ruby calls it: `Rails.application` for a
+      # method of the object, `Owner#name` for an instance method.
+      # @rbs member: Contracts::Member
+      # : (Contracts::Member) -> String
+      def called: (Contracts::Member) -> String
+
       # The public method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), or one a
@@ -1005,7 +1011,9 @@ module Sigfactory
       # The options set on Rails.application.config, a reader and a writer
       # each, untyped: Rails answers them by method_missing, and what each
       # holds is the app's or the framework's to say. One a signature already
-      # declares on the class or a class it inherits from is left to it.
+      # declares on the class or a class it inherits from is left to it, and
+      # so is one the skeleton of such a class writes, where no signature
+      # declares the class and a contract's type names it.
       # : () -> String?
       def config_options: () -> String?
 

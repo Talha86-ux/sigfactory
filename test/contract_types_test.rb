@@ -230,4 +230,30 @@ class ContractTypesTest < Minitest::Test
                    "leave @controller_path to actionpack, or declare controller_path on the app's class in the app's own signature files if you know its type there"]],
                  untyped.map { [_2.reason, _2.fix] }
   end
+
+  # A member whose type reads through a method another member types holds
+  # only while that one holds: when the other stays untyped, so does it,
+  # and it says which one it read through. The pair is invented.
+  def test_a_member_that_reads_through_another_falls_with_it
+    key = "#{OWNER}#inspect@0"
+    shown = C::Member.new(owner: OWNER, name: "inspect", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil,
+                          reads: nil, reaches: nil, writers: [], generator: nil, expands: nil, by: ["#{OWNER}#inspect", "#{OWNER}#controller_path"])
+    inspected = C::Contract.new(name: "actionpack/inspected", premises: [C::Premise.new(gem: "actionpack", path: PATH, key: key, bodies: %w[cc])],
+                                typed: [shown], guards: [], assumed: [])
+    with = lambda do |path_digest|
+      base = facts(body: { digest: path_digest })
+      base.with(bodies: base.bodies + [base.bodies.first.with(key: key, digest: "cc")],
+                typed_methods: base.typed_methods + [base.typed_methods.first.with(name: "inspect")])
+    end
+    shown_typed = "  def inspect: () -> ::String\n"
+    shown_untyped = "  def inspect: () ?{ (untyped) -> untyped } -> untyped\n"
+    assert_equal plain.sub(UNTYPED, TYPED).sub(shown_untyped, shown_typed), written(with.("aa"), [PATHS, inspected]).fetch(FILE)
+    # controller_path loses its premise, and inspect falls with it.
+    assert_equal plain, written(with.("bb"), [PATHS, inspected]).fetch(FILE)
+    untyped = Sigfactory::Signatures.untyped(with.("bb"), Shop.declarations, Shop.outlines, [PATHS, inspected]).select { |owner, entry| owner == OWNER && entry.subject == "method inspect" }
+    assert_equal [["its type reads through `#{OWNER}#controller_path`, which stays untyped here, so it does not hold either",
+                   "give `#{OWNER}#controller_path` its type, and this one follows"]], untyped.map { [_2.reason, _2.fix] }
+    # The order of the contracts does not decide it.
+    assert_equal plain, written(with.("bb"), [inspected, PATHS]).fetch(FILE)
+  end
 end

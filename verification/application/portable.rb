@@ -339,26 +339,36 @@ module Portable
       model[:booted_writers] = row["writers"] if model && row.key?("writers") && !row["missing"]
     end
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
-    report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)
-    report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, report.fetch(:models), "#{output}/typed_id_observations.json")
-    report[:money] = PortableMoney.enrich(root, cache, files, report.fetch(:models), "#{output}/money_observations.json")
-    report[:temporal] = PortableTemporal.enrich(root, report.fetch(:models), observation, cache, "#{output}/temporal_postgres_observations.json")
-    report[:association_blocks] = PortableAssociationBlocks.enrich(files, report.fetch(:models), schema, observation)
-    report[:singular_associations] = PortableSingularAssociations.enrich(files, report.fetch(:models), schema, observation)
-    report[:through_associations] = PortableThroughAssociations.enrich(files, report.fetch(:models), observation)
-    report[:polymorphic_associations] = PortablePolymorphicAssociations.enrich(files, report.fetch(:models), observation)
-    extensions = report.values_at(:association_extensions, :association_blocks).flatten
-    report[:summary][:columns] = report.fetch(:models).sum { _1.fetch(:columns).count { |column| column[:type] } }
-    report[:summary][:associations] = report.fetch(:models).sum { _1.fetch(:associations).count { |edge| edge[:type] } }
-    unresolved = report.fetch(:models).flat_map { _1.fetch(:columns) + _1.fetch(:associations) }.filter_map { _1[:reason] }
-    report[:summary][:unresolved] = unresolved.tally
-    text = PortableSchema.render(report) + PortableAssociationExtensions.signatures(extensions)
-    text += PortableTemporal.signatures(report.fetch(:temporal))
-    text += report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join
-    text += PortablePolymorphicAssociations.signatures(report.fetch(:polymorphic_associations))
+    # The stages from here to the render each type readers that the scan
+    # left: they change the rows of the models, and the render writes the
+    # rows after the last of them. What a stage declares beside the
+    # readers stands after the render in the order the stages run, so a
+    # stage that moves into a folder keeps its place in the text. The
+    # column stages come first: an association block reads the codec of a
+    # column, and a polymorphic association the type of an id.
+    models = report.fetch(:models)
+    declared = +""
+    report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, models, "#{output}/typed_id_observations.json")
+    report[:money] = PortableMoney.enrich(root, cache, files, models, "#{output}/money_observations.json")
     codecs = report.values_at(:typed_ids, :money)
-    text += PortableCustomAttributes.signatures if codecs.any? { _1.fetch(:fields, []).any? }
-    text += PortableTypedIds.signatures(report.fetch(:typed_ids)) + PortableMoney.signatures(report.fetch(:money))
+    declared << PortableCustomAttributes.signatures if codecs.any? { _1.fetch(:fields, []).any? }
+    declared << PortableTypedIds.signatures(report.fetch(:typed_ids)) << PortableMoney.signatures(report.fetch(:money))
+    report[:temporal] = PortableTemporal.enrich(root, models, observation, cache, "#{output}/temporal_postgres_observations.json")
+    declared << PortableTemporal.signatures(report.fetch(:temporal))
+    report[:association_extensions] = PortableAssociationExtensions.enrich(files, models, schema, observation)
+    report[:association_blocks] = PortableAssociationBlocks.enrich(files, models, schema, observation)
+    extensions = report.values_at(:association_extensions, :association_blocks).flatten
+    declared << PortableAssociationExtensions.signatures(extensions)
+    report[:singular_associations] = PortableSingularAssociations.enrich(files, models, schema, observation)
+    report[:through_associations] = PortableThroughAssociations.enrich(files, models, observation)
+    declared << report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join
+    report[:polymorphic_associations] = PortablePolymorphicAssociations.enrich(files, models, observation)
+    declared << PortablePolymorphicAssociations.signatures(report.fetch(:polymorphic_associations))
+    report[:summary][:columns] = models.sum { _1.fetch(:columns).count { |column| column[:type] } }
+    report[:summary][:associations] = models.sum { _1.fetch(:associations).count { |edge| edge[:type] } }
+    unresolved = models.flat_map { _1.fetch(:columns) + _1.fetch(:associations) }.filter_map { _1[:reason] }
+    report[:summary][:unresolved] = unresolved.tally
+    text = PortableSchema.render(report) + declared
     RBS::Parser.parse_signature(text)
     raise if text.match?(/\buntyped\b/)
     report.merge!(files: files.transform_values { Digest::SHA256.hexdigest(_1) },

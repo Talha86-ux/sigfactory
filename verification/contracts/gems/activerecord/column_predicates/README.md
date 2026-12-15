@@ -22,6 +22,8 @@ Its report, `models`, lists each model with its emitted `predicates` and `dirty`
 
 [`ColumnPredicates.lean`](ColumnPredicates.lean) models query and dirty predicate boolean results, and proves a checker: a model passes only when every emitted query predicate is declared as `() -> bool` and every emitted dirty predicate is declared as `(?from: untyped, ?to: untyped) -> bool`, and a missing predicate does not pass.
 `certify` decodes the written instance overloads from `signature.rbs` and lets Lean decide the check.
+The checker compares each name by a number, the numeral of its UTF-8 bytes, which is one to one with the name (`key_inj`), and Lean proves that it decides the same as the plain lookup by name (`declared_eq_plain`).
+The kernel compares two numbers at once and two strings byte by byte, so a model of 60 columns takes about 5 seconds, not 23.
 
 ## What it assumes
 

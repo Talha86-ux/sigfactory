@@ -63,7 +63,7 @@ no included module, no macro outside the known list, a direct
 `ApplicationRecord` child, and a base that only marks itself abstract.
 The conformance checks that `new` returns the class, yields the record,
 builds the STI subclass, and refuses an unknown key and unpermitted
-parameters; [ModelQuery.lean](../lean/ModelQuery.lean) proves `new`
+parameters; [Construction.lean](../contracts/gems/activerecord/construction/Construction.lean) proves `new`
 builds one record where `create!` does and refuses an array.
 Where `new` is typed, each column's writer takes and gives back its
 field's type, since Active Model assigns a hash through

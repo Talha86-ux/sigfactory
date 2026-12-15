@@ -54,31 +54,6 @@ theorem expected_batch_models (model : String) (size : Nat) :
 theorem create_retains_record_type_on_rollback (model : String) :
     constructed model .one = .record model := rfl
 
-/-- `Model.new` assigns the hash `create!` takes, one record at a time:
-an array is not a hash, and Active Model's assignment raises on it. -/
-def build (model : String) : Arguments → Option Result
-  | .one => some (.record model)
-  | .many _ => none
-
-theorem build_matches_single_create (model : String) :
-    build model .one = some (constructed model .one) := rfl
-
-theorem build_refuses_batches (model : String) (size : Nat) :
-    build model (.many size) = none := rfl
-
-/-- Active Model assigns a hash by calling each key's writer in turn
-(`public_send("#{key}=", value)`), so a writer takes what the hash field
-takes. -/
-def assign {σ α : Type} (write : σ → String → α → σ) (record : σ) (attributes : List (String × α)) : σ :=
-  attributes.foldl (fun current pair => write current pair.1 pair.2) record
-
-theorem assign_one {σ α : Type} (write : σ → String → α → σ) (record : σ) (key : String) (value : α) :
-    assign write record [(key, value)] = write record key value := rfl
-
-theorem assign_append {σ α : Type} (write : σ → String → α → σ) (record : σ) (first rest : List (String × α)) :
-    assign write record (first ++ rest) = assign write (assign write record first) rest := by
-  simp [assign, List.foldl_append]
-
 structure StoredRecord where
   model : String
   persisted : Bool

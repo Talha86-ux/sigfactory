@@ -17,14 +17,6 @@ module ModelQueryCertificates
     methods.first.overloads.map(&:method_type)
   end
 
-  def self.verify_construct(members, name, parameters)
-    methods = definition(members, :initialize, :instance).map(&:to_s)
-    block = "?{ (::#{name}) -> void }"
-    expected = ["(?::#{name}::create_attributes) #{block} -> void"]
-    expected << "(::ActionController::Parameters) #{block} -> void" if parameters
-    raise "Changed new contract" unless methods == expected
-  end
-
   def self.verify_enum_macros(members, enums)
     return if enums.empty?
     actual = definition(members, :enum, :singleton).map(&:to_s).sort
@@ -116,12 +108,6 @@ module ModelQueryCertificates
         observations << 'theorem observed_postgres_negative_infinity (zoned : Bool) : decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := postgres_negative_infinity_is_float zoned'
       end
     end
-    if report.fetch("models").any? { _1["class_construct"] }
-      expected = %w[record block subclass unknown_rejected unpermitted_rejected permitted writer].to_h { [_1, true] }
-      raise "Changed construction conformance" unless source.fetch("construction") && source.fetch("construction_observation") == expected
-      observations << "theorem observed_writer_takes_the_field (write : Nat → String → String → Nat) (r : Nat) (k v : String) : assign write r [(k, v)] = write r k v := assign_one write r k v"
-      observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
-    end
     observations + report.fetch("models").each_with_index.flat_map do |row, index|
       name = row.fetch("name")
       raise "Invalid model name" unless name.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
@@ -133,12 +119,10 @@ module ModelQueryCertificates
         (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
-      verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
       enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{row.fetch("fields").keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
-        enum_proofs + singular_proofs + nested_proofs +
-        (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])
+        enum_proofs + singular_proofs + nested_proofs
     end
   end
 

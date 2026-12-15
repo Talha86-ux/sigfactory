@@ -530,17 +530,17 @@ Each column's query predicate (`name?`) and four dirty predicates (`name_changed
 - Takes for true: No custom predicate override unless defined directly in the model's class body
 - Lean model: [ColumnPredicates.lean](gems/activerecord/column_predicates/ColumnPredicates.lean)
 
-### column_writers
+### construction
 
-Each column whose writer is Active Record's takes and returns the type of its create_attributes field, where Model.new is typed or a booted copy lists custom writers above Active Record.
+Model.new takes one create_attributes hash and yields the new record when the model keeps its constructor and its writers are known.
 
-- Folder: [gems/activerecord/column_writers](gems/activerecord/column_writers/)
+- Folder: [gems/activerecord/construction](gems/activerecord/construction/)
 - Reads the signatures after: `model_members`
-- Stands on activemodel: 2 lines of 1 file
+- Stands on activerecord: 5 lines of 2 files
+- Stands on activemodel: 8 lines of 3 files
 - Conformance: runs on the gems that the conformances share
-- Takes for true: Ordinary Active Record generated column writers and Active Model attribute assignment
-- Takes for true: No custom writer added dynamically after boot unless listed by the booted copy
-- Lean model: [ColumnWriters.lean](gems/activerecord/column_writers/ColumnWriters.lean)
+- Takes for true: Ordinary model construction without later overrides or custom dispatch
+- Lean model: [Construction.lean](gems/activerecord/construction/Construction.lean)
 
 ### joined_relations
 
@@ -661,17 +661,6 @@ A model's attribute of the integer, string, or boolean type that names no column
 - Takes for true: The class body declares the attribute once, and no other macro of the class body names it: a macro such as serialize or normalizes puts its own type around the attribute's
 - Lean model: none
 
-### attribute_index
-
-A record's [] reads each known column, enum, or alias with its attribute type (and any other Symbol or String untyped), and keeps Active Record's writer for a stored column with a custom reader.
-
-- Folder: [gems/activerecord/attribute_index](gems/activerecord/attribute_index/)
-- Reads the signatures after: `column_writers`
-- Conformance: runs on the gems that the conformances share
-- Takes for true: Ordinary Active Record attribute [] lookup and generated attribute writers
-- Takes for true: No custom [] override unless defined directly in the model's class body
-- Lean model: [AttributeIndex.lean](gems/activerecord/attribute_index/AttributeIndex.lean)
-
 ### column_plucks
 
 pluck of one column gives an Array of the column's type, of two columns an Array of pairs in the order asked for, and of three or more an Array of untyped rows, on the class, a relation, a collection, and a left-joined relation.
@@ -683,6 +672,29 @@ pluck of one column gives an Array of the column's type, of two columns an Array
 - Takes for true: Ordinary Active Record pluck, with no custom pluck on the relation
 - Takes for true: A model that defines pluck on its class keeps its own
 - Lean model: [ColumnPlucks.lean](gems/activerecord/column_plucks/ColumnPlucks.lean)
+
+### column_writers
+
+Each column whose writer is Active Record's takes and returns the type of its create_attributes field, where Model.new is typed or a booted copy lists custom writers above Active Record.
+
+- Folder: [gems/activerecord/column_writers](gems/activerecord/column_writers/)
+- Reads the signatures after: `construction`
+- Stands on activemodel: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record generated column writers and Active Model attribute assignment
+- Takes for true: No custom writer added dynamically after boot unless listed by the booted copy
+- Lean model: [ColumnWriters.lean](gems/activerecord/column_writers/ColumnWriters.lean)
+
+### attribute_index
+
+A record's [] reads each known column, enum, or alias with its attribute type (and any other Symbol or String untyped), and keeps Active Record's writer for a stored column with a custom reader.
+
+- Folder: [gems/activerecord/attribute_index](gems/activerecord/attribute_index/)
+- Reads the signatures after: `column_writers`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record attribute [] lookup and generated attribute writers
+- Takes for true: No custom [] override unless defined directly in the model's class body
+- Lean model: [AttributeIndex.lean](gems/activerecord/attribute_index/AttributeIndex.lean)
 
 ## After the stage `queried`
 

@@ -41,19 +41,6 @@ module PortableModelQueries
   }, "activesupport" => {
     "lib/active_support/time_with_zone.rb" => ["def acts_like_time?"]
   } }.freeze
-  # Model.new hands its hash to Active Model's assignment, the same writes
-  # create! makes, and yields the record before the initialize callbacks.
-  CONSTRUCTION_MARKERS = { "activerecord" => {
-    "lib/active_record/inheritance.rb" => ["def new(attributes = nil, &block)", "subclass.new(attributes, &block)"],
-    "lib/active_record/core.rb" => ["def initialize(attributes = nil)", "yield self if block_given?", "_run_initialize_callbacks"]
-  }, "activemodel" => {
-    "lib/active_model/api.rb" => ["def initialize(attributes = {})", "assign_attributes(attributes) if attributes"],
-    "lib/active_model/attribute_assignment.rb" => ["def assign_attributes(new_attributes)", "unless new_attributes.respond_to?(:each_pair)",
-      'setter = :"#{k}="', "public_send(setter, v)"],
-    "lib/active_model/forbidden_attributes_protection.rb" => ["if attributes.respond_to?(:permitted?)",
-      "raise ActiveModel::ForbiddenAttributesError if !attributes.permitted?"]
-  } }.freeze
-  CONSTRUCTION_OBSERVATIONS = %i[record block subclass unknown_rejected unpermitted_rejected permitted writer].freeze
   STI_MARKERS = { "activerecord" => {
     "lib/active_record/core.rb" => ["if finder_needs_type_condition? && !ignore_default_scope?", ["relation.where!(type_condition)", "relation._where!(type_condition)"]],
     "lib/active_record/inheritance.rb" => ["sti_names  = ([self] + descendants).map(&:sti_name)",
@@ -99,15 +86,13 @@ module PortableModelQueries
       sources.merge!(LockedFiles.evidence(lock, cache, files: markers) || {})
     end
     temporal_sources = LockedFiles.evidence(lock, cache, files: PortableTemporal::MARKERS)
-    construction_sources = LockedFiles.evidence(lock, cache, files: CONSTRUCTION_MARKERS)
-    [temporal_sources, construction_sources].compact.each do |extra|
+    [temporal_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
       end
     end
     { lock: Digest::SHA256.hexdigest(lock), sources:,
-      datetime: !!temporal_sources,
-      construction: !!construction_sources }
+      datetime: !!temporal_sources }
   end
 
   # A range's endpoints are bound as the column, including a nil end.
@@ -181,36 +166,6 @@ module PortableModelQueries
     text.sub!(boundary, boundary + methods) or raise "Missing generated declaration #{name}"
   end
 
-  # The uses of where and create! are the query condition contract's
-  # (contracts/gems/activerecord/query_conditions); these are of new.
-  def self.probe(signature, report)
-    built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" }
-    return { accepted: 0, rejected: 0 } unless built
-    owner = "::#{built.fetch(:name)}"
-    ruby = <<~RUBY
-      class SigfactoryModelConstructionProbe
-        def built = #{owner}.new(id: 1) { |record| record }
-        def empty = #{owner}.new
-        def bad_field = #{owner}.new(unknown_sigfactory_field: 1)
-        def bad_batch = #{owner}.new([{ id: 1 }])
-        def bad_return = #{owner}.new(id: 1)
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryModelConstructionProbe
-        def built: () -> #{owner}
-        def empty: () -> #{owner}
-        def bad_field: () -> #{owner}
-        def bad_batch: () -> #{owner}
-        def bad_return: () -> ::String
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
-    raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 2, rejected: built_expected.size }
-  end
-
   def self.probe_enum(signature, report)
     candidates = report.fetch(:models, []).select { _1[:class_create] && _1[:class_where] }.flat_map do |model|
       model.fetch(:enums).map { [model, _1] }
@@ -255,7 +210,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources datetime construction]
+    flags = %w[lock sources datetime]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -265,7 +220,7 @@ module PortableModelQueries
   # and what the models say of one another.
   Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
     :safe_collections, :queried,
-    :construction, :parameters, :quiet_base, keyword_init: true)
+    :quiet_base, keyword_init: true)
 
   def self.survey(text, files, report, observation, _conformance_path)
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
@@ -294,18 +249,16 @@ module PortableModelQueries
     end
     # The models that get a query interface.
     queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
-    construction = observation["construction"] &&
-      observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
-      safe_collections:, queried:, construction:,
-      parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files))
+      safe_collections:, queried:,
+      quiet_base: PortableModelWriters.quiet_base?(files))
   end
 
   # The families that are methods of this file, in the order they run.
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[nested_members enum_members aggregates construction].freeze
+  MEMBERS = %i[nested_members enum_members aggregates].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -353,7 +306,7 @@ module PortableModelQueries
         contracts.without(name, written(text, contracts.replay("model_members", keyed, fresh, name), fresh), rbs.dup)
       end
     end
-    [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
+    [rbs, { observation:, models: sheets.map { row(survey, _1) },
       temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
@@ -417,7 +370,7 @@ module PortableModelQueries
       .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
     # A model has no alias, validation, factory, string builder, column writer, or order column until the contracts of those find one.
     sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
-      writers: [], writers_booted: false, order_columns: [], after_sheets: [], left_arms: [],
+      class_construct: false, construct_parameters: false, writers: [], writers_booted: false, order_columns: [], after_sheets: [], left_arms: [],
       association_contracts: survey.contracts.fetch(name),
       collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
@@ -464,19 +417,6 @@ module PortableModelQueries
     sheet.member(:aggregates, on_class(class_aggregates.map(&:last).join), on: %i[model])
     sheet.member(:aggregates, signatures.map(&:last).join, on: %i[collection relation])
     sheet.facts.merge!(money_fields:, class_aggregates: class_aggregates.map(&:first))
-  end
-
-  def self.construction(sheet, survey)
-    target = sheet.target
-    class_construct = survey.construction && !sheet.overridden.include?(:new) &&
-      sheet.defs.none? { !_1.receiver && _1.name == :initialize }
-    class_construct &&= sheet.facts.fetch(:writers_complete)
-    if class_construct
-      block = "?{ (#{target}) -> void }"
-      sheet.member(:construction, "  def initialize: (?#{target}::create_attributes) #{block} -> void\n", on: %i[model])
-      sheet.member(:construction, "                | (::ActionController::Parameters) #{block} -> void\n", on: %i[model]) if survey.parameters
-    end
-    sheet.facts.merge!(class_construct:, construct_parameters: class_construct && survey.parameters)
   end
 
   # Writes one sheet: the members into the class and the collection that

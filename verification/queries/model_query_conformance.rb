@@ -24,37 +24,6 @@ module ModelQueryConformance
     model.singleton_class.remove_method(:sigfactory_forwarded) if model.singleton_class.method_defined?(:sigfactory_forwarded)
   end
 
-  def self.construction(shelf, keeper)
-    yielded = nil
-    record = Parcel.new(shelf:, keeper:, label: "built") { yielded = _1 }
-    special = Shelf.new(type: SpecialShelf.sti_name)
-    unknown = begin
-      Parcel.new(missing: 1)
-      false
-    rescue ActiveModel::UnknownAttributeError
-      true
-    end
-    raw = ActionController::Parameters.new(label: "raw")
-    unpermitted = begin
-      Parcel.new(raw)
-      false
-    rescue ActiveModel::ForbiddenAttributesError
-      true
-    end
-    permitted = Parcel.new(raw.permit(:label))
-    # Each key of the hash goes through its writer, and the writer gives
-    # back what it was handed.
-    written = Parcel.new
-    returned = (written.label = "built")
-    evidence = { record: record.instance_of?(Parcel) && record.new_record? && record.label == "built",
-      block: yielded.equal?(record), subclass: special.instance_of?(SpecialShelf) && special.is_a?(Shelf),
-      unknown_rejected: unknown, unpermitted_rejected: unpermitted,
-      permitted: permitted.instance_of?(Parcel) && permitted.label == "raw",
-      writer: returned == "built" && written.attributes == Parcel.new(label: "built").attributes }
-    raise "Unexpected model construction #{evidence}" unless evidence.values.all?
-    evidence
-  end
-
   def self.datetime
     plain = const_set(:ConformancePlainDate, Class.new(ActiveRecord::Base))
     zoned = const_set(:ConformanceZonedDate, Class.new(ActiveRecord::Base))
@@ -284,8 +253,7 @@ module ModelQueryConformance
   end
 
   def self.run(singular_sources:, through_sources:,
-    nested_sources:, datetime_sources:,
-    construction_sources: false)
+    nested_sources:, datetime_sources:)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
     ActiveRecord::Schema.define do
@@ -328,7 +296,6 @@ module ModelQueryConformance
     mark = Mark.create!(tally:)
     raise "Counter or touch changed the reader" unless Mark.find(mark.id).tally.instance_of?(Tally) &&
       tally.reload.marks_count == 1 && tally.updated_at > Time.at(0)
-    construction = construction(shelf, keeper) if construction_sources
     single = Parcel.create!(shelf:, keeper:, label: "base")
     batch = Parcel.create!([{ shelf:, keeper:, label: "first" }, { shelf:, keeper:, label: "second" }])
     zoned = Time.find_zone!("UTC").at(0)
@@ -446,7 +413,6 @@ module ModelQueryConformance
       singular:, through:, nested_attributes: nested_observation,
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),
-      construction_observation: construction,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
       rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,
       enum: { ready:, encoded:, legacy:, missing_label:, integer: } }
@@ -467,8 +433,7 @@ if $PROGRAM_NAME == __FILE__
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
                ModelQueryConformance.run(singular_sources:, through_sources:,
-                 nested_sources:, datetime_sources: plan["datetime"],
-                 construction_sources: plan["construction"]).merge(plan)
+                 nested_sources:, datetime_sources: plan["datetime"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }
              end

@@ -22,10 +22,8 @@ require_relative "../../../contract"
 module Contracts
   class ColumnWriters < Contract
     about "Each column whose writer is Active Record's takes and returns the type of its create_attributes field, where Model.new is typed or a booted copy lists custom writers above Active Record."
-    # It reads sheet.facts[:class_construct], [:enums], and [:aliases],
-    # sheet.write, and sheet.instance_defs, which stand on each sheet
-    # when the members come.
-    after "model_members"
+    # The constructor guard must stand on the sheet before we read it.
+    after "construction"
 
     stands_on "activemodel",
       "lib/active_model/attribute_assignment.rb" => ['setter = :"#{k}="', "public_send(setter, v)"]

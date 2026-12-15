@@ -559,7 +559,6 @@ module Portable
     end
     report[:probes] = {
       contracts: contracts.probes,
-      model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
       model_enums: PortableModelQueries.probe_enum(queries, report[:model_queries]),
       typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),

@@ -1,12 +1,18 @@
 # frozen_string_literal: true
 
 # The numbers of one run of run.sh on one target, as one JSON document:
-#   ruby verification/targets/numbers.rb <target> <output folder> <exit status> [--started TIME]
+#   ruby verification/targets/numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS]
 # The scheduled job (.github/workflows/targets.yml) writes one per target
 # and keeps them, so a ticket names two runs and compares them instead of
 # running the target again. It reads the last stage of the output folder
 # as compare.rb does, so the numbers mean what that comparison means: the
 # errors, by id and each one with its place, and the untyped calls.
+#
+# With --gem, it also reads the output folder of own_results.rb on a copy
+# that gem_app.sh made: what the gem itself says on the target, before the
+# checker's own result types are written (`sigfactory check --no-baseline`,
+# each line, and the untyped calls), and what writing them would change.
+# A gem run that failed is said the same way, with its status.
 #
 # A run that failed has no numbers. The document still says which commits
 # it ran, with its exit status and the last lines of its log, so a missing
@@ -21,9 +27,10 @@ module Numbers
 
   # target: the folder name under verification/targets.
   # status: run.sh's exit status.
-  def self.of(target:, output:, status:, sigfactory:, started: nil)
+  def self.of(target:, output:, status:, sigfactory:, started: nil, gem: nil)
     document = { "target" => target, "sigfactory" => sigfactory, "target_commit" => target_commit(target),
                  "started" => started, "status" => status }
+    document["gem"] = gem_numbers(**gem) if gem
     return document.merge("log" => log_tail(output)) unless status.zero?
 
     stage = LastStage.read(output)
@@ -37,6 +44,22 @@ module Numbers
     )
   end
 
+  # folder: own_results.rb's output; status: its exit status.
+  def self.gem_numbers(folder:, status:)
+    summary = File.join(folder, "summary.json")
+    return { "status" => status, "log" => log_tail(folder) } unless status.zero? && File.exist?(summary)
+
+    lines = File.readlines(File.join(folder, "check-before.jsonl"), chomp: true).filter_map { JSON.parse(_1) rescue nil }
+    own = JSON.parse(File.read(summary))
+    { "status" => 0,
+      "check_lines" => lines.size,
+      "check_lines_by_id" => lines.map { _1["id"] }.tally.sort.to_h,
+      "untyped_calls" => own.fetch("untyped_calls").first,
+      "lines" => lines.map { _1.slice("path", "line", "column", "severity", "id", "message") },
+      "own_results" => { "methods" => own.fetch("defs_in_checked_files"), "methods_typed" => own.fetch("methods_typed"),
+                         "ivars" => own.fetch("ivars"), "ivars_typed" => own.fetch("ivars_typed"),
+                         "untyped_calls" => own.fetch("untyped_calls").last, "check_lines" => own.fetch("check_lines").last } }
+  end
   # The commit the repository pins the target at, which run.sh runs. It
   # is read from the tree, not from the submodule: the submodule may not
   # be checked out, and git would then answer with this repository's own.
@@ -55,8 +78,12 @@ if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
   at = args.index("--started")
   started = at && args.slice!(at, 2).last
-  abort "usage: numbers.rb <target> <output folder> <exit status> [--started TIME]" unless args.size == 3 && args[2].match?(/\A\d+\z/)
+  at = args.index("--gem")
+  gem = at && args.slice!(at, 3).drop(1)
+  usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS]"
+  abort usage unless args.size == 3 && args[2].match?(/\A\d+\z/) && (gem.nil? || gem[1].to_s.match?(/\A\d+\z/))
   target, output, status = args
   sigfactory = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
-  puts JSON.pretty_generate(Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:))
+  gem &&= { folder: gem[0], status: Integer(gem[1]) }
+  puts JSON.pretty_generate(Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:, gem:))
 end

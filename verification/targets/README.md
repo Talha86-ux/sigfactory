@@ -52,6 +52,8 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 
 `.github/workflows/targets.yml` runs `run.sh` on CodeTriage and Lobsters three times a day, and by hand, on the commit of main it starts on.
 `numbers.rb` writes one JSON document per target: the commits, `run.sh`'s exit status, the errors of the last stage by id, the untyped calls, and every error with its path, line, column, id, and message.
+When `run.sh` passes, the job also runs the gem itself on a copy of the target that `gem_app.sh` makes, as an app runs it after `sigfactory init`, and `own_results.rb` on that copy.
+The document then holds `gem`: each line of `sigfactory check --no-baseline`, the untyped calls, and how many of the app's methods and instance variables would get a type, with what that changes.
 A failed run has no counts, only its status and the end of its log.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
 
@@ -103,6 +105,7 @@ ruby verification/targets/own_results.rb <app> /tmp/own-results/codetriage
 ```
 
 The app is a copy where `sigfactory init` ran, with sigfactory and scarp in its bundle and the database the app's config names.
+`verification/targets/gem_app.sh <target> <new folder>` makes one from the booted copy that `run.sh` prepared, and writes `<new folder>.env`, which puts scarp on the PATH and sets `SCARP_RBS_DIR`.
 `scarp` must be on the PATH (`SCARP_RBS_DIR` as above).
 The script works on a copy in the output folder, and never changes the app.
 Each round declares every untyped result and every undeclared instance variable as a class of its own, reads the type from each refusal, writes the types it found to `sig/own_results/`, and runs `sigfactory rbs`. It stops when a round finds nothing new.

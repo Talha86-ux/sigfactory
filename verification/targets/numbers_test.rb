@@ -40,6 +40,37 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # The gem run on a copy of the target: each line of its check, and what
+  # writing the result types of the app's own methods would change.
+  def test_the_gem_run_says_its_check_lines_and_the_own_results
+    Dir.mktmpdir do |dir|
+      Dir.mkdir("#{dir}/own")
+      line = { "path" => "app/models/crate.rb", "line" => 2, "column" => 4, "severity" => "error", "id" => "Ruby::NoMethod", "message" => "m" }
+      File.write("#{dir}/own/check-before.jsonl", [line, line.merge("severity" => "warning", "id" => "Ruby::FallbackAny")].map { JSON.generate(_1) }.join("\n") + "\n")
+      File.write("#{dir}/own/summary.json", JSON.generate("defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
+                                                          "untyped_calls" => [40, 31], "check_lines" => [2, 5]))
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      gem = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 })["gem"]
+      assert_equal 2, gem["check_lines"]
+      assert_equal({ "Ruby::FallbackAny" => 1, "Ruby::NoMethod" => 1 }, gem["check_lines_by_id"])
+      assert_equal 40, gem["untyped_calls"]
+      assert_equal line, gem["lines"].first
+      assert_equal({ "methods" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1, "untyped_calls" => 31, "check_lines" => 5 }, gem["own_results"])
+      document = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 })
+      KeepRuns.keep("#{dir}/kept", "2026-12-15T0300Z-abcdef0", [document])
+      assert_includes File.read("#{dir}/kept/README.md"), "| 1 errors, 12 untyped; gem 2 lines, 40 untyped, methods 4/9, ivars 1/3 |"
+    end
+  end
+
+  def test_a_failed_gem_run_has_no_numbers
+    Dir.mktmpdir do |dir|
+      File.write("#{dir}/own.log", "bundle failed\n")
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      gem = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 5 })["gem"]
+      assert_equal({ "status" => 5, "log" => ["bundle failed"] }, gem)
+    end
+  end
+
   def test_the_folder_keeps_the_last_runs_and_lists_them_newest_first
     Dir.mktmpdir do |dir|
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)

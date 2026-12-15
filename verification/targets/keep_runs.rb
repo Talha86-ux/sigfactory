@@ -43,7 +43,10 @@ module KeepRuns
   def self.summary(folder, run)
     targets = Dir[File.join(folder, "runs", run, "*.json")].sort.to_h do |path|
       document = JSON.parse(File.read(path))
-      [document.fetch("target"), document.slice("target_commit", "status", "stage", "errors", "untyped_calls")]
+      row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
+      gem = document["gem"]
+      row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
+      [document.fetch("target"), row]
     end
     sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")
     { "run" => run, "sigfactory" => sigfactory, "targets" => targets }
@@ -53,7 +56,8 @@ module KeepRuns
     targets = index.flat_map { _1.fetch("targets").keys }.uniq.sort
     lines = ["# The numbers of the targets", "",
              "The last #{KEPT} scheduled runs of `verification/targets/run.sh`, newest first.",
-             "Each cell is the errors of the last stage and the untyped calls; `runs/<run>/<target>.json` lists each error.", "",
+             "Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write.",
+             "`runs/<run>/<target>.json` lists each error and each check line.", "",
              "| Run | sigfactory | #{targets.join(' | ')} |",
              "| --- | --- |#{' --- |' * targets.size}"]
     index.each do |row|
@@ -67,7 +71,17 @@ module KeepRuns
     return "" unless numbers
     return "failed (exit #{numbers.fetch('status')})" unless numbers.fetch("status").zero?
 
-    "#{numbers.fetch('errors')} errors, #{numbers.fetch('untyped_calls') || '?'} untyped"
+    pipeline = "#{numbers.fetch('errors')} errors, #{numbers.fetch('untyped_calls') || '?'} untyped"
+    gem = numbers["gem"]
+    gem ? "#{pipeline}; gem #{gem_cell(gem)}" : pipeline
+  end
+
+  def self.gem_cell(gem)
+    return "failed (exit #{gem.fetch('status')})" unless gem.fetch("status").zero?
+
+    own = gem.fetch("own_results")
+    "#{gem.fetch('check_lines')} lines, #{gem.fetch('untyped_calls')} untyped, " \
+      "methods #{own.fetch('methods_typed')}/#{own.fetch('methods')}, ivars #{own.fetch('ivars_typed')}/#{own.fetch('ivars')}"
   end
 end
 

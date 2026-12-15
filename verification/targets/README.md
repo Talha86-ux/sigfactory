@@ -34,6 +34,19 @@ It keeps its folders under `SIGFACTORY_TARGET_WORK` (`/tmp/sigfactory-targets` b
 Measured on a cloud container with 4 CPUs and scarp, with the folders already prepared: CodeTriage about 7.5 minutes, Lobsters about 8.5 minutes.
 The first run adds the bundle installs.
 
+## Read the output of a run
+
+Two tools read `portable.json` of an output folder.
+They take the last stage that type checks the files, by its place in the file, and its errors.
+
+```sh
+ruby verification/targets/compare.rb /tmp/runs/lobsters-1 /tmp/runs/lobsters-2
+ruby verification/targets/groups.rb /tmp/runs/lobsters-2
+```
+
+- `compare.rb` prints the errors that only the first run has, the errors that only the second has, the count of each, and the untyped calls of each run. Two errors are the same when their path, line, column, id, and message are the same.
+- `groups.rb` puts the errors in groups, largest first: the id and the message with each quoted type or name replaced by `` `_` ``. It prints the count of each group and its first three places.
+
 ## Writebook and Campfire
 
 `run.sh` does not prepare them yet: their locks have no checksums, so the pipeline needs an anchored lock first.

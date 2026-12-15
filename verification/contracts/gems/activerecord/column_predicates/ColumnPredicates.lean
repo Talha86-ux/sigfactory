@@ -1,9 +1,13 @@
+import Names
+
 -- Column predicates (`name?`) and dirty predicates (`name_changed?`,
 -- `name_previously_changed?`, `saved_change_to_name?`,
 -- `will_save_change_to_name?`) on an Active Record model each return a
 -- Bool. The checker below holds the written signatures to those
 -- overloads for every predicate the contract emitted.
 namespace Sigfactory.ColumnPredicates
+
+open Sigfactory.Names
 
 inductive ColumnValue where
   | absent
@@ -43,44 +47,6 @@ it reads: the checker `declared` is equal to it (`declared_eq_plain`). -/
 def declaredPlain (written : List (String × String)) (predicates dirty : List String) : Bool :=
   predicates.all (fun name => methodOf written name == some "() -> bool") &&
     dirty.all (fun name => methodOf written name == some "(?from: untyped, ?to: untyped) -> bool")
-
-/-! The kernel compares two strings byte by byte through their UTF-8
-encoding, at about 0.3 ms a comparison, and a model of 60 columns takes
-about 45 000 comparisons. Two numbers compare at once. So the checker
-compares the number of each name (`key`), one to one with the name
-(`key_inj`), and decides the same as `declaredPlain`. -/
-
-/-- The bijective base-257 numeral of a list of bytes: each byte is a digit
-from 1 to 256, the first byte the lowest. -/
-def numeral : List UInt8 → Nat
-  | [] => 0
-  | b :: bs => numeral bs * 257 + (b.toNat + 1)
-
-theorem numeral_inj : ∀ {l₁ l₂ : List UInt8}, numeral l₁ = numeral l₂ → l₁ = l₂
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp [numeral] at h
-  | _ :: _, [], h => by simp [numeral] at h
-  | b₁ :: bs₁, b₂ :: bs₂, h => by
-    simp only [numeral] at h
-    have := b₁.toNat_lt
-    have := b₂.toNat_lt
-    have hb : b₁.toNat = b₂.toNat := by omega
-    rw [numeral_inj (by omega : numeral bs₁ = numeral bs₂), UInt8.toNat_inj.mp hb]
-
-/-- A name as a number: the numeral of its UTF-8 bytes. -/
-def key (s : String) : Nat := numeral s.toByteArray.data.toList
-
-theorem key_inj {s t : String} (h : key s = key t) : s = t := by
-  apply String.toByteArray_inj.mp
-  have := numeral_inj h
-  cases hs : s.toByteArray; cases ht : t.toByteArray
-  simp_all [key]
-
-theorem key_beq (s t : String) : (key s == key t) = (s == t) := by
-  by_cases h : s = t
-  · subst h; simp
-  · have : key s ≠ key t := fun e => h (key_inj e)
-    rw [beq_eq_false_iff_ne.mpr this, beq_eq_false_iff_ne.mpr h]
 
 /-- `methodOf` over the numbers of the names. -/
 def methodOfKey (written : List (Nat × String)) (name : Nat) : Option String :=

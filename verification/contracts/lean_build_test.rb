@@ -65,6 +65,12 @@ class LeanBuildTest < Minitest::Test
     refute_includes [first, second].map { _1.split(File::PATH_SEPARATOR).last }, third.split(File::PATH_SEPARATOR).last
   end
 
+def test_a_model_gets_the_shared_files_it_imports_ahead
+  contract = Contracts.all.find { _1.name == "routes" }
+  assert_equal [File.join(Contracts::SHARED, "Names.lean"), contract.model], Contracts.models(contract)
+  assert_equal "Names", File.read(contract.model)[/^import (\w+)/, 1]
+end
+
   def test_an_import_the_list_does_not_name_fails
     error = assert_raises(Contracts::LeanBuild::Failed) { Contracts::LeanBuild.models([File.join(@models, "Top.lean")]) }
     assert_match(/Top\.lean does not build/, error.message)

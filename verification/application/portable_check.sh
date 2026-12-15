@@ -238,7 +238,7 @@ bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/c
 observed() {
   local contract=$1 folder=$2 model=$3 reads=$4 given=()
   if [[ ,$reads, == *,cases,* ]]; then
-    lean --run "$model" > "$output/contracts/$contract/cases.txt"
+    bundle exec ruby verification/contracts/lean_build.rb --cases "$model" > "$output/contracts/$contract/cases.txt"
     given+=(--cases "$output/contracts/$contract/cases.txt")
   fi
   if [[ ,$reads, == *,plan,* ]]; then

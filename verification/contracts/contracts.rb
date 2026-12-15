@@ -179,14 +179,28 @@ module Contracts
 
   # The Lean models that the certificate of a contract needs, in the order
   # Lean builds them: the models of the contracts it names with
-  # `certifies_with`, then its own.
+  # `certifies_with`, then its own, each after the shared files under
+  # shared/ that it imports.
   def self.models(contract, contracts = all)
     others = contract.implementation.certified_with.map do |name|
       other = contracts.find { _1.name == name }
       raise Refused, "#{contract.name} certifies with #{name}, which is no contract here with a Lean model" unless other&.model
       other.model
     end
-    [*others, contract.model].compact
+    [*others, contract.model].compact.flat_map { [*shared(_1), _1] }.uniq
+  end
+
+  # Lean files that any model may import by their bare name.
+  SHARED = File.join(ROOT, "shared")
+
+  # The shared files a Lean file imports, nearest last, each after the ones
+  # it imports itself. An import of no shared file is Lean's own, or names
+  # a model that the head declares with `certifies_with`.
+  def self.shared(model)
+    File.read(model).scan(/^import (\w+)\s*$/).flatten.flat_map do |name|
+      path = File.join(SHARED, "#{name}.lean")
+      File.file?(path) ? [*shared(path), path] : []
+    end.uniq
   end
 
   # The gems of a Gemfile.lock: each spec line sits four spaces deep.

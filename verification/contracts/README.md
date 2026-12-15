@@ -36,6 +36,8 @@ For a contract named `stamp_reader` (constant `StampReader`):
 | `stamp_reader_conformance.rb` | Runs the application's own gems: the model's cases, or what the contract must see before it writes | when the model prints cases, or the contract reads facts of the gems |
 | `*_test.rb` | Tests, among them the one that shows the certificate can fail | yes |
 
+A model may import a file of [`shared/`](shared/) by its bare name (`import Names`): `Contracts.models` puts the shared files a model imports ahead of it, and `lean_build.rb` builds each once a run. [`shared/Names.lean`](shared/Names.lean) compares names as numbers, which the kernel does at once where it compares strings byte by byte; a checker over long lists of names uses it, with a lemma that it decides the same as the checker over the names.
+
 These are the five parts of a contract: when it applies (the premises), what it writes (the RBS), why that is right (the Lean theorem and checker), whether the gems agree (the conformance), and the test that fails when the type is taken away.
 [`gems/actionpack/strong_parameters/`](gems/actionpack/strong_parameters) is the one to copy.
 
@@ -398,5 +400,5 @@ A test that takes the subject away in several ways names each change and hands t
 
 Ask on the ticket before you work around one of these. Each is a change to the shared files, and one session makes it.
 
-- A Lean model that imports another model. (A certificate can use the model of another contract, with `certifies_with`; a model itself still stands alone.)
+- A Lean model that imports another contract's model. (A certificate can use the model of another contract, with `certifies_with`; a model imports only Lean's own files and the shared files below.)
 - A place in the order that `PLACES` does not name. One session adds the place to `PLACES` and to `application/portable.rb`.

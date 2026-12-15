@@ -7,8 +7,8 @@
 # one that keeps the old value when handed nil.
 
 require "minitest/autorun"
-require "open3"
 require_relative "column_writer_calls"
+require_relative "../../../lean_build"
 
 class ColumnWriterCallsTest < Minitest::Test
   LEAN = File.expand_path("ColumnWriters.lean", __dir__)
@@ -60,9 +60,7 @@ class ColumnWriterCallsTest < Minitest::Test
 
   def model_cases
     @model_cases ||= begin
-      printed, errors, status = Open3.capture3("lean", "--run", LEAN)
-      assert status.success?, errors
-      printed.lines(chomp: true).to_h { _1.split(" ", 2) }
+      Contracts::LeanBuild.cases(LEAN).lines(chomp: true).to_h { _1.split(" ", 2) }
     end
   end
 

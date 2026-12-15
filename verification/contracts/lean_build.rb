@@ -5,10 +5,14 @@
 # contract, and certify.rb (for portable_check.sh) all ask here, so a
 # model is built once a run however many of them read it.
 #
+#   ruby lean_build.rb --cases MODEL
+#     prints what `lean --run MODEL` prints, with the shared files the
+#     model imports built and on LEAN_PATH.
 #   ruby lean_build.rb --all
 #     builds the models of every contract that has one, several at a time,
-#     prints the path of each such model from verification/, and names each
-#     that does not build.
+#     prints the path from verification/ of each Lean file it built (the
+#     models and the shared files they import), and names each model that
+#     does not build.
 #
 # The kept folder is SIGFACTORY_LEAN_BUILD, or a temporary one that goes
 # when the process ends. Each model is kept under a key of the Lean
@@ -54,6 +58,16 @@ module Contracts
         key
       end
       folders.join(File::PATH_SEPARATOR)
+    end
+
+    # What `lean --run` prints for a model that prints its cases, with the
+    # shared files it imports on LEAN_PATH.
+    def self.cases(model)
+      path = File.expand_path(model)
+      imported = models(Contracts.shared(path))
+      printed, errors, status = Open3.capture3({ "LEAN_PATH" => imported }, "lean", "--run", File.basename(path), chdir: File.dirname(path))
+      raise Failed, "#{model} does not run:\n#{errors}" unless status.success?
+      printed
     end
 
     def self.built(path, folder, imported)
@@ -123,12 +137,15 @@ if $PROGRAM_NAME == __FILE__
     contracts.select(&:model).each { queue << _1 }
     queue.close
     failures = Queue.new
+    built = Queue.new
     jobs = Integer(ENV.fetch("SIGFACTORY_CHECK_JOBS", Etc.nprocessors.to_s))
     Array.new(jobs) do
       Thread.new do
         while (contract = queue.pop)
           begin
-            Contracts::LeanBuild.of(contract, contracts)
+            paths = Contracts.models(contract, contracts)
+            Contracts::LeanBuild.models(paths)
+            built << paths
           rescue Contracts::LeanBuild::Failed, Contracts::Refused => e
             failures << "#{contract.folder}: #{e.message}"
           end
@@ -142,9 +159,20 @@ if $PROGRAM_NAME == __FILE__
     end
     failed.sort.each { warn _1 }
     root = File.expand_path("..", __dir__)
-    contracts.filter_map(&:model).each { puts File.expand_path(_1).delete_prefix("#{root}/") }
+    built.close
+    files = []
+    while (paths = built.pop)
+      files.concat(paths)
+    end
+    files.uniq.sort.each { puts File.expand_path(_1).delete_prefix("#{root}/") }
     exit(failed.empty? ? 0 : 1)
+  in ["--cases", model]
+    begin
+      print Contracts::LeanBuild.cases(model)
+    rescue Contracts::LeanBuild::Failed => e
+      abort e.message
+    end
   else
-    abort "usage: lean_build.rb --all"
+    abort "usage: lean_build.rb --all | --cases MODEL"
   end
 end

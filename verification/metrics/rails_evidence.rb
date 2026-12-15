@@ -4,6 +4,7 @@
 # successful observer that ran the same body can answer for a change.
 require_relative "rails_review"
 require_relative "../queries/portable_model_queries"
+require_relative "../contracts/lean_build"
 
 class RailsEvidence
   WATCH = File.expand_path("../dependencies/run_evidence.rb", __dir__)
@@ -58,7 +59,7 @@ class RailsEvidence
     args = ["-r", WATCH, folder.conformance]
     if folder.cases?
       cases = File.join(@output, "#{name}.cases")
-      system("lean", "--run", folder.model, out: cases, exception: true)
+      File.write(cases, Contracts::LeanBuild.cases(folder.model))
       args.push("--cases", cases)
     end
     unless contract.premises.empty? && contract.parts.empty?

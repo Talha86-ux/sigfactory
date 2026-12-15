@@ -1,7 +1,11 @@
+import Names
+
 -- What `redirect_to` does: it assigns the status and the location to the
 -- response and returns the status, the flash takes its own keys, and a
 -- symbol destination is a named route with no required parts.
 namespace Sigfactory.Redirects
+
+open Sigfactory.Names
 
 structure Response where
   status : Nat
@@ -98,50 +102,6 @@ the checker `sameNames` is equal to it (`sameNames_eq_plain`). -/
 def sameNamesPlain (listed written : List String) : Bool :=
   listed.all (fun s => written.contains s) && written.all (fun s => listed.contains s)
 
-/-! The kernel compares two strings byte by byte through their UTF-8
-encoding, and a long list of names takes thousands of comparisons. Two
-numbers compare at once. So the checker compares the number of each name
-(`key`), which is one to one with the name (`key_inj`), and Lean proves
-that it decides the same as the plain checker. -/
-
-/-- The bijective base-257 numeral of a list of bytes: each byte is a digit
-from 1 to 256, the first byte the lowest. -/
-def numeral : List UInt8 → Nat
-  | [] => 0
-  | b :: bs => numeral bs * 257 + (b.toNat + 1)
-
-theorem numeral_inj : ∀ {l₁ l₂ : List UInt8}, numeral l₁ = numeral l₂ → l₁ = l₂
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp [numeral] at h
-  | _ :: _, [], h => by simp [numeral] at h
-  | b₁ :: bs₁, b₂ :: bs₂, h => by
-    simp only [numeral] at h
-    have := b₁.toNat_lt
-    have := b₂.toNat_lt
-    have hb : b₁.toNat = b₂.toNat := by omega
-    rw [numeral_inj (by omega : numeral bs₁ = numeral bs₂), UInt8.toNat_inj.mp hb]
-
-/-- A name as a number: the numeral of its UTF-8 bytes. -/
-def key (s : String) : Nat := numeral s.toByteArray.data.toList
-
-theorem key_inj {s t : String} (h : key s = key t) : s = t := by
-  apply String.toByteArray_inj.mp
-  have := numeral_inj h
-  cases hs : s.toByteArray; cases ht : t.toByteArray
-  simp_all [key]
-
-theorem key_beq (s t : String) : (key s == key t) = (s == t) := by
-  by_cases h : s = t
-  · subst h; simp
-  · have : key s ≠ key t := fun e => h (key_inj e)
-    rw [beq_eq_false_iff_ne.mpr this, beq_eq_false_iff_ne.mpr h]
-
-theorem contains_key (names : List String) (name : String) :
-    (names.map key).contains (key name) = names.contains name := by
-  induction names with
-  | nil => rfl
-  | cons head rest ih => simp only [List.map_cons, List.contains_cons, ih, key_beq]
-
 /-- `sameNamesPlain`, with the names compared by their numbers. -/
 def sameNames (listed written : List String) : Bool :=
   let listedKeys := listed.map key
@@ -189,7 +149,6 @@ theorem accepted_symbol_is_url_helper (rows : List PathHelper) (written : List S
 
 theorem root_is_a_destination :
     acceptsSymbols [⟨"root_path", 0, false⟩, ⟨"user_path", 1, false⟩] ["root"] = true := by decide
-
 
 /-! The keywords of a redirect, for every application.
 

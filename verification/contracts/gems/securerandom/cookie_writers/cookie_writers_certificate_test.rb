@@ -21,24 +21,14 @@ class CookieWritersCertificateTest < Minitest::Test
       signatures: "module ::SecureRandom\n  def self.hex: (?::Integer?) -> #{written}\nend\n")
   end
 
-  def test_a_parcel_stamp_written_as_a_string_is_accepted
-    assert_equal [true, ""], certified_with
-  end
-
   # The contract writes the return type from one constant, and the report
   # keeps the class the conformance saw. Dropping the string from both
   # still leaves the checker's demand for that string, so Lean refuses.
-  def test_a_stamp_taken_out_of_the_parcel_report_and_the_signature_is_refused
-    taken, printed = certified_with(observed: "Integer", written: "::Integer")
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_stamp_changed_on_the_signature_alone_is_refused
-    refute certified_with(written: "::Integer").first
-  end
-
-  def test_a_length_that_is_not_two_digits_a_byte_is_refused
-    refute certified_with(lengths: [{ "bytes" => 16, "length" => 16 }]).first
+  def test_a_parcel_stamp_written_as_a_string_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a stamp taken out of the parcel report and the signature" => { observed: "Integer", written: "::Integer" },
+      "a stamp changed on the signature alone" => { written: "::Integer" },
+      "a length that is not two digits a byte" => { lengths: [{ "bytes" => 16, "length" => 16 }] }
+    ) { |**change| certified_with(**change) }
   end
 end

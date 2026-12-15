@@ -1097,65 +1097,66 @@ module Sigfactory
       end
 
       found = [] #: Array[Results::Assignment]
-      collect_assignments(path.to_s, root, typing, const_owners, def_owners, nil, nil, false, found)
+      collect_assignments(path.to_s, root, typing, parents_of(root), const_owners, def_owners, nil, nil, false, found)
       found
     end
 
     # @rbs path: String
     # @rbs node: untyped
     # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
     # @rbs const_owners: Hash[untyped, String]
     # @rbs def_owners: Hash[untyped, String]
     # @rbs owner: String?
     # @rbs within: String?
     # @rbs singleton: bool
     # @rbs found: Array[Results::Assignment]
-    #: (String, untyped, untyped, Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
-    def collect_assignments(path, node, typing, const_owners, def_owners, owner, within, singleton, found)
+    #: (String, untyped, untyped, Hash[untyped, untyped], Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
+    def collect_assignments(path, node, typing, parents, const_owners, def_owners, owner, within, singleton, found)
       return unless node.is_a?(::Parser::AST::Node)
 
       case node.type
       when :class
-        collect_assignments(path, node.children[2], typing, const_owners, def_owners, const_owners[node.children[0]], nil, false, found)
+        collect_assignments(path, node.children[2], typing, parents, const_owners, def_owners, const_owners[node.children[0]], nil, false, found)
       when :module
-        collect_assignments(path, node.children[1], typing, const_owners, def_owners, const_owners[node.children[0]], nil, false, found)
+        collect_assignments(path, node.children[1], typing, parents, const_owners, def_owners, const_owners[node.children[0]], nil, false, found)
       when :sclass
         sclass_owner = node.children[0].is_a?(::Parser::AST::Node) && node.children[0].type == :self ? owner : nil
-        collect_assignments(path, node.children[1], typing, const_owners, def_owners, sclass_owner, nil, true, found)
+        collect_assignments(path, node.children[1], typing, parents, const_owners, def_owners, sclass_owner, nil, true, found)
       when :def
         method_owner = def_owners[node] || owner
         name = node.children[0].to_s
-        collect_assignments(path, node.children[1], typing, const_owners, def_owners, method_owner, name, singleton, found)
-        collect_assignments(path, node.children[2], typing, const_owners, def_owners, method_owner, name, singleton, found)
+        collect_assignments(path, node.children[1], typing, parents, const_owners, def_owners, method_owner, name, singleton, found)
+        collect_assignments(path, node.children[2], typing, parents, const_owners, def_owners, method_owner, name, singleton, found)
       when :defs
         receiver = node.children[0]
         method_owner = def_owners[node] || (receiver.is_a?(::Parser::AST::Node) && receiver.type == :self ? owner : nil)
         name = node.children[1].to_s
-        collect_assignments(path, node.children[2], typing, const_owners, def_owners, method_owner, name, true, found)
-        collect_assignments(path, node.children[3], typing, const_owners, def_owners, method_owner, name, true, found)
+        collect_assignments(path, node.children[2], typing, parents, const_owners, def_owners, method_owner, name, true, found)
+        collect_assignments(path, node.children[3], typing, parents, const_owners, def_owners, method_owner, name, true, found)
       when :op_asgn
         lhs = node.children[0]
         if lhs.is_a?(::Parser::AST::Node) && lhs.type == :ivasgn
           # Steep attaches the written type of `@x += v` to the op_asgn node,
           # not to its lhs ivasgn node.
-          record_assignment(path, node, lhs.children[0].to_s, typing, owner, within, singleton, found)
-          collect_assignments(path, node.children[2], typing, const_owners, def_owners, owner, within, singleton, found)
+          record_assignment(path, node, lhs.children[0].to_s, typing, parents, owner, within, singleton, found)
+          collect_assignments(path, node.children[2], typing, parents, const_owners, def_owners, owner, within, singleton, found)
         else
-          node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
+          node.children.each { collect_assignments(path, _1, typing, parents, const_owners, def_owners, owner, within, singleton, found) }
         end
       when :or_asgn, :and_asgn
         lhs = node.children[0]
         if lhs.is_a?(::Parser::AST::Node) && lhs.type == :ivasgn
-          record_assignment(path, lhs, lhs.children[0].to_s, typing, owner, within, singleton, found, built: built_hash?(node.children[1]))
-          collect_assignments(path, node.children[1], typing, const_owners, def_owners, owner, within, singleton, found)
+          record_assignment(path, lhs, lhs.children[0].to_s, typing, parents, owner, within, singleton, found, built: built_hash?(node.children[1]))
+          collect_assignments(path, node.children[1], typing, parents, const_owners, def_owners, owner, within, singleton, found)
         else
-          node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
+          node.children.each { collect_assignments(path, _1, typing, parents, const_owners, def_owners, owner, within, singleton, found) }
         end
       when :ivasgn
-        record_assignment(path, node, node.children[0].to_s, typing, owner, within, singleton, found)
-        collect_assignments(path, node.children[1], typing, const_owners, def_owners, owner, within, singleton, found)
+        record_assignment(path, node, node.children[0].to_s, typing, parents, owner, within, singleton, found)
+        collect_assignments(path, node.children[1], typing, parents, const_owners, def_owners, owner, within, singleton, found)
       else
-        node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
+        node.children.each { collect_assignments(path, _1, typing, parents, const_owners, def_owners, owner, within, singleton, found) }
       end
     end
 
@@ -1163,15 +1164,16 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs name: String
     # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
     # @rbs owner: String?
     # @rbs within: String?
     # @rbs singleton: bool
     # @rbs found: Array[Results::Assignment]
     # @rbs built: bool
-    #: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
-    def record_assignment(path, node, name, typing, owner, within, singleton, found, built: built_hash?(node.children[1]))
+    #: (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
+    def record_assignment(path, node, name, typing, parents, owner, within, singleton, found, built: built_hash?(node.children[1]))
       value = node.children[1]
-      type = overload_by_untyped?(node, typing) || untyped_part?(value, typing) ? "untyped" : typing.type_of(node: node).to_s
+      type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
       # Outside a def, self is the class or module itself.
       found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton, built: built)
     rescue Steep::Typing::UnknownNodeError
@@ -1441,6 +1443,7 @@ module Sigfactory
               when :if then node.children.drop(1)
               when :case, :case_match then node.children.drop(1)
               when :when, :in_pattern, :begin, :kwbegin then [node.children.last]
+              when :ivasgn, :lvasgn then [node.children[1]]
               when :or, :and then node.children
               when :rescue then node.children
               when :resbody then [node.children[2]]

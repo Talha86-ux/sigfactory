@@ -36,6 +36,8 @@ class ProjectResultsTest < Minitest::Test
       def sliced: (untyped item) -> untyped
       def attributes: () -> untyped
       def remembered: () -> untyped
+      @sale: untyped
+      def saved_sale: (untyped, bool, bool) -> untyped
     end
   RBS
 
@@ -115,6 +117,11 @@ class ProjectResultsTest < Minitest::Test
       def remembered
         @remembered ||= { size: 1 }
       end
+
+      def saved_sale(item, sale, open)
+        value = sale || (open && item)
+        @sale = value
+      end
     end
   RUBY
 
@@ -147,7 +154,8 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Result.new(path: PATH, line: 71, owner: "::ProbeLoose", name: "attributes", singleton: false, body: "::Hash[::Symbol, (::String | ::Integer)]",
                                     body_text: "{ size: 1 }.merge(name: \"x\")", returns: [], built: true),
     Sigfactory::Results::Result.new(path: PATH, line: 73, owner: "::ProbeLoose", name: "remembered", singleton: false, body: "::Hash[::Symbol, ::Integer]",
-                                    body_text: "@remembered ||= { size: 1 }", returns: [], built: true)
+                                    body_text: "@remembered ||= { size: 1 }", returns: [], built: true),
+    Sigfactory::Results::Result.new(path: PATH, line: 77, owner: "::ProbeLoose", name: "saved_sale", singleton: false, body: "untyped", body_text: "@sale = value", returns: [])
   ].freeze
 
   EXPECTED_ASSIGNMENTS = [
@@ -160,7 +168,8 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Assignment.new(path: PATH, line: 46, owner: "::ProbeLoose", name: "@memo", type: "::String", within: "memo", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 51, owner: "::ProbeLoose", name: "@listed", type: "untyped", within: "listed", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 74, owner: "::ProbeLoose", name: "@remembered", type: "::Hash[::Symbol, ::Integer]", within: "remembered", singleton: false,
-                                        built: true)
+                                        built: true),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 79, owner: "::ProbeLoose", name: "@sale", type: "untyped", within: "saved_sale", singleton: false)
   ].freeze
 
   def test_results_and_assignments_from_opened_checker

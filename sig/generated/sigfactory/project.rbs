@@ -541,26 +541,28 @@ module Sigfactory
     # @rbs path: String
     # @rbs node: untyped
     # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
     # @rbs const_owners: Hash[untyped, String]
     # @rbs def_owners: Hash[untyped, String]
     # @rbs owner: String?
     # @rbs within: String?
     # @rbs singleton: bool
     # @rbs found: Array[Results::Assignment]
-    # : (String, untyped, untyped, Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
-    def collect_assignments: (String, untyped, untyped, Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
+    # : (String, untyped, untyped, Hash[untyped, untyped], Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
+    def collect_assignments: (String, untyped, untyped, Hash[untyped, untyped], Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
 
     # @rbs path: String
     # @rbs node: untyped
     # @rbs name: String
     # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
     # @rbs owner: String?
     # @rbs within: String?
     # @rbs singleton: bool
     # @rbs found: Array[Results::Assignment]
     # @rbs built: bool
-    # : (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
-    def record_assignment: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
+    # : (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
+    def record_assignment: (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
 
     # @rbs path: Pathname
     # : (Pathname) -> Array[[Diagnostic, (Call | Read)?]]

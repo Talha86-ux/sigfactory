@@ -6,6 +6,8 @@
 
 - `sigfactory templates DIR` writes the app's templates for a rename tool to read: `templates.json` lists each template with the Ruby its handler compiled it to, whose line N is the template's line N, or with the reason it has none, and the methods a view declares in place of its owner's (`helper_method`); one Ruby file per template; and `calls.json`, the calls the checker found in those files, read with the signatures `check` reads. It reads the app again each time, so a rename tool can run it again after it writes a template. It works whether `check_templates` is on or off.
 
+- When a method stores the result of a branch in a local and writes that local to an instance variable, an untyped branch keeps the write and its result untyped.
+
 - `Rails.configuration` and `Rails.application.config` are now `Rails::Application::Configuration`, where no signature the app reads declares them, so a misspelled option is refused. They were untyped. `Rails::Application::Configuration` and the classes it inherits from get untyped skeletons with the methods the booted app reports, and each option the app sets, such as `config.receipt_host = ...`, gets an untyped reader and writer, since Rails answers it by method_missing. The types stand on the bodies of `Rails.configuration`, `Rails.application`, and `Rails::Application#config` that sigfactory checked, and `config` stays untyped where a file of the app's checked code calls `config=` or writes `@config` on an object that may be the application.
 
 - A shipped type that reads through another method a shipped type covers, as `Rails.configuration` reads `Rails.application`, now stays untyped wherever that other method does, and `sigfactory untyped` names the method it read through.

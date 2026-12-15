@@ -27,7 +27,8 @@ class LocalResultsTest < Minitest::Test
         arm = tc.draw(sampled_from(%w[item true]))
         "#{name} = sale || (open && #{arm})"
       end
-      root = Parser::Ruby33.parse(["def pick(item, sale, open)", *lines, "value", "end"].join("\n"))
+      ending = tc.draw(sampled_from(["value", "@sale = value"]))
+      root = Parser::Ruby33.parse(["def pick(item, sale, open)", *lines, ending, "end"].join("\n"))
       parents = project.send(:parents_of, root)
       expected = lines.fetch(writes.rindex("value")).include?("item")
       assert_equal expected, project.send(:untyped_part?, root.children.last, Typing.new, parents)

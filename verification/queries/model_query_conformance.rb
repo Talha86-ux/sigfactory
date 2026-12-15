@@ -63,23 +63,6 @@ module ModelQueryConformance
     evidence
   end
 
-  def self.validation
-    sample = const_set(:ConformanceValidation, Class.new(ActiveRecord::Base))
-    sample.table_name = "conformance_validations"
-    sample.validates(:label, presence: true, length: { maximum: 4 })
-    sample.validates(:code, presence: true, uniqueness: true, format: { with: /\A[a-z]+\z/ })
-    sample.create!(label: "good", code: "used")
-    probes = { presence: [nil, "free", :label, :blank], length: ["large", "free", :label, :too_long],
-      format: ["good", "1", :code, :invalid], uniqueness: ["good", "used", :code, :taken] }
-    evidence = probes.transform_values do |label, code, field, reason|
-      record = sample.new(label:, code:)
-      !record.valid? && record.errors.of_kind?(field, reason)
-    end
-    evidence[:valid] = sample.new(label: "good", code: "free").valid?
-    raise "Unexpected built-in validation behavior" unless evidence.values.all?
-    evidence
-  end
-
   def self.construction(shelf, keeper)
     yielded = nil
     record = Parcel.new(shelf:, keeper:, label: "built") { yielded = _1 }
@@ -503,17 +486,11 @@ module ModelQueryConformance
   end
 
   def self.run(singular_sources:, through_sources:, polymorphic_sources:,
-    nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:, validation_sources:,
+    nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
     ActiveRecord::Schema.define do
-      if validation_sources
-        create_table :conformance_validations do |table|
-          table.string :label
-          table.string :code
-        end
-      end
       if datetime_sources
         create_table :conformance_datetime_records do |table|
           table.datetime :observed_at
@@ -755,7 +732,7 @@ module ModelQueryConformance
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
       collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
-      validation_observation: (validation if validation_sources), construction_observation: construction, factory_observation: factory,
+      construction_observation: construction, factory_observation: factory,
       string_builder_observation: string_builder,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
       rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,
@@ -780,7 +757,7 @@ if $PROGRAM_NAME == __FILE__
                ModelQueryConformance.run(singular_sources:, through_sources:, polymorphic_sources:,
                  nested_sources:, iteration_sources: plan["relation_iteration"],
                  ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
-                 validation_sources: plan["validation"], construction_sources: plan["construction"]).merge(plan)
+                 construction_sources: plan["construction"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }
              end

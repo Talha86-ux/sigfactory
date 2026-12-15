@@ -3,7 +3,6 @@
 require "json"
 require "rbs"
 require_relative "portable_temporal"
-require_relative "../models/portable_validations"
 require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
@@ -222,12 +221,6 @@ module ModelQueryCertificates
       observations << "theorem observed_writer_takes_the_field (write : Nat → String → String → Nat) (r : Nat) (k v : String) : assign write r [(k, v)] = write r k v := assign_one write r k v"
       observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
     end
-    if report.fetch("models").any? { _1.fetch("validations", []).any? }
-      expected = PortableValidations::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed built-in validation conformance" unless source.fetch("validation") && source.fetch("validation_observation") == expected
-      observations << 'theorem observed_valid_record : validationIssues true 4 4 true false = [] := by decide'
-      observations << 'theorem observed_rejected_length : .tooLong ∈ validationIssues true 5 4 true false := excessive_length_is_reported 5 4 (by decide)'
-    end
     if report.fetch("models").any? { _1.fetch("factories", []).any? }
       expected = PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
       raise "Changed record factory conformance" unless source.fetch("factory_observation") == expected
@@ -276,12 +269,6 @@ module ModelQueryCertificates
         readers = row.fetch("pluck_types").map { |field, type| RBS::Parser.parse_method_type("(:#{field}) -> (#{type})").to_s }
         raise "Changed attribute index" unless source.dig("keyed_queries", "index") && indexed.last == "(::Symbol | ::String) -> untyped" &&
           (readers - indexed).empty?
-      end
-      validations = row.fetch("validations", [])
-      if validations.any?
-        expected = validations.map { RBS::Parser.parse_method_type(PortableValidations.method_type(_1)).to_s }.uniq
-        validator_types = definition(model, :validates, :singleton).map(&:to_s)
-        raise "Changed validation declaration" unless validator_types == expected
       end
       row.fetch("factories", []).each do |factory|
         type = definition(model, factory.fetch("name").to_sym, :singleton).map(&:to_s)

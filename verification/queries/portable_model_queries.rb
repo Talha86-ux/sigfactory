@@ -6,7 +6,6 @@ require_relative "../models/portable_money"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
-require_relative "../models/portable_validations"
 require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
@@ -152,16 +151,15 @@ module PortableModelQueries
     iteration_sources = PortableParameters.sources(lock, cache, files: ITERATION_MARKERS)
     ordered_sources = PortableParameters.sources(lock, cache, files: PortableOrderedFinders::MARKERS)
     temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
-    validation_sources = PortableParameters.sources(lock, cache, files: PortableValidations::MARKERS)
     construction_sources = PortableParameters.sources(lock, cache, files: CONSTRUCTION_MARKERS)
-    [iteration_sources, ordered_sources, temporal_sources, validation_sources, construction_sources].compact.each do |extra|
+    [iteration_sources, ordered_sources, temporal_sources, construction_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
       end
     end
     { lock: Digest::SHA256.hexdigest(lock), sources:,
       relation_iteration: !!iteration_sources, ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
-      validation: !!validation_sources, construction: !!construction_sources }
+      construction: !!construction_sources }
   end
 
   # A range's endpoints are bound as the column, including a nil end.
@@ -568,7 +566,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources relation_iteration ordered_finders datetime validation construction]
+    flags = %w[lock sources relation_iteration ordered_finders datetime construction]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -578,7 +576,7 @@ module PortableModelQueries
   # and what the models say of one another.
   Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
     :safe_collections, :queried, :booted_writers, :iteration, :ordered_finders,
-    :construction, :parameters, :quiet_base, :validates, :regexps, keyword_init: true)
+    :construction, :parameters, :quiet_base, keyword_init: true)
 
   def self.survey(text, files, report, observation, conformance_path)
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
@@ -616,14 +614,10 @@ module PortableModelQueries
       PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
     construction = observation["construction"] &&
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
-    validates = observation["validation"] && observation["validation_observation"] == PortableValidations::OBSERVATIONS.to_h { [_1, true] }
-    regexps = validates ? RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Constant)
-      .select { _1.type.to_s == "::Regexp" }.map { _1.name.to_s } : []
     held(observation) if queried.any?
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
       safe_collections:, queried:, booted_writers:, iteration:, ordered_finders:, construction:,
-      parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files),
-      validates:, regexps:)
+      parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files))
   end
 
   # Stops the run where the conformance read the lines of where, joins, or
@@ -648,7 +642,7 @@ module PortableModelQueries
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[conditions macros nested_members validations enum_members aggregates joins plucks iteration construction
+  MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks iteration construction
     column_writers index predicates orders factories string_builders class_methods].freeze
 
   # The stage in two steps. It first collects a sheet a model
@@ -743,8 +737,8 @@ module PortableModelQueries
     sheet.write.replace(fields)
     sheet.where.replace(query_types)
     sheet.pluck.replace(pluck_types)
-    # A model has no alias until the alias contract finds one.
-    sheet.found(enums: enumerations, aliases: [], collection: survey.safe_collections.key?(name))
+    # A model has no alias or validation until the contracts of those find one.
+    sheet.found(enums: enumerations, aliases: [], validations: [], collection: survey.safe_collections.key?(name))
     sheet
   end
 
@@ -872,19 +866,6 @@ module PortableModelQueries
       "  def self.#{kind}: #{signatures.join("\n    | ")}\n"
     end.join
     sheet.member(:macros, macros, on: %i[model])
-  end
-
-  def self.validations(sheet, survey)
-    validations = []
-    if survey.validates && !sheet.overridden.include?(:validates)
-      target = sheet.target
-      strings = sheet.model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:type] == "::String?" }
-      local_regexps = survey.regexps.filter_map { _1.delete_prefix("#{target}::") if _1.start_with?("#{target}::") }
-      validations = PortableValidations.scan(sheet.klass, strings, local_regexps,
-        PortableValidations.included_calls(survey.files, sheet.name, sheet.klass))
-      sheet.member(:validations, PortableValidations.members(validations), on: %i[model])
-    end
-    sheet.facts[:validations] = validations
   end
 
   def self.enum_members(sheet, _survey)

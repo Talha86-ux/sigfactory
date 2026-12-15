@@ -338,12 +338,9 @@ field, epoch seconds, and both infinities. `ModelQuery.lean` proves that a
 finite stored time reads as the SQLite contract does and that each
 infinity reads as a Float. Without the URL the columns stay untyped.
 
-Literal `validates` declarations on known string columns can carry
-contracts for built-in presence, maximum length, regular-expression
-format and uniqueness options. The conformance checks a valid row and each
-rejection. The signatures check declaration arguments, and attribute
-readers keep their schema types. Uniqueness reflects the validation-time
-query.
+Literal `validates` declarations on known string columns are a contract
+of their own, in
+[contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md).
 
 A zero-argument class factory can return the local bound to its
 model's `create!` call after creating a known child association. The
@@ -534,7 +531,7 @@ A family reads the sheet's tables, adds its keys or its members, and says what i
 Then the stage writes each sheet.
 
 A family is one method of the stage (`conditions`, `macros`, `aggregates`, `joins`, `plucks`, `orders`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
-The first that moved is the attribute alias contract, [contracts/gems/activerecord/attribute_aliases](../contracts/gems/activerecord/attribute_aliases/README.md).
+The first that moved is the attribute alias contract, [contracts/gems/activerecord/attribute_aliases](../contracts/gems/activerecord/attribute_aliases/README.md), and the validation contract, [contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md), followed it.
 The stage runs the families by turn, each over every sheet, in this order:
 
 1. `sheet` makes a model's sheet with the keys of its columns, its `belongs_to` associations, and its enums.

@@ -376,6 +376,21 @@ A model's alias_attribute of a string or text column: the alias is a key of crea
 - Takes for true: Direct aliases of physical string or text columns without later overrides
 - Lean model: [AttributeAliases.lean](gems/activerecord/attribute_aliases/AttributeAliases.lean)
 
+## After the stage `model_members`
+
+### validations
+
+A model's validates of a nullable string column with presence, uniqueness, a literal maximum length, or a literal format: one overload of validates for that column and those options.
+
+- Folder: [gems/activemodel/validations](gems/activemodel/validations/)
+- Reads the signatures after: `model_members`
+- Stands on activemodel: 5 lines of 4 files
+- Stands on activerecord: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Built-in validators without conditions or custom messages
+- Takes for true: A validated string column keeps its schema type
+- Lean model: [Validations.lean](gems/activemodel/validations/Validations.lean)
+
 ## After the stage `queried`
 
 ### named_scopes

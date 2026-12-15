@@ -132,8 +132,6 @@ class PortableTest < Minitest::Test
     assert_includes Portable.concern_signature(files, "Labeled", true, Set[]), "  KINDS: untyped\n"
     checked = Portable.included_blocks(files, { "Labeled" => "singleton(::Crate) | singleton(::Shelf)" })
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Crate) | singleton(::Shelf)\n"
-    shelf = Prism.parse(files.fetch("app/models/shelf.rb")).value.statements.body.first
-    assert_equal ["validates :label, inclusion: { in: KINDS }"], PortableValidations.included_calls(files, "Shelf", shelf).map(&:slice)
   end
 
   def test_models_on_active_record_itself_where_the_app_has_no_application_record

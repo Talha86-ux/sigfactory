@@ -216,18 +216,6 @@ theorem postgres_infinity_is_float (zoned : Bool) :
 theorem postgres_negative_infinity_is_float (zoned : Bool) :
     decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := rfl
 
-inductive ValidationIssue where
-  | blank | tooLong | invalid | taken
-  deriving DecidableEq
-
-def validationIssues (present : Bool) (length maximum : Nat) (formatMatches taken : Bool) : List ValidationIssue :=
-  (if present then [] else [.blank]) ++ (if length > maximum then [.tooLong] else []) ++
-  (if formatMatches then [] else [.invalid]) ++ (if taken then [.taken] else [])
-
-theorem excessive_length_is_reported (length maximum : Nat) (excess : length > maximum) :
-    .tooLong ∈ validationIssues true length maximum true false := by
-  simp [validationIssues, excess]
-
 def factoryResult {α : Type} (created : Option α) (associationCompleted : Bool) : Option α :=
   if associationCompleted then created else none
 

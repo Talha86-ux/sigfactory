@@ -9,7 +9,7 @@
 # Restrict update calls to nonempty keyword sets seen in the source
 # and supported by one model. Never infer an input type from its value.
 require_relative "../models/portable_schema"
-require_relative "../models/portable_validations"
+require_relative "../application/portable_includers"
 
 module PortableUpdates
   def self.calls(files)
@@ -53,7 +53,7 @@ module PortableUpdates
     path = model[:path]
     klass = files[path] && Prism.parse(files[path]).value.breadth_first_search { _1.is_a?(Prism::ClassNode) }
     return [path] unless klass
-    PortableValidations.included_paths(files, model[:owner], klass) + [path]
+    PortableIncluders.included_paths(files, model[:owner], klass) + [path]
   end
 
   def self.arguments(model, keys, datetime = false)

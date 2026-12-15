@@ -11,9 +11,10 @@ module Sigfactory
   # another body under the same name, from a module prepended to the owner
   # or from a file that opens the class again. So the owner is asked.
   #
-  # The check is about the owner alone. A class between a receiver and the
-  # owner that defines the name again is a question of that class, which
-  # the facts answer where the class is the app's.
+  # That check is about the owner alone. For a method a contract types,
+  # the app also says what answers the name ahead of the owner, in any
+  # class or module that has the owner: a type of the owner's method is
+  # not the type of what such a one runs.
   #
   # Reflect loads this file, and through it Bodies and TreeDigest, only
   # when the request names a method: they need Prism, which every Ruby
@@ -97,6 +98,99 @@ module Sigfactory
       return ["displaced", "#{found.key} answers"] unless found.key == key
 
       ["active", nil]
+    end
+
+    # One answer per method a contract types, in the order asked: whether
+    # the owner defines the name itself, the file that definition is
+    # written in, and what answers the name ahead of the owner.
+    # @rbs asked: Array[Hash[String, untyped]]
+    # @rbs root: String
+    #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+    def self.typed(asked, root)
+      asked.map do |row|
+        owner = row.fetch("owner") #: String
+        name = row.fetch("name") #: String
+        holder = constant(owner)
+        own = holder && own_method(holder, name.to_sym)
+        state = if holder.nil? then "unloaded"
+                elsif own then "defined"
+                else "absent"
+                end
+        gem, path = own ? written(own.source_location&.first, root) : [nil, nil]
+        { owner: owner, name: name, state: state, gem: gem, path: path, ahead: own ? ahead(holder, name.to_sym) : [] }
+      end
+    end
+
+    # The class's or module's own definition of the name, nil when it has
+    # none. A module prepended to it answers first, and the own one is
+    # behind that.
+    # @rbs holder: Module
+    # @rbs name: Symbol
+    #: (Module, Symbol) -> UnboundMethod?
+    def self.own_method(holder, name)
+      behind(holder.instance_method(name), holder)
+    rescue NameError
+      nil
+    end
+
+    # The first of the method and the ones behind it that the class or
+    # module defines itself.
+    # @rbs found: UnboundMethod?
+    # @rbs holder: Module
+    #: (UnboundMethod?, Module) -> UnboundMethod?
+    def self.behind(found, holder)
+      return found if found.nil? || found.owner.equal?(holder)
+
+      behind(found.super_method, holder)
+    end
+
+    # Each class and module that answers the name in place of the owner
+    # for something that has the owner among its ancestors, the owner
+    # itself among them: a subclass that defines the name again, a module
+    # that stands before the owner in a class or is prepended to the owner,
+    # or a class that removed the name. Every class and module
+    # the process holds is asked, the singleton classes among them, since
+    # a module can be mixed into any of them at any time before now.
+    # @rbs owner: Module
+    # @rbs name: Symbol
+    #: (Module, Symbol) -> Array[Hash[Symbol, String?]]
+    def self.ahead(owner, name)
+      below = Module.instance_method(:<=)
+      found = {} #: Hash[Module, true]
+      ObjectSpace.each_object(Module) do |holder|
+        next unless below.bind_call(holder, owner)
+
+        answers = begin
+          holder.instance_method(name).owner
+        rescue NameError
+          holder
+        end
+        found[answers] = true unless answers.equal?(owner)
+      end
+      rows = found.keys.map do |answers|
+        kind = if answers.singleton_class? then "singleton"
+               elsif answers.is_a?(Class) then "class"
+               else "module"
+               end
+        { name: Module.instance_method(:name).bind_call(answers), kind: kind }
+      end
+      rows.uniq.sort_by { [_1.fetch(:kind).to_s, _1.fetch(:name).to_s] }
+    end
+
+    # The gem a file belongs to and its path in the gem; for a file of the
+    # app, no gem and the path from the app's folder; neither for a file
+    # of neither, or where Ruby names no file. The gems are asked first:
+    # an app can keep its bundle under its own folder.
+    # @rbs file: String?
+    # @rbs root: String
+    #: (String?, String) -> [String?, String?]
+    def self.written(file, root)
+      full = file && real(file) or return [nil, nil]
+      Gem.loaded_specs.each_value do |spec|
+        folder = real(spec.full_gem_path) or next
+        return [spec.name, full.delete_prefix("#{folder}/")] if full.start_with?("#{folder}/")
+      end
+      full.start_with?("#{root}/") ? [nil, full.delete_prefix("#{root}/")] : [nil, nil]
     end
 
     # The class or module a name is bound to. The lookup may load it, as

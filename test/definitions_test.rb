@@ -64,6 +64,29 @@ class DefinitionsTest < Minitest::Test
     end
   RUBY
 
+  # What stands between a class and Sheet when Sheet's method is asked for.
+  AHEAD = <<~RUBY
+    module DefinitionsProbe
+      class Card
+        def fold(times) = super + 1
+      end
+
+      module Thick
+        def tear = :thick
+      end
+
+      class Board < Sheet
+        include Thick
+      end
+
+      class Scrap < Sheet
+        undef_method :press
+      end
+
+      Sheet.attr_reader :weight
+    end
+  RUBY
+
   def setup
     @dir = File.realpath(Dir.mktmpdir)
     @file = File.join(@dir, "sheet.rb")
@@ -114,6 +137,45 @@ class DefinitionsTest < Minitest::Test
   def test_a_key_that_names_no_owner_is_unsettled
     assert_equal ["unsettled", "the nesting names no class or module"], running("<<self#fold@0")
     assert_equal ["unsettled", "DefinitionsProbe::Card does not define the name itself"], running("DefinitionsProbe::Card#fold@0")
+  end
+
+  def typed(owner, name)
+    File.write(File.join(@dir, "ahead.rb"), AHEAD)
+    load File.join(@dir, "ahead.rb") unless DefinitionsProbe.const_defined?(:Board)
+    Sigfactory::Definitions.typed([{ "owner" => "DefinitionsProbe::#{owner}", "name" => name }], @dir).fetch(0).except(:owner, :name)
+  end
+
+  def test_a_method_a_contract_types_is_named_by_its_file
+    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", ahead: [] }, typed("Sheet", "crease"))
+    assert_equal({ state: "defined", gem: nil, path: "ahead.rb", ahead: [] }, typed("Sheet", "weight"))
+    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", ahead: [] }, typed("Folding", "halve"))
+    found = Sigfactory::Definitions.typed([{ "owner" => "Minitest::Test", "name" => "run" }], @dir).fetch(0)
+    assert_equal ["Minitest::Test", "run", "defined", "minitest", "lib/minitest/test.rb"], found.values_at(:owner, :name, :state, :gem, :path)
+  end
+
+  def test_what_answers_the_name_ahead_of_the_owner_is_listed
+    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
+    # A module prepended to the owner and one included in a subclass
+    # both stand before the owner's own def.
+    assert_equal [{ name: "DefinitionsProbe::Loud", kind: "module" }, { name: "DefinitionsProbe::Thick", kind: "module" }], typed("Sheet", "tear").fetch(:ahead)
+    # A class that removed the name answers with nothing.
+    assert_equal({ state: "defined", gem: nil, path: "other.rb", ahead: [{ name: "DefinitionsProbe::Scrap", kind: "class" }] }, typed("Sheet", "press"))
+  end
+
+  def test_one_with_no_name_is_listed_by_its_kind
+    card = DefinitionsProbe::Card.new
+    card.singleton_class.define_method(:halve) { 2 }
+    assert_equal [{ name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
+    DefinitionsProbe::Card.prepend(Module.new { def halve = 3 })
+    assert_equal [{ name: nil, kind: "module" }, { name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
+    assert card
+  end
+
+  def test_a_name_the_owner_does_not_define_itself_is_absent
+    assert_equal({ state: "absent", gem: nil, path: nil, ahead: [] }, typed("Card", "crease"))
+    assert_equal({ state: "absent", gem: nil, path: nil, ahead: [] }, typed("Sheet", "blank"))
+    assert_equal({ state: "absent", gem: nil, path: nil, ahead: [] }, typed("Sheet", "roll"))
+    assert_equal({ state: "unloaded", gem: nil, path: nil, ahead: [] }, typed("Scroll", "fold"))
   end
 
   def test_each_asked_method_gets_one_answer_with_the_digest_of_the_file

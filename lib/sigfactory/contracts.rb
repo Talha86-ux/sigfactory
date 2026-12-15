@@ -39,10 +39,21 @@ module Sigfactory
       :bodies #: Array[String]
     )
 
-    # A method the contract types: type is an RBS method type.
+    # An instance method the contract types. gem and path name the file
+    # the owner's definition was written in when the contract was checked;
+    # a method that is no def, as an attribute's reader is none, has no
+    # body to compare, and its file is what an app can be held to. type is
+    # the RBS method type, with every class and module named from the root
+    # (`::Name`), so it reads the same wherever it is written. shape is
+    # the method's parameters as an untyped skeleton writes them, from
+    # what Ruby reported when the contract was checked: the type is for a
+    # method of that shape and no other.
     Member = Data.define(
       :owner, #: String
       :name, #: String
+      :gem, #: String
+      :path, #: String
+      :shape, #: String
       :type #: String
     )
 
@@ -62,11 +73,13 @@ module Sigfactory
     # A premise that does not hold in an app. state is the answer's, or
     # "unanswered" when the facts hold no answer for the method, or
     # "changed" when the method is the one Ruby runs with a body that
-    # nobody checked.
+    # nobody checked. version is the version of the gem in the app, which
+    # a person reads; nothing is decided by it.
     Broken = Data.define(
       :premise, #: Premise
       :state, #: String
-      :detail #: String?
+      :detail, #: String?
+      :version #: String?
     )
 
     # A contract in an app, with the premises that do not hold there.
@@ -100,15 +113,26 @@ module Sigfactory
       end
     end
 
-    # Whether the answers leave out a method the contracts stand on, so
-    # the app has to be asked again. bodies is nil for facts that were
-    # asked about none.
+    # The methods the contracts type, each once, by owner and name: what
+    # the booted app is asked about beside the methods they stand on.
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Array[[String, String]]
+    def self.typed(contracts)
+      pairs = contracts.flat_map(&:typed).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      pairs.uniq.sort
+    end
+
+    # Whether the answers leave out a method the contracts stand on or
+    # type, so the app has to be asked again. bodies and typed are nil for
+    # facts that were asked about none.
     # @rbs contracts: Array[Contract]
     # @rbs bodies: Array[Facts::Body]?
-    #: (Array[Contract], Array[Facts::Body]?) -> bool
-    def self.unanswered?(contracts, bodies)
+    # @rbs typed: Array[Facts::TypedMethod]?
+    #: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?) -> bool
+    def self.unanswered?(contracts, bodies, typed)
       answered = (bodies || []).to_set { [_1.gem, _1.path, _1.key] }
-      contracts.flat_map(&:premises).any? { !answered.include?([_1.gem, _1.path, _1.key]) }
+      held = (typed || []).to_set { [_1.owner, _1.name] }
+      contracts.flat_map(&:premises).any? { !answered.include?([_1.gem, _1.path, _1.key]) } || typed(contracts).any? { !held.include?(_1) }
     end
 
     # Each contract with the premises that do not hold in the app that
@@ -130,12 +154,23 @@ module Sigfactory
     # @rbs answer: Facts::Body?
     #: (Premise, Facts::Body?) -> Broken?
     def self.broken(premise, answer)
-      return Broken.new(premise: premise, state: "unanswered", detail: nil) unless answer
-      return Broken.new(premise: premise, state: answer.state, detail: answer.detail) unless answer.state == "active"
+      return Broken.new(premise: premise, state: "unanswered", detail: nil, version: nil) unless answer
+      return Broken.new(premise: premise, state: answer.state, detail: answer.detail, version: answer.version) unless answer.state == "active"
 
       digest = answer.digest
-      Broken.new(premise: premise, state: "changed", detail: digest) unless digest && premise.bodies.include?(digest)
+      Broken.new(premise: premise, state: "changed", detail: digest, version: answer.version) unless digest && premise.bodies.include?(digest)
     end
+
+    # A class or module named from the root in a type. The last part of
+    # an interface or an alias (`::Shop::_Sold`, `::Shop::price`) is not
+    # one, and its namespace is.
+    NAMED = /(?<![\w:])::([A-Z]\w*(?:::[A-Z]\w*)*)/ #: Regexp
+
+    # The classes and modules the types of the members name, which the
+    # signatures an app reads have to know before a type can be written.
+    # @rbs members: Array[Member]
+    #: (Array[Member]) -> Array[String]
+    def self.names(members) = members.flat_map { _1.type.scan(NAMED).flatten }.uniq.sort
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.
@@ -160,6 +195,7 @@ module Sigfactory
       form = top["digests"]
       raise Invalid, "contracts.digests: #{form.inspect}, but this sigfactory writes #{TreeDigest.form_name}" unless form == TreeDigest.form_name
 
+      typed = {} #: Hash[[String, String], String]
       list(top["contracts"], "contracts.contracts").each_with_index.map do |row, index|
         at = "contracts.contracts[#{index}]"
         contract = hash(row, at)
@@ -173,8 +209,17 @@ module Sigfactory
           end,
           typed: list(contract["typed"], "#{at}.typed").each_with_index.map do |found, place|
             member = hash(found, "#{at}.typed[#{place}]")
-            Member.new(owner: string(member["owner"], "#{at}.typed[#{place}].owner"), name: string(member["name"], "#{at}.typed[#{place}].name"),
-                       type: string(member["type"], "#{at}.typed[#{place}].type"))
+            typed_at = "#{at}.typed[#{place}]"
+            entry = Member.new(owner: string(member["owner"], "#{typed_at}.owner"), name: string(member["name"], "#{typed_at}.name"),
+                               gem: string(member["gem"], "#{typed_at}.gem"), path: string(member["path"], "#{typed_at}.path"),
+                               shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"))
+            # Two types for one method would make the one an app gets
+            # depend on the order of the file.
+            other = typed[[entry.owner, entry.name]]
+            raise Invalid, "#{typed_at}: #{entry.owner}##{entry.name} has a type at #{other} already" if other
+
+            typed[[entry.owner, entry.name]] = typed_at
+            entry
           end
         )
       end

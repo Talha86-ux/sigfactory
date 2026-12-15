@@ -199,7 +199,7 @@ module Shop
   # process, which has sigfactory loaded: starting Ruby and loading it again
   # took 0.6 s of each of the suite's 48 runs. Shop.exe runs the file a
   # user runs.
-  def self.sigfactory(dir, *args)
+  def self.sigfactory(dir, *args, contracts: Sigfactory::Contracts.shipped)
     out, out_writer = IO.pipe
     err, err_writer = IO.pipe
     pid = fork do
@@ -210,7 +210,7 @@ module Shop
       Dir.chdir(dir)
       status =
         begin
-          Sigfactory::CLI.new.run(args)
+          Sigfactory::CLI.new(contracts: contracts).run(args)
         rescue SystemExit => e
           e.status
         rescue Exception => e # rubocop:disable Lint/RescueException
@@ -313,8 +313,8 @@ module Probe
   # sigfactory leaves out what they declare, as it does in an app. With
   # outlined, the Ruby is read as code the autoloaders do not load, and the
   # checker reads it with the notes Implements adds.
-  def self.check(ruby, rbs: "", collection: false, facts: shop(collection), app: Shop.app_signatures, untyped: false, outlined: false)
-    project(ruby, rbs: rbs, facts: facts, app: app, outlined: outlined, collection: collection) do |project|
+  def self.check(ruby, rbs: "", collection: false, facts: shop(collection), app: Shop.app_signatures, untyped: false, outlined: false, contracts: [])
+    project(ruby, rbs: rbs, facts: facts, app: app, outlined: outlined, collection: collection, contracts: contracts) do |project|
       # As the command does: the code of the probe that the facts say runs
       # before a row is written is read as such.
       files = { "app/probe.rb" => ruby }
@@ -334,7 +334,7 @@ module Probe
 
   def self.shop(collection) = collection ? Shop::Collection.facts : Shop.facts
 
-  def self.project(ruby, rbs:, facts:, app:, outlined: false, collection: false)
+  def self.project(ruby, rbs:, facts:, app:, outlined: false, collection: false, contracts: [])
     Dir.mktmpdir do |dir|
       app.each { write(dir, _1, _2) }
       write(dir, "sig/rails.rbs", File.read(Shop::Collection::STUB)) if collection
@@ -345,7 +345,7 @@ module Probe
       project.reading(facts.libraries&.loaded || []) unless collection
       declared = Sigfactory::Declarations.read(dir, project.libraries("sig/sigfactory/x.rbs"))
       outlines = outlined ? Sigfactory::Outline.of(ruby) : []
-      Sigfactory::Signatures.of(facts, declared, outlines).each { write(dir, File.join("sig/sigfactory", _1), _2) }
+      Sigfactory::Signatures.of(facts, declared, outlines, contracts).each { write(dir, File.join("sig/sigfactory", _1), _2) }
       project.implementing(*Sigfactory::Signatures.known(facts, declared, outlines)) if outlined
       yield project
     end

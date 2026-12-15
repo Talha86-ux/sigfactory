@@ -29,8 +29,14 @@ module Sigfactory
 
     attr_reader root: String
 
+    # The types of library methods that the app gets where their
+    # contracts stand in it: the app is asked about the methods they
+    # stand on, and the signatures are written by its answers.
+    attr_reader contracts: Array[Contracts::Contract]
+
     # @rbs root: String
-    def initialize: (String root) -> void
+    # @rbs contracts: Array[Contracts::Contract]
+    def initialize: (String root, ?contracts: Array[Contracts::Contract]) -> void
 
     # The facts as written, or nil when there are none this sigfactory can read.
     # : () -> Facts?
@@ -84,12 +90,11 @@ module Sigfactory
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
-    # contracts are the shipped contracts: the app is asked which body
-    # each method they stand on has, and whether Ruby runs it.
+    # The app is also asked which body each method the contracts stand
+    # on has, and whether Ruby runs it.
     # @rbs read: Array[String]
-    # @rbs contracts: Array[Contracts::Contract]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
 
     # Why sigfactory cannot boot an app here, nil when it can try.
     # : () -> String?
@@ -121,12 +126,11 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs libraries: bool
     # @rbs checked: Array[String]
-    # So are facts that do not answer for a method a shipped contract
-    # stands on, as the facts an older sigfactory wrote do not.
+    # So are facts that do not answer for a method a contract stands on,
+    # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    # @rbs contracts: Array[Contracts::Contract]
-    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
-    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
+    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
 
     # The constants the checked files name that neither a signature nor
     # the source sigfactory reads defines, by where they are written. A
@@ -148,6 +152,8 @@ module Sigfactory
     # declares: the text does not say whether `class ActiveSupport::TestCase`
     # in a test helper opens a class of a library or makes a new one, and
     # the booted app does.
+    # So is every class and module that a contract's type names: the type
+    # can be written only where the signatures know them.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
     # : (Array[String], Declarations) -> Array[Facts::Reference]

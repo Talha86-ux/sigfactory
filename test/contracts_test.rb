@@ -12,7 +12,7 @@ class ContractsTest < Minitest::Test
   CREASE = C::Premise.new(gem: "paper", path: "lib/paper/sheet.rb", key: "Paper::Sheet#crease@0", bodies: %w[cc])
   INK = C::Premise.new(gem: "ink", path: "lib/ink.rb", key: "Ink.mix@0", bodies: %w[dd])
   FOLDS = C::Contract.new(name: "paper/folds", premises: [FOLD, CREASE],
-                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", type: "(::Integer) -> self")])
+                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease")])
   INKS = C::Contract.new(name: "ink/mixes", premises: [INK, FOLD], typed: [])
 
   def body(premise, digest: premise.bodies.first, state: "active", detail: nil)
@@ -26,11 +26,18 @@ class ContractsTest < Minitest::Test
     assert_empty C.asked([])
   end
 
+  def held(owner, name) = Sigfactory::Facts::TypedMethod.new(owner: owner, name: name, state: "defined", gem: "paper", path: "lib/paper/sheet.rb", ahead: [])
+
   def test_facts_that_leave_out_a_method_have_to_be_read_again
-    refute C.unanswered?([], nil)
-    assert C.unanswered?([FOLDS], nil)
-    assert C.unanswered?([FOLDS], [body(FOLD)])
-    refute C.unanswered?([FOLDS], [body(FOLD), body(CREASE, state: "missing", digest: nil)])
+    refute C.unanswered?([], nil, nil)
+    assert C.unanswered?([FOLDS], nil, nil)
+    assert C.unanswered?([FOLDS], [body(FOLD)], [held("Paper::Sheet", "fold")])
+    bodies = [body(FOLD), body(CREASE, state: "missing", digest: nil)]
+    refute C.unanswered?([FOLDS], bodies, [held("Paper::Sheet", "fold")])
+    # A method the contracts type is asked about too.
+    assert C.unanswered?([FOLDS], bodies, nil)
+    assert C.unanswered?([FOLDS], bodies, [held("Paper::Sheet", "crease")])
+    assert_equal [%w[Paper::Sheet fold]], C.typed([FOLDS, INKS])
   end
 
   def test_a_contract_stands_while_each_method_runs_a_body_that_was_checked
@@ -41,15 +48,15 @@ class ContractsTest < Minitest::Test
   def test_a_premise_that_does_not_hold_says_why
     answers = [body(FOLD, digest: "ee"), body(CREASE, digest: "cc", state: "displaced", detail: "Loud is prepended and answers first")]
     folds, inks = C.standing([FOLDS, INKS], answers)
-    assert_equal [C::Broken.new(premise: FOLD, state: "changed", detail: "ee"),
-                  C::Broken.new(premise: CREASE, state: "displaced", detail: "Loud is prepended and answers first")], folds.broken
-    assert_equal [C::Broken.new(premise: INK, state: "unanswered", detail: nil), C::Broken.new(premise: FOLD, state: "changed", detail: "ee")], inks.broken
+    assert_equal [C::Broken.new(premise: FOLD, state: "changed", detail: "ee", version: "1.0.0"),
+                  C::Broken.new(premise: CREASE, state: "displaced", detail: "Loud is prepended and answers first", version: "1.0.0")], folds.broken
+    assert_equal [C::Broken.new(premise: INK, state: "unanswered", detail: nil, version: nil), C::Broken.new(premise: FOLD, state: "changed", detail: "ee", version: "1.0.0")], inks.broken
     refute folds.stands?
   end
 
   def test_an_answer_with_no_digest_never_stands
     standing = C.standing([INKS], [body(INK, digest: nil), body(FOLD)])
-    assert_equal [C::Broken.new(premise: INK, state: "changed", detail: nil)], standing.first.broken
+    assert_equal [C::Broken.new(premise: INK, state: "changed", detail: nil, version: "1.0.0")], standing.first.broken
   end
 
   def test_the_shipped_file_reads_back_as_it_was_written
@@ -69,6 +76,17 @@ class ContractsTest < Minitest::Test
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
     assert_equal "contracts.contracts[0].typed: expected array, got nil", refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].except("typed")])))
+    assert_equal "contracts.contracts[0].typed[0].shape: expected string, got nil",
+                 refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("typed" => [FOLDS.typed.first.to_h.except(:shape)])])))
+    twice = good["contracts"][0].merge("name" => "paper/folds again")
+    assert_equal "contracts.contracts[1].typed[0]: Paper::Sheet#fold has a type at contracts.contracts[0].typed[0] already",
+                 refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0], twice])))
+  end
+
+  def test_the_types_name_the_classes_an_app_has_to_know
+    members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)")]
+    assert_equal %w[Array Ink Ink::Drop Integer Paper::Crease], C.names(members)
+    assert_empty C.names([])
   end
 
   # Nothing is shipped until a contract of the pipeline is built into the

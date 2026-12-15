@@ -43,7 +43,6 @@ class BootedContractsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "config/initializers/loud.rb", LOUD)
-      workspace = Sigfactory::Workspace.new(dir)
       declared = Sigfactory::Declarations.read(dir, [])
       save = premise("activerecord", "lib/active_record/persistence.rb", "ActiveRecord::Persistence#save@0")
       version = premise("activesupport", "lib/active_support/gem_version.rb", "ActiveSupport.gem_version@0")
@@ -51,7 +50,7 @@ class BootedContractsTest < Minitest::Test
                contract("loads", premise("activerecord", RELATION, "ActiveRecord::Relation#load@0"), premise("activerecord", RELATION, "ActiveRecord::Relation#blank?@0")),
                contract("folds", premise("paper", "lib/paper.rb", "Paper#fold@0"), premise("activerecord", RELATION, "ActiveRecord::Relation#fold@0"))]
 
-      facts = workspace.fresh_facts(declared, libraries: false, contracts: asked)
+      facts = Sigfactory::Workspace.new(dir, contracts: asked).fresh_facts(declared, libraries: false)
       bodies = facts.bodies or flunk("the facts hold no bodies")
       assert_equal [["ActiveRecord::Persistence#save@0", "active", nil],
                     ["ActiveRecord::Relation#blank?@0", "displaced", "defined again in config/initializers/loud.rb"],
@@ -78,12 +77,100 @@ class BootedContractsTest < Minitest::Test
       # and facts that answer every method asked are not read again.
       FileUtils.rm(File.join(dir, "bin/rails"))
       checked = contract("saves", save.with(bodies: [by_key.fetch(save.key)]), version.with(bodies: ["1" * 64, by_key.fetch(version.key)]))
-      kept = workspace.fresh_facts(declared, libraries: false, contracts: [checked])
+      kept = Sigfactory::Workspace.new(dir, contracts: [checked]).fresh_facts(declared, libraries: false)
       assert_equal bodies, kept.bodies
       assert C.standing([checked], kept.bodies).first.stands?
       assert_raises(Sigfactory::Workspace::BootFailed) do
-        workspace.fresh_facts(declared, libraries: false, contracts: [contract("cuts", premise("activerecord", RELATION, "ActiveRecord::Relation#to_ary@0"))])
+        Sigfactory::Workspace.new(dir, contracts: [contract("cuts", premise("activerecord", RELATION, "ActiveRecord::Relation#to_ary@0"))]).fresh_facts(declared, libraries: false)
       end
+    end
+  end
+
+  PATHS = "lib/abstract_controller/base.rb"
+  MAILER = "lib/action_mailer/base.rb"
+  TYPED_PATH = "  def controller_path: () -> ::String\n"
+  UNTYPED_PATH = "  def controller_path: () ?{ (untyped) -> untyped } -> untyped\n"
+
+  # A contract on two methods a mailer of the shop answers, with the
+  # bodies the shop's own gems hold: the path of a controller is a
+  # String, and `mail` gives the message, a class the shop's signatures
+  # do not know until the contract names it.
+  def mailers(dir)
+    digest = ->(gem, file, key) { Sigfactory::Bodies.of(File.read(shop_file(dir, gem, file))).find { _1.key == key }.digest }
+    path = "AbstractController::Base#controller_path@0"
+    mail = "ActionMailer::Base#mail@0"
+    C::Contract.new(
+      name: "mailers",
+      premises: [premise("actionpack", PATHS, path, [digest.("actionpack", PATHS, path)]), premise("actionmailer", MAILER, mail, [digest.("actionmailer", MAILER, mail)])],
+      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String"),
+              C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
+                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message")]
+    )
+  end
+
+  PROBE = <<~RUBY
+    class PathProbe
+      def call = ReceiptMailer.new.controller_path.fold
+    end
+  RUBY
+
+  def test_the_command_types_the_methods_of_a_contract_that_stands_in_the_shop
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/services/path_probe.rb", PROBE)
+      contracts = [mailers(dir)]
+      status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [["AbstractController::Base", "controller_path", "defined", "actionpack", PATHS, []], ["ActionMailer::Base", "mail", "defined", "actionmailer", MAILER, []]],
+                   facts.typed_methods.map { [_1.owner, _1.name, _1.state, _1.gem, _1.path, _1.ahead] }
+      assert_includes File.read(File.join(dir, "sig/sigfactory/abstract_controller/base.rbs")), TYPED_PATH
+      assert_includes File.read(File.join(dir, "sig/sigfactory/action_mailer/base.rbs")), "  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message\n"
+      assert_path_exists File.join(dir, "sig/sigfactory/mail/message.rbs")
+
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/path_probe.rb", contracts: contracts)
+      assert_equal 1, status
+      assert_includes out, "app/services/path_probe.rb:2:47: [error] Type `::String` does not have method `fold`"
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      refute_match(/method (controller_path|mail):/, out)
+
+      # The same app under a sigfactory that ships no contract.
+      status, = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status
+      assert_includes File.read(File.join(dir, "sig/sigfactory/abstract_controller/base.rbs")), UNTYPED_PATH
+    end
+  end
+
+  # What only the booted app can say: a module that no signature knows
+  # stands before the owner in a class of the app's, so the owner's type
+  # is not the type of what a mailer runs.
+  def test_a_module_ahead_of_the_owner_keeps_the_method_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/loud.rb", <<~RUBY)
+        module LoudPath
+          def controller_path = super.upcase
+        end
+
+        ActiveSupport.on_load(:action_mailer) { prepend LoudPath }
+      RUBY
+      Probe.write(dir, "app/services/path_probe.rb", PROBE)
+      contracts = [mailers(dir)]
+      # The copy holds the committed facts, which no file that sigfactory
+      # watches has changed since: read the app again.
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [Sigfactory::Facts::Ahead.new(name: "LoudPath", kind: "module")], facts.typed_methods.find { _1.name == "controller_path" }.ahead
+      assert C.standing(contracts, facts.bodies).first.stands?
+      assert_includes File.read(File.join(dir, "sig/sigfactory/abstract_controller/base.rbs")), UNTYPED_PATH
+      assert_includes File.read(File.join(dir, "sig/sigfactory/action_mailer/base.rbs")), "-> ::Mail::Message\n"
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "AbstractController::Base method controller_path: sigfactory has a type for it, and here LoudPath answers the name ahead of AbstractController::Base, so it stays untyped\n"
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/path_probe.rb", contracts: contracts)
+      assert_equal [0, ""], [status, out.lines.grep(/path_probe/).join]
     end
   end
 

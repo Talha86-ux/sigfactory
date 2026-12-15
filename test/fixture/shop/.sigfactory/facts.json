@@ -1,5 +1,5 @@
 {
-  "sigfactory": 24,
+  "sigfactory": 25,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -60127,6 +60127,21 @@
             ]
           },
           {
+            "name": "typed_methods",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "request"
+              ],
+              [
+                "req",
+                "root"
+              ]
+            ]
+          },
+          {
             "name": "unloaded",
             "singleton": true,
             "visibility": "public",
@@ -61227,6 +61242,7 @@
     ]
   },
   "bodies": null,
+  "typed_methods": null,
   "patches": [
     {
       "name": "Array",

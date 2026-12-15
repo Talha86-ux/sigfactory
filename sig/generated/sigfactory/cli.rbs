@@ -18,7 +18,8 @@ module Sigfactory
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
-    def initialize: (?stdout: IO, ?stderr: IO, ?root: String) -> void
+    # @rbs contracts: Array[Contracts::Contract]
+    def initialize: (?stdout: IO, ?stderr: IO, ?root: String, ?contracts: Array[Contracts::Contract]) -> void
 
     # @rbs argv: Array[String]
     # : (Array[String]) -> Integer

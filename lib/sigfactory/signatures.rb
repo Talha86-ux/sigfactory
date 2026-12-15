@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
 require_relative "outline"
@@ -256,12 +257,15 @@ module Sigfactory
     ANY_PARAMETERS = [Facts::Parameter.new(kind: "rest", name: nil), Facts::Parameter.new(kind: "keyrest", name: nil)].freeze #: Array[Facts::Parameter]
 
     # outlines are the classes and modules of the checked code the
-    # autoloaders do not load, as Outline read them.
+    # autoloaders do not load, as Outline read them. contracts are the
+    # types of library methods that were checked elsewhere; one is written
+    # only where the facts' bodies let its contract stand.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, ?Array[Outline::Namespace]) -> Hash[String, String]
-    def self.of(facts, declared, outlines = []) = Writer.new(facts, declared, outlines).files
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Hash[String, String]
+    def self.of(facts, declared, outlines = [], contracts = []) = Writer.new(facts, declared, outlines, contracts).files
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -269,8 +273,9 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, ?Array[Outline::Namespace]) -> Array[[String, Facts::Untyped]]
-    def self.untyped(facts, declared, outlines = []) = Writer.new(facts, declared, outlines).untyped
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Array[[String, Facts::Untyped]]
+    def self.untyped(facts, declared, outlines = [], contracts = []) = Writer.new(facts, declared, outlines, contracts).untyped
 
     # The standard libraries of RBS's that declare a class or module the
     # app leans on and the signatures it reads do not declare: what the
@@ -579,6 +584,7 @@ module Sigfactory
       # @rbs @shared: Hash[String, Array[String]]
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
+      # @rbs @contracted: Hash[[String, String], String]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -594,7 +600,8 @@ module Sigfactory
       # @rbs facts: Facts
       # @rbs declared: Declarations
       # @rbs outlines: Array[Outline::Namespace]
-      def initialize(facts, declared, outlines = []) #: void
+      # @rbs contracts: Array[Contracts::Contract]
+      def initialize(facts, declared, outlines = [], contracts = []) #: void
         merged = Signatures.merge(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
@@ -629,6 +636,7 @@ module Sigfactory
                 "the app leans on #{tops.join(", ")}, which RBS's #{library} library declares, and the Steepfile does not read it",
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
         end
+        @contracted = contracted(Contracts.standing(contracts, merged.bodies), merged.typed_methods)
         @files = write
       end
 
@@ -752,6 +760,13 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def outside?(name) = @outside.include?(name)
+
+      # The type a contract gives the method of the class or module named,
+      # where the contract stands in the app; nil leaves the method untyped.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def contract_type(owner, method) = method.singleton ? nil : @contracted[[owner, method.name]]
 
       # Whether the method is one a library wrote on a class or module
       # outside the app's code, so the checker never reads its body.
@@ -979,6 +994,89 @@ module Sigfactory
       end
 
       private
+
+      # The types the contracts give, by owner and method name, for the
+      # public instance methods that the skeleton of a class or module
+      # outside the app's code writes. A member stays untyped, with the
+      # reason, where its contract does not stand, where the app holds
+      # another method under the name or one of another shape, where
+      # something else answers the name ahead of the owner, or where the
+      # type names what no signature knows: a type that was checked for
+      # another method is not close enough.
+      # @rbs standing: Array[Contracts::Standing]
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
+      def contracted(standing, answers)
+        types = {} #: Hash[[String, String], String]
+        standing.each do |stood|
+          stood.contract.typed.each do |member|
+            next unless outside?(member.owner)
+
+            method = namespace_of(member.owner).defined_methods.find { !_1.singleton && _1.name == member.name && _1.visibility == "public" } or next
+            reason = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
+            if reason then leave(member.owner, "method #{member.name}", reason)
+            else types[[member.owner, member.name]] = member.type
+            end
+          end
+        end
+        types
+      end
+
+      # Why the app does not get the contract's type of the method, nil
+      # when it does.
+      # @rbs stood: Contracts::Standing
+      # @rbs member: Contracts::Member
+      # @rbs method: Facts::Method
+      # @rbs answer: Facts::TypedMethod?
+      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
+      def withheld(stood, member, method, answer)
+        broken = stood.broken.first
+        if broken
+          premise = broken.premise
+          here = case broken.state
+                 when "changed" then "the app's #{[premise.gem, broken.version].compact.join(" ")} has a body of that method that sigfactory has not checked"
+                 when "unanswered" then "the app has not answered for that method"
+                 when "unread" then "sigfactory cannot read that method in the app's #{premise.gem} (#{broken.detail})"
+                 else broken.detail || broken.state
+                 end
+          return "sigfactory types it only while #{premise.key.sub(/@\d+\z/, "")} of #{premise.gem} is the method it checked, and here #{here}, so it stays untyped"
+        end
+
+        here = held(member, method, answer) or return nil
+        "sigfactory has a type for it, and here #{here}, so it stays untyped"
+      end
+
+      # What the app holds that the member's type was not checked for, nil
+      # when it holds the method the type is for.
+      # A class that answers the name itself ahead of the owner is no
+      # reason: its own member, which its skeleton or a signature writes,
+      # stands before the owner's in RBS as its def does in Ruby, and a
+      # class no signature knows is the type of nothing the checker reads.
+      # A module is one, known or not: whether RBS puts it before the owner
+      # in each class Ruby does depends on every mixin between them being
+      # written, and one that no signature knows is not.
+      # @rbs member: Contracts::Member
+      # @rbs method: Facts::Method
+      # @rbs answer: Facts::TypedMethod?
+      #: (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
+      def held(member, method, answer)
+        return "the app has not answered for it" unless answer
+        return "#{member.owner} does not define it itself" unless answer.state == "defined"
+
+        unless answer.gem == member.gem && answer.path == member.path
+          place = [answer.gem, answer.path].compact.join("/")
+          return "it is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not in #{member.gem}/#{member.path}"
+        end
+
+        shape = Signatures.parameters(method.parameters)
+        return "it takes #{shape}, not #{member.shape}" unless shape == member.shape
+
+        first = answer.ahead.find { |ahead| ahead.kind != "class" || ahead.name.nil? || (known?(ahead.name) && !instance_method?(ahead.name, member.name)) }
+        return "#{first.name || "a #{first.kind} with no name"} answers the name ahead of #{member.owner}" if first
+
+        unknown = Contracts.names([member]).find { !known?(_1) }
+        "its type names #{unknown}, which no signature the app reads declares" if unknown
+      end
 
       # A model's name may have no namespace fact when it is defined outside
       # the autoloaded files; it still gets its model signature.
@@ -1498,6 +1596,9 @@ module Sigfactory
           if (overloads = instance_macro(method))
             next "#{head}#{overloads.join("\n#{" " * (head.size - 2)}| ")}"
           end
+
+          contracted = @writer.contract_type(@name, method)
+          next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
           "#{head}#{Signatures.parameters(method.parameters)} #{block} -> #{initialize ? "void" : "untyped"}"

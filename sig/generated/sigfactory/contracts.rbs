@@ -46,20 +46,34 @@ module Sigfactory
       def members: () -> [ :gem, :path, :key, :bodies ]
     end
 
-    # A method the contract types: type is an RBS method type.
+    # An instance method the contract types. gem and path name the file
+    # the owner's definition was written in when the contract was checked;
+    # a method that is no def, as an attribute's reader is none, has no
+    # body to compare, and its file is what an app can be held to. type is
+    # the RBS method type, with every class and module named from the root
+    # (`::Name`), so it reads the same wherever it is written. shape is
+    # the method's parameters as an untyped skeleton writes them, from
+    # what Ruby reported when the contract was checked: the type is for a
+    # method of that shape and no other.
     class Member < Data
       attr_reader owner(): String
 
       attr_reader name(): String
 
+      attr_reader gem(): String
+
+      attr_reader path(): String
+
+      attr_reader shape(): String
+
       attr_reader type(): String
 
-      def self.new: (String owner, String name, String type) -> instance
-                  | (owner: String, name: String, type: String) -> instance
+      def self.new: (String owner, String name, String gem, String path, String shape, String type) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String) -> instance
 
-      def self.members: () -> [ :owner, :name, :type ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type ]
 
-      def members: () -> [ :owner, :name, :type ]
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type ]
     end
 
     class Contract < Data
@@ -96,7 +110,8 @@ module Sigfactory
     # A premise that does not hold in an app. state is the answer's, or
     # "unanswered" when the facts hold no answer for the method, or
     # "changed" when the method is the one Ruby runs with a body that
-    # nobody checked.
+    # nobody checked. version is the version of the gem in the app, which
+    # a person reads; nothing is decided by it.
     class Broken < Data
       attr_reader premise(): Premise
 
@@ -104,12 +119,14 @@ module Sigfactory
 
       attr_reader detail(): String?
 
-      def self.new: (Premise premise, String state, String? detail) -> instance
-                  | (premise: Premise, state: String, detail: String?) -> instance
+      attr_reader version(): String?
 
-      def self.members: () -> [ :premise, :state, :detail ]
+      def self.new: (Premise premise, String state, String? detail, String? version) -> instance
+                  | (premise: Premise, state: String, detail: String?, version: String?) -> instance
 
-      def members: () -> [ :premise, :state, :detail ]
+      def self.members: () -> [ :premise, :state, :detail, :version ]
+
+      def members: () -> [ :premise, :state, :detail, :version ]
     end
 
     # A contract in an app, with the premises that do not hold there.
@@ -143,13 +160,20 @@ module Sigfactory
     # : (Array[Contract]) -> Array[Asked]
     def self.asked: (Array[Contract]) -> Array[Asked]
 
-    # Whether the answers leave out a method the contracts stand on, so
-    # the app has to be asked again. bodies is nil for facts that were
-    # asked about none.
+    # The methods the contracts type, each once, by owner and name: what
+    # the booted app is asked about beside the methods they stand on.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Array[[String, String]]
+    def self.typed: (Array[Contract]) -> Array[[ String, String ]]
+
+    # Whether the answers leave out a method the contracts stand on or
+    # type, so the app has to be asked again. bodies and typed are nil for
+    # facts that were asked about none.
     # @rbs contracts: Array[Contract]
     # @rbs bodies: Array[Facts::Body]?
-    # : (Array[Contract], Array[Facts::Body]?) -> bool
-    def self.unanswered?: (Array[Contract], Array[Facts::Body]?) -> bool
+    # @rbs typed: Array[Facts::TypedMethod]?
+    # : (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?) -> bool
+    def self.unanswered?: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?) -> bool
 
     # Each contract with the premises that do not hold in the app that
     # gave these answers.
@@ -164,6 +188,17 @@ module Sigfactory
     # @rbs answer: Facts::Body?
     # : (Premise, Facts::Body?) -> Broken?
     def self.broken: (Premise, Facts::Body?) -> Broken?
+
+    # A class or module named from the root in a type. The last part of
+    # an interface or an alias (`::Shop::_Sold`, `::Shop::price`) is not
+    # one, and its namespace is.
+    NAMED: Regexp
+
+    # The classes and modules the types of the members name, which the
+    # signatures an app reads have to know before a type can be written.
+    # @rbs members: Array[Member]
+    # : (Array[Member]) -> Array[String]
+    def self.names: (Array[Member]) -> Array[String]
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 24,
+  "sigfactory": 25,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -6291,6 +6291,7 @@
     ]
   },
   "bodies": null,
+  "typed_methods": null,
   "patches": [
     {
       "name": "AbstractController::Base",

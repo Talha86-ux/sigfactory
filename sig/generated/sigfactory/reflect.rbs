@@ -127,6 +127,13 @@ module Sigfactory
     # : (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
     def self.bodies: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
 
+    # What the app holds of each method a shipped contract types, nil when
+    # the request names none.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # @rbs root: String
+    # : (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
+    def self.typed_methods: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
+
     # Each name ActiveSupport.on_load has run blocks for on one named class
     # or module: a block the app hands it runs with that one as self. A name
     # with several, such as :action_controller for both kinds of

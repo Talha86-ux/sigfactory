@@ -196,7 +196,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 24,
+        sigfactory: 25,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -212,6 +212,7 @@ module Sigfactory
         referenced: referenced,
         libraries: libraries,
         bodies: nil,
+        typed_methods: nil,
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
@@ -221,6 +222,7 @@ module Sigfactory
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
       facts[:bodies] = bodies(asked["bodies"], root)
+      facts[:typed_methods] = typed_methods(asked["typed_methods"], root)
       File.write(path, JSON.generate(facts))
     end
 
@@ -236,6 +238,18 @@ module Sigfactory
 
       require_relative "definitions"
       Definitions.read(request, root)
+    end
+
+    # What the app holds of each method a shipped contract types, nil when
+    # the request names none.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # @rbs root: String
+    #: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
+    def self.typed_methods(request, root)
+      return nil unless request
+
+      require_relative "definitions"
+      Definitions.typed(request, root)
     end
 
     # Each name ActiveSupport.on_load has run blocks for on one named class

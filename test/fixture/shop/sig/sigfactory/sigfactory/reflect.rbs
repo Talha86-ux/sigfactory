@@ -55,6 +55,7 @@ module ::Sigfactory::Reflect
   def self.spell: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.superclass_of: (untyped klass, untyped own) ?{ (untyped) -> untyped } -> untyped
   def self.target_of: (untyped reflection, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.typed_methods: (untyped request, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.unloaded: (untyped root, untyped inputs) ?{ (untyped) -> untyped } -> untyped
   def self.unwrap: (untyped type) ?{ (untyped) -> untyped } -> untyped
   def self.value_classes: (untyped models) ?{ (untyped) -> untyped } -> untyped

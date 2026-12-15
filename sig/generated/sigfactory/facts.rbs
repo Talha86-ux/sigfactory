@@ -29,6 +29,8 @@ module Sigfactory
 
     attr_reader bodies(): Array[Facts::Body]?
 
+    attr_reader typed_methods(): Array[Facts::TypedMethod]?
+
     attr_reader patches(): Array[Facts::Patch]
 
     attr_reader views(): Array[Facts::View]
@@ -39,12 +41,12 @@ module Sigfactory
 
     attr_reader answers(): Array[Facts::Answer]
 
-    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
-                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
+    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
+                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
 
-    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :patches, :views, :config_options, :load_hooks, :answers ]
+    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :patches, :views, :config_options, :load_hooks, :answers ]
 
-    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :patches, :views, :config_options, :load_hooks, :answers ]
+    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :patches, :views, :config_options, :load_hooks, :answers ]
   end
 
   class Facts
@@ -424,6 +426,54 @@ module Sigfactory
     end
 
     BODY_STATES: Array[String]
+
+    # What the booted app holds of a method of a library that a shipped
+    # contract types. state is "defined" where the owner defines the name
+    # itself, "absent" where it does not, and "unloaded" where the app
+    # cannot load the owner. gem and path name the file the definition is
+    # written in: a gem and the path in it, or no gem and the path from
+    # the app's folder, or neither. ahead lists what answers the name in
+    # place of the owner for something that has the owner.
+    class TypedMethod < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader state(): String
+
+      attr_reader gem(): String?
+
+      attr_reader path(): String?
+
+      attr_reader ahead(): Array[Facts::Ahead]
+
+      def self.new: (String owner, String name, String state, String? gem, String? path, Array[Facts::Ahead] ahead) -> instance
+                  | (owner: String, name: String, state: String, gem: String?, path: String?, ahead: Array[Facts::Ahead]) -> instance
+
+      def self.members: () -> [ :owner, :name, :state, :gem, :path, :ahead ]
+
+      def members: () -> [ :owner, :name, :state, :gem, :path, :ahead ]
+    end
+
+    TYPED_STATES: Array[String]
+
+    # A class or module that answers a name ahead of another. name is nil
+    # for one with no name, as a singleton class has none. kind is
+    # "class", "module", or "singleton".
+    class Ahead < Data
+      attr_reader name(): String?
+
+      attr_reader kind(): String
+
+      def self.new: (String? name, String kind) -> instance
+                  | (name: String?, kind: String) -> instance
+
+      def self.members: () -> [ :name, :kind ]
+
+      def members: () -> [ :name, :kind ]
+    end
+
+    AHEAD_KINDS: Array[String]
 
     # A class or module outside the app's own code that one of the app's
     # mixes in, descends from, takes as its self type, or names, or that

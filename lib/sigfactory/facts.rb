@@ -22,6 +22,7 @@ module Sigfactory
     :referenced, #: Array[Facts::Reference]?
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
+    :typed_methods, #: Array[Facts::TypedMethod]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
     :config_options, #: Array[String]
@@ -31,7 +32,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 24 #: Integer
+    FORMAT = 25 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -257,6 +258,34 @@ module Sigfactory
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled].freeze #: Array[String]
 
+    # What the booted app holds of a method of a library that a shipped
+    # contract types. state is "defined" where the owner defines the name
+    # itself, "absent" where it does not, and "unloaded" where the app
+    # cannot load the owner. gem and path name the file the definition is
+    # written in: a gem and the path in it, or no gem and the path from
+    # the app's folder, or neither. ahead lists what answers the name in
+    # place of the owner for something that has the owner.
+    TypedMethod = Data.define(
+      :owner, #: String
+      :name, #: String
+      :state, #: String
+      :gem, #: String?
+      :path, #: String?
+      :ahead #: Array[Facts::Ahead]
+    )
+
+    TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
+
+    # A class or module that answers a name ahead of another. name is nil
+    # for one with no name, as a singleton class has none. kind is
+    # "class", "module", or "singleton".
+    Ahead = Data.define(
+      :name, #: String?
+      :kind #: String
+    )
+
+    AHEAD_KINDS = %w[class module singleton].freeze #: Array[String]
+
     # A class or module outside the app's own code that one of the app's
     # mixes in, descends from, takes as its self type, or names, or that
     # holds one of those, which the signatures the app read when sigfactory asked did
@@ -452,6 +481,7 @@ module Sigfactory
         referenced: referenced&.map(&:to_h),
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
+        typed_methods: typed_methods&.map { _1.to_h.merge(ahead: _1.ahead.map(&:to_h)) },
         patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
                                      library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
         config_options: config_options,
@@ -513,6 +543,9 @@ module Sigfactory
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           bodies: self["bodies"].value.nil? ? nil : each("bodies") { Body.new(gem: _1.fetch("gem", String), version: _1.optional("version", String), path: _1.fetch("path", String), key: _1.fetch("key", String),
                                                                            digest: _1.optional("digest", String), state: _1.one_of("state", BODY_STATES), detail: _1.optional("detail", String)) },
+          typed_methods: self["typed_methods"].value.nil? ? nil : each("typed_methods") { TypedMethod.new(owner: _1.fetch("owner", String), name: _1.fetch("name", String), state: _1.one_of("state", TYPED_STATES),
+                                                                                                          gem: _1.optional("gem", String), path: _1.optional("path", String),
+                                                                                                          ahead: _1.each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) }) },
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
                                          library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },
                                          superclasses: _1.each("superclasses") { |name| name.as(String) }, extended: _1.each("extended") { |name| name.as(String) }) },

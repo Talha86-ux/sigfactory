@@ -42,9 +42,16 @@ module Sigfactory
 
     attr_reader :root #: String
 
+    # The types of library methods that the app gets where their
+    # contracts stand in it: the app is asked about the methods they
+    # stand on, and the signatures are written by its answers.
+    attr_reader :contracts #: Array[Contracts::Contract]
+
     # @rbs root: String
-    def initialize(root) #: void
+    # @rbs contracts: Array[Contracts::Contract]
+    def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
+      @contracts = contracts
     end
 
     # The facts as written, or nil when there are none this sigfactory can read.
@@ -120,12 +127,11 @@ module Sigfactory
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
-    # contracts are the shipped contracts: the app is asked which body
-    # each method they stand on has, and whether Ruby runs it.
+    # The app is also asked which body each method the contracts stand
+    # on has, and whether Ruby runs it.
     # @rbs read: Array[String]
-    # @rbs contracts: Array[Contracts::Contract]
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], contracts: Contracts.shipped)
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [])
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
 
@@ -135,9 +141,10 @@ module Sigfactory
       request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
-        bodies = Contracts.asked(contracts).map(&:to_h)
+        bodies = Contracts.asked(@contracts).map(&:to_h)
+        typed = Contracts.typed(@contracts).map { |owner, name| { owner: owner, name: name } }
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
-                                            bodies: (bodies unless bodies.empty?) }),
+                                            bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -184,12 +191,11 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs libraries: bool
     # @rbs checked: Array[String]
-    # So are facts that do not answer for a method a shipped contract
-    # stands on, as the facts an older sigfactory wrote do not.
+    # So are facts that do not answer for a method a contract stands on,
+    # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    # @rbs contracts: Array[Contracts::Contract]
-    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
-    def fresh_facts(declared, libraries:, checked: [], reading: [], contracts: Contracts.shipped)
+    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    def fresh_facts(declared, libraries:, checked: [], reading: [])
       claims = declared.claims
       names = (declared.names if libraries)
       current = facts
@@ -198,12 +204,12 @@ module Sigfactory
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
       unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
-      return reflect(claims, names, referenced, reading, contracts: contracts) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers) || Contracts.unanswered?(contracts, current.bodies)
+      return reflect(claims, names, referenced, reading) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced, reading, contracts: contracts) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       File.write(File.join(@root, FACTS), refreshed.to_json)
@@ -230,6 +236,8 @@ module Sigfactory
     # declares: the text does not say whether `class ActiveSupport::TestCase`
     # in a test helper opens a class of a library or makes a new one, and
     # the booted app does.
+    # So is every class and module that a contract's type names: the type
+    # can be written only where the signatures know them.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
     #: (Array[String], Declarations) -> Array[Facts::Reference]
@@ -246,7 +254,8 @@ module Sigfactory
       none = [] #: Array[String]
       named = Signatures::LIBRARY_CLASSES.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
       opened = outlined.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
-      (written + named + opened).uniq.sort_by { [_1.path, _1.nesting] }
+      typed = Contracts.names(@contracts.flat_map(&:typed)).reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      (written + named + opened + typed).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
     # The calls whose block Rails runs once the framework it names loads,
@@ -315,7 +324,7 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     #: (Facts, Declarations, ?Array[Outline::Namespace]) -> Array[String]
     def write_signatures(facts, declared, outlines = [])
-      wanted = Signatures.of(facts, declared, outlines).transform_keys { File.join(SIGNATURES, _1) }
+      wanted = Signatures.of(facts, declared, outlines, @contracts).transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
         full = File.join(@root, path)
@@ -340,7 +349,7 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     #: (Facts, Declarations, ?Array[Outline::Namespace]) -> String?
     def stale_signature(facts, declared, outlines = [])
-      wanted = Signatures.of(facts, declared, outlines).transform_keys { File.join(SIGNATURES, _1) }
+      wanted = Signatures.of(facts, declared, outlines, @contracts).transform_keys { File.join(SIGNATURES, _1) }
       (wanted.keys | written_signatures).sort.find do |path|
         full = File.join(@root, path)
         !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]

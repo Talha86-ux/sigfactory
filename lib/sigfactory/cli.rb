@@ -34,10 +34,11 @@ module Sigfactory
     # @rbs stdout: IO
     # @rbs stderr: IO
     # @rbs root: String
-    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd) #: void
+    # @rbs contracts: Array[Contracts::Contract]
+    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped) #: void
       @out = stdout
       @err = stderr
-      @workspace = Workspace.new(root)
+      @workspace = Workspace.new(root, contracts: contracts)
     end
 
     # @rbs argv: Array[String]
@@ -672,7 +673,7 @@ module Sigfactory
       project = Project.open(@workspace.root)
       declared, facts = declared_facts(project)
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
-      entries = owned + Signatures.untyped(facts, declared, outlines(project, facts))
+      entries = owned + Signatures.untyped(facts, declared, outlines(project, facts), @workspace.contracts)
       entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|
         if json
           @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix })

@@ -641,7 +641,7 @@ module PortableModelQueries
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
   MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks iteration construction
-    column_writers index predicates orders class_methods].freeze
+    column_writers index predicates orders].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -1042,19 +1042,6 @@ module PortableModelQueries
     sheet.member(:order, order, on: ordered_finders ? %i[collection relation] : %i[relation])
     sheet.member(:last, last, on: %i[collection relation])
     sheet.facts.merge!(order_columns: columns, class_order:, class_last:)
-  end
-
-  # A relation answers the model's public class methods, run scoped to
-  # it. Their own signatures are untyped skeletons, so the relation's
-  # call is untyped too. A relation method of the same name wins.
-  def self.class_methods(sheet, survey)
-    observation = survey.observation
-    return unless observation.dig("scope", "class_method")
-    hidden = sheet.calls.select { _1.name == :private_class_method }
-      .flat_map { _1.arguments&.arguments || [] }.filter_map { PortableSchema.literal(_1) }
-    delegated = sheet.defs.select { _1.receiver.is_a?(Prism::SelfNode) }.map { _1.name.to_s }.uniq.select { _1.match?(/\A[a-z_]\w*[?!]?\z/) } -
-      observation.fetch("reserved_relation_methods") - hidden - %w[new]
-    sheet.member(:class_methods, delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join, on: %i[relation])
   end
 
   # Writes one sheet: the members into the class and the collection that

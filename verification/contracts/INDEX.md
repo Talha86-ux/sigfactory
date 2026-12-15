@@ -390,6 +390,18 @@ A model's zero-argument class method that binds Model.create! to a local, writes
 - Takes for true: The returned record does not establish that no outer transaction rolled back
 - Lean model: [RecordFactories.lean](shapes/record_factories/RecordFactories.lean)
 
+### relation_class_methods
+
+A model's public class methods called on its relation, run scoped to that relation: untyped members on the relation unless the relation answers the name first.
+
+- Folder: [gems/activerecord/relation_class_methods](gems/activerecord/relation_class_methods/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record relation scoping and class method forwarding
+- Takes for true: Public class methods declared in the model's own class body
+- Lean model: none
+
 ### string_builders
 
 A model's zero-argument class method that builds a string from bounded character/integer ranges, sample on nonempty arrays, and join: returns String.

@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+# The contract of model class methods called on a relation: a relation
+# answers the model's public class methods, run scoped to it, unless a
+# relation method of that name answers first. Each gets an untyped
+# member on the relation. README.md beside this file says what it stands
+# on.
+#
+# It is a contract of the model queries: it writes no signature itself.
+# It puts the members on the sheets of the models (`page.models`), and
+# the model query stage writes the sheets.
+#
+# Boundary: this file reads each model's class body and the reserved
+# relation method names that the conformance hands over. It loads no
+# gem; relation_class_methods_conformance.rb runs a class method on a
+# relation on the bundle's own Active Record.
+
+require_relative "../../../contract"
+require_relative "../../../../models/portable_schema"
+
+module Contracts
+  class RelationClassMethods < Contract
+    about "A model's public class methods called on its relation, run scoped to that relation: untyped members on the relation unless the relation answers the name first."
+    # It puts members on each model's relation sheet when the members come.
+    after "model_members"
+
+    stands_on "activerecord",
+      "lib/active_record/relation.rb" => ["_scoping(nil, registry) { instance_exec(...) || self }"]
+    at_run_time "model.scope_registry",
+      assumed: "Active Record scopes the relation's class method call through its own scope registry without overriding _scoping"
+    # It runs a public class method on a relation on a table of its own,
+    # and hands over the names that ActiveRecord::Relation and
+    # CollectionProxy already answer.
+    observed_by "relation_class_methods_conformance"
+    assumes "Ordinary Active Record relation scoping and class method forwarding",
+      "Public class methods declared in the model's own class body"
+
+    def self.write(page)
+      sheets = page.models
+      return if sheets.empty?
+      reserved = page.observed(class_method: true).fetch("reserved_relation_methods")
+      rows = sheets.filter_map do |sheet|
+        delegated = methods_of(sheet, reserved)
+        sheet.member(:class_methods, delegated.map { "  def #{_1}: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n" }.join, on: %i[relation])
+        { name: sheet.name, methods: delegated } if delegated.any?
+      end
+      page.note(models: rows)
+    end
+
+    class << self
+      def methods_of(sheet, reserved)
+        hidden = sheet.calls.select { _1.name == :private_class_method }
+          .flat_map { _1.arguments&.arguments || [] }.filter_map { PortableSchema.literal(_1) }
+        sheet.defs.select { _1.receiver.is_a?(Prism::SelfNode) }.map { _1.name.to_s }.uniq
+          .select { _1.match?(/\A[a-z_]\w*[?!]?\z/) } - reserved - hidden - %w[new]
+      end
+    end
+  end
+end

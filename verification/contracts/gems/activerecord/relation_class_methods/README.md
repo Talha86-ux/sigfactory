@@ -1,0 +1,28 @@
+# Relation class methods
+
+A model's public class methods called on its relation, run scoped to that relation.
+
+## What it writes
+
+It is a contract of the model queries ([the form](../../../README.md#a-contract-of-the-model-queries)): it writes no line itself. It puts members on the relation sheet (`_Query`) of each model, and the model query stage writes the sheets.
+
+For each public class method (`def self.labelled`) declared in the model's class body whose name is a plain method identifier and not `new`, not hidden by `private_class_method`, and not already answered by `ActiveRecord::Relation` or `ActiveRecord::Associations::CollectionProxy`:
+
+- `def labelled: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped` on `::Model::_Query`.
+
+Its report, `models`, lists each model with delegated class methods and their names.
+
+## What it stands on
+
+- Active Record's `_scoping(nil, registry) { instance_exec(...) || self }` in `lib/active_record/relation.rb`.
+- `relation_class_methods_conformance.rb` runs in the bundle the conformances share, on a table of its own in memory. It checks that calling a model's public class method on a relation runs it scoped to that relation, and hands over the instance, private, and protected method names of `ActiveRecord::Relation` and `ActiveRecord::Associations::CollectionProxy`.
+- The contract puts nothing on a sheet when the conformance did not run, ran on other files, or did not observe scoped class-method dispatch.
+
+## Why it is right
+
+These members are untyped skeletons for the model's own class methods, so there is no Lean model or certificate today. The conformance verifies scoped dispatch on a relation and supplies the reserved relation method names so relation methods keep their own signatures.
+
+## What it assumes
+
+- Ordinary Active Record relation scoping and class method forwarding.
+- Public class methods declared in the model's own class body.

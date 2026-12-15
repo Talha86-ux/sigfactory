@@ -1,10 +1,16 @@
 # Generated from lib/sigfactory/facts.rb with RBS::Inline
 
 module Sigfactory
-  # What Reflect read from a booted app, as typed values. JSON from
+  # What Reflect read from a booted app, or what the text of a project
+  # with no Rails app says, as typed values. JSON from
   # .sigfactory/facts.json is parsed and checked here, once; everything after
   # trusts these types and never loads Rails.
+  # read_from says which: "app" for a booted app, "text" for a project
+  # whose code sigfactory reads and never runs, where the parts that only a
+  # booted Rails app answers are empty.
   class Facts < Data
+    attr_reader read_from(): String
+
     attr_reader ruby(): String
 
     attr_reader rails(): String
@@ -57,17 +63,20 @@ module Sigfactory
 
     attr_reader application_object(): Facts::ApplicationObject?
 
-    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object) -> instance
-                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?) -> instance
+    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object) -> instance
+                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?) -> instance
 
-    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns, :application_object ]
+    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns, :application_object ]
 
-    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns, :application_object ]
+    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns, :application_object ]
   end
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
     FORMAT: Integer
+
+    # How the facts were read: by booting the app, or from the text alone.
+    READ_FROM: Array[String]
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError

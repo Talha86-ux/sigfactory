@@ -6,10 +6,15 @@ require "rbs"
 require_relative "inputs"
 
 module Sigfactory
-  # What Reflect read from a booted app, as typed values. JSON from
+  # What Reflect read from a booted app, or what the text of a project
+  # with no Rails app says, as typed values. JSON from
   # .sigfactory/facts.json is parsed and checked here, once; everything after
   # trusts these types and never loads Rails.
+  # read_from says which: "app" for a booted app, "text" for a project
+  # whose code sigfactory reads and never runs, where the parts that only a
+  # booted Rails app answers are empty.
   Facts = Data.define(
+    :read_from, #: String
     :ruby, #: String
     :rails, #: String
     :inputs, #: Inputs
@@ -40,7 +45,10 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 40 #: Integer
+    FORMAT = 41 #: Integer
+
+    # How the facts were read: by booting the app, or from the text alone.
+    READ_FROM = %w[app text].freeze #: Array[String]
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -577,6 +585,7 @@ module Sigfactory
     def to_h
       {
         sigfactory: FORMAT,
+        read_from: read_from,
         ruby: ruby,
         rails: rails,
         inputs: inputs.to_h,
@@ -656,6 +665,7 @@ module Sigfactory
         inputs = self["inputs"]
         files = inputs.fetch("files", Hash)
         Facts.new(
+          read_from: one_of("read_from", READ_FROM),
           ruby: fetch("ruby", String),
           rails: fetch("rails", String),
           inputs: Inputs.new(

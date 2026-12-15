@@ -266,7 +266,8 @@ module Sigfactory
       expansions = expansions(asked["typed_methods"])
       object = application_object
       facts = {
-        sigfactory: 40,
+        sigfactory: 41,
+        read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,

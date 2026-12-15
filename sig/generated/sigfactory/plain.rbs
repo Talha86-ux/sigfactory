@@ -1,0 +1,48 @@
+# Generated from lib/sigfactory/plain.rb with RBS::Inline
+
+module Sigfactory
+  # What a project with no Rails app says in its text, where sigfactory
+  # runs none of its code: the switches config/sigfactory.rb sets, and the
+  # standard libraries the project can call. Pure: texts in, values out. It
+  # knows Prism and nothing of Steep, files, or Rails.
+  module Plain
+    # The switches config/sigfactory.rb can set for such a project, each
+    # off by default as Reflect holds it.
+    SWITCHES: Array[String]
+
+    # The config's text cannot be read without running it.
+    class Unreadable < StandardError
+    end
+
+    # The switches the config sets, by name. A statement that sets one
+    # must give true or false as written: any other value is only known by
+    # running it, and the project's code is never run. Other statements,
+    # such as an attribute type, are for the models of a Rails app, which a
+    # plain project has none of.
+    # @rbs text: String?
+    # : (String?) -> Hash[String, bool]
+    def self.switches: (String?) -> Hash[String, bool]
+
+    # Of the standard libraries asked about, the ones the project can call:
+    # one that a checked file requires by a literal name, and one that is a
+    # gem of the lock. A feature's name is every folder above its file and
+    # the file, joined as RBS joins them, as Reflect asks a booted app, so
+    # `require "net/http"` names net and net-http.
+    # @rbs texts: Array[String]
+    # @rbs lock: String?
+    # @rbs asked: Array[String]
+    # : (Array[String], String?, Array[String]) -> Array[String]
+    def self.libraries: (Array[String], String?, Array[String]) -> Array[String]
+
+    # The literal names a tree passes to require, anywhere in it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.required: (Prism::Node) -> Array[String]
+
+    # The names of the gems a lock holds: each line four spaces in, under
+    # a specs list, as Bundler writes it.
+    # @rbs lock: String
+    # : (String) -> Array[String]
+    def self.gems: (String) -> Array[String]
+  end
+end

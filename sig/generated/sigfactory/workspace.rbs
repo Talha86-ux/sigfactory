@@ -95,12 +95,37 @@ module Sigfactory
     # The app is also asked which body each method the contracts stand
     # on has, and whether Ruby runs it.
     # @rbs read: Array[String]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
+    # checked names the files the Steepfile checks, from the root: a
+    # plain project is read from them.
+    # @rbs checked: Array[String]
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String]) -> Facts
 
-    # Why sigfactory cannot boot an app here, nil when it can try.
+    # Why sigfactory can read neither a Rails app nor a plain project
+    # here, nil when it can.
     # : () -> String?
     def unbootable: () -> String?
+
+    # Whether the root is a project with no Rails app: one gemspec and no
+    # bin/rails. sigfactory reads its code as text and runs none of it,
+    # neither the project's own nor its gems'.
+    # : () -> bool
+    def plain?: () -> bool
+
+    # The facts of a plain project, from its text alone, written as
+    # reflect writes a booted app's. Its classes and modules come from the
+    # checked files on every run (outlines), so the facts hold none, and
+    # the parts that only a booted Rails app answers are empty. The
+    # answers about its own signature files stay empty too: nothing but a
+    # run of the code could say whether one is false, so FalseSignatures
+    # says nothing of them. The methods the contracts stand on are not
+    # answered either, so no contract stands.
+    # @rbs declared: Array[String]?
+    # @rbs referenced: Array[Facts::Reference]?
+    # @rbs read: Array[String]
+    # @rbs checked: Array[String]
+    # : (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
+    def read_text: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
 
     # The facts, read again from the app when they are missing, when a
     # file they depend on changed, or when the claims of the app's own

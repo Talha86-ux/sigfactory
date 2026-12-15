@@ -30,6 +30,13 @@ module Sigfactory
     # changed: the initializers and the environments need a pattern.
     FACTS: Array[String]
 
+    # The files the facts of a project with no Rails app depend on: its
+    # gemspec, its lock, which says which libraries its bundle holds, and
+    # the switches of config/sigfactory.rb. Its classes and modules are
+    # read from the checked files on every run, as the outlines are, so
+    # none of its code is an input of the facts.
+    PLAIN: Array[String]
+
     # What the signatures read besides the facts: the app's own signature
     # files, and what decides which library signatures Steep loads. A change
     # to one of these changes what sigfactory writes, but not what Reflect

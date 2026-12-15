@@ -15,6 +15,7 @@ require_relative "init"
 require_relative "inputs"
 require_relative "outline"
 require_relative "parameters"
+require_relative "plain"
 require_relative "receivers"
 require_relative "results"
 require_relative "signatures"
@@ -136,10 +137,14 @@ module Sigfactory
     # The app is also asked which body each method the contracts stand
     # on has, and whether Ruby runs it.
     # @rbs read: Array[String]
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [])
+    # checked names the files the Steepfile checks, from the root: a
+    # plain project is read from them.
+    # @rbs checked: Array[String]
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [])
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
+      return read_text(declared, referenced, read, checked) if plain?
 
       rails = File.join(@root, "bin/rails")
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
@@ -165,10 +170,66 @@ module Sigfactory
       end
     end
 
-    # Why sigfactory cannot boot an app here, nil when it can try.
+    # Why sigfactory can read neither a Rails app nor a plain project
+    # here, nil when it can.
     #: () -> String?
     def unbootable
-      "there is no bin/rails in #{@root}; run sigfactory from the app's root" unless File.file?(File.join(@root, "bin/rails"))
+      return nil if File.file?(File.join(@root, "bin/rails")) || plain?
+
+      gemspecs = Dir.glob("*.gemspec", base: @root)
+      if gemspecs.size > 1
+        "there is no bin/rails in #{@root}, and #{gemspecs.size} gemspecs; sigfactory reads a project with exactly one"
+      else
+        "there is no bin/rails and no gemspec in #{@root}; run sigfactory from the root of a Rails app or of a gem"
+      end
+    end
+
+    # Whether the root is a project with no Rails app: one gemspec and no
+    # bin/rails. sigfactory reads its code as text and runs none of it,
+    # neither the project's own nor its gems'.
+    #: () -> bool
+    def plain? = !File.file?(File.join(@root, "bin/rails")) && Dir.glob("*.gemspec", base: @root).size == 1
+
+    # The facts of a plain project, from its text alone, written as
+    # reflect writes a booted app's. Its classes and modules come from the
+    # checked files on every run (outlines), so the facts hold none, and
+    # the parts that only a booted Rails app answers are empty. The
+    # answers about its own signature files stay empty too: nothing but a
+    # run of the code could say whether one is false, so FalseSignatures
+    # says nothing of them. The methods the contracts stand on are not
+    # answered either, so no contract stands.
+    # @rbs declared: Array[String]?
+    # @rbs referenced: Array[Facts::Reference]?
+    # @rbs read: Array[String]
+    # @rbs checked: Array[String]
+    #: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
+    def read_text(declared, referenced, read, checked)
+      config = File.join(@root, Init::CONFIG)
+      switches = Plain.switches(File.file?(config) ? File.read(config, encoding: "UTF-8") : nil)
+    rescue Plain::Unreadable => e
+      raise BootFailed.new(e.message, "")
+    else
+      libraries = if declared
+                    asked = Signatures::STANDARD_LIBRARIES.sort
+                    texts = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+                    lock = File.join(@root, "Gemfile.lock")
+                    loaded = Plain.libraries(texts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, asked)
+                    Facts::Libraries.new(asked: asked, loaded: loaded, read: loaded & read)
+                  end
+      empty = [] #: Array[untyped]
+      facts = Facts.new(
+        read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
+        route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
+        outside: (empty if declared), referenced: referenced, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
+        types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"),
+        untyped_constants: empty, anonymous_concerns: empty, application_object: nil
+      )
+      FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
+      path = File.join(@root, FACTS)
+      text = facts.to_json
+      File.write(path, text) unless File.file?(path) && File.read(path, encoding: "UTF-8") == text
+      facts
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -204,6 +265,9 @@ module Sigfactory
     def fresh_facts(declared, libraries:, checked: [], reading: [])
       claims = declared.claims
       names = (declared.names if libraries)
+      # The text of a plain project is read again on every run: it costs a
+      # parse of the checked files, as the outlines do, and boots nothing.
+      return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
       current = facts
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced

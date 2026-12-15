@@ -232,6 +232,33 @@ module Sigfactory
     # : (Prism::Node?) -> String?
     def self.written: (Prism::Node?) -> String?
 
+    # "Struct" or "Data" as written when the node calls Struct.new or
+    # Data.define, which makes a class whatever members it names; nil for
+    # anything else.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.record_maker: (Prism::Node?) -> String?
+
+    # The places of a text whose methods the text does not settle, each as
+    # its line, the class or module it is written in (nil at the top), what
+    # it is, and why the outline leaves it out: a define_method, a def in a
+    # block that the outline does not read, a method_missing, which answers
+    # names no def spells, and a Struct or Data class whose members are not
+    # literal. A text that does not parse settles nothing, and says so once.
+    # hooks and the blocks of Struct.new and Data.define are read as Outline.of
+    # reads them.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    # : (String, ?hooks: Array[String]) -> Array[[Integer, String?, String, String]]
+    def self.unsettled: (String, ?hooks: Array[String]) -> Array[[ Integer, String?, String, String ]]
+
+    # Whether the call is a hook the caller names, as "Receiver.method",
+    # whose block the outline reads for its classes and modules.
+    # @rbs node: Prism::Node
+    # @rbs hooks: Array[String]
+    # : (Prism::Node, Array[String]) -> bool
+    def self.hook?: (Prism::Node, Array[String]) -> bool
+
     # The classes and modules the text defines, by name. A text that does
     # not parse defines nothing here: what it would define is not settled.
     # hooks names the calls, as "Receiver.method", whose block the caller

@@ -30,6 +30,13 @@ module Sigfactory
       "config/routes.rb", "config/routes/**/*.rb"
     ].freeze #: Array[String]
 
+    # The files the facts of a project with no Rails app depend on: its
+    # gemspec, its lock, which says which libraries its bundle holds, and
+    # the switches of config/sigfactory.rb. Its classes and modules are
+    # read from the checked files on every run, as the outlines are, so
+    # none of its code is an input of the facts.
+    PLAIN = ["*.gemspec", "Gemfile.lock", "config/sigfactory.rb"].freeze #: Array[String]
+
     # What the signatures read besides the facts: the app's own signature
     # files, and what decides which library signatures Steep loads. A change
     # to one of these changes what sigfactory writes, but not what Reflect
@@ -77,7 +84,7 @@ module Sigfactory
     # its path, with no wildcard, and is no directory.
     # @rbs path: String
     #: (String) -> bool
-    def autoloaded?(path) = (patterns - FACTS - SIGNATURES).any? { _1.include?("*") && File.fnmatch?(_1, path, File::FNM_PATHNAME) }
+    def autoloaded?(path) = (patterns - FACTS - PLAIN - SIGNATURES).any? { _1.include?("*") && File.fnmatch?(_1, path, File::FNM_PATHNAME) }
 
     # The same patterns, read again from the app root.
     # @rbs root: String

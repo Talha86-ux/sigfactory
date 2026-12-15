@@ -125,7 +125,8 @@ module Sigfactory
       # signature, and the facts describe those.
       project, declared = library_declarations
       facts = if project && declared
-                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project))
+                read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
+                                           checked: project.checked_files)
                 # The app is read again with the libraries it says it can
                 # call declared, as fresh_facts would.
                 added = project.added_libraries
@@ -134,7 +135,8 @@ module Sigfactory
                   read
                 else
                   declared = declarations(project)
-                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project))
+                  @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
+                                           checked: project.checked_files)
                 end
               else
                 @workspace.reflect(Declarations.read(@workspace.root, []).claims)
@@ -382,7 +384,7 @@ module Sigfactory
       # The config is an input of the facts, and so are the standard
       # libraries they were read with. The facts are read again below, once
       # both are settled, so a first init boots the app twice and no more.
-      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types) } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
+      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types, plain: facts.read_from == "text") } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
       # Which standard libraries the app can call, and which it leans on
       # beyond what its collection locks, is known once the app is read. A
       # Steepfile sigfactory wrote just now is sigfactory's to finish, so
@@ -433,6 +435,22 @@ module Sigfactory
       @out.puts "Commit #{listed(commit.select { File.exist?(File.join(root, _1)) })}."
       @out.puts "From here, sigfactory check prints what is new since the baseline, and sigfactory unchecked lists the query calls sigfactory could not check."
       blocked ? 1 : 0
+    end
+
+    # What the text of a plain project does not settle, by the class or
+    # module it is written in, or by its file at the top: no booted app
+    # says what such code defines, as it does for an app's own code.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[[String, Facts::Untyped]]
+    def unsettled(project, facts)
+      return [] unless facts.read_from == "text"
+
+      project.checked_files.select { _1.end_with?(".rb") }.sort.flat_map do |path|
+        Outline.unsettled(text_of(path) || "", hooks: Workspace::HOOKS).map do |line, owner, subject, reason|
+          [owner || path, Facts::Untyped.new(subject: "#{subject} (#{path}:#{line})", reason: reason, fix: nil, library: nil)]
+        end
+      end
     end
 
     # Writes a file of the app's when there is none, and says whether it
@@ -941,7 +959,7 @@ module Sigfactory
          Facts::Untyped.new(subject: "callback #{refusal.callback.split("#").last} (#{refusal.path}:#{refusal.line})",
                             reason: "#{refusal.reason}, so the defs it runs before keep nil", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
-      entries = owned + unread + guarding + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

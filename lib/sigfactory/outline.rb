@@ -492,6 +492,98 @@ module Sigfactory
       end
     end
 
+    # "Struct" or "Data" as written when the node calls Struct.new or
+    # Data.define, which makes a class whatever members it names; nil for
+    # anything else.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.record_maker(node)
+      return nil unless node.is_a?(Prism::CallNode)
+
+      written = written(node.receiver) or return nil
+      kind = { ["Struct", :new] => "Struct", ["Data", :define] => "Data" }[[written.delete_prefix("::"), node.name]]
+      kind && written
+    end
+
+    # The places of a text whose methods the text does not settle, each as
+    # its line, the class or module it is written in (nil at the top), what
+    # it is, and why the outline leaves it out: a define_method, a def in a
+    # block that the outline does not read, a method_missing, which answers
+    # names no def spells, and a Struct or Data class whose members are not
+    # literal. A text that does not parse settles nothing, and says so once.
+    # hooks and the blocks of Struct.new and Data.define are read as Outline.of
+    # reads them.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    #: (String, ?hooks: Array[String]) -> Array[[Integer, String?, String, String]]
+    def self.unsettled(text, hooks: [])
+      result = Prism.parse(text)
+      return [[1, nil, "file", "it does not parse, so sigfactory reads no class or module of it"]] unless result.success?
+
+      found = [] #: Array[[Integer, String?, String, String]]
+      # Each node with the class or module around it and how the outline
+      # reads where it stands: :read, in a body it reads; :block, in a
+      # block it does not read; :hook, in a hook's block, whose classes
+      # and modules it reads and whose defs it does not.
+      queue = [[result.value, nil, :read]] #: Array[[Prism::Node, String?, Symbol]]
+      while (entry = queue.shift)
+        node, owner, state = entry
+        line = node.location.start_line
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          name = written(node.constant_path)
+          owner = name && (name.start_with?("::") || owner.nil? ? name.delete_prefix("::") : "#{owner}::#{name}")
+          state = :read if state == :hook
+        when Prism::DefNode
+          if node.name == :method_missing
+            found << [line, owner, "method_missing", "it answers names that no def spells, so sigfactory declares none of them"]
+          elsif state != :read
+            found << [line, owner, "method #{node.name}", "it is defined in a block, which runs when the block does, so sigfactory leaves it out"]
+          end
+        when Prism::CallNode
+          if %i[define_method define_singleton_method].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+            named = node.arguments&.arguments&.first
+            label = named.is_a?(Prism::SymbolNode) ? " #{named.unescaped}" : ""
+            found << [line, owner, "method#{label} (#{node.name})", "#{node.name} makes it when the code runs, so sigfactory leaves it out"]
+          end
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode
+          maker = record_maker(node.value)
+          if maker && Reader.new(hooks).send(:record_of, node.value).nil?
+            found << [line, owner, "#{maker.delete_prefix("::")} class #{node.name}", "its members are not written as literal symbols, so sigfactory writes the constant untyped"]
+          end
+        end
+        node.compact_child_nodes.each do |child|
+          inner = state
+          if child.is_a?(Prism::BlockNode) && !record_maker(node)
+            inner = state == :read && hook?(node, hooks) ? :hook : :block
+          end
+          queue << [child, owner, inner]
+        end
+      end
+      found.sort_by { [_1[0], _1[2]] }
+    end
+
+    # Whether the call is a hook the caller names, as "Receiver.method",
+    # whose block the outline reads for its classes and modules.
+    # @rbs node: Prism::Node
+    # @rbs hooks: Array[String]
+    #: (Prism::Node, Array[String]) -> bool
+    def self.hook?(node, hooks)
+      return false unless node.is_a?(Prism::CallNode)
+
+      current = node #: Prism::CallNode
+      chain = [] #: Array[String]
+      loop do
+        inner = current.receiver
+        break unless inner.is_a?(Prism::CallNode) && inner.arguments.nil? && inner.block.nil?
+
+        chain.unshift(inner.name.to_s)
+        current = inner
+      end
+      root = written(current.receiver)&.delete_prefix("::") or return false
+      hooks.include?([root, *chain, node.name.to_s].join("."))
+    end
+
     # The classes and modules the text defines, by name. A text that does
     # not parse defines nothing here: what it would define is not settled.
     # hooks names the calls, as "Receiver.method", whose block the caller
@@ -724,6 +816,10 @@ module Sigfactory
       def constant(node, frame)
         return if frame&.singleton
 
+        # Struct.new or Data.define with members the text does not spell
+        # makes a class whose readers and new no outline can name: a class
+        # with none of them would refuse every call of one, so it stays a
+        # constant, which the skeleton writes untyped.
         unless record_of(node.value)
           frame&.builder&.constants&.push(node.name.to_s)
           return

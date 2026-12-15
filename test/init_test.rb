@@ -246,9 +246,14 @@ class InitTest < Minitest::Test
 
   def test_init_outside_an_app_writes_nothing
     Dir.mktmpdir do |dir|
-      assert_equal [1, "", "sigfactory: there is no bin/rails in #{File.realpath(dir)}; run sigfactory from the app's root\n"],
+      assert_equal [1, "", "sigfactory: there is no bin/rails and no gemspec in #{File.realpath(dir)}; run sigfactory from the root of a Rails app or of a gem\n"],
                    Shop.sigfactory(File.realpath(dir), "init")
       assert_empty Dir.children(dir)
+      # Two gemspecs say neither which gem is the project.
+      %w[a b].each { File.write(File.join(dir, "#{_1}.gemspec"), "") }
+      assert_equal [1, "", "sigfactory: there is no bin/rails in #{File.realpath(dir)}, and 2 gemspecs; sigfactory reads a project with exactly one\n"],
+                   Shop.sigfactory(File.realpath(dir), "init")
+      assert_equal %w[a.gemspec b.gemspec], Dir.children(dir).sort
     end
   end
 

@@ -35,11 +35,24 @@ module Sigfactory
       RUBY
     end
 
+    PLAIN_CONFIG = <<~RUBY #: String
+      # frozen_string_literal: true
+
+      # sigfactory reads the switches in this file as they are written, and
+      # runs none of it: each takes true or false.
+      # Sigfactory.types_from_bodies = true
+    RUBY
+
     # A line, commented out, for each attribute type sigfactory does not
     # know, so the app fills in two classes and uncomments it.
+    # A project with no Rails app has no models: its config holds the
+    # switches alone, which sigfactory reads from the text and never runs.
     # @rbs types: Array[String]
-    #: (Array[String]) -> String
-    def self.config(types)
+    # @rbs plain: bool
+    #: (Array[String], ?plain: bool) -> String
+    def self.config(types, plain: false)
+      return PLAIN_CONFIG if plain
+
       lines =
         if types.empty?
           ["# For example:", "# Sigfactory.attribute_type \"Money::Type\", reads: Money, writes: [Money, Integer]"]

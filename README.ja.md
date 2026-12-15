@@ -78,6 +78,16 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
 
 サンプルアプリは `test/fixture/shop` にあります。
 
+### Rails アプリのない gem
+
+`*.gemspec` がちょうど 1 つあり `bin/rails` がないフォルダでは、`init`、`rbs`、`check`、`untyped` がプロジェクトをテキストから読み、そのコードを一切実行しません。
+Steepfile は Steep と同じように読みます。
+sigfactory は検査するファイルが定義するクラスとモジュールごとに `untyped` の骨組みを書きます。
+骨組みにはメソッドと定数が入り、メンバーをシンボルで書いた `Struct.new` や `Data.define` のクラスには読み出しのメソッドと `new` も入ります。
+sigfactory 独自の型はまだ付きません。
+`define_method`、ブロックの中の `def`、`method_missing` など、テキストから決まらないものは `sigfactory untyped` が一覧にします。
+`config/sigfactory.rb` は書かれたとおりにスイッチだけを読み、どのスイッチも `true` か `false` を取ります。
+
 ## コマンド
 
 どのコマンドもアプリのルートディレクトリで実行します。

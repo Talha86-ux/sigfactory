@@ -23,10 +23,15 @@ module Sigfactory
     # : (Array[String], ?Array[String]) -> String
     def self.steepfile: (Array[String], ?Array[String]) -> String
 
+    PLAIN_CONFIG: String
+
     # A line, commented out, for each attribute type sigfactory does not
     # know, so the app fills in two classes and uncomments it.
+    # A project with no Rails app has no models: its config holds the
+    # switches alone, which sigfactory reads from the text and never runs.
     # @rbs types: Array[String]
-    # : (Array[String]) -> String
-    def self.config: (Array[String]) -> String
+    # @rbs plain: bool
+    # : (Array[String], ?plain: bool) -> String
+    def self.config: (Array[String], ?plain: bool) -> String
   end
 end

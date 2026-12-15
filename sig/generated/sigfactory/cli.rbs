@@ -145,6 +145,14 @@ module Sigfactory
     # : () -> Integer
     def init: () -> Integer
 
+    # What the text of a plain project does not settle, by the class or
+    # module it is written in, or by its file at the top: no booted app
+    # says what such code defines, as it does for an app's own code.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[[String, Facts::Untyped]]
+    def unsettled: (Project, Facts) -> Array[[ String, Facts::Untyped ]]
+
     # Writes a file of the app's when there is none, and says whether it
     # wrote.
     # @rbs path: String

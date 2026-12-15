@@ -84,7 +84,7 @@ end
 - A predicate's type, such as the result of `nil?`, is written as `bool`.
 - Nothing is typed from a call site.
 
-`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 60 seconds (6 rounds) and 172 seconds (5 rounds).
+`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
 
 ### Tests and other non-autoloaded code
 

@@ -42,13 +42,18 @@ theorem key_beq (s t : String) : (key s == key t) = (s == t) := by
   · have : key s ≠ key t := fun e => h (key_inj e)
     rw [beq_eq_false_iff_ne.mpr this, beq_eq_false_iff_ne.mpr h]
 
-theorem map_key_inj : ∀ {l₁ l₂ : List String}, l₁.map key = l₂.map key → l₁ = l₂
+/-- A one to one map is one to one on lists. -/
+theorem map_inj {f : α → β} (inj : ∀ a b, f a = f b → a = b) :
+    ∀ {l₁ l₂ : List α}, l₁.map f = l₂.map f → l₁ = l₂
   | [], [], _ => rfl
   | [], _ :: _, h => by simp at h
   | _ :: _, [], h => by simp at h
   | _ :: _, _ :: _, h => by
     simp only [List.map_cons, List.cons.injEq] at h
-    rw [key_inj h.1, map_key_inj h.2]
+    rw [inj _ _ h.1, map_inj inj h.2]
+
+theorem map_key_inj {l₁ l₂ : List String} (h : l₁.map key = l₂.map key) : l₁ = l₂ :=
+  map_inj (fun _ _ e => key_inj e) h
 
 /-- `contains` decides the same on the images of a one to one map. -/
 theorem contains_map_inj [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {f : α → β}

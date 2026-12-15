@@ -180,7 +180,7 @@ module Contracts
             JOIN_METHODS.each do |method|
               overloads = signatures.methods(declaration, method, kind:).flat_map(&:overloads).map { decode(lean, owner, _1.method_type) }
               lean.decide "joinsWritten", lean.words(names), lean.words(others), (method == :joins).to_s, left.to_s, lean.list(overloads),
-                about: "#{declaration}#{kind == :singleton ? '.' : '#'}#{method} takes the associations by name"
+                about: "#{declaration}#{kind == :singleton ? '.' : '#'}#{method} takes the associations by name", via: "joinsWritten_keyed"
             end
           end
         end
@@ -188,7 +188,7 @@ module Contracts
         next if associations.empty?
         overloads = signatures.methods("#{owner}::_Query", :includes, kind: :instance).flat_map(&:overloads).map { decode(lean, owner, _1.method_type) }
         lean.decide "includesWritten", lean.words(associations), lean.words(others), lean.list(overloads),
-          about: "#{owner}::_Query#includes takes the declared associations and keeps the query"
+          about: "#{owner}::_Query#includes takes the declared associations and keeps the query", via: "includesWritten_keyed"
       end
     end
 

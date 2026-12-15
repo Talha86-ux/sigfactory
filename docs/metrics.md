@@ -80,7 +80,7 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 | Key | Meaning |
 | --- | --- |
 | `rbs_cold_seconds`, `rbs_warm_seconds`, `check_seconds` | `null`: the run does not time sigfactory's own commands yet |
-| `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`) |
+| `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`). Steps that run side by side each count, so it can be more than `job_seconds` |
 | `job_seconds` | From the start of the run to the end of `numbers.rb` |
 
 ## The daily metrics workflow

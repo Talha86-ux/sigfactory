@@ -34,17 +34,10 @@ class AssertionCallsCertificateTest < Minitest::Test
     certified("assertion_calls", report: { passed: PASSED, failed: }, signatures: "module ::Minitest\nend\nclass ::ActiveSupport\nend\n#{signatures}")
   end
 
-  def test_what_the_assertions_gave_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_an_assert_match_written_to_give_true_is_refused
-    taken, printed = accepted(signatures: SIGNATURES.sub("-> ::MatchData", "-> true"))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_failure_that_did_not_raise_is_refused
-    refute accepted(failed: FAILED.merge("assert_empty" => "passed")).first
+  def test_what_the_assertions_gave_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "an assert_match written to give true" => { signatures: SIGNATURES.sub("-> ::MatchData", "-> true") },
+      "a failure that did not raise" => { failed: FAILED.merge("assert_empty" => "passed") }
+    ) { |**change| accepted(**change) }
   end
 end

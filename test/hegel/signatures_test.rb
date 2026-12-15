@@ -175,9 +175,10 @@ class SignaturesPropertyTest < Minitest::Test
   end
 
   # Each method a text declares, by its class or module, as often as it
-  # declares it. A model declares its public methods in its _Record
-  # interface, which also copies its modules' for them to call; the facts
-  # say which of the interface's methods are the model's own.
+  # declares it. A model that a module of its own takes as self declares
+  # its public methods in its _Record interface, which also copies its
+  # modules' for them to call; the facts say which of the interface's
+  # methods are the model's own. Any other model declares them on itself.
   def declared_methods(texts, facts = nil)
     texts.flat_map do |text|
       RBS::Parser.parse_signature(text)[2].flat_map do |decl|
@@ -336,20 +337,22 @@ class SignaturesPropertyTest < Minitest::Test
                                  route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
                                  referenced: [], libraries: nil, bodies: nil, typed_methods: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [], answers: [], types_from_bodies: false, check_templates: false, untyped_constants: [])
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
+      decls = RBS::Parser.parse_signature(text)[2]
       record, unsaved = %w[_Record _Unsaved].map do |name|
-        RBS::Parser.parse_signature(text)[2].find { _1.is_a?(RBS::AST::Declarations::Interface) && _1.name.to_s == "::Order::#{name}" }
+        decls.find { _1.is_a?(RBS::AST::Declarations::Interface) && _1.name.to_s == "::Order::#{name}" }
       end
+      record ||= decls.find { _1.name.to_s == "::Order" }
       assert_equal held ? "::Customer" : "::Customer?", readers(record).fetch(:customer).to_s
       assert_equal held ? ["::Customer?"] : [], [readers(unsaved)[:customer]].compact.map(&:to_s)
       assert_equal held ? %w[id customer] : %w[id], Sigfactory::Signatures.unsaved_readers(model)
     end
   end
 
-  # The readers of an interface, each with the type it returns. An alias
-  # reads what its target reads.
+  # The instance readers of an interface or a class, each with the type it
+  # returns. An alias reads what its target reads.
   def readers(interface)
-    defined = interface.members.grep(RBS::AST::Members::MethodDefinition).to_h { [_1.name, _1.overloads.fetch(0).method_type.type.return_type] }
-    aliases = interface.members.grep(RBS::AST::Members::Alias).to_h { [_1.new_name, defined[_1.old_name]] }
+    defined = interface.members.grep(RBS::AST::Members::MethodDefinition).select { _1.kind == :instance }.to_h { [_1.name, _1.overloads.fetch(0).method_type.type.return_type] }
+    aliases = interface.members.grep(RBS::AST::Members::Alias).select { _1.kind == :instance }.to_h { [_1.new_name, defined[_1.old_name]] }
     defined.merge(aliases.compact)
   end
 
@@ -366,6 +369,7 @@ class SignaturesPropertyTest < Minitest::Test
       facts.models.each do |model|
         decls = RBS::Parser.parse_signature(signatures.fetch(Sigfactory::Signatures.path_of(model.name)))[2]
         record, unsaved = %w[_Record _Unsaved].map { |name| decls.find { _1.name.to_s == "::#{model.name}::#{name}" } }
+        record ||= decls.find { _1.name.to_s == "::#{model.name}" }
         saved = readers(record)
         readers(unsaved).each do |name, type|
           assert_kind_of RBS::Types::Optional, type, "#{model.name}##{name}"

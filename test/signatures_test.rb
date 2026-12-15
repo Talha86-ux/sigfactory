@@ -271,7 +271,7 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_a_class_of_single_table_inheritance_stands_on_its_parent
-    assert_includes written.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n  include ::GiftCoupon::_Record\n"
+    assert_includes written.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n  def class: () -> singleton(::GiftCoupon)\n"
     assert_includes collected.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n" \
                                                         "  extend ::ActiveRecord::Base::ClassMethods[::GiftCoupon, ::GiftCoupon::ActiveRecord_Relation, ::Integer]\n"
   end

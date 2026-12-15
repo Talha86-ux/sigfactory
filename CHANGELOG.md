@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A model that no module of the app takes as its self type now declares its record methods (columns, associations, its own public methods) on the class itself, and has no `_Record` interface. The check reads the same, and a call such as `line_item.upcase_sku` now reaches the declaration on `LineItem`, which a refactoring tool can follow. A model that a module includes alone still keeps them on `_Record`.
+
 - A model's `errors` is now `ActiveModel::Errors`, on a record and on any object that includes `ActiveModel::Validations`, so `order.errors.nope` is refused. It was untyped. It stays untyped where a file of the app's checked code writes `@errors` on an object that may answer `errors`, such as in a module or in a class with a superclass or a mixin, and `sigfactory untyped` names the file. A write of `@errors` in a plain class, such as a parser that keeps a list of its own, does not count. The methods of `ActiveModel::Errors` stay untyped.
 
 - A write of a variable that a shipped type reads, such as `@_request`, no longer takes the type away when it is on the object of a plain class: a class whose statements in the checked code name no superclass but Object and mix no module in, and that the booted app agrees has none.

@@ -372,6 +372,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @record_hosts: Set[String]?
+
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
@@ -476,6 +478,16 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def record_of: (String) -> String?
+
+      # Whether a module the one model named alone includes can take the
+      # model's record interface as its self type. Only such a module needs
+      # the interface: the model declares its record methods on itself
+      # otherwise, so a call reaches the class's own declaration, which a
+      # refactoring tool can follow, and not an interface any class may
+      # stand behind.
+      # @rbs model: String
+      # : (String) -> bool
+      def record_host?: (String) -> bool
 
       # What every view that mixes in the helper module named answers
       # besides ActionView::Base and the module itself: the public methods
@@ -938,6 +950,11 @@ module Sigfactory
 
       attr_reader namespace: Facts::Namespace
 
+      # Whether a module of the app takes this model's record interface as
+      # its self type (Writer#record_host?).
+      # : () -> bool
+      def record_host?: () -> bool
+
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
       def initialize: (Facts::Namespace namespace, Writer writer) -> void
@@ -1365,7 +1382,7 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
-      @parts: [ Array[String], Array[String], Array[String] ]?
+      @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
       @overloads: Hash[Registry::Entry, Array[String]]
 
@@ -1431,11 +1448,12 @@ module Sigfactory
 
       private
 
-      # The model's own methods, the skeleton's other members, and the
-      # methods of the record interface, worked out once: a module that
-      # several models include reads the interface too.
-      # : () -> [Array[String], Array[String], Array[String]]
-      def parts: () -> [ Array[String], Array[String], Array[String] ]
+      # The model's own methods, the skeleton's other members, the methods
+      # of the record interface, and which of those copy a method of a module
+      # the model includes, worked out once: a module that several models
+      # include reads the interface too.
+      # : () -> [Array[String], Array[String], Array[String], Array[String]]
+      def parts: () -> [ Array[String], Array[String], Array[String], Array[String] ]
 
       # The public instance methods of the app's modules the model includes
       # that sigfactory writes untyped, so one module of the model's can call

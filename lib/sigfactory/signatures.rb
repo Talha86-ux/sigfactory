@@ -627,6 +627,7 @@ module Sigfactory
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
+      # @rbs @record_hosts: Set[String]?
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -769,6 +770,19 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> String?
       def record_of(name) = sole_model(name)&.then { Signatures.record_interface(_1) }
+
+      # Whether a module the one model named alone includes can take the
+      # model's record interface as its self type. Only such a module needs
+      # the interface: the model declares its record methods on itself
+      # otherwise, so a call reaches the class's own declaration, which a
+      # refactoring tool can follow, and not an interface any class may
+      # stand behind.
+      # @rbs model: String
+      #: (String) -> bool
+      def record_host?(model)
+        hosts = @record_hosts ||= @facts.namespaces.filter_map { sole_model(_1.name) if _1.kind == "module" }.to_set
+        hosts.include?(model)
+      end
 
       # What every view that mixes in the helper module named answers
       # besides ActionView::Base and the module itself: the public methods
@@ -1753,6 +1767,11 @@ module Sigfactory
 
       attr_reader :namespace #: Facts::Namespace
 
+      # Whether a module of the app takes this model's record interface as
+      # its self type (Writer#record_host?).
+      #: () -> bool
+      def record_host? = @writer.record_host?(@name)
+
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
       def initialize(namespace, writer) #: void
@@ -2543,7 +2562,7 @@ module Sigfactory
       # @rbs @unsaved: Hash[String, String]
       # @rbs @scope_interfaces: Hash[String, String]
       # @rbs @overloads: Hash[Registry::Entry, Array[String]]
-      # @rbs @parts: [Array[String], Array[String], Array[String]]?
+      # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
 
       BATCH_ENUMERATOR = "ActiveRecord::Batches::BatchEnumerator" #: String
 
@@ -2610,11 +2629,19 @@ module Sigfactory
 
       #: () -> String
       def to_rbs
-        kept, members, record = parts
+        kept, members, record, copies = parts
         interface = Signatures.record_interface(@model.name)
         unsaved = @unsaved.map { |name, reads| "def #{Signatures.method_name(name)}: () -> #{reads}" }
+        # A model that no module takes as its self type declares its record
+        # methods on itself, and has no interface.
+        host = @skeleton.record_host?
+        none = [] #: Array[String]
         sections = [
-          [*class_methods, *@skeleton.mixins, "include #{interface}"],
+          [*class_methods, *@skeleton.mixins, *(host ? ["include #{interface}"] : none)],
+          # The copies of the methods of the modules the model includes
+          # stand for the modules on the interface alone: on the class, a
+          # call reaches the module's own declaration.
+          host ? none : record - copies,
           members,
           kept
         ].reject(&:empty?)
@@ -2623,11 +2650,7 @@ module Sigfactory
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          interface #{interface}
-          #{indent(record)}
-          end
-
-          interface #{Signatures.unsaved_interface(@model.name)}
+          #{"interface #{interface}\n#{indent(record)}\nend\n\n" if host}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 
@@ -2651,10 +2674,11 @@ module Sigfactory
 
       private
 
-      # The model's own methods, the skeleton's other members, and the
-      # methods of the record interface, worked out once: a module that
-      # several models include reads the interface too.
-      #: () -> [Array[String], Array[String], Array[String]]
+      # The model's own methods, the skeleton's other members, the methods
+      # of the record interface, and which of those copy a method of a module
+      # the model includes, worked out once: a module that several models
+      # include reads the interface too.
+      #: () -> [Array[String], Array[String], Array[String], Array[String]]
       def parts
         @parts ||= begin
           model = [*attribute_methods, *alias_methods, *accessor_methods, *association_methods, *enum_methods, *macros, *query(:class), *query(:record),
@@ -2669,9 +2693,13 @@ module Sigfactory
           # interface too, so a module of the model's can call them; RBS takes
           # one in both the class and the interface for a second definition.
           members, moved = @skeleton.members.partition { !_1.start_with?("def ") || _1.start_with?("def self.", "def initialize:") }
-          record.unshift("def class: () -> singleton(#{@name})") unless @skeleton.defines?(false, "class")
-          record.concat(moved).concat(module_methods(record))
-          [kept, members, record]
+          # A model that writes its own class method, or an alias by that
+          # name, keeps that one.
+          own_class = @skeleton.defines?(false, "class") || (kept + record).any? { _1.start_with?("def class:", "private def class:", "alias class ") }
+          record.unshift("def class: () -> singleton(#{@name})") unless own_class
+          record.concat(moved)
+          copies = module_methods(record)
+          [kept, members, record.concat(copies), copies]
         end
       end
 

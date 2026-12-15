@@ -199,10 +199,10 @@ module Contracts
     # model rows give each host's reader type and order columns.
     def self.scan(files, model_report, reserved, inherited)
       files = files.select { |path, _| path.start_with?("app/models/") }
-      groups = PortableSchema.model_nodes(files, true)
+      groups = Schema.model_nodes(files, true)
       models = model_report.fetch(:models).to_h { [_1.fetch(:name), _1] }
       definitions = files.flat_map do |path, source|
-        PortableSchema.parse(source).grep(Prism::ModuleNode).filter_map do |node|
+        Schema.parse(source).grep(Prism::ModuleNode).filter_map do |node|
           name = node.constant_path.slice
           [name, path, node] if name.match?(/\A[A-Z][a-zA-Z0-9]*\z/)
         end
@@ -231,7 +231,7 @@ module Contracts
 
     def self.method_body(method)
       return unless method.is_a?(Prism::DefNode) && !method.receiver && !method.parameters
-      return unless PortableSchema::IDENT.match?(method.name.to_s)
+      return unless Schema::IDENT.match?(method.name.to_s)
       PortableNamedScopes.single(method.body)
     end
 
@@ -242,7 +242,7 @@ module Contracts
       return unless PortableNamedScopes.implicit_call?(scope, :scope)
       args = scope.arguments&.arguments
       return unless args&.size == 2 && args.first.is_a?(Prism::SymbolNode)
-      name = PortableSchema.literal(args.first) or return
+      name = Schema.literal(args.first) or return
       lambda = args.last
       return unless lambda.is_a?(Prism::LambdaNode) && !lambda.parameters
       order = PortableNamedScopes.single(lambda.body)
@@ -263,7 +263,7 @@ module Contracts
       return unless reads.size == 2 && reads.first&.slice == "self.class.#{prefix.name}"
       reader = reads.last
       return unless reader.is_a?(Prism::CallNode) && !reader.receiver && !reader.arguments && !reader.block
-      return unless PortableSchema::IDENT.match?(reader.name.to_s)
+      return unless Schema::IDENT.match?(reader.name.to_s)
       { scope: name, order: keys.keys.first, direction:, prefix: prefix.name.to_s,
         instance: instance_method.name.to_s, reader: reader.name.to_s, line: class_methods.location.start_line }
     end
@@ -291,7 +291,7 @@ module Contracts
         return if calls.any? do |call|
           next false if include_call?(call, name)
           %i[include prepend extend].include?(call.name) ||
-            (call.name == :scope && methods.include?(PortableSchema.literal(call.arguments&.arguments&.first)))
+            (call.name == :scope && methods.include?(Schema.literal(call.arguments&.arguments&.first)))
         end
         return if statements.grep(Prism::DefNode).any? { methods.include?(_1.name.to_s) || _1.name == :model_name }
         type = model.fetch(:pluck_types)[row.fetch(:reader)]

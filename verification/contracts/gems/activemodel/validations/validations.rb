@@ -19,7 +19,7 @@
 require "prism"
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../../../application/portable_includers"
 
 module Contracts
@@ -127,7 +127,7 @@ module Contracts
         rows = calls.filter_map do |call|
           args = call.arguments&.arguments
           next unless args&.size == 2 && !call.block && args.first.is_a?(Prism::SymbolNode) && args.last.is_a?(Prism::KeywordHashNode)
-          field = PortableSchema.literal(args.first)
+          field = Schema.literal(args.first)
           next unless fields.include?(field)
           options = args.last.elements.map { option(_1, regexps) }
           next unless options.any? && options.none?(&:nil?) && options.uniq == options
@@ -177,13 +177,13 @@ module Contracts
 
       def option(node, regexps)
         return unless node.is_a?(Prism::AssocNode)
-        key = PortableSchema.literal(node.key)
+        key = Schema.literal(node.key)
         value = node.value
         return key if %w[presence uniqueness].include?(key) && value.is_a?(Prism::TrueNode)
         return unless value.is_a?(Prism::HashNode) && value.elements.one?
         entry = value.elements.first
         return unless entry.is_a?(Prism::AssocNode)
-        selector = PortableSchema.literal(entry.key)
+        selector = Schema.literal(entry.key)
         argument = entry.value
         case [key, selector]
         when ["length", "maximum"]

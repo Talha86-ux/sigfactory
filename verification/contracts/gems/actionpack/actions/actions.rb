@@ -43,7 +43,7 @@ module Contracts
     def self.write(page)
       files = page.files
       models = page.report.fetch(:models).to_h { [_1[:owner], _1] }
-      groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") })
+      groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/") })
       base = groups["ApplicationController"]
       facts = []
       if base.one? && base.first.last.superclass&.slice == "ActionController::Base"

@@ -17,7 +17,7 @@ class SubqueriesTest < Minitest::Test
   HELD = %w[column association primary_key].freeze
 
   def sheet(name, columns, body = "")
-    klass = PortableSchema.parse("class #{name}\n#{body}end").first
+    klass = Schema.parse("class #{name}\n#{body}end").first
     PortableModelSheet.new(name, { columns:, blocked: [], associations: [] }, klass)
   end
 

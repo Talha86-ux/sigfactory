@@ -21,7 +21,7 @@
 
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class AssociationMacros < Contract
@@ -51,7 +51,7 @@ module Contracts
         KINDS.each do |kind|
           next if grouped.key?(kind)
           calls_of_kind = body_calls.select { _1.name == kind }
-          next unless calls_of_kind.any? && calls_of_kind.all? { PortableSchema.literal(_1.arguments&.arguments&.first) }
+          next unless calls_of_kind.any? && calls_of_kind.all? { Schema.literal(_1.arguments&.arguments&.first) }
           next unless calls_of_kind.any? { (scope = scope_target(_1, models)) && queried.include?(scope) }
           grouped[kind] = []
         end
@@ -83,7 +83,7 @@ module Contracts
       # library's untyped call, so the typed overloads do not refuse it.
       loose = sheet.calls.filter_map do |call|
         next unless call.name == kind && !call.receiver
-        literal = PortableSchema.literal(call.arguments&.arguments&.first)
+        literal = Schema.literal(call.arguments&.arguments&.first)
         ":#{literal}" if literal && associations.none? { _1[:name] == literal }
       end.uniq
       # Active Record runs a scope lambda on the target's relation, not on
@@ -91,13 +91,13 @@ module Contracts
       # the target has a query interface, the lambda reads that interface.
       scoped = sheet.calls.filter_map do |call|
         next unless call.name == kind && !call.receiver
-        literal = PortableSchema.literal(call.arguments&.arguments&.first)
+        literal = Schema.literal(call.arguments&.arguments&.first)
         next unless literal && loose.include?(":#{literal}")
         scope = scope_target(call, models)
         ":#{literal}" if scope && queried.include?(scope)
       end.uniq
       scoped.each do |key|
-        call = sheet.calls.find { _1.name == kind && ":#{PortableSchema.literal(_1.arguments&.arguments&.first)}" == key }
+        call = sheet.calls.find { _1.name == kind && ":#{Schema.literal(_1.arguments&.arguments&.first)}" == key }
         scope = scope_target(call, models)
         signatures << "(#{key}, ^() [self: ::#{scope}::_Query] -> untyped, **untyped) ?{ (*untyped) -> untyped } -> void"
       end
@@ -126,7 +126,7 @@ module Contracts
         return models.key?(class_name.unescaped) ? class_name.unescaped : nil
       end
       return if option.("polymorphic")
-      name = PortableSchema.literal(arguments.first)
+      name = Schema.literal(arguments.first)
       if option.("through")
         source = option.("source")
         return if source && !source.is_a?(Prism::SymbolNode)

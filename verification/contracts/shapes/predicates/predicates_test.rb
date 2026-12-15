@@ -14,7 +14,7 @@ class PredicatesTest < Minitest::Test
   include Contracts::ContractCase
 
   def infer(expr)
-    node = PortableSchema.parse("def lookup(person) = #{expr}").first
+    node = Schema.parse("def lookup(person) = #{expr}").first
     model = { owner: "Book", associations: [{ name: "notes", kind: :has_many, type: "Rows", target: "Note" }] }
     models = {
       "Note" => { owner: "Note", columns: [{ name: "text", type: "::String?" }, { name: "author_id", type: "::Integer?" }],

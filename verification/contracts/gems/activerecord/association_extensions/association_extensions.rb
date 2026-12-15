@@ -20,7 +20,7 @@ require "digest"
 require "prism"
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../../../models/portable_enum"
 require_relative "../../../../queries/portable_model_queries"
 require_relative "../../../shapes/constants/portable_constants"
@@ -107,7 +107,7 @@ module Contracts
     # its models or its lib, with the methods each gives.
     def self.modules(files, reserved)
       definitions = files.select { |path, _| path.start_with?("app/models/", "lib/") }.flat_map do |path, source|
-        PortableSchema.parse(source).grep(Prism::ModuleNode).filter_map do |node|
+        Schema.parse(source).grep(Prism::ModuleNode).filter_map do |node|
           name = node.constant_path.slice
           [name, path, node] if name.match?(/\A[A-Z]\w*\z/)
         end
@@ -176,14 +176,14 @@ module Contracts
       return unless call.is_a?(Prism::CallNode) && call.name == :sum && !call.block
       arguments = call.arguments&.arguments
       return unless arguments&.one? && arguments.first.is_a?(Prism::SymbolNode)
-      column = PortableSchema.literal(arguments.first) or return
+      column = Schema.literal(arguments.first) or return
       filter = call.receiver
       return unless filter.is_a?(Prism::CallNode) && filter.name == :where && !filter.receiver && !filter.block
       filters = filter.arguments&.arguments
       return unless filters&.one? && filters.first.is_a?(Prism::KeywordHashNode) && filters.first.elements.one?
       entry = filters.first.elements.first
       return unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode) && entry.value.is_a?(Prism::StringNode)
-      field = PortableSchema.literal(entry.key) or return
+      field = Schema.literal(entry.key) or return
       { column:, field:, value: entry.value.unescaped }
     end
 

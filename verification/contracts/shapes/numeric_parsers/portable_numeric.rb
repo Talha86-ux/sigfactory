@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../../models/portable_schema"
+require "prism"
 require_relative "../objects/portable_objects"
 require_relative "portable_tally"
 

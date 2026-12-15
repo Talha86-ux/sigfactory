@@ -2,7 +2,7 @@
 
 # The class of a literal, shared by the constants contract and other readers.
 
-require_relative "../../../models/portable_schema"
+require "prism"
 
 module PortableConstants
   def self.scalar(node)

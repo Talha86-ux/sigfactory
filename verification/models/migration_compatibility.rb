@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Compare caller reads and writes across an old and a new schema and model
-# definition. Uses PortableSchema and the keyword sets of the update contract to emit RBS for both
+# definition. Uses the schema reader and the keyword sets of the update contract to emit RBS for both
 # versions, runs the configured checker on the same caller files, returns the
 # newly broken calls with their locations, and emits a Lean certificate against
 # verification/lean/Migration.lean.
@@ -10,7 +10,8 @@ require "digest"
 require "json"
 require "open3"
 require "tmpdir"
-require_relative "portable_schema"
+require_relative "../readers/schema"
+require_relative "../application/portable_models"
 require_relative "../contracts/gems/activerecord/updates/update_keyword_sets"
 require_relative "../application/portable"
 
@@ -21,9 +22,9 @@ module MigrationCompatibility
   # class_name on belongs_to / has_one so association cardinality and target
   # changes produce typed signatures for comparison.
   def self.scan(model_files, schema)
-    report = PortableSchema.scan(model_files, schema)
-    tables = PortableSchema.tables(schema)
-    groups = PortableSchema.model_nodes(model_files)
+    report = Schema.scan(model_files, schema)
+    tables = Schema.tables(schema)
+    groups = Schema.model_nodes(model_files)
     models = report.fetch(:models)
     models.each do |owner|
       _, klass = groups.fetch(owner.fetch(:owner)).first
@@ -34,7 +35,7 @@ module MigrationCompatibility
         next unless call
         options = singular_options(call)
         next unless options
-        verified = PortableSchema.edge(owner, call, models, tables, singular: options)
+        verified = Schema.edge(owner, call, models, tables, singular: options)
         edge.replace(verified) if verified[:type]
       end
     end
@@ -67,7 +68,7 @@ module MigrationCompatibility
 
   def self.signatures(model_files, schema, callers, caller_rbs: "")
     report = scan(model_files, schema)
-    base = PortableSchema.render(report)
+    base = PortableModels.render(report)
     base += "module ::ActiveSupport\nend\n" unless base.include?("module ::ActiveSupport")
     with_updates, = UpdateKeywordSets.render(callers, report, base)
     [report, with_updates + caller_rbs]

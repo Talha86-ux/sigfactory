@@ -19,7 +19,7 @@ class SelectedColumnsTest < Minitest::Test
   FORMS = %w[class relation collection block].freeze
 
   def sheet(body = "")
-    klass = PortableSchema.parse("class Parcel\n#{body}end").first
+    klass = Schema.parse("class Parcel\n#{body}end").first
     columns = [{ name: "id" }, { name: "label" }, { name: "weight in grams" }]
     PortableModelSheet.new("Parcel", { columns:, blocked: [], associations: [] }, klass).tap { _1.found(collection: true) }
   end

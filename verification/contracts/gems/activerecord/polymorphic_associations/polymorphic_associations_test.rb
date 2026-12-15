@@ -33,7 +33,7 @@ class PolymorphicAssociationsTest < Minitest::Test
 
   # The scan, with the owner's id of the type a stage before gave it.
   def scan(key_type = "::Integer?", seen: SEEN)
-    report = PortableSchema.scan(FILES, SCHEMA)
+    report = Schema.scan(FILES, SCHEMA)
     report.fetch(:models).find { _1[:owner] == "Owner" }.fetch(:columns).find { _1[:name] == "id" }[:type] = key_type
     models = PortableScannedModel.all(report.fetch(:models), FILES, SCHEMA)
     text, noted = written("polymorphic_associations", files: FILES, models:, sources: {}, seen:)

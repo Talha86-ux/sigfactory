@@ -16,7 +16,7 @@
 # relation on the bundle's own Active Record.
 
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class RelationClassMethods < Contract
@@ -50,7 +50,7 @@ module Contracts
     class << self
       def methods_of(sheet, reserved)
         hidden = sheet.calls.select { _1.name == :private_class_method }
-          .flat_map { _1.arguments&.arguments || [] }.filter_map { PortableSchema.literal(_1) }
+          .flat_map { _1.arguments&.arguments || [] }.filter_map { Schema.literal(_1) }
         sheet.defs.select { _1.receiver.is_a?(Prism::SelfNode) }.map { _1.name.to_s }.uniq
           .select { _1.match?(/\A[a-z_]\w*[?!]?\z/) } - reserved - hidden - %w[new]
       end

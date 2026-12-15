@@ -14,7 +14,7 @@
 # attributes on the bundle's own Active Record.
 
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class VirtualAttributes < Contract
@@ -106,7 +106,7 @@ module Contracts
       # options too: `store :data, accessors: [:label]` defines label.
       def names(node)
         return [] unless node
-        own = PortableSchema.literal(node)
+        own = Schema.literal(node)
         own ? [own] : node.compact_child_nodes.flat_map { names(_1) }
       end
 
@@ -116,9 +116,9 @@ module Contracts
         options = given.last.is_a?(Prism::KeywordHashNode) ? given.last : nil
         args = options ? given[0...-1] : given
         return unless args.size == 2 && args.last.is_a?(Prism::SymbolNode)
-        return if options && options.elements.any? { !_1.is_a?(Prism::AssocNode) || PortableSchema.literal(_1.key) != "default" }
-        name, kind = PortableSchema.literal(args.first), args.last.unescaped
-        { name:, kind:, line: call.location.start_line } if name&.match?(PortableSchema::IDENT) && kinds.key?(kind)
+        return if options && options.elements.any? { !_1.is_a?(Prism::AssocNode) || Schema.literal(_1.key) != "default" }
+        name, kind = Schema.literal(args.first), args.last.unescaped
+        { name:, kind:, line: call.location.start_line } if name&.match?(Schema::IDENT) && kinds.key?(kind)
       end
     end
   end

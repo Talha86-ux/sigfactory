@@ -54,7 +54,7 @@ module Contracts
       models = page.models
       codec = page.asked[CODEC] or page.stop("no local identifier codec")
       page.stop("identifier codec source differs from the application's") unless Digest::SHA256.hexdigest(page.files.fetch(CODEC)) == codec
-      definitions = PortableSchema.model_nodes(page.files.select { |path, _| path.start_with?("app/", "lib/") }).fetch("TypedId", [])
+      definitions = Schema.model_nodes(page.files.select { |path, _| path.start_with?("app/", "lib/") }).fetch("TypedId", [])
       page.stop("identifier codec has another class declaration") unless definitions.map(&:first) == [CODEC]
       rows = models.map(&:row)
       fields = bindings(page.files, rows)
@@ -141,7 +141,7 @@ module Contracts
       # The columns that a model reads with an identifier class: its own
       # id, and a foreign key read with another model's.
       def bindings(files, models)
-        groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+        groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
         classes = models.to_h { [_1.fetch(:owner), groups.fetch(_1.fetch(:owner)).first.last] }
         owners = classes.filter_map do |owner, klass|
           writes = (klass.body&.body || []).grep(Prism::ConstantWriteNode).select { _1.name == :Id }
@@ -154,7 +154,7 @@ module Contracts
           attrs.filter_map do |field, nominal|
             matching = statements.grep(Prism::CallNode).select do |call|
               %i[attribute enum serialize normalizes encrypts store attr_reader attr_accessor alias_attribute].include?(call.name) &&
-                (call.arguments&.arguments || []).any? { PortableSchema.literal(_1) == field }
+                (call.arguments&.arguments || []).any? { Schema.literal(_1) == field }
             end
             column = model.fetch(:columns).find { _1[:name] == field }
             overridden = statements.grep(Prism::DefNode).any? { %W[#{field} #{field}=].include?(_1.name.to_s) }
@@ -168,7 +168,7 @@ module Contracts
       # The id readers of a has_many whose target's id is an identifier.
       def collection_readers(files, models, fields)
         tables = models.to_h { [_1.fetch(:table), _1] }
-        groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+        groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
         models.flat_map do |model|
           name = model.fetch(:owner)
           node = groups.fetch(name).first.last
@@ -176,7 +176,7 @@ module Contracts
           statements.grep(Prism::CallNode).filter_map do |call|
             next unless call.name == :has_many && !call.receiver && !call.block
             args = call.arguments&.arguments || []
-            target = tables[PortableSchema.literal(args.first)]
+            target = tables[Schema.literal(args.first)]
             next unless target && args.first.is_a?(Prism::SymbolNode)
             next unless args.drop(1).all? do |arg|
               PortableModelQueries.order_columns(arg) ||

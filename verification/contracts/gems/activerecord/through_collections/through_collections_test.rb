@@ -9,7 +9,7 @@
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../application/portable_models"
 require_relative "through_collections"
 
 class ThroughCollectionsTest < Minitest::Test
@@ -39,7 +39,7 @@ class ThroughCollectionsTest < Minitest::Test
     { owner:, name: "items", interface: "::#{owner}::_ItemsThrough", target: "Item", through: "orders" }
   end
 
-  def initial(row) = "interface #{row.fetch(:interface)}\n#{PortableSchema.collection_readers('Item')}end\n"
+  def initial(row) = "interface #{row.fetch(:interface)}\n#{PortableModels.collection_readers('Item')}end\n"
 
   def report(rows, collection: true)
     { contracts: { through_associations: { written: true, rows: } },

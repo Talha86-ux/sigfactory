@@ -1,11 +1,16 @@
 # frozen_string_literal: true
 
-# Infer conditional readers from conventional model names and a literal
-# schema dump. Neither the target's bundle nor its Ruby code is loaded.
+# The models of an application, read from the literal schema dump and
+# the model class bodies: each model's columns and associations, each
+# typed or left with the reason, under conventional model names. Neither
+# the application's bundle nor its Ruby code is loaded.
+#
+# Boundary: it reads text with Prism and gives plain values. It writes no
+# signature.
 require "prism"
 require "digest"
 
-module PortableSchema
+module Schema
   TYPES = { integer: "::Integer?", bigint: "::Integer?", string: "::String?", text: "::String?", boolean: "bool?" }.freeze
   IDENT = /\A[a-z_][a-z_0-9]*\z/
   ASSOC = %i[belongs_to has_many has_one].freeze
@@ -249,11 +254,6 @@ module PortableSchema
     "ApplicationRecord" if base.one? && base.first.last.superclass&.slice&.delete_prefix("::") == "ActiveRecord::Base"
   end
 
-  # The line that declares a generated model, whichever class it inherits.
-  def self.header(text, name)
-    text[/^class #{Regexp.escape(name)} < ::[A-Z][\w:]*$/] or raise "Missing generated declaration #{name}"
-  end
-
   def self.scan(files, schema, booted = {})
     tables = tables(schema)
     # A namespaced model counts when the booted copy named its table and the
@@ -281,39 +281,9 @@ module PortableSchema
                     "No later overrides, extensions changing dispatch or schema drift", "Complete model records"] }
   end
 
-  def self.render(report)
-    base = report.fetch(:base, "ApplicationRecord")
-    text = +"module ::ActiveRecord\nend\nclass ::ActiveRecord::Base\nend\n"
-    text << "class ::ApplicationRecord < ::ActiveRecord::Base\nend\n" if base == "ApplicationRecord"
-    targets = []
-    namespaces = report[:models].flat_map { |row| parts = row[:owner].split("::"); (1...parts.size).map { parts.first(_1).join("::") } }
-    namespaces.uniq.each { text << "module ::#{_1}\nend\n" }
-    report[:models].each do |row|
-      text << "class ::#{row[:owner]} < ::#{base}\n"
-      (row[:columns] + row[:associations]).each do |reader|
-        next unless reader[:type]
-        text << "  def #{reader[:name]}: () -> #{reader[:type]}\n"
-        targets << reader[:target] if direct_collection?(reader)
-      end
-      text << "end\n"
-    end
-    targets.uniq.each do |target|
-      text << "interface ::#{target}::_Rows\n#{collection_readers(target)}end\n"
-    end
-    text
-  end
-
+  # A has_many that reads its rows straight from the target table: the
+  # collection that a plain interface of rows can type.
   def self.direct_collection?(edge)
     edge[:type] && edge[:kind].to_s == "has_many" && !edge[:through] && !edge[:polymorphic_as]
-  end
-
-  def self.collection_readers(target)
-    <<~RBS.lines.map { "  #{_1}" }.join
-      def find: () { (::#{target}) -> boolish } -> ::#{target}?
-      def any?: () { (::#{target}) -> boolish } -> bool
-              | () -> bool
-      def map: [A] () { (::#{target}) -> A } -> ::Array[A]
-      def count: () -> ::Integer
-    RBS
   end
 end

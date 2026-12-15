@@ -17,7 +17,7 @@ class FlowTest < Minitest::Test
   Flow = Contracts::Flow
 
   def setup_rows(body)
-    node = PortableSchema.parse("class Sample\n setup do\n#{body}\nend\nend").first
+    node = Schema.parse("class Sample\n setup do\n#{body}\nend\nend").first
     fixtures = { "parcels" => { labels: ["small"], owner: "Parcel" } }
     models = {
       "Parcel" => { associations: [{ kind: :has_many, name: "stamps", type: "Rows", target: "Stamp" }] },
@@ -86,10 +86,10 @@ class FlowTest < Minitest::Test
     model = { associations: [{ name: "stamps", kind: :has_many, target: "Stamp", type: "Rows" }] }
     examples = ["stamps.select", "stamps.select(&nil)", "stamps.select { break 1 }", "stamps.reject { return 2 }"]
     examples.each do |expr|
-      node = PortableSchema.parse("def chosen = #{expr}").first
+      node = Schema.parse("def chosen = #{expr}").first
       assert_nil PortableReturns.extract(node, model, { "Stamp" => {} })
     end
-    node = PortableSchema.parse("def chosen = stamps.select(&:active)").first
+    node = Schema.parse("def chosen = stamps.select(&:active)").first
     assert_equal "::Array[::Stamp]", PortableReturns.extract(node, model, { "Stamp" => {} })[:type]
   end
 

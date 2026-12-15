@@ -5,7 +5,7 @@ require_relative "portable_nested_attributes"
 
 class PortableNestedAttributesTest < Minitest::Test
   def scan(source)
-    klass = PortableSchema.parse("class Order\n#{source}\nend").first
+    klass = Schema.parse("class Order\n#{source}\nend").first
     edge = { kind: :has_many, name: "line_items", type: "::LineItem::_Rows", target: "LineItem", foreign_key: "order_id" }
     order = { owner: "Order", columns: [], associations: [edge] }
     item = { owner: "LineItem", columns: [

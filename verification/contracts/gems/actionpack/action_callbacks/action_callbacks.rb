@@ -45,7 +45,7 @@ module Contracts
       controllers = page.wrote("strong_parameters") or return
       page.observed(before: true)
       cache = page.wrote("page_caching")&.dig(:observations, "condition")
-      groups = PortableSchema.model_nodes(page.files, true)
+      groups = Schema.model_nodes(page.files, true)
       blocks = []
       wrappers = []
       controllers.fetch(:controllers).each do |row|

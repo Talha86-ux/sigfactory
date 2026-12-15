@@ -17,7 +17,8 @@ require "digest"
 require "prism"
 require "psych"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
+require_relative "../../../../application/portable_models"
 require_relative "../../../../application/portable_returns"
 # The lookup of one call, which the effect, action, and scalar stages read too.
 require_relative "../../../../application/portable_flow"
@@ -68,7 +69,7 @@ module Contracts
       return [] unless docs.one? && docs.first.root.is_a?(Psych::Nodes::Mapping)
       pairs = docs.first.root.children.each_slice(2).to_a
       return [] unless pairs.all? do |k, v|
-        k.is_a?(Psych::Nodes::Scalar) && k.value.match?(PortableSchema::IDENT) &&
+        k.is_a?(Psych::Nodes::Scalar) && k.value.match?(Schema::IDENT) &&
           !%w[_fixture DEFAULTS].include?(k.value) && v.is_a?(Psych::Nodes::Mapping)
       end
       keys = pairs.map { |k, _| k.value }
@@ -84,7 +85,7 @@ module Contracts
         klass.is_a?(Prism::ClassNode) && klass.constant_path.slice == name &&
           klass.body&.body&.any? { _1.is_a?(Prism::CallNode) && _1.slice == "fixtures :all" }
       end
-      PortableSchema.parse(text).any? do |node|
+      Schema.parse(text).any? do |node|
         next true if declares.(node, "ActiveSupport::TestCase")
         next false unless node.is_a?(Prism::ModuleNode) && node.constant_path.slice == "ActiveSupport"
         node.body&.body&.any? { declares.(_1, "TestCase") }
@@ -156,9 +157,9 @@ module Contracts
       fixtures = fixtures(asked, models.values)
       loose = loose_fixtures(asked, fixtures)
       returns = {}
-      groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
+      groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
       targets = models.values.flat_map do |model|
-        model[:associations].filter_map { _1[:target] if PortableSchema.direct_collection?(_1) }
+        model[:associations].filter_map { _1[:target] if Schema.direct_collection?(_1) }
       end
       text = page.text
       models.each_value do |model|
@@ -169,7 +170,7 @@ module Contracts
         returns[model[:owner]] = rows
         members = rows.map { "  def #{_1[:name]}: () -> #{_1[:type]}\n" }.join
         members << "  def reload: () -> self\n" unless model[:blocked].include?("reload")
-        head = PortableSchema.header(text, "::#{model[:owner]}") + "\n"
+        head = PortableModels.header(text, "::#{model[:owner]}") + "\n"
         text = text.sub(head, head + members + finders(model, true))
         head = "interface ::#{model[:owner]}::_Rows\n"
         if targets.include?(model[:owner])
@@ -203,7 +204,7 @@ module Contracts
       end
       bindings = {}
       (page.report.dig(:contracts, :assertions, :classes) || []).each do |row|
-        klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
+        klass = Schema.class_at(files.fetch(row[:path]), row[:line])
         vars = setup(klass, fixtures, models)
         next if vars.empty?
         bindings[row[:name]] = vars

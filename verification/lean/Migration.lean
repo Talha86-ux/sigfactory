@@ -1,6 +1,6 @@
 -- Type compatibility of caller reads and writes across a schema and model
 -- migration. Models the column types, nullability constraints, and
--- associations that PortableSchema and the update contract's keyword sets emit, and proves
+-- associations that the schema reader and the update contract's keyword sets emit, and proves
 -- that the executable compatibility check matches validity in the new schema.
 
 namespace Sigfactory.Migration

@@ -3,7 +3,7 @@
 require "json"
 require "rbs"
 require_relative "../web/portable_application"
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
 require_relative "../models/portable_model_writers"
 require_relative "portable_skeletons"
 
@@ -256,11 +256,11 @@ def self.referenced(decls, observed, counts)
     untyped_columns = rows.to_h do |row|
       # A column the model also declares itself, such as one an enum or a
       # normalizes with a codec of its own reads, still answers its reader.
-      columns = row[:columns].select { ["unsupported storage", "explicit model definition"].include?(_1[:reason]) && _1[:name].to_s.match?(PortableSchema::IDENT) }
+      columns = row[:columns].select { ["unsupported storage", "explicit model definition"].include?(_1[:reason]) && _1[:name].to_s.match?(Schema::IDENT) }
       [row[:owner], columns.flat_map { [_1[:name], "#{_1[:name]}="] }]
     end
     decls = RBS::Parser.parse_signature(signature).last
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+    groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     added = +""
     counts = {}
     names.each do |name|

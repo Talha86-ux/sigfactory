@@ -23,7 +23,7 @@ require "digest"
 require "prism"
 require_relative "../../../contract"
 require_relative "../../../../../lib/sigfactory/outline"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../actionpack/routes/route_shapes"
 require_relative "included_routes"
 require_relative "../../../../web/portable_application"
@@ -74,13 +74,13 @@ module Contracts
       application = files["config/application.rb"]
       environment = files["config/environment.rb"]
       return unless application && environment
-      require_call, initialize_call, extra = PortableSchema.parse(environment)
+      require_call, initialize_call, extra = Schema.parse(environment)
       return if extra || !require_call.is_a?(Prism::CallNode) || require_call.name != :require_relative ||
         require_call.receiver || require_call.block
       argument = require_call.arguments&.arguments
       return unless argument&.one? && argument.first.is_a?(Prism::StringNode) && argument.first.unescaped == "application"
       return unless initialize_call.is_a?(Prism::CallNode) && initialize_call.slice == "Rails.application.initialize!"
-      apps = application_class(PortableSchema.parse(application))
+      apps = application_class(Schema.parse(application))
       return unless apps.one? && (apps.first.body.nil? || apps.first.body.is_a?(Prism::StatementsNode))
       app = apps.first
       overrides = app.breadth_first_search do |node|
@@ -92,10 +92,10 @@ module Contracts
     def self.config_reads(files)
       files.values.flat_map do |text|
         names = []
-        PortableSchema.parse(text).each do |node|
+        Schema.parse(text).each do |node|
           node.breadth_first_search do |candidate|
             if candidate.is_a?(Prism::CallNode) && !candidate.arguments && !candidate.block &&
-              candidate.receiver&.slice&.delete_prefix("::") == "Rails.application.config" && PortableSchema::IDENT.match?(candidate.name.to_s)
+              candidate.receiver&.slice&.delete_prefix("::") == "Rails.application.config" && Schema::IDENT.match?(candidate.name.to_s)
               names << candidate.name.to_s
             end
             false
@@ -109,7 +109,7 @@ module Contracts
       names = config_reads(files) - reserved
       writes = Hash.new(0)
       (files.values + config.values).each do |text|
-        PortableSchema.parse(text).each do |node|
+        Schema.parse(text).each do |node|
           node.breadth_first_search do |candidate|
             if candidate.is_a?(Prism::CallNode) && candidate.name.to_s.end_with?("=")
               writes[candidate.name.to_s.delete_suffix("=")] += 1
@@ -131,7 +131,7 @@ module Contracts
     # The public methods `class << Rails.application` bodies define.
     def self.singleton_methods(files)
       files.values.flat_map do |text|
-        PortableSchema.parse(text).grep(Prism::SingletonClassNode).select { _1.expression.slice == "Rails.application" }.flat_map do |node|
+        Schema.parse(text).grep(Prism::SingletonClassNode).select { _1.expression.slice == "Rails.application" }.flat_map do |node|
           Sigfactory::Outline.of("module M\n#{node.body&.slice}\nend\n").flat_map(&:defined_methods)
             .reject(&:singleton).select { _1.visibility == "public" }.map(&:name)
         end
@@ -149,7 +149,7 @@ module Contracts
     end
 
     def self.wrapper(definition, options, paths)
-      return unless definition.receiver.is_a?(Prism::SelfNode) && PortableSchema::IDENT.match?(definition.name.to_s)
+      return unless definition.receiver.is_a?(Prism::SelfNode) && Schema::IDENT.match?(definition.name.to_s)
       return unless definition.body.is_a?(Prism::StatementsNode) && definition.body.body.one?
       call = definition.body.body.first
       return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
@@ -176,7 +176,7 @@ module Contracts
       declarations = DependencyComposition.declarations(signature)
       methods = DependencyComposition.methods(declarations)
       owners = declarations.grep(RBS::AST::Declarations::Class).to_h { [_1.name.to_s, true] }
-      PortableSchema.model_nodes(files).flat_map do |owner, entries|
+      Schema.model_nodes(files).flat_map do |owner, entries|
         next [] unless entries.one? && owners["::#{owner}"]
         path, klass = entries.first
         next [] unless path.start_with?("app/", "lib/") && klass.body.is_a?(Prism::StatementsNode)

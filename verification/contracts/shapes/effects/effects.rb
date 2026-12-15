@@ -21,7 +21,7 @@ require "prism"
 require "digest"
 require "psych"
 require_relative "../../contract"
-require_relative "../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../../application/portable_flow"
 
 module Contracts
@@ -120,7 +120,7 @@ module Contracts
       fixtures = flow.fetch(:fixtures, {})
       (report.dig(:contracts, :assertions, :classes) || []).each do |row|
         bindings = flow.fetch(:bindings, {})[row[:name]] or next
-        klass = PortableSchema.class_at(files.fetch(row[:path]), row[:line])
+        klass = Schema.class_at(files.fetch(row[:path]), row[:line])
         reads = local_reads(klass, fixtures)
         klass.breadth_first_search do |n|
           if n.is_a?(Prism::CallNode) && n.receiver.is_a?(Prism::InstanceVariableReadNode) && !n.block
@@ -179,7 +179,7 @@ module Contracts
       report = page.report
       config = page.asked.fetch(CONFIG)
       cable = page.part?(:cable) && config ? true : false
-      groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
+      groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
       sites = inputs(files, report)
       rows = []
       report[:models].each do |model|

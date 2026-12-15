@@ -34,7 +34,7 @@ $LOAD_PATH.unshift(verification) unless $LOAD_PATH.include?(verification)
 require_relative "../dependencies/locked_files"
 # The read of the class bodies of the application, which most contracts
 # use on `page.files`.
-require_relative "../models/portable_schema"
+require "readers/schema"
 require "readers/declared_superclasses"
 
 module Contracts

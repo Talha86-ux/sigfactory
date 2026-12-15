@@ -8,7 +8,7 @@
 # gem and boots no application.
 
 require "prism"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 
 module RoutePlan
   IDENT = /\A[a-z_]\w*\z/
@@ -105,7 +105,7 @@ module RoutePlan
   end
 
   def self.draw(source)
-    *loads, draw = PortableSchema.parse(source)
+    *loads, draw = Schema.parse(source)
     return unless draw && loads.all? { required(_1) }
     draw if draw.is_a?(Prism::CallNode) && draw.name == :draw && !draw.safe_navigation? &&
             APPLICATION_ROUTES.match?(draw.receiver&.slice.to_s) && !draw.arguments && draw.block.is_a?(Prism::BlockNode) &&
@@ -120,7 +120,7 @@ module RoutePlan
   end
 
   def self.requires(source)
-    PortableSchema.parse(source)[0...-1].map { required(_1) }
+    Schema.parse(source)[0...-1].map { required(_1) }
   end
 
   def self.scan(source)

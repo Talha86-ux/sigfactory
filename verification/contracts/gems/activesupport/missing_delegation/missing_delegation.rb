@@ -13,7 +13,7 @@
 
 require "digest"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class MissingDelegation < Contract
@@ -44,7 +44,7 @@ module Contracts
       return unless call.name == :delegate_missing_to && !call.receiver && !call.block
       args = call.arguments&.arguments
       return unless args && (1..2).cover?(args.size) && args.first.is_a?(Prism::SymbolNode)
-      reader = PortableSchema.literal(args.first) or return
+      reader = Schema.literal(args.first) or return
       return { reader:, allow_nil: false } if args.one?
       keywords = args.last
       return unless keywords.is_a?(Prism::KeywordHashNode) && keywords.elements.one?
@@ -86,7 +86,7 @@ module Contracts
       models = page.report.dig(:model_queries, :models) or page.stop("the model queries wrote no models")
       reserved = page.observed.fetch("reserved")
       files = page.files
-      groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+      groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
       by_name = models.to_h { [_1.fetch(:name), _1] }
       rows = page.report.fetch(:models).filter_map do |model|
         owner = model.fetch(:owner)

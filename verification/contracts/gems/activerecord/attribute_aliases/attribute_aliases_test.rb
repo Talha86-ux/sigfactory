@@ -17,7 +17,7 @@ class AttributeAliasesTest < Minitest::Test
   include Contracts::ContractCase
 
   def sheet(body, name: "Parcel")
-    klass = PortableSchema.parse("class #{name}\n#{body}\nend").first
+    klass = Schema.parse("class #{name}\n#{body}\nend").first
     model = { columns: [{ name: "note", type: "::String?", kind: :text }, { name: "weight", type: "::Integer?", kind: :integer }],
       blocked: [], associations: [] }
     PortableModelSheet.new(name, model, klass).tap do |sheet|

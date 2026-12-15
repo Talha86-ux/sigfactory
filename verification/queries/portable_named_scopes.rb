@@ -7,7 +7,7 @@
 # Boundary: this file reads Prism nodes and knows no model, gem, or
 # signature.
 
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
 
 module PortableNamedScopes
   def self.implicit_call?(node, name)
@@ -24,7 +24,7 @@ module PortableNamedScopes
     pairs = args.first.elements.map do |entry|
       return unless entry.is_a?(Prism::AssocNode) && entry.key.is_a?(Prism::SymbolNode)
       key = entry.key.unescaped
-      return unless PortableSchema::IDENT.match?(key)
+      return unless Schema::IDENT.match?(key)
       [key, entry.value]
     end
     pairs.to_h if pairs.uniq(&:first).size == pairs.size && pairs.any?

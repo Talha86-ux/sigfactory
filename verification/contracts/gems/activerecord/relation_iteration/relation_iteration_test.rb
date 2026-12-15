@@ -8,7 +8,7 @@ require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "relation_iteration"
 require_relative "../../../../queries/portable_model_sheet"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 # The probe measures the uses with the checker of the pipeline.
 require_relative "../../../../application/portable"
 
@@ -16,7 +16,7 @@ class RelationIterationTest < Minitest::Test
   include Contracts::ContractCase
 
   def sheet(name, collection:)
-    klass = PortableSchema.parse("class #{name}\nend").first
+    klass = Schema.parse("class #{name}\nend").first
     PortableModelSheet.new(name, { columns: [], blocked: [], associations: [] }, klass).tap { _1.found(collection:) }
   end
 

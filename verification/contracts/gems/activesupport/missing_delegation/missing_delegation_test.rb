@@ -76,7 +76,7 @@ class MissingDelegationTest < Minitest::Test
   end
 
   def declaration(source)
-    Contracts::MissingDelegation.declaration(PortableSchema.parse(source).first)
+    Contracts::MissingDelegation.declaration(Schema.parse(source).first)
   end
 
   def test_recognizes_literal_target_and_nil_policy
@@ -88,7 +88,7 @@ class MissingDelegationTest < Minitest::Test
   end
 
   def test_local_names_keep_precedence_and_allow_nil_changes_normal_return
-    groups = PortableSchema.model_nodes("app/models/example.rb" => <<~RUBY)
+    groups = Schema.model_nodes("app/models/example.rb" => <<~RUBY)
       class Owner < ApplicationRecord
         belongs_to :target
         delegate_missing_to :target, allow_nil: true

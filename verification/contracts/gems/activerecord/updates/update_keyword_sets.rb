@@ -7,7 +7,7 @@
 #
 # Restrict update calls to nonempty keyword sets seen in the source
 # and supported by one model. Never infer an input type from its value.
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../application/portable_includers"
 
 module UpdateKeywordSets
@@ -19,7 +19,7 @@ module UpdateKeywordSets
         args = node.arguments&.arguments
         next false unless args&.one? && args.first.is_a?(Prism::KeywordHashNode) && !node.block
         keys = args.first.elements.map do |kv|
-          PortableSchema.literal(kv.key) if kv.is_a?(Prism::AssocNode) && kv.key.is_a?(Prism::SymbolNode)
+          Schema.literal(kv.key) if kv.is_a?(Prism::AssocNode) && kv.key.is_a?(Prism::SymbolNode)
         end
         next false if keys.empty? || keys.include?(nil) || keys.uniq != keys
         rows << { path:, line: node.location.start_line, name: node.name.to_s, keys: keys.sort }

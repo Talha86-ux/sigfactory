@@ -33,9 +33,9 @@ class CollectionCountsTest < Minitest::Test
 
   def test_a_lambda_is_recorded_on_a_collection
     source = "class Box < ApplicationRecord\n  has_many :parcels, -> { group(:stamp) }\nend"
-    call = PortableSchema.parse(source).first.body.body.first
+    call = Schema.parse(source).first.body.body.first
     row = { stem: "box", blocked: [], table: "boxes" }
-    edge = PortableSchema.edge(row, call, [{ owner: "Parcel", table: "parcels" }],
+    edge = Schema.edge(row, call, [{ owner: "Parcel", table: "parcels" }],
       { "boxes" => { "id" => true }, "parcels" => { "box_id" => true } })
     assert edge.fetch(:scoped)
     assert_empty Count.targets(models(false, [edge, EDGE]))

@@ -24,7 +24,7 @@
 require "rbs"
 require_relative "../../../../../lib/sigfactory/registry"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class QueryConditions < Contract
@@ -110,7 +110,7 @@ module Contracts
       # A condition names the SQL table itself. An association name can
       # suggest a table even if we cannot type the association reader.
       tables = sheets.group_by { _1.model[:table] }.filter_map do |table, owners|
-        next unless owners.one? && table.to_s.match?(PortableSchema::IDENT)
+        next unless owners.one? && table.to_s.match?(Schema::IDENT)
         other = owners.first
         [table, other.name, other.model[:stem]]
       end
@@ -136,10 +136,10 @@ module Contracts
       # the key stays checked, the value untyped.
       loose_keys = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] } +
         model.fetch(:associations).filter_map { _1[:name].to_s if _1[:kind] == :belongs_to && !_1[:type] }
-      loose_keys = loose_keys.uniq.select { _1.match?(PortableSchema::IDENT) && !query_types.key?(_1) }
+      loose_keys = loose_keys.uniq.select { _1.match?(Schema::IDENT) && !query_types.key?(_1) }
       query_fields = [query_fields, *loose_keys.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
       # A hash under the model's own table name holds that table's columns.
-      table_key = model[:table] if model[:table].to_s.match?(PortableSchema::IDENT) &&
+      table_key = model[:table] if model[:table].to_s.match?(Schema::IDENT) &&
         !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
       table_key = nil if query_fields.empty?
       query_fields += ", ?#{table_key}: { #{query_fields} }" if table_key

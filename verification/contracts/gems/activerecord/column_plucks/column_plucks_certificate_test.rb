@@ -10,7 +10,7 @@
 require "minitest/autorun"
 require "json"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "column_plucks"
 
@@ -21,7 +21,7 @@ class ColumnPlucksCertificateTest < Minitest::Test
   COLUMNS = { "label" => "::String", "note" => "::String?" }.freeze
 
   def sheet(columns)
-    klass = PortableSchema.parse("class Parcel < ApplicationRecord\nend").first
+    klass = Schema.parse("class Parcel < ApplicationRecord\nend").first
     model = { table: "parcels", blocked: [], columns: columns.map { |name, type| { name:, type: } }, associations: [] }
     PortableModelSheet.new("Parcel", model, klass).tap do |sheet|
       columns.each { |key, type| sheet.key(key, write: type, where: type, pluck: type) }

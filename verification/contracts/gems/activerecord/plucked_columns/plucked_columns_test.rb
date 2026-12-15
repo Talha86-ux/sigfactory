@@ -21,7 +21,7 @@ class PluckedColumnsTest < Minitest::Test
   ALL = %w[integer bigint string text boolean datetime].freeze
 
   def sheet
-    klass = PortableSchema.parse("class Parcel\nend").first
+    klass = Schema.parse("class Parcel\nend").first
     columns = [
       { name: "label", kind: :string, type: "::String?", required: true, normalization: nil },
       { name: "sent_at", kind: :datetime, codec: :datetime, type: TIME, required: true, normalization: nil },

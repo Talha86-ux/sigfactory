@@ -11,7 +11,7 @@
 
 require "prism"
 require_relative "../../contract"
-require_relative "../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class Predicates < Contract
@@ -98,7 +98,7 @@ module Contracts
     # Each predicate of the models, and the signatures of those models.
     def self.rows(files, report)
       text = +""
-      groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
+      groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/") }, true)
       models = report[:models].to_h { [_1[:owner], _1] }
       rows = []
       models.each do |name, model|

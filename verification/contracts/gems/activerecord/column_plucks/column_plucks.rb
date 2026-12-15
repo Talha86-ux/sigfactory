@@ -18,7 +18,7 @@
 
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class ColumnPlucks < Contract
@@ -69,7 +69,7 @@ module Contracts
     def self.plucks(sheet)
       # A column no type is read for plucks untyped values.
       pluck_untyped = sheet.model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
-        .select { _1.match?(PortableSchema::IDENT) && !sheet.pluck.key?(_1) }.uniq
+        .select { _1.match?(Schema::IDENT) && !sheet.pluck.key?(_1) }.uniq
       untyped = pluck_untyped.to_h { [_1, "untyped"] }
       # The class and a relation read the table's rows; a collection maps
       # its loaded records, which can be built and not saved.

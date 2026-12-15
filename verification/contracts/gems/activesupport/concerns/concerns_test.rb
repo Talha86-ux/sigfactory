@@ -174,15 +174,15 @@ class ConcernsTest < Minitest::Test
   end
 
   def test_extracts_the_concern
-    row = Contracts::Concerns.concern(PortableSchema.parse(FILES.fetch("app/models/concerns/stamped.rb")).first)
+    row = Contracts::Concerns.concern(Schema.parse(FILES.fetch("app/models/concerns/stamped.rb")).first)
     assert_equal({ scope: "newest_first", order: "id", direction: "desc", prefix: "stamp_prefix",
       instance: "stamp", reader: "id", line: 6 }, row)
   end
 
   def test_rejects_unsupported_macro_or_interpolation
     source = FILES.fetch("app/models/concerns/stamped.rb")
-    assert_nil Contracts::Concerns.concern(PortableSchema.parse(source.sub("id: :desc", "id: direction")).first)
-    assert_nil Contracts::Concerns.concern(PortableSchema.parse(source.sub('#{id}', '#{id.to_s}')).first)
+    assert_nil Contracts::Concerns.concern(Schema.parse(source.sub("id: :desc", "id: direction")).first)
+    assert_nil Contracts::Concerns.concern(Schema.parse(source.sub('#{id}', '#{id.to_s}')).first)
   end
 
   def test_every_literal_host_must_supply_the_reader

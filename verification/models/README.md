@@ -51,7 +51,7 @@ depends on it, and changing an association kind or target breaks callers that
 expect the old shape.
 
 [migration_compatibility.rb](migration_compatibility.rb) generates RBS for both
-versions through `PortableSchema` and the keyword sets of [the update contract](../contracts/gems/activerecord/updates/), measures the same
+versions through the schema reader (`readers/schema.rb`) and the keyword sets of [the update contract](../contracts/gems/activerecord/updates/), measures the same
 caller files on both versions with `Portable.measure`, returns the newly broken
 calls with their path, line, column, id, and message, and emits a Lean
 certificate checked by `lean`. [migration_compatibility_test.rb](migration_compatibility_test.rb)
@@ -76,5 +76,5 @@ visible:
   static contract rejects the string write with `Ruby::ArgumentTypeMismatch`.
 - Dropping `coupon_id` while leaving `belongs_to :coupon` causes `order.coupon`
   to return `nil` silently in Active Record (calling `order.coupon_id` raises
-  `NoMethodError`), whereas `PortableSchema` drops `def coupon` with reason
+  `NoMethodError`), whereas the schema reader drops `def coupon` with reason
   `no matching keys` so the static checker refuses `order.coupon`.

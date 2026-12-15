@@ -2,7 +2,8 @@
 
 # Exercise the static adapter on invented names without loading Rails.
 require "minitest/autorun"
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
+require_relative "portable_models"
 require_relative "portable_probes"
 require_relative "portable"
 
@@ -22,7 +23,7 @@ class PortableTest < Minitest::Test
   RUBY
 
   def scan(body, schema = SCHEMA)
-    PortableSchema.scan({ "app/model.rb" => <<~RUBY }, schema)
+    Schema.scan({ "app/model.rb" => <<~RUBY }, schema)
       class ApplicationRecord < ActiveRecord::Base
       end
       class Book < ApplicationRecord
@@ -134,55 +135,26 @@ class PortableTest < Minitest::Test
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Crate) | singleton(::Shelf)\n"
   end
 
-  def test_models_on_active_record_itself_where_the_app_has_no_application_record
-    report = PortableSchema.scan({ "app/model.rb" => "class Book < ActiveRecord::Base\nend\n" }, SCHEMA)
-    assert_equal ["Book"], report[:models].map { _1[:owner] }
-    text = PortableSchema.render(report)
+  def test_the_render_puts_models_on_active_record_itself_where_the_app_has_no_application_record
+    report = Schema.scan({ "app/model.rb" => "class Book < ActiveRecord::Base\nend\n" }, SCHEMA)
+    text = PortableModels.render(report)
     assert_includes text, "class ::Book < ::ActiveRecord::Base\n"
     refute_includes text, "ApplicationRecord"
-    assert_equal "class ::Book < ::ActiveRecord::Base", PortableSchema.header(text, "::Book")
+    assert_equal "class ::Book < ::ActiveRecord::Base", PortableModels.header(text, "::Book")
   end
 
-  def test_a_namespaced_model_needs_its_booted_table_and_a_module_around_it
+  def test_the_render_declares_the_module_around_a_namespaced_model
     files = { "app/models/shop.rb" => "module Shop\nend\n", "app/models/shop/book.rb" => "class Shop::Book < ApplicationRecord\nend\n",
               "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\nend\n" }
-    assert_empty PortableSchema.scan(files, SCHEMA)[:models]
-    report = PortableSchema.scan(files, SCHEMA, "Shop::Book" => "books")
-    assert_equal ["Shop::Book"], report[:models].map { _1[:owner] }
-    assert_includes PortableSchema.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
-    refute PortableSchema.string_normalizer?(Prism.parse("normalizes :title, with: -> { it.strip }").value.statements.body.first)
+    report = Schema.scan(files, SCHEMA, "Shop::Book" => "books")
+    assert_includes PortableModels.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
   end
 
-  def test_irregular_names_are_unresolved
-    report = scan("belongs_to :shelf")
-    assert_equal ["shelves"], report[:unmatched_tables]
-    assert_equal 0, report.dig(:summary, :associations)
-    text = PortableSchema.render(report)
+  def test_the_render_writes_a_reader_for_each_typed_column_alone
+    text = PortableModels.render(scan("belongs_to :shelf"))
     assert_includes text, "def title: () -> ::String?"
     refute_includes text, "def published_at:"
     refute_includes text, "def labels:"
-  end
-
-  def test_associations_need_both_models_and_keys
-    schema = SCHEMA.sub("shelves", "shelfs")
-    assert_equal 2, scan("belongs_to :shelf", schema).dig(:summary, :associations)
-    assert_equal 0, scan("belongs_to :shelf", schema.sub("shelf_id", "other")).dig(:summary, :associations)
-    assert_equal 1, scan("belongs_to :shelf, polymorphic: true", schema).dig(:summary, :associations)
-  end
-
-  def test_string_normalization
-    expr = "normalizes :title, with: ->(x) { x.strip.downcase }"
-    assert_includes PortableSchema.render(scan(expr)), "def title: () -> ::String?"
-    [expr.sub("downcase", "size"), expr.sub("x.strip", "other.strip"),
-     expr.sub("x.strip", "return 1; x.strip"), expr + "\nattribute :title, SomeType.new"].each do |unsafe|
-      refute_includes PortableSchema.render(scan(unsafe)), "def title:"
-    end
-  end
-
-  def test_custom_decoder_and_replacement
-    ["attribute :title, SomeType.new", "def title = nil", "enum :title, { a: 1 }"].each do |body|
-      refute_includes PortableSchema.render(scan(body)), "def title:"
-    end
   end
 
   def test_injection_preserves_non_ascii_source

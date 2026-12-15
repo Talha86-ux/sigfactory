@@ -11,6 +11,7 @@ require_relative "contracts"
 require_relative "index"
 require_relative "../queries/portable_model_sheet"
 require_relative "../models/portable_scanned_model"
+require_relative "../application/portable_models"
 
 class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
@@ -575,7 +576,7 @@ class ContractsTest < Minitest::Test
                "shapes/plain_reader" => "    after \"plain_columns\"\n    def self.write(page) = page.note(typed: page.models.flat_map { |model| model.columns.select(&:type).map(&:to_s) })")
     files = { "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\nend\n", "app/models/parcel.rb" => "class Parcel < ApplicationRecord\nend\n" }
     schema = "ActiveRecord::Schema[8.0].define(version: 1) do\n  create_table \"parcels\", force: :cascade do |t|\n    t.json \"label\"\n  end\nend\n"
-    scan = PortableSchema.scan(files, schema)
+    scan = Schema.scan(files, schema)
     models = PortableScannedModel.all(scan.fetch(:models), files, schema)
     Dir.mktmpdir do |output|
       report = {}
@@ -585,7 +586,7 @@ class ContractsTest < Minitest::Test
       assert_equal({ plain_columns: { written: true }, plain_reader: { typed: %w[Parcel#id Parcel#label] } }, report[:contracts])
       assert_equal ["::String?", nil, :plain], scan.fetch(:models).first.fetch(:columns).last.values_at(:type, :reason, :codec)
       assert_match(/did not say what it wrote from the sheets of the models, which plain_columns, plain_reader/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
-      whole = PortableSchema.render(scan) + declared
+      whole = PortableModels.render(scan) + declared
       assert_includes whole, "class ::Parcel < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\nend\n"
       pipeline.sheets_written(whole)
       assert_equal whole, File.read(File.join(output, "contracts/plain_columns/signature.rbs"))
@@ -593,7 +594,7 @@ class ContractsTest < Minitest::Test
     end
     # A contract that types a reader and then stops would leave the type behind.
     late = Contracts.all(root("shapes/plain_stop" => typed.sub("      page.add", "      page.stop(\"nothing to say\")\n      page.add"))).first.implementation
-    fresh = PortableScannedModel.all(PortableSchema.scan(files, schema).fetch(:models), files, schema)
+    fresh = PortableScannedModel.all(Schema.scan(files, schema).fetch(:models), files, schema)
     assert_match(/PlainStop stopped \(nothing to say\) after it said something of a model/,
       assert_raises(RuntimeError) { late.render(Contracts::Run.new(files:, report: {}, text: "", models: fresh)) }.message)
   end

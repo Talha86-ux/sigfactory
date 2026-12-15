@@ -15,7 +15,7 @@ class EnumMembersTest < Minitest::Test
   SEEN = Contracts::EnumMembers::SEEN
 
   def sheet(body, name: "Parcel", overridden: "")
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\n#{overridden}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\n#{overridden}\nend").first
     columns = [{ name: "phase", type: "::String?", kind: :string }, { name: "stage", type: "::Integer?", kind: :integer }]
     model = { columns:, blocked: [], associations: [] }
     PortableModelSheet.new(name, model, klass).tap { _1.found(enums: PortableEnum.contracts(klass, model)) }

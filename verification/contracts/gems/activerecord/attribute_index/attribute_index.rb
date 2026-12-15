@@ -19,7 +19,7 @@
 
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class AttributeIndex < Contract
@@ -43,8 +43,8 @@ module Contracts
         pluck_types = sheet.pluck
         stored = sheet.model.fetch(:columns).filter_map do |column|
           kind = column[:kind]
-          next unless column[:reason] == "explicit model definition" && PortableSchema::TYPES.key?(kind) && !pluck_types.key?(column[:name])
-          [column.fetch(:name), PortableSchema::TYPES.fetch(kind)]
+          next unless column[:reason] == "explicit model definition" && Schema::TYPES.key?(kind) && !pluck_types.key?(column[:name])
+          [column.fetch(:name), Schema::TYPES.fetch(kind)]
         end.to_h
         stored.each do |column, type|
           next if instance_defs.include?("#{column}=") || sheet.facts.fetch(:writers).include?(column)

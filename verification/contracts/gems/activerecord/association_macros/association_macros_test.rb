@@ -9,7 +9,7 @@
 require "minitest/autorun"
 require "prism"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "association_macros"
 
@@ -20,7 +20,7 @@ class AssociationMacrosTest < Minitest::Test
     { owner: "Stamp", table: "stamps", stem: "stamp" }].freeze
 
   def sheet(body, contracts, name: "Shelf")
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     PortableModelSheet.new(name, { columns: [], blocked: [], associations: [] }, klass).tap do |sheet|
       sheet.found(association_contracts: contracts)
     end

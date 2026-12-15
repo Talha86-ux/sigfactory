@@ -32,7 +32,7 @@ module Contracts
       rows = []
       objects.each do |object|
         next unless object[:input] == "::Array[::String]"
-        klass = PortableSchema.parse(page.files.fetch(object[:path])).grep(Prism::ClassNode).find { _1.constant_path.slice == object[:owner] }
+        klass = Schema.parse(page.files.fetch(object[:path])).grep(Prism::ClassNode).find { _1.constant_path.slice == object[:owner] }
         definitions = klass.body.body.grep(Prism::DefNode).to_h { [_1.name, _1] }
         sites = PortableNumeric.map_sites(definitions.fetch(object[:helper].to_sym))
         after_private = false

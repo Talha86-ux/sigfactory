@@ -19,7 +19,7 @@
 
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../application/portable_models"
 require "readers/replaced_returns"
 
 module Contracts
@@ -50,7 +50,7 @@ module Contracts
         query_methods = ReplacedReturns.members(declarations.fetch("#{target}::_Query"), replacements, QUERY_STEPS,
           excluding: [:destroy_all])
         chain_methods = ReplacedReturns.members(declarations.fetch("#{target}::_WhereChain"), replacements, CHAIN_STEPS)
-        initial = "interface #{collection}\n#{PortableSchema.collection_readers(row.fetch(:target))}end\n"
+        initial = "interface #{collection}\n#{PortableModels.collection_readers(row.fetch(:target))}end\n"
         page.rewrite do |text|
           text.sub(initial, "interface #{collection}\n#{collection_methods}  def first!: () -> #{target}\nend\n") or
             raise "Missing through association interface #{collection}"

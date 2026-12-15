@@ -11,7 +11,7 @@
 
 require "digest"
 require_relative "../../actionpack/routes/route_shapes"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../dependencies/dependency_composition"
 
 module IncludedRoutes
@@ -28,7 +28,7 @@ module IncludedRoutes
     definitions = body.grep(Prism::DefNode)
     return if definitions.any? { _1.name == :new && _1.receiver }
     return if body.any? { _1.is_a?(Prism::SingletonClassNode) }
-    return if body.grep(Prism::AliasMethodNode).any? { PortableSchema.literal(_1.new_name) == "initialize" }
+    return if body.grep(Prism::AliasMethodNode).any? { Schema.literal(_1.new_name) == "initialize" }
     constructors = definitions.select { _1.name == :initialize && !_1.receiver }
     return unless constructors.one?
     constructor = constructors.first
@@ -49,7 +49,7 @@ module IncludedRoutes
     return [] if supported.empty?
     declared = DependencyComposition.methods(DependencyComposition.declarations(signature))
     sources = files.select { |path, _| path.start_with?("app/", "lib/") }
-    PortableSchema.model_nodes(sources).filter_map do |owner, definitions|
+    Schema.model_nodes(sources).filter_map do |owner, definitions|
       next unless definitions.one?
       path, klass = definitions.first
       next unless !klass.superclass || %w[Object ::Object].include?(klass.superclass.slice)
@@ -64,9 +64,9 @@ module IncludedRoutes
       nested_constants = body.grep(Prism::ClassNode) + body.grep(Prism::ModuleNode)
       next if nested_constants.any? { _1.constant_path.slice == "Rails" }
       local = body.grep(Prism::DefNode).reject(&:receiver).map { _1.name.to_s }
-      local += body.grep(Prism::AliasMethodNode).filter_map { PortableSchema.literal(_1.new_name) }
+      local += body.grep(Prism::AliasMethodNode).filter_map { Schema.literal(_1.new_name) }
       local += calls.select { %i[attr attr_reader attr_accessor].include?(_1.name) }
-        .flat_map { (_1.arguments&.arguments || []).filter_map { |arg| PortableSchema.literal(arg) } }
+        .flat_map { (_1.arguments&.arguments || []).filter_map { |arg| Schema.literal(arg) } }
       added = supported.filter_map do |helper|
         name = helper.fetch("name")
         name unless local.include?(name) || declared.key?(["::#{owner}", :instance, name])

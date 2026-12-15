@@ -13,7 +13,7 @@
 
 require "prism"
 require_relative "../../contract"
-require_relative "../../../models/portable_schema"
+require "readers/schema"
 # The literal types, which other stages read too.
 require_relative "portable_constants"
 
@@ -79,7 +79,7 @@ module Contracts
 
     def self.write(page)
       names, unknown = changes(page.files)
-      groups = PortableSchema.model_nodes(page.files, true)
+      groups = Schema.model_nodes(page.files, true)
       rows = []
       page.report.fetch(:models).each do |model|
         owner = model.fetch(:owner)

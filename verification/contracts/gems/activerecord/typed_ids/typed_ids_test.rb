@@ -36,7 +36,7 @@ class TypedIdsTest < Minitest::Test
   end
 
   def run_on(files, codec: CODEC, seen: true)
-    models = PortableScannedModel.all(PortableSchema.scan(files.select { |path, _| path.start_with?("app/") }, SCHEMA).fetch(:models), files, SCHEMA)
+    models = PortableScannedModel.all(Schema.scan(files.select { |path, _| path.start_with?("app/") }, SCHEMA).fetch(:models), files, SCHEMA)
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "app/models"))
       File.write(File.join(root, "app/models/typed_id.rb"), codec) if codec

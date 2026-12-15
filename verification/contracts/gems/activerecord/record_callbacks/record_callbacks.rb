@@ -30,7 +30,7 @@ module Contracts
     end
 
     def self.write(page)
-      groups = PortableSchema.model_nodes(page.files, true)
+      groups = Schema.model_nodes(page.files, true)
       blocks = []
       page.report.fetch(:models).each do |model|
         owner = model.fetch(:owner)

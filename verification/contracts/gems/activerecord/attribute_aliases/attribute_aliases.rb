@@ -16,7 +16,7 @@
 
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class AttributeAliases < Contract
@@ -105,7 +105,7 @@ module Contracts
         physical = columns.filter_map do |column|
           column[:name] if %i[string text].include?(column[:kind]) && column[:type] == "::String?" && !column[:normalization] && !column[:codec]
         end
-        ruby_aliases = sheet.statements.grep(Prism::AliasMethodNode).filter_map { PortableSchema.literal(_1.new_name) }
+        ruby_aliases = sheet.statements.grep(Prism::AliasMethodNode).filter_map { Schema.literal(_1.new_name) }
         blocked = model.fetch(:blocked) + reserved + (columns + model.fetch(:associations)).filter_map { _1[:name] } +
           sheet.instance_defs + ruby_aliases
         sheet.calls.filter_map { declaration(_1) }.group_by { _1.fetch(:name) }.values.filter_map do |entries|
@@ -132,7 +132,7 @@ module Contracts
         return unless call.name == :alias_attribute && !call.receiver && !call.block
         args = call.arguments&.arguments
         return unless args&.size == 2
-        name, column = args.map { PortableSchema.literal(_1) }
+        name, column = args.map { Schema.literal(_1) }
         { name:, column:, line: call.location.start_line } if name && column && name != column
       end
 

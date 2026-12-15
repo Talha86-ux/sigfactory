@@ -13,7 +13,7 @@
 require "rbs"
 require "prism"
 require_relative "../../contract"
-require_relative "../../../models/portable_schema"
+require "readers/schema"
 require_relative "../constants/portable_constants"
 require_relative "portable_objects"
 
@@ -43,7 +43,7 @@ module Contracts
       return [[], ""] if sites.empty?
       core = RBS::Environment.from_loader(RBS::EnvironmentLoader.new)
       existing = RBS::Parser.parse_signature(signature).last.filter_map { _1.name.to_s if _1.respond_to?(:name) }
-      app_classes = PortableSchema.model_nodes(files)
+      app_classes = Schema.model_nodes(files)
       rows = []
       added = +""
       sites.each do |name, witnesses|
@@ -166,7 +166,7 @@ module Contracts
             public_scope = false
           elsif node.name == :attr_reader && public_scope
             args = node.arguments&.arguments
-            return unless args && args.all? { _1.is_a?(Prism::SymbolNode) && PortableSchema::IDENT.match?(_1.unescaped) }
+            return unless args && args.all? { _1.is_a?(Prism::SymbolNode) && Schema::IDENT.match?(_1.unescaped) }
             args.each { |arg| readers[arg.unescaped] = "@#{arg.unescaped}" }
           else
             return

@@ -21,7 +21,7 @@
 
 require "rbs"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../../../web/portable_application"
 
 module Contracts
@@ -55,10 +55,10 @@ module Contracts
     # row instead. The association reader stays nilable either way.
     def self.left_pluck_arms(model, models)
       model.fetch(:associations).filter_map do |edge|
-        next unless edge[:target] && edge[:name].to_s.match?(PortableSchema::IDENT)
+        next unless edge[:target] && edge[:name].to_s.match?(Schema::IDENT)
         other = models[edge[:target]]
         table = other && other[:table].to_s
-        next unless table.match?(PortableSchema::IDENT)
+        next unless table.match?(Schema::IDENT)
         column = other.fetch(:columns).find { _1[:name] == "id" && _1[:type] }
         next unless column
         type = column[:type].to_s.end_with?("?") ? column[:type] : "(#{column[:type]})?"
@@ -100,9 +100,9 @@ module Contracts
     def self.joins(sheet, models, seen)
       model, target = sheet.model, sheet.target
       association_names = model.fetch(:associations).filter_map { _1.fetch(:name).to_s if _1[:type] }
-      join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) }
+      join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(Schema::IDENT) }
       left_arms = left_pluck_arms(model, models)
-      join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
+      join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(Schema::IDENT) } - join_names
       join_text = join_methods(join_names, target, left_arms.any?, join_others)
       class_joins = !sheet.overridden.intersect?(JOIN_METHODS)
       sheet.member(:joins, on_class(join_text), on: %i[model]) if class_joins

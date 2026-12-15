@@ -30,7 +30,7 @@ class SqliteDatetimesTest < Minitest::Test
     zoned_epoch: 1_657_271_411, stored_nil: true, unset_required: true }.freeze
 
   def run_on(name, database: nil, lock: nil, seen: SEEN)
-    models = PortableScannedModel.all(PortableSchema.scan(FILES, SCHEMA).fetch(:models), FILES, SCHEMA)
+    models = PortableScannedModel.all(Schema.scan(FILES, SCHEMA).fetch(:models), FILES, SCHEMA)
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "config"))
       File.write(File.join(root, "config/database.yml"), database) if database

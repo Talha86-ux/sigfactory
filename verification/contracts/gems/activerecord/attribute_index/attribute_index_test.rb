@@ -15,7 +15,7 @@ class AttributeIndexTest < Minitest::Test
   include Contracts::ContractCase
 
   def sheet(body, name: "Parcel", columns: nil, writers: [])
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     columns ||= [
       { name: "label", type: "::String?", kind: :string },
       { name: "marks_count", kind: :integer, reason: "explicit model definition" }

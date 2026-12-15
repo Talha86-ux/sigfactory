@@ -11,7 +11,7 @@
 require "minitest/autorun"
 require "json"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "query_conditions"
 
@@ -24,7 +24,7 @@ class QueryConditionsCertificateTest < Minitest::Test
   COLUMNS = { "id" => "::Integer?", "label" => "::String?", "seen_at" => TIME }.freeze
 
   def sheet(columns, relation: nil)
-    klass = PortableSchema.parse("class Parcel < ApplicationRecord\nend").first
+    klass = Schema.parse("class Parcel < ApplicationRecord\nend").first
     model = { table: "parcels", blocked: [], columns: columns.map { |name, type| { name:, type: } } + [{ name: "weight" }],
       associations: [{ kind: :belongs_to, name: "shelf", type: "::Shelf?" }] }
     PortableModelSheet.new("Parcel", model, klass).tap do |sheet|

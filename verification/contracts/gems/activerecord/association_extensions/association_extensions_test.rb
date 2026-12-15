@@ -11,6 +11,7 @@ require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "association_extensions"
 require_relative "../../../../models/portable_scanned_model"
+require_relative "../../../../application/portable_models"
 
 class AssociationExtensionsTest < Minitest::Test
   include Contracts::ContractCase
@@ -45,7 +46,7 @@ class AssociationExtensionsTest < Minitest::Test
   }.freeze
 
   def scan(files = FILES)
-    report = PortableSchema.scan(files, SCHEMA)
+    report = Schema.scan(files, SCHEMA)
     # The money stage says which columns hold money; here the test does.
     report.fetch(:models).find { _1[:owner] == "Parcel" }.fetch(:columns).find { _1[:name] == "total" }[:codec] = :money
     [report, PortableScannedModel.all(report.fetch(:models), files, SCHEMA)]
@@ -70,7 +71,7 @@ class AssociationExtensionsTest < Minitest::Test
     RBS
     assert_equal [%w[Crate parcels ParcelListing]], written.fetch(:named).map { _1.values_at(:owner, :association, :module) }
     assert_equal [%w[Rack parcels Rack::ParcelsAssociationExtension]], written.fetch(:blocks).map { _1.values_at(:owner, :association, :module) }
-    rendered = PortableSchema.render(report)
+    rendered = PortableModels.render(report)
     assert_includes rendered, "  def parcels: () -> (::Crate::_Parcels & ::ParcelListing)\n"
     assert_includes rendered, "  def parcels: () -> (::Rack::_Parcels & ::Rack::ParcelsAssociationExtension)\n"
     rack = models.find { _1.name == "Rack" }.association("parcels")
@@ -87,7 +88,7 @@ class AssociationExtensionsTest < Minitest::Test
 
   def test_a_block_sums_one_money_column_over_one_value_of_an_enum
     contract = lambda do |method, reserved = []|
-      Extensions.method_contract(PortableSchema.parse("has_many :orders do\n#{method}\nend").first.block, reserved)
+      Extensions.method_contract(Schema.parse("has_many :orders do\n#{method}\nend").first.block, reserved)
     end
     assert_equal({ column: "total", field: "status", value: "paid", name: "paid_total", type: "(::Money | 0)", line: 2 },
       contract.('def paid_total = where(status: "paid").sum(:total)'))
@@ -101,7 +102,7 @@ class AssociationExtensionsTest < Minitest::Test
     report, models = scan
     _, written = written("association_extensions", files: FILES, models:, sources: {})
     assert_equal "no conformance ran", written.fetch(:unresolved)
-    refute_includes PortableSchema.render(report), "def parcels"
+    refute_includes PortableModels.render(report), "def parcels"
   end
 
   def test_no_extended_collection_needs_no_conformance

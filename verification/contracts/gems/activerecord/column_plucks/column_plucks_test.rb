@@ -7,7 +7,7 @@
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "column_plucks"
 
@@ -18,7 +18,7 @@ class ColumnPlucksTest < Minitest::Test
   LEFT = [["shelf", "(\"shelves.id\") -> ::Array[::Integer?]"]].freeze
 
   def sheet(body = "", left: [])
-    klass = PortableSchema.parse("class Parcel < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class Parcel < ApplicationRecord\n#{body}\nend").first
     model = { table: "parcels", blocked: [], columns: [{ name: "label", type: "::String" }, { name: "note", type: "::String?" }, { name: "weight" }],
       associations: [] }
     PortableModelSheet.new("Parcel", model, klass).tap do |sheet|

@@ -30,7 +30,7 @@ class SingularAssociationsTest < Minitest::Test
     files = { "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base; end",
       "app/models/buyer.rb" => "class Buyer < ApplicationRecord\n  #{body}\nend",
       "app/models/order.rb" => "class Order < ApplicationRecord\n  belongs_to :buyer\n#{order}end" }
-    report = PortableSchema.scan(files, SCHEMA)
+    report = Schema.scan(files, SCHEMA)
     models = PortableScannedModel.all(report.fetch(:models), files, SCHEMA)
     text, noted = written("singular_associations", files:, models:, sources: {}, seen:)
     [text, noted, models.to_h { [_1.name, _1] }]
@@ -59,7 +59,7 @@ class SingularAssociationsTest < Minitest::Test
   end
 
   def test_the_options_of_a_has_one
-    contract = ->(source) { Contracts::SingularAssociations.contract(PortableSchema.parse(source).first) }
+    contract = ->(source) { Contracts::SingularAssociations.contract(Schema.parse(source).first) }
     assert_equal({ class_name: "Order", order: { "placed_at" => "desc", "id" => "asc" } },
       contract.('has_one :latest, -> { order(placed_at: :desc, id: :asc) }, class_name: "Order"'))
     assert_equal({ class_name: nil, order: nil }, contract.("has_one :order"))

@@ -19,7 +19,7 @@ class ValidationsTest < Minitest::Test
   COLUMNS = [{ name: "label", type: "::String?", kind: :string }, { name: "weight", type: "::Integer?", kind: :integer }].freeze
 
   def sheet(body, name: "Parcel")
-    klass = PortableSchema.parse("class #{name}\n#{body}\nend").first
+    klass = Schema.parse("class #{name}\n#{body}\nend").first
     PortableModelSheet.new(name, { columns: COLUMNS, blocked: [], associations: [] }, klass)
   end
 

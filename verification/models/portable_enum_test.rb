@@ -5,7 +5,7 @@ require_relative "portable_enum"
 
 class PortableEnumTest < Minitest::Test
   def contracts(body, kind: :string)
-    klass = PortableSchema.parse("class Parcel\n#{body}\nend").first
+    klass = Schema.parse("class Parcel\n#{body}\nend").first
     PortableEnum.contracts(klass, columns: [{ name: "phase", kind: }])
   end
 

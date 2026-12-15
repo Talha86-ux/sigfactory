@@ -14,7 +14,7 @@ class RelationClassMethodsTest < Minitest::Test
   include Contracts::ContractCase
 
   def sheet(body, name: "Parcel")
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     model = { columns: [{ name: "label", type: "::String?", kind: :string }], blocked: [], associations: [] }
     PortableModelSheet.new(name, model, klass).tap do |sheet|
       sheet.key("label", write: "::String?", where: "::String?", pluck: "::String?")

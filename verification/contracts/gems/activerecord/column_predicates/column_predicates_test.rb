@@ -14,7 +14,7 @@ class ColumnPredicatesTest < Minitest::Test
   include Contracts::ContractCase
 
   def sheet(body, name: "Parcel", columns: nil)
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     columns ||= [{ name: "label", type: "::String?", kind: :string }]
     model = { columns:, blocked: [], associations: [] }
     PortableModelSheet.new(name, model, klass).tap do |sheet|

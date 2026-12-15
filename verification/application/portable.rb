@@ -6,7 +6,8 @@ require "json"
 require "fileutils"
 require "tmpdir"
 require "rbs"
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
+require_relative "portable_models"
 require_relative "../models/portable_scanned_model"
 require_relative "portable_probes"
 require_relative "../contracts/contracts"
@@ -331,7 +332,7 @@ module Portable
     rows = report.fetch(:models)
     models = PortableScannedModel.all(rows, files, schema)
     declared = yield("scanned", +"", models)
-    text = PortableSchema.render(report) + declared
+    text = PortableModels.render(report) + declared
     RBS::Parser.parse_signature(text)
     text
   end
@@ -344,7 +345,7 @@ module Portable
     end
     schema = File.binread("#{root}/db/schema.rb")
     lock = File.binread("#{root}/Gemfile.lock")
-    report = PortableSchema.scan(files.select { |name, _| name.start_with?("app/") }, schema, booted_tables(output, files))
+    report = Schema.scan(files.select { |name, _| name.start_with?("app/") }, schema, booted_tables(output, files))
     # Whether the booted copy saw a default scope on the model. The model's
     # text cannot say "none": a concern, a parent class, or a gem can add
     # one. Without a booted copy the row says nothing.

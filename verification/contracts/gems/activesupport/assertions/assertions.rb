@@ -14,7 +14,7 @@
 require "prism"
 require_relative "../../../contract"
 require "readers/class_body"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../../../../lib/sigfactory/outline"
 require_relative "tails"
 
@@ -249,7 +249,7 @@ module Contracts
       parents = PARENTS + BASES.keys
       modules = namespaces(app_files)
       # The app's Active Record models, which the model contracts declare.
-      models = PortableSchema.model_nodes(app_files, true).select { |_, defs| defs.any? { _2.superclass&.slice == "ApplicationRecord" } }
+      models = Schema.model_nodes(app_files, true).select { |_, defs| defs.any? { _2.superclass&.slice == "ApplicationRecord" } }
       # The modules the autoloader makes for nested directories, such as
       # Accounts::OutsideApps for app/controllers/accounts/outside_apps/, where no
       # file defines the name.
@@ -260,11 +260,11 @@ module Contracts
         dirs = parts[2...-1].reject { _1 == "concerns" }.map { |dir| dir.split("_").map(&:capitalize).join }
         (2..dirs.size).map { dirs.first(_1).join("::") }
       end.uniq - defined - models.keys
-      nodes = PortableSchema.model_nodes(files)
+      nodes = Schema.model_nodes(files)
       files.each do |path, text|
         # A top-level class written in one of the app's modules, such as
         # class GithubFetcher::RepoTest.
-        PortableSchema.parse(text).grep(Prism::ClassNode).each do |node|
+        Schema.parse(text).grep(Prism::ClassNode).each do |node|
           name = node.constant_path.slice
           parts = name.split("::")
           next unless name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)+\z/) && modules.include?(parts.first)
@@ -275,7 +275,7 @@ module Contracts
         end
         # The same class written inside the module, such as
         # module ApplicationCable; class ConnectionTest.
-        PortableSchema.parse(text).grep(Prism::ModuleNode).each do |outer|
+        Schema.parse(text).grep(Prism::ModuleNode).each do |outer|
           next unless outer.constant_path.is_a?(Prism::ConstantReadNode) && modules.include?(outer.constant_path.slice)
           (outer.body&.body || []).grep(Prism::ClassNode).each do |node|
             next unless node.constant_path.is_a?(Prism::ConstantReadNode)

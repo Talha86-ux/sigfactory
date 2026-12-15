@@ -15,7 +15,8 @@
 require "digest"
 require "prism"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
+require_relative "../../../../application/portable_models"
 require "readers/replaced_returns"
 require_relative "../../../../queries/portable_model_queries"
 # The Prism helpers that the concern and singular association stages share.
@@ -91,7 +92,7 @@ module Contracts
           extension = methods.map { "  def #{_1.fetch(:name)}: () -> #{query}\n" }.join
           added << "interface #{query}\n#{ordinary}#{extension}end\ninterface #{chain}\n#{negation}end\n"
         end
-        PortableModelQueries.add_methods(rbs, PortableSchema.header(rbs, target),
+        PortableModelQueries.add_methods(rbs, PortableModels.header(rbs, target),
           "  def self.scope: #{commands.join("\n    | ")}\n#{readers.join}")
       end
       # The readers and the scope overloads go inside the class and the
@@ -167,7 +168,7 @@ module Contracts
       # the note, after the column of its `do`.
       def scan(files, models, evidence, included: false, &takes_note)
         return [] unless evidence["scope"]
-        groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+        groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
         reserved = evidence.fetch("reserved_relation_methods")
         hosted = included ? concern_scopes(files, models.to_set { _1.fetch(:name) }) : {}
         models.flat_map do |model|
@@ -240,7 +241,7 @@ module Contracts
         args = call.arguments&.arguments
         return unless !call.receiver && !call.safe_navigation? && args&.size == 2 && args.first.is_a?(Prism::SymbolNode)
         name = args.first.unescaped
-        return if reserved.include?(name) || !name.match?(PortableSchema::IDENT)
+        return if reserved.include?(name) || !name.match?(Schema::IDENT)
         body = args.last
         return unless body.is_a?(Prism::LambdaNode)
         arity = plain_arity(body)
@@ -276,7 +277,7 @@ module Contracts
         methods = block.body.body.map do |method|
           return unless method.is_a?(Prism::DefNode) && !method.receiver && !method.parameters
           name = method.name.to_s
-          return if reserved.include?(name) || !name.match?(PortableSchema::IDENT)
+          return if reserved.include?(name) || !name.match?(Schema::IDENT)
           call = PortableNamedScopes.single(method.body)
           return unless PortableNamedScopes.implicit_call?(call, :order)
           order = PortableNamedScopes.keywords(call)

@@ -16,17 +16,17 @@ class PortableModelQueriesTest < Minitest::Test
 
   def test_limits_scope_lambdas_to_literal_target_columns
     edge = { kind: :has_many, name: "parcels", target: "Parcel", line: 1 }
-    call = PortableSchema.parse("has_many :parcels, -> { order(:label) }, dependent: :destroy").first
+    call = Schema.parse("has_many :parcels, -> { order(:label) }, dependent: :destroy").first
     assert_equal ["label"], PortableModelQueries.association_contract(edge, call, ["label"]).fetch(:order)
     assert_nil PortableModelQueries.association_contract(edge, call, ["id"])
-    dynamic = PortableSchema.parse("has_many :parcels, -> { order(pref) }").first
+    dynamic = Schema.parse("has_many :parcels, -> { order(pref) }").first
     assert_nil PortableModelQueries.association_contract(edge, dynamic, ["label"])
   end
 
   def test_records_literal_through_and_polymorphic_declaration_shapes
-    through = PortableSchema.parse("has_many :parcels, through: :orders").first
-    polymorphic = PortableSchema.parse("has_many :comments, as: :commentable").first
-    dynamic = PortableSchema.parse("has_many :parcels, through: other_scope").first
+    through = Schema.parse("has_many :parcels, through: :orders").first
+    polymorphic = Schema.parse("has_many :comments, as: :commentable").first
+    dynamic = Schema.parse("has_many :parcels, through: other_scope").first
     assert_equal [:has_many, "parcels", "through: :orders", true],
       PortableModelQueries.association_declaration(through).values_at(:kind, :name, :options, :declaration_only)
     assert_equal "as: :commentable", PortableModelQueries.association_declaration(polymorphic).fetch(:options)

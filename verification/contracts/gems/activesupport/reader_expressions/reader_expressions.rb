@@ -14,7 +14,7 @@ require "digest"
 require "prism"
 require_relative "../../../contract"
 require_relative "../../../../dependencies/dependency_composition"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class ReaderExpressions < Contract
@@ -56,7 +56,7 @@ module Contracts
           returns[[owner, method.name]] = overload.type.return_type if overload.to_s.start_with?("() -> ")
         end
       end
-      groups = PortableSchema.model_nodes(files.select { |file, _| file.start_with?("app/models/") }, true)
+      groups = Schema.model_nodes(files.select { |file, _| file.start_with?("app/models/") }, true)
       models.flat_map do |model|
         owner = "::#{model.fetch(:owner)}"
         entries = groups.fetch(model.fetch(:owner))

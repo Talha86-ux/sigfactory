@@ -141,7 +141,7 @@ module Contracts
     end
 
     def self.model_parameter(files, models)
-      groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+      groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
       models.filter_map do |model|
         entries = groups[model[:owner]]
         next unless entries.one?
@@ -159,7 +159,7 @@ module Contracts
     end
 
     def self.controller_defs(files, controllers)
-      classes = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
+      classes = Schema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
       controllers.flat_map do |row|
         klass = classes.fetch(row[:owner]).first.last
         (klass.body&.body || []).grep(Prism::DefNode).map { _1.name.to_s }
@@ -181,7 +181,7 @@ module Contracts
       owners = replacing.map { |path, text| sole_model(path, text, models) }
       return [] if owners.include?(nil)
       # A model that inherits from one that replaces to_param replaces it too.
-      parents = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+      parents = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
         .transform_values { |entries| entries.map { |_, node| node.superclass&.slice&.delete_prefix("::") } }
       replaced = owners.uniq
       loop do
@@ -198,7 +198,7 @@ module Contracts
     # no model with Active Record's to_param.
     def self.sole_model(path, text, models)
       return unless path.start_with?("app/models/") && !path.start_with?("app/models/concerns/")
-      *loads, klass = PortableSchema.parse(text)
+      *loads, klass = Schema.parse(text)
       # A required file is read on its own, as any other file of the app is.
       return unless klass.is_a?(Prism::ClassNode) && loads.all? { RoutePlan.required(_1) }
       owner = klass.constant_path.slice

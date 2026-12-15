@@ -22,7 +22,7 @@ Its report, `readers`, lists each reader it named.
 
 The facts come from two shared readers:
 
-- The schema reader (`models/portable_schema.rb`) puts `references` on a column that a foreign key of `schema.rb` is on: `add_foreign_key` and `t.foreign_key` in a table's block. With no `column:`, the column is the singular of the target table under the conventional inflection the reader assumes for every table.
+- The schema reader (`readers/schema.rb`) puts `references` on a column that a foreign key of `schema.rb` is on: `add_foreign_key` and `t.foreign_key` in a table's block. With no `column:`, the column is the singular of the target table under the conventional inflection the reader assumes for every table.
 - The booted copy (`models/writer_conformance.rb`) says `default_scoped` for each model: a default scope that Active Record would add to a query, from the class, a concern, a parent class, or a gem, or a `default_scope` class method of the application's. The text of the model cannot say there is none.
 
 ## What it stands on

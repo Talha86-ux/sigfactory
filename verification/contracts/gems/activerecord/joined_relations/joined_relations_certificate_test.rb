@@ -10,7 +10,7 @@
 require "minitest/autorun"
 require "json"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "joined_relations"
 
@@ -21,7 +21,7 @@ class JoinedRelationsCertificateTest < Minitest::Test
   SEEN = RULE::SEEN.transform_keys(&:to_s).merge(RULE::COLLECTION_QUERIES.to_h { [_1.to_s, true] })
 
   def sheet(name, model)
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\nend").first
     PortableModelSheet.new(name, model, klass).tap do |sheet|
       sheet.key("id", write: "::Integer?", where: "::Integer?", pluck: "::Integer?")
       sheet.found(collection: true, left_arms: [])

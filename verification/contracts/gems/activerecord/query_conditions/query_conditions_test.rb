@@ -8,7 +8,7 @@
 require "minitest/autorun"
 require "hegel"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "query_conditions"
 
@@ -20,7 +20,7 @@ class QueryConditionsTest < Minitest::Test
   TIME = Contracts::QueryConditions::TIME_INPUT
 
   def sheet(body, name: "Parcel", table: "parcels")
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     model = { table:, blocked: [],
       columns: [{ name: "id", type: "::Integer?" }, { name: "label", type: "::String?" }, { name: "seen_at", type: TIME },
         { name: "weight" }],

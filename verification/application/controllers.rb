@@ -8,13 +8,13 @@
 # Boundary: this file reads source text. It loads no gem of the
 # application and writes no signature.
 
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
 
 module Controllers
   BASES = %w[ActionController::Base ActionController::API].freeze
 
   def self.of(files)
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
+    groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/controllers/") }, true)
     rows = {}
     loop do
       base = rows.size

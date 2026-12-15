@@ -139,7 +139,7 @@ module Contracts
         end
         escapes << path unless (roots - allowed).empty?
       end
-      groups = PortableSchema.model_nodes(checked.select { |path, _| path.start_with?("app/controllers/") }, true)
+      groups = Schema.model_nodes(checked.select { |path, _| path.start_with?("app/controllers/") }, true)
       candidates = controllers.flat_map do |controller|
         name = controller.fetch(:owner)
         path, klass = groups.fetch(name).first

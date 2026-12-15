@@ -86,7 +86,7 @@ that reopened classes agree on their type parameters.
 
 The application surface (`Rails.application`, its configuration options, its route set, and the classes that include its URL helpers) is a folder contract: [contracts/gems/railties/application_surface](../contracts/gems/railties/application_surface/README.md).
 
-[Schema readers](../models/portable_schema.rb) require a conventional top-level
+[Schema readers](../readers/schema.rb) require a conventional top-level
 ApplicationRecord hierarchy, matching snake-case stems with a simple
 plural s, and visible keys for direct associations. They rely on ordinary
 Rails dispatch, no later redefinitions and standard column codecs.

@@ -2,9 +2,9 @@
 
 require "prism"
 require "rbs"
-require_relative "portable_schema"
+require_relative "../readers/schema"
 
-# One model as the scan read it (portable_schema.rb). Each column and each
+# One model as the scan read it (readers/schema.rb). Each column and each
 # association of the model is a reader, which the scan typed or left with
 # the reason. A stage that runs before the render types a reader that the
 # scan left, and the render writes every reader that has a type.
@@ -26,7 +26,7 @@ class PortableScannedModel
   # The models of one scan, each with the others in reach: an association
   # is read against every model and every table.
   def self.all(rows, files, schema)
-    tables = PortableSchema.tables(schema)
+    tables = Schema.tables(schema)
     rows.map { new(_1, rows, files, tables) }
   end
 
@@ -52,7 +52,7 @@ class PortableScannedModel
   # The model's class as it is written. The scan keeps a class that
   # opens at the top level of its file, so that is where it is found.
   def klass
-    @klass ||= PortableSchema.parse(source).grep(Prism::ClassNode).find { _1.constant_path.slice == name && _1.location.start_line == line } or
+    @klass ||= Schema.parse(source).grep(Prism::ClassNode).find { _1.constant_path.slice == name && _1.location.start_line == line } or
       raise "#{path} holds no class #{name} at line #{line}"
   end
 
@@ -68,7 +68,7 @@ class PortableScannedModel
   # What the scan reads from an association's call when the call may hold
   # what the scan refuses by itself, such as a module to extend the
   # collection with. The answer has a type, or the reason it has none.
-  def scanned(call, **allowed) = PortableSchema.edge(row, call, @rows, @tables, **allowed).except(:kind, :name, :line)
+  def scanned(call, **allowed) = Schema.edge(row, call, @rows, @tables, **allowed).except(:kind, :name, :line)
 
   def said = @entries += 1
 

@@ -2,7 +2,7 @@
 
 require "digest"
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../typed_ids/typed_ids"
 
 # The contract of a money column: a model that says
@@ -56,7 +56,7 @@ module Contracts
       models = page.models
       codec = page.asked[CODEC] or page.stop("no local money codec")
       page.stop("money codec source differs from the application's") unless Digest::SHA256.hexdigest(page.files.fetch(CODEC)) == codec
-      definitions = PortableSchema.model_nodes(page.files.select { |path, _| path.start_with?("app/", "lib/") }).fetch("Money", [])
+      definitions = Schema.model_nodes(page.files.select { |path, _| path.start_with?("app/", "lib/") }).fetch("Money", [])
       page.stop("money codec has another class declaration") unless definitions.map(&:first) == [CODEC]
       fields = bindings(page.files, models.map(&:row))
       return if fields.empty?
@@ -127,7 +127,7 @@ module Contracts
       # The integer columns that a model reads with the money codec, and
       # that the class body names nowhere else.
       def bindings(files, models)
-        groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+        groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
         models.flat_map do |model|
           owner = model.fetch(:owner)
           node = groups.fetch(owner).first.last
@@ -137,7 +137,7 @@ module Contracts
             name = attribute(call) or next
             matching = calls.select do |other|
               %i[attribute enum serialize normalizes encrypts store attr_reader attr_accessor alias_attribute].include?(other.name) &&
-                (other.arguments&.arguments || []).any? { PortableSchema.literal(_1) == name }
+                (other.arguments&.arguments || []).any? { Schema.literal(_1) == name }
             end
             column = model.fetch(:columns).find { _1[:name] == name }
             overridden = statements.grep(Prism::DefNode).any? { %W[#{name} #{name}=].include?(_1.name.to_s) }

@@ -12,6 +12,7 @@ require "json"
 require_relative "../../../contract_case"
 require_relative "../../../../models/portable_scanned_model"
 require_relative "polymorphic_associations"
+require_relative "../../../../application/portable_models"
 
 class PolymorphicAssociationsCertificateTest < Minitest::Test
   include Contracts::ContractCase
@@ -33,11 +34,11 @@ class PolymorphicAssociationsCertificateTest < Minitest::Test
   def output(owner = "Owner", key_type = "::Integer?")
     table = "#{owner.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}s"
     files, schema = files(owner), schema(table)
-    report = PortableSchema.scan(files, schema)
+    report = Schema.scan(files, schema)
     report.fetch(:models).find { _1[:owner] == owner }.fetch(:columns).find { _1[:name] == "id" }[:type] = key_type
     models = PortableScannedModel.all(report.fetch(:models), files, schema)
     text, noted = written("polymorphic_associations", files:, models:, sources: {}, seen: SEEN)
-    [PortableSchema.render(report) + text, { rows: JSON.parse(JSON.generate(noted.fetch(:rows))) }]
+    [PortableModels.render(report) + text, { rows: JSON.parse(JSON.generate(noted.fetch(:rows))) }]
   end
 
   def certify(text, report) = certified("polymorphic_associations", report:, signatures: text)

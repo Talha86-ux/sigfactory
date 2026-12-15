@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../dependencies/locked_files"
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
+require_relative "../application/portable_models"
 require_relative "../models/portable_enum"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
@@ -112,7 +113,7 @@ module PortableModelQueries
     keys = order.is_a?(Hash) ? order.keys : order
     return if scope && (!keys || !(keys - fields).empty?)
     return if args.size > 1
-    recognized = PortableSchema.association_options(args.first, extension: edge[:extension], class_name: edge[:class_name],
+    recognized = Schema.association_options(args.first, extension: edge[:extension], class_name: edge[:class_name],
       polymorphic: edge[:polymorphic], belongs_to: edge[:kind] == :belongs_to) or return
     options = recognized.map { |key, type| "#{key}: #{type}" }.join(", ") unless recognized.empty?
     edge.slice(:kind, :name, :target, :line, :block_extension).merge(order:, options:)
@@ -122,11 +123,11 @@ module PortableModelQueries
     return unless call.name == :has_many && !call.receiver && !call.block
     args = call.arguments&.arguments
     return unless args&.size == 2 && args.first.is_a?(Prism::SymbolNode) && args.last.is_a?(Prism::KeywordHashNode)
-    name = PortableSchema.literal(args.first)
+    name = Schema.literal(args.first)
     return unless name && args.last.elements.one?
     option = args.last.elements.first
     return unless option.is_a?(Prism::AssocNode) && %w[through: as:].include?(option.key.slice) && option.value.is_a?(Prism::SymbolNode)
-    value = PortableSchema.literal(option.value)
+    value = Schema.literal(option.value)
     return unless value
     { kind: :has_many, name:, line: call.location.start_line, options: "#{option.key.slice} :#{value}", declaration_only: true }
   end
@@ -168,9 +169,9 @@ module PortableModelQueries
 
   def self.survey(text, files, report, observation, _conformance_path)
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
-    groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
+    groups = Schema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
     edges = models.values.flat_map do |model|
-      model.fetch(:associations).select { PortableSchema.direct_collection?(_1) }
+      model.fetch(:associations).select { Schema.direct_collection?(_1) }
     end
     attributes = models.transform_values { attributes(_1) }
     contracts = {}
@@ -356,10 +357,10 @@ module PortableModelQueries
   # the schema stage declared, and the interfaces that are this stage's.
   def self.write(rbs, sheet)
     target = sheet.target
-    add_methods(rbs, PortableSchema.header(rbs, target), sheet.members(:model))
+    add_methods(rbs, PortableModels.header(rbs, target), sheet.members(:model))
     # find_by(conditions) is where(conditions).take (finder_methods.rb), so
     # several keys, or an association's, take the conditions where takes.
-    extend_finders(rbs, PortableSchema.header(rbs, target), target)
+    extend_finders(rbs, PortableModels.header(rbs, target), target)
     add_methods(rbs, "interface #{target}::_Rows", sheet.members(:collection)) if sheet.facts.fetch(:collection)
     rbs << "interface #{target}::_WhereChain\n#{sheet.members(:chain)}end\n"
     rbs << "interface #{target}::_Query\n#{sheet.members(:relation)}end\n"

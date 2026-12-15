@@ -17,7 +17,7 @@
 # runs the predicates on the bundle's own Active Record.
 
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 
 module Contracts
   class ColumnPredicates < Contract
@@ -40,7 +40,7 @@ module Contracts
         dirty_names = []
         sheet.model.fetch(:columns).each do |column|
           column_name = column.fetch(:name).to_s
-          next unless column_name.match?(PortableSchema::IDENT)
+          next unless column_name.match?(Schema::IDENT)
           predicate = "#{column_name}?"
           unless instance_defs.include?(predicate) || sheet.declares?("  def #{predicate}:", upto: :predicates)
             sheet.member(:predicates, "  def #{predicate}: () -> bool\n", on: %i[model])
@@ -49,7 +49,7 @@ module Contracts
         end
         sheet.model.fetch(:columns).each do |column|
           column_name = column.fetch(:name).to_s
-          next unless column_name.match?(PortableSchema::IDENT)
+          next unless column_name.match?(Schema::IDENT)
           ["#{column_name}_changed?", "#{column_name}_previously_changed?", "saved_change_to_#{column_name}?", "will_save_change_to_#{column_name}?"].each do |dirty|
             next if instance_defs.include?(dirty) || sheet.declares?("  def #{dirty}:", upto: :dirty)
             sheet.member(:dirty, "  def #{dirty}: (?from: untyped, ?to: untyped) -> bool\n", on: %i[model])

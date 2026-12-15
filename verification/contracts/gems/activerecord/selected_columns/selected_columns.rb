@@ -21,7 +21,7 @@
 # selects on the bundle's own Active Record.
 
 require_relative "../../../contract"
-require_relative "../../../../models/portable_schema"
+require "readers/schema"
 require_relative "../../../../queries/portable_model_queries"
 
 module Contracts
@@ -57,7 +57,7 @@ module Contracts
       seen = page.observed.fetch("forms")
       return unless FORMS.all? { seen.include?(_1) }
       rows = sheets.filter_map do |sheet|
-        columns = sheet.model.fetch(:columns).map { _1.fetch(:name).to_s }.select { _1.match?(PortableSchema::IDENT) }
+        columns = sheet.model.fetch(:columns).map { _1.fetch(:name).to_s }.select { _1.match?(Schema::IDENT) }
         next if columns.empty?
         text = members(sheet.target, columns)
         written_on_class = !sheet.overridden.intersect?(%i[select reselect])

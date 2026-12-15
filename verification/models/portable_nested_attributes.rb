@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require_relative "portable_schema"
+require_relative "../readers/schema"
 
 module PortableNestedAttributes
   def self.declaration(call)
     return unless call.name == :accepts_nested_attributes_for && !call.receiver && !call.block
     args = call.arguments&.arguments
     return unless args&.one? && args.first.is_a?(Prism::SymbolNode)
-    PortableSchema.literal(args.first)
+    Schema.literal(args.first)
   end
 
   def self.scan(model, klass, models, contracts, observation)
@@ -22,7 +22,7 @@ module PortableNestedAttributes
     calls.group_by(&:first).values.filter_map do |group|
       next unless group.one?
       association, line = group.first
-      edge = model.fetch(:associations).find { _1[:name] == association && PortableSchema.direct_collection?(_1) }
+      edge = model.fetch(:associations).find { _1[:name] == association && Schema.direct_collection?(_1) }
       next unless edge && contracts.any? { _1[:name] == association && _1[:target] == edge[:target] }
       field = "#{association}_attributes"
       next if existing.any? { _1[:name] == field } || defined.include?("#{field}=")

@@ -10,7 +10,7 @@
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "saved_belongs_to_readers"
 
 class SavedBelongsToReadersTest < Minitest::Test
@@ -90,7 +90,7 @@ class SavedBelongsToReadersTest < Minitest::Test
   RUBY
 
   def test_the_schema_reader_puts_each_foreign_key_on_its_column
-    slips = PortableSchema.tables(SCHEMA).fetch("slips")
+    slips = Schema.tables(SCHEMA).fetch("slips")
     assert_equal({ "holder_id" => "holders", "keeper_id" => "holders", "desk_id" => "desks", "tray_id" => "trays" },
       slips.filter_map { |name, column| [name, column[:references]] if column[:references] }.to_h)
   end

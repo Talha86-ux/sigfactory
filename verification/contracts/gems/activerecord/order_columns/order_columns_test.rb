@@ -7,7 +7,7 @@
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
-require_relative "../../../../models/portable_schema"
+require_relative "../../../../readers/schema"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "order_columns"
 
@@ -17,7 +17,7 @@ class OrderColumnsTest < Minitest::Test
   SEEN = Contracts::OrderColumns::SEEN.transform_keys(&:to_s)
 
   def sheet(body, name: "Parcel", columns: %w[id label], write: %w[id label])
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     model = { columns: columns.map { { name: _1, type: "::String?", kind: :string } }, blocked: [], associations: [] }
     PortableModelSheet.new(name, model, klass).tap do |sheet|
       write.each { sheet.key(_1, write: "::String?", where: "::String?", pluck: "::String?") }

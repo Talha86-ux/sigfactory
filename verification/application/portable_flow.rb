@@ -5,7 +5,7 @@
 # or a single-key find_by, which the effect, action, and scalar stages
 # read as well. The contract itself is in its folder.
 
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
 
 module PortableFlow
   def self.result(call, fixtures, bindings, models)
@@ -30,7 +30,7 @@ module PortableFlow
       prior = bindings[receiver.receiver.name]
       return unless prior && !prior[:optional]
       edge = models.fetch(prior[:owner])[:associations].find do |candidate|
-        candidate[:name] == receiver.name.to_s && PortableSchema.direct_collection?(candidate)
+        candidate[:name] == receiver.name.to_s && Schema.direct_collection?(candidate)
       end
       model = models[edge[:target]] if edge
     end

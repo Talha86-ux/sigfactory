@@ -92,7 +92,7 @@ class EffectsTest < Minitest::Test
   end
 
   def reads(body)
-    klass = PortableSchema.parse("class StampTest; test 'works' do; member = parcels(:one); #{body}; end; end").first
+    klass = Schema.parse("class StampTest; test 'works' do; member = parcels(:one); #{body}; end; end").first
     Contracts::Effects.local_reads(klass, { "parcels" => { owner: "Parcel", labels: ["one"] } }).values
   end
 

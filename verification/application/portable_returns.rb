@@ -2,7 +2,7 @@
 
 # Direct association filters and one-key lookups only. The inferred
 # result is conditional on normal return and ordinary Rails dispatch.
-require_relative "../models/portable_schema"
+require_relative "../readers/schema"
 
 module PortableReturns
   def self.direct(node)
@@ -19,7 +19,7 @@ module PortableReturns
     expr = method.body.body.first
     return unless expr.is_a?(Prism::CallNode) && direct(expr.receiver) && !expr.safe_navigation?
     return if expr.breadth_first_search { |node| %i[return_node break_node].include?(node.type) }
-    edge = model[:associations].find { _1[:name] == expr.receiver.name.to_s && PortableSchema.direct_collection?(_1) }
+    edge = model[:associations].find { _1[:name] == expr.receiver.name.to_s && Schema.direct_collection?(_1) }
     return unless edge
     target = models.fetch(edge[:target])
     case expr.name

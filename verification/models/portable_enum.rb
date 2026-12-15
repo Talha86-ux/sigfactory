@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "portable_schema"
+require_relative "../readers/schema"
 
 module PortableEnum
   CODE = /\A[a-zA-Z0-9_-]+\z/
@@ -18,7 +18,7 @@ module PortableEnum
     node.elements.map do |pair|
       return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
       label = pair.key.unescaped
-      return unless PortableSchema::IDENT.match?(label)
+      return unless Schema::IDENT.match?(label)
       value = pair.value
       if storage == :integer && value.is_a?(Prism::IntegerNode)
         [label, value.value]
@@ -34,7 +34,7 @@ module PortableEnum
     return unless storage == :integer && node.elements.any?
     return unless node.elements.all?(Prism::SymbolNode) || node.elements.all?(Prism::StringNode)
     labels = node.elements.map(&:unescaped)
-    return unless labels.all? { PortableSchema::IDENT.match?(_1) }
+    return unless labels.all? { Schema::IDENT.match?(_1) }
     labels.each_with_index.to_a
   end
 
@@ -83,7 +83,7 @@ module PortableEnum
       next false if other.equal?(call)
       (other.is_a?(Prism::DefNode) && %W[#{name} #{name}=].include?(other.name.to_s)) ||
         (other.is_a?(Prism::CallNode) && CONFIGURATIONS.include?(other.name) &&
-          (other.arguments&.arguments || []).any? { PortableSchema.literal(_1) == name })
+          (other.arguments&.arguments || []).any? { Schema.literal(_1) == name })
     end
     pairs = mapping(args[1], storage) or return
     option = default_option(args[2], pairs) or return

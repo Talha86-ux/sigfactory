@@ -204,7 +204,7 @@ class NamedScopesTest < Minitest::Test
 
   def test_scope_shapes
     parsed = lambda do |body, reserved = []|
-      call = PortableSchema.parse(body).first
+      call = Schema.parse(body).first
       NamedScopes.scope(call, "Parcel", { "sent_at" => "::Time?", "owner" => "::Owner?" }, ["sent_at"], reserved)
     end
     row = parsed.("scope :sent, -> { where.not(sent_at: nil) } do\n  def newest = order(sent_at: :desc)\nend")

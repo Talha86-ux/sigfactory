@@ -21,10 +21,10 @@ class VirtualAttributesTest < Minitest::Test
   SEEN = { kinds: %w[integer string boolean], reserved: %w[class save] }.freeze
 
   def sheet(body, name: "Parcel")
-    klass = PortableSchema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
+    klass = Schema.parse("class #{name} < ApplicationRecord\n#{body}\nend").first
     # The schema reader blocks every name a macro declares, the
     # attribute's own name too, as the pipeline's model rows hold it.
-    row = PortableSchema.model(name, "app/models/parcel.rb", klass, { "parcels" => { "note" => { kind: :text } } })
+    row = Schema.model(name, "app/models/parcel.rb", klass, { "parcels" => { "note" => { kind: :text } } })
     model = { columns: [{ name: "note", type: "::String?", kind: :text }], blocked: row.fetch(:blocked), associations: [{ name: "stamp" }] }
     PortableModelSheet.new(name, model, klass)
   end

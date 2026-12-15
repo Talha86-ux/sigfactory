@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A model's `errors` is now `ActiveModel::Errors`, on a record and on any object that includes `ActiveModel::Validations`, so `order.errors.nope` is refused. It was untyped. It stays untyped where a file of the app's checked code writes `@errors` on an object that may answer `errors`, such as in a module or in a class with a superclass or a mixin, and `sigfactory untyped` names the file. A write of `@errors` in a plain class, such as a parser that keeps a list of its own, does not count. The methods of `ActiveModel::Errors` stay untyped.
+
+- A write of a variable that a shipped type reads, such as `@_request`, no longer takes the type away when it is on the object of a plain class: a class whose statements in the checked code name no superclass but Object and mix no module in, and that the booted app agrees has none.
+
 - A query or an assignment that passes its conditions or attributes as a braced Hash, such as `Order.where({status: "paid"})` or `Order.create!({note: "x"})`, is now checked as the same call with keywords. It was refused because the only Hash it could take had String keys. A misspelled column or a wrong value in the braces is still refused, in the model's words.
 - In a mailbox, `mail` is `Mail::Message` and `inbound_email` is `ActionMailbox::InboundEmail` where no signature the app reads declares them, so `mail.in_reply_tooo` is now refused and a call such as `mail.to` or `mail.body` is no longer an untyped call. Both were untyped. As with `request`, each type is written only while the app holds the bodies sigfactory checked, and both stay untyped where a file of the app's checked code writes `@inbound_email` or calls a method named `show`, which writes a variable of that name in Action Mailbox. `sigfactory assumed` prints that the types take for granted that Action Mailbox makes each mailbox with the inbound email it routes. The skeleton now also holds `Mail::Message`, with untyped methods, in an app that loads the Mail gem.
 

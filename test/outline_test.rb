@@ -407,8 +407,9 @@ class OutlineTest < Minitest::Test
     assert_equal({}, outline("class Shop\n  def broken(\nend\n"))
   end
   # A write of a variable is any assignment of it, a target of several, or
-  # instance_variable_set with its name as a literal, on any object. A
-  # read, another variable, and a computed name are no write of it.
+  # instance_variable_set with its name as a literal. A read, another
+  # variable, and a computed name are no write of it. A write on self in a
+  # class is on that class's object; one on another receiver is on none.
   def test_writes_are_the_named_variables_the_text_assigns
     text = <<~RUBY
       class Stamp
@@ -425,9 +426,69 @@ class OutlineTest < Minitest::Test
       end
     RUBY
     names = %w[@_seal @_ink @_count @_left @_right @_page @_sheet @_read @_gone]
-    assert_equal %w[@_seal @_ink @_count @_left @_right @_page @_sheet], Sigfactory::Outline.writes(text, names)
-    assert_empty Sigfactory::Outline.writes(text, %w[@_read])
-    assert_empty Sigfactory::Outline.writes("@_seal = (", %w[@_seal])
+    assert_equal [["@_count", "Stamp"], ["@_ink", "Stamp"], ["@_left", "Stamp"], ["@_page", nil], ["@_right", "Stamp"], ["@_seal", "Stamp"], ["@_sheet", "Stamp"]],
+                 Sigfactory::Outline.writes_on(text, names).sort_by(&:first)
+    assert_empty Sigfactory::Outline.writes_on(text, %w[@_read])
+    assert_empty Sigfactory::Outline.writes_on("@_seal = (", %w[@_seal])
+  end
+
+  # A write in a module, at the top, in class << self, or in a block
+  # that can run on another object is on no class's object. A class
+  # nested in another is named with its nesting.
+  def test_a_write_on_another_self_has_no_class
+    text = <<~RUBY
+      @_ink = 0
+      module Ledger
+        def keep = @_ink = 1
+        class Page
+          def turn = @_ink = 2
+          class << self
+            def tear = @_ink = 3
+          end
+          def copy = Page.class_eval { @_ink = 4 }
+          def make = Class.new { def ink = @_ink = 5 }
+          def each_line = [1].each { @_ink = 6 }
+        end
+      end
+    RUBY
+    # Seven writes: at the top, in the module, in class << self, in the
+    # blocks of class_eval and Class.new, and two on a Page.
+    assert_equal({ nil => 5, "Ledger::Page" => 2 }, Sigfactory::Outline.writes_on(text, %w[@_ink]).map(&:last).tally)
+  end
+
+  # A class is mixed where its statement names a superclass, a body or a
+  # def of it calls include, extend, or prepend on self, another class
+  # names it as a superclass, or the text mixes a module into it, or may,
+  # from outside.
+  def test_mixed_names_the_classes_that_are_not_plain
+    text = <<~RUBY
+      class Plain
+        def initialize = @_ink = 1
+      end
+      class Child < Base
+      end
+      class Extended
+        def initialize = extend(Inks)
+      end
+      class Included
+        include Inks
+      end
+      class Opened
+        class << self
+          include Inks
+        end
+      end
+      Outside.include(Inks)
+      Reopened.class_eval { }
+      Sent.send(:include, Inks)
+      Made = Class.new(Maker)
+      module Inks
+        include Ink
+      end
+    RUBY
+    assert_equal %w[Base Child Extended Included Maker Opened Outside Reopened Sent], Sigfactory::Outline.mixed(text)
+    assert_empty Sigfactory::Outline.mixed("class Plain < Object\nend\n")
+    assert_empty Sigfactory::Outline.mixed("class Plain (\n")
   end
 
   # A call of a method is a call by its name on any receiver, a write of

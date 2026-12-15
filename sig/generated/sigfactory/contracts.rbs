@@ -67,8 +67,9 @@ module Sigfactory
     # a value their caller passes, such as `set_request!`: a call of one
     # in the app can put any value there. reaches is the
     # variable that a method reads through such a reader, as a `delegate`
-    # to it does, with the reader's writers: a write of the app's takes
-    # it away the same way.
+    # to it does, with the reader's writers, or the variable a def keeps
+    # its value in, as `@errors ||= Errors.new(self)` does: a write of the
+    # app's takes it away the same way.
     class Member < Data
       attr_reader owner(): String
 

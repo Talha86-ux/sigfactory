@@ -97,6 +97,18 @@ end
                  refusal(root("gems/parcel_post/stamp_strays" => HEAD + stray), cache: nil, members: stand_in))
   end
 
+  # A def that keeps its value in a variable has it as the variable its
+  # member reaches, so a write of the app's takes the type away; a def
+  # whose file writes no such variable is refused.
+  def test_a_def_that_keeps_its_value_reaches_its_variable
+    kept = %(    gives "ParcelPost::Stamp#code", "(?::Integer size) -> ::String", by: ["ParcelPost::Stamp#code"], keeps: "@code"\n)
+    dir = root("gems/parcel_post/stamp_kept" => HEAD + kept)
+    keeping = "module ParcelPost\n  class Stamp\n    def code(size = 1)\n      @code ||= size.to_s\n    end\n  end\nend\n"
+    member = locked({ STAMP => keeping }) { C.read(text(dir)).flat_map(&:typed).first }
+    assert_equal ["@code", []], [member.reaches, member.writers]
+    assert_match(/gives ParcelPost::Stamp#code, which keeps its value in @code, and #{STAMP} writes no @code/, refusal(dir))
+  end
+
   def test_a_method_the_reviewed_list_does_not_hold_is_refused
     dir = root("gems/parcel_post/stamp_unread" => HEAD + gives(by: '["ParcelPost::Stamp#ink"]'))
     assert_match(/stands by ParcelPost::Stamp#ink, and the reviewed list holds no body of it in a file the contract stands on \(parcel_post #{STAMP}\)\. .*method_review\.rb accept/, refusal(dir))
@@ -140,7 +152,7 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil }], contract.gives
     # A method of def self.name is named with a dot, as the reviewed list keys it.
     contract.gives("ParcelPost::Stamp#ink", "() -> ::String", by: ["ParcelPost.ink", "ParcelPost::<<self#press"])
     assert_equal ["ParcelPost.ink", "ParcelPost::<<self#press"], contract.gives.last.fetch(:by)
@@ -150,6 +162,8 @@ end
     assert_match(/through: goes without reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", through: "ParcelPost::Stamp#ink") }.message)
     assert_match(/through: names the reader/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", through: "ink") }.message)
     assert_match(/reads: goes without defined_by: and shape:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", defined_by: "attr_internal :seal", shape: "()") }.message)
+    assert_match(/keeps: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code", keeps: "code") }.message)
+    assert_match(/keeps: names the variable of a def, so it goes without reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", keeps: "@_seal") }.message)
     assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
   end
 

@@ -111,40 +111,6 @@ module Sigfactory
       found.sort
     end
 
-    # Which of the instance variables named the text writes, on any
-    # object: an assignment of any kind, one target of several, or
-    # `instance_variable_set` with the name as a literal. A write with a
-    # computed name is not seen. A type of a library's reader of a variable
-    # is the type of what the library writes there, so a write of the
-    # app's own takes it away.
-    # @rbs text: String
-    # @rbs names: Array[String]
-    #: (String, Array[String]) -> Array[String]
-    def self.writes(text, names)
-      wanted = names.select { text.include?(_1) }
-      return [] if wanted.empty?
-
-      result = Prism.parse(text)
-      return [] unless result.success?
-
-      found = [] #: Array[String]
-      queue = [result.value] #: Array[Prism::Node]
-      while (node = queue.pop)
-        case node
-        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
-             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
-          found << node.name.to_s
-        when Prism::CallNode
-          first = node.arguments&.arguments&.first
-          if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
-            found << first.unescaped
-          end
-        end
-        queue.concat(node.compact_child_nodes)
-      end
-      wanted & found
-    end
-
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. A type of a
@@ -174,6 +140,125 @@ module Sigfactory
         queue.concat(node.compact_child_nodes)
       end
       wanted & found
+    end
+
+    # Where the text writes the instance variables named, as `writes`
+    # sees them, each with the plain class whose own object the write is
+    # on, or nil. A write is on a plain class's object when it sits in
+    # the body of a class statement, or in a def there, and on self: not
+    # in a module, not at the top, not in `class << self`, and not in a
+    # block of an `_eval` or `_exec` call, which can change self. A
+    # write of `instance_variable_set` with a receiver is on that
+    # receiver, so it has none. A class is plain in the text when its
+    # statements name no superclass but Object, and its body calls no
+    # include, extend, or prepend; `plain` says which classes some text
+    # makes not plain. A library's object that a reader of the variable
+    # belongs to can only be an instance of a class that is not plain, so
+    # a write on a plain class's object leaves the variable to the
+    # library.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[[String, String?]]
+    def self.writes_on(text, names)
+      wanted = names.select { text.include?(_1) }
+      return [] if wanted.empty?
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[[String, String?]]
+      queue = [[result.value, nil]] #: Array[[Prism::Node, String?]]
+      nesting = {} #: Hash[Prism::Node, Array[String]]
+      nesting[result.value] = []
+      while (pair = queue.pop)
+        node, owner = pair
+        around = nesting.fetch(node)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+          found << [node.name.to_s, owner] if wanted.include?(node.name.to_s)
+        when Prism::CallNode
+          first = node.arguments&.arguments&.first
+          if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && wanted.include?(first.unescaped)
+            found << [first.unescaped, node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil]
+          end
+        end
+        inner, inner_nesting = within(node, owner, around)
+        node.compact_child_nodes.each do |child|
+          nesting[child] = inner_nesting
+          queue << [child, inner]
+        end
+      end
+      found
+    end
+
+    # The self that a node's children run on, as writes_on reads it, and
+    # the names of the classes and modules around them.
+    # @rbs node: Prism::Node
+    # @rbs owner: String?
+    # @rbs around: Array[String]
+    #: (Prism::Node, String?, Array[String]) -> [String?, Array[String]]
+    def self.within(node, owner, around)
+      case node
+      when Prism::ClassNode
+        name = [*around, node.constant_path.slice.delete_prefix("::")].join("::")
+        [name, [*around, node.constant_path.slice.delete_prefix("::")]]
+      when Prism::ModuleNode
+        [nil, [*around, node.constant_path.slice.delete_prefix("::")]]
+      when Prism::SingletonClassNode
+        [nil, around]
+      when Prism::CallNode
+        # A block of Class.new or Struct.new runs on the class it makes.
+        made = node.name == :new && %w[Class Module Struct Data].include?(node.receiver&.slice.to_s.delete_prefix("::"))
+        node.name.end_with?("_eval", "_exec") || made ? [nil, around] : [owner, around]
+      else
+        [owner, around]
+      end
+    end
+
+    # The last names of the classes that the text makes not plain: one
+    # whose class statement names a superclass other than Object, one
+    # whose body or defs call include, extend, or prepend, one that a class
+    # statement or `Class.new` names as its superclass, and one that the
+    # text calls include, extend, prepend, or an `_eval` or `_exec`
+    # method on, or `send` and its kin, since those can mix a module in.
+    # A last name stands for every class of that name, which may make a
+    # plain class look mixed, never the other way.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.mixed(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
+      found = [] #: Array[String]
+      queue = [[result.value, nil]] #: Array[[Prism::Node, String?]]
+      while (pair = queue.pop)
+        node, body_of = pair
+        inner = body_of
+        case node
+        when Prism::ClassNode
+          name = node.constant_path.slice.split("::").last.to_s
+          if (parent = node.superclass) && !%w[Object ::Object BasicObject ::BasicObject].include?(parent.slice)
+            found << name
+            (named = last.(parent)) && found << named
+          end
+          inner = name
+        when Prism::ModuleNode
+          inner = nil
+        when Prism::CallNode
+          mixing = %i[include extend prepend].include?(node.name)
+          found << body_of if mixing && body_of && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+          if (mixing || node.name.end_with?("_eval", "_exec") || %i[send public_send __send__].include?(node.name)) && (named = last.(node.receiver))
+            found << named
+          end
+          if node.name == :new && last.(node.receiver) == "Class" && (named = last.(node.arguments&.arguments&.first))
+            found << named
+          end
+        end
+        node.compact_child_nodes.each { queue << [_1, inner] }
+      end
+      found.uniq.sort
     end
 
     # Walks a whole tree for the constants it names, keeping the nesting.

@@ -162,7 +162,7 @@ module Sigfactory
     def write_signatures(project, facts, declared, sources)
       unless facts.types_from_bodies
         @workspace.forget_decisions
-        return [@workspace.write_signatures(facts, declared, sources, written: written(project)), Results::NONE, []]
+        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts)), Results::NONE, []]
       end
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
@@ -246,8 +246,9 @@ module Sigfactory
     # The variables that a contract's reader reads and the checked code
     # writes, each with a file that writes it.
     # @rbs project: Project
-    #: (Project) -> Hash[String, String]
-    def written(project) = @workspace.written_variables(project.checked_files)
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Hash[String, String]
+    def written(project, facts) = @workspace.written_variables(project.checked_files, facts)
 
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
@@ -483,7 +484,7 @@ module Sigfactory
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
       project, facts, _, unsaved, declared, sources = prepared
-      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project))
+      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       wanted = paths.map { @workspace.relative(_1) }
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
@@ -528,7 +529,7 @@ module Sigfactory
           @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
           return nil
         end
-        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project)))
+        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts)))
           @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
           return nil
         end
@@ -765,7 +766,7 @@ module Sigfactory
         reason = template.unread or next
         [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil)]
       end #: Array[[String, Facts::Untyped]]
-      entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project))
+      entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts))
       entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|
         if json
           @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix })

@@ -578,6 +578,53 @@
         }
       ],
       "assumed": []
+    },
+    {
+      "name": "activemodel/model_errors: ActiveModel::Validations#errors",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#errors@0",
+          "bodies": [
+            "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7"
+          ]
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#initialize_dup@0",
+          "bodies": [
+            "160edb51ac53be5fddfd9b5b7271710e1fbf6c2ccc9ee12cdb99bb784953c489"
+          ]
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#init_internals@0",
+          "bodies": [
+            "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Validations",
+          "name": "errors",
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveModel::Errors",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@errors",
+          "writers": []
+        }
+      ],
+      "assumed": [
+        "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces"
+      ]
     }
   ]
 }

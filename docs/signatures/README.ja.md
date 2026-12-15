@@ -82,7 +82,7 @@ sigfactory は検査対象ファイル内で未解決の定数を収集し、そ
 ### 確かめた型を持つライブラリのメソッド
 
 読み込み済みの RBS に宣言がないことのあるライブラリのメソッドについて、sigfactory はいくつかの型を、確かめたときのメソッドの本体とともに同梱しています。
-いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、コントローラの `flash` が `() -> ::ActionDispatch::Flash::FlashHash`、`session` が `() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request`、`ActionController::Metal#response` が `() -> ::ActionDispatch::Response` です。
+いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、コントローラの `flash` が `() -> ::ActionDispatch::Flash::FlashHash`、`session` が `() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request`、`ActionController::Metal#response` が `() -> ::ActionDispatch::Response`、`ActiveModel::Validations#errors` が `() -> ::ActiveModel::Errors` です。
 セッションはリクエストの `Session` か、コントローラのテストの `ActionController::TestSession` で、後者は `SessionHash` のサブクラスです。
 `ActionDispatch::TestProcess` と `ActionView::Helpers::ControllerHelper` の `flash` と `session` も同じ型です。テストではこの 2 つがコントローラより先にその名前を答えるためです。
 起動したアプリは、そのメソッドのどの本体を持っているか、そしてクラスがその名前をその本体で答えるかを報告します。
@@ -96,6 +96,10 @@ RBS コレクションがそのメソッドを宣言しているアプリでは�
 渡されたものをそこへ書く Action Pack の公開メソッドを、どのファイルも呼ばないことも条件です。
 `request` では `set_request!`、`request=`、`dispatch`、`response` では `set_response!`、`response=`、`dispatch` です(名前で、または名前をリテラルで渡す `send`、`public_send`、`__send__`、`method` で)。
 コントローラとビューの `flash` と `session` はコントローラの request を読むので、書き込みや呼び出しで `request` が `untyped` になるところでは、これらも `untyped` になります。
+`errors` は値を `@errors` にとっておくので、検査するコードのファイルが同じやり方で `@errors` に書くところでは `untyped` になります。
+ただし、ふつうのクラスのオブジェクトへの書き込みは、どの変数でも数えません。
+ふつうのクラスとは、検査するコードのクラス文が Object のほかにスーパークラスを書かず、モジュールも混ぜず、起動したアプリもそう答えるクラスです。
+そのクラスの本体か def の中で self に書く値は、ライブラリのメソッドを答えないオブジェクトのものだからです。
 振り分けの前は `nil` を返すので、この型はコントローラがリクエストの中で request を読むことを前提にしています。
 `sigfactory assumed` は、アプリが受け取るそういう型ごとに、その前提の文を出します。
 

@@ -446,6 +446,17 @@ A controller's flash and session inside a request: flash is the request's FlashH
 - Takes for true: no middleware or application code replaces the session object with one of another class
 - Lean model: none
 
+### model_errors
+
+A model's errors: ActiveModel::Validations#errors gives the record's ActiveModel::Errors, never nil.
+
+- Folder: [gems/activemodel/model_errors](gems/activemodel/model_errors/)
+- Reads the signatures after: `flash_and_session`
+- Stands on activemodel: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain
+- Lean model: none
+
 ### redirects
 
 redirect_to in a controller: a string, a named route, or URL options, a status, and the flash keys Rails adds, returning the status.

@@ -3,7 +3,7 @@ module ::ActiveModel::Validations
   extend ::ActiveSupport::Concern
 
   private def context_for_validation: () ?{ (untyped) -> untyped } -> untyped
-  def errors: () ?{ (untyped) -> untyped } -> untyped
+  def errors: () -> ::ActiveModel::Errors
   def freeze: () ?{ (untyped) -> untyped } -> untyped
   private def init_internals: () ?{ (untyped) -> untyped } -> untyped
   private def initialize_dup: (untyped other) ?{ (untyped) -> untyped } -> untyped

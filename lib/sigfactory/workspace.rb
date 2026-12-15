@@ -309,22 +309,42 @@ module Sigfactory
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, each with the first such file, from the root. Read on
-    # every run, as the outlines are.
+    # every run, as the outlines are. A write on the object of a class
+    # that is plain in every checked file and in the booted app, with no
+    # superclass but Object and no module mixed in, is not on an object of
+    # the library's, so it does not count.
     # @rbs checked: Array[String]
-    #: (Array[String]) -> Hash[String, String]
-    def written_variables(checked)
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Hash[String, String]
+    def written_variables(checked, facts)
       typed = @contracts.flat_map(&:typed)
       names = (typed.filter_map(&:reads) + typed.filter_map(&:reaches)).uniq
       writers = typed.flat_map(&:writers).uniq
       return {} if names.empty? && writers.empty?
 
+      texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      mixed = texts.values.flat_map { Outline.mixed(_1) }.uniq unless names.empty?
+      mixed ||= [] #: Array[String]
       found = {} #: Hash[String, String]
-      checked.sort.each do |path|
-        text = File.read(File.join(@root, path), encoding: "UTF-8")
-        Outline.writes(text, names).each { found[_1] ||= path }
+      texts.each do |path, text|
+        Outline.writes_on(text, names).each { |name, owner| found[name] ||= path unless plain?(owner, mixed, facts) }
         Outline.calls(text, writers).each { found[_1] ||= path }
       end
       found
+    end
+
+    # Whether a class is plain where the checked files and the booted app
+    # can say so.
+    # @rbs owner: String?
+    # @rbs mixed: Array[String]
+    # @rbs facts: Facts
+    #: (String?, Array[String], Facts) -> bool
+    def plain?(owner, mixed, facts)
+      return false if owner.nil? || mixed.include?(owner.split("::").last)
+
+      booted = facts.namespace(owner) or return true
+      booted.kind == "class" && [nil, "Object"].include?(booted.superclass) &&
+        booted.includes.empty? && booted.extends.empty? && booted.prepends.empty?
     end
 
     # The tag builder as the checked code calls it: an element method for
@@ -421,7 +441,7 @@ module Sigfactory
     def settle(project, facts, declared, outlines, settled: [])
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = results_key(facts, checked)
-      writes = written_variables(project.checked_files)
+      writes = written_variables(project.checked_files, facts)
       if (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes), bounded: false)
       end

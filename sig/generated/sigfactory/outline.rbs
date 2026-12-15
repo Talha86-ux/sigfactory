@@ -91,17 +91,6 @@ module Sigfactory
     # : (String) -> Array[Integer]
     def self.block_defs: (String) -> Array[Integer]
 
-    # Which of the instance variables named the text writes, on any
-    # object: an assignment of any kind, one target of several, or
-    # `instance_variable_set` with the name as a literal. A write with a
-    # computed name is not seen. A type of a library's reader of a variable
-    # is the type of what the library writes there, so a write of the
-    # app's own takes it away.
-    # @rbs text: String
-    # @rbs names: Array[String]
-    # : (String, Array[String]) -> Array[String]
-    def self.writes: (String, Array[String]) -> Array[String]
-
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. A type of a
@@ -112,6 +101,45 @@ module Sigfactory
     # @rbs names: Array[String]
     # : (String, Array[String]) -> Array[String]
     def self.calls: (String, Array[String]) -> Array[String]
+
+    # Where the text writes the instance variables named, as `writes`
+    # sees them, each with the plain class whose own object the write is
+    # on, or nil. A write is on a plain class's object when it sits in
+    # the body of a class statement, or in a def there, and on self: not
+    # in a module, not at the top, not in `class << self`, and not in a
+    # block of an `_eval` or `_exec` call, which can change self. A
+    # write of `instance_variable_set` with a receiver is on that
+    # receiver, so it has none. A class is plain in the text when its
+    # statements name no superclass but Object, and its body calls no
+    # include, extend, or prepend; `plain` says which classes some text
+    # makes not plain. A library's object that a reader of the variable
+    # belongs to can only be an instance of a class that is not plain, so
+    # a write on a plain class's object leaves the variable to the
+    # library.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> Array[[String, String?]]
+    def self.writes_on: (String, Array[String]) -> Array[[ String, String? ]]
+
+    # The self that a node's children run on, as writes_on reads it, and
+    # the names of the classes and modules around them.
+    # @rbs node: Prism::Node
+    # @rbs owner: String?
+    # @rbs around: Array[String]
+    # : (Prism::Node, String?, Array[String]) -> [String?, Array[String]]
+    def self.within: (Prism::Node, String?, Array[String]) -> [ String?, Array[String] ]
+
+    # The last names of the classes that the text makes not plain: one
+    # whose class statement names a superclass other than Object, one
+    # whose body or defs call include, extend, or prepend, one that a class
+    # statement or `Class.new` names as its superclass, and one that the
+    # text calls include, extend, prepend, or an `_eval` or `_exec`
+    # method on, or `send` and its kin, since those can mix a module in.
+    # A last name stands for every class of that name, which may make a
+    # plain class look mixed, never the other way.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.mixed: (String) -> Array[String]
 
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor

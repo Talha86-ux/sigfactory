@@ -414,6 +414,44 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  ERRORS = <<~CODE
+    class OrderLabels
+      def messages(order) = order.errors.full_messages
+
+      def wrong(order) = order.errors.nope
+    end
+  CODE
+
+  # The shipped errors of a model: ActiveModel::Validations answers it in
+  # every model of the booted shop, and gives the record's Errors.
+  def test_the_shipped_contract_types_a_models_errors
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/order_labels.rb", ERRORS)
+      Probe.write(dir, "sig/order_labels.rbs", "class OrderLabels\n  def messages: (::Order) -> untyped\n  def wrong: (::Order) -> untyped\nend\n")
+      # A plain class keeps @errors of its own, which no record reads.
+      Probe.write(dir, "app/models/label_list.rb", "class LabelList\n  def initialize = @errors = []\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      validations = File.join(dir, "sig/sigfactory/active_model/validations.rbs")
+      assert_includes File.read(validations), "  def errors: () -> ::ActiveModel::Errors\n"
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/order_labels.rb")
+      assert_equal 1, status
+      assert_equal ["app/models/order_labels.rb:4:34: [error] Type `::ActiveModel::Errors` does not have method `nope`\n"],
+                   out.lines.grep(/order_labels/)
+
+      # A module can be mixed into a model, so its write of @errors takes
+      # the type away.
+      Probe.write(dir, "app/models/concerns/quiet_errors.rb", "module QuietErrors\n  def quiet! = @errors = nil\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def errors: \(\) .* -> untyped$/, File.read(validations))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "ActiveModel::Validations method errors: sigfactory has a type for it as a method that reads @errors, " \
+                           "and a file of the app writes @errors (app/models/concerns/quiet_errors.rb), so it stays untyped\n"
+    end
+  end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

@@ -130,8 +130,11 @@ module Contracts
       # app's code calls one. `through:` names such a reader that the
       # method reads through, as a `delegate` to it does: the method then
       # stands on the reader's writers too, and the builder copies them
-      # from the reader's row.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil)
+      # from the reader's row. `keeps:` names the instance variable that a
+      # def keeps its value in, as `@errors ||= Errors.new(self)` does, with
+      # every def of the contract's gems that writes it in `by:`: a write of
+      # the app's on such an object takes the type away.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
@@ -152,8 +155,10 @@ module Contracts
 
         raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
         raise ArgumentError, "gives #{method}: a reader reads its variable itself, so through: goes without reads:" if through && reads
+        raise ArgumentError, "gives #{method}: keeps: names an instance variable, as \"@errors\"" unless keeps.nil? || (keeps.is_a?(String) && keeps.match?(/\A@[a-z_]\w*\z/))
+        raise ArgumentError, "gives #{method}: keeps: names the variable of a def, so it goes without reads:, through:, and defined_by:" if keeps && (reads || through || defined_by)
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps: }
       end
 
       # A value that the reviewed methods read while they run, and how the

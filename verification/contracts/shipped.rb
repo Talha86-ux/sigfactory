@@ -184,8 +184,12 @@ module Contracts
       # compare, so what an app holds of it cannot be checked yet.
       raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def: name the statement that defines it with defined_by: and shape:, or the variable an attribute reader reads with reads:" unless body
 
+      keeps = row[:keeps]
+      if keeps && Sigfactory::Outline.writes_on(sources.fetch([gem, path]), [keeps]).empty?
+        raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{path} writes no #{keeps}"
+      end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
+                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: [])
     end
 
     # The calls whose methods Ruby says are defined on one shared line of

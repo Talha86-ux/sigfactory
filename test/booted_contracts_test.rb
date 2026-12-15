@@ -103,9 +103,9 @@ class BootedContractsTest < Minitest::Test
     C::Contract.new(
       name: "mailers",
       premises: [premise("actionpack", PATHS, path, [digest.("actionpack", PATHS, path)]), premise("actionmailer", MAILER, mail, [digest.("actionmailer", MAILER, mail)])],
-      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, writers: []),
+      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: []),
               C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
-                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil, writers: [])],
+                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])],
       assumed: []
     )
   end
@@ -166,7 +166,7 @@ class BootedContractsTest < Minitest::Test
         digest = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", path))).find { _1.key == key }.digest
         premises << premise("actionpack", path, key, [digest])
         member = C::Member.new(owner: owner, name: "redirect_to", gem: "actionpack", path: path, shape: shape,
-                               type: type, defined_by: nil, statement: nil, reads: nil, writers: [])
+                               type: type, defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
         C::Contract.new(name: part, premises: premises.dup, typed: [member], assumed: [])
       end
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
@@ -306,6 +306,12 @@ class BootedContractsTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "untyped")
       assert_includes out, "#{REQUEST_LINE}sigfactory has a type for it as a reader of @_request, and a file of the app calls set_request! " \
                            "(app/controllers/concerns/hand_over.rb), which writes any value it is given there, so it stays untyped\n"
+      # session and flash read the request, so they stand on its writers too.
+      assert_includes out, "ActionController::Metal method session: sigfactory has a type for it as a method that reads @_request, and a file of the app calls set_request! " \
+                           "(app/controllers/concerns/hand_over.rb), which writes any value it is given there, so it stays untyped\n"
+      assert_includes out, "ActionController::Base method flash: sigfactory has a type for it as a method that reads @_request, and a file of the app calls set_request! " \
+                           "(app/controllers/concerns/hand_over.rb), which writes any value it is given there, so it stays untyped\n"
+      assert_includes File.read(metal), "  def session: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped\n"
 
       # response= is public and passes what it is given on to set_response!.
       Probe.write(dir, "app/controllers/concerns/answer.rb", <<~RUBY)
@@ -401,7 +407,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     C::Contract.new(name: "headers", premises: [premise("actionpack", PATHS, path, [body])],
                     typed: [C::Member.new(owner: "ActionController::Metal", name: "headers", gem: "actionpack", path: METAL, shape: shape, type: "#{shape} -> ::Hash[untyped, untyped]",
-                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, writers: [])], assumed: [])
+                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, reaches: nil, writers: [])], assumed: [])
   end
 
   def test_a_method_a_delegate_line_defines_is_typed_while_that_line_defines_it
@@ -445,7 +451,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     [C::Contract.new(name: "action names", premises: [premise("actionpack", PATHS, path, [body])],
                      typed: [C::Member.new(owner: "AbstractController::Base", name: "action_name", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String",
-                                           defined_by: nil, statement: nil, reads: "@_action_name", writers: [])],
+                                           defined_by: nil, statement: nil, reads: "@_action_name", reaches: nil, writers: [])],
                      assumed: ["the controller runs inside a request that dispatch set"])]
   end
 

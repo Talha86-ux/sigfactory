@@ -314,7 +314,7 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, String]
     def written_variables(checked)
       typed = @contracts.flat_map(&:typed)
-      names = typed.filter_map(&:reads).uniq
+      names = (typed.filter_map(&:reads) + typed.filter_map(&:reaches)).uniq
       writers = typed.flat_map(&:writers).uniq
       return {} if names.empty? && writers.empty?
 

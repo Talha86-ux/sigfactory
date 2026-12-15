@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 4,
+  "sigfactory_contracts": 5,
   "digests": "tree-1",
   "contracts": [
     {
@@ -41,7 +41,12 @@
           "defined_by": "dfba09eb101f6dcddab8bca5f983426de2836d27384c802833515055692388ee",
           "statement": "delegate :flash, to: :request",
           "reads": null,
-          "writers": []
+          "reaches": "@_request",
+          "writers": [
+            "dispatch",
+            "request=",
+            "set_request!"
+          ]
         }
       ],
       "assumed": [
@@ -98,7 +103,12 @@
           "defined_by": "b530511446cb89e71abd88827799a4d70265c139b6b9f97da5ca1505ea417a38",
           "statement": "delegate :session, to: \"@_request\"",
           "reads": null,
-          "writers": []
+          "reaches": "@_request",
+          "writers": [
+            "dispatch",
+            "request=",
+            "set_request!"
+          ]
         }
       ],
       "assumed": [
@@ -139,6 +149,7 @@
           "defined_by": null,
           "statement": null,
           "reads": null,
+          "reaches": null,
           "writers": []
         }
       ],
@@ -188,6 +199,7 @@
           "defined_by": null,
           "statement": null,
           "reads": null,
+          "reaches": null,
           "writers": []
         }
       ],
@@ -237,7 +249,12 @@
           "defined_by": "193c168fc0d5abff52f498a59dc4c69e631c531b584a4f275118e5ccc1235817",
           "statement": "delegate(*CONTROLLER_DELEGATES, to: :controller)",
           "reads": null,
-          "writers": []
+          "reaches": "@_request",
+          "writers": [
+            "dispatch",
+            "request=",
+            "set_request!"
+          ]
         }
       ],
       "assumed": [
@@ -294,7 +311,12 @@
           "defined_by": "193c168fc0d5abff52f498a59dc4c69e631c531b584a4f275118e5ccc1235817",
           "statement": "delegate(*CONTROLLER_DELEGATES, to: :controller)",
           "reads": null,
-          "writers": []
+          "reaches": "@_request",
+          "writers": [
+            "dispatch",
+            "request=",
+            "set_request!"
+          ]
         }
       ],
       "assumed": [
@@ -343,6 +365,7 @@
           "defined_by": null,
           "statement": null,
           "reads": "@_request",
+          "reaches": null,
           "writers": [
             "dispatch",
             "request=",
@@ -401,6 +424,7 @@
           "defined_by": null,
           "statement": null,
           "reads": "@_response",
+          "reaches": null,
           "writers": [
             "dispatch",
             "response=",
@@ -435,6 +459,7 @@
           "defined_by": null,
           "statement": null,
           "reads": null,
+          "reaches": null,
           "writers": []
         }
       ],

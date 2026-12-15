@@ -14,7 +14,7 @@ class ContractTypesTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, writers: [])
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
   PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], assumed: [])
 
   FILE = "abstract_controller/base.rbs"
@@ -187,5 +187,14 @@ class ContractTypesTest < Minitest::Test
                    "leave controller_path= to actionpack, or declare controller_path on the app's class in the app's own signature files if you know its type there"]],
                  untyped.map { [_2.reason, _2.fix] }
     assert_equal plain.sub(UNTYPED, TYPED), written(facts(held: held), [pressed]).fetch(FILE)
+    # A method that reads the variable through the reader stands on the
+    # same writes and calls, with no attribute reader of its own.
+    line = { gem: "actionpack", path: PATH, defined_as: "statement", defined_by: "dd" }
+    through = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :paths", reaches: "@_controller_path", writers: ["controller_path="])], assumed: [])
+    assert_equal plain.sub(UNTYPED, TYPED), written(facts(held: line), [through]).fetch(FILE)
+    reasons = ->(app) { Sigfactory::Signatures.untyped(facts(held: line), Shop.declarations, Shop.outlines, [through], written: app).select { |owner, entry| owner == OWNER && entry.subject == "method controller_path" }.map { _2.reason } }
+    assert_equal ["sigfactory has a type for it as a method that reads @_controller_path, and a file of the app writes @_controller_path (app/controllers/orders_controller.rb), so it stays untyped"], reasons.(app)
+    assert_equal ["sigfactory has a type for it as a method that reads @_controller_path, and a file of the app calls controller_path= (app/controllers/orders_controller.rb), " \
+                  "which writes any value it is given there, so it stays untyped"], reasons.(called)
   end
 end

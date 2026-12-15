@@ -126,8 +126,11 @@ module Contracts
       # name, each of those defs that is public, and the writer an accessor
       # makes beside the reader: a call of one in the app
       # can write any value there, so the gem withholds the type where the
-      # app's code calls one.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [])
+      # app's code calls one. `through:` names such a reader that the
+      # method reads through, as a `delegate` to it does: the method then
+      # stands on the reader's writers too, and the builder copies them
+      # from the reader's row.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
@@ -146,7 +149,10 @@ module Contracts
         stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=") }
         raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers: }
+        raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
+        raise ArgumentError, "gives #{method}: a reader reads its variable itself, so through: goes without reads:" if through && reads
+
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through: }
       end
 
       # A value that the reviewed methods read while they run, and how the

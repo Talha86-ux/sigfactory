@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 4 #: Integer
+    FORMAT = 5 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -58,7 +58,10 @@ module Sigfactory
     # reads and the writers are the ones the contract checked. writers
     # are the public methods of the library that write that variable with
     # a value their caller passes, such as `set_request!`: a call of one
-    # in the app can put any value there.
+    # in the app can put any value there. reaches is the
+    # variable that a method reads through such a reader, as a `delegate`
+    # to it does, with the reader's writers: a write of the app's takes
+    # it away the same way.
     Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -69,6 +72,7 @@ module Sigfactory
       :defined_by, #: String?
       :statement, #: String?
       :reads, #: String?
+      :reaches, #: String?
       :writers #: Array[String]
     )
 
@@ -233,7 +237,7 @@ module Sigfactory
                                gem: string(member["gem"], "#{typed_at}.gem"), path: string(member["path"], "#{typed_at}.path"),
                                shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"),
                                defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at),
-                               reads: optional(member, "reads", typed_at),
+                               reads: optional(member, "reads", typed_at), reaches: optional(member, "reaches", typed_at),
                                writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") })
             # Two types for one method would make the one an app gets
             # depend on the order of the file.

@@ -78,10 +78,13 @@ module Contracts
     # What each type stands on: the two methods that make a delegate line
     # a def, and the reader it calls.
     DELEGATE = ["Module#delegate", "ActiveSupport::Delegation::<<self#generate"].freeze
+    # A controller's flash and session read its request, and a view's read
+    # its controller's, so they stand on what writes the request too.
+    REQUEST = "ActionController::Metal#request"
     gives "ActionController::Base#flash", FLASH_TYPE, defined_by: "delegate :flash, to: :request", shape: SHAPE,
-      by: [*DELEGATE, "ActionDispatch::Flash::RequestMethods#flash"]
+      by: [*DELEGATE, "ActionDispatch::Flash::RequestMethods#flash"], through: REQUEST
     gives "ActionController::Metal#session", SESSION_TYPE, defined_by: %(delegate :session, to: "@_request"), shape: SHAPE,
-      by: [*DELEGATE, "Rack::Request::Helpers#session", "ActionDispatch::Request#default_session"]
+      by: [*DELEGATE, "Rack::Request::Helpers#session", "ActionDispatch::Request#default_session"], through: REQUEST
     # A test that includes TestProcess reads the flash and the session of
     # its request. In a controller of such a test, as ActionView::TestCase's
     # TestController, TestProcess answers the names ahead of the
@@ -91,9 +94,9 @@ module Contracts
     # helper ahead of TestProcess, so it has the same types too.
     HELPER = "delegate(*CONTROLLER_DELEGATES, to: :controller)"
     gives "ActionView::Helpers::ControllerHelper#flash", FLASH_TYPE, defined_by: HELPER, shape: SHAPE,
-      by: [*DELEGATE, "ActionDispatch::Flash::RequestMethods#flash"]
+      by: [*DELEGATE, "ActionDispatch::Flash::RequestMethods#flash"], through: REQUEST
     gives "ActionView::Helpers::ControllerHelper#session", SESSION_TYPE, defined_by: HELPER, shape: SHAPE,
-      by: [*DELEGATE, "Rack::Request::Helpers#session", "ActionDispatch::Request#default_session"]
+      by: [*DELEGATE, "Rack::Request::Helpers#session", "ActionDispatch::Request#default_session"], through: REQUEST
     gives "ActionDispatch::TestProcess#flash", FLASH_TYPE, by: ["ActionDispatch::TestProcess#flash", "ActionDispatch::Flash::RequestMethods#flash"]
     gives "ActionDispatch::TestProcess#session", SESSION_TYPE,
       by: ["ActionDispatch::TestProcess#session", "Rack::Request::Helpers#session", "ActionDispatch::Request#default_session"]

@@ -1372,13 +1372,17 @@ module Sigfactory
                   "update sigfactory; until it has checked this #{premise.gem}, the method stays untyped"]
         end
 
-        if member.reads && (path = @written[member.reads])
-          return ["sigfactory has a type for it as a reader of #{member.reads}, and a file of the app writes #{member.reads} (#{path}), so it stays untyped",
-                  "leave #{member.reads} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        # A method that reads the variable through the reader, as a
+        # delegate to it does, stands on the same writers.
+        variable = member.reads || member.reaches
+        as = member.reads ? "as a reader of #{variable}" : "as a method that reads #{variable}"
+        if variable && (path = @written[variable])
+          return ["sigfactory has a type for it #{as}, and a file of the app writes #{variable} (#{path}), so it stays untyped",
+                  "leave #{variable} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
         # A variable name starts with @, so a writer's name never meets one.
         if (writer = member.writers.find { @written.key?(_1) })
-          return ["sigfactory has a type for it as a reader of #{member.reads}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
+          return ["sigfactory has a type for it #{as}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
                   "which writes any value it is given there, so it stays untyped",
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end

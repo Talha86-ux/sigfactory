@@ -46,6 +46,7 @@ module Contracts
       raise Refused, "the reviewed list holds digests of the form #{form.inspect}, and the gem reads #{Sigfactory::TreeDigest.form_name}" unless form == Sigfactory::TreeDigest.form_name
 
       given = {}
+      throughs = {}
       contracts = Contracts.all(root).flat_map do |folder|
         rows = folder.implementation.gives
         next [] if rows.empty?
@@ -59,6 +60,7 @@ module Contracts
           raise Refused, "#{folder.name} gives #{method}, which #{given[method]} gives already" if given[method]
 
           given[method] = folder.name
+          throughs[method] = row[:through] if row[:through]
           type(folder, row)
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
           # The type is the contract's own, also where the rest of the
@@ -70,7 +72,23 @@ module Contracts
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], assumed: assumed(folder))
         end
       end
-      Sigfactory::Contracts.dump(contracts)
+      Sigfactory::Contracts.dump(through(contracts, throughs))
+    end
+
+    # A member that reads its variable through a reader gets the reader's
+    # variable and writers, which the reader's row alone works out.
+    def self.through(contracts, throughs)
+      readers = contracts.flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}", _1] }
+      contracts.map do |contract|
+        typed = contract.typed.map do |member|
+          name = throughs["#{member.owner}##{member.name}"] or next member
+          reader = readers[name]
+          raise Refused, "#{contract.name} gives #{member.owner}##{member.name} through #{name}, which no contract gives as a reader with reads:" unless reader&.reads
+
+          member.with(reaches: reader.reads, writers: reader.writers)
+        end
+        contract.with(typed:)
+      end
     end
 
     # Each file the contract stands on, its parts' too, as [gem, path, markers].
@@ -167,7 +185,7 @@ module Contracts
       raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def: name the statement that defines it with defined_by: and shape:, or the variable an attribute reader reads with reads:" unless body
 
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil, writers: [])
+                                        defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
@@ -208,7 +226,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, writers: [])
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [])
     end
 
     # The calls that make Ruby's own attribute readers.
@@ -257,7 +275,7 @@ module Contracts
                        "and writers: names #{named.empty? ? "none" : named.join(', ')}: name each public writer in writers:, so the gem withholds the type where the app calls one"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads),
-                                        writers: named)
+                                        reaches: nil, writers: named)
     end
 
     # Each def of the contract's gems in the shop's lock that writes the

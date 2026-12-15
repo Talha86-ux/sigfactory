@@ -95,6 +95,7 @@ RBS コレクションがそのメソッドを宣言しているアプリでは�
 型はそこに書かれたものの型なので、起動したアプリがそのメソッドをいまもそのアクセサだと答え、アプリの検査するコードのどのファイルもその変数に書かないとき(`=`、`||=`、名前をリテラルで渡す `instance_variable_set`)だけ、型を書きます。
 渡されたものをそこへ書く Action Pack の公開メソッドを、どのファイルも呼ばないことも条件です。
 `request` では `set_request!`、`request=`、`dispatch`、`response` では `set_response!`、`response=`、`dispatch` です(名前で、または名前をリテラルで渡す `send`、`public_send`、`__send__`、`method` で)。
+コントローラとビューの `flash` と `session` はコントローラの request を読むので、書き込みや呼び出しで `request` が `untyped` になるところでは、これらも `untyped` になります。
 振り分けの前は `nil` を返すので、この型はコントローラがリクエストの中で request を読むことを前提にしています。
 `sigfactory assumed` は、アプリが受け取るそういう型ごとに、その前提の文を出します。
 

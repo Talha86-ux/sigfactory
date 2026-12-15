@@ -75,7 +75,7 @@ end
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
-    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, writers: [])
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [])
     expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.
@@ -83,6 +83,18 @@ end
     assert_equal expected, text(dir, cache: nil, members: stand_in)
     assert_match(/the committed file has no member of ParcelPost::Stamp#code/, refusal(dir, cache: nil, members: {}))
     assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])], C.read(expected)
+
+    # A method read through a reader gets the reader's variable and
+    # writers, and one read through no reader of another row is refused.
+    sealed = gives + %(    gives "ParcelPost::Stamp#seal", "() -> ::String", by: ["ParcelPost::Stamp#code"], reads: "@_seal", writers: ["code"]\n)
+    through = sealed + %(    gives "ParcelPost::Stamp#mark", "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: "delegate :mark, to: :seal", shape: "()", through: "ParcelPost::Stamp#seal"\n)
+    stand_in = { "ParcelPost::Stamp#code" => member, "ParcelPost::Stamp#seal" => member.with(name: "seal", reads: "@_seal", writers: ["code"]),
+                 "ParcelPost::Stamp#mark" => member.with(name: "mark") }
+    marked = C.read(text(root("gems/parcel_post/stamp_marks" => HEAD + through), cache: nil, members: stand_in)).flat_map(&:typed).find { _1.name == "mark" }
+    assert_equal ["@_seal", ["code"]], [marked.reaches, marked.writers]
+    stray = gives + %(    gives "ParcelPost::Stamp#mark", "() -> ::String", by: ["ParcelPost::Stamp#code"], through: "ParcelPost::Stamp#code"\n)
+    assert_match(/gives ParcelPost::Stamp#mark through ParcelPost::Stamp#code, which no contract gives as a reader with reads:/,
+                 refusal(root("gems/parcel_post/stamp_strays" => HEAD + stray), cache: nil, members: stand_in))
   end
 
   def test_a_method_the_reviewed_list_does_not_hold_is_refused
@@ -128,10 +140,12 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [] }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil }], contract.gives
     assert_match(/reads: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "seal") }.message)
     assert_match(/writers: names the public methods in by: that write the variable, so it goes with reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", writers: ["code"]) }.message)
     assert_match(/writers: names methods of by:, or the accessor's own writer, by their names, not "press"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", writers: ["press"]) }.message)
+    assert_match(/through: goes without reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", through: "ParcelPost::Stamp#ink") }.message)
+    assert_match(/through: names the reader/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", through: "ink") }.message)
     assert_match(/reads: goes without defined_by: and shape:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", defined_by: "attr_internal :seal", shape: "()") }.message)
     assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
   end

@@ -65,7 +65,10 @@ module Sigfactory
     # reads and the writers are the ones the contract checked. writers
     # are the public methods of the library that write that variable with
     # a value their caller passes, such as `set_request!`: a call of one
-    # in the app can put any value there.
+    # in the app can put any value there. reaches is the
+    # variable that a method reads through such a reader, as a `delegate`
+    # to it does, with the reader's writers: a write of the app's takes
+    # it away the same way.
     class Member < Data
       attr_reader owner(): String
 
@@ -85,14 +88,16 @@ module Sigfactory
 
       attr_reader reads(): String?
 
+      attr_reader reaches(): String?
+
       attr_reader writers(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, Array[String] writers) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, writers: Array[String]) -> instance
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :writers ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers ]
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :writers ]
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers ]
     end
 
     # assumed holds what the type takes for granted and cannot show, each

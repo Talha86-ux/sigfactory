@@ -30,18 +30,11 @@ class ReaderExpressionsCertificateTest < Minitest::Test
 
   def accepted(readers: READERS, **types) = certified("reader_expressions", report: { readers: }, signatures: signatures(**types))
 
-  def test_the_results_of_the_operations_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_result_changed_in_the_rbs_alone_is_refused
-    taken, printed = accepted(words: "bool")
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_an_operation_that_gives_another_result_is_refused
-    refute accepted(readers: READERS.map { _1[:name] == "labeled?" ? _1.merge(operation: "split") : _1 }).first
+  def test_the_results_of_the_operations_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a result changed in the rbs alone" => { words: "bool" },
+      "an operation that gives another result" => { readers: READERS.map { _1[:name] == "labeled?" ? _1.merge(operation: "split") : _1 } }
+    ) { |**change| accepted(**change) }
   end
 
   def test_a_result_that_no_operation_gives_is_not_certified
@@ -64,11 +57,7 @@ class ReaderExpressionsCertificateTest < Minitest::Test
     certified("reader_expressions", report: { readers: }, signatures:)
   end
 
-  def test_many_readers_are_accepted
-    assert_equal [true, ""], wide
-  end
-
-  def test_a_result_changed_among_many_readers_is_refused
-    refute wide(last: "bool").first
+  def test_many_readers_are_accepted_and_a_result_changed_among_them_is_refused
+    assert_certificate("a result changed among many readers" => { last: "bool" }) { |**change| wide(**change) }
   end
 end

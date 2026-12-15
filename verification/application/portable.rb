@@ -7,7 +7,7 @@ require "fileutils"
 require "tmpdir"
 require "rbs"
 require_relative "../readers/schema"
-require_relative "portable_models"
+require_relative "../pipeline/models"
 require_relative "../models/portable_scanned_model"
 require_relative "portable_probes"
 require_relative "../contracts/contracts"
@@ -332,7 +332,7 @@ module Portable
     rows = report.fetch(:models)
     models = PortableScannedModel.all(rows, files, schema)
     declared = yield("scanned", +"", models)
-    text = PortableModels.render(report) + declared
+    text = Models.render(report) + declared
     RBS::Parser.parse_signature(text)
     text
   end

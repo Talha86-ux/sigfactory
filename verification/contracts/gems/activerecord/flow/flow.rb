@@ -18,7 +18,7 @@ require "prism"
 require "psych"
 require_relative "../../../contract"
 require "readers/schema"
-require_relative "../../../../application/portable_models"
+require_relative "../../../../pipeline/models"
 require_relative "../../../../application/portable_returns"
 # The lookup of one call, which the effect, action, and scalar stages read too.
 require_relative "../../../../application/portable_flow"
@@ -170,7 +170,7 @@ module Contracts
         returns[model[:owner]] = rows
         members = rows.map { "  def #{_1[:name]}: () -> #{_1[:type]}\n" }.join
         members << "  def reload: () -> self\n" unless model[:blocked].include?("reload")
-        head = PortableModels.header(text, "::#{model[:owner]}") + "\n"
+        head = Models.header(text, "::#{model[:owner]}") + "\n"
         text = text.sub(head, head + members + finders(model, true))
         head = "interface ::#{model[:owner]}::_Rows\n"
         if targets.include?(model[:owner])

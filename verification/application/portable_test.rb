@@ -3,7 +3,7 @@
 # Exercise the static adapter on invented names without loading Rails.
 require "minitest/autorun"
 require_relative "../readers/schema"
-require_relative "portable_models"
+require_relative "../pipeline/models"
 require_relative "portable_probes"
 require_relative "portable"
 
@@ -137,21 +137,21 @@ class PortableTest < Minitest::Test
 
   def test_the_render_puts_models_on_active_record_itself_where_the_app_has_no_application_record
     report = Schema.scan({ "app/model.rb" => "class Book < ActiveRecord::Base\nend\n" }, SCHEMA)
-    text = PortableModels.render(report)
+    text = Models.render(report)
     assert_includes text, "class ::Book < ::ActiveRecord::Base\n"
     refute_includes text, "ApplicationRecord"
-    assert_equal "class ::Book < ::ActiveRecord::Base", PortableModels.header(text, "::Book")
+    assert_equal "class ::Book < ::ActiveRecord::Base", Models.header(text, "::Book")
   end
 
   def test_the_render_declares_the_module_around_a_namespaced_model
     files = { "app/models/shop.rb" => "module Shop\nend\n", "app/models/shop/book.rb" => "class Shop::Book < ApplicationRecord\nend\n",
               "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\nend\n" }
     report = Schema.scan(files, SCHEMA, "Shop::Book" => "books")
-    assert_includes PortableModels.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
+    assert_includes Models.render(report), "module ::Shop\nend\nclass ::Shop::Book < ::ApplicationRecord\n"
   end
 
   def test_the_render_writes_a_reader_for_each_typed_column_alone
-    text = PortableModels.render(scan("belongs_to :shelf"))
+    text = Models.render(scan("belongs_to :shelf"))
     assert_includes text, "def title: () -> ::String?"
     refute_includes text, "def published_at:"
     refute_includes text, "def labels:"

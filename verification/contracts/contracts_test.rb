@@ -11,7 +11,7 @@ require_relative "contracts"
 require_relative "index"
 require_relative "../queries/portable_model_sheet"
 require_relative "../models/portable_scanned_model"
-require_relative "../application/portable_models"
+require_relative "../pipeline/models"
 
 class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
@@ -589,7 +589,7 @@ class ContractsTest < Minitest::Test
       assert_equal({ plain_columns: { written: true }, plain_reader: { typed: %w[Parcel#id Parcel#label] } }, report[:contracts])
       assert_equal ["::String?", nil, :plain], scan.fetch(:models).first.fetch(:columns).last.values_at(:type, :reason, :codec)
       assert_match(/did not say what it wrote from the sheets of the models, which plain_columns, plain_reader/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
-      whole = PortableModels.render(scan) + declared
+      whole = Models.render(scan) + declared
       assert_includes whole, "class ::Parcel < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\nend\n"
       pipeline.sheets_written(whole)
       assert_equal whole, File.read(File.join(output, "contracts/plain_columns/signature.rbs"))

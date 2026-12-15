@@ -16,7 +16,7 @@ require "digest"
 require "prism"
 require_relative "../../../contract"
 require "readers/schema"
-require_relative "../../../../application/portable_models"
+require_relative "../../../../pipeline/models"
 require "readers/replaced_returns"
 require_relative "../../../../queries/portable_model_queries"
 # The Prism helpers that the concern and singular association stages share.
@@ -92,7 +92,7 @@ module Contracts
           extension = methods.map { "  def #{_1.fetch(:name)}: () -> #{query}\n" }.join
           added << "interface #{query}\n#{ordinary}#{extension}end\ninterface #{chain}\n#{negation}end\n"
         end
-        PortableModelQueries.add_methods(rbs, PortableModels.header(rbs, target),
+        PortableModelQueries.add_methods(rbs, Models.header(rbs, target),
           "  def self.scope: #{commands.join("\n    | ")}\n#{readers.join}")
       end
       # The readers and the scope overloads go inside the class and the

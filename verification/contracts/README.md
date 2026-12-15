@@ -281,7 +281,7 @@ Between `numeric_parsers` and `application_surface` the pipeline measures the ap
 
 ## A contract before the schema render
 
-The scan ([`readers/schema.rb`](../readers/schema.rb)) reads each model's columns from the schema and its associations from its class body. Each is a reader, which the scan types or leaves with the reason, such as an option of `has_many` that it does not know. The render ([`application/portable_models.rb`](../application/portable_models.rb)) then writes one class a model with every reader that has a type.
+The scan ([`readers/schema.rb`](../readers/schema.rb)) reads each model's columns from the schema and its associations from its class body. Each is a reader, which the scan types or leaves with the reason, such as an option of `has_many` that it does not know. The render ([`pipeline/models.rb`](../pipeline/models.rb)) then writes one class a model with every reader that has a type.
 
 A stage between the two types readers that the scan left. A stage that is a contract of a folder runs at a place there:
 

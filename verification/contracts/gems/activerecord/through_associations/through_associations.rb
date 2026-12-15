@@ -2,7 +2,7 @@
 
 require "digest"
 require_relative "../../../contract"
-require_relative "../../../../application/portable_models"
+require_relative "../../../../pipeline/models"
 require_relative "../../../../queries/portable_model_queries"
 
 # The contract of a has_many through: a model that says
@@ -101,7 +101,7 @@ module Contracts
     end
 
     def self.signature(row)
-      "interface #{row.fetch(:interface)}\n#{PortableModels.collection_readers(row.fetch(:target))}end\n"
+      "interface #{row.fetch(:interface)}\n#{Models.collection_readers(row.fetch(:target))}end\n"
     end
 
     # The reader gives its interface, whose rows are the target's; Lean

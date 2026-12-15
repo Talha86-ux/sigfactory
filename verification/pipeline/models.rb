@@ -9,7 +9,7 @@
 
 require_relative "../readers/schema"
 
-module PortableModels
+module Models
   # The line that declares a generated model, whichever class it inherits.
   def self.header(text, name)
     text[/^class #{Regexp.escape(name)} < ::[A-Z][\w:]*$/] or raise "Missing generated declaration #{name}"

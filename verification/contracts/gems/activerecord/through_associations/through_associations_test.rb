@@ -11,7 +11,7 @@ require "json"
 require_relative "../../../contract_case"
 require_relative "../../../../models/portable_scanned_model"
 require_relative "through_associations"
-require_relative "../../../../application/portable_models"
+require_relative "../../../../pipeline/models"
 
 class ThroughAssociationsTest < Minitest::Test
   include Contracts::ContractCase
@@ -44,7 +44,7 @@ class ThroughAssociationsTest < Minitest::Test
     report = Schema.scan(files, schema)
     models = PortableScannedModel.all(report.fetch(:models), files, schema)
     text, noted = written("through_associations", files:, models:, sources: {}, seen:)
-    [PortableModels.render(report) + text, noted, models.to_h { [_1.name, _1] }]
+    [Models.render(report) + text, noted, models.to_h { [_1.name, _1] }]
   end
 
   def test_composes_two_direct_collection_links

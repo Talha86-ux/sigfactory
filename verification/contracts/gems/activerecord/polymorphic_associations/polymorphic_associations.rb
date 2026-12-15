@@ -2,7 +2,7 @@
 
 require "prism"
 require_relative "../../../contract"
-require_relative "../../../../application/portable_models"
+require_relative "../../../../pipeline/models"
 require_relative "../../../../queries/portable_model_queries"
 
 # The contract of a polymorphic belongs_to and its inverse: a model that
@@ -114,7 +114,7 @@ module Contracts
     def self.signatures(rows)
       rows.filter_map do |row|
         next unless row[:polymorphic_as]
-        "interface #{row.fetch(:interface)}\n#{PortableModels.collection_readers(row.fetch(:target))}end\n"
+        "interface #{row.fetch(:interface)}\n#{Models.collection_readers(row.fetch(:target))}end\n"
       end.join
     end
 

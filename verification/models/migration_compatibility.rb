@@ -11,7 +11,7 @@ require "json"
 require "open3"
 require "tmpdir"
 require_relative "../readers/schema"
-require_relative "../application/portable_models"
+require_relative "../pipeline/models"
 require_relative "../contracts/gems/activerecord/updates/update_keyword_sets"
 require_relative "../application/portable"
 
@@ -68,7 +68,7 @@ module MigrationCompatibility
 
   def self.signatures(model_files, schema, callers, caller_rbs: "")
     report = scan(model_files, schema)
-    base = PortableModels.render(report)
+    base = Models.render(report)
     base += "module ::ActiveSupport\nend\n" unless base.include?("module ::ActiveSupport")
     with_updates, = UpdateKeywordSets.render(callers, report, base)
     [report, with_updates + caller_rbs]

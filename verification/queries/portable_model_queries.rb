@@ -2,7 +2,7 @@
 
 require_relative "../dependencies/locked_files"
 require_relative "../readers/schema"
-require_relative "../application/portable_models"
+require_relative "../pipeline/models"
 require_relative "../models/portable_enum"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
@@ -357,10 +357,10 @@ module PortableModelQueries
   # the schema stage declared, and the interfaces that are this stage's.
   def self.write(rbs, sheet)
     target = sheet.target
-    add_methods(rbs, PortableModels.header(rbs, target), sheet.members(:model))
+    add_methods(rbs, Models.header(rbs, target), sheet.members(:model))
     # find_by(conditions) is where(conditions).take (finder_methods.rb), so
     # several keys, or an association's, take the conditions where takes.
-    extend_finders(rbs, PortableModels.header(rbs, target), target)
+    extend_finders(rbs, Models.header(rbs, target), target)
     add_methods(rbs, "interface #{target}::_Rows", sheet.members(:collection)) if sheet.facts.fetch(:collection)
     rbs << "interface #{target}::_WhereChain\n#{sheet.members(:chain)}end\n"
     rbs << "interface #{target}::_Query\n#{sheet.members(:relation)}end\n"

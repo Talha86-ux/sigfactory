@@ -6,6 +6,11 @@ require "yaml"
 
 # Reading generated node fields requires both the schema and its locked implementation.
 module DependencyPrismNodes
+  RUN_TIME_VALUES = {
+    "Prism node classes and field readers" => "guarded: each class, reader owner, source file and parameter list must match the locked schema",
+    "Prism::Reflection.fields_for" => "guarded: the loaded field names and kinds must match the schema for every node"
+  }.freeze
+
   SOURCES = {
     "config.yml" => "d7dd546696d90202ac0582df61683130b029a39bece540f6ad1b4530e9a673f0",
     "ext/prism/api_node.c" => "44ee56bb759283bb575706605145d51ab9d7647b04509c968266607a49723375",

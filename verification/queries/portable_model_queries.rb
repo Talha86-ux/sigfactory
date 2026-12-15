@@ -9,6 +9,22 @@ require_relative "portable_model_sheet"
 require_relative "../web/portable_application"
 
 module PortableModelQueries
+  RUN_TIME_VALUES = {
+    "ActiveRecord::Querying::QUERYING_METHODS and CollectionProxy delegate methods" => "assumed: the model and collection still forward the query methods to their relations",
+    "model.scope_registry and ignore_default_scope?" => "free: the current scope changes the rows selected, not the model of the relation",
+    "Relation#extending_values" => "assumed: extensions leave the query methods and their results intact",
+    "Relation and model method tables" => "assumed: a named scope does not conflict with an existing method",
+    "model.inheritance_column, descendants, sti_name and type_for_attribute" => "assumed: the discriminator casts to the name of the model or one of its descendants",
+    "model.arel_table and predicate_builder" => "assumed: the type condition compares the inheritance column with those names",
+    "model reflections and association builder options" => "assumed: the registered associations match the declarations read from the model",
+    "model.nested_attributes_options" => "assumed: the writer uses the options registered for that association",
+    "ActiveRecord::NestedAttributes::ClassMethods::REJECT_ALL_BLANK_PROC" => "free: rejection changes which records are built, not the writer input",
+    "ActiveRecord::NestedAttributes::UNASSIGNABLE_KEYS" => "assumed: id and _destroy are reserved for record selection and destruction",
+    "association target, loaded state, primary key and scope" => "free: these decide which existing record is found or whether the writer raises",
+    "@new_record_before_save, reflection autosave and validation options, record state" => "free: these decide which records are saved or destroyed, not the accepted keys",
+    "time precision and default timezone" => "free: rounding and zone conversion preserve the time input type"
+  }.freeze
+
   OBSERVED_BY = %w[model_query_conformance].freeze
   MARKERS = { "activerecord" => {
     "lib/active_record/associations.rb" => [

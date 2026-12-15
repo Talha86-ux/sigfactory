@@ -75,7 +75,7 @@ end
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
-    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil)
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, writers: [])
     expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.
@@ -128,8 +128,10 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [] }], contract.gives
     assert_match(/reads: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "seal") }.message)
+    assert_match(/writers: names the public methods in by: that write the variable, so it goes with reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", writers: ["code"]) }.message)
+    assert_match(/writers: names methods of by: by their names, not "press"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", writers: ["press"]) }.message)
     assert_match(/reads: goes without defined_by: and shape:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", defined_by: "attr_internal :seal", shape: "()") }.message)
     assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
   end
@@ -180,7 +182,7 @@ end
   SEALS = "module ParcelPost\n  class Stamp\n    attr_internal :seal\n    def code(size = 1) = @code\n    def press(seal) = @_seal = seal\n  end\nend\n"
   PRESS = "parcel_post #{STAMP} ParcelPost::Stamp#press@0"
 
-  def by_reader(by) = %(    gives "ParcelPost::Stamp#seal", "() -> ::String", by: #{by.inspect}, reads: "@_seal"\n    at_run_time "the stamp", assumed: "a stamp is pressed before it is read"\n)
+  def by_reader(by, writers: ["press"]) = %(    gives "ParcelPost::Stamp#seal", "() -> ::String", by: #{by.inspect}, reads: "@_seal", writers: #{writers.inspect}\n    at_run_time "the stamp", assumed: "a stamp is pressed before it is read"\n)
 
   # The gem's files the scan of writers reads, in place of the archives of
   # a cache.
@@ -212,7 +214,17 @@ end
     shipped = mentioning({ STAMP => waxed }) { locked({ STAMP => waxed }) { text(dir, reviewed:) } }
     assert_equal "@_seal", C.read(shipped).first.typed.first.reads
 
-    dir = root("gems/parcel_post/stamp_unpressed" => HEAD + by_reader(["ParcelPost::Stamp#code"]))
+    assert_equal ["press"], contract.typed.first.writers
+    # A public writer takes any value from its caller, so writers: names it.
+    message = mentioning({ STAMP => SEALS }) { sealed(root("gems/parcel_post/stamp_open" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"], writers: [])), reviewed:) }
+    assert_match(/whose public writers are press, and writers: names none: name each public writer in writers:/, message)
+    hidden = SEALS.sub("    def press", "    private\n    def press")
+    shipped = mentioning({ STAMP => hidden }) { locked({ STAMP => hidden }) { text(root("gems/parcel_post/stamp_hidden" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"], writers: [])), reviewed:) } }
+    assert_equal [], C.read(shipped).first.typed.first.writers
+    message = mentioning({ STAMP => hidden }) { locked({ STAMP => hidden }) { assert_raises(Contracts::Shipped::Refused) { text(dir, reviewed:) }.message } }
+    assert_match(/whose public writers are none, and writers: names press/, message)
+
+    dir = root("gems/parcel_post/stamp_unpressed" => HEAD + by_reader(["ParcelPost::Stamp#code"], writers: []))
     message = mentioning({ STAMP => SEALS }) { sealed(dir, reviewed:) }
     assert_match(/as a reader of @_seal, which ParcelPost::Stamp#press also writes: put each in by:/, message)
     other = { "lib/parcel_post/press.rb" => "module ParcelPost\n  class Press\n    def stamp(it) = it.instance_variable_set(:@_seal, :wax)\n  end\nend\n" }
@@ -221,7 +233,7 @@ end
     loose = { STAMP => SEALS, "lib/parcel_post/boot.rb" => "ParcelPost::Stamp.new.instance_variable_set(\"@_seal\", :wax)\n" }
     message = mentioning(loose) { sealed(root("gems/parcel_post/stamp_loose" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"])), reviewed:) }
     assert_match(%r{parcel_post lib/parcel_post/boot\.rb:1 writes @_seal outside a def}, message)
-    message = mentioning({ STAMP => SEALS }) { sealed(root("gems/parcel_post/stamp_inks" => HEAD + by_reader(["ParcelPost::Stamp#code"]).sub("#seal", "#ink")), reviewed:) }
+    message = mentioning({ STAMP => SEALS }) { sealed(root("gems/parcel_post/stamp_inks" => HEAD + by_reader(["ParcelPost::Stamp#code"], writers: []).sub("#seal", "#ink")), reviewed:) }
     assert_match(/no file it stands on in the shop's lock names ink in a call of attr_reader/, message)
   end
 end

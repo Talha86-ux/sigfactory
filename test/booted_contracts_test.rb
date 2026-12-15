@@ -103,9 +103,9 @@ class BootedContractsTest < Minitest::Test
     C::Contract.new(
       name: "mailers",
       premises: [premise("actionpack", PATHS, path, [digest.("actionpack", PATHS, path)]), premise("actionmailer", MAILER, mail, [digest.("actionmailer", MAILER, mail)])],
-      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil),
+      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, writers: []),
               C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
-                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil)],
+                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil, writers: [])],
       assumed: []
     )
   end
@@ -166,7 +166,7 @@ class BootedContractsTest < Minitest::Test
         digest = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", path))).find { _1.key == key }.digest
         premises << premise("actionpack", path, key, [digest])
         member = C::Member.new(owner: owner, name: "redirect_to", gem: "actionpack", path: path, shape: shape,
-                               type: type, defined_by: nil, statement: nil, reads: nil)
+                               type: type, defined_by: nil, statement: nil, reads: nil, writers: [])
         C::Contract.new(name: part, premises: premises.dup, typed: [member], assumed: [])
       end
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
@@ -288,6 +288,20 @@ class BootedContractsTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "untyped")
       assert_includes out, "#{REQUEST_LINE}sigfactory has a type for it as a reader of @_request, " \
                            "and a file of the app writes @_request (app/controllers/concerns/stand_in.rb), so it stays untyped\n"
+
+      # set_request! is public and writes what it is given, so a call of the
+      # app's takes the type away too.
+      File.delete(File.join(dir, "app/controllers/concerns/stand_in.rb"))
+      Probe.write(dir, "app/controllers/concerns/hand_over.rb", <<~RUBY)
+        module HandOver
+          def hand_over(controller, other) = controller.set_request!(other)
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def request: \(\) .* -> untyped$/, File.read(metal))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "#{REQUEST_LINE}sigfactory has a type for it as a reader of @_request, and a file of the app calls set_request! " \
+                           "(app/controllers/concerns/hand_over.rb), which writes any value it is given there, so it stays untyped\n"
     end
   end
 
@@ -336,7 +350,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     C::Contract.new(name: "headers", premises: [premise("actionpack", PATHS, path, [body])],
                     typed: [C::Member.new(owner: "ActionController::Metal", name: "headers", gem: "actionpack", path: METAL, shape: shape, type: "#{shape} -> ::Hash[untyped, untyped]",
-                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil)], assumed: [])
+                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, writers: [])], assumed: [])
   end
 
   def test_a_method_a_delegate_line_defines_is_typed_while_that_line_defines_it
@@ -380,7 +394,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     [C::Contract.new(name: "action names", premises: [premise("actionpack", PATHS, path, [body])],
                      typed: [C::Member.new(owner: "AbstractController::Base", name: "action_name", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String",
-                                           defined_by: nil, statement: nil, reads: "@_action_name")],
+                                           defined_by: nil, statement: nil, reads: "@_action_name", writers: [])],
                      assumed: ["the controller runs inside a request that dispatch set"])]
   end
 

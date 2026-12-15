@@ -167,7 +167,7 @@ module Contracts
       raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def: name the statement that defines it with defined_by: and shape:, or the variable an attribute reader reads with reads:" unless body
 
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil)
+                                        defined_by: nil, statement: nil, reads: nil, writers: [])
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
@@ -208,7 +208,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil)
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, writers: [])
     end
 
     # The calls that make Ruby's own attribute readers.
@@ -234,18 +234,28 @@ module Contracts
 
       gem, path, = found.first
       writers = writers(folder, row.fetch(:reads), lock, cache)
-      missing = writers.reject { row.fetch(:by).include?(_1) }
+      missing = writers.keys.reject { row.fetch(:by).include?(_1) }
       unless missing.empty?
         raise Refused, "#{folder.name} gives #{method} as a reader of #{row[:reads]}, which #{missing.join(', ')} also #{missing.size == 1 ? "writes" : "write"}: " \
                        "put each in by:, after reading its body, so the type holds what every writer writes"
       end
-      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads))
+      # A public writer takes its value from its caller, so the type holds
+      # only where the app calls none: the gem looks for those calls by name.
+      open = writers.select { _2 }.keys.map { _1.split("#", 2).last }.sort
+      named = row.fetch(:writers).sort
+      unless open == named
+        raise Refused, "#{folder.name} gives #{method} as a reader of #{row[:reads]}, whose public writers are #{open.empty? ? "none" : open.join(', ')}, " \
+                       "and writers: names #{named.empty? ? "none" : named.join(', ')}: name each public writer in writers:, so the gem withholds the type where the app calls one"
+      end
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads),
+                                        writers: named)
     end
 
     # Each def of the contract's gems in the shop's lock that writes the
-    # variable, as `Owner#name`: an assignment of any kind, one target of
-    # several, or `instance_variable_set` with the name as a literal. A
-    # write outside a def is refused, since no body of it can be read.
+    # variable, as `Owner#name`, with whether the def is public: an
+    # assignment of any kind, one target of several, or
+    # `instance_variable_set` with the name as a literal. A write outside a
+    # def is refused, since no body of it can be read.
     def self.writers(folder, variable, lock, cache)
       gems = stood(folder).map(&:first).uniq
       gems.flat_map do |name|
@@ -254,16 +264,53 @@ module Contracts
           lines = written_lines(Prism.parse(source).value, variable)
           next if lines.empty?
 
+          tree = Prism.parse(source).value
+          hidden = hidden_defs(tree)
           defs = Sigfactory::Bodies.of(source)
           lines.each do |line|
             inner = defs.select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
             raise Refused, "#{folder.name}: #{name} #{path}:#{line} writes #{variable} outside a def, which no reviewed body can hold" unless inner
 
-            found << inner.key.sub(/@\d+\z/, "")
+            key = inner.key.sub(/@\d+\z/, "")
+            found << [key, !hidden.include?(key) && !key.include?("::<<self#") && !key.end_with?("#initialize")]
           end
         end
         found
-      end.uniq.sort
+      end.uniq.sort.to_h
+    end
+
+    # The instance methods that the text makes private or protected, as
+    # `Owner#name`: after a bare `private` or `protected` in the class
+    # body, with `private def`, or with the names given to `private`. A
+    # method whose visibility the text does not settle so counts as public,
+    # which asks the contract for more, never for less.
+    def self.hidden_defs(node, nesting = [])
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        nesting = [*nesting, node.constant_path.full_name]
+        owner = nesting.join("::")
+        hidden = []
+        hiding = false
+        (node.body&.body || []).each do |statement|
+          if statement.is_a?(Prism::CallNode) && statement.receiver.nil? && %i[private protected public module_function].include?(statement.name)
+            arguments = statement.arguments&.arguments || []
+            if arguments.empty?
+              hiding = statement.name != :public
+            elsif statement.name != :public
+              arguments.each do |argument|
+                hidden << "#{owner}##{argument.name}" if argument.is_a?(Prism::DefNode)
+                hidden << "#{owner}##{argument.unescaped}" if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
+              end
+            end
+          elsif statement.is_a?(Prism::DefNode) && statement.receiver.nil? && hiding
+            hidden << "#{owner}##{statement.name}"
+          end
+          hidden.concat(hidden_defs(statement, nesting))
+        end
+        hidden
+      when Prism::DefNode then []
+      else node.compact_child_nodes.flat_map { hidden_defs(_1, nesting) }
+      end
     end
 
     # The Ruby files of a gem of the shop's lock that name the variable,

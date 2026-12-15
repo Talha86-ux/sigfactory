@@ -1270,6 +1270,12 @@ module Sigfactory
           return ["sigfactory has a type for it as a reader of #{member.reads}, and a file of the app writes #{member.reads} (#{path}), so it stays untyped",
                   "leave #{member.reads} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
+        # A variable name starts with @, so a writer's name never meets one.
+        if (writer = member.writers.find { @written.key?(_1) })
+          return ["sigfactory has a type for it as a reader of #{member.reads}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \
+                  "which writes any value it is given there, so it stays untyped",
+                  "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        end
 
         here = held(member, method, answer) or return nil
         refusal(member.name, here)

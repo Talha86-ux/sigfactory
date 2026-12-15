@@ -14,7 +14,7 @@ class ContractTypesTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil)
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, writers: [])
   PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], assumed: [])
 
   FILE = "abstract_controller/base.rbs"
@@ -178,5 +178,14 @@ class ContractTypesTest < Minitest::Test
                    "leave @_controller_path to actionpack, or declare controller_path on the app's class in the app's own signature files if you know its type there"]],
                  untyped.map { [_2.reason, _2.fix] }
     assert_equal plain, Sigfactory::Signatures.of(facts(held: held), Shop.declarations, Shop.outlines, [reader], written: app).fetch(FILE)
+    # A call of the app's of a public writer of the variable is a write too.
+    pressed = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(reads: "@_controller_path", writers: ["controller_path="])], assumed: [])
+    called = { "controller_path=" => "app/controllers/orders_controller.rb" }
+    untyped = Sigfactory::Signatures.untyped(facts(held: held), Shop.declarations, Shop.outlines, [pressed], written: called).select { |owner, entry| owner == OWNER && entry.subject == "method controller_path" }
+    assert_equal [["sigfactory has a type for it as a reader of @_controller_path, and a file of the app calls controller_path= (app/controllers/orders_controller.rb), " \
+                   "which writes any value it is given there, so it stays untyped",
+                   "leave controller_path= to actionpack, or declare controller_path on the app's class in the app's own signature files if you know its type there"]],
+                 untyped.map { [_2.reason, _2.fix] }
+    assert_equal plain.sub(UNTYPED, TYPED), written(facts(held: held), [pressed]).fetch(FILE)
   end
 end

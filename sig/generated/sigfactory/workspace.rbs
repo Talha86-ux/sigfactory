@@ -179,7 +179,8 @@ module Sigfactory
     def outlines: (Facts, Array[String]) -> Array[Outline::Namespace]
 
     # The instance variables that a contract's reader reads and a checked
-    # file writes, each with the first such file, from the root. Read on
+    # file writes, and the library's public writers of them that a checked
+    # file calls, each with the first such file, from the root. Read on
     # every run, as the outlines are.
     # @rbs checked: Array[String]
     # : (Array[String]) -> Hash[String, String]

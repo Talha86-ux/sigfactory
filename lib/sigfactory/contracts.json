@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 3,
+  "sigfactory_contracts": 4,
   "digests": "tree-1",
   "contracts": [
     {
@@ -32,7 +32,10 @@
           "type": "() -> ::ActionDispatch::Request",
           "defined_by": null,
           "statement": null,
-          "reads": "@_request"
+          "reads": "@_request",
+          "writers": [
+            "set_request!"
+          ]
         }
       ],
       "assumed": [
@@ -61,7 +64,8 @@
           "type": "() -> ::ActionController::Parameters",
           "defined_by": null,
           "statement": null,
-          "reads": null
+          "reads": null,
+          "writers": []
         }
       ],
       "assumed": []

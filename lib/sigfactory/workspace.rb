@@ -302,17 +302,22 @@ module Sigfactory
     end
 
     # The instance variables that a contract's reader reads and a checked
-    # file writes, each with the first such file, from the root. Read on
+    # file writes, and the library's public writers of them that a checked
+    # file calls, each with the first such file, from the root. Read on
     # every run, as the outlines are.
     # @rbs checked: Array[String]
     #: (Array[String]) -> Hash[String, String]
     def written_variables(checked)
-      names = @contracts.flat_map(&:typed).filter_map(&:reads).uniq
-      return {} if names.empty?
+      typed = @contracts.flat_map(&:typed)
+      names = typed.filter_map(&:reads).uniq
+      writers = typed.flat_map(&:writers).uniq
+      return {} if names.empty? && writers.empty?
 
       found = {} #: Hash[String, String]
       checked.sort.each do |path|
-        Outline.writes(File.read(File.join(@root, path), encoding: "UTF-8"), names).each { found[_1] ||= path }
+        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        Outline.writes(text, names).each { found[_1] ||= path }
+        Outline.calls(text, writers).each { found[_1] ||= path }
       end
       found
     end

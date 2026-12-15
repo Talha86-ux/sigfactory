@@ -41,8 +41,10 @@ module Contracts
     # is Ruby's own reader of @_request, which attr_internal names request.
     # initialize writes nil there and set_request! the request that dispatch
     # makes; the assumption below says the reader is read after that.
+    # set_request! is public, so the gem withholds the type where the
+    # app calls it.
     gives "ActionController::Metal#request", "() -> ::ActionDispatch::Request", reads: "@_request",
-      by: ["ActionController::Metal#initialize", "ActionController::Metal#set_request!"]
+      by: ["ActionController::Metal#initialize", "ActionController::Metal#set_request!"], writers: ["set_request!"]
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
       "request and response are there; in a class body, in initialize, or on a controller made with new they are nil"
     at_run_time "the env hash", free: "a value read from the env or from a header is untyped, so the types say nothing of what " \

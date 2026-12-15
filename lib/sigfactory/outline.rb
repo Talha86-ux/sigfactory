@@ -145,6 +145,37 @@ module Sigfactory
       wanted & found
     end
 
+    # Which of the methods named the text calls, on any receiver: by name,
+    # or through `send`, `public_send`, or `__send__` with the name as a
+    # literal. A call with a computed name is not seen. A type of a
+    # library's reader of a variable holds while only the library's own
+    # code calls the public methods that write it, so a call of the app's
+    # takes it away.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.calls(text, names)
+      wanted = names.select { text.include?(_1.delete_suffix("=")) }
+      return [] if wanted.empty?
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        if node.is_a?(Prism::CallNode)
+          found << node.name.to_s
+          first = node.arguments&.arguments&.first
+          if %i[send public_send __send__].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+            found << first.unescaped
+          end
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      wanted & found
+    end
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       # @rbs @nesting: Array[String]

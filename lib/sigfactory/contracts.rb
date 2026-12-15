@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 3 #: Integer
+    FORMAT = 4 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -55,7 +55,10 @@ module Sigfactory
     # instance variable of a method that is Ruby's own attribute reader,
     # such as one `attr_internal` makes: the type is the type of what was
     # written to it, so it holds while the variable is the one the reader
-    # reads and the writers are the ones the contract checked.
+    # reads and the writers are the ones the contract checked. writers
+    # are the public methods of the library that write that variable with
+    # a value their caller passes, such as `set_request!`: a call of one
+    # in the app can put any value there.
     Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -65,7 +68,8 @@ module Sigfactory
       :type, #: String
       :defined_by, #: String?
       :statement, #: String?
-      :reads #: String?
+      :reads, #: String?
+      :writers #: Array[String]
     )
 
     # assumed holds what the type takes for granted and cannot show, each
@@ -229,7 +233,8 @@ module Sigfactory
                                gem: string(member["gem"], "#{typed_at}.gem"), path: string(member["path"], "#{typed_at}.path"),
                                shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"),
                                defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at),
-                               reads: optional(member, "reads", typed_at))
+                               reads: optional(member, "reads", typed_at),
+                               writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") })
             # Two types for one method would make the one an app gets
             # depend on the order of the file.
             other = typed[[entry.owner, entry.name]]

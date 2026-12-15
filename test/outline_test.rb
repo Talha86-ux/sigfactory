@@ -429,4 +429,26 @@ class OutlineTest < Minitest::Test
     assert_empty Sigfactory::Outline.writes(text, %w[@_read])
     assert_empty Sigfactory::Outline.writes("@_seal = (", %w[@_seal])
   end
+
+  # A call of a method is a call by its name on any receiver, a write of
+  # an attribute, or send, public_send, or __send__ with the name as a
+  # literal. A def of the name, a symbol, and a computed name are no call.
+  def test_calls_are_the_named_methods_the_text_calls
+    text = <<~RUBY
+      class Hand
+        def press!(stamp) = stamp
+        def over(stamp, other, name)
+          stamp.set_seal!(other)
+          self.seal = other
+          stamp.public_send(:ink!, other)
+          stamp.send("count!", 1)
+          stamp.send(name, 2)
+          [:wipe!]
+        end
+      end
+    RUBY
+    names = %w[set_seal! seal= ink! count! press! wipe! gone!]
+    assert_equal %w[set_seal! seal= ink! count!], Sigfactory::Outline.calls(text, names)
+    assert_empty Sigfactory::Outline.calls("stamp.set_seal!(", %w[set_seal!])
+  end
 end

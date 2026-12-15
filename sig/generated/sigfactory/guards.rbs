@@ -37,6 +37,7 @@ module Sigfactory
     # clears the methods that can change the reader's value, kept the
     # variable the reader keeps its value in, and library whether the
     # library's own def answers the callback's name in the booted app.
+    # owner is the library's module that defines the reader and the test.
     class Guard < Data
       attr_reader callback(): String
 
@@ -52,12 +53,14 @@ module Sigfactory
 
       attr_reader library(): bool
 
-      def self.new: (String callback, String reader, String test, String type, Array[String] clears, String? kept, bool library) -> instance
-                  | (callback: String, reader: String, test: String, type: String, clears: Array[String], kept: String?, library: bool) -> instance
+      attr_reader owner(): String
 
-      def self.members: () -> [ :callback, :reader, :test, :type, :clears, :kept, :library ]
+      def self.new: (String callback, String reader, String test, String type, Array[String] clears, String? kept, bool library, String owner) -> instance
+                  | (callback: String, reader: String, test: String, type: String, clears: Array[String], kept: String?, library: bool, owner: String) -> instance
 
-      def members: () -> [ :callback, :reader, :test, :type, :clears, :kept, :library ]
+      def self.members: () -> [ :callback, :reader, :test, :type, :clears, :kept, :library, :owner ]
+
+      def members: () -> [ :callback, :reader, :test, :type, :clears, :kept, :library, :owner ]
     end
 
     # A note for the checker: at the end of a line of a def, the type of

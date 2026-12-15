@@ -33,6 +33,7 @@ module Sigfactory
     # @rbs @out: IO
     # @rbs @err: IO
     # @rbs @workspace: Workspace
+    # @rbs @guards: Array[Guards::Guard]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -699,6 +700,7 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code(project, facts, declared, sources, unsaved)
       guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      @guards = guards
       return [[], []] if guards.empty?
 
       taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
@@ -817,6 +819,11 @@ module Sigfactory
     #: (Project, Facts, Array[String]) -> Array[Diagnostic]
     def changed_reads(project, facts, paths)
       pure, read_only = Signatures.reader_declarations(facts)
+      # A guard's reader is written pure, and its test changes nothing.
+      (@guards || []).each do |guard|
+        pure << "::#{guard.owner}##{guard.reader}"
+        read_only << "::#{guard.owner}##{guard.test}"
+      end
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
       ChangedReads.of(files, project.calls(paths), pure, read_only).map(&:diagnostic)

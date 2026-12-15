@@ -44,6 +44,7 @@ module Sigfactory
     # clears the methods that can change the reader's value, kept the
     # variable the reader keeps its value in, and library whether the
     # library's own def answers the callback's name in the booted app.
+    # owner is the library's module that defines the reader and the test.
     Guard = Data.define(
       :callback, #: String
       :reader, #: String
@@ -51,7 +52,8 @@ module Sigfactory
       :type, #: String
       :clears, #: Array[String]
       :kept, #: String?
-      :library #: bool
+      :library, #: bool
+      :owner #: String
     )
 
     # A note for the checker: at the end of a line of a def, the type of

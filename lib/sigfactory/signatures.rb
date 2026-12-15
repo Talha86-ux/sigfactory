@@ -967,6 +967,18 @@ module Sigfactory
       #: (String, Facts::Method) -> String?
       def contract_type(owner, method) = @contracted[[method.singleton ? "#{owner}#{SINGLETON}" : owner, method.name]]
 
+      # Whether the contract's type of the method is written pure: the
+      # reader of a guard that stands, whose body the contract checked.
+      # Two reads of it in a row give the same value, so the checker keeps
+      # what `if current_user` found for the reads after the test, and
+      # ChangedReads names a read where a call between can change it.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> bool
+      def pure_reader?(owner, method)
+        !method.singleton && @guards.any? { _1.owner == owner && _1.reader == method.name } && !contract_type(owner, method).nil?
+      end
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String
@@ -1682,7 +1694,7 @@ module Sigfactory
                     "remove the def of #{called.join(' and ')} from the app's controllers if it is not needed")
             end
             @guards << Guards::Guard.new(callback: guard.callback, reader: guard.reader, test: guard.test, type: interface, clears: guard.clears,
-                                         kept: guard.kept, library:)
+                                         kept: guard.kept, library:, owner: guard.owner)
             stood.contract.assumed.each { @assumed << ["#{guard.owner}##{guard.callback}", _1] }
           end
         end
@@ -2516,6 +2528,7 @@ module Sigfactory
           end
 
           contracted = @writer.contract_type(@name, method)
+          next Signatures.pure("#{head}#{contracted}") if contracted && visibility.empty? && @writer.pure_reader?(@name, method)
           next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK

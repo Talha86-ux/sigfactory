@@ -64,7 +64,8 @@ class GuardsTest < Minitest::Test
 
   GUARD = Sigfactory::Guards::Guard.new(
     callback: "authenticate_member!", reader: "current_member", test: "member_signed_in?",
-    type: "::Sigfactory::Devise::_SignedMember", clears: %w[sign_in sign_out bypass_sign_in], kept: "@current_member", library: false
+    type: "::Sigfactory::Devise::_SignedMember", clears: %w[sign_in sign_out bypass_sign_in], kept: "@current_member", library: false,
+    owner: "Teller::Helpers"
   )
 
   def notes(files: { "application.rb" => APPLICATION, "orders.rb" => ORDERS }, controllers: [ORDERS_CONTROLLER], guard: GUARD, **options)

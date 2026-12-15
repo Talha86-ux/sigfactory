@@ -58,11 +58,27 @@ class GuardTypesTest < Minitest::Test
 
   def test_a_guard_that_stands_is_handed_over_with_its_interface
     assert_equal [Sigfactory::Guards::Guard.new(callback: "authenticate_customer!", reader: "current_customer", test: "customer_signed_in?",
-                                                type: "::Sigfactory::Guards::_AuthenticateCustomer", clears: %w[sign_out], kept: "@current_customer", library: true)],
+                                                type: "::Sigfactory::Guards::_AuthenticateCustomer", clears: %w[sign_out], kept: "@current_customer", library: true, owner: OWNER)],
                  guards(facts)
     assert_equal "#{Sigfactory::Signatures::HEADER}#{INTERFACE}", Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [TELLERS]).fetch("_guards.rbs")
     assert_empty reasons(facts)
     assert_equal [["#{OWNER}#authenticate_customer!", "a session holds one customer"]], Sigfactory::Signatures.assumed(facts, Shop.declarations, Shop.outlines, [TELLERS])
+  end
+
+  # The reader a guard reads is written pure, so the checker keeps what a
+  # test of it found for the reads after the test. Without the guard the
+  # same type is not.
+  def test_the_reader_of_a_guard_that_stands_is_written_pure
+    reader = C::Member.new(owner: OWNER, name: "current_%{scope}", gem: "teller", path: PATH, shape: "()", type: "() -> ::%{model}?", defined_by: nil,
+                           statement: nil, reads: nil, reaches: "@current_%{scope}", writers: [], generator: MAKER, expands: "tellers", by: [])
+    lines = ->(guards) do
+      contract = TELLERS.with(typed: [reader], guards:)
+      Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [contract]).values.join.lines.grep(/def current_customer:/).map(&:strip)
+    end
+
+    assert_includes lines.call([GUARD]), "%a{pure} def current_customer: () -> ::Customer?"
+    assert_includes lines.call([]), "def current_customer: () -> ::Customer?"
+    refute lines.call([]).any? { _1.start_with?("%a{pure}") }
   end
 
   def test_a_callback_of_the_apps_own_class_leaves_the_guard_to_that_body

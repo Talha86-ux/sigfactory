@@ -6,6 +6,8 @@ module Sigfactory
   class CLI
     USAGE: String
 
+    @guards: Array[Guards::Guard]?
+
     @workspace: Workspace
 
     @err: IO

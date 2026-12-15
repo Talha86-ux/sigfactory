@@ -627,6 +627,16 @@ module Sigfactory
       # : (String, Facts::Method) -> String?
       def contract_type: (String, Facts::Method) -> String?
 
+      # Whether the contract's type of the method is written pure: the
+      # reader of a guard that stands, whose body the contract checked.
+      # Two reads of it in a row give the same value, so the checker keeps
+      # what `if current_user` found for the reads after the test, and
+      # ChangedReads names a read where a call between can change it.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def pure_reader?: (String, Facts::Method) -> bool
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String

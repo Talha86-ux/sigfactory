@@ -28,7 +28,9 @@ module DependencyPrismNodes
     "integer" => ["::Integer", "IntegerField"], "uint32" => ["::Integer", "IntegerField"],
     "uint8" => ["::Integer", "IntegerField"], "double" => ["::Float", "FloatField"]
   }.freeze
-  SAMPLE_SOURCES = [
+  # Ruby texts parsed to see each reader answer on a real tree. They are no
+  # lines of Prism's source, so their name keeps them out of the markers.
+  EXAMPLES = [
     "module Fixture; class Main < Object; def action(value = 1, out: nil); [value, out, 2.25]; end; end; end",
     "thing&.read(1, count: 2) { |item| item.to_s }; data = { title: 'text', enabled: true }; data[:title]",
     "case value; in [head, *tail]; head; else; nil; end",
@@ -82,7 +84,7 @@ module DependencyPrismNodes
         end
       end
     end
-    sampled = SAMPLE_SOURCES.flat_map do |source|
+    sampled = EXAMPLES.flat_map do |source|
       [Prism.parse(source).value].tap do |queue|
         queue.each { queue.concat(_1.compact_child_nodes) }
       end

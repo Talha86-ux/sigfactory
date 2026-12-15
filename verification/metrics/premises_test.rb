@@ -183,6 +183,13 @@ end
     end
   end
 
+# The Prism contract parses a few Ruby texts to watch its readers work.
+# They are no lines of a library, and four digests are its only premises.
+def test_parsed_examples_are_not_markers
+  file = File.expand_path("../dependencies/dependency_prism_nodes.rb", __dir__)
+  assert_equal [["digest", 1]] * 4, Premises.of(file, File.read(file)).map { [_1.kind, _1.values.size] }
+end
+
   def test_the_committed_ratchet_holds
     ok, message = Premises.check
     assert ok, message

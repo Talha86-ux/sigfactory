@@ -148,6 +148,14 @@ module Sigfactory
       # : (Facts::Controller, String, String, Symbol) -> bool
       def before_read?: (Facts::Controller, String, String, Symbol) -> bool
 
+      # A helper reached by a callback runs before the action too.
+      # Follow the controller's actual method lookup, including overrides.
+      # : (Facts::Controller, String, Symbol, Set[String]) -> bool
+      def clear_before?: (Facts::Controller, String, Symbol, Set[String]) -> bool
+
+      # : (Prism::Node, Facts::Controller, Symbol, Set[String]) -> bool
+      def clear_expression?: (Prism::Node, Facts::Controller, Symbol, Set[String]) -> bool
+
       # The variables the class writes in its instance methods.
       # : (String) -> Set[Symbol]
       def written: (String) -> Set[Symbol]

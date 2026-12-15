@@ -77,6 +77,14 @@ class ConcernVariablesTest < Minitest::Test
     assert_nil answers([controller], source: SOURCE.sub("Box.new", "@box || Box.new")).first.type
   end
 
+  def test_an_earlier_callback_can_read_through_a_helper
+    source = SOURCE.sub("def weigh = @box.weight", "def weigh = measure\n  def measure = @box.weight")
+    host = controller(callbacks: [callback("weigh"), callback])
+    host = host.with(defined: host.defined.merge("measure" => Sigfactory::Facts::Place.new(path: PATH, line: 10)))
+    assert_nil answers([host], source:).first.type
+    assert_nil answers([controller], source: SOURCE.sub("Box.new", "weigh")).first.type
+  end
+
   def test_the_same_receiver_gets_every_writer
     writes = [write, write("::Returns", "::Crate"), write("::Shop", "::Bag"), write("::Elsewhere", "untyped")]
     answer = answers([controller], writes).first

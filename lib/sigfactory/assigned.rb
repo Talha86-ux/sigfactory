@@ -106,10 +106,11 @@ module Sigfactory
           Code.writes(found.node).uniq.each do |name|
             # A direct first write cannot be passed over by an early return.
             body = found.node.body
-            first = body.body.first if body.is_a?(Prism::StatementsNode)
-            direct = first.is_a?(Prism::InstanceVariableWriteNode) && first.name == name && Code.reads(first).none? { _1.name == name }
+            first = body.is_a?(Prism::StatementsNode) ? body.body.first : nil
+            direct = first.is_a?(Prism::InstanceVariableWriteNode) && first.name == name
             reached = running.all? do |host|
-              host.defined[method] == place && host.actions.all? { |action| code.before_read?(host, action, method, name) }
+              host.defined[method] == place && first && code.clear_expression?(first, host, name, Set.new) &&
+                host.actions.all? { |action| code.before_read?(host, action, method, name) }
             end
             reason = unless direct && reached
                        "a read of #{name} can come before #{source}##{method} writes it, so sigfactory leaves it untyped"
@@ -175,13 +176,42 @@ module Sigfactory
           called = callback.method or return false
           return !callback.conditional if called == method
 
-          place = host.defined[called] or return false
-          found = (@classes.values + @modules.values).filter_map { _1.defs[called.to_sym] }.find do |entry|
-            entry.path == place.path && entry.node.location.start_line == place.line
-          end
-          return false unless found && Code.reads(found.node).none? { _1.name == name }
+          return false if callback.conditional || !clear_before?(host, called, name, Set.new)
         end
         false
+      end
+
+      # A helper reached by a callback runs before the action too.
+      # Follow the controller's actual method lookup, including overrides.
+      #: (Facts::Controller, String, Symbol, Set[String]) -> bool
+      def clear_before?(host, called, name, seen)
+        return true unless seen.add?(called)
+
+        place = host.defined[called] or return false
+        found = (@classes.values + @modules.values).filter_map { _1.defs[called.to_sym] }.find do |entry|
+          entry.path == place.path && entry.node.location.start_line == place.line
+        end
+        found or return false
+        clear_expression?(found.node, host, name, seen)
+      end
+
+      #: (Prism::Node, Facts::Controller, Symbol, Set[String]) -> bool
+      def clear_expression?(node, host, name, seen)
+        case node
+        when Prism::InstanceVariableReadNode, Prism::InstanceVariableOrWriteNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
+          return false if node.name == name
+        when Prism::CallNode
+          if !node.receiver || node.receiver.is_a?(Prism::SelfNode)
+            return false if %i[send __send__ public_send instance_variable_get].include?(node.name)
+            if host.defined.key?(node.name.to_s)
+              return false unless clear_before?(host, node.name.to_s, name, seen)
+            end
+          end
+        when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
+          return false
+        end
+        node.compact_child_nodes.all? { clear_expression?(_1, host, name, seen) }
       end
 
       # The variables the class writes in its instance methods.
@@ -270,14 +300,17 @@ module Sigfactory
           statements(node.body, inner, path, name, body)
         when Prism::ModuleNode
           inner = [*nesting, absolute(node.constant_path.slice, nesting)]
-          name = inner.last.to_s
-          concern = (@modules[name] ||= Body.new)
-          statements(node.body, inner, path, name, concern)
-          concern.defs.each_value { |entry| Code.reads(entry.node).each { @module_reads << _1.name } }
+          node.body&.compact_child_nodes&.each { visit(_1, inner, path, nil) }
         when Prism::SingletonClassNode
           node.body&.compact_child_nodes&.each { visit(_1, nesting, path, :singleton) }
         when Prism::DefNode
-          Code.reads(node).each { @module_reads << _1.name } if owner.nil? && node.receiver.nil?
+          if owner.nil? && node.receiver.nil?
+            Code.reads(node).each { @module_reads << _1.name }
+            if (source = nesting.last)
+              concern = (@modules[source] ||= Body.new)
+              concern.defs[node.name] = Def.new(node:, path:, visibility: :public)
+            end
+          end
         else node.compact_child_nodes.each { visit(_1, nesting, path, owner) }
         end
       end

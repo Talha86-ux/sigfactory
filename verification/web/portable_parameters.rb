@@ -8,7 +8,7 @@
 # Boundary: this file reads archives and source text. It writes no
 # signature.
 
-require_relative "portable_actions"
+require_relative "../models/portable_schema"
 require_relative "../dependencies/inventory"
 require_relative "../dependencies/method_digests"
 

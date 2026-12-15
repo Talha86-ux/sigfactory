@@ -383,7 +383,10 @@ class ContractsTest < Minitest::Test
   # so does the measure.
   def test_a_contract_can_put_a_note_for_the_checker_in_a_checked_file
     note = "    def self.write(page)\n      page.annotate(\"app/stamp.rb\", %d, %s)\n%s    end"
-    dir = root("shapes/note_first" => format(note, 2, "\"#: ::Integer\"", ""),
+    # A probe that takes three arguments reads the files with the notes
+    # as they stood after its contract.
+    probe = "\n    def self.probe(_text, report, checked) = [checked.fetch(\"app/stamp.rb\").lines[1], report.fetch(:annotations).size].join.size"
+    dir = root("shapes/note_first" => format(note, 2, "\"#: ::Integer\"", "") + probe,
                "shapes/note_reader" => "    after \"note_first\"\n    def self.write(page)\n      page.note(read: page.checked.fetch(\"app/stamp.rb\").lines[1])\n      page.add(\"class ::Reader\\nend\\n\")\n    end",
                "shapes/note_stop" => "    after \"note_reader\"\n" + format(note, 1, "\"# @type var size: ::Integer\"", "      page.stop(\"nothing to say\")\n"),
                "shapes/note_wide" => "    after \"note_stop\"\n" + format(note, 3, "\"#: ::String\"", ""))
@@ -409,6 +412,7 @@ class ContractsTest < Minitest::Test
       # The files after a contract in the middle of the place, by its name.
       assert_equal [noted, noted, "#{noted} #: ::String"], %w[note_first note_stop note_wide].map { pipeline.checked(_1).fetch("app/stamp.rb") }
       assert_nil pipeline.checked("note_code")
+      assert_equal "size = size.to_i #: ::Integer\r\n1".size, pipeline.probes.fetch(:note_first)
       # A place that hands on no files gives two values, as before.
       assert_equal ["", nil], Contracts::Pipeline.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("formatted", "", nil) { nil }
     end

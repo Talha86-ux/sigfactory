@@ -99,10 +99,12 @@ class ActionsTest < Minitest::Test
     assert_empty types(finder: "fetch")
   end
 
-  # Each note's type is the one the checker reads; the one note that may
-  # be nil is refused as the model alone.
-  def test_the_examples_follow_the_notes
-    _, report = noted(source(", only: :show"))
-    assert_equal 1, Contracts::Actions.probe("class ::Item\nend\n", report)
+  # Each note's type is the one the checker reads, in a class of its own
+  # and at its action in the controller with the notes; the one note that
+  # may be nil is refused as the model alone. That is one use of
+  # `examples` and one use in each action.
+  def test_the_checker_reads_each_note_in_the_controller
+    copy, report = noted(source(", only: :show"))
+    assert_equal 3, Contracts::Actions.probe("class ::Item\n  def id: () -> ::Integer\nend\n", report, { PATH => copy })
   end
 end

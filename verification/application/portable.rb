@@ -8,7 +8,6 @@ require "tmpdir"
 require "rbs"
 require_relative "../models/portable_schema"
 require_relative "portable_probes"
-require_relative "../web/portable_actions"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
@@ -391,9 +390,6 @@ module Portable
     # and the stages after the formatting contract read them as
     # `summarized`.
     formatted, _, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
-    # The action probe at the end reads the files as they stood after the
-    # action contract, without the notes of the contracts after it.
-    checked = contracts.checked("actions") || files
     report[:propagated] = contracts.measured("flow") || report[:testing]
     report[:updated] = contracts.measured("updates") || report[:propagated]
     report[:linked] = contracts.measured("predicates") || report[:updated]
@@ -403,10 +399,9 @@ module Portable
     report[:declared] = contracts.measured("constants") || report[:refined]
     report[:constructed] = contracts.measured("objects") || report[:declared]
     report[:tallied] = contracts.measured("tally") || report[:constructed]
-    # The action probe at the end reads the signatures as they stood after
-    # the scalar contract, as it read them after the scalar stage.
+    # The effect probe at the end reads the signatures as they stood after
+    # the effect contract.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
-    scalars = contracts.signatures("scalars") || effects
     report[:parsed] = contracts.measured("numeric_parsers") || report[:tallied]
     report[:aggregated] = contracts.measured("parsed_collections") || report[:parsed]
     report[:formatted] = contracts.measured("formatting") || report[:aggregated]
@@ -538,7 +533,6 @@ module Portable
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + report.fetch(:through_associations)),
       effects: PortableProbes.effects(report, effects),
-      actions: PortableActions.probe(checked, scalars, report.dig(:contracts, :actions, :controllers) || []),
       writes: PortableProbes.writes(report, effects),
       tests: PortableProbes.test_bodies(response_files, queries), readers: PortableProbes.readers(report, effects)
     }

@@ -20,7 +20,7 @@ A controller with any other filter, a skip, a second write of the variable, or a
 
 `Actions.lean` models the dispatch of a fresh controller with one callback. `required_iff` proves that every reachable entry has a record exactly when the callback applies to the action and the finder raises on a miss. `certify` states, for each note, that the callback applies to the action as the report says and that the record is required exactly when the note has no `?`, and Lean decides it.
 
-`examples` shows that a note that may be nil is refused as the model alone. The chain also puts a use of the variable into each annotated action of a copy of the files and checks that the checker reads the note's type there (`PortableActions.probe` in `web/portable_actions.rb`).
+`examples` shows that a note that may be nil is refused as the model alone. The chain also puts a use of the variable into each annotated action of a copy of the files and checks that the checker reads the note's type there (`probe`, which gets the checked files with the notes).
 
 ## What it assumes
 

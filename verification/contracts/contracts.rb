@@ -337,7 +337,9 @@ module Contracts
     # How many calls each contract's probe saw refused, by contract. A
     # probe checks a small class against the signatures as they stood
     # after its contract, and raises when the refusals are not the ones it
-    # expects.
+    # expects. A probe that takes a third argument gets the checked files
+    # as they stood after its contract, with its notes, for a use that
+    # must stand inside the application's own code.
     def probes
       # A place that the chain never reached would leave its contracts out
       # of the run without a word.
@@ -346,7 +348,11 @@ module Contracts
       raise Refused, "the chain did not say what it wrote from the sheets of the models, which #{@sheeted.map(&:name).join(', ')} put members on" unless @sheeted.empty?
       @signatures.to_h do |contract, text|
         implementation = contract.implementation
-        count = implementation.respond_to?(:probe) ? implementation.probe(text, @report[:contracts].fetch(contract.name.to_sym)) : 0
+        part = @report[:contracts].fetch(contract.name.to_sym)
+        count = if !implementation.respond_to?(:probe) then 0
+                elsif implementation.method(:probe).arity == 3 then implementation.probe(text, part, @checked.fetch(contract.name))
+                else implementation.probe(text, part)
+                end
         [contract.name.to_sym, count]
       end
     end

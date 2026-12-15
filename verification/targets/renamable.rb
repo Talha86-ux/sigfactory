@@ -152,7 +152,7 @@ module Renamable
       kind, from = place.locals.source(at)
       case kind
       when :call then from_call(place.lost[from], place, depth)
-      when :block then "block parameter of #{from_call(place.lost[from], place, depth, block: true)}"
+      when :block then "block parameter of #{from_call(place.lost[from], place, depth)}"
       when :parameter then "parameter #{text} of #{where}"
       else "local variable in #{where}"
       end
@@ -164,9 +164,9 @@ module Renamable
 
   # The declaration a call reached, or what it was called on, when the call
   # itself typed its receiver and gave untyped back.
-  def self.from_call(call, place, depth, block: false)
+  def self.from_call(call, place, depth)
     return "a call" unless call
-    return lost_at(call, place, depth + 1) if call["kind"] == CallGap::UNTYPED && depth < 20 && !block
+    return lost_at(call, place, depth + 1) if call["kind"] == CallGap::UNTYPED && depth < 20
 
     call["method_decls"]&.first || "#{call["receiver_type"]}##{call["method_name"]}"
   end
@@ -218,52 +218,94 @@ module Renamable
     end
   end
 
-  def self.summary(run_folder, output, top:)
+  RUN_TIME = "names a method at run time"
+
+  # What one call of tydy said, with each blocker named: an untyped
+  # receiver by the place its type was lost, any other blocker by its
+  # reason without the names.
+  Answer = Data.define(:target, :renamable, :blockers, :assumptions, :causes)
+
+  def self.read_answers(run_folder, output)
     root = File.expand_path("checked", run_folder)
-    answers = answers(output)
     document = JSON.parse(File.read("#{output}/calls.json", encoding: "UTF-8")).fetch("files").to_h { [_1.fetch("path"), _1] }
     places = places(document, root)
-owners = (UNDER + ["test"]).flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.flat_map do |path|
-  visitor = Defs.new(path)
-  Prism.parse(File.read(File.join(root, path))).value.accept(visitor)
-  visitor.found.map { _1.target[/\A[^#.]+/] }
-end.to_set
-    failed = answers.reject { _1[:result] }
-    done = answers - failed
-    verdicts = {
-      "asked" => answers.size,
-      "renamable, no assumption" => done.count { _1[:result]["complete"] && _1[:assumptions].empty? },
-      "renamable, with assumptions" => done.count { _1[:result]["complete"] && _1[:assumptions].any? },
-      "of those, whose one assumption kind is a name made at run time" =>
-        done.count { _1[:result]["complete"] && _1[:assumptions].any? && _1[:assumptions].all? { |row| row["reason"].end_with?("names a method at run time") } },
-      "refused" => done.count { !_1[:result]["complete"] },
-      "tydy failed" => failed.size
-    }
-    reasons = Hash.new { |h, k| h[k] = Set.new }
-    sources = Hash.new { |h, k| h[k] = Set.new }
-    sites = Hash.new(0)
-    done.each do |answer|
+    owners = (UNDER + ["test"]).flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.flat_map do |path|
+      visitor = Defs.new(path)
+      Prism.parse(File.read(File.join(root, path))).value.accept(visitor)
+      visitor.found.map { _1.target[/\A[^#.]+/] }
+    end.to_set
+    answers(output).map do |answer|
       target = answer.dig(:method, "method", "target")
+      next Answer.new(target:, renamable: nil, blockers: [], assumptions: [], causes: {}) unless answer[:result]
+
       name = target[/[#.](.+)\z/, 1]
-      (answer[:blockers].map { [_1, "blocker"] } + answer[:assumptions].map { [_1, "assumption"] }).each do |row, kind|
-        reasons["#{kind}: #{shape(row["reason"])}"] << target
-        next unless row["reason"].start_with?("the receiver is untyped")
+      causes = answer[:blockers].to_h do |row|
+        next [row, shape(row["reason"])] unless row["reason"].start_with?("the receiver is untyped")
 
         place = places[row["path"]]
-        call = place&.lost&.values&.find { _1.dig("start", "line") == row["line"] && _1["method_name"] == name && _1["kind"] == CallGap::UNTYPED }
+        call = place&.lost&.values&.find { _1.dig("start", "line") == row["line"] && _1["method_name"].delete_suffix("=") == name.delete_suffix("=") && _1["kind"] == CallGap::UNTYPED }
         root_name = call ? lost_at(call, place) : "(call not found)"
-        root_name = returning(root_name, owners) if root_name.start_with?("::")
-        sources[root_name] << target
-        sites[root_name] += 1
+        [row, root_name.start_with?("::") ? returning(root_name, owners) : root_name]
       end
+      Answer.new(target:, renamable: answer[:result]["complete"], blockers: answer[:blockers], assumptions: answer[:assumptions], causes:)
     end
-    lines = ["# tydy refs on #{File.basename(run_folder)}", "", "| verdict | methods |", "| --- | ---: |"]
-    verdicts.each { lines << "| #{_1} | #{_2} |" }
-    lines += ["", "## Reasons, by the methods they stop", "", "| reason | methods |", "| --- | ---: |"]
-    reasons.sort_by { |reason, methods| [-methods.size, reason] }.each { lines << "| #{_1.gsub("|", "\\|")} | #{_2.size} |" }
-    lines += ["", "## Where an untyped receiver lost its type, top #{top}", "", "| source | methods it blocks | call sites |", "| --- | ---: | ---: |"]
-    sources.sort_by { |source, methods| [-methods.size, source] }.first(top).each { lines << "| #{_1} | #{_2.size} | #{sites[_1]} |" }
-    lines += ["", "All sources: #{sources.size}, blocking #{sources.values.reduce(Set.new, :|).size} methods."]
+  end
+
+  def self.kind_of(source) = source[/\A(app method|library method|instance variable|parameter|block parameter|constant|local variable|self)/] || "other"
+
+  def self.table(lines, head, rows)
+    lines << "| #{head.join(" | ")} |" << "| --- |#{" ---: |" * (head.size - 1)}"
+    rows.each { lines << "| #{_1.map { |cell| cell.to_s.gsub("|", "\\|") }.join(" | ")} |" }
+  end
+
+  def self.summary(run_folder, output, top:)
+    answers = read_answers(run_folder, output)
+    done = answers.reject { _1.renamable.nil? }
+    renamable = done.select(&:renamable)
+    refused = done.reject(&:renamable)
+    run_time = done.count { |answer| answer.assumptions.any? { _1["reason"].end_with?(RUN_TIME) } }
+    lines = ["# tydy refs on #{File.basename(run_folder)}", ""]
+    table(lines, %w[verdict methods], [
+      ["asked", answers.size],
+      ["renamable, with no assumption but a name made at run time", renamable.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } }],
+      ["renamable, with other assumptions", renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } }],
+      ["refused", refused.size],
+      ["tydy failed", answers.size - done.size]
+    ])
+    made = done.flat_map { |answer| answer.assumptions.select { _1["reason"].end_with?(RUN_TIME) } }.map { "#{_1["path"]}:#{_1["line"]}" }.uniq
+    lines += ["", "A name made at run time is assumed for #{run_time} of #{done.size} methods, from #{made.size} places: #{made.first(5).join(", ")}.",
+              "No method is renamable with no assumption at all while one of those places stands.", ""]
+
+    lines += ["## Why the refused methods are refused, top #{top}", ""]
+    kinds = Hash.new { |h, k| h[k] = [] }
+    refused.each do |answer|
+      answer.blockers.group_by { shape(_1["reason"]) }.each { |kind, rows| kinds[kind] << [answer.target, rows.first] }
+    end
+    table(lines, ["reason", "refused methods", "one place"], kinds.sort_by { |kind, rows| [-rows.size, kind] }.first(top).map do |kind, rows|
+      target, row = rows.first
+      [kind, rows.size, "#{target}: #{row["path"].to_s.empty? ? "(the RBS)" : "#{row["path"].sub(%r{\A.*/gems/}, "gems/")}:#{row["line"]}"}"]
+    end)
+
+    lines += ["", "## Where an untyped receiver lost its type, top #{top}", "",
+              "Unlocks counts the refused methods whose blockers all come from that one source, so a type there alone makes them renamable.", ""]
+    sources = Hash.new { |h, k| h[k] = { blocks: Set.new, unlocks: 0, sites: 0 } }
+    refused.each do |answer|
+      untyped = answer.causes.select { |row, _| row["reason"].start_with?("the receiver is untyped") }
+      untyped.each { |_, source| sources[source][:blocks] << answer.target; sources[source][:sites] += 1 }
+      alone = answer.causes.values.uniq
+      sources[alone.first][:unlocks] += 1 if alone.size == 1 && untyped.any?
+    end
+    table(lines, ["source", "unlocks", "methods it blocks", "call sites"],
+          sources.sort_by { |source, row| [-row[:unlocks], -row[:blocks].size, source] }.first(top).map { [_1, _2[:unlocks], _2[:blocks].size, _2[:sites]] })
+    lines += ["", "All sources: #{sources.size}, blocking #{sources.values.map { _1[:blocks] }.reduce(Set.new, :|).size} methods.", "",
+              "## The same sources by kind", ""]
+    kinds = Hash.new { |h, k| h[k] = { blocks: Set.new, unlocks: 0 } }
+    refused.each do |answer|
+      causes = answer.causes.map { |row, cause| row["reason"].start_with?("the receiver is untyped") ? kind_of(cause) : "other blocker" }.uniq
+      causes.each { kinds[_1][:blocks] << answer.target unless _1 == "other blocker" }
+      kinds[causes.first][:unlocks] += 1 if causes.size == 1 && causes.first != "other blocker"
+    end
+    table(lines, ["kind", "unlocks", "methods it blocks"], kinds.except("other blocker").sort_by { |kind, row| [-row[:unlocks], -row[:blocks].size, kind] }.map { [_1, _2[:unlocks], _2[:blocks].size] })
     File.write("#{output}/summary.md", lines.join("\n") + "\n")
     puts lines
   end

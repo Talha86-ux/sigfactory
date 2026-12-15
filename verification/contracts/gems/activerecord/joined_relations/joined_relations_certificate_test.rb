@@ -45,17 +45,14 @@ class JoinedRelationsCertificateTest < Minitest::Test
 
   def certify(text, report) = certified("joined_relations", report:, signatures: text)
 
-  def test_the_written_overloads_are_accepted
-    assert_equal [true, ""], certify(*output)
-  end
-
-  def test_an_overload_left_out_or_changed_is_refused
+  def test_the_written_overloads_are_accepted_and_each_change_is_refused
     text, report = output
-    refute certify(text.sub("  def left_joins: (:shelf) -> ::Parcel::_Left\n", "  def left_joins: (:shelf) -> ::Parcel::_Query\n"), report).first
-    refute certify(text.sub("  def self.joins: (:shelf) -> ::Parcel::_Query\n              | ((:stamps)) -> ::Parcel::_Query\n",
-      "  def self.joins: (:shelf) -> ::Parcel::_Query\n"), report).first
-    refute certify(text.sub("              | (::String, *untyped) -> ::Parcel::_Query\n", ""), report).first
-    refute certify(text.sub("  def includes: ((:shelf)) -> ::Parcel::_Query\n", "  def includes: ((:shelf)) -> untyped\n"), report).first
+    assert_certificate(
+      "an overload changed: left_joins that gives the relation" => ["  def left_joins: (:shelf) -> ::Parcel::_Left\n", "  def left_joins: (:shelf) -> ::Parcel::_Query\n"],
+      "an overload left out: joins of an association with no type" => ["  def self.joins: (:shelf) -> ::Parcel::_Query\n              | ((:stamps)) -> ::Parcel::_Query\n", "  def self.joins: (:shelf) -> ::Parcel::_Query\n"],
+      "an overload left out: joins of a String" => ["              | (::String, *untyped) -> ::Parcel::_Query\n", ""],
+      "an overload changed: includes that gives untyped" => ["  def includes: ((:shelf)) -> ::Parcel::_Query\n", "  def includes: ((:shelf)) -> untyped\n"]
+    ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
   end
 
   # A model with many associations: one theorem holds each method's

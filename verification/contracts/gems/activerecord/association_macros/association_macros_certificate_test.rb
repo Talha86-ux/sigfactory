@@ -25,20 +25,15 @@ class AssociationMacrosCertificateTest < Minitest::Test
     certified("association_macros", report: { models: [{ name: "Shelf", kinds: [{ kind: "has_many", declared: }] }] }, signatures:)
   end
 
-  def test_the_written_overloads_are_accepted
-    assert_equal [true, ""], certify(text(TYPED, SCOPED, LOOSE))
-  end
-
-  def test_a_typed_declaration_left_out_or_changed_is_refused
-    refute certify(text(SCOPED, LOOSE)).first
-    refute certify(text(TYPED.sub("dependent: :destroy", "dependent: :nullify"), LOOSE)).first
-    refute certify(text(TYPED.sub(" -> ::Parcel::_Query,", " -> untyped,"), LOOSE)).first
-    refute certify(text(TYPED.sub("ShelfListing", "OtherListing"), LOOSE)).first
-  end
-
-  def test_an_untyped_call_that_hides_a_typed_one_is_refused
-    refute certify(text(TYPED, LOOSE.sub(":notes", ":parcels"))).first
-    refute certify(text(TYPED, "(:other) -> ::String")).first
+  def test_the_written_overloads_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a typed declaration left out" => [text(SCOPED, LOOSE)],
+      "a typed declaration changed: another dependent option" => [text(TYPED.sub("dependent: :destroy", "dependent: :nullify"), LOOSE)],
+      "a typed declaration changed: a scope that gives untyped" => [text(TYPED.sub(" -> ::Parcel::_Query,", " -> untyped,"), LOOSE)],
+      "a typed declaration changed: another block extension" => [text(TYPED.sub("ShelfListing", "OtherListing"), LOOSE)],
+      "an untyped call that hides a typed one: of the same name" => [text(TYPED, LOOSE.sub(":notes", ":parcels"))],
+      "an untyped call that hides a typed one: an overload of another name" => [text(TYPED, "(:other) -> ::String")]
+    ) { |signatures = text(TYPED, SCOPED, LOOSE)| certify(signatures) }
   end
 
   # A class with many declarations of one kind: one theorem holds them all.

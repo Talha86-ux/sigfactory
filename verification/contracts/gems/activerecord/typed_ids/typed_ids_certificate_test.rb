@@ -28,20 +28,16 @@ class TypedIdsCertificateTest < Minitest::Test
     text
   end
 
-  def test_lean_holds_the_codec_to_what_the_conformance_saw
-    held, printed = certified("typed_ids", report: report, signatures: signatures)
-    assert held, printed
+  def test_lean_holds_the_codec_to_what_the_conformance_saw_and_each_change_is_refused
+    assert_certificate(
+      "one class seen twice" => { id: "Bin::Id" }
+    ) { |**changed| certified("typed_ids", report: report(**changed), signatures: signatures) }
   end
 
   def test_many_typed_columns_certify
     fields = (1..MANY).map { ["Parcel", "bin_#{_1}_id", "Bin#{_1}::Id"] }
     held, printed = certified("typed_ids", report: report(fields:), signatures: signatures(fields))
     assert held, printed
-  end
-
-  def test_one_class_seen_twice_is_not_refused
-    held, = certified("typed_ids", report: report(id: "Bin::Id"), signatures: signatures)
-    refute held
   end
 
   def test_a_reader_that_is_no_identifier_stops_the_writer

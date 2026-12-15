@@ -42,16 +42,14 @@ class ColumnPlucksCertificateTest < Minitest::Test
 
   def certify(text, report) = certified("column_plucks", report:, signatures: text)
 
-  def test_the_written_overloads_are_accepted
-    assert_equal [true, ""], certify(*output)
-  end
-
-  def test_a_pair_left_out_or_changed_is_refused
+  def test_the_written_overloads_are_accepted_and_each_change_is_refused
     text, report = output
-    refute certify(text.sub("\n    | (:note, :label) -> ::Array[[(::String?), (::String)]]", ""), report).first
-    refute certify(text.sub("(:note, :label) -> ::Array[[(::String?), (::String)]]", "(:note, :label) -> ::Array[[(::String), (::String?)]]"), report).first
-    refute certify(text.sub("(:label) -> ::Array[::String]", "(:label) -> ::Array[::String?]"), report).first
-    refute certify(text.sub("*(:label | :note)) -> ::Array[::Array[untyped]]", "*(:label)) -> ::Array[::Array[untyped]]"), report).first
+    assert_certificate(
+      "a pair left out" => ["\n    | (:note, :label) -> ::Array[[(::String?), (::String)]]", ""],
+      "a pair changed: its types in another order" => ["(:note, :label) -> ::Array[[(::String?), (::String)]]", "(:note, :label) -> ::Array[[(::String), (::String?)]]"],
+      "a pair changed: one column that gives nil" => ["(:label) -> ::Array[::String]", "(:label) -> ::Array[::String?]"],
+      "a pair changed: a rest argument of one column" => ["*(:label | :note)) -> ::Array[::Array[untyped]]", "*(:label)) -> ::Array[::Array[untyped]]"]
+    ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
   end
 
   # A column with a long type: one theorem holds its whole text.

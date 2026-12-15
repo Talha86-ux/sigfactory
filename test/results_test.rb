@@ -44,6 +44,14 @@ class ResultsTest < Minitest::Test
     assert_equal [["noop", "nil", nil]], decide([method_of("noop")], [result("noop", "nil")])
   end
 
+  def test_only_the_unknown_body_names_its_input
+    row = result("label", "untyped", body_text: "item.name").with(input: "receiver `item` on line 4")
+    reason = decide([method_of("label")], [row]).first.last
+    assert_includes reason, "because the receiver `item` on line 4 is untyped"
+    early = row.with(body: "::String", returns: ["untyped"])
+    refute_includes decide([method_of("label")], [early]).first.last, "receiver"
+  end
+
   def test_a_value_that_is_untyped_as_a_whole_leaves_the_method_untyped
     assert_equal [["sender", nil, "a value it returns is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
                   ["receiver", nil, "the value its body ends with (`repo.issues`) is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],

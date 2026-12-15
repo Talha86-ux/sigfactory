@@ -1047,6 +1047,48 @@ module Sigfactory
       end
     end
 
+    # Follow only positions that can supply the result. A condition or an
+    # earlier statement can be untyped without making the result untyped.
+    # Both checkers report the type of a call and of its receiver.
+    # @rbs node: untyped
+    # @rbs evidence: ^(untyped) -> [bool, bool]
+    #: (untyped, ^(untyped) -> [bool, bool]) -> String?
+    def unknown_input(node, evidence)
+      return nil unless node.is_a?(::Parser::AST::Node)
+
+      case node.type
+      when :begin, :kwbegin, :when, :in_pattern, :resbody, :ivasgn, :lvasgn
+        unknown_input(node.children.last, evidence)
+      when :ensure
+        unknown_input(node.children.first, evidence)
+      when :if, :case, :case_match
+        node.children.drop(1).each do |arm|
+          input = unknown_input(arm, evidence)
+          return input if input
+        end
+        nil
+      when :and, :or, :rescue
+        node.children.each do |part|
+          input = unknown_input(part, evidence)
+          return input if input
+        end
+        nil
+      when :send, :csend, :block, :numblock, :itblock
+        call = %i[send csend].include?(node.type) ? node : node.children.first
+        return nil unless %i[send csend].include?(call.type)
+
+        result, receiver = evidence.call(node)
+        return nil unless result
+
+        source = call.children.first
+        if source && receiver
+          unknown_input(source, evidence) || "receiver `#{one_line(source)}` on line #{source.location.line}"
+        else
+          "result of `#{call.children[1]}` on line #{call.location.line}"
+        end
+      end
+    end
+
     # The source of the expression a method body ends with, on one line, or
     # nil when the body is empty.
     # @rbs node: untyped
@@ -1160,13 +1202,19 @@ module Sigfactory
         entry.definitions.each do |node|
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
+          input = if body == "untyped"
+                    unknown_input(body_node, ->(part) {
+                      call = %i[send csend].include?(part.type) ? part : part.children.first
+                      [untyped_value?(part, typing), !!call.children.first && untyped_value?(call.children.first, typing)]
+                    })
+                  end
           singleton = method_name.is_a?(Steep::SingletonMethodName) || node.type == :defs || in_sclass?(node, parents)
           entries << [
             node.location.expression.begin_pos,
             Results::Result.new(
               path: path.to_s, line: node.location.line, owner: method_name.type_name.to_s,
               name: method_name.method_name.to_s, singleton: singleton, body: body,
-              body_text: body_text_of(body_node),
+              body_text: body_text_of(body_node), input: input,
               returns: return_types_of(body_node, typing, parents),
               built: ends_built?(body_node)
             )

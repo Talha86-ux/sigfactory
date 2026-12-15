@@ -33,18 +33,20 @@ module Sigfactory
 
       attr_reader body(): String
 
+      attr_reader input(): String?
+
       attr_reader body_text(): String?
 
       attr_reader returns(): Array[String]
 
       attr_reader built(): bool
 
-      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, String? body_text, Array[String] returns, bool built) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], built: bool) -> instance
+      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, String? input, String? body_text, Array[String] returns, bool built) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, input: String?, body_text: String?, returns: Array[String], built: bool) -> instance
 
-      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns, :built ]
+      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :input, :body_text, :returns, :built ]
 
-      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns, :built ]
+      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :input, :body_text, :returns, :built ]
     end
 
     class Result
@@ -54,11 +56,12 @@ module Sigfactory
       # @rbs name: String
       # @rbs singleton: bool
       # @rbs body: String
+      # @rbs input: String?
       # @rbs body_text: String?
       # @rbs returns: Array[String]
       # @rbs built: bool
-      # : (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?built: bool) -> void
-      def initialize: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?built: bool) -> void
+      # : (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?input: String?, ?built: bool) -> void
+      def initialize: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?input: String?, ?built: bool) -> void
     end
 
     # A write of an instance variable, with the type of the value. within

@@ -556,6 +556,14 @@ module Sigfactory
     # : (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
     def unknown_write_input: (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
 
+    # Follow only positions that can supply the result. A condition or an
+    # earlier statement can be untyped without making the result untyped.
+    # Both checkers report the type of a call and of its receiver.
+    # @rbs node: untyped
+    # @rbs evidence: ^(untyped) -> [bool, bool]
+    # : (untyped, ^(untyped) -> [bool, bool]) -> String?
+    def unknown_input: (untyped, ^(untyped) -> [ bool, bool ]) -> String?
+
     # The source of the expression a method body ends with, on one line, or
     # nil when the body is empty.
     # @rbs node: untyped

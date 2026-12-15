@@ -87,20 +87,23 @@ module Sigfactory
     end
 
     # @rbs file: Hash[String, untyped]
+    # @rbs inputs: Hash[[Integer, String, bool], String?]
     # @rbs unknown: Set[[Integer, String, bool]]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
     # @rbs built: Set[[Integer, String, bool]]
-    #: (Hash[String, untyped], ?unknown: Set[[Integer, String, bool]], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
-    def self.results_from(file, unknown: Set.new, body_texts: {}, built: Set.new)
+    #: (Hash[String, untyped], ?inputs: Hash[[Integer, String, bool], String?], ?unknown: Set[[Integer, String, bool]], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def self.results_from(file, inputs: {}, unknown: Set.new, body_texts: {}, built: Set.new)
       path = file.fetch("path")
       (file["results"] || []).map do |entry|
         line = entry.dig("start", "line")
         name = entry.fetch("method_name")
         singleton = entry.fetch("singleton")
+        key = [line, name, singleton] #: [Integer, String, bool]
+        body = unknown.include?(key) ? "untyped" : exact(entry, entry.fetch("body_type"))
         Results::Result.new(
           path: path, line: line, owner: entry["class_name"],
           name: name, singleton: singleton,
-          body: unknown.include?([line, name, singleton]) ? "untyped" : exact(entry, entry.fetch("body_type")), body_text: body_texts[[line, name, singleton]],
+          body: body, body_text: body_texts[key], input: body == "untyped" ? inputs[key] : nil,
           returns: entry.fetch("returns").map { exact(_1, _1.fetch("type")) },
           built: built.include?([line, name, singleton])
         )
@@ -200,8 +203,8 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
-        texts, unknown = body_ends_in(file, root, parents)
-        self.class.results_from(file, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        texts, inputs, unknown = body_ends_in(file, root, parents)
+        self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
       end
     end
 
@@ -273,11 +276,12 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
+    #: (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
     def body_ends_in(file, root, parents)
+      inputs = {} #: Hash[[Integer, String, bool], String?]
       texts = {} #: Hash[[Integer, String, bool], String?]
       unknown = Set.new #: Set[[Integer, String, bool]]
-      return [texts, unknown] unless root
+      return [texts, inputs, unknown] unless root
 
       writes = Set.new #: Set[[Integer, Integer, String]]
       (file["assignments"] || []).each do |entry|
@@ -293,12 +297,17 @@ module Sigfactory
         singleton = node.type == :defs || in_sclass?(node, parents)
         key = [node.location.line, name, singleton] #: [Integer, String, bool]
         texts[key] = body_text_of(body)
+        inputs[key] = unknown_input(body, ->(part) {
+          call = %i[send csend].include?(part.type) ? part : part.children.first
+          entry = entry_of(file, call)
+          [entry&.fetch("return_type", nil) == "untyped", entry&.fetch("receiver_type", nil) == "untyped"]
+        })
         body = body.children.last while body && %i[begin kwbegin].include?(body.type)
         next unless body && body.type == :ivasgn
 
         unknown << key if writes.include?([body.location.line, body.location.column, body.children[0].to_s])
       end
-      [texts, unknown]
+      [texts, inputs, unknown]
     end
 
     # The defs in the parsed tree whose body ends with, or returns, a hash

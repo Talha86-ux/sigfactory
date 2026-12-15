@@ -30,6 +30,7 @@ module Sigfactory
       :name, #: String
       :singleton, #: bool
       :body, #: String
+      :input, #: String?
       :body_text, #: String?
       :returns, #: Array[String]
       :built #: bool
@@ -42,11 +43,12 @@ module Sigfactory
       # @rbs name: String
       # @rbs singleton: bool
       # @rbs body: String
+      # @rbs input: String?
       # @rbs body_text: String?
       # @rbs returns: Array[String]
       # @rbs built: bool
-      #: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?built: bool) -> void
-      def initialize(path:, line:, owner:, name:, singleton:, body:, body_text:, returns:, built: false) = super
+      #: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?input: String?, ?built: bool) -> void
+      def initialize(path:, line:, owner:, name:, singleton:, body:, body_text:, returns:, input: nil, built: false) = super
     end
 
     # A write of an instance variable, with the type of the value. within
@@ -383,7 +385,9 @@ module Sigfactory
 
       values.each do |value|
         refusal = unwritten(value[1]) or next
-        return [nil, "#{value[0]} is #{refusal} (the def at #{place}), #{left}"]
+        input = found.input
+        why = input && value[0] == ending ? " because the #{input} is untyped" : ""
+        return [nil, "#{value[0]} is #{refusal}#{why} (the def at #{place}), #{left}"]
       end
       type = union(values.map(&:last))
       return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)

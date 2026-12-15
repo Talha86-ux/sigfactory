@@ -140,7 +140,7 @@ class ProjectResultsTest < Minitest::Test
     # Array(untyped) takes the first overload, the [] of Array(nil).
     Sigfactory::Results::Result.new(path: PATH, line: 49, owner: "::ProbeLoose", name: "listed", singleton: false, body: "untyped", body_text: "@listed = Array(item)", returns: ["untyped"]),
     # The checker joins the untyped branch into nil.
-    Sigfactory::Results::Result.new(path: PATH, line: 54, owner: "::ProbeLoose", name: "picked", singleton: false, body: "untyped", body_text: "if item item.size end", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 54, owner: "::ProbeLoose", name: "picked", singleton: false, body: "untyped", body_text: "if item item.size end", input: "receiver `item` on line 56", returns: []),
     Sigfactory::Results::Result.new(path: PATH, line: 60, owner: "::ProbeLoose", name: "pair", singleton: false, body: "bot", body_text: "return 2, 3", returns: ["untyped", "[::Integer, ::Integer]"]),
     # An untyped keyword chooses the overload too: exception: false gives nil.
     Sigfactory::Results::Result.new(path: PATH, line: 65, owner: "::ProbeLoose", name: "counted", singleton: false, body: "untyped", body_text: "Integer(\"1\", exception: item)", returns: []),

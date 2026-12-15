@@ -10,6 +10,23 @@ require "hegel"
 class LocalResultsTest < Minitest::Test
   include Hegel::Syntax::Methods
 
+  def test_only_calls_that_supply_the_result_explain_the_unknown_input
+    project = Sigfactory::Project.new(File.expand_path("../..", __dir__))
+    Hegel.test(test_cases: 50, seed: 91) do |tc|
+      left, right = tc.draw(arrays(sampled_from(%w[known first second]), min_size: 2, max_size: 2))
+      write = tc.draw(sampled_from(["", "@parcel = ", "parcel = "]))
+      body = Parser::Ruby33.parse("earlier; #{write}if condition; #{left}; else; #{right}; end")
+      evidence = ->(call) { [call.children[1] != :known, false] }
+      actual = project.send(:unknown_input, body, evidence)
+      name = [left, right].find { _1 != "known" }
+      if name
+        assert_equal "result of `#{name}` on line 1", actual
+      else
+        assert_nil actual
+      end
+    end
+  end
+
   # Model a checker that keeps bool on the join even when the last arm
   # can be any value.
   class Typing

@@ -56,11 +56,12 @@ module Sigfactory
     def self.exact: (Hash[String, untyped], String) -> String
 
     # @rbs file: Hash[String, untyped]
+    # @rbs inputs: Hash[[Integer, String, bool], String?]
     # @rbs unknown: Set[[Integer, String, bool]]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
     # @rbs built: Set[[Integer, String, bool]]
-    # : (Hash[String, untyped], ?unknown: Set[[Integer, String, bool]], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
-    def self.results_from: (Hash[String, untyped], ?unknown: Set[[ Integer, String, bool ]], ?body_texts: Hash[[ Integer, String, bool ], String?], ?built: Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+    # : (Hash[String, untyped], ?inputs: Hash[[Integer, String, bool], String?], ?unknown: Set[[Integer, String, bool]], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def self.results_from: (Hash[String, untyped], ?inputs: Hash[[ Integer, String, bool ], String?], ?unknown: Set[[ Integer, String, bool ]], ?body_texts: Hash[[ Integer, String, bool ], String?], ?built: Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
     # @rbs file: Hash[String, untyped]
     # @rbs built: Set[[Integer, String]]
@@ -128,8 +129,8 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
-    def body_ends_in: (Hash[String, untyped], untyped, untyped) -> [ Hash[[ Integer, String, bool ], String?], Set[[ Integer, String, bool ]] ]
+    # : (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
+    def body_ends_in: (Hash[String, untyped], untyped, untyped) -> [ Hash[[ Integer, String, bool ], String?], Hash[[ Integer, String, bool ], String?], Set[[ Integer, String, bool ]] ]
 
     # The defs in the parsed tree whose body ends with, or returns, a hash
     # the code builds with its keys written out, keyed as body_ends_in.

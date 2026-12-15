@@ -46,7 +46,9 @@ module Contracts
     # gives a type. members, by `Owner#name`, stands in for the read of the
     # locked source where no cache is at hand, as in a plain checkout: the
     # rest of the file is still built from the folders and the list.
-    def self.text(root: Contracts::ROOT, reviewed: JSON.parse(File.read(MethodDigests::LOCK)), lock: File.read(LOCK), cache: nil, members: nil)
+    # guarded, by contract name, stands in the same way for the contract of
+    # a guard, whose lines are read from the archives.
+    def self.text(root: Contracts::ROOT, reviewed: JSON.parse(File.read(MethodDigests::LOCK)), lock: File.read(LOCK), cache: nil, members: nil, guarded: nil)
       form = reviewed.dig("form", "name")
       raise Refused, "the reviewed list holds digests of the form #{form.inspect}, and the gem reads #{Sigfactory::TreeDigest.form_name}" unless form == Sigfactory::TreeDigest.form_name
 
@@ -54,7 +56,7 @@ module Contracts
       throughs = {}
       contracts = Contracts.all(root).flat_map do |folder|
         rows = folder.implementation.gives
-        next [] if rows.empty?
+        next [] if rows.empty? && folder.implementation.guards.empty?
         raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it gives no type" unless folder.gem
 
         sources = nil
@@ -79,6 +81,14 @@ module Contracts
                       member(folder, row, sources ||= locked(folder, lock, cache), lock, cache)
                     end
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], guards: [], assumed: assumed(folder))
+        end
+      end
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.guards.map do |row|
+          name = "#{folder.gem}/#{folder.name}: guard #{row.fetch(:method)}"
+          next guarded(folder, row, reviewed, cache) unless guarded
+
+          guarded.fetch(name) { raise Refused, "the committed file has no contract #{name}: run `#{COMMAND}`" }
         end
       end
       Sigfactory::Contracts.dump(through(contracts, throughs))
@@ -159,22 +169,7 @@ module Contracts
       expands = row.fetch(:expands)
       raise Refused, "#{folder.name} gives #{method}, which #{generator} makes: the generator's body is read from its archives, so run `#{COMMAND}` after `#{ARCHIVES}`" unless cache
 
-      premise = premise(folder, generator, reviewed)
-      bodies = reviewed.fetch("#{premise.gem} #{premise.path} #{premise.key}").fetch("reviewed")
-      read = bodies.filter_map do |digest, id|
-        file = File.join(cache, "#{id}.gem")
-        next unless File.file?(file)
-
-        source = nil
-        Inventory.sources(file) { |path, entry| source = entry.read if path == premise.path }
-        body = source && Sigfactory::Bodies.of(source).find { _1.key == premise.key }
-        [id, source, body] if body&.digest == digest
-      end
-      if read.empty?
-        raise Refused, "#{folder.name} gives #{method}, which #{generator} makes, and no archive in the cache holds a body of it that someone read " \
-                       "(#{bodies.values.sort.join(', ')}): run `#{ARCHIVES}`"
-      end
-
+      premise, read = generator_bodies(folder, method, generator, reviewed, cache)
       text = row.fetch(:defined_by)
       keeps = row[:keeps]
       # The made method is text the generator evaluates, where a value of
@@ -188,6 +183,93 @@ module Contracts
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
                                         defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:)
+    end
+
+    # The premise of the generator and, from each archive in the cache at
+    # a version the reviewed list names, its source and its def where the
+    # def's digest is the reviewed one.
+    def self.generator_bodies(folder, method, generator, reviewed, cache)
+      premise = premise(folder, generator, reviewed)
+      bodies = reviewed.fetch("#{premise.gem} #{premise.path} #{premise.key}").fetch("reviewed")
+      read = bodies.filter_map do |digest, id|
+        source = archived(cache, id, premise.path)
+        body = source && Sigfactory::Bodies.of(source).find { _1.key == premise.key }
+        [id, source, body] if body&.digest == digest
+      end
+      if read.empty?
+        raise Refused, "#{folder.name} gives #{method}, which #{generator} makes, and no archive in the cache holds a body of it that someone read " \
+                       "(#{bodies.values.sort.join(', ')}): run `#{ARCHIVES}`"
+      end
+      [premise, read]
+    end
+
+    # The text of one file of the archive of id in the cache, or nil.
+    def self.archived(cache, id, path)
+      file = File.join(cache, "#{id}.gem")
+      return unless File.file?(file)
+
+      source = nil
+      Inventory.sources(file) { |name, entry| source = entry.read if name == path }
+      source
+    end
+
+    # The values a premise stands on that no def holds, by the name the gem
+    # reads them with (Sigfactory::Definitions::VALUES): the file, and the
+    # line the value is written on. The builder finds the line once in the
+    # file of each version of the gem that the reviewed list names for a
+    # def of that file, and the premise holds the digest of the lambda that
+    # starts there. So the line is read where the claim is written, as a
+    # reviewed body is.
+    VALUES = {
+      "ActionController process_action terminator" => {
+        gem: "actionpack", path: "lib/abstract_controller/callbacks.rb",
+        line: "terminator: ->(controller, result_lambda) { result_lambda.call; controller.performed? },"
+      }
+    }.freeze
+
+    def self.value(folder, name, reviewed, cache)
+      held = VALUES.fetch(name) { raise Refused, "#{folder.name} stands on the value #{name.inspect}, which the gem does not read: name one of #{VALUES.keys.join(', ')}" }
+      gem, path, line = held.values_at(:gem, :path, :line)
+      ids = reviewed.filter_map { |key, entry| entry["reviewed"]&.values if key.start_with?("#{gem} #{path} ") }.flatten.uniq.sort
+      raise Refused, "#{folder.name} stands on the value #{name.inspect}, and the reviewed list holds no def of #{gem} #{path}" if ids.empty?
+
+      bodies = ids.map do |id|
+        source = archived(cache, id, path) or raise Refused, "#{folder.name} stands on the value #{name.inspect}, and the cache has no #{id}: run `#{ARCHIVES}`"
+        at = source.lines.each_index.select { source.lines[_1].strip == line }
+        raise Refused, "#{folder.name} stands on the value #{name.inspect}, written as #{line.inspect}, which #{id} #{path} holds #{at.size} times: it must hold it once" unless at.size == 1
+
+        Sigfactory::Bodies.lambda_at(source, at.first + 1) or raise Refused, "#{folder.name} stands on the value #{name.inspect}, and #{id} #{path}:#{at.first + 1} starts no one lambda"
+      end
+      Sigfactory::Contracts::Premise.new(gem:, path:, key: name, bodies: bodies.uniq.sort)
+    end
+
+    # The contract of one guard: the guard, made by the generator for each
+    # value of its expansion, with the premises of every method and value
+    # its claim stands on. The def lines of the callback, the reader, and
+    # the test are found once in each reviewed body of the generator, and
+    # the reader's line writes the variable it keeps its value in.
+    def self.guarded(folder, row, reviewed, cache)
+      method = row.fetch(:method)
+      owner, callback = method.split("#", 2)
+      raise Refused, "#{folder.name} guards #{method}, which #{row[:generator]} makes: the generator's body is read from its archives, so run `#{COMMAND}` after `#{ARCHIVES}`" unless cache
+
+      type(folder, { method:, type: row.fetch(:type), keeps: row[:keeps], expands: row.fetch(:expands) })
+      premise, read = generator_bodies(folder, method, row.fetch(:generator), reviewed, cache)
+      keeps = row[:keeps]
+      kept = keeps && /#{Regexp.escape(keeps).gsub(/%\\{\w+\\}/, '#\{\w+\}')}\s*(?:\|\||&&)?=[^=]/
+      read.each do |id, source, body|
+        held = source.lines[(body.first - 1)..(body.last - 1)]
+        row.fetch(:defined_by).each do |role, text|
+          lines = held.count { _1.strip == text }
+          raise Refused, "#{folder.name} guards #{method}, whose #{role} the line #{text.inspect} makes, which #{id} #{premise.path} holds #{lines} times in #{row[:generator]}: name a line it holds once" unless lines == 1
+        end
+        raise Refused, "#{folder.name} guards #{method}, whose reader keeps its value in #{keeps}, and #{row[:generator]} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
+      end
+      premises = row.fetch(:by).map { premise(folder, _1, reviewed) } + row.fetch(:values).map { value(folder, _1, reviewed, cache) }
+      guard = Sigfactory::Contracts::Guard.new(owner:, gem: premise.gem, path: premise.path, callback:, callback_shape: row.fetch(:shape), reader: row.fetch(:reader),
+                                               test: row.fetch(:test), type: row.fetch(:type), clears: row.fetch(:clears), calls: row.fetch(:calls), kept: keeps,
+                                               generator: premise.key, expands: row.fetch(:expands))
+      Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: guard #{method}", premises:, typed: [], guards: [guard], assumed: assumed(folder))
     end
 
     # The premise of one `by:` method: its reviewed bodies, in a file the

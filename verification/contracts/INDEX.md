@@ -1048,8 +1048,9 @@ Devise's helpers for each literal devise_for in the routes, and the test helpers
 
 - Folder: [gems/devise/devise](gems/devise/devise/)
 - Reads the signatures after: `capybara`
-- Stands on devise: 16 lines of 4 files
-- Stands on warden: 6 lines of 2 files
+- Stands on devise: 20 lines of 4 files
+- Stands on warden: 13 lines of 2 files
+- Stands on actionpack: 9 lines of 6 files
 - Conformance: runs on the target's own bundle
 - Asks the application: `config/routes.rb`
 - Takes for true: devise_for is a literal symbol at the top of the draw block

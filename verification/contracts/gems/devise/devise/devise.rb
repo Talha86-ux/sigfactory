@@ -52,7 +52,11 @@ module Contracts
         '!!current_#{mapping}',
         'def current_#{mapping}',
         '@current_#{mapping} ||= warden.authenticate(scope: :#{mapping})',
-        'def #{mapping}_session'
+        'def #{mapping}_session',
+        "def devise_controller?",
+        "is_a?(::DeviseController)",
+        "def warden",
+        "request.env['warden'] or raise MissingWarden"
       ],
       "lib/devise/test/controller_helpers.rb" => [
         "def sign_in(resource, scope: nil)",
@@ -68,8 +72,27 @@ module Contracts
       "lib/warden/proxy.rb" => [
         "def authenticate(*args)",
         "user, _opts = _perform_authentication(*args)",
-        "user"
+        "user",
+        "def authenticate!(*args)",
+        "throw(:warden, opts) unless user",
+        "def _perform_authentication(*args)",
+        "return user, opts if user = user(opts.merge(:scope => scope))",
+        "[@users[scope], opts]",
+        "def user(argument = {})",
+        "if @users.has_key?(scope)"
       ]
+    # What stops a controller's before callbacks: performed?, and the
+    # three calls that make it true, which an app's own authenticate may
+    # end in. The terminator that reads performed? is a value no def
+    # holds, so the guard names it in values: and the builder reads its
+    # line (shipped.rb).
+    stands_on "actionpack",
+      "lib/abstract_controller/base.rb" => ["def performed?"],
+      "lib/action_controller/metal.rb" => ["response_body || response.committed?", "def response_body=(body)", "body = [body] if body.is_a?(String)"],
+      "lib/abstract_controller/rendering.rb" => ["def render(*args, &block)", "self.response_body = rendered_body"],
+      "lib/action_controller/metal/rendering.rb" => ['super || _render_in_priorities(options) || " "'],
+      "lib/action_controller/metal/redirecting.rb" => ["def redirect_to(options = {}, response_options = {})"],
+      "lib/action_controller/metal/head.rb" => ["def head(status, options = nil)"]
 
     # It builds each mapping and calls the helpers, in the target's
     # bundle: the shop holds no Devise.
@@ -95,6 +118,29 @@ module Contracts
     # on it would be refused although they never see nil.
     gives "Devise::Controllers::Helpers#%{scope}_signed_in?", SIGNED_IN,
       by: [GENERATOR], generator: GENERATOR, expands: "devise_mappings", defined_by: 'def #{mapping}_signed_in?', shape: "()"
+
+    # Behind authenticate_<scope>! current_<scope> holds the record: the
+    # callback throws unless warden.authenticate! finds a user for the
+    # scope, and warden then keeps that user, which current_<scope> reads.
+    # The gem reads current_<scope> as the mapping's class with no nil in
+    # each def that every way in reaches only after the callback, where
+    # nothing of the app answers devise_controller? or warden, and no def
+    # signs out before it. An app's own authenticate_<scope>! guards only
+    # as one statement that redirects, heads, renders, or raises unless
+    # <scope>_signed_in?, which the terminator of Rails' callbacks stops
+    # the request on.
+    guards "Devise::Controllers::Helpers#authenticate_%{scope}!", reader: "current_%{scope}", test: "%{scope}_signed_in?",
+      type: "() -> ::%{model}", shape: "(?untyped opts)", keeps: "@current_%{scope}",
+      clears: %w[sign_in sign_out sign_out_all_scopes bypass_sign_in sign_in_and_redirect warden],
+      calls: %w[devise_controller? warden],
+      by: [GENERATOR, "Devise::Controllers::Helpers#devise_controller?", "Devise::Controllers::Helpers#warden",
+           "Warden::Proxy#authenticate!", "Warden::Proxy#authenticate", "Warden::Proxy#_perform_authentication", "Warden::Proxy#user",
+           "AbstractController::Base#performed?", "ActionController::Metal#performed?", "ActionController::Metal#response_body=",
+           "AbstractController::Rendering#render", "ActionController::Rendering#render_to_body",
+           "ActionController::Redirecting#redirect_to", "ActionController::Head#head"],
+      values: ["ActionController process_action terminator"],
+      generator: GENERATOR, expands: "devise_mappings",
+      defined_by: { callback: 'def authenticate_#{mapping}!(opts = {})', reader: 'def current_#{mapping}', test: 'def #{mapping}_signed_in?' }
 
     CONTROLLER_HELPERS = "Devise::Test::ControllerHelpers"
     WARDEN_HELPERS = "Warden::Test::Helpers"

@@ -76,7 +76,8 @@ def test_the_contract_folders_give_the_committed_file
   committed = File.read(Contracts::Shipped::FILE, encoding: "UTF-8")
   cache = ENV["SIGFACTORY_SHOP_CACHE"]
   members = C.read(committed).flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}", _1] } unless cache
-  assert_equal committed, Contracts::Shipped.text(cache:, members:)
+  guarded = C.read(committed).select { _1.guards.any? }.to_h { [_1.name, _1] } unless cache
+  assert_equal committed, Contracts::Shipped.text(cache:, members:, guarded:)
 end
 
   def test_one_gives_is_one_shipped_contract
@@ -354,12 +355,12 @@ end
   end
 
   # A cache with the made-up gem's archive at one version, holding source.
-  def archive(source, id = "parcel_post-1.2.0")
+  def archive(source, id = "parcel_post-1.2.0", path: STAMP)
     cache = Dir.mktmpdir
     Minitest.after_run { FileUtils.remove_entry(cache) }
     gz = StringIO.new(+"")
     Zlib::GzipWriter.wrap(gz) do |writer|
-      Gem::Package::TarWriter.new(writer) { _1.add_file_simple(STAMP, 0o644, source.bytesize) { |io| io.write(source) } }
+      Gem::Package::TarWriter.new(writer) { _1.add_file_simple(path, 0o644, source.bytesize) { |io| io.write(source) } }
     end
     File.open(File.join(cache, "#{id}.gem"), "wb") do |file|
       Gem::Package::TarWriter.new(file) { _1.add_file_simple("data.tar.gz", 0o644, gz.string.bytesize) { |io| io.write(gz.string) } }
@@ -393,4 +394,50 @@ end
     colored = root("gems/parcel_post/stamp_made_colors" => MARKED + by_generator("() -> ::%{color}"))
     assert_match(/a name or type that holds %\{color\}, which no value of devise_mappings fills/, assert_raises(Contracts::Shipped::Refused) { text(colored, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
   end
+  # A guard: a callback, a reader, and a test that one def of the gem
+  # makes for each value of the app, each found once in the generator's
+  # body that someone read, and shipped as one contract with no member.
+  GUARDED = "module ParcelPost\n  class Stamp\n    def self.define_marks(name)\n      class_eval <<~RUBY, __FILE__, __LINE__ + 1\n        def admit_\#{name}!(opts = {})\n          throw(:stop) unless marked_\#{name}?\n        end\n\n        def marked_\#{name}?\n          !!mark_\#{name}\n        end\n\n        def mark_\#{name}\n          @mark_\#{name} ||= Mark.new\n        end\n      RUBY\n    end\n  end\nend\n"
+
+  def by_guard(test: 'def marked_#{name}?', values: [])
+    %(    guards "ParcelPost::Stamp#admit_%{scope}!", reader: "mark_%{scope}", test: "marked_%{scope}?", type: "() -> ::%{model}", shape: "(?untyped opts)", ) +
+      %(keeps: "@mark_%{scope}", clears: ["unmark"], calls: [], by: ["#{DEFINE}"], values: #{values.inspect}, generator: "#{DEFINE}", expands: "devise_mappings", ) +
+      %(defined_by: { callback: 'def admit_\#{name}!(opts = {})', reader: 'def mark_\#{name}', test: #{test.inspect} }\n)
+  end
+
+  def test_a_guard_ships_as_a_contract_of_its_own
+    digest = Sigfactory::Bodies.of(GUARDED).find { _1.key == "#{DEFINE}@0" }.digest
+    dir = root("gems/parcel_post/stamp_guard" => MARKED + by_guard)
+    contract = C.read(text(dir, reviewed: marks_reviewed(digest), cache: archive(GUARDED))).first
+    assert_equal "parcel_post/stamp_guard: guard ParcelPost::Stamp#admit_%{scope}!", contract.name
+    assert_empty contract.typed
+    assert_equal [C::Guard.new(owner: "ParcelPost::Stamp", gem: "parcel_post", path: STAMP, callback: "admit_%{scope}!", callback_shape: "(?untyped opts)",
+                               reader: "mark_%{scope}", test: "marked_%{scope}?", type: "() -> ::%{model}", clears: ["unmark"], calls: [], kept: "@mark_%{scope}",
+                               generator: "#{DEFINE}@0", expands: "devise_mappings")], contract.guards
+
+    missing = root("gems/parcel_post/stamp_guard_missing" => MARKED + by_guard(test: 'def sealed_#{name}?'))
+    assert_match(/whose test the line .*def sealed_.*, which parcel_post-1\.2\.0 #{STAMP} holds 0 times/, assert_raises(Contracts::Shipped::Refused) { text(missing, reviewed: marks_reviewed(digest), cache: archive(GUARDED)) }.message)
+    valued = root("gems/parcel_post/stamp_guard_value" => MARKED + by_guard(values: ["the stamp's ink"]))
+    assert_match(/stands on the value "the stamp's ink", which the gem does not read/, assert_raises(Contracts::Shipped::Refused) { text(valued, reviewed: marks_reviewed(digest), cache: archive(GUARDED)) }.message)
+  end
+
+  # A value no def holds, as the terminator of a controller's callbacks:
+  # the premise holds the digest of the lambda on the named line, in each
+  # version of the gem the reviewed list names for a def of that file.
+  def test_a_value_premise_holds_the_digest_of_the_lambda_on_its_line
+    held = Contracts::Shipped::VALUES.fetch("ActionController process_action terminator")
+    source = "module AbstractController\n  module Callbacks\n    included do\n      define_callbacks :process_action,\n                       #{held[:line]}\n" \
+             "                       skip_after_callbacks_if_terminated: true\n    end\n  end\nend\n"
+    reviewed = { "actionpack #{held[:path]} AbstractController::Callbacks#process_action@0" => { "reviewed" => { "aa" => "actionpack-8.1.4.1" } } }
+    folder = Struct.new(:name).new("devise")
+    premise = Contracts::Shipped.value(folder, "ActionController process_action terminator", reviewed, archive(source, "actionpack-8.1.4.1", path: held[:path]))
+    assert_equal ["actionpack", held[:path], "ActionController process_action terminator", [Sigfactory::Bodies.lambda_at(source, 5)]],
+                 [premise.gem, premise.path, premise.key, premise.bodies]
+    refute_nil premise.bodies.first
+
+    twice = source.sub("    end\n", "    end\n    #{held[:line]}\n")
+    message = assert_raises(Contracts::Shipped::Refused) { Contracts::Shipped.value(folder, "ActionController process_action terminator", reviewed, archive(twice, "actionpack-8.1.4.1", path: held[:path])) }.message
+    assert_match(/holds 2 times: it must hold it once/, message)
+  end
+
 end

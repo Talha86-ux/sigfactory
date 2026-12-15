@@ -399,18 +399,22 @@ module Sigfactory
     end
 
     # The request's rows with each template filled by the values of its
-    # expansion: one row for each value, none where the app gave none.
+    # expansion: one row for each value, none where the app gave none. A
+    # name with no template, such as a method a guard calls, is asked once.
     # @rbs request: Array[Hash[String, untyped]]?
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Array[Hash[String, untyped]]?, Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, untyped]]?
     def self.filled(request, expansions)
-      request&.flat_map do |row|
+      return nil unless request
+
+      rows = request.flat_map do |row|
         name = row["expands"] or next [row]
         (expansions&.fetch(name, nil) || []).map do |value|
           fill = value.to_h { [_1.to_sym, _2] }
           row.reject { |key, _| key == "expands" }.merge("owner" => format(row.fetch("owner"), **fill), "name" => format(row.fetch("name"), **fill))
         end
-      end
+      end #: Array[Hash[String, untyped]]
+      rows.uniq
     end
 
     # What the app holds of each method of a library that a shipped

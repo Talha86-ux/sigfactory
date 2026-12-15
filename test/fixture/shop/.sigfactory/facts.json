@@ -78687,6 +78687,33 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/abstract_controller/base.rb",
+      "key": "AbstractController::Base#performed?@0",
+      "digest": "b739671784db906709a6c70a8b8ccfcf3bcd618f5183a0d56e7be73ee6301ac7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/callbacks.rb",
+      "key": "ActionController process_action terminator",
+      "digest": "a0e79a86c6acf10a017fbdcc7748005a06bd755f9334572068c9a139c39df79b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/rendering.rb",
+      "key": "AbstractController::Rendering#render@0",
+      "digest": "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal.rb",
       "key": "ActionController::Metal#dispatch@0",
       "digest": "66ab45cabbc7908d5c0943eb0e66a483dc537d4dbce6739098e54b85ef857dad",
@@ -78706,8 +78733,26 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#performed?@0",
+      "digest": "c10b6c5d66073a18e90304e60e91f0b748b70bd91e78448530a21aa993a32bd6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
       "key": "ActionController::Metal#response=@0",
       "digest": "e29c6c5f7db92f7ba5565d61933de537a5cc687893e0360cc4169cd24eb7d25d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#response_body=@0",
+      "digest": "55a47a70b25269464702ab1a1ec648bdbf473b636adbdf6f3f4feb9ad41ec777",
       "state": "active",
       "detail": null
     },
@@ -78726,6 +78771,33 @@
       "path": "lib/action_controller/metal.rb",
       "key": "ActionController::Metal#set_response!@0",
       "digest": "fb966a0c2f78069ccc3cd85c996f5140ad147663ca5373c085da60a85d9d7b9b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/head.rb",
+      "key": "ActionController::Head#head@0",
+      "digest": "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "key": "ActionController::Redirecting#redirect_to@0",
+      "digest": "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/rendering.rb",
+      "key": "ActionController::Rendering#render_to_body@0",
+      "digest": "bb7d72d4a088c86dd0914f1f0c64c77c84b7b26f59cccd5a25072e7941ac9699",
       "state": "active",
       "detail": null
     },
@@ -78850,6 +78922,24 @@
       "gem": "devise",
       "version": null,
       "path": "lib/devise/controllers/helpers.rb",
+      "key": "Devise::Controllers::Helpers#devise_controller?@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "devise",
+      "version": null,
+      "path": "lib/devise/controllers/helpers.rb",
+      "key": "Devise::Controllers::Helpers#warden@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "devise",
+      "version": null,
+      "path": "lib/devise/controllers/helpers.rb",
       "key": "Devise::Controllers::Helpers.define_helpers@0",
       "digest": null,
       "state": "missing",
@@ -78881,6 +78971,42 @@
       "digest": "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "warden",
+      "version": null,
+      "path": "lib/warden/proxy.rb",
+      "key": "Warden::Proxy#_perform_authentication@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "warden",
+      "version": null,
+      "path": "lib/warden/proxy.rb",
+      "key": "Warden::Proxy#authenticate!@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "warden",
+      "version": null,
+      "path": "lib/warden/proxy.rb",
+      "key": "Warden::Proxy#authenticate@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "warden",
+      "version": null,
+      "path": "lib/warden/proxy.rb",
+      "key": "Warden::Proxy#user@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
     }
   ],
   "typed_methods": [

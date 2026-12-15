@@ -19,21 +19,29 @@ require "json"
 require "open3"
 require "tempfile"
 require_relative "../contracts/contracts"
+require_relative "../contracts/shipped"
 require_relative "method_digests"
 
 module ReviewedArchives
   CURL = %w[curl --fail --silent --show-error --location --retry 2 --proto =https].freeze
 
   # The archive ids ("devise-5.0.4") of each reviewed body of each
-  # generator a `gives` names.
+  # generator a `gives` or a `guards` names, and of each version of the
+  # file that holds a value a guard stands on.
   def self.ids(reviewed, root = Contracts::ROOT)
     Contracts.all(root).flat_map do |folder|
-      folder.implementation.gives.filter_map { _1[:generator] }.flat_map do |generator|
+      rows = folder.implementation.gives + folder.implementation.guards
+      made = rows.filter_map { _1[:generator] }.flat_map do |generator|
         found = reviewed.select { |key, _| key.end_with?(" #{generator}@0") && key.start_with?("#{folder.gem} ") }
         raise "#{folder.name}: the reviewed list holds no body of #{generator}" if found.empty?
 
         found.values.flat_map { (_1["reviewed"] || {}).values }
       end
+      values = folder.implementation.guards.flat_map { _1[:values] }.flat_map do |name|
+        held = Contracts::Shipped::VALUES.fetch(name)
+        reviewed.select { |key, _| key.start_with?("#{held[:gem]} #{held[:path]} ") }.values.flat_map { (_1["reviewed"] || {}).values }
+      end
+      made + values
     end.uniq.sort
   end
 

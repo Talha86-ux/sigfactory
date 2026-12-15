@@ -103,6 +103,7 @@ The head says what the contract stands on, in words that every tool reads from t
 | `assumes` | What the contract takes for true of an application without a check |
 | `certifies_with` | The contracts whose Lean models the certificate uses beside the contract's own, where a checker that another model proves decides on lines this contract wrote. `certify` names such a checker as `lean.of("routes", "sameCases")` |
 | `gives` | A type the gem ships for one method of a library, as `gives "Owner#name", TYPE, by: ["Owner#name"]`, with `defined_by:` and `shape:` for a method a statement defines, or `reads:` for Ruby's own reader of a variable, with `writers:` naming its public writers. See "What the gem ships" |
+| `guards` | A callback of a library that stops the request unless a reader holds a value, as `guards "Owner#authenticate_%{scope}!", reader:, test:, type:, ...`. In a def that every way in reaches only after it, the gem reads the reader as `type`, with no nil. See "What the gem ships" |
 
 The three methods:
 
@@ -173,7 +174,22 @@ The name, the type, and `keeps:` hold the values as `%{scope}` and `%{model}`, a
 
 Each `at_run_time ..., assumed:` sentence ships with the contract, and `sigfactory assumed` prints it for an application where a member of the contract is written.
 
-The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a `delegate` statement whose `by:` leaves out `Module#delegate` or `Delegation.generate`, a reader that `attr_internal` makes named by `defined_by:` (Ruby names one shared line of Active Support for each: name its variable with `reads:`), a reader that no call names once in the files the contract stands on, a writer of its variable that `by:` leaves out, a public writer (a def, a def that calls a writer on self, or an accessor's writer) that `writers:` leaves out or a name in `writers:` that is no public writer, a generator whose body no archive of the cache holds with a reviewed digest or that holds `defined_by:` other than once, a value that `expands:` names and the application is not asked for, and a contract under `shapes/`.
+A guard is a before callback of a library that stops the request unless a reader holds a value, as Devise's `authenticate_user!` does for `current_user`:
+
+```ruby
+guards "Devise::Controllers::Helpers#authenticate_%{scope}!", reader: "current_%{scope}", test: "%{scope}_signed_in?",
+  type: "() -> ::%{model}", shape: "(?untyped opts)", keeps: "@current_%{scope}",
+  clears: %w[sign_in sign_out ...], calls: %w[devise_controller? warden],
+  by: ["Devise::Controllers::Helpers.define_helpers", "Warden::Proxy#authenticate!", ...],
+  values: ["ActionController process_action terminator"],
+  generator: "Devise::Controllers::Helpers.define_helpers", expands: "devise_mappings",
+  defined_by: { callback: 'def authenticate_#{mapping}!(opts = {})', reader: 'def current_#{mapping}', test: 'def #{mapping}_signed_in?' }
+```
+
+It ships as one contract of its own, `<gem>/<contract>: guard Owner#callback`, with no member. The builder finds each line of `defined_by:` once in each reviewed body of the generator, as it does for a `gives`. In an application, `Sigfactory::Guards` (`lib/sigfactory/guards.rb`) notes self as the controller and the guard's interface in each def that every way in reaches only after the callback, where the reader, the test, and each method of `calls:` are the library's, and no def on the way writes `keeps:` or calls a method of `clears:`. A callback of the application's own class guards only with a body of one statement that redirects, heads, renders, or raises unless the reader holds a value, which is why `by:` holds `performed?` and the methods that make it true.
+A premise can also stand on a value that no def holds, such as the terminator lambda that stops a controller's before callbacks, which a statement inside an `included` block writes. `values:` names it by the name the gem reads it with (`Sigfactory::Definitions::VALUES`), and `Contracts::Shipped::VALUES` gives the file and the line. The builder finds that line once in the file of each version of the gem that the reviewed list names for a def of the same file, and the premise holds the digest of the lambda that starts there. The line is the claim, so it is read where it is written, as a reviewed body is. In an application, the premise holds while every class that holds the value holds a lambda from that line with that digest.
+
+The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a `delegate` statement whose `by:` leaves out `Module#delegate` or `Delegation.generate`, a reader that `attr_internal` makes named by `defined_by:` (Ruby names one shared line of Active Support for each: name its variable with `reads:`), a reader that no call names once in the files the contract stands on, a writer of its variable that `by:` leaves out, a public writer (a def, a def that calls a writer on self, or an accessor's writer) that `writers:` leaves out or a name in `writers:` that is no public writer, a generator whose body no archive of the cache holds with a reviewed digest or that holds `defined_by:` other than once, a value of `values:` that the gem does not read or whose line a version of its file holds other than once, a value that `expands:` names and the application is not asked for, and a contract under `shapes/`.
 It never adds a body to the list: read the body with `dependencies/method_review.rb` first.
 
 ## The conformance

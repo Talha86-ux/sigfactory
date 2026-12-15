@@ -197,7 +197,9 @@ module Sigfactory
       rows = contracts.flat_map(&:typed).map { [_1.owner, _1.name, _1.expands] } #: Array[[String, String, String?]]
       contracts.flat_map(&:guards).each do |guard|
         [guard.callback, guard.reader, guard.test].each { rows << [guard.owner, _1, guard.expands] }
-        guard.calls.each { rows << [guard.owner, _1, nil] }
+        # Asked only where the guard is filled: an app with no value of
+        # its expansion has no guard to keep.
+        guard.calls.each { rows << [guard.owner, _1, guard.expands] }
       end
       rows.uniq.sort_by { [_1, _2, _3.to_s] }
     end

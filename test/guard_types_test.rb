@@ -104,7 +104,7 @@ class GuardTypesTest < Minitest::Test
   end
 
   def test_the_app_is_asked_about_the_three_names
-    assert_equal [[OWNER, "%{scope}_signed_in?", "tellers"], [OWNER, "authenticate_%{scope}!", "tellers"], [OWNER, "current_%{scope}", "tellers"], [OWNER, "on_duty?", nil]],
+    assert_equal [[OWNER, "%{scope}_signed_in?", "tellers"], [OWNER, "authenticate_%{scope}!", "tellers"], [OWNER, "current_%{scope}", "tellers"], [OWNER, "on_duty?", "tellers"]],
                  C.typed([TELLERS])
   end
 

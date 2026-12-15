@@ -765,6 +765,165 @@
       ]
     },
     {
+      "name": "devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!",
+      "premises": [
+        {
+          "gem": "devise",
+          "path": "lib/devise/controllers/helpers.rb",
+          "key": "Devise::Controllers::Helpers.define_helpers@0",
+          "bodies": [
+            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+          ]
+        },
+        {
+          "gem": "devise",
+          "path": "lib/devise/controllers/helpers.rb",
+          "key": "Devise::Controllers::Helpers#devise_controller?@0",
+          "bodies": [
+            "9a07aa937061d9f4f513afb5e3ae73ad4c38975e30ca6800795d1108e452f743"
+          ]
+        },
+        {
+          "gem": "devise",
+          "path": "lib/devise/controllers/helpers.rb",
+          "key": "Devise::Controllers::Helpers#warden@0",
+          "bodies": [
+            "9989d0ee2e95d27833291a1532c4e3286ba037aa2a53dfce23f852a91a8401cc"
+          ]
+        },
+        {
+          "gem": "warden",
+          "path": "lib/warden/proxy.rb",
+          "key": "Warden::Proxy#authenticate!@0",
+          "bodies": [
+            "3ebe1a3b023d6e1d2d207d39fa24e736c83ba168e1ebbabe1093bbb0a0e0b264"
+          ]
+        },
+        {
+          "gem": "warden",
+          "path": "lib/warden/proxy.rb",
+          "key": "Warden::Proxy#authenticate@0",
+          "bodies": [
+            "87e5c4161da37fcd2403d1b709e4407a4e8b19a47af52932a9b6b630da810f05"
+          ]
+        },
+        {
+          "gem": "warden",
+          "path": "lib/warden/proxy.rb",
+          "key": "Warden::Proxy#_perform_authentication@0",
+          "bodies": [
+            "45b86ec4b313fa77675b055c405fc896b5cb7cc2e6527ddf7e0a0fc5befc85a4"
+          ]
+        },
+        {
+          "gem": "warden",
+          "path": "lib/warden/proxy.rb",
+          "key": "Warden::Proxy#user@0",
+          "bodies": [
+            "e27908334e4d3813d1b99d59ed2da13a67c6ea4f31adb90cb1a370b9709bd71f"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/base.rb",
+          "key": "AbstractController::Base#performed?@0",
+          "bodies": [
+            "b739671784db906709a6c70a8b8ccfcf3bcd618f5183a0d56e7be73ee6301ac7"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#performed?@0",
+          "bodies": [
+            "c10b6c5d66073a18e90304e60e91f0b748b70bd91e78448530a21aa993a32bd6"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#response_body=@0",
+          "bodies": [
+            "55a47a70b25269464702ab1a1ec648bdbf473b636adbdf6f3f4feb9ad41ec777"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#render@0",
+          "bodies": [
+            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render_to_body@0",
+          "bodies": [
+            "bb7d72d4a088c86dd0914f1f0c64c77c84b7b26f59cccd5a25072e7941ac9699"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#redirect_to@0",
+          "bodies": [
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/head.rb",
+          "key": "ActionController::Head#head@0",
+          "bodies": [
+            "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/callbacks.rb",
+          "key": "ActionController process_action terminator",
+          "bodies": [
+            "a0e79a86c6acf10a017fbdcc7748005a06bd755f9334572068c9a139c39df79b"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [
+        {
+          "owner": "Devise::Controllers::Helpers",
+          "gem": "devise",
+          "path": "lib/devise/controllers/helpers.rb",
+          "callback": "authenticate_%{scope}!",
+          "callback_shape": "(?untyped opts)",
+          "reader": "current_%{scope}",
+          "test": "%{scope}_signed_in?",
+          "type": "() -> ::%{model}",
+          "clears": [
+            "sign_in",
+            "sign_out",
+            "sign_out_all_scopes",
+            "bypass_sign_in",
+            "sign_in_and_redirect",
+            "warden"
+          ],
+          "calls": [
+            "devise_controller?",
+            "warden"
+          ],
+          "kept": "@current_%{scope}",
+          "generator": "Devise::Controllers::Helpers.define_helpers@0",
+          "expands": "devise_mappings"
+        }
+      ],
+      "assumed": [
+        "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set.",
+        "The registered helpers define each mapping and the controller and view hooks include them at boot.",
+        "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
+        "The test proxy applies the queued login or logout to the next request."
+      ]
+    },
+    {
       "name": "railties/application_surface: Rails::<<self#application",
       "premises": [
         {

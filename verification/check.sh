@@ -22,6 +22,17 @@ layout() {
   return 1
 }
 
+# The files of one name under verification/. The checkout of a target is
+# another project's code, with tests and Lean files of its own, so the
+# search leaves out each submodule that .gitmodules puts under here.
+own() { # PATTERN
+  local path prune=()
+  while read -r path; do
+    prune+=(-path "./${path#verification/}" -prune -o)
+  done < <(git config --file ../.gitmodules --get-regexp '\.path$' 2> /dev/null | cut -d' ' -f2 | grep '^verification/')
+  find . ${prune[@]+"${prune[@]}"} -name "$1" -print | sed 's|^\./||' | sort
+}
+
 # Runs the command once a path of the input, several at a time
 # (SIGFACTORY_CHECK_JOBS, or one a processor). A run that passes prints
 # nothing; one that fails prints all it wrote, and its path is a failed step.
@@ -75,7 +86,7 @@ step ruby dependencies/method_review.rb check
 # when its subject is taken away, and such a test runs Lean on made-up
 # output folders. A test that needs what a plain checkout does not have
 # skips by itself: no list of exceptions is kept here.
-tests=$(find . -name '*_test.rb' | sed 's|^\./||' | sort)
+tests=$(own '*_test.rb')
 together bundle exec ruby <<< "$tests"
 
 # Every Lean file under verification/ is checked: the models of lean/ and
@@ -85,7 +96,7 @@ build=$(mktemp -d)
 trap 'rm -r "$build"' EXIT
 export build
 export -f compiled model
-models=$(find . -name '*.lean' | sed 's|^\./||' | sort)
+models=$(own '*.lean')
 alone=()
 while IFS= read -r file; do
   folder=$(dirname "$file")

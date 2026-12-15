@@ -6,7 +6,7 @@
 require "minitest/autorun"
 require "hegel"
 require_relative "../../../contract_case"
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 require_relative "record_callbacks"
 
 class RecordCallbacksTest < Minitest::Test
@@ -30,7 +30,7 @@ class RecordCallbacksTest < Minitest::Test
 
   def test_only_the_callback_body_reads_the_record
     text, report = shop
-    errors = Portable.measure(FILES, text).fetch(:diagnostics).sort_by { _1[:line] }
+    errors = Chain.measure(FILES, text).fetch(:diagnostics).sort_by { _1[:line] }
     assert_equal [3, 4], errors.map { _1[:line] }
     assert_equal "Type `::Parcel` does not have method `missing_tag`", errors.first[:message]
     assert_equal "Type `singleton(::Parcel)` does not have method `label`", errors.last[:message]

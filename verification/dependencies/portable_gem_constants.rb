@@ -134,7 +134,7 @@ module PortableGemConstants
       expected << [ruby.size, "Ruby::NoMethod"]
     end
     return { accepted: 0, rejected: 0 } if expected.empty?
-    diagnostics = Portable.measure({ "app/gem_constant_probe.rb" => (ruby << "end").join("\n") },
+    diagnostics = Chain.measure({ "app/gem_constant_probe.rb" => (ruby << "end").join("\n") },
       signature + (rbs << "end\n").join("\n")).fetch(:diagnostics)
     raise "Unexpected gem constant diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     { accepted: expected.size, rejected: expected.size }

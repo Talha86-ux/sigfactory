@@ -3,7 +3,7 @@
 require "minitest/autorun"
 require_relative "readers"
 require_relative "dependency_record_certificates"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 
 class RecordReturnsTest < Minitest::Test
   def evidence(body)
@@ -35,7 +35,7 @@ class RecordReturnsTest < Minitest::Test
                  DependencyRecordCertificates.extract(fn)
     source = "class Probe\n def good = LabelData.data(42)[:id]\n def wrong = LabelData.data(42)[:ready]\nend"
     types = "class Probe\n def good: () -> Integer\n def wrong: () -> Integer\nend"
-    result = Portable.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
+    result = Chain.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], result.map { _1.values_at(:line, :id) }
   end
 end

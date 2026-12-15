@@ -10,7 +10,7 @@ require_relative "relation_iteration"
 require_relative "../../../../queries/portable_model_sheet"
 require_relative "../../../../readers/schema"
 # The probe measures the uses with the checker of the pipeline.
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 
 class RelationIterationTest < Minitest::Test
   include Contracts::ContractCase

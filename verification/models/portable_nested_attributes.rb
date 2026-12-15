@@ -80,7 +80,7 @@ module PortableNestedAttributes
         def bad_query: () -> #{owner}::_Query
       end
     RBS
-    actual = Portable.measure({ "app/nested_attributes_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    actual = Chain.measure({ "app/nested_attributes_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     # where also takes a SQL fragment, so a wrong key matches no overload.
     expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected nested attribute diagnostics #{actual}" unless actual.map { _1.values_at(:line, :id) }.sort == expected

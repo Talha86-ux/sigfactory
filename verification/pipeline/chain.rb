@@ -7,26 +7,26 @@ require "fileutils"
 require "tmpdir"
 require "rbs"
 require_relative "../readers/schema"
-require_relative "../pipeline/models"
+require_relative "models"
 require_relative "../models/portable_scanned_model"
-require_relative "../pipeline/probes"
+require_relative "probes"
 require_relative "../contracts/contracts"
-require_relative "../pipeline/saved_world"
-require_relative "../pipeline/impact"
+require_relative "saved_world"
+require_relative "impact"
 require_relative "../contracts/unsaved_code"
-require_relative "../pipeline/skeletons"
-require_relative "../pipeline/includers"
-require_relative "../pipeline/library_surface"
+require_relative "skeletons"
+require_relative "includers"
+require_relative "library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../queries/typed_id_queries"
 require_relative "../queries/money_queries"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
-require_relative "../pipeline/standard_libraries"
+require_relative "standard_libraries"
 require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
-module Portable
+module Chain
   extend Includers
 
   # The standard libraries the checked files require by name, such as
@@ -541,4 +541,4 @@ module Portable
   end
 end
 
-Portable.run(File.realpath(ARGV.fetch(0)), ARGV.fetch(1), ARGV.fetch(2), dependency_bundle: ARGV[3]) if $PROGRAM_NAME == __FILE__
+Chain.run(File.realpath(ARGV.fetch(0)), ARGV.fetch(1), ARGV.fetch(2), dependency_bundle: ARGV[3]) if $PROGRAM_NAME == __FILE__

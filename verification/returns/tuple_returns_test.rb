@@ -3,7 +3,7 @@
 require "minitest/autorun"
 require_relative "readers"
 require_relative "dependency_tuple_certificates"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 
 class TupleReturnsTest < Minitest::Test
   def evidence(source)
@@ -37,7 +37,7 @@ class TupleReturnsTest < Minitest::Test
 
     calls = "class Probe\n def read = LabelPair.combine(1, 'x')\n def wrong = LabelPair.combine(1, 'x')\nend"
     types = "class Probe\n def read: () -> [String, Integer, Integer]\n def wrong: () -> [Integer, String, Integer]\nend"
-    errors = Portable.measure({ "app/probe.rb" => calls }, signature + types)[:diagnostics]
+    errors = Chain.measure({ "app/probe.rb" => calls }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], errors.map { _1.values_at(:line, :id) }
   end
 end

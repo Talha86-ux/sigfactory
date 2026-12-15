@@ -39,7 +39,7 @@ module MoneyQueries
         def wrong_input: () -> ::#{owner}
       end
     RBS
-    diagnostics = Portable.measure({ "app/money_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+    diagnostics = Chain.measure({ "app/money_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     expected = [[5, "Ruby::MethodBodyTypeMismatch"], [6, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected money diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     { accepted: 3, rejected: expected.size }

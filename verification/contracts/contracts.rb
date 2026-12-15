@@ -26,7 +26,7 @@ module Contracts
   # it, named as the stage, so the contract that runs next can move into a
   # folder before the stage does. When the stage moves too, its contract
   # takes the name: the place goes from this list and from the chain in
-  # application/portable.rb in the same change. One name a line, so two
+  # pipeline/chain.rb in the same change. One name a line, so two
   # sessions that take two places out change two lines.
   #
   # The first places are before the schema render, where no reader of a
@@ -227,7 +227,7 @@ module Contracts
     names = contracts.map(&:name)
     # A contract that follows such a name would run twice, or not at all.
     both = names & places
-    raise Refused, "#{both.first} is a contract and a place of the pipeline: take the place out of PLACES and out of application/portable.rb" unless both.empty?
+    raise Refused, "#{both.first} is a contract and a place of the pipeline: take the place out of PLACES and out of pipeline/chain.rb" unless both.empty?
     contracts.each do |contract|
       known = places.include?(contract.after) || names.include?(contract.after)
       raise Refused, "#{contract.name} runs after #{contract.after}, which is no place of the pipeline (#{places.join(', ')}) and no contract here" unless known

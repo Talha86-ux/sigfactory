@@ -9,7 +9,7 @@ require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "actions"
 # The probe measures the uses with the checker of the pipeline.
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 
 class ActionsTest < Minitest::Test
   include Contracts::ContractCase

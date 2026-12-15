@@ -3,7 +3,7 @@
 require "minitest/autorun"
 require_relative "dependency_storage"
 require_relative "dependency_storage_certificates"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 
 class DependencyStorageTest < Minitest::Test
   SOURCE = <<~RUBY
@@ -83,7 +83,7 @@ class DependencyStorageTest < Minitest::Test
       end
     RUBY
     types = "class Probe\n  def read: () -> Integer\n  def wrong: () -> String\nend\n"
-    failures = Portable.measure({ "app/probe.rb" => probe }, signature + types)[:diagnostics]
+    failures = Chain.measure({ "app/probe.rb" => probe }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], failures.map { _1.values_at(:line, :id) }
   end
 

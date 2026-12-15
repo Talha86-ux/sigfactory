@@ -13,7 +13,7 @@ require_relative "../../../contract_case"
 require_relative "virtual_attributes"
 require_relative "../../../../queries/portable_model_sheet"
 # The probe measures the uses with the checker of the pipeline.
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 
 class VirtualAttributesTest < Minitest::Test
   include Contracts::ContractCase

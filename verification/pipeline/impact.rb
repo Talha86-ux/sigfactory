@@ -20,7 +20,7 @@ require_relative "saved_world"
 
 module Impact
   # The measure the pipeline gives one text on some files: a Hash with
-  # :distinct_untyped and :diagnostics, as Portable.measure gives it.
+  # :distinct_untyped and :diagnostics, as Chain.measure gives it.
   # `measure` is called with the text and the files, or nil for the
   # files of the pipeline's last stage.
   #

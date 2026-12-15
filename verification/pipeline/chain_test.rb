@@ -3,11 +3,11 @@
 # Exercise the static adapter on invented names without loading Rails.
 require "minitest/autorun"
 require_relative "../readers/schema"
-require_relative "../pipeline/models"
-require_relative "../pipeline/probes"
-require_relative "portable"
+require_relative "models"
+require_relative "probes"
+require_relative "chain"
 
-class PortableTest < Minitest::Test
+class ChainTest < Minitest::Test
   SCHEMA = <<~RUBY
     ActiveRecord::Schema[8.1].define do
       create_table "books" do |t|
@@ -38,7 +38,7 @@ class PortableTest < Minitest::Test
   def loaded_libraries(observation)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "library_surface_observations.json"), JSON.generate(observation)) if observation
-      Portable.loaded_libraries(dir)
+      Chain.loaded_libraries(dir)
     end
   end
 
@@ -60,9 +60,9 @@ class PortableTest < Minitest::Test
     files = { "app/card.rb" => "class Card\n  def host = URI.parse(\"https://example.test/\").host\nend\n" }
     signature = "class ::Card\n  def host: () -> ::String?\nend\n"
 
-    assert_equal({ "Ruby::UnknownConstant" => 1, "Sigfactory::UntypedCall" => 2 }, Portable.measure(files, signature).fetch(:codes))
-    assert_equal({}, Portable.measure(files, signature, %w[uri]).fetch(:codes))
-    Portable.checking(files, signature, %w[uri]) { |_, dir| assert_includes File.read("#{dir}/Steepfile"), "  library \"uri\"\n" }
+    assert_equal({ "Ruby::UnknownConstant" => 1, "Sigfactory::UntypedCall" => 2 }, Chain.measure(files, signature).fetch(:codes))
+    assert_equal({}, Chain.measure(files, signature, %w[uri]).fetch(:codes))
+    Chain.checking(files, signature, %w[uri]) { |_, dir| assert_includes File.read("#{dir}/Steepfile"), "  library \"uri\"\n" }
   end
 
   def test_a_concern_one_class_includes_reads_as_that_class
@@ -88,14 +88,14 @@ class PortableTest < Minitest::Test
       "app/models/concerns/naming.rb" => "module Naming\n  def name = 'x'\nend\n",
       "app/models/crate.rb" => "class Crate\n  include Naming\nend\n"
     }
-    sole = Portable.sole_includers(files, Set["Shelf", "Crate"])
+    sole = Chain.sole_includers(files, Set["Shelf", "Crate"])
     assert_equal({ "Labeled" => "Shelf" }, sole)
-    text = Portable.concern_signature(files, "Labeled", true, Set["Naming"])
+    text = Chain.concern_signature(files, "Labeled", true, Set["Naming"])
     assert_includes text, "module ::Labeled\n  extend ::ActiveSupport::Concern\n  include ::Naming\n"
     assert_includes text, "  def label: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes text, "  private def tidy: () ?{ (?) -> untyped } -> untyped\n"
     assert_includes text, "module ::Labeled::ClassMethods\n  def labeled: () ?{ (?) -> untyped } -> untyped\nend\n"
-    checked = Portable.included_blocks(files, sole.transform_values { "singleton(::#{_1})" })
+    checked = Chain.included_blocks(files, sole.transform_values { "singleton(::#{_1})" })
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Shelf)\n"
     assert_equal files.fetch("app/models/shelf.rb"), checked.fetch("app/models/shelf.rb")
   end
@@ -107,9 +107,9 @@ class PortableTest < Minitest::Test
       "app/models/concerns/tagged.rb" => "module Tagged\n  def tag = 1\nend\n",
       "config/initializers/labels.rb" => "Crate.include Labeled\nCrate.class_eval do\n  include ::Tagged\nend\n"
     }
-    assert_equal Set["Labeled", "Tagged"], Portable.mixed_elsewhere(files)
-    assert_empty Portable.sole_includers(files, Set["Shelf"], Portable.mixed_elsewhere(files))
-    assert_equal({ "Labeled" => "Shelf", "Tagged" => "Shelf" }, Portable.sole_includers(files, Set["Shelf"]))
+    assert_equal Set["Labeled", "Tagged"], Chain.mixed_elsewhere(files)
+    assert_empty Chain.sole_includers(files, Set["Shelf"], Chain.mixed_elsewhere(files))
+    assert_equal({ "Labeled" => "Shelf", "Tagged" => "Shelf" }, Chain.sole_includers(files, Set["Shelf"]))
   end
 
   def test_a_concern_several_classes_include_reads_as_their_union
@@ -127,11 +127,11 @@ class PortableTest < Minitest::Test
         end
       RUBY
     }
-    shared = Portable.shared_includers(files, Set["Shelf", "Crate"])
+    shared = Chain.shared_includers(files, Set["Shelf", "Crate"])
     assert_equal({ "Labeled" => %w[Crate Shelf] }, shared)
-    assert_empty Portable.shared_includers(files, Set["Shelf"])
-    assert_includes Portable.concern_signature(files, "Labeled", true, Set[]), "  KINDS: untyped\n"
-    checked = Portable.included_blocks(files, { "Labeled" => "singleton(::Crate) | singleton(::Shelf)" })
+    assert_empty Chain.shared_includers(files, Set["Shelf"])
+    assert_includes Chain.concern_signature(files, "Labeled", true, Set[]), "  KINDS: untyped\n"
+    checked = Chain.included_blocks(files, { "Labeled" => "singleton(::Crate) | singleton(::Shelf)" })
     assert_includes checked.fetch("app/models/concerns/labeled.rb"), "  included do # @type self: singleton(::Crate) | singleton(::Shelf)\n"
   end
 

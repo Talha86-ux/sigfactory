@@ -5,7 +5,7 @@
 require "minitest/autorun"
 require_relative "strong_parameters"
 require_relative "../../../contract_case"
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 
 class StrongParametersTest < Minitest::Test
   include Contracts::ContractCase

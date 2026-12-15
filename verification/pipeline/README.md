@@ -18,7 +18,7 @@ inventory counts candidates, not confirmed public runtime APIs. It does
 not add those candidates to the static checker. Keep reports local since
 they contain paths, method names, code locations and diagnostics.
 
-[The static adapter](../application/portable.rb) reads Ruby files under app, test and
+[The static adapter](chain.rb) reads Ruby files under app, test and
 lib, a literal db/schema.rb and Gemfile.lock. It does not boot the app,
 load its Gemfile, read its RBS or Steepfile, or use the shop templates.
 It checks the identical Ruby file list at each stage. It records both raw

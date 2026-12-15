@@ -170,7 +170,7 @@ def self.render(signature, output, associations = {})
     RUBY
     rbs = "class SigfactoryAssociationSurfaceProbe\n" +
       %w[collection query unknown unknown_query].map { "  def #{_1}: (::#{row.fetch(:owner)}) -> untyped\n" }.join + "end\n"
-    lines = ->(text) { Portable.measure({ "app/association_surface_probe.rb" => ruby }, text + rbs)[:diagnostics].map { _1.values_at(:line, :id) }.sort }
+    lines = ->(text) { Chain.measure({ "app/association_surface_probe.rb" => ruby }, text + rbs)[:diagnostics].map { _1.values_at(:line, :id) }.sort }
     expected = [[4, "Ruby::NoMethod"], [5, "Ruby::NoMethod"]]
     raise "Unexpected association surface diagnostics" unless lines.(signature) == expected
     raise "The association surface probe was accepted before" unless lines.(before) == [[2, "Ruby::NoMethod"], [3, "Ruby::NoMethod"]] + expected

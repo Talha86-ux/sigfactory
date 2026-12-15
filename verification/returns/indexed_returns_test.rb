@@ -2,7 +2,7 @@
 
 require "minitest/autorun"
 require_relative "readers"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 require_relative "indexed_certificates"
 
 class IndexedReturnsTest < Minitest::Test
@@ -53,7 +53,7 @@ class IndexedReturnsTest < Minitest::Test
     assert_equal [1, 0, 2], IndexedCertificates.extract(fn)
     source = "class Probe\n def read(items) = Pick.value(items)\n def wrong(items) = Pick.value(items)\nend"
     types = "class Probe\n def read: (Array[Integer]) -> [Integer?, Integer?]\n def wrong: (Array[Integer]) -> [Integer, Integer?]\nend"
-    errors = Portable.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
+    errors = Chain.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], errors.map { _1.values_at(:line, :id) }
   end
 
@@ -66,7 +66,7 @@ class IndexedReturnsTest < Minitest::Test
 
     source = "class Probe\n def read(items) = Pick.value(items)\n def wrong(items) = Pick.value(items)\nend"
     types = "class Probe\n def read: (Array[Integer]) -> Integer?\n def wrong: (Array[Integer]) -> Integer\nend"
-    diagnostics = Portable.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
+    diagnostics = Chain.measure({ "app/probe.rb" => source }, signature + types)[:diagnostics]
     assert_equal [[3, "Ruby::MethodBodyTypeMismatch"]], diagnostics.map { _1.values_at(:line, :id) }
   end
 end

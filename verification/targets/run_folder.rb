@@ -4,7 +4,7 @@ require "fileutils"
 require "json"
 
 # Made-up output folders of the portable check, with the stages in the
-# order portable.rb writes them.
+# order pipeline/chain.rb writes them.
 module RunFolder
   def self.error(path, line, message, id: "Ruby::NoMethod", severity: "error")
     { path:, line:, column: 4, id:, severity:, message: }

@@ -5,7 +5,7 @@
 
 require "minitest/autorun"
 require "hegel"
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 require_relative "../../../contract_case"
 require_relative "job_concurrency"
 

@@ -94,7 +94,7 @@ class CapybaraTest < Minitest::Test
   # contract. These are made up, with the integration test class that a
   # run declares before the contract.
   def test_the_examples_hold_on_the_written_signatures
-    require_relative "../../../../application/portable"
+    require_relative "../../../../pipeline/chain"
     report = { written: true, dsl: METHODS.fetch("dsl") }
     assert_equal 5, Contracts::Capybara.probe("module ::ActionDispatch\nend\n#{WRITTEN}", report)
   end

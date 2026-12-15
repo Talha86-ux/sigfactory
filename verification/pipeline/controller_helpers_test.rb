@@ -5,7 +5,7 @@
 
 require "minitest/autorun"
 require "hegel"
-require_relative "portable"
+require_relative "chain"
 
 class ControllerHelpersTest < Minitest::Test
   include Hegel::Syntax::Methods
@@ -43,7 +43,7 @@ class ControllerHelpersTest < Minitest::Test
       BasketsController.new.label(1)
       ReturnsController.new.label
     RUBY
-    errors = Portable.measure({ "app/probe.rb" => probe }, rbs).fetch(:diagnostics)
+    errors = Chain.measure({ "app/probe.rb" => probe }, rbs).fetch(:diagnostics)
     assert_equal [[3, "Ruby::NoMethod"], [4, "Ruby::InsufficientPositionalArguments"]],
                  errors.map { _1.values_at(:line, :id) }.sort
   end

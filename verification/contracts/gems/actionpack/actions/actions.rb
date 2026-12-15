@@ -153,7 +153,7 @@ module Contracts
         copies[fact[:path]] = lines.join
       end
       return 0 if expected.empty?
-      ds = Portable.measure(copies, text)[:diagnostics]
+      ds = Chain.measure(copies, text)[:diagnostics]
       actual = ds.select { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("__action_probe_") }
       raise "Unexpected action types: #{expected - actual.map { |d| d.values_at(:path, :message) }}" unless
         actual.map { |d| d.values_at(:path, :message) }.sort == expected.sort

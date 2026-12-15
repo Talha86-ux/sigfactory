@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 
 directory = ARGV.fetch(0)
 entries = JSON.parse(File.read(File.join(directory, "dependency_storage.json"))).fetch("verified")
@@ -27,7 +27,7 @@ end
 rbs << "end"
 ruby << "end"
 unless entries.empty?
-  diagnostics = Portable.measure({ "app/probe.rb" => ruby.join("\n") }, signatures + "\n" + rbs.join("\n"))[:diagnostics]
+  diagnostics = Chain.measure({ "app/probe.rb" => ruby.join("\n") }, signatures + "\n" + rbs.join("\n"))[:diagnostics]
   actual = diagnostics.map { _1.values_at(:line, :id) }.sort
   raise "Unexpected constructor diagnostics #{diagnostics}" unless actual == expected
 end

@@ -117,7 +117,7 @@ class DeviseTest < Minitest::Test
   # contract. These are the made-up ones above, with the test case class
   # that a run declares before the contract.
   def test_the_examples_hold_on_the_written_signatures
-    require_relative "../../../../application/portable"
+    require_relative "../../../../pipeline/chain"
     _, report = run_on
     before = "module ::ActionController\nend\nclass ::ActionController::TestCase\nend\nclass ::User\nend\n"
     assert_equal 4, Contracts::Devise.probe(before + DeviseCase::WRITTEN, report.merge(written: true))

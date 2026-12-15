@@ -2,7 +2,7 @@
 
 require "minitest/autorun"
 require "tmpdir"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 require_relative "portable_gem_constants"
 
 class PortableGemConstantsTest < Minitest::Test

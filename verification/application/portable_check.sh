@@ -366,10 +366,10 @@ stage "evidence check"
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence"
 stage "signatures"
 if [[ -n $dependency_bundle ]]; then
-  bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache" "$dependency_bundle"
+  bundle exec ruby verification/pipeline/chain.rb "$app" "$output" "$cache" "$dependency_bundle"
   bundle exec rbs --no-collection -I "$output/combined.rbs" validate
 else
-  bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache"
+  bundle exec ruby verification/pipeline/chain.rb "$app" "$output" "$cache"
 fi
 stage "validate"
 bundle exec rbs --no-collection -I "$output/application_surface.rbs" validate

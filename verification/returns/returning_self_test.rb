@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 require_relative "receiver_conformance"
 
 class ReturningSelfTest < Minitest::Test
@@ -59,7 +59,7 @@ class ReturningSelfTest < Minitest::Test
         def wrong(label) = label.same
       end
     SOURCE
-    results = Portable.measure({ "app/self_probe.rb" => source }, signatures)[:diagnostics]
+    results = Chain.measure({ "app/self_probe.rb" => source }, signatures)[:diagnostics]
     assert_equal [[5, "Ruby::MethodBodyTypeMismatch"]], results.map { _1.values_at(:line, :id) }
   end
 end

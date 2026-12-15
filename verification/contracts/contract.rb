@@ -676,7 +676,7 @@ module Contracts
       ruby = "#{@ruby}class #{@name}Probe#{" < #{@superclass}" if @superclass}\n" + @uses.each_with_index.map { |(expression, values), index| "  def use_#{index}(#{values.keys.join(', ')}) = #{expression}\n" }.join + "end\n"
       # The type is in parentheses, so a union needs none where it is written.
       rbs = "#{@rbs}class #{@name}Probe#{" < ::#{@superclass}" if @superclass}\n" + @uses.each_with_index.map { |(_, values, type), index| "  def use_#{index}: (#{values.values.join(', ')}) -> (#{type})\n" }.join + "end\n"
-      seen = Portable.measure({ "app/#{@name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}_probe.rb" => ruby }, signature + rbs)[:diagnostics]
+      seen = Chain.measure({ "app/#{@name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase}_probe.rb" => ruby }, signature + rbs)[:diagnostics]
       expected = @uses.each_with_index.filter_map { |(_, _, _, refused), index| [head + 1 + index, refused] if refused }
       unless seen.map { _1.values_at(:line, :id) }.sort == expected.sort
         raise "#{@name}: the checker did not refuse exactly the uses that must be refused.\n#{ruby}#{seen.map { "  line #{_1[:line]}: #{_1[:id]} #{_1[:message]}" }.join("\n")}"

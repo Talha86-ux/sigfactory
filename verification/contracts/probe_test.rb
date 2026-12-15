@@ -5,7 +5,7 @@
 # refusals stop the run. The signatures are made up.
 
 require "minitest/autorun"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 
 class ProbeTest < Minitest::Test
   SIGNATURES = "module ::ParcelPost\nend\nclass ::ParcelPost::Stamp\n  def code: () -> ::String\nend\n" \

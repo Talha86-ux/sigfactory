@@ -58,7 +58,7 @@ class ApplicationSurfaceTest < Minitest::Test
   end
 
   def test_the_examples_hold_on_the_written_signatures
-    require_relative "../../../../application/portable"
+    require_relative "../../../../pipeline/chain"
     text, report = run_on
     # The route helper with no argument, and the two forwarders as Integers.
     assert_equal 3, surface.probe(text, report)

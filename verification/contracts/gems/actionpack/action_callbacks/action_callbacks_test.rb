@@ -6,7 +6,7 @@
 require "minitest/autorun"
 require "hegel"
 require_relative "../../../contract_case"
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 require_relative "action_callbacks"
 
 class ActionCallbacksTest < Minitest::Test
@@ -49,7 +49,7 @@ class ActionCallbacksTest < Minitest::Test
     text, report = shop
     assert report[:written]
     files = Contracts.annotated({ PATH => SOURCE }, report.fetch(:annotations))
-    errors = Portable.measure(files, text).fetch(:diagnostics)
+    errors = Chain.measure(files, text).fetch(:diagnostics)
     assert_equal [3, 5, 6, 7], errors.map { _1[:line] }.sort
     errors.each do |error|
       assert_equal "Ruby::NoMethod", error[:id]

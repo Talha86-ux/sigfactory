@@ -6,7 +6,7 @@
 require "minitest/autorun"
 require "hegel"
 require_relative "../../../contract_case"
-require_relative "../../../../application/portable"
+require_relative "../../../../pipeline/chain"
 require_relative "page_caching"
 
 class PageCachingTest < Minitest::Test

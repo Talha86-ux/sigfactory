@@ -9,7 +9,7 @@ require "minitest/autorun"
 require_relative "../../contract_case"
 require_relative "numeric_parsers"
 # The probe measures the uses with the checker of the pipeline.
-require_relative "../../../application/portable"
+require_relative "../../../pipeline/chain"
 
 class NumericParsersTest < Minitest::Test
   include Contracts::ContractCase

@@ -13,7 +13,7 @@ require "tmpdir"
 require_relative "../readers/schema"
 require_relative "../pipeline/models"
 require_relative "../contracts/gems/activerecord/updates/update_keyword_sets"
-require_relative "../application/portable"
+require_relative "../pipeline/chain"
 
 module MigrationCompatibility
   SCALAR_TYPES = %i[integer bigint string text boolean].freeze
@@ -148,8 +148,8 @@ module MigrationCompatibility
   def self.compare(old_models:, old_schema:, new_models:, new_schema:, callers:, caller_rbs: "")
     old_report, old_rbs = signatures(old_models, old_schema, callers, caller_rbs:)
     new_report, new_rbs = signatures(new_models, new_schema, callers, caller_rbs:)
-    old_measure = Portable.measure(callers, old_rbs)
-    new_measure = Portable.measure(callers, new_rbs)
+    old_measure = Chain.measure(callers, old_rbs)
+    new_measure = Chain.measure(callers, new_rbs)
     old_errors = errors(old_measure.fetch(:diagnostics))
     new_errors = errors(new_measure.fetch(:diagnostics))
     {

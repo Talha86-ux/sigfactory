@@ -33,7 +33,7 @@ module Probes
       changed, counts[path] = inject(text)
       [path, changed]
     end
-    result = Portable.measure(copies, sig)
+    result = Chain.measure(copies, sig)
     # Steep checks the block of a call it cannot resolve more than once, so
     # one probe can be reported twice at the same place.
     actual = result.fetch(:diagnostics).select { _1[:id] == "Ruby::NoMethod" && _1[:message].include?("__sigfactory_probe__") }.uniq { _1.values_at(:path, :line, :column) }
@@ -55,7 +55,7 @@ module Probes
       code << "  def #{name}_bad(x) = x.#{row[:name]}(nil)"
       errors << [code.size, "Ruby::ArgumentTypeMismatch"]
     end
-    result = Portable.measure({ "app/probe.rb" => (code << "end").join("\n") }, sig + (rbs << "end").join("\n"))
+    result = Chain.measure({ "app/probe.rb" => (code << "end").join("\n") }, sig + (rbs << "end").join("\n"))
     actual = result.fetch(:diagnostics).map { _1.values_at(:line, :id) }.sort
     raise "Write diagnostics: #{(actual - errors).take(5)}, missing #{(errors - actual).take(5)}" unless actual == errors
     errors.size
@@ -78,7 +78,7 @@ module Probes
       errors << [code.size, "Ruby::MethodBodyTypeMismatch"]
     end
     return 0 if errors.empty?
-    result = Portable.measure({ "app/probe.rb" => (code << "end").join("\n") }, sig + (rbs << "end").join("\n"))
+    result = Chain.measure({ "app/probe.rb" => (code << "end").join("\n") }, sig + (rbs << "end").join("\n"))
     actual = result[:diagnostics].map { _1.values_at(:line, :id) }.sort
     raise "Effect diagnostics: #{actual - errors}, missing #{errors - actual}" unless actual == errors
     errors.size
@@ -101,7 +101,7 @@ module Probes
     end
     code << "end"
     rbs << "end"
-    result = Portable.measure({ "app/probe.rb" => code.join("\n") }, sig + rbs.join("\n"))
+    result = Chain.measure({ "app/probe.rb" => code.join("\n") }, sig + rbs.join("\n"))
     actual = result.fetch(:diagnostics).map { _1.values_at(:line, :id) }.sort
     raise "Unexpected reader diagnostics: #{(actual - errors).take(5)}" unless actual == errors
     errors.size

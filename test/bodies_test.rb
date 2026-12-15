@@ -86,4 +86,22 @@ class BodiesTest < Minitest::Test
     assert_nil Sigfactory::Bodies.around(SHEET, line_of("attr_reader :size"))
     assert_equal "Paper::Sheet#fold@0", Sigfactory::Bodies.around(SHEET, line_of("halves = size / 2")).key
   end
+
+  # A value no def holds, such as a callback chain's terminator, is held
+  # to the one lambda that starts on the line Ruby names for it.
+  def test_the_one_lambda_on_a_line_has_a_digest_of_its_own
+    text = <<~RUBY
+      included do
+        define_callbacks :run,
+                         terminator: ->(job, result) { result.call; job.halted? },
+                         skip_after_callbacks_if_terminated: true
+        other = -> { 1 }; again = -> { 2 }
+      end
+    RUBY
+    digest = Sigfactory::Bodies.lambda_at(text, 3) or flunk("no digest")
+    assert_equal digest, Sigfactory::Bodies.lambda_at("#{text}\n# a comment", 3)
+    refute_equal digest, Sigfactory::Bodies.lambda_at(text.sub("halted?", "stopped?"), 3)
+    assert_nil Sigfactory::Bodies.lambda_at(text, 2)
+    assert_nil Sigfactory::Bodies.lambda_at(text, 5)
+  end
 end

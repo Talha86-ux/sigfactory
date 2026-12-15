@@ -822,4 +822,31 @@ class BootedContractsTest < Minitest::Test
       assert_includes out, "CountersController callback admit_customer (app/controllers/counters_controller.rb:8): admit_customer has 2 statements"
     end
   end
+
+  # A premise on a value that no def holds: the terminator Rails stops a
+  # controller's before callbacks with. Every controller class the app
+  # holds is asked, and one that defines the chain again holds its own.
+  CALLBACKS = "lib/abstract_controller/callbacks.rb"
+  TERMINATOR = "ActionController process_action terminator"
+
+  def test_the_terminator_of_each_controller_is_the_lambda_that_was_checked
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/counters_controller.rb", COUNTERS)
+      source = File.read(shop_file(dir, "actionpack", CALLBACKS))
+      line = source.lines.index { _1.include?("terminator: ->") } or flunk("no terminator in #{CALLBACKS}")
+      digest = Sigfactory::Bodies.lambda_at(source, line + 1) or flunk("no digest")
+      contracts = [C::Contract.new(name: "halts", premises: [premise("actionpack", CALLBACKS, TERMINATOR, [digest])], typed: [], guards: [], assumed: [])]
+      answer = lambda do
+        assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+        facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+        facts.bodies.find { _1.key == TERMINATOR }.then { [_1.digest, _1.state, _1.detail] }
+      end
+      assert_equal [digest, "active", nil], answer.call
+
+      Probe.write(dir, "app/controllers/counters_controller.rb", COUNTERS.sub("  before_action", "  define_callbacks :process_action, terminator: ->(_, result) { result.call; false }\n  before_action"))
+      assert_equal [nil, "displaced", "CountersController holds one from app/controllers/counters_controller.rb"], answer.call
+    end
+  end
 end

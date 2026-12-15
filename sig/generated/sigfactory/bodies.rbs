@@ -57,6 +57,16 @@ module Sigfactory
     # : (String, Integer) -> Method?
     def self.around: (String, Integer) -> Method?
 
+    # The digest of the one lambda of a text that starts on a 1-based
+    # line, as a premise names a value that no def holds, such as the
+    # terminator a callback chain stops with: Ruby names the line where a
+    # lambda starts. nil when no lambda or more than one starts there, or
+    # its syntax is one the digest form does not know.
+    # @rbs source: String
+    # @rbs line: Integer
+    # : (String, Integer) -> String?
+    def self.lambda_at: (String, Integer) -> String?
+
     # A marker written as "Owner#name: line" is looked up in that method
     # alone, so the same line in another method of the file is not taken for
     # it. Owner is the whole nesting, as in a method's key; "@1" after the

@@ -84,6 +84,30 @@ module Sigfactory
       of(source).select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
     end
 
+    # The digest of the one lambda of a text that starts on a 1-based
+    # line, as a premise names a value that no def holds, such as the
+    # terminator a callback chain stops with: Ruby names the line where a
+    # lambda starts. nil when no lambda or more than one starts there, or
+    # its syntax is one the digest form does not know.
+    # @rbs source: String
+    # @rbs line: Integer
+    #: (String, Integer) -> String?
+    def self.lambda_at(source, line)
+      result = Prism.parse(source)
+      found = [] #: Array[Prism::LambdaNode]
+      pending = [result.value] #: Array[Prism::Node]
+      until pending.empty?
+        node = pending.pop or break
+        found << node if node.is_a?(Prism::LambdaNode) && node.location.start_line == line
+        pending.concat(node.compact_child_nodes)
+      end
+      return nil unless found.size == 1
+
+      TreeDigest.of(found.fetch(0), result.source.encoding)
+    rescue TreeDigest::Unknown
+      nil
+    end
+
     # A marker written as "Owner#name: line" is looked up in that method
     # alone, so the same line in another method of the file is not taken for
     # it. Owner is the whole nesting, as in a method's key; "@1" after the

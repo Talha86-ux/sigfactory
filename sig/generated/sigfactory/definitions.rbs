@@ -23,6 +23,16 @@ module Sigfactory
     # `#` or `.`, the name, and the place among the defs of that name.
     KEY: Regexp
 
+    # The values of the booted app that a premise stands on and no def
+    # holds, by the name the premise gives in place of a key: each read
+    # gives the values by the class that holds them. Rails stops a
+    # controller's before callbacks once one has rendered, redirected, or
+    # raised through the terminator of its process_action chain, which a
+    # lambda in the body of an `included` block makes for each class that
+    # includes the module, and a class can define the chain again. So each
+    # controller class the app holds is asked.
+    VALUES: Hash[String, ^() -> Hash[String, untyped]]
+
     # One answer per asked method, in the order asked. asked is the
     # request's list: the gem, the path in it, and the keys. root is the
     # app's folder, which a file of the app is named from, and specs the
@@ -40,6 +50,17 @@ module Sigfactory
     # @rbs lacking: String
     # : (String, String?, String?, String, String) -> [String?, String, String?]
     def self.answer: (String, String?, String?, String, String) -> [ String?, String, String? ]
+
+    # A value that no def holds, as VALUES reads it: active with the
+    # digest of the lambda when every class holds one that starts on the
+    # same line of this file, else why not. An error of the read says
+    # that the app holds no such value.
+    # @rbs key: String
+    # @rbs file: String
+    # @rbs source: String
+    # @rbs root: String
+    # : (String, String, String, String) -> [String?, String, String?]
+    def self.value: (String, String, String, String) -> [ String?, String, String? ]
 
     # Whether the def with this key in this file is what its owner answers
     # the name with.

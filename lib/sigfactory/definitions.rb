@@ -26,6 +26,22 @@ module Sigfactory
     # `#` or `.`, the name, and the place among the defs of that name.
     KEY = /\A((?:[A-Z]\w*)(?:::[A-Z]\w*)*)(::<<self)?([#.])(.+?)(?:@\d+)?\z/ #: Regexp
 
+    # The values of the booted app that a premise stands on and no def
+    # holds, by the name the premise gives in place of a key: each read
+    # gives the values by the class that holds them. Rails stops a
+    # controller's before callbacks once one has rendered, redirected, or
+    # raised through the terminator of its process_action chain, which a
+    # lambda in the body of an `included` block makes for each class that
+    # includes the module, and a class can define the chain again. So each
+    # controller class the app holds is asked.
+    VALUES = {
+      "ActionController process_action terminator" => lambda do
+        controller = Object.const_get(:ActionController) #: untyped
+        roots = [controller.const_get(:Base), controller.const_get(:API)] #: Array[untyped]
+        (roots + roots.flat_map(&:descendants)).to_h { [_1.name.to_s, _1.__callbacks.fetch(:process_action).config[:terminator]] }
+      end
+    }.freeze #: Hash[String, ^() -> Hash[String, untyped]]
+
     # One answer per asked method, in the order asked. asked is the
     # request's list: the gem, the path in it, and the keys. root is the
     # app's folder, which a file of the app is named from, and specs the
@@ -56,11 +72,41 @@ module Sigfactory
     #: (String, String?, String?, String, String) -> [String?, String, String?]
     def self.answer(key, file, source, root, lacking)
       return [nil, "missing", lacking] unless file && source
+      return value(key, file, source, root) if VALUES.key?(key)
 
       listed = Bodies.of(source).find { _1.key == key } or return [nil, "missing", "the file has no such def"]
       digest = listed.digest or return [nil, "unread", listed.reason]
       state, detail = running(key, file, source, root)
       [digest, state, detail]
+    end
+
+    # A value that no def holds, as VALUES reads it: active with the
+    # digest of the lambda when every class holds one that starts on the
+    # same line of this file, else why not. An error of the read says
+    # that the app holds no such value.
+    # @rbs key: String
+    # @rbs file: String
+    # @rbs source: String
+    # @rbs root: String
+    #: (String, String, String, String) -> [String?, String, String?]
+    def self.value(key, file, source, root)
+      held = begin
+        VALUES.fetch(key).call
+      rescue StandardError => e
+        return [nil, "missing", "the app holds no such value (#{e.class})"]
+      end
+      lines = held.map do |owner, found|
+        at = found.respond_to?(:source_location) ? found.source_location : nil #: Array[untyped]?
+        return [nil, "displaced", "#{owner} holds one that Ruby wrote"] unless at
+        return [nil, "displaced", "#{owner} holds one from #{place(at[0], root)}"] unless real(at[0]) == file
+
+        at[1]
+      end.uniq
+      return [nil, "displaced", "the classes hold ones from #{lines.size} lines"] unless lines.size == 1
+
+      line = lines.fetch(0) #: Integer
+      digest = Bodies.lambda_at(source, line) or return [nil, "unread", "no one lambda of a known form starts on line #{line}"]
+      [digest, "active", nil]
     end
 
     # Whether the def with this key in this file is what its owner answers

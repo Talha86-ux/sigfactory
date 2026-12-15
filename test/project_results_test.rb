@@ -350,6 +350,40 @@ end
     end
   end
 
+  def test_a_final_write_keeps_an_unknown_arm
+    with_probe_shop do |dir|
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeLoose
+          def pick(item, sale)
+            @sale = if sale
+              "tea"
+            else
+              item.price
+            end
+          end
+
+          def replace(item, sale)
+            @sale = sale ? "tea" : item.price; @sale = "coffee"
+          end
+        end
+      CODE
+      File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+        class ProbeLoose
+          @sale: untyped
+          def pick: (untyped, bool) -> untyped
+          def replace: (untyped, bool) -> untyped
+        end
+      SIG
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading(Shop.facts.libraries&.loaded || [])
+        assert_equal ["untyped", "::String"], project.results([PATH]).map(&:body), checker.name
+      end
+    end
+  end
+
   private
 
   def with_probe_shop

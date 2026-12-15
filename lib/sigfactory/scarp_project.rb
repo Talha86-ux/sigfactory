@@ -87,10 +87,11 @@ module Sigfactory
     end
 
     # @rbs file: Hash[String, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
     # @rbs built: Set[[Integer, String, bool]]
-    #: (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
-    def self.results_from(file, body_texts: {}, built: Set.new)
+    #: (Hash[String, untyped], ?unknown: Set[[Integer, String, bool]], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def self.results_from(file, unknown: Set.new, body_texts: {}, built: Set.new)
       path = file.fetch("path")
       (file["results"] || []).map do |entry|
         line = entry.dig("start", "line")
@@ -99,7 +100,7 @@ module Sigfactory
         Results::Result.new(
           path: path, line: line, owner: entry["class_name"],
           name: name, singleton: singleton,
-          body: exact(entry, entry.fetch("body_type")), body_text: body_texts[[line, name, singleton]],
+          body: unknown.include?([line, name, singleton]) ? "untyped" : exact(entry, entry.fetch("body_type")), body_text: body_texts[[line, name, singleton]],
           returns: entry.fetch("returns").map { exact(_1, _1.fetch("type")) },
           built: built.include?([line, name, singleton])
         )
@@ -194,7 +195,8 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
-        self.class.results_from(file, body_texts: body_texts_in(root, parents), built: built_ends_in(root, parents))
+        texts, unknown = body_ends_in(file, root, parents)
+        self.class.results_from(file, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
       end
     end
 
@@ -261,26 +263,41 @@ module Sigfactory
 
     # Maps each def in the parsed tree to the one-line source of its body's
     # last expression, keyed by [line, name, singleton].
+    # A final write is also the result. A lost branch can be marked
+    # on the write alone, so match its exact place, even on a shared line.
+    # @rbs file: Hash[String, untyped]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (untyped, Hash[untyped, untyped]) -> Hash[[Integer, String, bool], String?]
-    def body_texts_in(root, parents)
-      return {} unless root
-
+    #: (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
+    def body_ends_in(file, root, parents)
       texts = {} #: Hash[[Integer, String, bool], String?]
+      unknown = Set.new #: Set[[Integer, String, bool]]
+      return [texts, unknown] unless root
+
+      writes = Set.new #: Set[[Integer, Integer, String]]
+      (file["assignments"] || []).each do |entry|
+        next unless self.class.exact(entry, entry.fetch("type")) == "untyped"
+
+        writes << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
+      end
       [root, *parents.keys].each do |node|
         next unless %i[def defs].include?(node.type)
 
         name = (node.type == :def ? node.children[0] : node.children[1]).to_s
         body = node.type == :def ? node.children[2] : node.children[3]
         singleton = node.type == :defs || in_sclass?(node, parents)
-        texts[[node.location.line, name, singleton]] = body_text_of(body)
+        key = [node.location.line, name, singleton] #: [Integer, String, bool]
+        texts[key] = body_text_of(body)
+        body = body.children.last while body && %i[begin kwbegin].include?(body.type)
+        next unless body && body.type == :ivasgn
+
+        unknown << key if writes.include?([body.location.line, body.location.column, body.children[0].to_s])
       end
-      texts
+      [texts, unknown]
     end
 
     # The defs in the parsed tree whose body ends with, or returns, a hash
-    # the code builds with its keys written out, keyed as body_texts_in.
+    # the code builds with its keys written out, keyed as body_ends_in.
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
     #: (untyped, Hash[untyped, untyped]) -> Set[[Integer, String, bool]]

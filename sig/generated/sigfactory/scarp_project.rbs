@@ -56,10 +56,11 @@ module Sigfactory
     def self.exact: (Hash[String, untyped], String) -> String
 
     # @rbs file: Hash[String, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
     # @rbs built: Set[[Integer, String, bool]]
-    # : (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
-    def self.results_from: (Hash[String, untyped], ?body_texts: Hash[[ Integer, String, bool ], String?], ?built: Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+    # : (Hash[String, untyped], ?unknown: Set[[Integer, String, bool]], ?body_texts: Hash[[Integer, String, bool], String?], ?built: Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def self.results_from: (Hash[String, untyped], ?unknown: Set[[ Integer, String, bool ]], ?body_texts: Hash[[ Integer, String, bool ], String?], ?built: Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
     # @rbs file: Hash[String, untyped]
     # @rbs built: Set[[Integer, String]]
@@ -120,13 +121,16 @@ module Sigfactory
 
     # Maps each def in the parsed tree to the one-line source of its body's
     # last expression, keyed by [line, name, singleton].
+    # A final write is also the result. A lost branch can be marked
+    # on the write alone, so match its exact place, even on a shared line.
+    # @rbs file: Hash[String, untyped]
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (untyped, Hash[untyped, untyped]) -> Hash[[Integer, String, bool], String?]
-    def body_texts_in: (untyped, Hash[untyped, untyped]) -> Hash[[ Integer, String, bool ], String?]
+    # : (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
+    def body_ends_in: (Hash[String, untyped], untyped, untyped) -> [ Hash[[ Integer, String, bool ], String?], Set[[ Integer, String, bool ]] ]
 
     # The defs in the parsed tree whose body ends with, or returns, a hash
-    # the code builds with its keys written out, keyed as body_texts_in.
+    # the code builds with its keys written out, keyed as body_ends_in.
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, Hash[untyped, untyped]) -> Set[[Integer, String, bool]]

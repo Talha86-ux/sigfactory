@@ -137,7 +137,9 @@ module Contracts
         expected_where = [query, "#{query}WhereChain", query, query].map { RBS::Parser.parse_type(_1) }
         raise "Where lost the named scope" unless overloads(signatures, query, "where", :instance).map { _1.type.return_type } == expected_where
         negation = overloads(signatures, "#{query}WhereChain", "not", :instance)
-        raise "Negation lost the named scope" unless negation.map { _1.type.return_type.to_s } == [query, query]
+        original = overloads(signatures, "#{owner}::_WhereChain", "not", :instance)
+        raise "Negation lost the named scope" unless original.size >= 2 && negation.size == original.size &&
+          negation.zip(original).all? { |copy, source| copy.type.return_type.to_s == query && copy.type.param_to_s == source.type.param_to_s }
         row.fetch("methods").each do |method|
           raise "Scope method lost its receiver" unless overloads(signatures, query, method.fetch("name"), :instance).map(&:to_s) == ["() -> #{query}"]
         end

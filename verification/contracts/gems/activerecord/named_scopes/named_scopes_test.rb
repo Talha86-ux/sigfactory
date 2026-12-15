@@ -40,6 +40,7 @@ class NamedScopesTest < Minitest::Test
     interface ::Parcel::_WhereChain
       def not: (sent_at: nil) -> ::Parcel::_Query
         | (stamp: nil) -> ::Parcel::_Query
+        | ({ shelves: ::Shelf::query_attributes }) -> ::Parcel::_Query
     end
   RBS
   MODELS = [{ name: "Parcel", query_types: { "sent_at" => "::Time?", "stamp" => "::String?" }, order_columns: ["sent_at"] }].freeze
@@ -71,6 +72,7 @@ class NamedScopesTest < Minitest::Test
     interface ::Parcel::_WhereChain
       def not: (sent_at: nil) -> ::Parcel::_Query
         | (stamp: nil) -> ::Parcel::_Query
+        | ({ shelves: ::Shelf::query_attributes }) -> ::Parcel::_Query
     end
     module ::Parcel::UnsentExtension : ::Parcel::_Query
       def newest: () -> ::Parcel::_Query
@@ -89,6 +91,7 @@ class NamedScopesTest < Minitest::Test
     interface ::Parcel::_UnsentScopeWhereChain
       def not: (sent_at: nil) -> ::Parcel::_UnsentScope
         | (stamp: nil) -> ::Parcel::_UnsentScope
+        | ({ shelves: ::Shelf::query_attributes }) -> ::Parcel::_UnsentScope
     end
     interface ::Parcel::_StampedScope
       def where: (sent_at: ::Time?) -> ::Parcel::_StampedScope
@@ -103,6 +106,7 @@ class NamedScopesTest < Minitest::Test
     interface ::Parcel::_StampedScopeWhereChain
       def not: (sent_at: nil) -> ::Parcel::_StampedScope
         | (stamp: nil) -> ::Parcel::_StampedScope
+        | ({ shelves: ::Shelf::query_attributes }) -> ::Parcel::_StampedScope
     end
   RBS
   NOTED = <<~RUBY
@@ -133,6 +137,8 @@ class NamedScopesTest < Minitest::Test
     seen = report.except(:written).merge(scope: NamedScopes::OBSERVED)
     ok, printed = certified("named_scopes", report: seen, signatures: WRITTEN)
     assert ok, printed
+    changed = WRITTEN.sub("shelves: ::Shelf::query_attributes }) -> ::Parcel::_UnsentScope", "bins: ::Shelf::query_attributes }) -> ::Parcel::_UnsentScope")
+    assert_raises(RuntimeError) { certified("named_scopes", report: seen, signatures: changed) }
     broken = WRITTEN.sub("  def self.unsent: () -> ::Parcel::_UnsentScope\n", "  def self.unsent: () -> ::Parcel::_Query\n")
     assert_raises(RuntimeError) { certified("named_scopes", report: seen, signatures: broken) }
   end

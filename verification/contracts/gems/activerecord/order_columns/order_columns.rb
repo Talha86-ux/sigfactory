@@ -229,9 +229,9 @@ module Contracts
                 end
         returned = function.return_type
         gives = if returned.is_a?(RBS::Types::Optional) && returned.type.is_a?(RBS::Types::ClassInstance)
-                  "(.optional #{lean.word(returned.type.to_s)})"
+                  "(.optional #{lean.string(returned.type.to_s)})"
                 elsif returned.is_a?(RBS::Types::ClassInstance) && returned.name.to_s == "::Array" && returned.args.one? && returned.args.first.is_a?(RBS::Types::ClassInstance)
-                  "(.array #{lean.word(returned.args.first.to_s)})"
+                  "(.array #{lean.string(returned.args.first.to_s)})"
                 else
                   ".other"
                 end

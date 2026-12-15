@@ -78,7 +78,7 @@ module SavedWorld
   end
 
   # `readers` are rows of `owner`, `reader`, `written`, and `gives`
-  # (Pipeline#saved_readers). A reader is written anew only where the
+  # (Contracts::Stages#saved_readers). A reader is written anew only where the
   # signatures declare it once, with no parameter, and with the type
   # the contract named: a later stage that gave the reader another type
   # says something else about it, and only that stage knows what a

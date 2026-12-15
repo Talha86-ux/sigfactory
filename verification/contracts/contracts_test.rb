@@ -341,20 +341,20 @@ class ContractsTest < Minitest::Test
     output = Dir.mktmpdir
     Minitest.after_run { FileUtils.remove_entry(output) }
     report = { summary: {} }
-    pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+    stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
     measures = []
-    text, measured = pipeline.stage("with_application", "class ::Start\nend\n", :before) { |written| (measures << written).size }
+    text, measured = stages.stage("with_application", "class ::Start\nend\n", :before) { |written| (measures << written).size }
     assert_equal "class ::Start\nend\nclass ::First\nend\nclass ::Second\nend\n", text
     # A contract that adds nothing is not measured again.
     assert_equal ["class ::Start\nend\nclass ::First\nend\n", text], measures
     assert_equal 2, measured
     # The counts after each contract that wrote, by its name.
     assert_equal({ run_first: 1, run_second: 2 }, report[:measures])
-    assert_equal ["class ::Start\nend\n", :before], pipeline.stage("model_queries", "class ::Start\nend\n", :before) { flunk }
+    assert_equal ["class ::Start\nend\n", :before], stages.stage("model_queries", "class ::Start\nend\n", :before) { flunk }
     refute File.exist?(File.join(output, "contracts/run_first/open"))
     # A place whose signatures a later stage closes says so in each folder.
     Dir.mktmpdir do |opened|
-      later = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output: opened, report: { summary: {} })
+      later = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output: opened, report: { summary: {} })
       later.stage("with_application", "", nil, open: "a later stage declares ::Start") { 0 }
       assert_equal "a later stage declares ::Start\n", File.read(File.join(opened, "contracts/run_silent/open"))
     end
@@ -365,7 +365,7 @@ class ContractsTest < Minitest::Test
     assert_equal({ run_first: wrote, run_second: wrote, run_silent: {} }, report[:contracts])
     assert_equal "class ::Start\nend\nclass ::First\nend\n", File.read(File.join(output, "contracts/run_first/signature.rbs"))
     assert_equal({ "seen" => %w[summary contracts measures], "written" => true }, JSON.parse(File.read(File.join(output, "contracts/run_second/report.json"))))
-    assert_equal({ run_first: 7, run_second: 0, run_silent: 0 }, pipeline.probes)
+    assert_equal({ run_first: 7, run_second: 0, run_silent: 0 }, stages.probes)
   end
 
   # The next place gets the counts after the last contract that changed
@@ -380,9 +380,9 @@ class ContractsTest < Minitest::Test
     assert_equal %w[hand_note hand_quiet], chosen.map(&:name)
     Dir.mktmpdir do |output|
       report = {}
-      pipeline = Contracts::Pipeline.new(chosen, root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:, among: Contracts.all(dir))
+      stages = Contracts::Stages.new(chosen, root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:, among: Contracts.all(dir))
       counts = 0
-      text, measured, checked = pipeline.stage("testing", "class ::Start\nend\n", :before, checked: { "app/stamp.rb" => "size\n" }) do |_, files|
+      text, measured, checked = stages.stage("testing", "class ::Start\nend\n", :before, checked: { "app/stamp.rb" => "size\n" }) do |_, files|
         { errors: counts += 1, read: files.fetch("app/stamp.rb") }
       end
       first = { errors: 1, read: "size #: ::Integer\n" }
@@ -390,7 +390,7 @@ class ContractsTest < Minitest::Test
       # Only the contract that changed something has counts by its name.
       assert_equal({ hand_note: first }, report[:measures])
       assert_equal %i[hand_note hand_quiet], report[:contracts].keys
-      assert_equal [text, first], pipeline.stage("model_queries", text, measured) { flunk }
+      assert_equal [text, first], stages.stage("model_queries", text, measured) { flunk }
     end
   end
 
@@ -401,8 +401,8 @@ class ContractsTest < Minitest::Test
                "shapes/change_stop" => "    after \"change_more\"\n" + format(change, "      page.stop(\"nothing to say\")\n"))
     Dir.mktmpdir do |output|
       report = {}
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
-      text, = pipeline.stage("with_application", "class ::Start\nend\n", nil) { nil }
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      text, = stages.stage("with_application", "class ::Start\nend\n", nil) { nil }
       assert_equal "class ::Start\n  def count: () -> ::Integer\n  def size: () -> ::Integer\nend\nclass ::More\nend\n", text
       # A place that takes no measure publishes no counts.
       assert_equal({}, report[:measures])
@@ -426,9 +426,9 @@ class ContractsTest < Minitest::Test
     source = "size = count\r\nsize = size.to_i\r\nname"
     Dir.mktmpdir do |output|
       report = {}
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
       measures = []
-      text, measured, checked = pipeline.stage("with_application", "", :before, checked: { "app/stamp.rb" => source, "app/seal.rb" => "wax\n" }) do |written, copies|
+      text, measured, checked = stages.stage("with_application", "", :before, checked: { "app/stamp.rb" => source, "app/seal.rb" => "wax\n" }) do |written, copies|
         measures << [written, copies.fetch("app/stamp.rb")]
         measures.size
       end
@@ -443,11 +443,11 @@ class ContractsTest < Minitest::Test
       assert_equal({ unresolved: "nothing to say" }, report[:contracts][:note_stop])
       assert_equal 1, report[:measures][:note_first]
       # The files after a contract in the middle of the place, by its name.
-      assert_equal [noted, noted, "#{noted} #: ::String"], %w[note_first note_stop note_wide].map { pipeline.checked(_1).fetch("app/stamp.rb") }
-      assert_nil pipeline.checked("note_code")
-      assert_equal "size = size.to_i #: ::Integer\r\n1".size, pipeline.probes.fetch(:note_first)
+      assert_equal [noted, noted, "#{noted} #: ::String"], %w[note_first note_stop note_wide].map { stages.checked(_1).fetch("app/stamp.rb") }
+      assert_nil stages.checked("note_code")
+      assert_equal "size = size.to_i #: ::Integer\r\n1".size, stages.probes.fetch(:note_first)
       # A place that hands on no files gives two values, as before.
-      assert_equal ["", nil], Contracts::Pipeline.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("model_queries", "", nil) { nil }
+      assert_equal ["", nil], Contracts::Stages.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("model_queries", "", nil) { nil }
     end
     first = Contracts.all(dir).find { _1.name == "note_first" }.implementation
     run = ->(checked) { first.render(Contracts::Run.new(files: {}, report: {}, text: "", checked:)) }
@@ -476,14 +476,14 @@ class ContractsTest < Minitest::Test
     row = { owner: "::Stamp", reader: "ink", written: "::String | nil", gives: "::String", because: "stamps.ink is NOT NULL" }
     Dir.mktmpdir do |output|
       report = {}
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
       measures = 0
-      assert_equal ["class ::Stamp\nend\n", :before], pipeline.stage("with_application", "class ::Stamp\nend\n", :before) { measures += 1 }
+      assert_equal ["class ::Stamp\nend\n", :before], stages.stage("with_application", "class ::Stamp\nend\n", :before) { measures += 1 }
       assert_equal 0, measures
       assert_equal({ written: true, saved: [row] }, report[:contracts][:saved_first])
       # A contract that stops says nothing.
       assert_equal({ unresolved: "nothing to say" }, report[:contracts][:saved_stop])
-      assert_equal [row.merge(contract: "saved_first")], pipeline.saved_readers
+      assert_equal [row.merge(contract: "saved_first")], stages.saved_readers
     end
     same = "    def self.write(page)\n      page.when_saved(\"Stamp\", :ink, written: \"::String\", gives: \"(::String)\", because: \"none\")\n    end"
     bad = Contracts.all(root("shapes/saved_same" => same)).first.implementation
@@ -541,9 +541,9 @@ class ContractsTest < Minitest::Test
     sheet = PortableModelSheet.new("Parcel", {}, Prism.parse("class Parcel\nend\n").value.statements.body.first)
     Dir.mktmpdir do |output|
       report = {}
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
       before = "class ::Start\nend\n"
-      text, = pipeline.stage("model_keys", before, nil, models: [sheet]) { flunk }
+      text, = stages.stage("model_keys", before, nil, models: [sheet]) { flunk }
       assert_equal before, text
       assert_equal [{ "label" => "::String" }, {}, { "label" => "::String?" }, "  def label: () -> ::String?\n"], [sheet.write, sheet.where, sheet.pluck, sheet.members(:model)]
       # What a contract put on a sheet counts as written, and what one
@@ -551,12 +551,12 @@ class ContractsTest < Minitest::Test
       assert_equal({ sheet_key: { models: ["Parcel"], written: true }, sheet_reader: { keys: ["label"] } }, report[:contracts])
       # Until the chain says what it wrote from the sheets, the examples
       # and the certificates would read signatures without the members.
-      assert_match(/did not say what it wrote from the sheets of the models, which sheet_key, sheet_reader/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+      assert_match(/did not say what it wrote from the sheets of the models, which sheet_key, sheet_reader/, assert_raises(Contracts::Refused) { stages.probes }.message)
       whole = "#{before}class ::Parcel\n#{sheet.members(:model)}end\n"
-      pipeline.sheets_written(whole)
-      assert_equal [whole, whole], [pipeline.signatures("sheet_key"), File.read(File.join(output, "contracts/sheet_key/signature.rbs"))]
-      pipeline.probes
-      assert_raises(RBS::ParsingError) { pipeline.sheets_written("class ::Open\n") }
+      stages.sheets_written(whole)
+      assert_equal [whole, whole], [stages.signatures("sheet_key"), File.read(File.join(output, "contracts/sheet_key/signature.rbs"))]
+      stages.probes
+      assert_raises(RBS::ParsingError) { stages.sheets_written("class ::Open\n") }
     end
     key = Contracts.all(dir).find { _1.name == "sheet_key" }.implementation
     assert_match(/hands on no models/, assert_raises(RuntimeError) { key.render(Contracts::Run.new(files: {}, report: {}, text: "")) }.message)
@@ -583,17 +583,17 @@ class ContractsTest < Minitest::Test
     models = PortableScannedModel.all(scan.fetch(:models), files, schema)
     Dir.mktmpdir do |output|
       report = {}
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files:, lock: LOCK, cache: "/cache", output:, report:)
-      declared, = pipeline.stage("scanned", "", nil, models:) { nil }
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files:, lock: LOCK, cache: "/cache", output:, report:)
+      declared, = stages.stage("scanned", "", nil, models:) { nil }
       assert_equal "class ::Plain\nend\n", declared
       assert_equal({ plain_columns: { written: true }, plain_reader: { typed: %w[Parcel#id Parcel#label] } }, report[:contracts])
       assert_equal ["::String?", nil, :plain], scan.fetch(:models).first.fetch(:columns).last.values_at(:type, :reason, :codec)
-      assert_match(/did not say what it wrote from the sheets of the models, which plain_columns, plain_reader/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+      assert_match(/did not say what it wrote from the sheets of the models, which plain_columns, plain_reader/, assert_raises(Contracts::Refused) { stages.probes }.message)
       whole = Models.render(scan) + declared
       assert_includes whole, "class ::Parcel < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\nend\n"
-      pipeline.sheets_written(whole)
+      stages.sheets_written(whole)
       assert_equal whole, File.read(File.join(output, "contracts/plain_columns/signature.rbs"))
-      pipeline.probes
+      stages.probes
     end
     # A contract that types a reader and then stops would leave the type behind.
     late = Contracts.all(root("shapes/plain_stop" => typed.sub("      page.add", "      page.stop(\"nothing to say\")\n      page.add"))).first.implementation
@@ -605,17 +605,17 @@ class ContractsTest < Minitest::Test
   def test_a_place_that_never_ran_stops_the_run
     dir = root("shapes/left_out" => idle("    after \"model_queries\""))
     Dir.mktmpdir do |output|
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
-      pipeline.stage("with_application", "", nil) { nil }
-      assert_match(/ran no contract at model_queries: left_out/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
+      stages.stage("with_application", "", nil) { nil }
+      assert_match(/ran no contract at model_queries: left_out/, assert_raises(Contracts::Refused) { stages.probes }.message)
     end
   end
 
   def test_signatures_that_do_not_parse_stop_the_run
     dir = root("shapes/broken_writer" => "    def self.write(page) = page.add(\"class ::Open\\n\")")
     Dir.mktmpdir do |output|
-      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
-      assert_raises(RBS::ParsingError) { pipeline.stage("with_application", "", nil) { flunk } }
+      stages = Contracts::Stages.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
+      assert_raises(RBS::ParsingError) { stages.stage("with_application", "", nil) { flunk } }
     end
   end
 

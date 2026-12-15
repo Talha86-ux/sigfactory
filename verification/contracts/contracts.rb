@@ -248,7 +248,7 @@ module Contracts
 
   # One run of the folder contracts of an application, held by the
   # pipeline between its stages.
-  class Pipeline
+  class Stages
     # `among` is every contract there is, which the order is taken from.
     def initialize(contracts, root:, files:, lock:, cache:, output:, report:, among: contracts)
       @order = Contracts.ordered(contracts, among:)
@@ -331,7 +331,7 @@ module Contracts
           # A place that takes no measure gives nil, which is no count.
           @report[:measures][contract.name.to_sym] = measured unless measured.nil?
         end
-        @impact[contract.name] = { place:, before: under + text, after: under + written, files_before: before, files_after: checked } if Pipeline.impact?
+        @impact[contract.name] = { place:, before: under + text, after: under + written, files_before: before, files_after: checked } if Stages.impact?
         text = written
       end
       handed ? [text, measured, checked] : [text, measured]

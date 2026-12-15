@@ -365,8 +365,8 @@ module Chain
     # run between the stages of this chain, each at the place it names.
     # The first places are before the schema render, where a contract
     # types a reader that the scan left (`readers` above).
-    contracts = Contracts::Pipeline.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
-    scanned = Marshal.load(Marshal.dump(report.slice(:base, :models))) if Contracts::Pipeline.impact?
+    contracts = Contracts::Stages.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
+    scanned = Marshal.load(Marshal.dump(report.slice(:base, :models))) if Contracts::Stages.impact?
     typed = { files:, schema:, root:, cache:, output:, observation: }
     text = readers(report, **typed) { |place, declared, models| contracts.stage(place, declared, nil, models:) { nil }.first }
     contracts.sheets_written(text)
@@ -506,7 +506,7 @@ module Chain
     end
     # What each contract changes in the checker's answer, only when the
     # run asks for it (pipeline/impact.rb).
-    if Contracts::Pipeline.impact?
+    if Contracts::Stages.impact?
       saved = { text: hinted, readers: contracts.saved_readers, diagnostics: report[:with_candidates].fetch(:diagnostics) }
       report[:impact] = Impact.measure(contracts, output, saved:) { |text, checked| measure(checked || response_files, text, loaded) }
     end

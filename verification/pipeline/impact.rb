@@ -4,7 +4,7 @@
 # measure of the signatures before the contract against the measure after
 # it, at the contract's place, on the files as the checker reads them
 # there. The pipeline keeps the texts only when SIGFACTORY_CONTRACT_IMPACT
-# is set (Contracts::Pipeline.impact?), and asks here once, at its end.
+# is set (Contracts::Stages.impact?), and asks here once, at its end.
 #
 # A contract of a place with sheets is measured on the chain's signatures
 # without it and with it, since its members reach the text only when the
@@ -27,10 +27,10 @@ module Impact
   # `saved` is the text the saved world starts from, the readers of the
   # run and the diagnostics of that text: the measure of a contract that
   # named readers is the second group with and without them.
-  def self.measure(pipeline, output, saved:, &measure)
+  def self.measure(stages, output, saved:, &measure)
     cache = {}
     measured = ->(text, files) { cache[[text, files]] ||= measure.(text, files) }
-    rows = pipeline.impact.to_h do |name, kept|
+    rows = stages.impact.to_h do |name, kept|
       row = { place: kept.fetch(:place) }
       unless kept.fetch(:before) == kept.fetch(:after) && kept.fetch(:files_before).equal?(kept.fetch(:files_after))
         before = measured.(kept.fetch(:before), kept.fetch(:files_before))

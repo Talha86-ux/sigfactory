@@ -428,6 +428,13 @@ module Sigfactory
         model = writer.sole_class(name) || writer.patched_into(name)
         next writer.instance(model) if model && known.call(model)
 
+        # A module that several models alone include runs on one of them.
+        # As the union of those models, a call on self reaches each model's
+        # own method, which a refactoring tool can follow, where the shared
+        # interface the module takes as self is structural.
+        models = writer.shared_implementers(name)
+        next models.join(" | ") if models && models.all? { known.call(_1.delete_prefix("::")) }
+
         # A module the app extends one library class with, as with
         # `ActiveRecord::Base.singleton_class.prepend M`, runs on the class.
         extended = writer.patched_into(name, :extends)
@@ -1309,6 +1316,19 @@ module Sigfactory
             end
           end
         end
+      end
+
+      # The models a module that several models alone include runs on: the
+      # ones the booted app answers include or prepend it. Nil when another
+      # object can: one of a library class the app mixes it into, which the
+      # facts do not list.
+      # @rbs name: String
+      #: (String) -> Array[String]?
+      def shared_implementers(name)
+        return nil if shared_of(name).nil?
+        return nil if @facts.patches.any? { _1.includes.include?(name) || _1.prepends.include?(name) }
+
+        @facts.namespaces.select { _1.mixes_in?(name) }.map { "::#{_1.name}" }.sort
       end
 
       # The one model that includes the module named, when nothing else
@@ -2651,7 +2671,12 @@ module Sigfactory
       #: (String) -> String
       def shared_interface(line)
         shared = @writer.shared_of(@name)
-        shared && line.include?(shared) ? "\ninterface #{shared}\n#{Signatures.indent(@writer.shared_methods(@name))}\nend\n" : ""
+        return "" unless shared && line.include?(shared)
+
+        # The checker reads the module's defs with self as the models, but a
+        # tool that reads the app's code with the signatures alone, such as
+        # a rename, sees the interface; the annotation names the models.
+        "\n#{Signatures.implemented_by(@writer.shared_implementers(@name))}interface #{shared}\n#{Signatures.indent(@writer.shared_methods(@name))}\nend\n"
       end
 
       #: () -> Array[String]
@@ -3014,6 +3039,18 @@ module Sigfactory
     #: (String) -> String
     def self.unsaved_interface(model) = "::#{model}::_Unsaved"
 
+    # The annotation that names every class whose objects can stand behind
+    # an interface sigfactory writes, so a tool that follows a call through
+    # the interface, such as a rename, knows the methods it can reach. An
+    # interface is structural, and without the list any object with the
+    # name may be the receiver. A subclass of a listed class stands behind
+    # it too. The list is exact or absent: nil writes none.
+    # @rbs classes: Array[String]?
+    #: (Array[String]?) -> String
+    def self.implemented_by(classes)
+      classes.nil? || classes.empty? ? "" : "%a{implemented_by: #{classes.join(", ")}}\n"
+    end
+
     # The type of a record of the model whose row may not be written yet.
     # @rbs model: String
     #: (String) -> String
@@ -3182,7 +3219,7 @@ module Sigfactory
           #{sections.map { indent(_1) }.join("\n\n")}
           end
 
-          #{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}interface #{Signatures.unsaved_interface(@model.name)}
+          #{"interface #{interface}\n#{indent(shared)}\nend\n\n" if host}#{Signatures.implemented_by(["::#{@model.name}"])}interface #{Signatures.unsaved_interface(@model.name)}
           #{indent(unsaved)}
           end
 

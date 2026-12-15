@@ -150,6 +150,7 @@ class SignaturesTest < Minitest::Test
         def label: () ?{ (?) -> untyped } -> untyped
       end
 
+      %a{implemented_by: ::Coupon, ::Customer}
       interface ::Labelled::_Shared
         def clear_id_change: () -> void
         def id?: () -> bool
@@ -208,6 +209,7 @@ class SignaturesTest < Minitest::Test
   def test_a_record_from_new_reads_nil_where_a_saved_one_does_not
     assert_includes order, "  def customer_id: () -> ::Customer::Id\n"
     assert_includes order, <<~RBS
+      %a{implemented_by: ::Order}
       interface ::Order::_Unsaved
         %a{pure} def id: () -> ::Order::Id?
         %a{pure} def customer_id: () -> ::Customer::Id?

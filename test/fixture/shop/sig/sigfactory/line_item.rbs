@@ -480,6 +480,7 @@ class ::LineItem < ::ApplicationRecord
   private def respond_to_missing?: (untyped name, ?untyped include_private) ?{ (?) -> untyped } -> untyped
 end
 
+%a{implemented_by: ::LineItem}
 interface ::LineItem::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def order_id: () -> ::Order::Id?

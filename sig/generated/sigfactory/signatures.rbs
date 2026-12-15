@@ -801,6 +801,14 @@ module Sigfactory
       # : (String) -> Array[String]
       def shared_methods: (String) -> Array[String]
 
+      # The models a module that several models alone include runs on: the
+      # ones the booted app answers include or prepend it. Nil when another
+      # object can: one of a library class the app mixes it into, which the
+      # facts do not list.
+      # @rbs name: String
+      # : (String) -> Array[String]?
+      def shared_implementers: (String) -> Array[String]?
+
       # The one model that includes the module named, when nothing else
       # does; nil otherwise.
       # @rbs name: String
@@ -1619,6 +1627,16 @@ module Sigfactory
     # @rbs model: String
     # : (String) -> String
     def self.unsaved_interface: (String) -> String
+
+    # The annotation that names every class whose objects can stand behind
+    # an interface sigfactory writes, so a tool that follows a call through
+    # the interface, such as a rename, knows the methods it can reach. An
+    # interface is structural, and without the list any object with the
+    # name may be the receiver. A subclass of a listed class stands behind
+    # it too. The list is exact or absent: nil writes none.
+    # @rbs classes: Array[String]?
+    # : (Array[String]?) -> String
+    def self.implemented_by: (Array[String]?) -> String
 
     # The type of a record of the model whose row may not be written yet.
     # @rbs model: String

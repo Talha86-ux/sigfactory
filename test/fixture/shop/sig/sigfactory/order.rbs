@@ -381,6 +381,7 @@ interface ::Order::_Record
   def tally: () ?{ (?) -> untyped } -> untyped
 end
 
+%a{implemented_by: ::Order}
 interface ::Order::_Unsaved
   %a{pure} def id: () -> ::Order::Id?
   %a{pure} def customer_id: () -> ::Customer::Id?

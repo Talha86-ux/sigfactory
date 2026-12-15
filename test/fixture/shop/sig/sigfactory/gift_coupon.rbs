@@ -224,6 +224,7 @@ class ::GiftCoupon < ::Coupon
                | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
 end
 
+%a{implemented_by: ::GiftCoupon}
 interface ::GiftCoupon::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def percent: () -> ::Integer?

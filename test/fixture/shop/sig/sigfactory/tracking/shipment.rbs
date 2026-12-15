@@ -191,6 +191,7 @@ class ::Tracking::Shipment < ::Tracking::Record
                | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
 end
 
+%a{implemented_by: ::Tracking::Shipment}
 interface ::Tracking::Shipment::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def number: () -> ::String?

@@ -314,6 +314,7 @@ class ::Customer < ::ApplicationRecord
                | () { (::Customer) -> boolish } -> ::Customer?
 end
 
+%a{implemented_by: ::Customer}
 interface ::Customer::_Unsaved
   %a{pure} def id: () -> ::Customer::Id?
   %a{pure} def name: () -> ::String?

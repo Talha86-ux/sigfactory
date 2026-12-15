@@ -123,6 +123,36 @@ class SharedRecordTest < Minitest::Test
                  Probe.check(ruby).map(&:to_s)
   end
 
+  # Its defs run on one of the models, so with the notes the command adds
+  # self is the union of them: a call reaches each model's own method,
+  # which a refactoring tool can follow, where the shared interface is
+  # structural.
+  def test_the_defs_of_a_concern_of_several_models_run_on_one_of_them
+    ruby = <<~RUBY
+      module Labelled
+        def order_count
+          order_ids.map(&:value)
+          self.class.label_prefix
+          ordr_ids
+        end
+      end
+    RUBY
+    assert_equal ["app/probe.rb:5:4: [error] Type `(::Coupon | ::Customer)` does not have method `ordr_ids`"],
+                 Probe.check(ruby, outlined: true).map(&:to_s)
+  end
+
+  # A library class the app mixes the concern into runs it too, and the
+  # facts list none of its objects, so self stays the shared interface and
+  # the interface names no classes.
+  def test_a_concern_a_library_class_also_takes_keeps_the_shared_self
+    patch = Shop.facts.patches.first.with(includes: [*Shop.facts.patches.first.includes, "Labelled"])
+    facts = Shop.facts.with(patches: [patch, *Shop.facts.patches.drop(1)])
+    _, self_of, = Sigfactory::Signatures.known(facts, Shop.declarations, Shop.outlines)
+    assert_equal "::Coupon | ::Customer", Sigfactory::Signatures.known(Shop.facts, Shop.declarations, Shop.outlines)[1].call("Labelled")
+    assert_nil self_of.call("Labelled")
+    refute_includes Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("labelled.rbs"), "implemented_by"
+  end
+
   # self.class there answers the concern's class methods, and a model's
   # own class still answers what that model alone has.
   def test_the_class_of_a_concern_of_several_models_has_its_class_methods

@@ -215,6 +215,7 @@ class ::Tracking::Scan < ::Tracking::Record
                | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
 end
 
+%a{implemented_by: ::Tracking::Scan}
 interface ::Tracking::Scan::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def shipment_id: () -> ::Integer?

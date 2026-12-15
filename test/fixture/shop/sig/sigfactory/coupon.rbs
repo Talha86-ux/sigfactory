@@ -232,6 +232,7 @@ class ::Coupon < ::ApplicationRecord
   def self.issuing_default_value: () ?{ (?) -> untyped } -> untyped
 end
 
+%a{implemented_by: ::Coupon}
 interface ::Coupon::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def percent: () -> ::Integer?

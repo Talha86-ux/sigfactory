@@ -224,6 +224,7 @@ class ::Comment < ::ApplicationRecord
   private def respond_to_missing?: (untyped name, ?untyped include_private) ?{ (?) -> untyped } -> untyped
 end
 
+%a{implemented_by: ::Comment}
 interface ::Comment::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def commentable_type: () -> ::String?

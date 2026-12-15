@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The defs of a module that several models alone include are now checked with self as the union of those models, so a call there reaches each model's own method. `<Module>::_Shared` and `<Model>::_Unsaved` now carry `%a{implemented_by: ...}`, which names the classes behind them, so a tool that reads the signatures alone sees them too. Both let a tool that follows a call, such as a rename, see which methods it can reach.
+
 - When inferring types from bodies, sigfactory requires a write on every path through `initialize` in a plain gem, keeps nil for a first read by `||=` and leaves an instance variable untyped if an attribute writer can change it.
 
 - When a method ends by writing an instance variable, scarp now keeps the result untyped if a branch of the write is untyped.

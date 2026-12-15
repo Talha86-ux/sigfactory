@@ -29,6 +29,9 @@ class TypesFromBodiesTest < Minitest::Test
       def names(value) = Array(value)
 
       def untagged? = third.nil?
+
+      # The checker joins an untyped branch and nil into nil.
+      def size_of(value) = (value.size if value)
     end
   RUBY
 
@@ -66,6 +69,7 @@ class TypesFromBodiesTest < Minitest::Test
       assert_match(/-> ::String\z/, line_of(shelf, "kind"))
       assert_match(/-> untyped\z/, line_of(shelf, "names"))
       assert_match(/-> bool\z/, line_of(shelf, "untagged?"))
+      assert_match(/-> untyped\z/, line_of(shelf, "size_of"))
       assert_match(/-> untyped\z/, line_of(shelf, "label"))
       gift = File.read(File.join(dir, "sig/sigfactory/gift_tag.rbs"))
       assert_match(/-> ::String\z/, line_of(gift, "kind"))

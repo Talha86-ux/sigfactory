@@ -546,6 +546,14 @@ module Sigfactory
     # : (untyped, untyped) -> String
     def value_type: (untyped, untyped) -> String
 
+    # Whether a value the node can end with is untyped. Steep joins the
+    # branches of `if x then y end` with untyped y into nil, so the type
+    # of the whole would leave out every value y can be.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def untyped_part?: (untyped, untyped) -> bool
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool

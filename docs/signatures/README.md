@@ -80,6 +80,7 @@ end
 - The methods of one name that override each other in the app's own classes and modules get one type or none: the checker does not hold an override to the method it overrides.
 - An instance variable gets the union of the values its class writes, and `nil` unless `initialize` writes it or every way into a method that reads it writes it first. A variable that a module writes, one written outside an instance method, and one that another class of the same inheritance line writes too stay untyped.
 - A value is untyped where a call in it chose one of several overloads by an untyped argument: the checker takes the first overload such an argument fits, so `Array(value)` with an untyped `value` would get the empty tuple of `Array(nil)`.
+- A value is untyped where one of the values it can end with is untyped: the checker joins `y` of `if x then y end` with `nil` into `nil` when `y` is untyped.
 - A predicate's type, such as the result of `nil?`, is written as `bool`.
 - Nothing is typed from a call site.
 

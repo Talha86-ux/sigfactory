@@ -887,7 +887,8 @@ module Sigfactory
     # @rbs found: Array[Results::Assignment]
     #: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
     def record_assignment(path, node, name, typing, owner, within, singleton, found)
-      type = overload_by_untyped?(node, typing) ? "untyped" : typing.type_of(node: node).to_s
+      value = node.children[1]
+      type = overload_by_untyped?(node, typing) || untyped_part?(value, typing) ? "untyped" : typing.type_of(node: node).to_s
       found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: singleton)
     rescue Steep::Typing::UnknownNodeError
       nil
@@ -1133,7 +1134,28 @@ module Sigfactory
     # @rbs typing: untyped
     #: (untyped, untyped) -> String
     def value_type(node, typing)
-      overload_by_untyped?(node, typing) ? "untyped" : type_of(node, typing)
+      overload_by_untyped?(node, typing) || untyped_part?(node, typing) ? "untyped" : type_of(node, typing)
+    end
+
+    # Whether a value the node can end with is untyped. Steep joins the
+    # branches of `if x then y end` with untyped y into nil, so the type
+    # of the whole would leave out every value y can be.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_part?(node, typing)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      parts = case node.type
+              when :if then node.children.drop(1)
+              when :case, :case_match then node.children.drop(1)
+              when :when, :in_pattern, :begin, :kwbegin then [node.children.last]
+              when :or, :and then node.children
+              when :rescue then node.children
+              when :resbody then [node.children[2]]
+              when :ensure then [node.children[0]]
+              end
+      parts ? parts.any? { untyped_part?(_1, typing) } : untyped_value?(node, typing)
     end
 
     # @rbs node: untyped

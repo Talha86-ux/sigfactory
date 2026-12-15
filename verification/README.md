@@ -8,7 +8,7 @@ See [the research goals](../docs/goals.md), [the current plan](PLAN.md), and [th
 A file goes in the directory of the Ruby or Rails behavior its contract describes, not by the code under study (gem or app) and not by the pipeline that runs it.
 A generator, its conformance, its certificate writer, and its test sit together. Every Lean model of these directories sits in `lean/`, and generated certificates import it by its bare module name.
 A new contract does not go into an area directory: it gets a folder of its own under [contracts/](contracts/README.md), with its Lean model in it, and the pipeline finds it there. The contracts of the area directories move there one at a time.
-`check.sh` fails when a `.rb` or `.lean` file sits directly in `verification/`.
+`check.sh` fails when a `.rb` or `.lean` file sits directly in `verification/`, and when a file of `readers/` loads a file of another folder.
 
 | Directory | What its contracts describe |
 | --- | --- |
@@ -19,6 +19,7 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [queries/](queries) | What a relation or a record call returns: scopes, finders, selections, joins, aggregates, updates |
 | [web/](web) | Controllers, actions, parameters, routes, cookies, redirects, responses, broadcasts |
 | [signatures/](signatures) | Whether an app's own signatures agree with the booted app, and whether a signature from outside holds on the app's gems |
+| [readers/](readers) | Nothing of its own: the readers that contracts, stages, and tests share, each a text or a schema in and plain values out. A reader names no stage, no contract, and no report ([how a contract loads one](contracts/README.md#a-reader)) |
 | [application/](application) | The static check of another Rails application and its core analysis |
 | [lean/](lean) | The Lean models of the area directories |
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |

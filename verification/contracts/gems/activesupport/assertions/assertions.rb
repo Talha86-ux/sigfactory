@@ -13,7 +13,7 @@
 
 require "prism"
 require_relative "../../../contract"
-require_relative "../../../class_body"
+require "readers/class_body"
 require_relative "../../../../models/portable_schema"
 require_relative "../../../../../lib/sigfactory/outline"
 require_relative "tails"

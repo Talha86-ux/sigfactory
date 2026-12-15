@@ -29,20 +29,20 @@ class ClassBodyTest < Minitest::Test
   RUBY
 
   def test_a_class_is_found_by_its_whole_name_in_either_nesting
-    assert_equal "Depot::Box", Contracts::ClassBody.superclass(SOURCE, "Depot::Crate")
-    assert_equal "Crate", Contracts::ClassBody.superclass(SOURCE, "Depot::Racks::Shelf")
-    assert_equal "Depot::Crate", Contracts::ClassBody.superclass(SOURCE, "::Depot::Pallet")
-    assert_nil Contracts::ClassBody.superclass(SOURCE, "Crate")
-    assert_nil Contracts::ClassBody.superclass(SOURCE, "Depot::Racks")
-    assert_nil Contracts::ClassBody.superclass("class Crate <", "Crate")
+    assert_equal "Depot::Box", ClassBody.superclass(SOURCE, "Depot::Crate")
+    assert_equal "Crate", ClassBody.superclass(SOURCE, "Depot::Racks::Shelf")
+    assert_equal "Depot::Crate", ClassBody.superclass(SOURCE, "::Depot::Pallet")
+    assert_nil ClassBody.superclass(SOURCE, "Crate")
+    assert_nil ClassBody.superclass(SOURCE, "Depot::Racks")
+    assert_nil ClassBody.superclass("class Crate <", "Crate")
   end
 
   def test_a_mixin_said_at_the_top_of_the_body
-    assert Contracts::ClassBody.says?(SOURCE, "Depot::Crate", :include, "Depot::Sealing")
-    assert Contracts::ClassBody.says?(SOURCE, "Depot::Crate", :extend, "::Depot::Labels")
-    assert Contracts::ClassBody.says?(SOURCE, "Depot::Crate", :prepend, "Depot::Stamping")
-    refute Contracts::ClassBody.says?(SOURCE, "Depot::Crate", :extend, "Depot::Sealing")
-    refute Contracts::ClassBody.says?(SOURCE, "Depot::Pallet", :include, "Depot::Sealing")
+    assert ClassBody.says?(SOURCE, "Depot::Crate", :include, "Depot::Sealing")
+    assert ClassBody.says?(SOURCE, "Depot::Crate", :extend, "::Depot::Labels")
+    assert ClassBody.says?(SOURCE, "Depot::Crate", :prepend, "Depot::Stamping")
+    refute ClassBody.says?(SOURCE, "Depot::Crate", :extend, "Depot::Sealing")
+    refute ClassBody.says?(SOURCE, "Depot::Pallet", :include, "Depot::Sealing")
   end
 
   def test_a_mixin_anywhere_else_is_not_read
@@ -53,21 +53,21 @@ class ClassBodyTest < Minitest::Test
       "class Crate\n  # include Sealing\nend\n",
       "class Crate\n  include Sealing, Labels\nend\n",
       "class Crate\n  self.include Sealing\nend\n"
-    ].each { refute Contracts::ClassBody.says?(_1, "Crate", :include, "Sealing"), _1 }
+    ].each { refute ClassBody.says?(_1, "Crate", :include, "Sealing"), _1 }
   end
 
   def test_the_aliases_said_at_the_top_of_the_body_in_order
     source = "class Crate\n  alias :lid :cover\n  alias_method :top, :lid\n  def seal\n    alias_method :no, :seal\n  end\n  alias_method :to, from\nend\n"
-    assert_equal [%w[lid cover], %w[top lid]], Contracts::ClassBody.aliases(source, "Crate")
-    assert_equal [], Contracts::ClassBody.aliases(source, "Shelf")
+    assert_equal [%w[lid cover], %w[top lid]], ClassBody.aliases(source, "Crate")
+    assert_equal [], ClassBody.aliases(source, "Shelf")
   end
 
 def test_a_constant_assigned_at_the_top_of_the_body
   source = "class Crate\n  SIDES = TOP + BOTTOM\n  KINDS = %i[box bin].freeze\n  included do\n    LIDS = 1\n  end\nend\n"
-  assert_equal "TOP + BOTTOM", Contracts::ClassBody.constant(source, "Crate", "SIDES")
-  assert_equal "%i[box bin]", Contracts::ClassBody.constant(source, "Crate", "KINDS")
-  assert_nil Contracts::ClassBody.constant(source, "Crate", "LIDS")
-  assert_nil Contracts::ClassBody.constant(source, "Shelf", "SIDES")
+  assert_equal "TOP + BOTTOM", ClassBody.constant(source, "Crate", "SIDES")
+  assert_equal "%i[box bin]", ClassBody.constant(source, "Crate", "KINDS")
+  assert_nil ClassBody.constant(source, "Crate", "LIDS")
+  assert_nil ClassBody.constant(source, "Shelf", "SIDES")
 end
 
 def test_the_methods_a_loop_of_class_eval_defines
@@ -91,7 +91,7 @@ def test_the_methods_a_loop_of_class_eval_defines
       end
     end
   TEXT
-  assert_equal [["SIDES", ["def \#{side}(...)", "lid.\#{side}(...)", "end"]]], Contracts::ClassBody.evals(source, "Crate")
-  assert_equal [], Contracts::ClassBody.evals(source, "Shelf")
+  assert_equal [["SIDES", ["def \#{side}(...)", "lid.\#{side}(...)", "end"]]], ClassBody.evals(source, "Crate")
+  assert_equal [], ClassBody.evals(source, "Shelf")
 end
 end

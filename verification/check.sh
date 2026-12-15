@@ -14,12 +14,21 @@ step() {
 
 # A new experiment goes into the directory of the behavior it describes;
 # README.md lists the directories and the placement rule.
+# A reader of readers/ knows no stage, no contract, and no report, so it
+# loads gems and other readers alone, never a file of another folder.
 layout() {
-  local flat
+  local flat reaching status=0
   flat=$(find . -maxdepth 1 -type f \( -name '*.rb' -o -name '*.lean' \) | sort)
-  [[ -z $flat ]] && return 0
-  printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
-  return 1
+  if [[ -n $flat ]]; then
+    printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
+    status=1
+  fi
+  reaching=$(grep -ln 'require_relative "\.\./' readers/*.rb 2> /dev/null | sort)
+  if [[ -n $reaching ]]; then
+    printf 'A reader loads a file outside readers/ (see verification/contracts/README.md#a-reader):\n%s\n' "$reaching" >&2
+    status=1
+  fi
+  return $status
 }
 
 # The files of one name under verification/. The checkout of a target is

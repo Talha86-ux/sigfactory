@@ -20,7 +20,7 @@
 
 require "prism"
 require_relative "../../../contract"
-require_relative "../../../class_body"
+require "readers/class_body"
 require_relative "../../../../application/controllers"
 
 module Contracts

@@ -39,6 +39,19 @@ For a contract named `stamp_reader` (constant `StampReader`):
 These are the five parts of a contract: when it applies (the premises), what it writes (the RBS), why that is right (the Lean theorem and checker), whether the gems agree (the conformance), and the test that fails when the type is taken away.
 [`gems/actionpack/strong_parameters/`](gems/actionpack/strong_parameters) is the one to copy.
 
+## A reader
+
+A reader is a file of [`../readers/`](../readers): a text or a schema of an application or a gem in, plain values out.
+Its code names no stage of the pipeline, no contract, and no report, so any contract, stage, or test can use it.
+A contract loads one with one short line, after `contract.rb`, which puts `verification/` on the load path:
+
+```ruby
+require_relative "../../../contract"
+require "readers/class_body"
+```
+
+A file that is no contract, such as a stage or a test, loads a reader with `require_relative` and its path.
+
 ## The contract class
 
 Every contract is written in one form ([`contract.rb`](contract.rb)): a class that inherits from `Contracts::Contract`, with a head and three methods.

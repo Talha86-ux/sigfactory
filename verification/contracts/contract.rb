@@ -26,6 +26,11 @@
 
 require "json"
 require "rbs"
+# A contract loads a reader of readers/ as `require "readers/<name>"`, one
+# short line that holds wherever its folder sits, in place of a relative
+# path that counts the folders up to verification/.
+verification = File.expand_path("..", __dir__)
+$LOAD_PATH.unshift(verification) unless $LOAD_PATH.include?(verification)
 require_relative "../dependencies/locked_files"
 # The read of the class bodies of the application, which most contracts
 # use on `page.files`.

@@ -13,6 +13,7 @@ require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
 require_relative "../contracts/saved_world"
+require_relative "../contracts/impact"
 require_relative "../contracts/unsaved_code"
 require_relative "portable_skeletons"
 require_relative "portable_includers"
@@ -371,7 +372,7 @@ module Portable
     # test case contract (contracts/gems/activesupport/assertions) writes
     # them from nothing.
     contracts = Contracts::Pipeline.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
-    test_rbs, = contracts.stage("tests", "", nil) { nil }
+    test_rbs, = contracts.stage("tests", "", nil, under: text) { nil }
     # The stages from here to `effects` each have a place after them, as
     # the value stages below have, so each can leave the chain for a
     # folder alone. The first place holds the signatures of the models
@@ -501,6 +502,12 @@ module Portable
         **groups, unsaved: groups.fetch(:unsaved).map { led.fetch(at.(_1), _1) },
         missed: Contracts::UnsavedCode.within(groups.fetch(:second), reached) }
       keep_checked(noted, unsaved.text, "#{output}/saved_world", loaded)
+    end
+    # What each contract changes in the checker's answer, only when the
+    # run asks for it (contracts/impact.rb).
+    if Contracts::Pipeline.impact?
+      saved = { text: hinted, readers: contracts.saved_readers, diagnostics: report[:with_candidates].fetch(:diagnostics) }
+      report[:impact] = Contracts::Impact.measure(contracts, output, saved:) { |text, checked| measure(checked || response_files, text, loaded) }
     end
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)

@@ -270,6 +270,15 @@ The premise has holes that the checker does not see: a reader that is read after
 The counts of every stage are those of the signatures as written, as before. `<output>/saved_world.rbs` is the second text, and `<output>/saved_world/` is the folder the checker read for it, with the notes in its files.
 
 
+## What a contract changes
+
+With `SIGFACTORY_CONTRACT_IMPACT` set, a pipeline run measures each contract on its own ([impact.rb](impact.rb)).
+It checks the files with the signatures before the contract and after it, at the contract's place, and writes `impact.json` in the contract's folder and `impact` in `portable.json`: the lines of signatures it added, the calls it typed or lost (`untyped`), and the errors that went away or appeared (`errors`, each with its place and code).
+A contract of the model queries is measured on the sheets written without it and with it, since the families after it read what it put there.
+A contract that names saved readers is also measured on the `second` group of the saved world, with its readers and without them.
+The measure is of the contract at its place: what a later stage adds is in neither text.
+Without the variable, the run keeps no text and writes nothing more.
+
 ## Moving a contract here
 
 A contract that moves from an area directory writes the same signatures after the move, byte for byte, on the shop and on a target. The steps:

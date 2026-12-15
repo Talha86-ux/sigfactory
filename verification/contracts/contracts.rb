@@ -211,7 +211,18 @@ module Contracts
       @staged = []
       @sheeted = []
       @saved = []
+      @impact = {}
     end
+
+    # With SIGFACTORY_CONTRACT_IMPACT set, the pipeline keeps, for each
+    # contract, the signatures and the checked files before it and after
+    # it, and measures each pair at its end (impact.rb). Off, it keeps
+    # nothing and no output changes.
+    def self.impact? = !ENV.fetch("SIGFACTORY_CONTRACT_IMPACT", "").empty?
+
+    # The texts kept for each contract, by its name: what impact.rb
+    # measures.
+    attr_reader :impact
 
     # Runs the contracts of one place on the signatures of that stage.
     # Gives the signatures after the last of them and the measure of
@@ -234,10 +245,15 @@ module Contracts
     # writes the sheets into the signatures after the last such place. So
     # the signatures of a contract of this place are not whole until the
     # chain says what it wrote (`sheets_written`).
-    def stage(place, text, measured, open: nil, checked: nil, models: nil)
+    #
+    # `under:` is the text the checker reads below the signatures of this
+    # place, where the place starts from none: the measure of what a
+    # contract does reads it too (impact.rb).
+    def stage(place, text, measured, open: nil, checked: nil, models: nil, under: "")
       @staged << place
       handed = !checked.nil?
       @order.fetch(place).each do |contract|
+        before = checked
         folder = File.join(@base.fetch(:output), "contracts", contract.name)
         FileUtils.mkdir_p(folder)
         File.write(File.join(folder, "open"), "#{open}\n") if open
@@ -253,6 +269,7 @@ module Contracts
         checked = Contracts.annotated(checked, notes) if notes
         @checked[contract.name] = checked if handed
         measured = @measures[contract.name] = yield(written, checked) unless written == text && !notes
+        @impact[contract.name] = { place:, before: under + text, after: under + written, files_before: before, files_after: checked } if Pipeline.impact?
         text = written
       end
       handed ? [text, measured, checked] : [text, measured]
@@ -269,6 +286,30 @@ module Contracts
         @signatures[contract] = text
       end
       @sheeted = []
+    end
+
+    # The signatures of a place with sheets as they would be without one
+    # of its contracts: each other contract renders again on the sheets
+    # handed in, and nothing is written to its folder or the report. The
+    # members a contract puts on the sheets reach the signatures only
+    # when the chain writes them, so the chain gives back the text without
+    # the contract (`without`) for impact.rb to measure.
+    def replay(place, text, models, skip)
+      @order.fetch(place).each do |contract|
+        next if contract.name == skip
+        folder = File.join(@base.fetch(:output), "contracts", contract.name)
+        text, = contract.implementation.render(Run.new(**@base, folder:, report: @report, text:, checked: nil, models:))
+      end
+      text
+    end
+
+    # The names of the contracts that run at one place.
+    def at(place) = @order.fetch(place).map(&:name)
+
+    # The chain's signatures without one contract of a place with sheets,
+    # and with it: the texts impact.rb measures for that contract.
+    def without(name, text, full)
+      @impact.fetch(name).merge!(before: text, after: full, files_before: nil, files_after: nil)
     end
 
     # What each reader gives once its record is saved, as the contracts

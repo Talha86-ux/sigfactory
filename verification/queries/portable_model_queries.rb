@@ -666,6 +666,29 @@ module PortableModelQueries
     KEYS.each { |family| sheets.each { send(family, _1, survey) } }
     MEMBERS.each { |family| sheets.each { send(family, _1, survey) } }
     added, = contracts.stage("model_members", added, nil, models: sheets) { nil }
+    rbs = written(text, added, sheets, survey)
+    contracts.sheets_written(rbs)
+    # Each contract of the two places again, left out, for the measure of
+    # what it does (contracts/impact.rb): what it put on the sheets
+    # changes what the families after it put there too.
+    if Contracts::Pipeline.impact?
+      (contracts.at("model_keys") + contracts.at("model_members")).each do |name|
+        fresh = survey.models.keys.filter_map { sheet(survey, _1) }
+        keyed = contracts.replay("model_keys", text, fresh, name)
+        KEYS.each { |family| fresh.each { send(family, _1, survey) } }
+        MEMBERS.each { |family| fresh.each { send(family, _1, survey) } }
+        contracts.without(name, written(text, contracts.replay("model_members", keyed, fresh, name), fresh, survey), rbs.dup)
+      end
+    end
+    [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
+      ordered_finders: survey.ordered_finders,
+      temporal: report[:temporal],
+      assumptions: ["ordinary schema decoding, association scopes and model construction",
+        "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
+  end
+
+  # The signatures with each sheet written after what the contracts added.
+  def self.written(text, added, sheets, survey)
     rbs = added.dup
     sheets.each { write(rbs, _1) }
     # Declared once, after the models, for their order overloads. No
@@ -679,12 +702,7 @@ module PortableModelQueries
     if sheets.any? && rbs.include?("::DateTime | ::String | nil") && !text.match?(/^class ::DateTime\b/)
       rbs << "class ::Date\nend\nclass ::DateTime < ::Date\nend\n"
     end
-    contracts.sheets_written(rbs)
-    [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
-      ordered_finders: survey.ordered_finders,
-      temporal: report[:temporal],
-      assumptions: ["ordinary schema decoding, association scopes and model construction",
-        "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
+    rbs
   end
 
   # The same members on the class as the relation has: the class answers

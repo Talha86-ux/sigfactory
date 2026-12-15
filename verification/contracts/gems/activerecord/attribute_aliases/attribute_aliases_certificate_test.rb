@@ -56,4 +56,34 @@ class AttributeAliasesCertificateTest < Minitest::Test
     error = assert_raises(RuntimeError) { accepted(SIGNATURES.sub("(:remark, :note) -> void", "(:remark, :label) -> void")) }
     assert_match(/alias_attribute is written as/, error.message)
   end
+
+  # A model of many columns, whose aliased column has a long type: each
+  # use the certificate reads is then a table of more than MANY keys.
+  def wide_signatures(type = LONG_TYPE)
+    columns = (1..MANY).map { ["field_#{_1}", "::Integer?"] } + [["note", type], ["remark", type]]
+    <<~RBS
+      class ::Parcel
+        type create_attributes = { #{columns.map { "?#{_1}: #{_2} | ::Symbol" }.join(', ')} }
+        type query_attributes = { #{columns.map { "?#{_1}: #{_2} | ::Array[#{_2}]" }.join(', ')} }
+        def self.alias_attribute: (:remark, :note) -> void
+      #{columns.map { "  def #{_1}: () -> #{_2}" }.join("\n")}
+        def remark=: (#{type}) -> void
+      end
+      interface ::Parcel::_Query
+        def pluck: #{columns.map { "(:#{_1}) -> ::Array[#{_2}]" }.join("\n             | ")}
+      end
+    RBS
+  end
+
+  def test_an_alias_among_many_columns_is_accepted
+    assert_equal [true, ""], accepted(wide_signatures)
+  end
+
+  def test_an_alias_among_many_columns_with_another_type_is_refused
+    signatures = wide_signatures
+    changed = signatures.sub(/def remark: \(\) -> .*$/, "def remark: () -> ::String?")
+    refute_equal signatures, changed
+    refute accepted(changed).first
+    refute accepted(signatures.sub(/\(:remark\) -> ::Array\[[^\n]*\]/) { _1.sub('"state_12"', '"state_13"') }).first
+  end
 end

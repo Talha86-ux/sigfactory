@@ -86,4 +86,27 @@ class ColumnWritersCertificateTest < Minitest::Test
     assert_equal [true, ""], stamped(written)
     refute stamped(written.sub("::DateTime | ", "")).first
   end
+
+  def writing(columns, signatures, guarded: true)
+    certified("column_writers", signatures:,
+      report: { models: [{ name: "Parcel", class_construct: guarded, writers_booted: false,
+                           writers: columns.map { |column, type| { column:, type: } } }] })
+  end
+
+  def writers(columns) = "class ::Parcel\n#{columns.map { |column, type| "  def #{column}=: (#{type}) -> (#{type})\n" }.join}end\n"
+
+  WIDE = ((1..MANY).map { ["field_#{_1}", "::Integer?"] } + [["phase", LONG_TYPE]]).freeze
+
+  def test_many_writers_are_accepted_and_a_wrong_one_among_them_refused
+    assert_equal [true, ""], writing(WIDE, writers(WIDE))
+    refute writing(WIDE, writers(WIDE).sub("def field_60=: (::Integer?)", "def field_60=: (::String?)")).first
+    refute writing(WIDE, writers(WIDE.drop(1))).first
+  end
+
+  # The text tests above say what the certificate states; this one says
+  # that Lean holds a model with neither guard to it.
+  def test_a_model_with_neither_guard_is_refused
+    assert_equal [true, ""], writing(WIDE.first(1), writers(WIDE.first(1)))
+    refute writing(WIDE.first(1), writers(WIDE.first(1)), guarded: false).first
+  end
 end

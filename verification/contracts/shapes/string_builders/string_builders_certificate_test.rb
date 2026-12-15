@@ -40,4 +40,19 @@ class StringBuildersCertificateTest < Minitest::Test
     refute accepted("class ::Parcel\nend\n").first
     refute accepted(SIGNATURES, [{ name: "new_code", tree: ["sample", ["alphabet", 0]] }]).first
   end
+
+  NAMES = (1..MANY).map { "new_code_#{_1}" }.freeze
+  def builders(names = NAMES) = "class ::Parcel\n#{names.map { "  def self.#{_1}: () -> ::String\n" }.join}end\n"
+  def many = NAMES.map { { name: _1, tree: TREE } }
+
+  def test_many_builders_are_accepted
+    assert_equal [true, ""], accepted(builders, many)
+  end
+
+  # A builder that the application writes with a long type is refused by
+  # Lean, not by the text that holds it.
+  def test_a_wrong_builder_among_many_is_refused
+    refute accepted(builders.sub("new_code_60: () -> ::String", "new_code_60: () -> #{LONG_TYPE}"), many).first
+    refute accepted(builders(NAMES.drop(1)), many).first
+  end
 end

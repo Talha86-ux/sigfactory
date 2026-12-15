@@ -45,4 +45,27 @@ class ValidationsCertificateTest < Minitest::Test
     refute accepted(SIGNATURES.sub(/\n +\| \(:code, uniqueness: true\) -> void/, "")).first
     refute accepted(SIGNATURES, ROWS + [{ field: "label", options: %w[format] }]).first
   end
+
+  # Columns as many as MANY. The contract types validates on string
+  # columns alone, so an enum column, whose type text is long, is refused
+  # by Lean, not by the text that holds it.
+  FIELDS = (1..MANY).map { ["field_#{_1}", "::String?"] }.freeze
+
+  def many(fields = FIELDS)
+    overloads = fields.map { |field, _| "(:#{field}, presence: true) -> void" }
+    "class ::Parcel\n  def self.validates: #{overloads.join("\n                    | ")}\n" \
+      "#{fields.map { "  def #{_1}: () -> #{_2}\n" }.join}end\n"
+  end
+
+  def rows(fields = FIELDS) = fields.map { |field, _| { field:, options: %w[presence] } }
+
+  def test_many_validations_are_accepted
+    assert_equal [true, ""], accepted(many, rows)
+  end
+
+  def test_a_validation_left_out_or_on_an_enum_among_many_is_refused
+    refute accepted(many, rows + [{ field: "field_1", options: %w[length] }]).first
+    enum = FIELDS + [["phase", LONG_TYPE]]
+    refute accepted(many(enum), rows(enum)).first
+  end
 end

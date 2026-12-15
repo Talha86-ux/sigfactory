@@ -73,4 +73,11 @@ class ColumnPredicatesCertificateTest < Minitest::Test
     refute passed
     assert_match(/declared\b.*is false/m, printed)
   end
+
+
+  # A predicate that the application writes with a long type is refused by
+  # Lean, not by the text that holds it.
+  def test_a_predicate_with_a_long_type_among_many_is_refused
+    refute wide(wide_signatures.sub("def field_60?: () -> bool", "def field_60?: () -> #{LONG_TYPE}")).first
+  end
 end

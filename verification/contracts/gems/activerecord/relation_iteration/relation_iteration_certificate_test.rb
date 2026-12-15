@@ -43,4 +43,26 @@ class RelationIterationCertificateTest < Minitest::Test
     refute accepted(SIGNATURES.sub("interface ::Parcel::_Rows\n#{EACH}end\n", "interface ::Parcel::_Rows\nend\n")).first
     assert_equal [true, ""], accepted(SIGNATURES.sub("interface ::Parcel::_Rows\n#{EACH}end\n", ""), collection: false)
   end
+
+  MODELS = (1..MANY).map { "Parcel#{_1}" }.freeze
+
+  def many(signatures) = certified("relation_iteration", report: { models: MODELS.map { { name: _1, collection: true } } }, signatures:)
+
+  def iterations
+    MODELS.map do |model|
+      each = EACH.gsub("::Parcel", "::#{model}")
+      "class ::#{model}\nend\ninterface ::#{model}::_Query\n#{each}end\ninterface ::#{model}::_Rows\n#{each}end\n"
+    end.join
+  end
+
+  def test_many_models_are_accepted
+    assert_equal [true, ""], many(iterations)
+  end
+
+  # An element that the application writes with a long type is refused by
+  # Lean, not by the text that holds it.
+  def test_a_wrong_element_among_many_models_is_refused
+    refute many(iterations.sub("{ (::Parcel60) -> void } -> ::Array[::Parcel60]", "{ (::Parcel60) -> void } -> ::Array[#{LONG_TYPE}]")).first
+    refute many(iterations.sub("::Enumerator[::Parcel60, ::Array[::Parcel60]]", "::Enumerator[#{LONG_TYPE}, ::Array[::Parcel60]]")).first
+  end
 end

@@ -15,6 +15,13 @@ module Contracts
   module ContractCase
     MODELS = {}
 
+    # The size of a long input. A certificate must not pass or fail by the
+    # size of the application, and 60 names in one theorem are more than
+    # the elaborator's `decide` could walk.
+    MANY = 60
+    # A type text of more than 100 characters, such as an enum column's.
+    LONG_TYPE = "(#{(1..12).map { "\"state_#{_1}\"" }.join(' | ')})?"
+
     # The folder that holds the built Lean models that the certificate of
     # a contract needs (its own, and those of the contracts it certifies
     # with), built once a run.

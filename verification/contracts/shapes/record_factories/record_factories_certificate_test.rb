@@ -38,4 +38,18 @@ class RecordFactoriesCertificateTest < Minitest::Test
     refute accepted("class ::Parcel\nend\n").first
     refute accepted(SIGNATURES, %w[open seal]).first
   end
+
+  NAMES = (1..MANY).map { "open_#{_1}" }.freeze
+  def factories(names = NAMES) = "class ::Parcel\n#{names.map { "  def self.#{_1}: () -> ::Parcel\n" }.join}end\n"
+
+  def test_many_factories_are_accepted
+    assert_equal [true, ""], accepted(factories, NAMES)
+  end
+
+  # A factory that the application writes with a long type is refused by
+  # Lean, not by the text that holds it.
+  def test_a_wrong_factory_among_many_is_refused
+    refute accepted(factories.sub("open_60: () -> ::Parcel", "open_60: () -> #{LONG_TYPE}"), NAMES).first
+    refute accepted(factories(NAMES.drop(1)), NAMES).first
+  end
 end

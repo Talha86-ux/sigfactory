@@ -39,4 +39,18 @@ class MissingDelegationCertificateTest < Minitest::Test
     error = assert_raises(RuntimeError) { accepted([row(allow_nil: true, explicit: true, readers: { "dock" => "::String" })], written) }
     assert_match(/Parcel#dock is written as/, error.message)
   end
+
+
+  # Forwarding models as many as MANY, one of them with a reader whose type
+  # text is long.
+  OWNERS = (1..MANY).map { "Parcel#{_1}" }.freeze
+
+  def test_many_forwarding_models_are_accepted
+    crate = "class ::Crate\n  def dock: () -> ::String\n  def phase: () -> #{LONG_TYPE}\nend\n"
+    owners = OWNERS.map do |owner|
+      "class ::#{owner}\n  def self.delegate_missing_to: (:crate) -> void\n  def dock: () -> ::String\n  def phase: () -> #{LONG_TYPE}\nend\n"
+    end
+    rows = OWNERS.map { row(readers: { "dock" => "::String", "phase" => LONG_TYPE }).merge(owner: _1) }
+    assert_equal [true, ""], accepted(rows, crate + owners.join)
+  end
 end

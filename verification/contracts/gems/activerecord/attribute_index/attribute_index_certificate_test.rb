@@ -43,4 +43,22 @@ class AttributeIndexCertificateTest < Minitest::Test
   def test_a_missing_column_is_refused
     refute accepted(SIGNATURES.sub(/\n +\| \(:marks_count\) -> \(::Integer\?\)/, "")).first
   end
+
+  # As many columns as an application can hold, and one with a long type.
+  WIDE = ((1..MANY).map { ["field_#{_1}", "::Integer?"] } + [["phase", LONG_TYPE]]).freeze
+
+  def wide_signatures(columns = WIDE)
+    overloads = columns.map { |field, type| "(:#{field}) -> (#{type})" } + ["(::Symbol | ::String) -> untyped"]
+    "class ::Parcel\n  def []: #{overloads.join("\n        | ")}\nend\n"
+  end
+
+  def test_a_model_with_many_columns_is_accepted
+    assert_equal [true, ""], accepted(wide_signatures, WIDE)
+  end
+
+  def test_a_wrong_or_missing_column_among_many_is_refused
+    refute accepted(wide_signatures.sub("(:field_60) -> (::Integer?)", "(:field_60) -> (::String?)"), WIDE).first
+    refute accepted(wide_signatures.sub('"state_12"', '"state_13"'), WIDE).first
+    refute accepted(wide_signatures(WIDE.drop(1)), WIDE).first
+  end
 end

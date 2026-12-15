@@ -418,6 +418,19 @@ module Contracts
       raise "#{@contract.name}: the conformance saw another value of #{differing.join(', ')} than the contract is written for"
     end
 
+    # The values of one expansion the gem reads in the booted application
+    # (Sigfactory::Reflect::EXPANSIONS), as application/app_facts.rb read
+    # them once for the run: the one place the pipeline learns what only
+    # the application holds, such as the classes each delegated_type
+    # lists. The run stops here when the application could not be read.
+    def app_facts(expansion)
+      path = run.output && File.join(run.output, "app_facts.json")
+      stop("the application's facts were not read") unless path && File.file?(path)
+      read = JSON.parse(File.read(path))
+      stop(read.fetch("unresolved")) if read["unresolved"]
+      read.fetch("expansions").fetch(expansion)
+    end
+
     # The report of a contract before this one, when it wrote in this
     # run, and nil when it did not: what a contract asks before it adds
     # to what the other declared.

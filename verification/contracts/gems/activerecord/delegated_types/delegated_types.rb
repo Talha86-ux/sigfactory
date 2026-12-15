@@ -5,16 +5,17 @@
 # `page` gives the record's delegate when it does and nil when it does
 # not. README.md beside this file says what it stands on.
 #
-# Boundary: this file reads what the conformance saw and writes
-# signatures. It loads no gem of the application;
-# delegated_types_conformance.rb does.
+# Boundary: this file reads what the conformance saw on the shop and the
+# lists the application holds, as the gem reads them
+# (application/app_facts.rb), and writes signatures. It loads no gem of
+# the application; delegated_types_conformance.rb loads the shop's.
 
 require_relative "../../../contract"
 
 module Contracts
   class DelegatedTypes < Contract
     about "The readers delegated_type makes for each listed class: <singular>? is a bool, and <singular> is the delegate when the type column names that class and nil when it does not."
-    after "delegated_lists"
+    after "mailbox_mail"
 
     # delegated_type is a polymorphic belongs_to and a method maker. The
     # maker defines, for each listed name, a predicate that compares the
@@ -26,6 +27,7 @@ module Contracts
         "ActiveRecord::DelegatedType#delegated_type: define_delegated_type_methods role, types: types, options: options",
         "ActiveRecord::DelegatedType#define_delegated_type_methods: role_type = options[:foreign_type] || \"\#{role}_type\"",
         "ActiveRecord::DelegatedType#define_delegated_type_methods: types.map(&:to_s)",
+        "ActiveRecord::DelegatedType#define_delegated_type_methods: define_singleton_method \"\#{role}_types\" do",
         "ActiveRecord::DelegatedType#define_delegated_type_methods: scope_name = type.tableize.tr(\"/\", \"_\")",
         "ActiveRecord::DelegatedType#define_delegated_type_methods: define_method query do",
         "ActiveRecord::DelegatedType#define_delegated_type_methods: public_send(role_type) == type",
@@ -77,13 +79,14 @@ module Contracts
       }
     }.freeze
 
-    # The lists the booted application holds, as the conformance read
-    # them: each model with delegated_type, and each listed class with the
-    # singular of its readers.
+    # The lists the booted application holds, as the gem reads them
+    # (Reflect's "delegated_types" expansion, from <role>_types on each
+    # model): each model with delegated_type, and each listed class with
+    # the singular of its readers.
     def self.write(page)
       page.observed(**SEEN.transform_keys(&:to_sym))
-      lists = page.report.dig(:contracts, :delegated_lists, :lists)
-      page.stop("no delegated lists were observed") unless lists
+      lists = page.app_facts("delegated_types").group_by { _1.fetch("model") }
+        .transform_values { |rows| rows.map { _1.slice("listed", "singular") }.uniq.sort_by { _1.fetch("listed") } }
       rbs = +""
       lists.sort.each do |model, rows|
         next unless page.text.match?(/^class ::#{Regexp.escape(model)}\b/)

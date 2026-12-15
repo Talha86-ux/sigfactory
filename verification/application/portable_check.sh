@@ -282,6 +282,29 @@ observed() {
   fi
 }
 stage
+# What only the booted application holds, read once by the gem's own
+# reader (application/app_facts.rb) for any contract that writes for it
+# (`page.app_facts`). It boots the application of the run, as a
+# conformance on the application does, with no database of its own.
+app_facts_read() {
+  local application
+  if ! application=$(ruby verification/application/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile" 2> "$output/app_facts.err"); then
+    ruby -rjson -e 'puts JSON.generate({ "unresolved" => File.read(ARGV.fetch(0)).strip })' "$output/app_facts.err" > "$output/app_facts.json"
+    return 0
+  fi
+  (
+    if [[ $application != "$root/test/fixture/shop" ]]; then
+      target_bundle
+      cd "$application"
+    else
+      conformance_bundle
+      export DATABASE_URL=sqlite3::memory:
+    fi
+    export RAILS_ENV=test
+    bundle exec ruby "$root/verification/application/app_facts.rb"
+  ) > "$output/app_facts.json"
+}
+job "application facts" app_facts_read
 contracts=()
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   contracts+=("conformance $contract")

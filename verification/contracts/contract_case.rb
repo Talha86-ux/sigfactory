@@ -64,10 +64,13 @@ module Contracts
     # annotations)` the files with them.
     # `models` is the sheets of the models at a place of the model
     # queries; the contract puts its keys and members on them.
-    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil, checked: nil, models: nil)
+    # `app_facts` is what application/app_facts.rb read in the booted
+    # application, as JSON holds it (`page.app_facts`).
+    def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil, checked: nil, models: nil, app_facts: nil)
       contract = contract(name).implementation
       Dir.mktmpdir do |folder|
-        run = Run.new(root:, files:, report:, text:, folder:, lock: sources && "", checked:, models:)
+        run = Run.new(root:, files:, report:, text:, folder:, output: folder, lock: sources && "", checked:, models:)
+        File.write(File.join(folder, "app_facts.json"), JSON.generate(app_facts)) if app_facts
         ContractCase.standing(contract, sources, parts) do
           observations ||= contract.plan(run.lock, run.cache, root).merge(seen:) if seen
           File.write(File.join(folder, "observations.json"), JSON.generate(observations)) if observations

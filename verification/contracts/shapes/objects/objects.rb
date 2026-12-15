@@ -14,7 +14,7 @@ require "rbs"
 require "prism"
 require_relative "../../contract"
 require_relative "../../../models/portable_schema"
-require_relative "../../../values/portable_constants"
+require_relative "../constants/portable_constants"
 require_relative "../../../values/portable_objects"
 
 module Contracts

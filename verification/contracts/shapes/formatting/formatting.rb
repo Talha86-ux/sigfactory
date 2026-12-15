@@ -12,7 +12,7 @@
 
 require "prism"
 require_relative "../../contract"
-require_relative "../../../values/portable_constants"
+require_relative "../constants/portable_constants"
 require_relative "../../../values/portable_numeric"
 
 module Contracts

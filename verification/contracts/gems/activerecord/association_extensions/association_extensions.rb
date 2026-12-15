@@ -23,7 +23,7 @@ require_relative "../../../contract"
 require_relative "../../../../models/portable_schema"
 require_relative "../../../../models/portable_enum"
 require_relative "../../../../queries/portable_model_queries"
-require_relative "../../../../values/portable_constants"
+require_relative "../../../shapes/constants/portable_constants"
 
 module Contracts
   class AssociationExtensions < Contract

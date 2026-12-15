@@ -17,7 +17,7 @@
 
 require_relative "../../contract"
 require_relative "../../../models/portable_schema"
-require_relative "../../../values/portable_constants"
+require_relative "../constants/portable_constants"
 
 module Contracts
   class RecordFactories < Contract

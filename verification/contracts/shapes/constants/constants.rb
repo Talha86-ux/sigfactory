@@ -15,7 +15,7 @@ require "prism"
 require_relative "../../contract"
 require_relative "../../../models/portable_schema"
 # The literal types, which other stages read too.
-require_relative "../../../values/portable_constants"
+require_relative "portable_constants"
 
 module Contracts
   class Constants < Contract

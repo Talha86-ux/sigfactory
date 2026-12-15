@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-# The class of a literal, which the constant contract
-# (contracts/shapes/constants/) and several value and query stages read.
-# The constant stage itself moved to that folder.
+# The class of a literal, shared by the constants contract and other readers.
 
-require_relative "../models/portable_schema"
+require_relative "../../../models/portable_schema"
 
 module PortableConstants
   def self.scalar(node)

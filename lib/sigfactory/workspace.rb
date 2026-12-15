@@ -268,7 +268,7 @@ module Sigfactory
       # such as a model of the app, which the app's own code already names.
       # A guard names its owner and the classes its type names.
       guards = @contracts.flat_map(&:guards)
-      owners = members.map(&:owner) | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten }
+      owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten }
       typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       (written + named + opened + typed).uniq.sort_by { [_1.path, _1.nesting] }
     end

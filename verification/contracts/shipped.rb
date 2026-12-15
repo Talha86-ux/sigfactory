@@ -119,6 +119,9 @@ module Contracts
       fills = row[:expands] ? Sigfactory::Reflect::EXPANSION_FILLS.fetch(row[:expands], keys) : []
       unknown = keys - fills
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} a name or type that holds %{#{unknown.join('}, %{')}}, which no value of #{row[:expands] || "the app"} fills" unless unknown.empty?
+      if (expands = row[:expands]) && !Sigfactory::Reflect::EXPANSIONS.key?(expands)
+        raise Refused, "#{folder.name} gives #{row.fetch(:method)} for the values of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
+      end
 
       parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
@@ -140,7 +143,7 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular" }.freeze
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:
@@ -154,9 +157,6 @@ module Contracts
       owner, name = method.split("#", 2)
       generator = row.fetch(:generator)
       expands = row.fetch(:expands)
-      unless Sigfactory::Reflect::EXPANSIONS.key?(expands)
-        raise Refused, "#{folder.name} gives #{method} for each value of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
-      end
       raise Refused, "#{folder.name} gives #{method}, which #{generator} makes: the generator's body is read from its archives, so run `#{COMMAND}` after `#{ARCHIVES}`" unless cache
 
       premise = premise(folder, generator, reviewed)
@@ -240,8 +240,12 @@ module Contracts
 
       method = row.fetch(:method)
       owner, name = method.split("#", 2)
+      # A method of the object, as `Rails::<<self#application`, is a
+      # singleton def of the module the outline names.
+      written_in = owner.delete_suffix("::<<self")
+      singleton = written_in != owner
       found = sources.filter_map do |(gem, path), source|
-        written = Sigfactory::Outline.of(source).find { _1.name == owner }&.defined_methods&.find { !_1.singleton && _1.name == name }
+        written = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods&.find { _1.singleton == singleton && _1.name == name }
         next unless written
 
         [gem, path, written, Sigfactory::Bodies.of(source).any? { _1.key == "#{method}@0" }]
@@ -258,8 +262,16 @@ module Contracts
       if keeps && Sigfactory::Outline.writes_on(sources.fetch([gem, path]), [keeps]).empty?
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{path} writes no #{keeps}"
       end
+      # A writer of the kept variable that an accessor makes has no body
+      # to read, so the file has to hold the accessor that makes it.
+      row.fetch(:writers).each do |writer|
+        next if row.fetch(:by).any? { _1.end_with?("##{writer}") }
+
+        made = sources.fetch([gem, path]).match?(/^\s*attr_(?:writer|accessor)\b[^\n]*:#{Regexp.escape(writer.delete_suffix('='))}\b/)
+        raise Refused, "#{folder.name} gives #{method} with the writer #{writer}, and #{path} has no attr_writer or attr_accessor that makes it" unless made
+      end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: [], generator: nil, expands: nil)
+                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands])
     end
 
     # The calls whose methods Ruby says are defined on one shared line of

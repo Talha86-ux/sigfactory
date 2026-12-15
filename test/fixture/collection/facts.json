@@ -5552,6 +5552,73 @@
     {
       "library": null,
       "namespace": {
+        "name": "Shop",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "Shop::Application",
+        "kind": "class",
+        "superclass": "Rails::Application",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "_run_load_seed_callbacks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr___callbacks",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr___callbacks=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": null,
+      "namespace": {
         "name": "Tracking::Carrier",
         "kind": "module",
         "superclass": null,
@@ -6620,6 +6687,15 @@
       "digest": "fccdb4581df5ca2cd2257f22b3b7bd01623046acf340311b8cdd9065eba43811",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails.rb",
+      "key": "Rails::<<self#application@0",
+      "digest": "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe",
+      "state": "active",
+      "detail": null
     }
   ],
   "typed_methods": [
@@ -6754,11 +6830,27 @@
       "defined_by": null,
       "reads": null,
       "ahead": []
+    },
+    {
+      "owner": "Rails::<<self",
+      "name": "application",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     }
   ],
   "expansions": {
     "delegated_types": [],
-    "devise_mappings": []
+    "devise_mappings": [],
+    "rails_application": [
+      {
+        "application": "Shop::Application"
+      }
+    ]
   },
   "patches": [
     {

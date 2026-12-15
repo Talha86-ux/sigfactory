@@ -113,6 +113,15 @@ RBS コレクションがそのメソッドを宣言しているアプリでは�
 別のクラスで同じ名前の変数に書き込む `show` を呼んでも、メールボックスの型は残ります。
 `sigfactory assumed` は、Action Mailbox が振り分ける inbound email でメールボックスを作ること、アプリが inbound email の `@mail` に書かないことを前提として出します。
 
+`Rails.application` は `() -> ::Shop::Application` です。
+これは起動したアプリが答える、アプリ自身の `Rails::Application` のサブクラスです。
+Railties はそのインスタンスを `@application` に持ちます。
+そのため、アプリの検査するコードのファイルが `Rails.application =` を呼ぶときや、`Rails` かもしれないオブジェクトの `@application` に書くときは、`untyped` になります。
+`class << Rails.application` のように、アプリケーションのオブジェクトが自分だけのメソッドを持つときも `untyped` になります。
+そのオブジェクトはクラスが言うより多くのメソッドに答えるからです。
+そのクラスと `Rails::Application` には、起動したアプリが答えるメソッドを持つ `untyped` のスケルトンを書きます。
+`sigfactory assumed` は、起動時に入れたアプリケーションがそのクラスのインスタンスのままであることを前提として出します。
+
 ### メソッドの本体から結果の型を書く
 
 これは既定ではオフです。

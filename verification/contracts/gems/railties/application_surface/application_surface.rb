@@ -58,6 +58,13 @@ module Contracts
       "Rails keeps the configured application and routes",
       "Literal configuration assignments are not replaced later"
 
+    # Rails.application returns the instance of the app's own subclass of
+    # Rails::Application, which the booted app names. It keeps it in
+    # @application, which `Rails.application =` can replace with any
+    # value, so a call of that writer in the app takes the type away.
+    gives "Rails::<<self#application", "() -> ::%{application}", by: ["Rails::<<self#application"],
+                                                                keeps: "@application", writers: ["application="], expands: "rails_application"
+
     UNTYPED = PortableApplication::UNTYPED
 
     def self.application_class(statements)

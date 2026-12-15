@@ -93,6 +93,15 @@ module Sigfactory
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS: Array[String]
 
+    # Why the booted app gave no class to fill a type with, by the name of
+    # the values (Reflect::EXPANSIONS).
+    UNFILLED: Hash[String, String]
+
+    # How a contract names the object of a module or class, whose methods
+    # the skeleton writes with `self.`: the reviewed list keys a def of
+    # `class << self` the same way.
+    SINGLETON: String
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 
@@ -856,13 +865,22 @@ module Sigfactory
       # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[ String, String ], String]
 
-      # The public instance method of the name that a contract can type:
-      # one the skeleton of a class or module outside the app's code
-      # writes, or one a library made on a model of the app.
+      # The public method of the name that a contract can type: one the
+      # skeleton of a class or module outside the app's code writes, of
+      # its instances or of its own object (`Owner::<<self`), or one a
+      # library made on a model of the app.
       # @rbs owner: String
       # @rbs name: String
       # : (String, String) -> Facts::Method?
       def contracted_method: (String, String) -> Facts::Method?
+
+      # Why a def whose type names a class the booted app decides stays
+      # untyped when the app gave no class. A method a library makes for
+      # each value is not there at all without one, so it needs no reason.
+      # @rbs contracts: Array[Contracts::Contract]
+      # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+      # : (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
+      def unfilled: (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
 
       # The guards of the standing contracts whose reader and test are the
       # library's methods that the contract checked, and nothing answers

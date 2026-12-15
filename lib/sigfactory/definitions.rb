@@ -326,12 +326,17 @@ module Sigfactory
 
     # The class or module a name is bound to. The lookup may load it, as
     # the app's first use of the name would, and a hook that changes the
-    # owner when it loads has then run.
+    # owner when it loads has then run. `Owner::<<self` names the
+    # singleton class of the owner, whose instance methods are the
+    # methods of the owner's own object, as the reviewed list keys them.
     # @rbs name: String
     #: (String) -> untyped
     def self.constant(name)
-      found = Object.const_get(name)
-      found if found.is_a?(Module)
+      base = name.delete_suffix("::<<self")
+      found = Object.const_get(base)
+      return nil unless found.is_a?(Module)
+
+      base == name ? found : found.singleton_class
     rescue NameError, LoadError
       nil
     end

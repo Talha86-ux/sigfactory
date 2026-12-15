@@ -273,7 +273,7 @@ module Sigfactory
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing),
+                                                                    typed + enclosing + expanded_classes(expansions)),
         referenced: referenced,
         libraries: libraries,
         bodies: nil,
@@ -300,17 +300,19 @@ module Sigfactory
 
     # The forms a value of an expansion has to fit: a scope and a singular
     # go into a method's name, and a model and a listed class are class
-    # names.
+    # names, as is an application.
     EXPANSION_FORMS = {
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
-      "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/
+      "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
+      "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
     # may name.
     EXPANSION_FILLS = {
       "devise_mappings" => %w[model scope],
-      "delegated_types" => %w[listed model singular]
+      "delegated_types" => %w[listed model singular],
+      "rails_application" => %w[application]
     }.freeze #: Hash[String, Array[String]]
 
     # The values a template of a shipped contract is filled with, by the
@@ -348,6 +350,23 @@ module Sigfactory
             listed.map { |type| { "model" => model.name, "listed" => type.to_s, "singular" => type.to_s.tableize.tr("/", "_").singularize } }
           end
         end
+      end,
+      # Rails.application keeps the one instance of the app's own subclass
+      # of Rails::Application, made by the time the app has booted. An
+      # object with methods of its own, as `class << Rails.application`
+      # gives it, answers more than its class says, so it has no value
+      # here and the method stays untyped.
+      "rails_application" => lambda do
+        next [] unless Object.const_defined?(:Rails)
+
+        rails = Object.const_get(:Rails) #: untyped
+        application = rails.respond_to?(:application) ? rails.application : nil
+        next [] if application.nil? || !application.singleton_methods.empty?
+
+        name = Module.instance_method(:name).bind_call(application.class)
+        next [] unless name
+
+        [{ "application" => name }]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
@@ -367,6 +386,16 @@ module Sigfactory
         fit = values.select { |value| value.keys.sort == fills && value.all? { |key, text| text.match?(EXPANSION_FORMS.fetch(key)) } }
         [name, fit.uniq.sort_by { _1.values }]
       end
+    end
+
+    # The classes an expansion's values name that a filled type returns,
+    # as the app's own subclass of Rails::Application: the app has to
+    # describe each, as any class outside its code that it leans on. A
+    # model is the app's own, and is read with the models.
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
+    def self.expanded_classes(expansions)
+      (expansions || {}).values.flatten.filter_map { _1["application"] }.uniq
     end
 
     # The request's rows with each template filled by the values of its

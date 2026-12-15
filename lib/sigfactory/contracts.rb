@@ -73,6 +73,14 @@ module Sigfactory
     # hold its keys, such as `%{scope}` and `%{model}`, until `expand`
     # puts one value's in; a member of the shipped file never has one
     # without the other.
+    # A plain def can have a template type too, as `Rails.application`
+    # returns the app's own class: its name holds no `%{...}`, and no
+    # generator makes it.
+    #
+    # owner is the module or class Ruby names as the method's owner, or
+    # `Owner::<<self` for a method of the object of a module or class,
+    # which is an instance method of its singleton class, as Bodies keys a
+    # def in `class << self`.
     Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -348,7 +356,11 @@ module Sigfactory
             unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
               raise Invalid, "#{typed_at}: a member names the values it is filled with (expands) exactly when its owner, name, type, or reaches holds %{...}"
             end
-            raise Invalid, "#{typed_at}: a template member is defined by a generator" if entry.expands && entry.generator.nil?
+            # A generator makes a method for each value, so its owner or name
+            # holds one; a plain def keeps both, and only its type is filled.
+            unless entry.generator.nil? == [entry.owner, entry.name, entry.reaches.to_s].none? { _1.include?("%{") }
+              raise Invalid, "#{typed_at}: a member's owner, name, or reaches holds %{...} exactly when a generator makes the method"
+            end
             # Two types for one method would make the one an app gets
             # depend on the order of the file.
             other = typed[[entry.owner, entry.name]]

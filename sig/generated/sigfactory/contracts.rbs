@@ -80,6 +80,14 @@ module Sigfactory
     # hold its keys, such as `%{scope}` and `%{model}`, until `expand`
     # puts one value's in; a member of the shipped file never has one
     # without the other.
+    # A plain def can have a template type too, as `Rails.application`
+    # returns the app's own class: its name holds no `%{...}`, and no
+    # generator makes it.
+    #
+    # owner is the module or class Ruby names as the method's owner, or
+    # `Owner::<<self` for a method of the object of a module or class,
+    # which is an instance method of its singleton class, as Bodies keys a
+    # def in `class << self`.
     class Member < Data
       attr_reader owner(): String
 

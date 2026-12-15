@@ -172,10 +172,19 @@ end
     assert_match(/keeps: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code", keeps: "code") }.message)
     assert_match(/keeps: names the variable of a def, so it goes without reads:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", keeps: "@_seal") }.message)
     assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
-    assert_match(/generator: and expands: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp.define_marks", generator: "ParcelPost::Stamp.define_marks", defined_by: "def x", shape: "()") }.message)
+    assert_match(/generator: goes with expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp.define_marks", generator: "ParcelPost::Stamp.define_marks", defined_by: "def x", shape: "()") }.message)
     assert_match(/generator: names a method of by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp#code", generator: "ParcelPost::Stamp.define_marks", expands: "devise_mappings", defined_by: "def x", shape: "()") }.message)
     assert_match(/hold %\{...\} exactly when generator:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#mark_%{scope}", "() -> ::String", by: "ParcelPost::Stamp#code") }.message)
     assert_match(/keeps: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code", keeps: "@code_%{scope}") }.message)
+    # A plain def whose type names a class the app decides: only the type
+    # holds %{...}, with expands: and no generator.
+    contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
+    assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
+                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application" }, contract.gives.last)
+    assert_match(/the type holds %\{...\} exactly when expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
+    assert_match(/the type holds %\{...\} exactly when expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", expands: "rails_application") }.message)
+    assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
+    assert_match(/or a method of the object as Owner::<<self#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost.stamp", "() -> ::String", by: "ParcelPost::<<self#stamp") }.message)
   end
 
   LINES = "module ParcelPost\n  class Stamp\n    delegate :tag, to: :label\n    attr_internal :seal\n    def code(size = 1) = @code\n  end\nend\n"
@@ -380,7 +389,7 @@ end
     unkept = root("gems/parcel_post/stamp_made_kept" => MARKED + by_generator(keeps: "@seal_%{scope}"))
     assert_match(/keeps its value in @seal_%{scope}, and #{DEFINE} in parcel_post-1\.2\.0 #{STAMP} writes no such variable/, assert_raises(Contracts::Shipped::Refused) { text(unkept, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
     elsewhere = root("gems/parcel_post/stamp_made_where" => MARKED + by_generator(expands: "stamp_inks"))
-    assert_match(/for each value of stamp_inks, which the app is not asked for/, assert_raises(Contracts::Shipped::Refused) { text(elsewhere, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
+    assert_match(/for the values of stamp_inks, which the app is not asked for/, assert_raises(Contracts::Shipped::Refused) { text(elsewhere, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
     colored = root("gems/parcel_post/stamp_made_colors" => MARKED + by_generator("() -> ::%{color}"))
     assert_match(/a name or type that holds %\{color\}, which no value of devise_mappings fills/, assert_raises(Contracts::Shipped::Refused) { text(colored, reviewed: marks_reviewed(digest), cache: archive(MARKS)) }.message)
   end

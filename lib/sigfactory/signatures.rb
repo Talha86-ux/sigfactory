@@ -135,6 +135,16 @@ module Sigfactory
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
+    # Why the booted app gave no class to fill a type with, by the name of
+    # the values (Reflect::EXPANSIONS).
+    UNFILLED = {
+      "rails_application" => "sigfactory types it as the app's application class, and here Rails.application has methods of its own, " \
+                             "as `class << Rails.application` gives it, or is not an instance of a named class, so it stays untyped"
+    }.freeze #: Hash[String, String]
+    # How a contract names the object of a module or class, whose methods
+    # the skeleton writes with `self.`: the reviewed list keys a def of
+    # `class << self` the same way.
+    SINGLETON = "::<<self" #: String
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -747,6 +757,7 @@ module Sigfactory
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
+        unfilled(contracts, merged.expansions)
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
@@ -925,7 +936,7 @@ module Sigfactory
       # @rbs owner: String
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> String?
-      def contract_type(owner, method) = method.singleton ? nil : @contracted[[owner, method.name]]
+      def contract_type(owner, method) = @contracted[[method.singleton ? "#{owner}#{SINGLETON}" : owner, method.name]]
 
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
@@ -1405,9 +1416,13 @@ module Sigfactory
         types = {} #: Hash[[String, String], String]
         standing.each do |stood|
           stood.contract.typed.each do |member|
+            # `Owner::<<self` is the owner's own object, whose methods the
+            # skeleton writes as `self.` methods of the owner.
+            owner = member.owner.delete_suffix(SINGLETON)
+            singleton = owner != member.owner
             method = contracted_method(member.owner, member.name) or next
             reason, fix = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
-            if reason then leave(member.owner, "method #{member.name}", reason, fix)
+            if reason then leave(owner, "method #{"self." if singleton}#{member.name}", reason, fix)
             else
               types[[member.owner, member.name]] = member.type
             end
@@ -1423,7 +1438,7 @@ module Sigfactory
             reason = obstruction(answer, type, types) or next
 
             message, fix = refusal(answer.name, reason)
-            leave(answer.owner, "method #{answer.name}", message, fix)
+            leave(answer.owner.delete_suffix(SINGLETON), "method #{"self." if answer.owner.end_with?(SINGLETON)}#{answer.name}", message, fix)
             drop << [answer.owner, answer.name]
           end
           break if drop.empty?
@@ -1435,25 +1450,50 @@ module Sigfactory
           stood.contract.typed.each do |member|
             next unless types.key?([member.owner, member.name])
 
-            stood.contract.assumed.each { @assumed << ["#{member.owner}##{member.name}", _1] }
+            # A method of the object reads as Ruby calls it: `Rails.application`.
+            named = member.owner.end_with?(SINGLETON) ? "#{member.owner.delete_suffix(SINGLETON)}.#{member.name}" : "#{member.owner}##{member.name}"
+            stood.contract.assumed.each { @assumed << [named, _1] }
           end
         end
         types
       end
 
-      # The public instance method of the name that a contract can type:
-      # one the skeleton of a class or module outside the app's code
-      # writes, or one a library made on a model of the app.
+      # The public method of the name that a contract can type: one the
+      # skeleton of a class or module outside the app's code writes, of
+      # its instances or of its own object (`Owner::<<self`), or one a
+      # library made on a model of the app.
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> Facts::Method?
       def contracted_method(owner, name)
-        methods = if outside?(owner) then namespace_of(owner).defined_methods
-                  elsif (model = @facts.model(owner)) then model.generated_methods
+        base = owner.delete_suffix(SINGLETON)
+        singleton = base != owner
+        methods = if outside?(base) then namespace_of(base).defined_methods
+                  elsif !singleton && (model = @facts.model(base)) then model.generated_methods
                   end
         return unless methods
 
-        methods.find { !_1.singleton && _1.name == name && _1.visibility == "public" }
+        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility == "public" }
+      end
+
+      # Why a def whose type names a class the booted app decides stays
+      # untyped when the app gave no class. A method a library makes for
+      # each value is not there at all without one, so it needs no reason.
+      # @rbs contracts: Array[Contracts::Contract]
+      # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+      #: (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
+      def unfilled(contracts, expansions)
+        contracts.flat_map(&:typed).each do |member|
+          source = member.expands
+          next if source.nil? || member.generator || !(expansions&.fetch(source, nil) || []).empty?
+
+          owner = member.owner.delete_suffix(SINGLETON)
+          singleton = owner != member.owner
+          next unless outside?(owner) && namespace_of(owner).defined_methods.any? { _1.singleton == singleton && _1.name == member.name }
+
+          leave(owner, "method #{"self." if singleton}#{member.name}", UNFILLED.fetch(source, "sigfactory types it with a class the booted app names, and the app named none, so it stays untyped"),
+                "declare #{member.name} on #{owner} in the app's own signature files if you know its type there")
+        end
       end
 
       # The guards of the standing contracts whose reader and test are the

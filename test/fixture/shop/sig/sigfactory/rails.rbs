@@ -6,7 +6,7 @@ module ::Rails
   Html: untyped
   def self.app_class: () ?{ (untyped) -> untyped } -> untyped
   def self.app_class=: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.application: () ?{ (untyped) -> untyped } -> untyped
+  def self.application: () -> ::Shop::Application
   def self.application=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def self.autoloaders: () ?{ (untyped) -> untyped } -> untyped
   def self.backtrace_cleaner: () ?{ (untyped) -> untyped } -> untyped

@@ -123,7 +123,11 @@ class ContractsTest < Minitest::Test
     refusal = ->(member) { assert_raises(C::Invalid) { C.read(C.dump([DESKS.with(typed: [member])])) }.message }
     assert_match(/exactly when its owner, name, type, or reaches holds %\{\.\.\.\}/, refusal.(CURRENT.with(expands: nil)))
     assert_match(/exactly when/, refusal.(FOLDS.typed.first.with(expands: "desk_seats")))
-    assert_match(/is defined by a generator/, refusal.(CURRENT.with(generator: nil)))
+    assert_match(/owner, name, or reaches holds %\{\.\.\.\} exactly when a generator makes the method/, refusal.(CURRENT.with(generator: nil)))
+    # A plain def keeps its name, and only its type is filled.
+    plain = FOLDS.typed.first.with(type: "() -> ::%{model}", expands: "desk_seats")
+    assert_equal [DESKS.with(typed: [plain])], C.read(C.dump([DESKS.with(typed: [plain])]))
+    assert_match(/owner, name, or reaches holds/, refusal.(plain.with(generator: "Paper::Desk.seat@0")))
   end
 
   def test_the_types_name_the_classes_an_app_has_to_know

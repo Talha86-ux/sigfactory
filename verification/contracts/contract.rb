@@ -45,6 +45,11 @@ module Contracts
     # The same for a method a library makes on a class of the app, whose
     # owner is the value the app fills in, as `%{model}#%{singular}?`.
     MADE_METHOD = /\A(?:[A-Z]\w*(?:::[A-Z]\w*)*|%\{\w+\})#[^\s#.]+\z/
+    # A method a type is given for: an instance method, or a method of the
+    # module or class object itself as `Owner::<<self#name`, which is an
+    # instance method of its singleton class, as the reviewed list keys a
+    # method of `class << self`.
+    GIVEN_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*(?:::<<self)?#[^\s#.]+\z/
     # A method a type stands on, as the reviewed list keys it: an instance
     # method, a method of `class << self` as `Owner::<<self#name`, or a
     # method that `def self.name` defines as `Owner.name`.
@@ -117,7 +122,8 @@ module Contracts
 
       # A type the gem ships for one instance method of a library, as
       # `Owner#name`, where the owner is the module or class that Ruby
-      # names as the method's owner. The type is an RBS method type that
+      # names as the method's owner, or for a method of the object of a
+      # module or class, as `Owner::<<self#name`. The type is an RBS method type that
       # names every class and module from the root; `write` reads the same
       # constant, so the type the pipeline writes and probes is the type
       # the gem ships. `by:` names the methods of the library whose bodies
@@ -141,7 +147,15 @@ module Contracts
       # from the reader's row. `keeps:` names the instance variable that a
       # def keeps its value in, as `@errors ||= Errors.new(self)` does, with
       # every def of the contract's gems that writes it in `by:`: a write of
-      # the app's on such an object takes the type away.
+      # the app's on such an object takes the type away. With keeps:,
+      # writers: names the writer an accessor of the variable makes, as
+      # `attr_writer :application` does: it has no body to review, and a
+      # call of it in the app takes the type away. writers: only ever takes
+      # a type away, so a writer it names never makes a type wrong.
+      # A type that names a class the booted app decides, as the class of
+      # Rails.application, holds it as `%{application}`, with `expands:`
+      # naming where the app reads it, and no generator: the method is a
+      # plain def, and only its type is filled.
       # For the methods that one def of the library makes for each value
       # the app holds, as Devise's `define_helpers` makes `current_user`
       # for each mapping, `generator:` names that def, which is in `by:`,
@@ -152,7 +166,7 @@ module Contracts
       def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
-        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(generator ? MADE_METHOD : INSTANCE_METHOD)
+        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name, or a method of the object as Owner::<<self#name" unless method.is_a?(String) && method.match?(generator ? MADE_METHOD : GIVEN_METHOD)
         raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
         by = Array(by)
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
@@ -164,8 +178,9 @@ module Contracts
         raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
-        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:" if writers.any? && reads.nil?
-        stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=") }
+        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads: or keeps:" if writers.any? && reads.nil? && keeps.nil?
+        accessor = keeps && !keeps.include?("%{") ? "#{keeps.delete_prefix('@')}=" : nil
+        stray = writers.reject { |name| name.is_a?(String) && (by.any? { _1.end_with?("##{name}") } || name == "#{method.split("#", 2).last}=" || name == accessor) }
         raise ArgumentError, "gives #{method}: writers: names methods of by:, or the accessor's own writer, by their names, not #{stray.map(&:inspect).join(', ')}" unless stray.empty?
 
         raise ArgumentError, "gives #{method}: through: names the reader the method reads through, as Owner#name" unless through.nil? || (through.is_a?(String) && through.match?(INSTANCE_METHOD))
@@ -173,11 +188,12 @@ module Contracts
         raise ArgumentError, "gives #{method}: keeps: names an instance variable, as \"@errors\"" unless keeps.nil? || (keeps.is_a?(String) && keeps.match?(generator ? /\A@[a-z_%][\w%{}]*\z/ : /\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: keeps: names the variable of a def, so it goes without reads:, through:, and defined_by: (but for a method that generator: makes)" if keeps && (reads || through || (defined_by && generator.nil?))
 
-        raise ArgumentError, "gives #{method}: generator: and expands: go together" unless generator.nil? == expands.nil?
+        raise ArgumentError, "gives #{method}: a generator makes the method for each value of an expansion, so generator: goes with expands:" if generator && expands.nil?
         raise ArgumentError, "gives #{method}: generator: names a method of by:" unless generator.nil? || by.include?(generator)
         raise ArgumentError, "gives #{method}: a made method names the def line that makes it with defined_by: and shape:" if generator && defined_by.nil?
-        templated = [method, type, keeps].compact.any? { _1.include?("%{") }
-        raise ArgumentError, "gives #{method}: the name, the type, and keeps: hold %{...} exactly when generator: names the def that makes the method" unless templated == !generator.nil?
+        named = [method, keeps].compact.any? { _1.include?("%{") }
+        raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
+        raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || type.include?("%{")) == !expands.nil?
 
         @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands: }
       end

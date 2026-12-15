@@ -58,6 +58,8 @@ sigfactory ships a few types of library methods that no signature the app reads 
 
 In a mailbox, `inbound_email` is `() -> ::ActionMailbox::InboundEmail` and `mail` is `() -> ::Mail::Message`. `inbound_email` is Ruby's own reader of `@inbound_email`, which a mailbox keeps from `new`; `mail` is a `delegate` line that calls `mail` on it, which parses the source once with `Mail.new`. So both stay untyped where a file of the app's checked code writes `@inbound_email`. A call to `show` on an unrelated object leaves the types in place. `sigfactory assumed` says that Action Mailbox makes each mailbox with the inbound email it routes, and that the app never writes `@mail` of an inbound email.
 
+`Rails.application` is `() -> ::Shop::Application`, the app's own subclass of `Rails::Application`, which the booted app names. Railties keeps the instance in `@application`, so the type stays untyped where a file of the app's checked code calls `Rails.application =` or writes `@application` on an object that may be `Rails`. It stays untyped too where the application object has methods of its own, as `class << Rails.application` gives it, since then the object answers more than its class. The class and `Rails::Application` get untyped skeletons with the methods the booted app reports. `sigfactory assumed` says that the application installed at boot stays the instance of that class.
+
 ### Result types from the method bodies
 
 This is off by default. One line in `config/sigfactory.rb` turns it on:

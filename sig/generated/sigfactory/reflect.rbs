@@ -151,7 +151,7 @@ module Sigfactory
 
     # The forms a value of an expansion has to fit: a scope and a singular
     # go into a method's name, and a model and a listed class are class
-    # names.
+    # names, as is an application.
     EXPANSION_FORMS: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -171,6 +171,14 @@ module Sigfactory
     # @rbs request: Array[Hash[String, untyped]]?
     # : (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
     def self.expansions: (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
+
+    # The classes an expansion's values name that a filled type returns,
+    # as the app's own subclass of Rails::Application: the app has to
+    # describe each, as any class outside its code that it leans on. A
+    # model is the app's own, and is read with the models.
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
+    def self.expanded_classes: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
 
     # The request's rows with each template filled by the values of its
     # expansion: one row for each value, none where the app gave none.

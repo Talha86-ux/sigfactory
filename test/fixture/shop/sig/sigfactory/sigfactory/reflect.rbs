@@ -41,6 +41,7 @@ module ::Sigfactory::Reflect
   def self.delegated: (untyped klass, untyped dirs, untyped relation) ?{ (untyped) -> untyped } -> untyped
   def self.eager_load: (untyped root, untyped roots) ?{ (untyped) -> untyped } -> untyped
   def self.enums: (untyped klass, untyped untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.expanded_classes: (untyped expansions) ?{ (untyped) -> untyped } -> untyped
   def self.expansions: (untyped request) ?{ (untyped) -> untyped } -> untyped
   def self.extensions: (untyped reflection, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.filled: (untyped request, untyped expansions) ?{ (untyped) -> untyped } -> untyped

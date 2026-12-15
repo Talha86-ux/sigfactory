@@ -423,6 +423,51 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  # Rails.application is the shop's own application class, while no
+  # file of the app replaces it and the object has no methods of its own.
+  def test_the_shipped_contract_types_rails_application
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/app_settings.rb", <<~RUBY)
+        class AppSettings
+          def self.time_zone = Rails.application.confg
+        end
+      RUBY
+      rails = File.join(dir, "sig/sigfactory/rails.rbs")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_includes File.read(rails), "  def self.application: () -> ::Shop::Application\n"
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/app_settings.rb")
+      assert_equal 1, status
+      assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Shop::Application` does not have method `confg`\n"], out.lines.grep(/app_settings/)
+      _, out, = Shop.sigfactory(dir, "assumed")
+      assert_includes out, "Rails.application: The application installed at boot stays the instance of the class found in the application file."
+
+      Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
+        class AppSwap
+          def self.swap(app) = Rails.application = app
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def self.application: \(\) .*-> untyped$/, File.read(rails))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "Rails method self.application: sigfactory has a type for it as a method that reads @application, " \
+                           "and a file of the app calls application= (app/models/app_swap.rb), which writes any value it is given there, so it stays untyped\n"
+
+      File.delete(File.join(dir, "app/models/app_swap.rb"))
+      Probe.write(dir, "config/initializers/site.rb", <<~RUBY)
+        class << Rails.application
+          def domain = "shop.test"
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def self.application: \(\) .*-> untyped$/, File.read(rails))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "Rails method self.application: sigfactory types it as the app's application class, and here Rails.application has methods of its own"
+    end
+  end
+
   ERRORS = <<~CODE
     class OrderLabels
       def messages(order) = order.errors.full_messages
@@ -497,8 +542,9 @@ class BootedContractsTest < Minitest::Test
     asked = C.asked(C.shipped).flat_map { |each| each.keys.map { [each.gem, each.path, _1] } }
     assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
     # A member made for each value of an app is asked about once filled.
-    # The shop holds no Devise and no delegated_type, so it fills none.
-    assert_equal({ "delegated_types" => [], "devise_mappings" => [] }, Shop.facts.expansions)
+    # The shop holds no Devise and no delegated_type, so it fills none; its
+    # application is the one Rails.application returns.
+    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "rails_application" => [{ "application" => "Shop::Application" }] }, Shop.facts.expansions)
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end

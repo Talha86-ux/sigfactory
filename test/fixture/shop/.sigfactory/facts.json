@@ -74268,6 +74268,620 @@
     {
       "library": "railties",
       "namespace": {
+        "name": "Rails::Application",
+        "kind": "class",
+        "superclass": "Rails::Engine",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "INITIAL_VARIABLES"
+        ],
+        "defined_methods": [
+          {
+            "name": "assets",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "assets=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "autoloaders",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "build_middleware",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "build_middleware_stack",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "build_request",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "env"
+              ]
+            ]
+          },
+          {
+            "name": "coerce_same_site_protection",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "protection"
+              ]
+            ]
+          },
+          {
+            "name": "config",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "config=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "config_for",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "key",
+                "env"
+              ]
+            ]
+          },
+          {
+            "name": "console",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "blk"
+              ]
+            ]
+          },
+          {
+            "name": "credentials",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "credentials=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "default_middleware_stack",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": []
+          },
+          {
+            "name": "default_url_options",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "default_url_options=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "arg"
+              ]
+            ]
+          },
+          {
+            "name": "deprecators",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "eager_load!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "encrypted",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "path"
+              ],
+              [
+                "key",
+                "key_path"
+              ],
+              [
+                "key",
+                "env_key"
+              ]
+            ]
+          },
+          {
+            "name": "ensure_generator_templates_added",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": []
+          },
+          {
+            "name": "env_config",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "executor",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "filter_parameters",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "generators",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "blk"
+              ]
+            ]
+          },
+          {
+            "name": "helpers_paths",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "opt",
+                "initial_variable_values"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "initialize!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "group"
+              ]
+            ]
+          },
+          {
+            "name": "initialized?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initializer",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "opts"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "initializers",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "isolate_namespace",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "mod"
+              ]
+            ]
+          },
+          {
+            "name": "key_generator",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "secret_key_base"
+              ]
+            ]
+          },
+          {
+            "name": "load_generators",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "app"
+              ]
+            ]
+          },
+          {
+            "name": "message_verifier",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "verifier_name"
+              ]
+            ]
+          },
+          {
+            "name": "message_verifiers",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "migration_railties",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "name",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "ordered_railties",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": []
+          },
+          {
+            "name": "railties_initializers",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": [
+              [
+                "req",
+                "current"
+              ]
+            ]
+          },
+          {
+            "name": "rake_tasks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "reload_routes!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "reload_routes_unless_loaded",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "reloader",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "reloaders",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "require_environment!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "routes_reloader",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "run_console_blocks",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": [
+              [
+                "req",
+                "app"
+              ]
+            ]
+          },
+          {
+            "name": "run_generators_blocks",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": [
+              [
+                "req",
+                "app"
+              ]
+            ]
+          },
+          {
+            "name": "run_load_hooks!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "run_runner_blocks",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": [
+              [
+                "req",
+                "app"
+              ]
+            ]
+          },
+          {
+            "name": "run_server_blocks",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": [
+              [
+                "req",
+                "app"
+              ]
+            ]
+          },
+          {
+            "name": "run_tasks_blocks",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": [
+              [
+                "req",
+                "app"
+              ]
+            ]
+          },
+          {
+            "name": "runner",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "blk"
+              ]
+            ]
+          },
+          {
+            "name": "sandbox",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "sandbox=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "sandbox?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "secret_key_base",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "server",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "blk"
+              ]
+            ]
+          },
+          {
+            "name": "to_app",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "watchable_args",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "add_lib_to_load_path!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "root"
+              ]
+            ]
+          },
+          {
+            "name": "create",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "initial_variable_values"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "find_root",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "from"
+              ]
+            ]
+          },
+          {
+            "name": "inherited",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "base"
+              ]
+            ]
+          },
+          {
+            "name": "instance",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "new",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "railties",
+      "namespace": {
         "name": "Rails::Engine",
         "kind": "class",
         "superclass": "Rails::Railtie",
@@ -75677,6 +76291,73 @@
     {
       "library": null,
       "namespace": {
+        "name": "Shop",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": null,
+      "namespace": {
+        "name": "Shop::Application",
+        "kind": "class",
+        "superclass": "Rails::Application",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "_run_load_seed_callbacks",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr___callbacks",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr___callbacks=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": null,
+      "namespace": {
         "name": "Sigfactory",
         "kind": "module",
         "superclass": null,
@@ -76154,6 +76835,17 @@
               [
                 "req",
                 "untyped"
+              ]
+            ]
+          },
+          {
+            "name": "expanded_classes",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "expansions"
               ]
             ]
           },
@@ -77607,6 +78299,10 @@
       "nesting": []
     },
     {
+      "path": "::Rails",
+      "nesting": []
+    },
+    {
       "path": "::ReceiptFooter",
       "nesting": []
     },
@@ -78176,6 +78872,15 @@
       "digest": "fccdb4581df5ca2cd2257f22b3b7bd01623046acf340311b8cdd9065eba43811",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails.rb",
+      "key": "Rails::<<self#application@0",
+      "digest": "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe",
+      "state": "active",
+      "detail": null
     }
   ],
   "typed_methods": [
@@ -78345,11 +79050,27 @@
       "defined_by": null,
       "reads": null,
       "ahead": []
+    },
+    {
+      "owner": "Rails::<<self",
+      "name": "application",
+      "state": "defined",
+      "gem": "railties",
+      "path": "lib/rails.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     }
   ],
   "expansions": {
     "delegated_types": [],
-    "devise_mappings": []
+    "devise_mappings": [],
+    "rails_application": [
+      {
+        "application": "Shop::Application"
+      }
+    ]
   },
   "patches": [
     {

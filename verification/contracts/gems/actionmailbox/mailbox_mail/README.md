@@ -26,3 +26,10 @@ The two types are the ones the gem ships (`gives`).
 - No file of the app defines `mail` or `inbound_email` again on a mailbox or an inbound email.
 
 The contract has no Lean model: every type it writes is a class name, which the conformance sees.
+
+## The private database configuration
+
+Rails resolves an adapter when it loads the record. This application
+registers an adapter that raises if Rails tries to open a connection.
+The mailbox needs only the source held by the record. The observation
+therefore works even when the lock has no database driver.

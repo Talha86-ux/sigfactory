@@ -35,12 +35,23 @@ Contracts::Conformance.run("mailbox_mail", on: :archives, locked_only: true, ins
   require "active_storage/engine"
   require "action_mailbox/engine"
 
+  # Loading the record needs an adapter name even though the mailbox
+  # never opens a connection. Refuse a checkout in this private app so
+  # no driver or database from outside the lock can take part.
+  adapter = Class.new(ActiveRecord::ConnectionAdapters::AbstractAdapter) do
+    def self.new(...)
+      raise "The mailbox must read its source without a database"
+    end
+  end
+  MailboxMailConformance.const_set(:OfflineAdapter, adapter)
+  ActiveRecord::ConnectionAdapters.register("offline", "MailboxMailConformance::OfflineAdapter")
+
   # The application's root is a folder of this run: the folder of the
   # installed gems may be shared with another run, so nothing is written
   # there.
   Dir.mktmpdir("sigfactory-mailbox-") do |root|
     Dir.mkdir(File.join(root, "config"))
-    File.write(File.join(root, "config/database.yml"), "test:\n  adapter: sqlite3\n  database: ':memory:'\n")
+    File.write(File.join(root, "config/database.yml"), "test:\n  adapter: offline\n")
     app = Class.new(Rails::Application)
     MailboxMailConformance.const_set(:Application, app)
     app.config.root = root
@@ -72,6 +83,7 @@ Contracts::Conformance.run("mailbox_mail", on: :archives, locked_only: true, ins
       base = File.join(Gem.loaded_specs.fetch("actionmailbox").full_gem_path, "lib/action_mailbox/base.rb")
       mailbox.method(:mail).owner == ActionMailbox::Base && mailbox.method(:mail).source_location&.first == base
     end
+    check.holds("the mailbox reads its source without opening a database") { !ActiveRecord::Base.connected? }
     check.saw(classes:)
   end
 end

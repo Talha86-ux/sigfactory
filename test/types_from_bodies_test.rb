@@ -63,8 +63,8 @@ class TypesFromBodiesTest < Minitest::Test
       shelf = File.read(File.join(dir, "sig/sigfactory/shelf_tag.rbs"))
       %w[first second third].each { assert_match(/-> ::String\z/, line_of(shelf, _1)) }
       assert_match(/-> ::Integer\z/, line_of(shelf, "size"))
-      # The one read of @size is the one that writes it, so it needs no nil.
-      assert_includes shelf, "  @size: ::Integer\n"
+      # The first call reads nil before storing the integer it returns.
+      assert_includes shelf, "  @size: ::Integer | nil\n"
       # The family agrees on kind and not on label.
       assert_match(/-> ::String\z/, line_of(shelf, "kind"))
       assert_match(/-> untyped\z/, line_of(shelf, "names"))

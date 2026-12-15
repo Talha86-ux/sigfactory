@@ -20,7 +20,7 @@ class ConformanceTest < Minitest::Test
   FORM = File.expand_path("conformance", __dir__)
 
   # What a made-up conformance printed, and whether it ended well.
-  def run_conformance(body, cases: nil, plan: nil, keywords: "", given: [])
+  def run_conformance(body, cases: nil, plan: nil, keywords: "", given: [], postgres: nil)
     Dir.mktmpdir do |folder|
       script = File.join(folder, "stamp_conformance.rb")
       File.write(script, <<~RUBY)
@@ -36,7 +36,8 @@ class ConformanceTest < Minitest::Test
         arguments.push(flag, File.join(folder, flag.delete("-")))
       end
       # No folder of kept installs: a made-up gem is installed for one test.
-      printed, errors, status = Open3.capture3({ "SIGFACTORY_INSTALL_CACHE" => nil }, RbConfig.ruby, script, *arguments, *given)
+      # No server either, unless the test names one.
+      printed, errors, status = Open3.capture3({ "SIGFACTORY_INSTALL_CACHE" => nil, "SIGFACTORY_POSTGRES_URL" => postgres }, RbConfig.ruby, script, *arguments, *given)
       [status.success?, printed, errors]
     end
   end
@@ -75,10 +76,57 @@ class ConformanceTest < Minitest::Test
     assert_includes errors, "it does not hold that ink is empty"
   end
 
-  def test_a_table_needs_a_database_in_memory
+  def test_a_table_needs_a_database
     passed, _, errors = run_conformance("check.table(:stamps) { |t| t.string :code }\n")
     refute passed
-    assert_includes errors, "did not ask for a database in memory"
+    assert_includes errors, "did not ask for a database"
+  end
+
+  # A run that names no Postgres server, such as one for an application
+  # on another database, has nothing for the conformance to observe.
+  def test_a_conformance_on_postgres_runs_nothing_where_the_run_names_no_server
+    passed, printed, = run_conformance(%(raise "ran"\n), keywords: ", database: :postgres")
+    assert passed
+    assert_equal({ "unresolved" => "the run names no Postgres server" }, JSON.parse(printed))
+  end
+
+  # The run's server is for tables the conformance makes. An application
+  # would bring a database of its own, with its data.
+  def test_a_conformance_on_postgres_boots_no_application
+    Dir.mktmpdir do |folder|
+      script = File.join(folder, "stamp_conformance.rb")
+      File.write(script, %(require #{FORM.inspect}\nContracts::Conformance.run("stamp", database: :postgres) { raise "ran" }\n))
+      _, errors, status = Open3.capture3(RbConfig.ruby, script)
+      refute status.success?
+      assert_includes errors, "stamp asks for the run's Postgres server and boots an application"
+    end
+  end
+
+  # On a server, with pg in the bundle: the table has a name of the
+  # conformance's kind, holds rows while the block runs, and is gone
+  # after it, also when the block raises. It skips where the run names
+  # no server or this bundle holds no pg, as a run of the form would.
+  def test_a_conformance_on_postgres_makes_a_table_of_its_own_and_drops_it
+    url = ENV["SIGFACTORY_POSTGRES_URL"]
+    skip "no Postgres server for this run" unless url
+    body = <<~'RUBY'
+      table = check.table(:stamps) { |t| t.datetime :inked_at }
+      stamp = Class.new(ActiveRecord::Base) { self.table_name = table }
+      stamp.create!(inked_at: nil)
+      check.holds("the table is the conformance's own") { table == "sigfactory_conformance_stamps" && stamp.count == 1 }
+      check.saw(left: ActiveRecord::Base.connection.table_exists?(table))
+    RUBY
+    passed, printed, errors = run_conformance(body, keywords: ", database: :postgres, plan: :required", plan: { sources: {} }, postgres: url)
+    assert passed, errors
+    seen = JSON.parse(printed)
+    skip seen["unresolved"] if seen["unresolved"]
+    assert_equal [{ "left" => true }, 1], seen.values_at("seen", "checks")
+    gone = %(check.holds("an earlier run's table is gone") { !ActiveRecord::Base.connection.table_exists?("sigfactory_conformance_stamps") }\n)
+    passed, _, errors = run_conformance(gone + %(check.table(:stamps) { |t| t.string :code }\nraise "stopped"\n), keywords: ", database: :postgres", postgres: url)
+    refute passed
+    assert_includes errors, "stopped"
+    passed, _, errors = run_conformance(gone, keywords: ", database: :postgres", postgres: url)
+    assert passed, errors
   end
 
   def test_facts_need_a_plan

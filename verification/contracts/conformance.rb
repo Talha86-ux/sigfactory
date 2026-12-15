@@ -65,6 +65,22 @@
 #       check.saw(kinds: ParcelPost::Stamp::KINDS)
 #     end
 #
+# A conformance about a database server that is not SQLite, such as how
+# Postgres' own types cast a value, says `database: :postgres` and boots
+# no application. The form then connects Active Record to the server that
+# the run names (SIGFACTORY_POSTGRES_URL). `check.table` makes a table of
+# the conformance's own there, under a name that starts with
+# `sigfactory_conformance_`, and gives that name; the form drops each such
+# table when the block ends. Where the run names no server, or the bundle
+# holds no pg, it prints the reason as "unresolved" and runs nothing: an
+# application on another database needs no such answer.
+#
+#     Contracts::Conformance.run("stamp_reader", application: false, database: :postgres) do |check|
+#       table = check.table(:stamps) { |t| t.datetime :inked_at }
+#       stamp = Class.new(ActiveRecord::Base) { self.table_name = table }
+#       check.holds("a stamp that was never inked reads nil") { stamp.new.inked_at.nil? }
+#     end
+#
 # Where the cases depend on the application, the contract reads the
 # question from the application's files (`asks`), the plan holds it, and
 # the block finds it as `check.asked`, by the file it was read from. The
@@ -79,16 +95,22 @@ module Contracts
     # Runs the block and prints what it saw. It boots the application
     # first, unless `application: false` says the block loads the gems it
     # needs itself. With `database: :memory` the application's database
-    # is a new one in memory, the one place a conformance may write rows.
+    # is a new one in memory. With `database: :postgres` there is no
+    # application, and the database is the server that the run names.
+    # Those are the two places where a conformance may write rows, and
+    # there only in tables that it made.
     def self.run(name, application: true, database: nil, plan: nil, on: nil, installed: [], dependencies_of: [], arguments: ARGV, &block)
-      raise "A conformance's database is :memory or none, not #{database.inspect}" unless [nil, :memory].include?(database)
+      raise "A conformance's database is :memory, :postgres, or none, not #{database.inspect}" unless [nil, :memory, :postgres].include?(database)
       raise "A conformance's plan is :required or none, not #{plan.inspect}" unless [nil, :required].include?(plan)
       raise "A conformance runs on: :archives, or in a bundle with no `on`, not #{on.inspect}" unless [nil, :archives].include?(on)
       raise "#{name} names gems to install and does not run on: :archives" unless on || (installed.empty? && dependencies_of.empty?)
       # On the archives no application is booted, and the gems that are
       # installed are the ones of the plan.
       application, plan = false, :required if on
-      raise "#{name} asks for a database and boots no application" if database && !application
+      raise "#{name} asks for a database in memory and boots no application" if database == :memory && !application
+      # An application has a database of its own, with its data. The
+      # connection to the run's server must not be one that it also uses.
+      raise "#{name} asks for the run's Postgres server and boots an application" if database == :postgres && application
       files = arguments.each_slice(2).to_h
       known = on ? %w[--cases --plan --lock --cache] : %w[--cases --plan]
       raise "usage: #{name}_conformance.rb #{known.map { "[#{_1} FILE]" }.join(' ')}" unless arguments.size.even? && (files.keys - known).empty?
@@ -98,13 +120,43 @@ module Contracts
       return puts JSON.pretty_generate(Archives.child(name, files, bound, installed, dependencies_of)) if on && !ENV[Archives::GEMS]
       missing = on && Archives.activate
       return puts JSON.pretty_generate(unresolved: missing) if missing
-      ENV["DATABASE_URL"] = "sqlite3::memory:" if database
+      ENV["DATABASE_URL"] = "sqlite3::memory:" if database == :memory
       require File.expand_path("config/environment") if application
       differing = bound["unresolved"] || displaced(bound.fetch("sources", {}))
+      differing ||= Postgres.connect if database == :postgres
       return puts JSON.pretty_generate(unresolved: differing) if differing
       check = new(name, files["--cases"], database, !plan.nil?, bound.fetch("sources", {}), bound["asked"], bound["parts"])
-      block.call(check)
+      begin
+        block.call(check)
+      ensure
+        check.drop_tables
+      end
       puts JSON.pretty_generate(bound.merge(seen: check.seen, checks: check.count))
+    end
+
+    # The Postgres server of a run, for a conformance about what that
+    # server's types do.
+    module Postgres
+      # The server the run names, as a URL that holds a database.
+      URL = "SIGFACTORY_POSTGRES_URL"
+
+      # The start of the name of each table a conformance makes there, so
+      # that it replaces and drops only tables of its own kind.
+      OWN = "sigfactory_conformance_"
+
+      # Connects Active Record to the server. Gives why it cannot, or nil.
+      def self.connect
+        url = ENV[URL] or return "the run names no Postgres server"
+        begin
+          require "active_record"
+          require "pg"
+        rescue LoadError => e
+          return "the bundle holds no #{e.path}"
+        end
+        ActiveRecord::Base.establish_connection(url)
+        ActiveRecord::Base.logger = nil
+        nil
+      end
     end
 
     # Why a file of the plan is not the file the bundle loads, or nil. A
@@ -188,6 +240,7 @@ module Contracts
       @bound = bound
       @count = 0
       @seen = {}
+      @tables = []
     end
 
     # The evidence of each file the contract stands on, by path, as the plan
@@ -228,15 +281,31 @@ module Contracts
       defined?(RunEvidence) ? RunEvidence.observing(&) : yield
     end
 
-    # A table of the conformance's own, in the database in memory, with
-    # create_table's options, such as `id: false`.
+    # A table of the conformance's own, with create_table's options, such
+    # as `id: false`, and its name. In the database in memory the name is
+    # the one given. On the run's Postgres server it starts with what
+    # marks a conformance's table: a table of that name that an earlier
+    # run left is replaced, and the form drops the table after the block.
     def table(name, **options, &columns)
-      raise "#{@name} makes a table and did not ask for a database in memory" unless @database
+      raise "#{@name} makes a table and did not ask for a database" unless @database
+      ActiveRecord::Schema.verbose = false
+      if @database == :postgres
+        own = "#{Postgres::OWN}#{name}"
+        ActiveRecord::Base.connection.create_table(own, force: true, **options, &columns)
+        @tables << own
+        return own
+      end
       unless ActiveRecord::Base.connection_db_config.database == ":memory:"
         raise "#{@name} needs a database in memory, and the application gave #{ActiveRecord::Base.connection_db_config.database}"
       end
-      ActiveRecord::Schema.verbose = false
       ActiveRecord::Schema.define { create_table(name, **options, &columns) }
+      name.to_s
+    end
+
+    # Drops the tables the conformance made on the run's server. The
+    # database in memory goes with the process.
+    def drop_tables
+      @tables.each { ActiveRecord::Base.connection.drop_table(_1, if_exists: true) }
     end
 
     # Runs each case of the model. The block gets the key and the input named

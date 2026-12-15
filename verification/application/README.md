@@ -275,17 +275,17 @@ reads literal top-level fixture labels as YAML syntax. It never evaluates
 ERB. It assumes inline ERB values do not change the document structure.
 A call with one label, a known Symbol or a String, returns the record;
 a call with none or with two or more returns an array of records, as
-`Finder.access` in Lean proves. A label the set lacks raises. In a single setup block, direct stores
+`access` in [the flow contract's Lean model](../contracts/gems/activerecord/flow/Flow.lean) proves. A label the set lacks raises. In a single setup block, direct stores
 can feed subsequent collection lookups. Conditional stores and repeated
 writes do not establish a binding. The test-class declarations assume
 successful setup, no reads before it, and no indirect changes. Controller
 callback ordering is outside this rule.
 
-[Finder](../lean/Finder.lean) separates a nil result from a missing row that
-raises and proves that filtering cannot add an element. [The checker](../queries/finder_certificates.rb)
-reparses both finder overload sets and confirms the owner, required
-keyword names and nilability decisions. Ruby supplies dispatch and column
-evidence. The portable run stays
+[The same model](../contracts/gems/activerecord/flow/Flow.lean) separates a nil result from a missing row that
+raises and proves that filtering cannot add an element. The contract's
+certificate decodes both finder overload sets and each fixture accessor,
+and Lean holds them to the owner, the typed columns and the nilability.
+Ruby supplies dispatch and column evidence. The portable run stays
 static and checks each setup binding and each model's finder distinction
 with positive and negative Steep probes.
 

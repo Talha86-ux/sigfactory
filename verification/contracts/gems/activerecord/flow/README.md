@@ -19,7 +19,7 @@ It has no conformance.
 
 ## Why it is right
 
-No Lean model is tied to this contract, so it gives no certificate. [`Finder.lean`](../../../../lean/Finder.lean) separates a nil result from a missing row that raises, and the finder certificates in `queries/` check the overloads on the shop.
+[`Flow.lean`](Flow.lean) separates a nil result from a missing row that raises (`run`, `nullable`), and gives the three arms of a fixture accessor (`access`). `certify` decodes each written `find_by` and `find_by!` of a model, and of its `_Rows` where it has them, and Lean checks (`findersWritten`) that each overload takes one typed column, that every typed column of the report has one, and that each gives the model, with nil exactly for `find_by`. It decodes each accessor of a model's fixture set, and Lean checks (`accessorWritten`) that it has the three arms of `access`, with the set's labels and any String.
 
 `examples` reads each typed instance variable in a class that inherits the test class, and calls each model's `find_by!` and `find_by` with its first typed column: the checker must take `find_by!` as the model and refuse `find_by` as the model.
 

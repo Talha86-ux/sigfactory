@@ -252,7 +252,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" "$build/Finder.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -266,12 +266,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
   fi
 done 3< "$output/contracts.txt"
 bundle exec rbs -I "$output/model_queries.rbs" validate
-# The finder certificate reads what the flow contract wrote, where it wrote.
-if [[ -f "$output/contracts/flow/signature.rbs" ]]; then
-  bundle exec ruby verification/queries/finder_certificates.rb "$output"
-  lean -o "$build/Finder.olean" verification/lean/Finder.lean
-  LEAN_PATH="$build" lean "$output/FinderChecks.lean"
-fi
 # The certificate of each folder contract: its writer reads the contract's
 # folder of this run, and Lean checks what it wrote against the model.
 while IFS=$'\t' read -r -u 3 contract folder model reads; do

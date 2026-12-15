@@ -87,7 +87,7 @@ Single-key finders and literal fixture access in tests: find_by gives the model 
 - Takes for true: Standard Rails finders and fixture naming
 - Takes for true: Inline ERB values preserve YAML structure
 - Takes for true: Test body follows successful setup with no intervening writes
-- Lean model: none
+- Lean model: [Flow.lean](gems/activerecord/flow/Flow.lean)
 
 ### updates
 

@@ -1,4 +1,4 @@
 feature: Single record finders
 calls: [find, find_by, find_by!]
-lean: [Finder]
+lean: [Flow]
 checked_on: [writebook, codetriage]

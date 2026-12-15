@@ -204,7 +204,13 @@ module Contracts
       end
       # The first typed column of each model, for the uses of its finders.
       keys = models.values.filter_map { |model| (field = model[:columns].find { _1[:type] }) && [model[:owner], field[:name]] }.to_h
-      page.note(fixtures:, loose_fixtures: loose.keys, bindings:, returns:, keys:)
+      # Every typed column of each model that got finders, and whether its
+      # _Rows got them too, for the certificate.
+      finders = models.values.filter_map do |model|
+        columns = model[:columns].select { _1[:type] }.map { _1[:name] }
+        { owner: model[:owner], keys: columns, rows: targets.include?(model[:owner]) } unless columns.empty?
+      end
+      page.note(fixtures:, loose_fixtures: loose.keys, bindings:, returns:, keys:, finders:)
     end
 
     def self.examples(probe, report)
@@ -227,5 +233,76 @@ module Contracts
     end
 
     def self.type(info) = "::#{info.fetch('owner')}#{'?' if info.fetch('optional')}"
+
+    # Each written `find_by` and `find_by!` of a model, and of its _Rows
+    # where it has them, against the typed columns of the report; and
+    # each fixture accessor of a model's set against the set's labels.
+    def self.certify(lean, report, signatures)
+      report.fetch("finders").each do |row|
+        target = "::#{row.fetch('owner')}"
+        owners = [[target, :singleton]]
+        owners << ["#{target}::_Rows", :instance] if row.fetch("rows")
+        owners.each do |owner, kind|
+          [["find_by", false], ["find_by!", true]].each do |name, bang|
+            written = signatures.methods(owner, name, kind:).flat_map(&:overloads).map { finder(lean, _1.method_type) }
+            lean.decide "findersWritten", bang, lean.word(target), lean.words(row.fetch("keys")), lean.list(written),
+              about: "#{owner}.#{name}: one overload a typed column, each giving the model#{' or nil' unless bang}"
+          end
+        end
+      end
+      report.fetch("fixtures").each do |name, set|
+        owner = "::#{set.fetch('owner')}"
+        labels = set.fetch("labels").map { ":#{_1}" } + ["::String"]
+        written = signatures.methods("::ActiveSupport::TestCase", name, kind: :instance).flat_map(&:overloads).map { accessor(lean, _1.method_type) }
+        lean.decide "accessorWritten", lean.words(labels), lean.word(owner), lean.list(written),
+          about: "#{name}: one label gives the record, none every record, and two or more theirs"
+      end
+    end
+
+    class << self
+      private
+
+      # One finder overload in the words of the model, `none` for any
+      # shape other than one required keyword.
+      def finder(lean, type)
+        function = type.type
+        keyword, = function.required_keywords.to_a
+        return "none" unless keyword && function.required_keywords.size == 1 && function.required_positionals.empty? &&
+          function.optional_positionals.empty? && !function.rest_positionals && function.optional_keywords.empty? &&
+          !function.rest_keywords && type.type_params.empty? && !type.block
+        result = function.return_type
+        optional = result.is_a?(RBS::Types::Optional)
+        "(some #{lean.record(key: lean.word(keyword.first.to_s), gives: lean.string((optional ? result.type : result).to_s), optional:)})"
+      end
+
+      # One fixture accessor overload in the words of the model.
+      def accessor(lean, type)
+        function = type.type
+        result = function.return_type
+        array = result.is_a?(RBS::Types::ClassInstance) && result.name.to_s == "::Array" && result.args.one?
+        owner = lean.string((array ? result.args.first : result).to_s)
+        plain = function.optional_positionals.empty? && function.trailing_positionals.empty? && function.required_keywords.empty? &&
+          function.optional_keywords.empty? && !function.rest_keywords && type.type_params.empty? && !type.block
+        return ".other" unless plain
+        first, second, *more = function.required_positionals.map(&:type)
+        rest = function.rest_positionals&.type
+        if !first && !rest && array
+          ".every #{owner}"
+        elsif first && !second && !rest && !array
+          (labels = label_union(lean, first)) ? ".one #{labels} #{owner}" : ".other"
+        elsif first && second && rest && more.empty? && array && first == second && first == rest
+          (labels = label_union(lean, first)) ? ".several #{labels} #{owner}" : ".other"
+        else
+          ".other"
+        end
+      end
+
+      # The members of a label union in order: `:name` for a Symbol, the
+      # class name for any other.
+      def label_union(lean, type)
+        return unless type.is_a?(RBS::Types::Union)
+        lean.list(type.types.map { lean.string(_1.to_s) })
+      end
+    end
   end
 end

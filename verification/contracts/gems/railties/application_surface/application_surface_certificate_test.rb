@@ -58,4 +58,21 @@ class ApplicationSurfaceCertificateTest < Minitest::Test
     refute taken
     assert_includes printed, "is false"
   end
+
+
+  # As many options as MANY, one of them with a long type.
+  OPTIONS = ((1..MANY).map { { name: "option_#{_1}", type: "::String" } } + [{ name: "phase", type: LONG_TYPE }]).freeze
+
+  def wide(last = "def phase: () -> #{LONG_TYPE}")
+    methods = OPTIONS[0..-2].map { "def #{_1[:name]}: () -> #{_1[:type]}" } + [last]
+    accepted(report: report(options: OPTIONS), signatures: rbs(option_method: methods.join("\n  ")))
+  end
+
+  def test_many_options_are_accepted
+    assert_equal [true, ""], wide
+  end
+
+  def test_a_long_type_changed_among_many_options_is_refused
+    refute wide("def phase: () -> #{LONG_TYPE.sub('"state_12"', '"state_13"')}").first
+  end
 end

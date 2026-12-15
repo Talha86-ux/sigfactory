@@ -55,4 +55,17 @@ class RouteParametersCertificateTest < Minitest::Test
     signatures = SIGNATURES.sub(%(def []: (:id | "id") -> ::String\n), %(def []: (:id | "id") -> ::String\n        | (:page | "page") -> ::String\n))
     refute accepted(signatures:).first
   end
+
+
+  # A key that as many routes as MANY reach, among as many reads.
+  ROUTES = (1..MANY).map { ["id", "part_#{_1}"] }.freeze
+  def reads = [read("id", ROUTES), *(1..MANY).map { read("key_#{_1}", [[]]) }]
+
+  def test_a_key_of_many_routes_among_many_reads_is_accepted
+    assert_equal [true, ""], accepted(reads: reads)
+  end
+
+  def test_one_route_among_many_with_no_segment_for_the_key_is_refused
+    refute accepted(reads: [read("id", ROUTES[0..-2] + [["part_60"]]), *reads.drop(1)]).first
+  end
 end

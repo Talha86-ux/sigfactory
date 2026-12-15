@@ -40,4 +40,25 @@ class ActionsCertificateTest < Minitest::Test
   def test_a_record_required_from_a_finder_that_may_give_nil_is_refused
     refute accepted(via: "find_by", entries: [["show", true, "::Item"]]).first
   end
+
+
+  # A controller of as many actions as MANY, with a callback on all of them
+  # but the last.
+  NAMES = (1..MANY).map { "action_#{_1}" }.freeze
+
+  def wide(entries)
+    row = { owner: "ItemsController", mode: "only", names: NAMES[0..-2], finder: { owner: "Item", via: "find_by!" },
+            entries: entries.map { |name, runs, type| { name:, runs:, type: } } }
+    certified("actions", report: { controllers: [row] }, signatures: "")
+  end
+
+  def entries = NAMES[0..-2].map { [_1, true, "::Item"] } + [[NAMES.last, false, "::Item?"]]
+
+  def test_a_controller_of_many_actions_is_accepted
+    assert_equal [true, ""], wide(entries)
+  end
+
+  def test_a_callback_said_to_run_on_the_skipped_action_among_many_is_refused
+    refute wide(entries[0..-2] + [[NAMES.last, true, "::Item?"]]).first
+  end
 end

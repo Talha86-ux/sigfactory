@@ -55,4 +55,26 @@ class ObjectsCertificateTest < Minitest::Test
   def test_a_reader_that_the_rbs_lost_is_not_certified
     assert_raises(RuntimeError) { certified("objects", report: { rows: [ROW] }, signatures: "class ::Bowl\nend\n") }
   end
+
+
+  # A helper that fills as many slots as MANY, read by as many readers.
+  SLOTS = (1..MANY).map { "@slot_#{_1}" }.freeze
+
+  def wide(reader_type: "::String")
+    row = { owner: "Bowl", helper: "describe", input: "::Array[::String]",
+            slots: SLOTS.to_h { [_1, "::String"] }, readers: SLOTS.to_h { [_1.delete_prefix("@"), _1] },
+            exits: [{ line: 11, types: SLOTS.map { "::String" } }] }
+    readers = SLOTS.map { |slot| "  def #{slot.delete_prefix('@')}: () -> #{slot == SLOTS.last ? reader_type : '::String'}\n" }.join
+    signatures = "class ::Bowl\n#{SLOTS.map { "  #{_1}: ::String\n" }.join}#{readers}  private\n" \
+      "  def describe: (::Array[::String]) -> [#{SLOTS.map { '::String' }.join(', ')}]\nend\n"
+    certified("objects", report: { rows: [row] }, signatures:)
+  end
+
+  def test_a_helper_of_many_slots_is_accepted
+    assert_equal [true, ""], wide
+  end
+
+  def test_a_reader_with_another_type_among_many_is_refused
+    refute wide(reader_type: "bool").first
+  end
 end

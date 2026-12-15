@@ -34,4 +34,12 @@ class NumericParsersCertificateTest < Minitest::Test
   def test_a_parser_with_no_exit_that_gives_nil_is_not_certified
     assert_raises(RuntimeError) { accepted(ROW.merge(exits: [{ result: "::Float" }])) }
   end
+
+
+  # As many parsers as MANY on one model.
+  def test_many_parsers_are_accepted
+    names = (1..MANY).map { "parse_#{_1}" }
+    signatures = "class ::Parcel\n  private\n#{names.map { "  def #{_1}: (::String) -> ::Float?\n" }.join}end\n"
+    assert_equal [true, ""], certified("numeric_parsers", report: { parsers: names.map { ROW.merge(method: _1) } }, signatures:)
+  end
 end

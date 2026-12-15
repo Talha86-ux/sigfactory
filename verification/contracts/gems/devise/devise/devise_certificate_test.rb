@@ -39,4 +39,24 @@ class DeviseCertificateTest < Minitest::Test
   def test_a_helper_that_the_rbs_lost_is_not_certified
     assert_raises(RuntimeError) { accepted(signatures: DeviseCase::WRITTEN.sub("def user_session: () -> untyped\n", "")) }
   end
+
+
+  # As many mappings as MANY, each with its four helpers.
+  NAMES = (1..MANY).map { "member#{_1}" }.freeze
+  HELPERS = "def current_user: () -> untyped\ndef user_signed_in?: () -> bool\n" \
+    "def authenticate_user!: (?untyped) -> untyped\ndef user_session: () -> untyped\n"
+
+  def wide(last = HELPERS)
+    helpers = NAMES.map { |name| (name == NAMES.last ? last : HELPERS).gsub("user", name) }.join
+    accepted(signatures: DeviseCase::WRITTEN.sub(HELPERS, helpers),
+      mappings: NAMES.map { DeviseCase::MAPPING.merge("name" => _1, "resource" => "#{_1}s") })
+  end
+
+  def test_many_mappings_are_accepted
+    assert_equal [true, ""], wide
+  end
+
+  def test_a_return_changed_among_many_mappings_is_refused
+    refute wide(HELPERS.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped")).first
+  end
 end

@@ -49,4 +49,34 @@ class RoutesCertificateTest < Minitest::Test
     # A helper written with no path key for a route that needs one.
     refute certify(helpers: [PARCEL, ROOT], text: signatures([PARCEL.merge("required" => []), ROOT])).first
   end
+
+
+  # An application of as many resources as MANY.
+  NAMES = (1..MANY).map { "shelf#{_1}" }.freeze
+  WIDE_ROWS = JSON.parse(JSON.generate(RoutePlan.scan(<<~RUBY)))
+    Rails.application.routes.draw do
+      root "parcels#index"
+    #{NAMES.map { "  resources :#{_1}s, only: [:show]" }.join("\n")}
+    end
+  RUBY
+  WIDE = ([ROOT] + NAMES.map { PARCEL.merge("name" => "#{_1}_path") }).freeze
+
+  def wide(helpers: WIDE, text: signatures(helpers))
+    report = { observation: { rows: WIDE_ROWS, paths: WIDE }, roots: ["ApplicationController"], helpers: }
+    certified("routes", report:, signatures: text)
+  end
+
+  def test_many_helpers_are_accepted
+    accepted, printed = wide
+    assert accepted, printed
+  end
+
+  def test_a_changed_overload_among_many_is_refused
+    text = signatures(WIDE)
+    last = text.index("def shelf60_path")
+    format_dropped = text[0...last] + text[last..].sub(/\n    \| \(\(::String \| ::Integer \| ::ActionDispatch::Routing::_PathParameter\), format: [^\n]*/, "")
+    refute_equal text, format_dropped
+    refute wide(text: format_dropped).first
+    refute wide(text: signatures(WIDE[0..-2] + [WIDE.last.merge("required" => [])])).first
+  end
 end

@@ -70,4 +70,24 @@ class IntegrationCertificateTest < Minitest::Test
   def test_a_route_helper_with_a_required_key_more_is_refused
     refused(report: { route_helpers: [REPORT.fetch(:route_helpers).first.merge(required: %w[id slug])] })
   end
+
+
+  # As many route helpers as MANY, as an application of many resources has.
+  NAMES = (1..MANY).map { "shelf#{_1}_path" }.freeze
+
+  def wide(parcel: PARCEL)
+    helpers = NAMES.map { |name| "  def #{name}: #{(name == NAMES.last ? parcel : PARCEL).join("\n    | ")}\n" }.join
+    report = { route_helpers: NAMES.map { REPORT.fetch(:route_helpers).first.merge(name: _1) } }
+    certified("integration", report:, signatures: signatures.sub("end\n", "#{helpers}end\n"))
+  end
+
+  def test_many_route_helpers_are_accepted
+    assert_equal [true, ""], wide
+  end
+
+  def test_a_route_helper_among_many_with_an_overload_taken_away_is_refused
+    taken, printed = wide(parcel: PARCEL.first(2))
+    refute taken
+    assert_match(/is false|\(kernel\) application type mismatch/, printed)
+  end
 end

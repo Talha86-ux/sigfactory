@@ -58,11 +58,12 @@ class RedirectsCertificateTest < Minitest::Test
   end
 
   # Lean refuses by deciding the statement false, and not by failing to
-  # read the file, so each refusal says so.
+  # read the file, so each refusal says so. A statement decided in the
+  # kernel (`by decide +kernel`) says it as a type mismatch of its proof.
   def refused(**options)
     taken, printed = accepted(**options)
     refute taken
-    assert_includes printed, "is false"
+    assert_match(/is false|\(kernel\) application type mismatch\n  id \(Eq\.refl true\)/, printed)
   end
 
   def test_the_signature_that_the_observation_gives_is_accepted
@@ -119,5 +120,21 @@ class RedirectsCertificateTest < Minitest::Test
 
   def test_a_redirect_that_returned_another_status_is_refused
     refused(row: { "result" => 302, "status" => 303 })
+  end
+
+
+  # As many route helpers as MANY, as an application of many resources
+  # has, with a keyword whose type text is long among the written ones.
+  MANY_HELPERS = (1..MANY).map { { "name" => "shelf_#{_1}s_path", "required" => 0, "unresolved" => false } }.freeze
+  MANY_SYMBOLS = (1..MANY).map { "shelf_#{_1}s" }.freeze
+
+  def test_many_helpers_are_accepted
+    assert_equal [true, ""], accepted(symbols: MANY_SYMBOLS, helpers: MANY_HELPERS)
+  end
+
+  def test_a_symbol_left_out_among_many_or_a_long_keyword_type_is_refused
+    refused(symbols: MANY_SYMBOLS - %w[shelf_60s], helpers: MANY_HELPERS)
+    refused(symbols: MANY_SYMBOLS, helpers: MANY_HELPERS,
+            written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: #{LONG_TYPE}", "?#{FLASH}"])
   end
 end

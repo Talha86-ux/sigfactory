@@ -795,8 +795,9 @@ module Sigfactory
       def result_type(owner, method)
         type = @results[["::#{owner}", method.singleton, method.name]]&.type or return
 
-        # A union, or a proc type, is one result only in parentheses.
-        Results.arms(type).size > 1 || type.start_with?("^") ? "(#{type})" : type
+        # A union, an intersection, or a proc type is one result only in
+        # parentheses.
+        Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
       end
 
       # The instance variables the checker's answers type in the class named.

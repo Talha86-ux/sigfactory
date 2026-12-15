@@ -161,6 +161,11 @@ module Sigfactory
     # caller can use.
     UNWRITTEN: Array[String]
 
+    # How Steep prints a type it keeps for a predicate, such as the result
+    # of `nil?` or `!`: a value of it is true or false, so it is written as
+    # bool.
+    LOGIC: Regexp
+
     # The decisions for the methods, from the results of one round.
     # in_blocks holds the places ("path:line") of the defs written in a
     # block.
@@ -213,6 +218,14 @@ module Sigfactory
     # @rbs after: Decisions
     # : (Decisions, Decisions) -> bool
     def self.settled?: (Decisions, Decisions) -> bool
+
+    # The type, or nil and the reason when RBS cannot read it: the checker
+    # prints some types it keeps for itself.
+    # @rbs type: String
+    # @rbs what: String
+    # @rbs tail: String
+    # : (String, String, String) -> [String?, String?]
+    def self.typed: (String, String, String) -> [ String?, String? ]
 
     # @rbs name: String
     # : (String) -> bool

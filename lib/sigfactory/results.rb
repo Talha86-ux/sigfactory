@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "rbs"
+
 module Sigfactory
   # The result type of each method of the app's own, and the type of each
   # instance variable, from what the checker gave the bodies and the
@@ -93,6 +95,11 @@ module Sigfactory
     # caller can use.
     UNWRITTEN = %w[untyped self instance class top void bot].freeze #: Array[String]
 
+    # How Steep prints a type it keeps for a predicate, such as the result
+    # of `nil?` or `!`: a value of it is true or false, so it is written as
+    # bool.
+    LOGIC = /<%[^%]*%>/ #: Regexp
+
     # The decisions for the methods, from the results of one round.
     # in_blocks holds the places ("path:line") of the defs written in a
     # block.
@@ -155,7 +162,7 @@ module Sigfactory
         refusal = unwritten(value[1]) or next
         return [nil, "#{value[0]} is #{refusal} (the def at #{place}), #{left}"]
       end
-      [union(values.map(&:last)), nil]
+      typed(union(values.map(&:last)), "its result", " (the def at #{place}), #{left}")
     end
 
     # The variables of the classes, from the writes of one round. declared
@@ -216,7 +223,7 @@ module Sigfactory
       # initialize, which runs before any other method of the instance, or
       # every read is settled after a write.
       types << "nil" unless settled || writes.any? { _1.within == "initialize" }
-      [union(types), nil]
+      typed(union(types), "its type", ", #{left}")
     end
 
     # Whether a round changed nothing: the same decisions and variables,
@@ -226,6 +233,19 @@ module Sigfactory
     #: (Decisions, Decisions) -> bool
     def self.settled?(before, after)
       before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set
+    end
+
+    # The type, or nil and the reason when RBS cannot read it: the checker
+    # prints some types it keeps for itself.
+    # @rbs type: String
+    # @rbs what: String
+    # @rbs tail: String
+    #: (String, String, String) -> [String?, String?]
+    def self.typed(type, what, tail)
+      RBS::Parser.parse_type(type, require_eof: true)
+      [type, nil]
+    rescue RBS::ParsingError
+      [nil, "#{what} would be `#{type}`, which RBS cannot read#{tail}"]
     end
 
     # @rbs name: String
@@ -249,7 +269,7 @@ module Sigfactory
     # @rbs types: Array[String]
     #: (Array[String]) -> String
     def self.union(types)
-      arms = types.flat_map { arms(_1) }.uniq
+      arms = types.flat_map { arms(_1) }.map { _1.gsub(LOGIC, "bool") }.uniq
       nil_arm = arms.delete("nil")
       arms = arms.sort.map { _1.start_with?("^") ? "(#{_1})" : _1 }
       arms << "nil" if nil_arm

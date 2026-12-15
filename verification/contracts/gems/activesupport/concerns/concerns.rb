@@ -16,7 +16,7 @@
 
 require_relative "../../../contract"
 # The small readers of a scope body, which the named scope stage shares.
-require_relative "../../../../queries/portable_named_scopes"
+require "readers/body_calls"
 require "readers/replaced_returns"
 require_relative "../../../../application/portable_includers"
 require_relative "../../activerecord/named_scopes/named_scopes"
@@ -226,28 +226,28 @@ module Contracts
     def self.block(call, name)
       return unless call.is_a?(Prism::CallNode) && call.name == name && !call.receiver && !call.arguments
       return unless call.block.is_a?(Prism::BlockNode) && !call.block.parameters
-      PortableNamedScopes.single(call.block.body)
+      BodyCalls.single(call.block.body)
     end
 
     def self.method_body(method)
       return unless method.is_a?(Prism::DefNode) && !method.receiver && !method.parameters
       return unless Schema::IDENT.match?(method.name.to_s)
-      PortableNamedScopes.single(method.body)
+      BodyCalls.single(method.body)
     end
 
     def self.concern(node)
       registration, included, class_methods, instance_method, extra = node.body&.body
       return if extra || !registration.is_a?(Prism::CallNode) || registration.slice != "extend ActiveSupport::Concern"
       scope = block(included, :included)
-      return unless PortableNamedScopes.implicit_call?(scope, :scope)
+      return unless BodyCalls.implicit_call?(scope, :scope)
       args = scope.arguments&.arguments
       return unless args&.size == 2 && args.first.is_a?(Prism::SymbolNode)
       name = Schema.literal(args.first) or return
       lambda = args.last
       return unless lambda.is_a?(Prism::LambdaNode) && !lambda.parameters
-      order = PortableNamedScopes.single(lambda.body)
-      return unless PortableNamedScopes.implicit_call?(order, :order)
-      keys = PortableNamedScopes.keywords(order)
+      order = BodyCalls.single(lambda.body)
+      return unless BodyCalls.implicit_call?(order, :order)
+      keys = BodyCalls.keywords(order)
       return unless keys&.size == 1 && keys.values.first.is_a?(Prism::SymbolNode)
       direction = keys.values.first.unescaped
       return unless %w[asc desc].include?(direction)
@@ -258,7 +258,7 @@ module Contracts
       return unless content.is_a?(Prism::InterpolatedStringNode)
       reads = content.parts.reject { _1.is_a?(Prism::StringNode) }.map do |part|
         return unless part.is_a?(Prism::EmbeddedStatementsNode)
-        PortableNamedScopes.single(part.statements)
+        BodyCalls.single(part.statements)
       end
       return unless reads.size == 2 && reads.first&.slice == "self.class.#{prefix.name}"
       reader = reads.last

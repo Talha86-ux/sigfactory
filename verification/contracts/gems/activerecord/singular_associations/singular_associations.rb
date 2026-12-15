@@ -2,7 +2,7 @@
 
 require "digest"
 require_relative "../../../contract"
-require_relative "../../../../queries/portable_named_scopes"
+require "readers/body_calls"
 require_relative "../../../../queries/portable_model_queries"
 
 # The contract of a has_one reader: a model that says `has_one :name`,
@@ -71,9 +71,9 @@ module Contracts
     # An order by literal columns, each asc or desc.
     def self.sort(lambda)
       return unless lambda.is_a?(Prism::LambdaNode) && !lambda.parameters
-      order = PortableNamedScopes.single(lambda.body)
-      return unless PortableNamedScopes.implicit_call?(order, :order)
-      entries = PortableNamedScopes.keywords(order)
+      order = BodyCalls.single(lambda.body)
+      return unless BodyCalls.implicit_call?(order, :order)
+      entries = BodyCalls.keywords(order)
       return unless entries && entries.values.all? { _1.is_a?(Prism::SymbolNode) && %w[asc desc].include?(_1.unescaped) }
       entries.transform_values(&:unescaped)
     end

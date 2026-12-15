@@ -31,7 +31,7 @@ end
 - The marker lines of `stands_on` in the locked Active Model (`human`), Active Support (`Concern`), and I18n (`translate`).
 - The part `single_table`: the single-table lines of Active Record, the same lines that the model query stage stands on. Without them a subclass keeps the parent's query.
 - The model facts come from the model query stage: each host's reader type (`pluck_types`), its order columns, and whether it has a single-table column. The contract reads them from that stage's report, and the signatures of that stage give the parent's query that a subclass narrows.
-- The small readers of a scope body are the named scope stage's (`PortableNamedScopes.single`, `implicit_call?`, `keywords`).
+- The small readers of a scope body are in [`readers/body_calls.rb`](../../../../readers/body_calls.rb) (`BodyCalls.single`, `implicit_call?`, `keywords`).
 - `concerns_conformance.rb` installs a concern of its own in two hosts and a single-table subclass, on tables in memory. It sees the included scope order each host's records, the class and instance methods be the concern's, the class method give an Array where the translation is one and the instance method a String, and a model without the concern have neither. Where the part stands, it reads the scope through a subclass: the subclass's and its descendants' records, no parent's or sibling's, each loaded as its class, and a sibling refused by the subclass's decoder. It hands the contract what it saw and the class methods of a model, which no scope may take as a name.
 
 ## Why it is right

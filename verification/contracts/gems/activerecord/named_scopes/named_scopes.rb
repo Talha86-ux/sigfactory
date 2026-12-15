@@ -20,7 +20,7 @@ require_relative "../../../../application/portable_models"
 require "readers/replaced_returns"
 require_relative "../../../../queries/portable_model_queries"
 # The Prism helpers that the concern and singular association stages share.
-require_relative "../../../../queries/portable_named_scopes"
+require "readers/body_calls"
 require_relative "../../../../application/portable_includers"
 
 module Contracts
@@ -251,7 +251,7 @@ module Contracts
         plain = { owner:, name:, line: call.location.start_line, filter: nil, methods: [], plain: true,
           arity:, interface: "::#{owner}::_Query", implementation: nil } if arity && !call.block
         return plain if body.parameters
-        filter = conditions(PortableNamedScopes.single(body.body), fields) or return plain
+        filter = conditions(BodyCalls.single(body.body), fields) or return plain
         extension = sort_methods(call.block, columns, reserved) or return plain
         stem = name.split("_").map(&:capitalize).join
         { owner:, name:, line: call.location.start_line, filter:, methods: extension,
@@ -259,12 +259,12 @@ module Contracts
       end
 
       def conditions(node, fields)
-        if PortableNamedScopes.implicit_call?(node, :where)
-          entries = PortableNamedScopes.keywords(node)
+        if BodyCalls.implicit_call?(node, :where)
+          entries = BodyCalls.keywords(node)
           operation = "where"
         elsif node.is_a?(Prism::CallNode) && !node.block && node.name == :not && !node.safe_navigation? &&
-            PortableNamedScopes.implicit_call?(node.receiver, :where) && !node.receiver.arguments
-          entries = PortableNamedScopes.keywords(node)
+            BodyCalls.implicit_call?(node.receiver, :where) && !node.receiver.arguments
+          entries = BodyCalls.keywords(node)
           operation = "where.not"
         end
         return unless entries && entries.keys.all? { fields.key?(_1) } && entries.values.all?(Prism::NilNode)
@@ -278,9 +278,9 @@ module Contracts
           return unless method.is_a?(Prism::DefNode) && !method.receiver && !method.parameters
           name = method.name.to_s
           return if reserved.include?(name) || !name.match?(Schema::IDENT)
-          call = PortableNamedScopes.single(method.body)
-          return unless PortableNamedScopes.implicit_call?(call, :order)
-          order = PortableNamedScopes.keywords(call)
+          call = BodyCalls.single(method.body)
+          return unless BodyCalls.implicit_call?(call, :order)
+          order = BodyCalls.keywords(call)
           return unless order && (order.keys - columns).empty? &&
             order.values.all? { _1.is_a?(Prism::SymbolNode) && %w[asc desc].include?(_1.unescaped) }
           { name:, order: order.transform_values(&:unescaped), line: method.location.start_line }

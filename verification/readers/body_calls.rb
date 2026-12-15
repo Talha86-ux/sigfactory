@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
-# Prism helpers for the calls a model's body makes, which the named scope
-# contract (contracts/gems/activerecord/named_scopes), the concern stage,
-# and the singular association stage share.
+# The shape of a call that a class body or a block makes: a call of a
+# name on self with no block, the one statement of a body, and the literal
+# keywords of a call's one hash.
 #
 # Boundary: this file reads Prism nodes and knows no model, gem, or
 # signature.
 
-require_relative "../readers/schema"
+require_relative "schema"
 
-module PortableNamedScopes
+module BodyCalls
   def self.implicit_call?(node, name)
     node.is_a?(Prism::CallNode) && node.name == name && !node.receiver && !node.block && !node.safe_navigation?
   end

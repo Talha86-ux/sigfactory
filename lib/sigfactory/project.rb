@@ -9,6 +9,7 @@ require_relative "registry"
 require_relative "results"
 require_relative "signatures"
 require_relative "steepfile"
+require_relative "templates"
 require_relative "unchecked"
 
 module Sigfactory
@@ -22,6 +23,7 @@ module Sigfactory
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
+    # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
 
@@ -57,6 +59,9 @@ module Sigfactory
     # assignment, and a pattern.
     BINDINGS = [*PARAMETERS, :lvasgn, :match_var].freeze #: Array[Symbol]
 
+    # What Steep says of a def that no signature declares.
+    UNDECLARED_DEFINITION = "Ruby::UndeclaredMethodDefinition" #: String
+
     # The nodes that open a scope of local variables of their own. A block
     # shares the variables of the scope around it.
     LOCAL_SCOPES = %i[def defs class module sclass].freeze #: Array[Symbol]
@@ -87,6 +92,7 @@ module Sigfactory
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
       @unsaved_at = {}
+      @templates = {}
       @loaded = false
       @checked = Set.new
     end
@@ -158,12 +164,23 @@ module Sigfactory
       @unsaved_at = notes
     end
 
+    # Hands the checker the app's templates, each read as a method body of
+    # its view at a path of its own (Templates). Until then it reads none.
+    # @rbs reads: Array[Templates::Read]
+    #: (Array[Templates::Read]) -> void
+    def templating(reads)
+      @templates = reads.to_h { [_1.checked, _1] }
+    end
+
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
     # @rbs path: String
     #: (String) -> String
     def source(path)
+      template = @templates[path]
+      return template.text if template
+
       text = File.read(File.join(@root, path), encoding: "UTF-8")
       return text unless path.end_with?(".rb")
 
@@ -199,7 +216,7 @@ module Sigfactory
           found.concat(source_diagnostics(path, untyped: untyped))
         end
       end
-      found
+      in_templates(found)
     end
 
     # Every Ruby file some target of the Steepfile type checks, by its path
@@ -254,7 +271,30 @@ module Sigfactory
         next [] unless path.extname == ".rb" && (paths.empty? || paths.include?(path.to_s))
 
         source_queries(path)
+      end.map { in_template(_1) }
+    end
+
+    # The diagnostics with each one in a template at the template's place.
+    # The method a template is read as is sigfactory's, and no signature
+    # declares it, so what the checker says of that is left out.
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def in_templates(found)
+      found.filter_map do |diagnostic, call|
+        next if @templates.key?(diagnostic.path) && diagnostic.id == UNDECLARED_DEFINITION
+
+        [in_template(diagnostic), call]
       end
+    end
+
+    # A diagnostic or a query in a template at the template's own path and
+    # place, so a line never names the text the checker read in its stead.
+    #: (Diagnostic) -> Diagnostic
+    #: (Query) -> Query
+    def in_template(found)
+      template = @templates[found.path] or return found
+      line, column = Templates.place(template, found.line)
+      found.with(path: template.path, line: line, column: column)
     end
 
     # Every def Steep type checked in the given files, or in every file the
@@ -290,7 +330,7 @@ module Sigfactory
     end
 
     # Reads the files as the other project does: the same Steepfile's text
-    # with the libraries it added, and the same notes.
+    # with the libraries it added, the same notes, and the same templates.
     # @rbs other: Project
     #: (Project) -> self
     def read_as(other)
@@ -299,6 +339,7 @@ module Sigfactory
       @added_libraries = other.added_libraries
       @known, @self_of, @instance_of = other.implemented
       @unsaved_at = other.unsaved_notes
+      @templates = other.templates
       @service = nil
       reread
       self
@@ -311,6 +352,9 @@ module Sigfactory
 
     #: () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented = [@known, @self_of, @instance_of]
+
+    #: () -> Hash[String, Templates::Read]
+    def templates = @templates
 
     #: () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes = @unsaved_at
@@ -682,6 +726,12 @@ module Sigfactory
 
         changes[path] = [Steep::Services::ContentChange.string(source(file))]
       end
+      @templates.each_key do |file|
+        path = Pathname(file)
+        next unless @steep.targets.any? { _1.possible_source_file?(path) }
+
+        changes[path] = [Steep::Services::ContentChange.string(source(file))]
+      end
       service.update(changes: changes)
       @loaded = true
       @checked.clear
@@ -697,6 +747,8 @@ module Sigfactory
       load unless @loaded
       service.source_files.keys.sort.select do |path|
         next false unless path.extname == ".rb" && (paths.empty? || paths.include?(path.to_s))
+        # A template's method is no method of the app.
+        next false if @templates.key?(path.to_s)
 
         unless @checked.include?(path)
           target = @steep.target_for_source_path(path) or next false

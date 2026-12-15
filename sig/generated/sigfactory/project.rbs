@@ -10,6 +10,8 @@ module Sigfactory
 
     @loaded: bool
 
+    @templates: Hash[String, Templates::Read]
+
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -48,6 +50,9 @@ module Sigfactory
     # The nodes that give a local variable a value: a parameter, an
     # assignment, and a pattern.
     BINDINGS: Array[Symbol]
+
+    # What Steep says of a def that no signature declares.
+    UNDECLARED_DEFINITION: String
 
     # The nodes that open a scope of local variables of their own. A block
     # shares the variables of the scope around it.
@@ -108,6 +113,12 @@ module Sigfactory
     # : (Hash[String, Hash[Integer, String]]) -> void
     def unsaved_at: (Hash[String, Hash[Integer, String]]) -> void
 
+    # Hands the checker the app's templates, each read as a method body of
+    # its view at a path of its own (Templates). Until then it reads none.
+    # @rbs reads: Array[Templates::Read]
+    # : (Array[Templates::Read]) -> void
+    def templating: (Array[Templates::Read]) -> void
+
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
@@ -163,6 +174,20 @@ module Sigfactory
     # : (?Array[String]) -> Array[Query]
     def queries: (?Array[String]) -> Array[Query]
 
+    # The diagnostics with each one in a template at the template's place.
+    # The method a template is read as is sigfactory's, and no signature
+    # declares it, so what the checker says of that is left out.
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def in_templates: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # A diagnostic or a query in a template at the template's own path and
+    # place, so a line never names the text the checker read in its stead.
+    # : (Diagnostic) -> Diagnostic
+    # : (Query) -> Query
+    def in_template: (Diagnostic) -> Diagnostic
+                   | (Query) -> Query
+
     # Every def Steep type checked in the given files, or in every file the
     # Steepfile checks, with the type it gave the body and each return value.
     # Reuses the typing from an earlier check rather than checking again.
@@ -199,6 +224,9 @@ module Sigfactory
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
+
+    # : () -> Hash[String, Templates::Read]
+    def templates: () -> Hash[String, Templates::Read]
 
     # : () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes: () -> Hash[String, Hash[Integer, String]]

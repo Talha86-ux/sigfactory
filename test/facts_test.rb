@@ -220,13 +220,14 @@ class FactsTest < Minitest::Test
   # helper_method, so each helper may call the others' methods.
   # ActionMailer::Base's own views, which the library's templates use, are
   # not among them. The helper Action Mailer gives every mailer is, where
-  # no signature declares it.
+  # no signature declares it. The helpers are in the order Ruby looks them
+  # up, nearest first.
   def test_the_mailers_views_name_its_helpers_and_its_helper_methods
     assert_equal 1, Shop.facts.views.size
     view = Shop.facts.views.find { _1.helpers.include?("ReceiptsHelper") } || flunk
-    assert_equal [%w[ActionMailer::MailHelper MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper], true],
-                 [view.helpers, view.helper_methods.map(&:name).include?("store_name")]
-    assert_equal [%w[MoneyHelper ReceiptMailer::HelperMethods ReceiptsHelper Tracking::LinkHelper]], Shop::Collection.facts.views.map(&:helpers)
+    assert_equal ["::ReceiptMailer", %w[ReceiptMailer::HelperMethods MoneyHelper ReceiptsHelper Tracking::LinkHelper ActionMailer::MailHelper], true],
+                 [view.owner, view.helpers, view.helper_methods.map(&:name).include?("store_name")]
+    assert_equal [%w[ReceiptMailer::HelperMethods MoneyHelper ReceiptsHelper Tracking::LinkHelper]], Shop::Collection.facts.views.map(&:helpers)
     assert_includes File.read(File.join(Shop::DIR, "sig/sigfactory/receipts_helper.rbs")), <<~RBS
       interface ::ReceiptsHelper::_View
         def attachments: () ?{ (?) -> untyped } -> untyped
@@ -275,7 +276,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 31", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 32", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

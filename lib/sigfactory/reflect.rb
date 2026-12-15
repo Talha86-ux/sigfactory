@@ -221,7 +221,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 31,
+        sigfactory: 32,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -597,16 +597,18 @@ module Sigfactory
     end
 
     # The directories, relative to the root, that Action View finds the
-    # app's templates in: the view paths of controllers and mailers that
+    # app's templates in, there or not yet: the view paths of controllers and mailers that
     # are inside the root and not a gem's.
     # @rbs root: String
     #: (String) -> Array[String]
     def self.view_roots(root)
       # The paths the app configures, which Rails hands each controller and
       # mailer as its view paths: asking a controller class for them would
-      # load it, and loading runs load hooks that the facts record.
+      # load it, and loading runs load hooks that the facts record. A path
+      # with no folder yet is among them, so the first template there reads
+      # the app again.
       gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
-      dirs = Rails.application.config.paths["app/views"].existent.filter_map { real(_1) } #: Array[String]
+      dirs = Rails.application.config.paths["app/views"].expanded.map { real(_1) || File.expand_path(_1) } #: Array[String]
       dirs.filter_map do |dir|
         next unless dir.start_with?("#{root}/")
         next if gems.any? { dir == _1 || dir.start_with?("#{_1}/") }
@@ -1569,7 +1571,7 @@ module Sigfactory
       end
 
       # What the views of each of the app's controllers and mailers answer,
-      # each set once:
+      # by the owner whose view it is:
       # the helper modules its helper module mixes in that are the app's, by
       # the names given, or that no signature declares, such as a gem's
       # `turbo_frame_tag`, and the methods helper_method defines on the
@@ -1588,19 +1590,21 @@ module Sigfactory
         # into any class that inherits from ActionController::Base, but the
         # gem's templates call none of them, so only the app's own classes
         # say what a helper's views answer.
-        holders.select { (name = MODULE_NAME.bind_call(_1)) && app_module?(name) }.map do |klass|
+        holders.filter_map { (name = MODULE_NAME.bind_call(_1)) && app_module?(name) ? [name, _1] : nil }.map do |owner, klass|
           ancestors = klass._helpers.ancestors
           # The helper modules Rails makes for helper_method are told by
-          # their methods below, not as a gem's.
+          # their methods below, not as a gem's. The helpers keep the order
+          # Ruby looks them up in, nearest first: where two define a name,
+          # the view answers the nearer one's.
           names = ancestors.filter_map do |mod|
             name = MODULE_NAME.bind_call(mod)
             name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
-          end.uniq.sort
+          end.uniq
           methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
             mod.public_instance_methods(false).map { Reflect.method_fact(_1, false, "public", mod.instance_method(_1)) }
           end
-          { helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
-        end.uniq.sort_by { [_1[:helpers], _1[:helper_methods].map { |method| method[:name] }] }
+          { owner: "::#{owner}", helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
+        end.sort_by { _1[:owner] }
       rescue StandardError, ScriptError
         []
       end

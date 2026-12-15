@@ -35,7 +35,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 31 #: Integer
+    FORMAT = 32 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -365,9 +365,11 @@ module Sigfactory
     )
     
     # What the views of a controller or a mailer answer besides ActionView::Base:
-    # the app's helper modules they mix in, by name, and the methods
-    # helper_method hands them from the controller.
+    # the app's helper modules they mix in, by name, nearest first, and the
+    # methods helper_method hands them from the controller. owner is the
+    # controller or the mailer, as "::Name".
     View = Data.define(
+      :owner, #: String
       :helpers, #: Array[String]
       :helper_methods #: Array[Method]
     )
@@ -537,7 +539,7 @@ module Sigfactory
                                      library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
-        views: views.map { { helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
+        views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
@@ -606,7 +608,7 @@ module Sigfactory
                                          superclasses: _1.each("superclasses") { |name| name.as(String) }, extended: _1.each("extended") { |name| name.as(String) }) },
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
-          views: each("views") { View.new(helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
+          views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
           answers: each("answers") { _1.answer },

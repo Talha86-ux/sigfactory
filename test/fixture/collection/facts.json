@@ -1,5 +1,5 @@
 {
-  "sigfactory": 31,
+  "sigfactory": 32,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -24,6 +24,7 @@
       "app/models/**/*.rb",
       "app/models/concerns/**/*.rb",
       "app/services/**/*.rb",
+      "app/views/**/*",
       "sig/**/*.rbs",
       "Steepfile",
       "rbs_collection.lock.yaml"
@@ -21663,9 +21664,10 @@
   ],
   "views": [
     {
+      "owner": "::ReceiptMailer",
       "helpers": [
-        "MoneyHelper",
         "ReceiptMailer::HelperMethods",
+        "MoneyHelper",
         "ReceiptsHelper",
         "Tracking::LinkHelper"
       ],

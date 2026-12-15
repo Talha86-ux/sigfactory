@@ -7,6 +7,7 @@ require_relative "facts"
 require_relative "outline"
 require_relative "registry"
 require_relative "results"
+require_relative "templates"
 
 module Sigfactory
   # Writes the facts as RBS: one file per class or module the app defines,
@@ -236,6 +237,9 @@ module Sigfactory
                       "urls" => %w[_RouteUrlHelpers _RoutePolymorphicHelpers _RouteMountedHelpers],
                       "mounted" => %w[_RouteMountedHelpers] }.freeze #: Hash[String, Array[String]]
     ROUTE_HELPERS_PATH = "_route_helpers.rbs" #: String
+
+    # The view classes the checker reads the app's templates in.
+    VIEWS_PATH = "_views.rbs" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -1337,11 +1341,58 @@ module Sigfactory
           texts[ROUTE_HELPERS_PATH] = helpers_module ? [route_helpers, url_helpers_module] : [route_helpers]
         end
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
+        (views = view_classes) && texts[VIEWS_PATH] = [views]
         @facts.patches.each do |patch|
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
         end
         texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
+      end
+
+      # The view class of each controller and mailer, and the view of no
+      # one owner, when the app compiled a template: the classes the checker
+      # reads the templates in (Templates). Each is an ActionView::Base with
+      # what the facts say the owner's views mix in, the helper modules in
+      # the order Ruby looks them up, and the route helpers its owner has.
+      # The view of no one owner answers what every view answers.
+      #: () -> String?
+      def view_classes
+        return nil if @facts.templates.none?(&:code) || !(@declared.declared?(VIEW) || outside?(VIEW))
+
+        views = @facts.views
+        common = @facts.views.map(&:helpers).reduce { _1 & _2 } || [] #: Array[String]
+        shared = @facts.views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&) || Set.new
+        given = @facts.views.first&.helper_methods&.select { shared.include?(_1.name) } || []
+        urls = @facts.views.map { @facts.namespace(_1.owner.delete_prefix("::"))&.url_helpers }.uniq
+        any = view_class(Templates::ANY, common, given, urls.size == 1 ? urls.first : nil)
+        owned = views.map do |view|
+          view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, @facts.namespace(view.owner.delete_prefix("::"))&.url_helpers)
+        end
+        namespaces = views.flat_map do |view|
+          parts = view.owner.delete_prefix("::").split("::")
+          (1...parts.size).map { "module #{Templates::VIEWS}::#{parts.take(_1).join("::")}\nend\n" }
+        end
+        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned].join("\n")
+      end
+
+      # One view class: Ruby looks up the helpers nearest first, and RBS
+      # puts the last include first, so they are written the other way.
+      # @rbs name: String
+      # @rbs helpers: Array[String]
+      # @rbs given: Array[Facts::Method]
+      # @rbs urls: String?
+      #: (String, Array[String], Array[Facts::Method], String?) -> String
+      def view_class(name, helpers, given, urls)
+        lines = [
+          *ROUTE_HELPERS.fetch(urls || "", []).map { "include ::#{_1}" },
+          *helpers.reverse.map { "include ::#{_1}" },
+          *given.filter_map do |method|
+            next if method.name.include?("`")
+
+            "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          end
+        ]
+        "class #{name} < ::#{VIEW}\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The options set on Rails.application.config, a reader and a writer

@@ -176,6 +176,9 @@ module Sigfactory
 
     ROUTE_HELPERS_PATH: String
 
+    # The view classes the checker reads the app's templates in.
+    VIEWS_PATH: String
+
     POLYMORPHIC_ROUTES: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -756,6 +759,24 @@ module Sigfactory
       # the autoloaded files; it still gets its model signature.
       # : () -> Hash[String, String]
       def write: () -> Hash[String, String]
+
+      # The view class of each controller and mailer, and the view of no
+      # one owner, when the app compiled a template: the classes the checker
+      # reads the templates in (Templates). Each is an ActionView::Base with
+      # what the facts say the owner's views mix in, the helper modules in
+      # the order Ruby looks them up, and the route helpers its owner has.
+      # The view of no one owner answers what every view answers.
+      # : () -> String?
+      def view_classes: () -> String?
+
+      # One view class: Ruby looks up the helpers nearest first, and RBS
+      # puts the last include first, so they are written the other way.
+      # @rbs name: String
+      # @rbs helpers: Array[String]
+      # @rbs given: Array[Facts::Method]
+      # @rbs urls: String?
+      # : (String, Array[String], Array[Facts::Method], String?) -> String
+      def view_class: (String, Array[String], Array[Facts::Method], String?) -> String
 
       # The options set on Rails.application.config, a reader and a writer
       # each, untyped: Rails answers them by method_missing, and what each

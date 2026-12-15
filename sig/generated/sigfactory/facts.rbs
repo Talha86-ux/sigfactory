@@ -595,19 +595,22 @@ module Sigfactory
     end
 
     # What the views of a controller or a mailer answer besides ActionView::Base:
-    # the app's helper modules they mix in, by name, and the methods
-    # helper_method hands them from the controller.
+    # the app's helper modules they mix in, by name, nearest first, and the
+    # methods helper_method hands them from the controller. owner is the
+    # controller or the mailer, as "::Name".
     class View < Data
+      attr_reader owner(): String
+
       attr_reader helpers(): Array[String]
 
       attr_reader helper_methods(): Array[Method]
 
-      def self.new: (Array[String] helpers, Array[Method] helper_methods) -> instance
-                  | (helpers: Array[String], helper_methods: Array[Method]) -> instance
+      def self.new: (String owner, Array[String] helpers, Array[Method] helper_methods) -> instance
+                  | (owner: String, helpers: Array[String], helper_methods: Array[Method]) -> instance
 
-      def self.members: () -> [ :helpers, :helper_methods ]
+      def self.members: () -> [ :owner, :helpers, :helper_methods ]
 
-      def members: () -> [ :helpers, :helper_methods ]
+      def members: () -> [ :owner, :helpers, :helper_methods ]
     end
 
     # Something sigfactory leaves untyped, why, and what the app can do about it.

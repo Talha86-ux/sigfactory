@@ -75,4 +75,49 @@ class TemplatesTest < Minitest::Test
       assert_equal [nil, "its handler (broken) raised ArgumentError: this handler compiles nothing"], broken.values_at("code", "unread")
     end
   end
+
+  CHECKED = {
+    "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
+      <p><%= store_nmae %></p>
+      <% @order.line_items.where(quantity: 1).each do |item| %>
+        <%= item.quantity %>
+      <% end %>
+    ERB
+    "app/views/orders/_line.html.erb" => <<~ERB
+      <%# locals: (order:, note: nil) %>
+      <span><%= order.line_items.where(quantity: 2).size %></span>
+    ERB
+  }.freeze
+
+  # The checker reads each template as the body of a method of its view,
+  # and gives back what it found there at the template's own path and line.
+  def test_the_checker_reads_a_template_in_its_view
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      CHECKED.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      views = File.read(File.join(dir, "sig/sigfactory/_views.rbs"))
+      assert_includes views, "class ::Sigfactory::Views::ReceiptMailer < ::ActionView::Base\n"
+      assert_includes views, "class ::Sigfactory::AnyView < ::ActionView::Base\n"
+
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      project.templating(Sigfactory::Templates.read(facts))
+
+      found = project.diagnostics.map(&:first)
+      assert_empty found.select { _1.path == "sig/sigfactory/_views.rbs" }
+      misspelled = found.select { _1.path == "app/views/receipt_mailer/receipt.html.erb" && _1.message.include?("store_nmae") }
+      assert_equal [[1, 0]], misspelled.map { [_1.line, _1.column] }
+
+      queries = project.queries.select { _1.path.start_with?("app/views/") }
+      assert_equal [["app/views/orders/_line.html.erb", 2, "where", "order"], ["app/views/receipt_mailer/receipt.html.erb", 2, "where", "@order"]],
+                   queries.map { [_1.path, _1.line, _1.method, _1.origin&.name] }
+      assert_empty project.answering_results.results.select { _1.path.start_with?("app/views/") }
+    end
+  end
 end

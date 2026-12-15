@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+module Sigfactory
+  # The app's templates as the checker reads them. Each template the booted
+  # app compiled is a method body in the view class of its controller or
+  # mailer, as Action View makes it a method of a view. The text keeps the
+  # template's lines: line 1 opens the class and the method and then holds
+  # the template's own line 1, so only the columns of line 1 move. Pure:
+  # the facts in, texts and paths out. It knows nothing of the checker.
+  module Templates
+    # The view of a template that no one controller or mailer owns, such
+    # as a layout of mailers or a partial in a shared folder: what every
+    # view of the app answers.
+    ANY = "::Sigfactory::AnyView" #: String
+
+    # The namespace of the view classes of the owners.
+    VIEWS = "::Sigfactory::Views" #: String
+
+    # The method a template's body is read as. No signature declares it, so
+    # its parameters, like the instance variables a template reads, are
+    # untyped.
+    METHOD = "template" #: String
+
+    # One template as the checker reads it: the template's path, the path
+    # the checker reads it at, its text, and how many lines the template's
+    # code has.
+    Read = Data.define(
+      :path, #: String
+      :checked, #: String
+      :text, #: String
+      :lines #: Integer
+    )
+
+    # The view class a template of the owner runs in. An owner that the
+    # facts give no view runs in the view of no one owner.
+    # @rbs owner: String?
+    # @rbs views: Array[Facts::View]
+    #: (String?, Array[Facts::View]) -> String
+    def self.view_class(owner, views)
+      owner && views.any? { _1.owner == owner } ? "#{VIEWS}#{owner}" : ANY
+    end
+
+    # Every template the app compiled, as the checker reads it. The checker
+    # reads a Ruby file only, so the path it reads a template at ends with
+    # ".rb", and no file of the app is at that path: the text is handed to
+    # the checker, never written into the app.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[Read]
+    def self.read(facts)
+      facts.templates.filter_map do |template|
+        code = template.code or next
+        header = "class #{view_class(template.owner, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); "
+        Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max)
+      end
+    end
+
+    # The parameters Action View gives the method of a template: the locals
+    # by name, and those a strict locals comment names besides. The comment
+    # can span lines; it goes on line 1, so it is joined into one.
+    # @rbs locals: String?
+    #: (String?) -> String
+    def self.parameters(locals)
+      named = locals&.gsub(/\s*\n\s*/, " ")&.strip
+      return "local_assigns, output_buffer, &_" if named.nil? || named.empty?
+
+      named.include?("&") ? "local_assigns, output_buffer, #{named}" : "local_assigns, output_buffer, #{named}, &_"
+    end
+
+    # The template's own place for a place the checker gave in the text it
+    # read: the same line, which the handler kept, and column 0, because
+    # the handler's Ruby has columns of its own. A place past the last line
+    # of the template, in the ends put after it, is the last line.
+    # @rbs read: Read
+    # @rbs line: Integer
+    #: (Read, Integer) -> [Integer, Integer]
+    def self.place(read, line)
+      [[line, read.lines].min, 0]
+    end
+  end
+end

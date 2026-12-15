@@ -297,7 +297,7 @@ module Sigfactory
     def self.controllers: (String) -> Array[Hash[Symbol, untyped]]
 
     # The directories, relative to the root, that Action View finds the
-    # app's templates in: the view paths of controllers and mailers that
+    # app's templates in, there or not yet: the view paths of controllers and mailers that
     # are inside the root and not a gem's.
     # @rbs root: String
     # : (String) -> Array[String]
@@ -716,7 +716,7 @@ module Sigfactory
       def resolve: (String, Array[String]) -> String?
 
       # What the views of each of the app's controllers and mailers answer,
-      # each set once:
+      # by the owner whose view it is:
       # the helper modules its helper module mixes in that are the app's, by
       # the names given, or that no signature declares, such as a gem's
       # `turbo_frame_tag`, and the methods helper_method defines on the

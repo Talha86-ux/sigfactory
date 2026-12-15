@@ -107,7 +107,7 @@ module Sigfactory
 
         file = files.fetch(path)
         file["kind"] == "signature" ? signature_diagnostics(file) : source_diagnostics(file, untyped: untyped)
-      end
+      end.then { in_templates(_1) }
     end
 
     # @rbs paths: Array[String]
@@ -123,7 +123,7 @@ module Sigfactory
 
         calls = [root, *parents.keys].select { query?(_1) }.sort_by { [_1.location.selector.line, _1.location.selector.column] }
         calls.filter_map { query_of(file, _1, parents) }
-      end
+      end.map { in_template(_1) }
     end
 
     # @rbs paths: Array[String]
@@ -133,6 +133,8 @@ module Sigfactory
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        # A template's method is no method of the app.
+        next [] if @templates.key?(path)
 
         root, parents = tree(path)
         self.class.results_from(file, body_texts: body_texts_in(root, parents))
@@ -146,6 +148,7 @@ module Sigfactory
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] if @templates.key?(path)
 
         self.class.assignments_from(file)
       end
@@ -238,6 +241,11 @@ module Sigfactory
         text = source(file)
         changed[file] = text unless text == File.read(File.join(@root, file), encoding: "UTF-8")
       end
+      # A template is a file of its own for the checker, at a path no file
+      # of the app has.
+      @templates.each_value do |template|
+        changed[template.checked] = template.text if @steep.targets.any? { _1.possible_source_file?(Pathname(template.checked)) }
+      end
       # scarp reads the Steepfile of its folder, so the libraries the
       # project reads beyond the ones the file names go there.
       changed["Steepfile"] = @steepfile unless @steepfile == File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
@@ -245,6 +253,10 @@ module Sigfactory
 
       Dir.mktmpdir("sigfactory-scarp") do |dir|
         mirror(dir, "", changed, changed.keys.flat_map { |path| ancestors(path) }.to_set)
+        changed.each do |path, text|
+          target = File.join(dir, path)
+          File.write(target, text) unless File.exist?(target)
+        end
         yield dir
       end
     end
@@ -281,7 +293,8 @@ module Sigfactory
     #: (String) -> [untyped, Hash[untyped, untyped]]
     def tree(path)
       @trees[path] ||= begin
-        buffer = ::Parser::Source::Buffer.new(path, 1, source: File.read(File.join(@root, path), encoding: "UTF-8"))
+        text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
+        buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
         root = Steep::Source.new_parser.parse(buffer)
         parents = root ? parents_of(root) : {} #: Hash[untyped, untyped]
         [root, parents]

@@ -4,6 +4,24 @@ Every contract of this folder, in the order the pipeline runs them, from the hea
 `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md` writes this page, and a test holds the page to the heads: do not edit it.
 [README.md](README.md) says how a contract is written.
 
+## After the stage `scanned`
+
+### typed_ids
+
+A column that a model reads with an identifier class of TypedId is that identifier, and a collection's id reader is a list of them.
+
+- Folder: [gems/activerecord/typed_ids](gems/activerecord/typed_ids/)
+- Reads the signatures after: `scanned`
+- Stands on activemodel: 2 lines of 1 file
+- Stands on activerecord: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Asks the application: `app/models/typed_id.rb`
+- Takes for true: the identifier codec source matches the checked implementation
+- Takes for true: integer storage and conventional association primary keys
+- Takes for true: constructed identifier values use integer payloads
+- Takes for true: no later attribute or association override
+- Lean model: [TypedIds.lean](gems/activerecord/typed_ids/TypedIds.lean)
+
 ## After the stage `tests`
 
 ### assertions

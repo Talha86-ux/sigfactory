@@ -188,11 +188,6 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
     echo '{"unresolved": "no booted copy of the target"}'
   fi
 ) > "$output/writer_observations.json"
-bundle exec ruby verification/models/portable_typed_ids.rb "$app" "$cache" > "$output/typed_id_plan.json"
-(
-  conformance_bundle
-  conformance "$root"/verification/models/typed_id_conformance.rb "$output/typed_id_plan.json"
-) > "$output/typed_id_observations.json"
 bundle exec ruby verification/models/portable_money.rb "$app" "$cache" > "$output/money_plan.json"
 (
   conformance_bundle
@@ -252,7 +247,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/TypedIdentifier.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/AssociationExtension.olean" "$build/MoneyAggregate.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -290,9 +285,6 @@ bundle exec ruby verification/queries/model_query_certificates.rb "$output"
 lean -o "$build/ModelQuery.olean" verification/lean/ModelQuery.lean
 lean -o "$build/Enum.olean" verification/lean/Enum.lean
 LEAN_PATH="$build" lean "$output/ModelQueryChecks.lean"
-bundle exec ruby verification/models/typed_id_certificates.rb "$output"
-lean -o "$build/TypedIdentifier.olean" verification/lean/TypedIdentifier.lean
-LEAN_PATH="$build" lean "$output/TypedIdChecks.lean"
 bundle exec ruby verification/models/money_certificates.rb "$output"
 lean -o "$build/MoneyAggregate.olean" verification/lean/MoneyAggregate.lean
 LEAN_PATH="$build" lean "$output/MoneyChecks.lean"

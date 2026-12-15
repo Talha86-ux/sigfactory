@@ -168,7 +168,7 @@ canonical label for each storage code and the emitted enum declaration.
 
 ### Nominal identifier codecs
 
-The identifier stage recognizes the checked `TypedId` codec by source
+The [identifier contract](../contracts/gems/activerecord/typed_ids/) recognizes the checked `TypedId` codec by source
 digest and connects literal `attribute` declarations to their
 `Class.new(TypedId)` subclasses. Database integer columns retain their
 nominal model identifier type in reads and `pluck`. Creation and
@@ -178,9 +178,9 @@ by the codec. A tagged identifier from a different model is excluded.
 The conformance uses in-memory SQLite and checks scalar casts, typed query
 results and both direct and query-time rejection of another model's ID.
 Association ID arrays retain nil because a loaded collection can hold
-an unsaved record. [TypedIdentifier.lean](../lean/TypedIdentifier.lean) models
+an unsaved record. [TypedIds.lean](../contracts/gems/activerecord/typed_ids/TypedIds.lean) models
 the tag check, serialization and nullable decoding. Its certificate
-checks the declared brand through the reader, query record and finder
+checks the declared brand through the reader; the query probe of the model queries ([typed_id_queries.rb](typed_id_queries.rb)) checks the query record and finder
 signatures. Arbitrary custom codecs and nonconventional association
 keys remain unresolved.
 

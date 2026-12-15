@@ -1,6 +1,6 @@
-# Another Rails application
+# The pipeline
 
-Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
+What runs the contracts over an application: the chain of stages, the checks around it, and the shop smoke plan. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
 
 ## Static evaluation on another Rails application
 
@@ -18,7 +18,7 @@ inventory counts candidates, not confirmed public runtime APIs. It does
 not add those candidates to the static checker. Keep reports local since
 they contain paths, method names, code locations and diagnostics.
 
-[The static adapter](portable.rb) reads Ruby files under app, test and
+[The static adapter](../application/portable.rb) reads Ruby files under app, test and
 lib, a literal db/schema.rb and Gemfile.lock. It does not boot the app,
 load its Gemfile, read its RBS or Steepfile, or use the shop templates.
 It checks the identical Ruby file list at each stage. It records both raw
@@ -42,7 +42,7 @@ Two variables say where the conformances run on a target:
   only variable that names the application: a target run in which such a
   conformance runs stops without it, and stops when it names the shop or a
   folder with no `config/application.rb`
-  ([application_of_run.rb](application_of_run.rb)).
+  ([application_of_run.rb](../application/application_of_run.rb)).
 - `SIGFACTORY_CONFORMANCE_GEMFILE` names the gems the shop boots on. The
   conformances that boot the shop load the shop's own gems by default; when
   the target locks other versions, name a Gemfile with those versions, so they
@@ -97,7 +97,7 @@ gaps. Conditional readers are not certified facts about a running app.
 
 The test helpers are a folder contract: [contracts/gems/activesupport/assertions](../contracts/gems/activesupport/assertions/README.md).
 
-[Skeletons](portable_skeletons.rb) declare the app's own plain Ruby
+[Skeletons](../application/portable_skeletons.rb) declare the app's own plain Ruby
 classes under `app/` and `lib/` that no other contract declares, with the
 methods [Outline](../../lib/sigfactory/outline.rb) reads from their source
 and untyped values. A class is declared only when every body of it holds
@@ -109,7 +109,7 @@ or `ActionMailer::Base`, directly or through the app's own classes, when
 its body calls only that base's macros that define no method (`queue_as`,
 `retry_on`, `default`, `layout`, callbacks) and its blocks hold no def. [Skeleton](../lean/Skeleton.lean) proves
 that the RBS slots accept the same positional counts as the Ruby
-parameters, and [the certificates](skeleton_certificates.rb) carry each
+parameters, and [the certificates](../application/skeleton_certificates.rb) carry each
 method's counts from both sides into that theorem.
 The same step adds the defs that the source under `app/`, `lib/` and
 `test/` writes on a class another contract declares, such as a model's own
@@ -120,10 +120,10 @@ is left as it is.
 The contracts declare some Rails classes (`ActiveRecord::Base`, `ActionController::Parameters`,
 `ActionController::Base`, the test cases) and each model's relation and
 association proxy (`_Query`, `_Rows`) with only the methods they type, so
-every other method would be refused. [The surface conformance](library_surface_conformance.rb)
+every other method would be refused. [The surface conformance](../application/library_surface_conformance.rb)
 loads the locked Rails frameworks, without the app, and lists the public
 and private instance methods and the public class methods of each, and
-[the surface](portable_library_surface.rb) declares, untyped, each one
+[the surface](../application/portable_library_surface.rb) declares, untyped, each one
 that the class, its superclasses and the modules they mix in do not
 already declare. An interface takes them in its one declaration. A
 method a gem or the app adds at boot is not listed and stays refused.
@@ -192,7 +192,7 @@ add to it at boot is not listed and stays refused.
 The rbs gem's declaration of a library class is closed, and a gem adds
 methods to such classes: Active Support adds `html_escape_once` to
 `ERB::Util`, and `BigDecimal` answers the `minutes` it adds to `Numeric`.
-So [the generator](portable_standard_libraries.rb) writes a plan of every
+So [the generator](../application/portable_standard_libraries.rb) writes a plan of every
 class and module the rbs gem declares for a library, the surface conformance
 lists what each loaded one answers, and the stage adds each method that
 no signature declares, untyped (`standard_library_surface` in the report,
@@ -240,7 +240,7 @@ only the unsaved type gives; and `second`, the errors of the signatures
 as written that pass there. The counts of the stages above are those of
 the signatures as written, and no stage reads the saved world.
 
-[Coverage probes](portable_probes.rb) introduce a deliberate error inside
+[Coverage probes](../application/portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that
 Steep checked those calls. They do not establish the runtime truth of
@@ -264,7 +264,7 @@ Compare these stages separately from the booted shop benchmark.
 the previous stages plus single-column find_by and find_by! overloads
 on classes and collection interfaces. String columns can retain their
 type through simple strip and case conversions under standard String
-dispatch. [Direct returns](portable_returns.rb) recognize association
+dispatch. [Direct returns](../application/portable_returns.rb) recognize association
 lookups by a column of matching type and block filters with no explicit
 break or return. The result describes successful execution. It does not
 guarantee that a row is present or that a predicate can never fail.

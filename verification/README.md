@@ -20,7 +20,8 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [web/](web) | Controllers, actions, parameters, routes, cookies, redirects, responses, broadcasts |
 | [signatures/](signatures) | Whether an app's own signatures agree with the booted app, and whether a signature from outside holds on the app's gems |
 | [readers/](readers) | Nothing of its own: the readers that contracts, stages, and tests share, each a text or a schema in and plain values out. A reader names no stage, no contract, and no report ([how a contract loads one](contracts/README.md#a-reader)) |
-| [application/](application) | The static check of another Rails application and its core analysis |
+| [pipeline/](pipeline/README.md) | What runs the contracts over an application: the chain of stages, its checks, and the shop smoke plan |
+| [application/](application) | The stages that have not moved to pipeline/ yet, the shared part of the flow contract and the direct returns it reads |
 | [lean/](lean) | The Lean models of the area directories |
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
 | [targets/](targets) | The target applications, as submodules at their pinned commits: CodeTriage, Lobsters, Writebook, and Campfire. `run.sh` prepares CodeTriage or Lobsters and runs the static portable check on it |
@@ -86,5 +87,5 @@ Each directory keeps the notes of its experiments in its own README.
 - Tests: [The test helpers and the test classes the checker declares](contracts/gems/activesupport/assertions/README.md), [Test assertions for matches and collections](contracts/gems/minitest/assertion_calls/README.md), [Action Cable broadcasts](contracts/gems/actioncable/cable_assertions/README.md), [Turbo test helpers](contracts/gems/turbo-rails/turbo_test_helper/README.md), [Integration test contracts](contracts/gems/actionpack/integration/README.md), [Controller test requests](contracts/gems/actionpack/controller_tests/README.md), [Capybara on integration tests](contracts/gems/capybara/capybara/README.md)
 - Values: [Integer duration helpers](contracts/gems/activesupport/duration/README.md), [Scalar returns](contracts/gems/activesupport/scalars/README.md), [Readers initialized by parallel assignment](contracts/shapes/objects/README.md)
 - [Signatures](signatures/README.md): [Checking positional calls](signatures/README.md#checking-positional-calls), [Candidates](signatures/README.md#candidates), [Two texts that declare the same](signatures/README.md#two-texts-that-declare-the-same)
-- [Another Rails application](application/README.md): [Static evaluation on another Rails application](application/README.md#static-evaluation-on-another-rails-application), [The application surface](contracts/gems/railties/application_surface/README.md)
+- [The pipeline](pipeline/README.md): [Static evaluation on another Rails application](pipeline/README.md#static-evaluation-on-another-rails-application), [The application surface](contracts/gems/railties/application_surface/README.md)
 - [Daily metrics](metrics/README.md): [What one line holds](metrics/README.md#what-one-line-holds), [Add a feature or move it forward](metrics/README.md#add-a-feature-or-move-it-forward)

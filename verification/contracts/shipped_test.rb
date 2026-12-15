@@ -7,7 +7,8 @@
 # root, one method given twice, a method with no def, a method no file
 # defines, a member with no locked gems to read, a contract that stands
 # on no gem, and a statement that defines a method that no file or two
-# files hold, a delegate statement whose by: leaves out Module#delegate,
+# files hold, a delegate statement whose by: leaves out Module#delegate or
+# the generate it calls,
 # and a reader of a variable with a writer that by: leaves out.
 
 require "minitest/autorun"
@@ -125,7 +126,7 @@ end
     assert_equal [], contract.gives
     assert_match(/name an instance method as Owner#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp.code", "() -> ::String", by: ["ParcelPost::Stamp#code"]) }.message)
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
-    assert_match(/by: names each method as Owner#name, not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
+    assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
     assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil }], contract.gives
     assert_match(/reads: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "seal") }.message)
@@ -140,22 +141,32 @@ end
   def by_line(method, text, by: ["ParcelPost::Stamp#code"]) = %(    gives "#{method}", "() -> ::String", by: #{by.inspect}, defined_by: #{text.inspect}, shape: "()"\n)
 
   DELEGATION = "lib/active_support/core_ext/module/delegation.rb"
-  DELEGATING = %(    stands_on "parcel_post", "#{STAMP}" => ["ParcelPost::Stamp#code: @code"]\n    stands_on "activesupport", "#{DELEGATION}" => ["Module#delegate: to = to.to_s"]\n)
-  DELEGATED = REVIEWED.merge("activesupport #{DELEGATION} Module#delegate@0" => { "claim" => "delegate defines a method that calls the target.", "reviewed" => { "cc" => "activesupport-8.1.4.1" } }).freeze
-  DELEGATE_SOURCE = "class Module\n  def delegate(*methods, to: nil)\n    to = to.to_s\n  end\nend\n"
+  GENERATION = "lib/active_support/delegation.rb"
+  GENERATE = "ActiveSupport::Delegation::<<self#generate"
+  DELEGATING = %(    stands_on "parcel_post", "#{STAMP}" => ["ParcelPost::Stamp#code: @code"]\n) +
+               %(    stands_on "activesupport", "#{DELEGATION}" => ["Module#delegate: Delegation.generate(self, methods, to: to)"], "#{GENERATION}" => ["#{GENERATE}: owner.module_eval(methods.join)"]\n)
+  DELEGATED = REVIEWED.merge(
+    "activesupport #{DELEGATION} Module#delegate@0" => { "claim" => "delegate hands the statement to generate.", "reviewed" => { "cc" => "activesupport-8.1.4.1" } },
+    "activesupport #{GENERATION} #{GENERATE}@0" => { "claim" => "generate defines a method that calls the target.", "reviewed" => { "dd" => "activesupport-8.1.4.1" } }
+  ).freeze
+  DELEGATE_SOURCE = "class Module\n  def delegate(*methods, to: nil)\n    Delegation.generate(self, methods, to: to)\n  end\nend\n"
+  GENERATE_SOURCE = "module Delegation\n  class << self\n    def generate(owner, methods, to: nil)\n      owner.module_eval(methods.join)\n    end\n  end\nend\n"
 
   # A method that a call in a class body defines is held to the digest of
   # that statement, found once in the files the contract stands on.
   def test_a_method_a_statement_defines_is_held_to_that_statement
-    dir = root("gems/parcel_post/stamp_tags" => DELEGATING + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label", by: ["ParcelPost::Stamp#code", "Module#delegate"]))
-    shipped = locked({ STAMP => LINES, DELEGATION => DELEGATE_SOURCE }) { text(dir, reviewed: DELEGATED) }
+    dir = root("gems/parcel_post/stamp_tags" => DELEGATING + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label", by: ["ParcelPost::Stamp#code", "Module#delegate", GENERATE]))
+    shipped = locked({ STAMP => LINES, DELEGATION => DELEGATE_SOURCE, GENERATION => GENERATE_SOURCE }) { text(dir, reviewed: DELEGATED) }
     member = C.read(shipped).first.typed.first
     node = Prism.parse(LINES).value.statements.body.first.body.body.first.body.body.first
     assert_equal [STAMP, "()", "delegate :tag, to: :label", Sigfactory::TreeDigest.of(node, Encoding::UTF_8)], [member.path, member.shape, member.statement, member.defined_by]
 
     # What a delegate statement does is the body of Module#delegate.
     dir = root("gems/parcel_post/stamp_bare" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label"))
-    assert_match(/which a delegate statement defines: .*put Module#delegate in by:/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
+    assert_match(/which a delegate statement defines: .*put Module#delegate and #{Regexp.escape(GENERATE)} in by:/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
+    dir = root("gems/parcel_post/stamp_half" => DELEGATING + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label", by: ["ParcelPost::Stamp#code", "Module#delegate"]))
+    message = locked({ STAMP => LINES, DELEGATION => DELEGATE_SOURCE, GENERATION => GENERATE_SOURCE }) { assert_raises(Contracts::Shipped::Refused) { text(dir, reviewed: DELEGATED) }.message }
+    assert_match(/put #{Regexp.escape(GENERATE)} in by:, .*stand on activesupport #{GENERATION}\z/, message)
 
     dir = root("gems/parcel_post/stamp_none" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :ink"))
     assert_match(/defined by "delegate :tag, to: :ink", which no file it stands on in the shop's lock holds as a statement/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })

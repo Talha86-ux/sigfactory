@@ -175,10 +175,13 @@ module Contracts
     # the booted app says that, so a type of one names it with reads:.
     SHARED_LINES = %w[attr_internal attr_internal_reader attr_internal_accessor attr_internal_writer].freeze
 
-    # The method that makes each method a `delegate` statement names, and
-    # the file of Active Support that defines it.
-    DELEGATE = "Module#delegate"
-    DELEGATION = "lib/active_support/core_ext/module/delegation.rb"
+    # The methods that make each method a `delegate` statement names:
+    # delegate hands the statement to generate, which writes the def. Each
+    # with the file of Active Support that defines it.
+    DELEGATE = {
+      "Module#delegate" => "lib/active_support/core_ext/module/delegation.rb",
+      "ActiveSupport::Delegation::<<self#generate" => "lib/active_support/delegation.rb"
+    }.freeze
 
     # The member of a method that a statement in a class body defines: the
     # statement found once in the files the contract stands on, digested
@@ -195,10 +198,10 @@ module Contracts
       raise Refused, "#{folder.name} gives #{method} defined by #{text.inspect}, which #{found.map { "#{_1}/#{_2}:#{_3.location.start_line}" }.join(" and ")} hold: stand on one" if found.size > 1
 
       gem, path, node, encoding = found.first
-      if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :delegate && !row.fetch(:by).include?(DELEGATE)
+      if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :delegate && !(missing = DELEGATE.keys - row.fetch(:by)).empty?
         raise Refused, "#{folder.name} gives #{method}, which a delegate statement defines: the digest of the statement holds what the line says, " \
-                       "and the body of #{DELEGATE} makes the method from it, so put #{DELEGATE} in by:, after reading its body, " \
-                       "and stand on activesupport #{DELEGATION}"
+                       "and #{DELEGATE.keys.join(' and ')} make the method from it, so put #{missing.join(' and ')} in by:, after reading each body, " \
+                       "and stand on activesupport #{missing.map { DELEGATE.fetch(_1) }.join(' and ')}"
       end
       if node.is_a?(Prism::CallNode) && SHARED_LINES.include?(node.name.to_s)
         raise Refused, "#{folder.name} gives #{method}, a reader that #{node.name} makes: Ruby names one shared line of Active Support for every such reader, " \

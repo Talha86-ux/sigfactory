@@ -128,12 +128,12 @@ Its premises are the `by:` methods with every body that the reviewed list holds 
 A method that a call in a class body defines, as `delegate` does, has no def. Name that statement and the shape:
 
 ```ruby
-gives "ActionController::Metal#headers", HEADERS, by: ["ActionDispatch::Response#headers", "Module#delegate"],
+gives "ActionController::Metal#headers", HEADERS, by: ["ActionDispatch::Response#headers", "Module#delegate", "ActiveSupport::Delegation::<<self#generate"],
   defined_by: %(delegate :headers, to: "@_response"), shape: "(*untyped, **untyped)"
 ```
 
 The builder finds the statement once in the files the contract stands on and keeps its digest. The type then stands in an application only while the line Ruby names as the method's source location holds a statement with that digest, and a type of a def only while that line is a def. `shape:` is what the untyped skeleton writes for the method, since no def gives it.
-The digest holds what a `delegate` statement says, and the body of `Module#delegate` makes the method from it, so the builder refuses a `delegate` statement whose `by:` leaves out `Module#delegate`; the contract stands on `lib/active_support/core_ext/module/delegation.rb` with a marker in that body.
+The digest holds what a `delegate` statement says, and `Module#delegate` with the `Delegation.generate` it calls makes the method from it, so the builder refuses a `delegate` statement whose `by:` leaves out either; the contract stands on `lib/active_support/core_ext/module/delegation.rb` and `lib/active_support/delegation.rb` with a marker in each body.
 
 Ruby's own reader of an instance variable, such as one that `attr_internal` makes, has no def and shares its line with every other reader of that call. Name the variable it reads:
 
@@ -145,7 +145,7 @@ The application answers which variable each asked method reads, from the method 
 
 Each `at_run_time ..., assumed:` sentence ships with the contract, and `sigfactory assumed` prints it for an application where a member of the contract is written.
 
-The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a `delegate` statement whose `by:` leaves out `Module#delegate`, a reader that `attr_internal` makes named by `defined_by:` (Ruby names one shared line of Active Support for each: name its variable with `reads:`), a reader that no call names once in the files the contract stands on, a writer of its variable that `by:` leaves out, and a contract under `shapes/`.
+The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a `delegate` statement whose `by:` leaves out `Module#delegate` or `Delegation.generate`, a reader that `attr_internal` makes named by `defined_by:` (Ruby names one shared line of Active Support for each: name its variable with `reads:`), a reader that no call names once in the files the contract stands on, a writer of its variable that `by:` leaves out, and a contract under `shapes/`.
 It never adds a body to the list: read the body with `dependencies/method_review.rb` first.
 
 ## The conformance

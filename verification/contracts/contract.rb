@@ -37,6 +37,9 @@ module Contracts
     HOLDS = %i[guarded assumed free].freeze
     # An instance method as `Owner#name`, the owner named in full.
     INSTANCE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/
+    # A method a type stands on, as the reviewed list keys it: an instance
+    # method, or a method of `class << self` as `Owner::<<self#name`.
+    PREMISE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*(?:::<<self)?#[^\s#.]+\z/
 
     class << self
       def inherited(contract)
@@ -127,8 +130,8 @@ module Contracts
         raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
         by = Array(by)
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
-        wrong = by.reject { _1.is_a?(String) && _1.match?(INSTANCE_METHOD) }
-        raise ArgumentError, "gives #{method}: by: names each method as Owner#name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "gives #{method}: by: names each method as Owner#name, or Owner::<<self#name for a method of class << self, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
         raise ArgumentError, "gives #{method}: defined_by: and shape: go together" unless defined_by.nil? == shape.nil?
         raise ArgumentError, "gives #{method}: defined_by: is the text of one statement" unless defined_by.nil? || (defined_by.is_a?(String) && !defined_by.strip.empty?)
 

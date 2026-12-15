@@ -22,7 +22,7 @@ require "digest"
 require "psych"
 require_relative "../../contract"
 require "readers/schema"
-require_relative "../../../application/portable_flow"
+require "readers/record_lookup"
 
 module Contracts
   class Effects < Contract
@@ -78,7 +78,7 @@ module Contracts
       when Prism::IntegerNode then "::Integer"
       when Prism::TrueNode, Prism::FalseNode then "bool"
       when Prism::CallNode
-        value = PortableFlow.result(node, fixtures, {}, {})
+        value = RecordLookup.result(node, fixtures, {}, {})
         "::#{value[:owner]}" if value && value[:via] == "fixture"
       end
     end
@@ -94,7 +94,7 @@ module Contracts
         next unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
         write = block.body.body.first
         next unless write.is_a?(Prism::LocalVariableWriteNode)
-        fact = PortableFlow.result(write.value, fixtures, {}, {})
+        fact = RecordLookup.result(write.value, fixtures, {}, {})
         next unless fact && fact[:via] == "fixture"
         offsets = []
         conflict = block.breadth_first_search do |n|

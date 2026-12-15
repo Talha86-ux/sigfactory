@@ -19,9 +19,8 @@ require "psych"
 require_relative "../../../contract"
 require "readers/schema"
 require_relative "../../../../pipeline/models"
-require_relative "../../../../application/portable_returns"
-# The lookup of one call, which the effect, action, and scalar stages read too.
-require_relative "../../../../application/portable_flow"
+require "readers/direct_returns"
+require "readers/record_lookup"
 
 module Contracts
   class Flow < Contract
@@ -134,7 +133,7 @@ module Contracts
       body.body.each do |node|
         next unless node.is_a?(Prism::InstanceVariableWriteNode) && writes[node.name] == 1
         next unless node.name.match?(/\A@[a-z_]\w*\z/)
-        value = PortableFlow.result(node.value, fixtures, bindings, models) or next
+        value = RecordLookup.result(node.value, fixtures, bindings, models) or next
         bindings[node.name] = value.merge(line: node.location.start_line)
       end
       bindings
@@ -166,7 +165,7 @@ module Contracts
         node = groups.fetch(model[:owner]).first.last
         methods = (node.body&.body || []).grep(Prism::DefNode)
         raise "Overridden finder" if methods.any? { _1.receiver && %i[find_by find_by!].include?(_1.name) }
-        rows = PortableReturns.scan(node, model, models)
+        rows = DirectReturns.scan(node, model, models)
         returns[model[:owner]] = rows
         members = rows.map { "  def #{_1[:name]}: () -> #{_1[:type]}\n" }.join
         members << "  def reload: () -> self\n" unless model[:blocked].include?("reload")

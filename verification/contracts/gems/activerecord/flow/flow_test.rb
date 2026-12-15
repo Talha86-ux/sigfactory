@@ -87,10 +87,10 @@ class FlowTest < Minitest::Test
     examples = ["stamps.select", "stamps.select(&nil)", "stamps.select { break 1 }", "stamps.reject { return 2 }"]
     examples.each do |expr|
       node = Schema.parse("def chosen = #{expr}").first
-      assert_nil PortableReturns.extract(node, model, { "Stamp" => {} })
+      assert_nil DirectReturns.extract(node, model, { "Stamp" => {} })
     end
     node = Schema.parse("def chosen = stamps.select(&:active)").first
-    assert_equal "::Array[::Stamp]", PortableReturns.extract(node, model, { "Stamp" => {} })[:type]
+    assert_equal "::Array[::Stamp]", DirectReturns.extract(node, model, { "Stamp" => {} })[:type]
   end
 
   PARCEL = { owner: "Parcel", table: "parcels", associations: [], blocked: [],

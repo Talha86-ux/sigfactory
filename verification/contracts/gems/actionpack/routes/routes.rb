@@ -17,7 +17,7 @@ require_relative "route_queries"
 require "readers/controllers"
 require_relative "route_shapes"
 require_relative "../../../../web/portable_application"
-require_relative "../../../../application/portable_returns"
+require "readers/direct_returns"
 
 module Contracts
   class Routes < Contract
@@ -151,7 +151,7 @@ module Contracts
         method = methods.first
         next unless !method.parameters && method.body.is_a?(Prism::StatementsNode) && method.body.body.one?
         read = method.body.body.first
-        next unless PortableReturns.direct(read)
+        next unless DirectReturns.direct(read)
         field = model[:columns].find { _1[:name] == read.name.to_s && _1[:type] == "::String?" }
         next unless field
         { owner: model[:owner], field: field[:name], path:, line: method.location.start_line }

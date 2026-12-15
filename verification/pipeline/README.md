@@ -264,7 +264,7 @@ Compare these stages separately from the booted shop benchmark.
 the previous stages plus single-column find_by and find_by! overloads
 on classes and collection interfaces. String columns can retain their
 type through simple strip and case conversions under standard String
-dispatch. [Direct returns](../application/portable_returns.rb) recognize association
+dispatch. [Direct returns](../readers/direct_returns.rb) recognize association
 lookups by a column of matching type and block filters with no explicit
 break or return. The result describes successful execution. It does not
 guarantee that a row is present or that a predicate can never fail.

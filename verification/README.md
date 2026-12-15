@@ -21,7 +21,6 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [signatures/](signatures) | Whether an app's own signatures agree with the booted app, and whether a signature from outside holds on the app's gems |
 | [readers/](readers) | Nothing of its own: the readers that contracts, stages, and tests share, each a text or a schema in and plain values out. A reader names no stage, no contract, and no report ([how a contract loads one](contracts/README.md#a-reader)) |
 | [pipeline/](pipeline/README.md) | What runs the contracts over an application: the chain of stages, its checks, and the shop smoke plan |
-| [application/](application) | What waits for a home: the shared part of the flow contract and the direct returns it reads |
 | [lean/](lean) | The Lean models of the area directories |
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
 | [targets/](targets) | The target applications, as submodules at their pinned commits: CodeTriage, Lobsters, Writebook, and Campfire. `run.sh` prepares CodeTriage or Lobsters and runs the static portable check on it |

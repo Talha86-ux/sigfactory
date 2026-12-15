@@ -2,9 +2,9 @@
 
 # Direct association filters and one-key lookups only. The inferred
 # result is conditional on normal return and ordinary Rails dispatch.
-require_relative "../readers/schema"
+require_relative "schema"
 
-module PortableReturns
+module DirectReturns
   def self.direct(node)
     node.is_a?(Prism::CallNode) && !node.receiver && !node.arguments && !node.block
   end

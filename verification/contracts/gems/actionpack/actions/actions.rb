@@ -13,7 +13,7 @@
 
 require_relative "../../../contract"
 # The finder of a model that the private method calls.
-require_relative "../../../../application/portable_flow"
+require "readers/record_lookup"
 
 module Contracts
   class Actions < Contract
@@ -95,7 +95,7 @@ module Contracts
       return unless method && !method.parameters && method.body.is_a?(Prism::StatementsNode) && method.body.body.one?
       write = method.body.body.first
       return unless write.is_a?(Prism::InstanceVariableWriteNode)
-      result = PortableFlow.result(write.value, {}, {}, models) or return
+      result = RecordLookup.result(write.value, {}, {}, models) or return
       variable = write.name.to_s
       return unless variable.match?(/\A@[a-z_]\w*\z/)
       conflict = node.breadth_first_search do |n|

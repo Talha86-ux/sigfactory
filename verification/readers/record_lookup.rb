@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# The shared part of the flow contract (contracts/gems/activerecord/flow):
-# what one call gives under the fixture and finder rules, a fixture label
-# or a single-key find_by, which the effect, action, and scalar stages
-# read as well. The contract itself is in its folder.
+# The record one call names, from its text: a fixture label, or a find_by
+# or find_by! with one key of a typed column, on a model or on a direct
+# collection of a record the bindings hold. Several contracts read the
+# same call, so the rule is written once here.
 
-require_relative "../readers/schema"
+require_relative "schema"
 
-module PortableFlow
+module RecordLookup
   def self.result(call, fixtures, bindings, models)
     return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
     args = call.arguments&.arguments

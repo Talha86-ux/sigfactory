@@ -19,7 +19,7 @@ Its report, `calls` and `signatures`, lists each call site and each overload it 
 
 ## Why it is right
 
-No Lean model is about this rule, so the contract has no `certify`. `examples` shows that each overload gives its status and that the status with the nil taken away is refused.
+[`Updates.lean`](Updates.lean) models six paths of one save with no enclosing transaction, and proves the exact set of normal results: nil, true, and false for `update` alone (`exactRange`). `certify` reads the status type of each written overload of `update` and `update!`, and Lean checks (`statusWritten`) that it admits exactly those results: `bool?` for `update`, `true?` for `update!`. `examples` shows that each overload gives its status and that the status with the nil taken away is refused.
 
 ## What it assumes
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Compare caller reads and writes across an old and a new schema and model
-# definition. Uses PortableSchema and PortableUpdates to emit RBS for both
+# definition. Uses PortableSchema and the keyword sets of the update contract to emit RBS for both
 # versions, runs the configured checker on the same caller files, returns the
 # newly broken calls with their locations, and emits a Lean certificate against
 # verification/lean/Migration.lean.
@@ -10,7 +10,7 @@ require "json"
 require "open3"
 require "tmpdir"
 require_relative "portable_schema"
-require_relative "../queries/portable_updates"
+require_relative "../contracts/gems/activerecord/updates/update_keyword_sets"
 require_relative "../application/portable"
 
 module MigrationCompatibility
@@ -68,7 +68,7 @@ module MigrationCompatibility
     report = scan(model_files, schema)
     base = PortableSchema.render(report)
     base += "module ::ActiveSupport\nend\n" unless base.include?("module ::ActiveSupport")
-    with_updates, = PortableUpdates.render(callers, report, base)
+    with_updates, = UpdateKeywordSets.render(callers, report, base)
     [report, with_updates + caller_rbs]
   end
 

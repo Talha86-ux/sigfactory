@@ -1,17 +1,16 @@
 # frozen_string_literal: true
 
-# The shared part of the update contract (contracts/gems/activerecord/updates):
-# the keyword sets of update and update! that the source calls them with,
-# and the signatures they give one model, which the migration check reads
-# as well. The contract itself, with the lines it stands on, is in its
-# folder.
+# The keyword sets of update and update! that the source calls them with,
+# and the signatures they give one model. The update contract (updates.rb
+# beside this file) writes them, and the migration check
+# (models/migration_compatibility.rb) reads them as well.
 #
 # Restrict update calls to nonempty keyword sets seen in the source
 # and supported by one model. Never infer an input type from its value.
-require_relative "../models/portable_schema"
-require_relative "../application/portable_includers"
+require_relative "../../../../models/portable_schema"
+require_relative "../../../../application/portable_includers"
 
-module PortableUpdates
+module UpdateKeywordSets
   def self.calls(files)
     rows = []
     files.each do |path, source|

@@ -291,7 +291,7 @@ with positive and negative Steep probes.
 
 ### Transaction status and model commands
 
-[Update](../lean/Update.lean) models six paths for one save without an enclosing
+[The update contract's Lean model](../contracts/gems/activerecord/updates/Updates.lean) models six paths for one save without an enclosing
 transaction. It proves the exact set of normal return values for these
 paths and identifies when a true status can coincide with a rollback.
 The model distinguishes a callback throwing :abort from a callback
@@ -307,7 +307,7 @@ back at before_commit can return true while leaving the old row in place.
 A rollback raised after the commit cannot undo the write.
 
 The update contract ([contracts/gems/activerecord/updates](../contracts/gems/activerecord/updates/),
-its shared part in [queries/portable_updates.rb](../queries/portable_updates.rb)) collects nonempty sets of
+its keyword sets in [update_keyword_sets.rb](../contracts/gems/activerecord/updates/update_keyword_sets.rb)) collects nonempty sets of
 keyword names used at update sites. It intersects each set with the
 model's supported columns and standard writer domains. It assumes
 ordinary Rails coercions and emits a subset of valid calls. A matching

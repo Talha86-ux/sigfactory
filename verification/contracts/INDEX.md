@@ -101,7 +101,7 @@ update and update! with a keyword set that the source uses and one model support
 - Takes for true: The syntax identifies keyword sets only, not the actual receiver
 - Takes for true: Standard setters, validated primitive inputs and ordinary Rails save behavior
 - Takes for true: No enclosing transaction or application overrides
-- Lean model: none
+- Lean model: [Updates.lean](gems/activerecord/updates/Updates.lean)
 
 ### predicates
 

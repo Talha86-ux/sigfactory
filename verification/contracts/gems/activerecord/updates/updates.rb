@@ -13,7 +13,7 @@
 require_relative "../../../contract"
 # The keyword sets and the signatures they give, which the migration check
 # reads as well.
-require_relative "../../../../queries/portable_updates"
+require_relative "update_keyword_sets"
 
 module Contracts
   class Updates < Contract
@@ -39,7 +39,7 @@ module Contracts
     # the datetime columns.
     def self.write(page)
       datetime = page.observed["datetime_write"] == true
-      added, notes = PortableUpdates.render(page.files, page.report, "", datetime:)
+      added, notes = UpdateKeywordSets.render(page.files, page.report, "", datetime:)
       # The write probe of the chain reads the signatures, an empty list too.
       page.note(calls: notes.fetch(:calls), signatures: notes.fetch(:signatures))
       page.add(added)
@@ -55,6 +55,20 @@ module Contracts
         status = row.fetch("status")
         probe.accepts call, x: "::#{row.fetch('owner')}", **values, as: status
         probe.refuses call, x: "::#{row.fetch('owner')}", **values, as: status.delete_suffix("?")
+      end
+    end
+
+    STATUSES = { "bool?" => ".boolOrNil", "true?" => ".trueOrNil" }.freeze
+
+    # Each written overload of update and update! of a model the report
+    # typed: its status admits exactly the normal results of one save.
+    def self.certify(lean, report, signatures)
+      report.fetch("signatures").map { _1.values_at("owner", "name") }.uniq.each do |owner, name|
+        signatures.methods("::#{owner}", name, kind: :instance).flat_map(&:overloads).each do |overload|
+          status = STATUSES.fetch(overload.method_type.type.return_type.to_s, ".other")
+          lean.decide "statusWritten", name == "update!", status,
+            about: "::#{owner}##{name}: the status gives each normal result of the save, and no other"
+        end
       end
     end
   end

@@ -2,7 +2,7 @@
 -- before the status assignment differs from rollback at commit time.
 import Std
 
-namespace Sigfactory.Update
+namespace Sigfactory.Updates
 
 inductive Phase where
   | success | abort | beforeUpdate | afterUpdate | beforeCommit | afterCommit
@@ -46,9 +46,39 @@ def casesToConformance : List (String × Phase) :=
   [("success", .success), ("abort", .abort), ("before_update", .beforeUpdate),
    ("after_update", .afterUpdate), ("before_commit", .beforeCommit), ("after_commit", .afterCommit)]
 
-end Sigfactory.Update
+-- The checker below holds a written status type to `allows`, for the
+-- update and update! of one run.
 
-open Sigfactory.Update
+def allowed (bang : Bool) (v : Option Bool) : Bool :=
+  v == none || v == some true || (!bang && v == some false)
+
+theorem allowed_iff (bang : Bool) (v : Option Bool) : allowed bang v = true ↔ allows bang v := by
+  cases bang <;> rcases v with _ | _ | _ <;> simp [allowed, allows]
+
+-- The status type a signature gives: `bool?`, `true?`, or any other.
+inductive Status where
+  | boolOrNil
+  | trueOrNil
+  | other
+  deriving DecidableEq
+
+def admits : Status → Option Bool → Bool
+  | .boolOrNil, _ => true
+  | .trueOrNil, v => v == none || v == some true
+  | .other, _ => false
+
+-- The written status admits exactly the normal results of the save.
+def statusWritten (bang : Bool) (written : Status) : Bool :=
+  [none, some true, some false].all fun v => admits written v == allowed bang v
+
+theorem written_status_is_the_exact_range (bang : Bool) (written : Status) (h : statusWritten bang written = true)
+    (v : Option Bool) : admits written v = true ↔ ∃ p, (run bang p).outcome = .normal v := by
+  rw [← exactRange, ← allowed_iff]
+  cases bang <;> cases written <;> rcases v with _ | _ | _ <;> simp_all [statusWritten, admits, allowed]
+
+end Sigfactory.Updates
+
+open Sigfactory.Updates
 
 def main : IO Unit := do
   for (name, bang) in [("update", false), ("update!", true), ("paid!", true), ("toggle!", false)] do

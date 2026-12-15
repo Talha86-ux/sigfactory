@@ -1,4 +1,4 @@
 feature: Record updates
 calls: [update, update!]
-lean: [Update]
+lean: [Updates]
 checked_on: []

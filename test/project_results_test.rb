@@ -32,6 +32,7 @@ class ProjectResultsTest < Minitest::Test
       def picked: (untyped item) -> untyped
       def pair: (untyped item) -> untyped
       def counted: (untyped item) -> untyped
+      def firsts: (untyped item) -> untyped
     end
   RBS
 
@@ -101,6 +102,8 @@ class ProjectResultsTest < Minitest::Test
       end
 
       def counted(item) = Integer("1", exception: item)
+
+      def firsts(item) = [1].first(item)
     end
   RUBY
 
@@ -122,7 +125,10 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Result.new(path: PATH, line: 54, owner: "::ProbeLoose", name: "picked", singleton: false, body: "untyped", body_text: "if item item.size end", returns: []),
     Sigfactory::Results::Result.new(path: PATH, line: 60, owner: "::ProbeLoose", name: "pair", singleton: false, body: "bot", body_text: "return 2, 3", returns: ["untyped", "[::Integer, ::Integer]"]),
     # An untyped keyword chooses the overload too: exception: false gives nil.
-    Sigfactory::Results::Result.new(path: PATH, line: 65, owner: "::ProbeLoose", name: "counted", singleton: false, body: "untyped", body_text: "Integer(\"1\", exception: item)", returns: [])
+    Sigfactory::Results::Result.new(path: PATH, line: 65, owner: "::ProbeLoose", name: "counted", singleton: false, body: "untyped", body_text: "Integer(\"1\", exception: item)", returns: []),
+    # One argument reaches only first(n), so the overload by an untyped
+    # argument does not matter.
+    Sigfactory::Results::Result.new(path: PATH, line: 67, owner: "::ProbeLoose", name: "firsts", singleton: false, body: "::Array[::Integer]", body_text: "[1].first(item)", returns: [])
   ].freeze
 
   EXPECTED_ASSIGNMENTS = [

@@ -9,6 +9,7 @@ require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
 require_relative "nil_reads"
+require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
@@ -29,6 +30,7 @@ module Sigfactory
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
+    # @rbs @alias_builder: untyped
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -774,6 +776,7 @@ module Sigfactory
       end
       service.update(changes: changes)
       @loaded = true
+      @alias_builder = nil
       @checked.clear
       changes
     end
@@ -1324,7 +1327,63 @@ module Sigfactory
       parts ? parts.any? { untyped_part?(_1, typing) } : untyped_value?(node, typing)
     end
 
+    # Whether a call in the node passes an untyped argument to a method
+    # whose overloads that the call's shape can reach return different
+    # types (Overloads.agree?). Where they all return one type, Steep's
+    # type holds whichever of them it picked.
     # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs block: bool
+    #: (untyped, untyped, ?block: bool) -> bool
+    def overload_by_untyped?(node, typing, block: false)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return false if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+      if %i[block numblock itblock].include?(node.type)
+        return overload_by_untyped?(node.children[0], typing, block: true) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
+      end
+
+      arguments = node.children.drop(2)
+      if %i[send csend].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
+        call = begin
+          typing.call_of(node: node)
+        rescue StandardError
+          nil
+        end
+        decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
+        shape = call_shape(arguments, block)
+        return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member), shape) }
+      end
+      node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+
+    # What a call passes, as Overloads reads it.
+    # @rbs arguments: Array[untyped]
+    # @rbs block: bool
+    #: (Array[untyped], bool) -> Overloads::Call
+    def call_shape(arguments, block)
+      named = arguments.select { _1.is_a?(::Parser::AST::Node) && _1.type == :kwargs }
+      pairs = named.flat_map(&:children)
+      positional = arguments.reject { named.include?(_1) || (_1.is_a?(::Parser::AST::Node) && _1.type == :block_pass) }
+      Overloads::Call.new(
+        positionals: positional.count { !(_1.is_a?(::Parser::AST::Node) && _1.type == :splat) },
+        splat: positional.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat },
+        keywords: pairs.filter_map { _1.type == :pair && %i[sym str].include?(_1.children[0].type) ? _1.children[0].children[0].to_s : nil },
+        keyword_splat: pairs.any? { _1.type != :pair || !%i[sym str].include?(_1.children[0].type) },
+        block: block || arguments.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
+      )
+    end
+
+    # Each overload of a method as Overloads reads it. An overload with
+    # type parameters of its own returns what each call makes of them, so
+    # its text says nothing alone: it is written as returning a type no
+    # other overload can, and so disagrees with every other one.
+    # @rbs member: untyped
+    #: (untyped) -> Array[Overloads::Overload]
+    def overloads_of(member)
+      overloads = member.respond_to?(:overloads) ? member.overloads.map(&:method_type) : [] #: Array[untyped]
+      overloads.each_with_index.map do |method_type, index|
+        function = method_type.type
+        returns = method_type.type_params.empty? ? expanded_alias(function.return_type).to_s : "    # @rbs node: untyped
     # @rbs typing: untyped
     #: (untyped, untyped) -> bool
     def overload_by_untyped?(node, typing)
@@ -1341,6 +1400,47 @@ module Sigfactory
         return true if decls.any? { |decl| (member = decl.method_def.member).respond_to?(:overloads) && member.overloads.size > 1 }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+#{index}"
+        block = method_type.block && (method_type.block.required ? "required" : "optional")
+        if function.is_a?(::RBS::Types::Function)
+          Overloads::Overload.new(
+            required: function.required_positionals.size + function.trailing_positionals.size,
+            optional: function.optional_positionals.size, rest: !function.rest_positionals.nil?,
+            required_keywords: function.required_keywords.keys.map(&:to_s), optional_keywords: function.optional_keywords.keys.map(&:to_s),
+            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false
+          )
+        else
+          Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
+                                  block: block, returns: returns, any: true)
+        end
+      end
+    end
+
+    # A type with every alias in it written out, so two overloads that
+    # name one type by two names agree. A recursive alias is left as it is
+    # past a few steps.
+    # @rbs type: untyped
+    # @rbs depth: Integer
+    #: (untyped, ?Integer) -> untyped
+    def expanded_alias(type, depth = 0)
+      return type if depth > 8
+
+      if type.is_a?(::RBS::Types::Alias)
+        builder = alias_builder or return type
+        expanded = begin
+          builder.expand_alias2(type.name, type.args)
+        rescue StandardError
+          nil
+        end
+        return expanded ? expanded_alias(expanded, depth + 1) : type
+      end
+      type.respond_to?(:map_type) ? type.map_type { expanded_alias(_1, depth + 1) } : type
+    end
+
+    #: () -> untyped
+    def alias_builder
+      @alias_builder ||= service.signature_services.values.first&.latest_builder
     end
 
     # @rbs node: untyped

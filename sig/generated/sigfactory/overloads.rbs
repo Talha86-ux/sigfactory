@@ -1,0 +1,87 @@
+# Generated from lib/sigfactory/overloads.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a call that passes an untyped argument gives one type whatever
+  # overload the checker picks. The checker takes the first overload an
+  # untyped argument fits, so its type holds for that overload alone; the
+  # type is still exact when every overload the call's shape can reach
+  # returns the same type, as `where(id: x)` gives the relation whichever
+  # overload takes the hash. An overload is reachable when it takes as many
+  # positional arguments as the call passes, takes its keywords, and takes
+  # or leaves out a block as the call does: a parameter at a position takes
+  # some value, so the shape alone decides. Return types are compared as
+  # text, after the caller expands aliases; never by subtyping.
+  #
+  # It knows no checker, no RBS, and no Ruby syntax.
+  module Overloads
+    # One overload: its positional parameters, its keywords, whether it
+    # takes any keywords and any positionals beyond the named ones (`?` and
+    # `...` take everything), its block, and the type it returns.
+    # block: nil when it takes none, "optional", or "required".
+    class Overload < Data
+      attr_reader required(): Integer
+
+      attr_reader optional(): Integer
+
+      attr_reader rest(): bool
+
+      attr_reader required_keywords(): Array[String]
+
+      attr_reader optional_keywords(): Array[String]
+
+      attr_reader rest_keywords(): bool
+
+      attr_reader block(): String?
+
+      attr_reader returns(): String
+
+      attr_reader any(): bool
+
+      def self.new: (Integer required, Integer optional, bool rest, Array[String] required_keywords, Array[String] optional_keywords, bool rest_keywords, String? block, String returns, bool any) -> instance
+                  | (required: Integer, optional: Integer, rest: bool, required_keywords: Array[String], optional_keywords: Array[String], rest_keywords: bool, block: String?, returns: String, any: bool) -> instance
+
+      def self.members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any ]
+
+      def members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any ]
+    end
+
+    # What a call passes: positional arguments, with whether one is a
+    # splat (so the count is only a floor), the keywords it names, whether
+    # it splats a hash into keywords, and whether it passes a block.
+    class Call < Data
+      attr_reader positionals(): Integer
+
+      attr_reader splat(): bool
+
+      attr_reader keywords(): Array[String]
+
+      attr_reader keyword_splat(): bool
+
+      attr_reader block(): bool
+
+      def self.new: (Integer positionals, bool splat, Array[String] keywords, bool keyword_splat, bool block) -> instance
+                  | (positionals: Integer, splat: bool, keywords: Array[String], keyword_splat: bool, block: bool) -> instance
+
+      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+
+      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+    end
+
+    # Whether every overload the call can reach returns the same type.
+    # @rbs overloads: Array[Overload]
+    # @rbs call: Call
+    # : (Array[Overload], Call) -> bool
+    def self.agree?: (Array[Overload], Call) -> bool
+
+    # @rbs overload: Overload
+    # @rbs call: Call
+    # : (Overload, Call) -> bool
+    def self.reachable?: (Overload, Call) -> bool
+
+    # @rbs overload: Overload
+    # @rbs count: Integer
+    # @rbs splat: bool
+    # : (Overload, Integer, bool) -> bool
+    def self.positionals_fit?: (Overload, Integer, bool) -> bool
+  end
+end

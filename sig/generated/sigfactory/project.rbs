@@ -6,6 +6,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @alias_builder: untyped
+
     @checked: Set[Pathname]
 
     @loaded: bool
@@ -622,10 +624,40 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def untyped_part?: (untyped, untyped) -> bool
 
+    # Whether a call in the node passes an untyped argument to a method
+    # whose overloads that the call's shape can reach return different
+    # types (Overloads.agree?). Where they all return one type, Steep's
+    # type holds whichever of them it picked.
     # @rbs node: untyped
     # @rbs typing: untyped
-    # : (untyped, untyped) -> bool
-    def overload_by_untyped?: (untyped, untyped) -> bool
+    # @rbs block: bool
+    # : (untyped, untyped, ?block: bool) -> bool
+    def overload_by_untyped?: (untyped, untyped, ?block: bool) -> bool
+
+    # What a call passes, as Overloads reads it.
+    # @rbs arguments: Array[untyped]
+    # @rbs block: bool
+    # : (Array[untyped], bool) -> Overloads::Call
+    def call_shape: (Array[untyped], bool) -> Overloads::Call
+
+    # Each overload of a method as Overloads reads it. An overload with
+    # type parameters of its own returns what each call makes of them, so
+    # its text says nothing alone: it is written as returning a type no
+    # other overload can, and so disagrees with every other one.
+    # @rbs member: untyped
+    # : (untyped) -> Array[Overloads::Overload]
+    def overloads_of: (untyped) -> Array[Overloads::Overload]
+
+    # A type with every alias in it written out, so two overloads that
+    # name one type by two names agree. A recursive alias is left as it is
+    # past a few steps.
+    # @rbs type: untyped
+    # @rbs depth: Integer
+    # : (untyped, ?Integer) -> untyped
+    def expanded_alias: (untyped, ?Integer) -> untyped
+
+    # : () -> untyped
+    def alias_builder: () -> untyped
 
     # @rbs node: untyped
     # @rbs typing: untyped

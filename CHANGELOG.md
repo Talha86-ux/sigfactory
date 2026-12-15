@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With `Sigfactory.types_from_bodies = true`, a value that an untyped argument passes to a method with several overloads keeps its type when every overload the call can reach returns the same type, as `Model.where(untyped)` or `Model.new(untyped)` do. Before, any untyped argument to such a method made the value untyped. A call whose reachable overloads return different types, as `Model.find(untyped)` with a record and an array, stays untyped.
+
 - A model with `delegated_type` now has a type for the readers Active Record makes for each listed class: `entry.message?` is `bool`, and `entry.message` is `Message` or nil, so `entry.message&.subjcet` is refused. Both were untyped. The booted app says which classes each model lists, and the types are written only while the app holds the body of `define_delegated_type_methods` that sigfactory checked and the method is the one it made. The role itself, `entry.entryable`, stays untyped: Active Record gives a record of whatever class the type column names, also one outside the list. `sigfactory assumed` prints what the types take for granted.
 
 - `sigfactory untyped` lists the app's own entries first and counts, by gem, the classes and modules of gems that no signature the app reads declares, which an app with no RBS collection has by the hundred. `--all` lists each, and `--json` gives every entry with its `library`. Such an entry has no fix line any more: sigfactory has no type of its own for it yet, and there is nothing the app must do. The fix of a class with no signature that is not a gem's says to declare it under `sig/`, not to add one from gem_rbs_collection.

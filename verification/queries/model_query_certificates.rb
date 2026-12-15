@@ -25,13 +25,6 @@ module ModelQueryCertificates
     raise "Changed new contract" unless methods == expected
   end
 
-  def self.verify_pluck(members, types, kind)
-    return if types.empty?
-    actual = definition(members, :pluck, kind).map(&:to_s).sort
-    expected = PortableModelQueries.pluck_arms(types).map { RBS::Parser.parse_method_type(_1).to_s }.sort
-    raise "Changed pluck result" unless actual == expected
-  end
-
   def self.verify_enum_macros(members, enums)
     return if enums.empty?
     actual = definition(members, :enum, :singleton).map(&:to_s).sort
@@ -141,16 +134,6 @@ module ModelQueryCertificates
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
       verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
-      # A column no type is read for plucks untyped values.
-      untyped_columns = row.fetch("pluck_untyped", [])
-      raise "Changed untyped pluck columns" if untyped_columns.any? { row.fetch("pluck_types").key?(_1) || !_1.match?(/\A[a-z_]\w*\z/) }
-      pluck = row.fetch("pluck_types").merge(untyped_columns.to_h { [_1, "untyped"] })
-      # The class and a relation read the table's rows (contracts/gems/
-      # activerecord/plucked_columns); a collection maps its records.
-      rows = pluck.merge(row.fetch("stored_types"))
-      raise "Changed stored pluck columns" unless (row.fetch("stored_types").keys - row.fetch("pluck_types").keys).empty?
-      verify_pluck(relation, rows, :instance)
-      verify_pluck(model, rows, :singleton) if row.fetch("class_pluck")
       includes = row.fetch("includes")
       if includes.any?
         typed = definition(relation, :includes, :instance).map(&:to_s)
@@ -160,10 +143,6 @@ module ModelQueryCertificates
         several = typed[1].to_s
         raise "Changed include contract" unless typed.size == 2 && typed.first == expected &&
           several.end_with?(" -> ::#{name}::_Query") && includes.all? { several.include?(_1) }
-      end
-      if row.fetch("collection")
-        collection = members(declarations, "::#{name}::_Rows")
-        verify_pluck(collection, pluck, :instance)
       end
       enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{row.fetch("fields").keys.to_s}).model = #{name.dump} := rfl",

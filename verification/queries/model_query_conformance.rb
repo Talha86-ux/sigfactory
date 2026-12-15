@@ -509,20 +509,9 @@ module ModelQueryConformance
     collection.build
     missing_label = collection.pluck(:label).include?(nil)
     raise "Unsaved collection value did not appear in pluck" unless missing_label
-    # Two columns come back in the order asked for. A repeated column is
-    # present twice. A column with no value is nil inside the pair.
-    ordered_pair = Parcel.where(id: nested.id).pluck(:label, :description)
-    flipped = Parcel.where(id: nested.id).pluck(:description, :label)
-    duplicate = Parcel.where(id: nested.id).pluck(:label, :label)
-    blank_row = Parcel.create!(shelf:, keeper:, label: "blank")
-    blank = Parcel.where(id: blank_row.id).pluck(:seen_at, :label)
-    pluck_rows = {
-      ordered: ordered_pair == [[nested.label, nil]],
-      flipped: flipped == [[nil, nested.label]],
-      duplicate: duplicate == [[nested.label, nested.label]],
-      nil_kept: blank == [[nil, "blank"]]
-    }
-    raise "Unexpected pluck rows #{pluck_rows}" unless pluck_rows.values.all?
+    # The plucks moved to contracts/gems/activerecord/column_plucks. The
+    # row they made stays, so the rows the later checks read keep their ids.
+    Parcel.create!(shelf:, keeper:, label: "blank")
 
     destroyed = scoped.destroy_all
     retained = base_query.where(label: "blocked").destroy_all
@@ -547,7 +536,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
-      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, joins:, pluck_rows:,
+      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, joins:,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],

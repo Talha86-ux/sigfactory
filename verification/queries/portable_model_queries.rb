@@ -22,7 +22,7 @@ module PortableModelQueries
       "Reflection.add_reflection(self, name, reflection)"
     ],
     "lib/active_record/enum.rb" => PortableEnum::MARKERS,
-    "lib/active_record/relation/calculations.rb" => ["def pluck(*column_names)", "type_cast_pluck_values(result, columns)", "value.to_i"],
+    "lib/active_record/relation/calculations.rb" => ["value.to_i"],
     "lib/active_record/scoping/named.rb" => [["extension = Module.new(&block) if block", "extension = Module.new(&block).freeze if block"],
       ["scope = all._exec_scope(*args, &body)", "scope = all._exec_scope(*args, **kwargs, &scope_body)"], "scope = scope.extending(extension) if extension"],
     "lib/active_record/relation/spawn_methods.rb" => ["already_in_scope?(model.scope_registry) ? model.all : clone"],
@@ -143,23 +143,6 @@ module PortableModelQueries
       type = column[:type].to_s.end_with?("?") ? column[:type] : "(#{column[:type]})?"
       ["#{edge[:name]}", "(\"#{table}.id\") -> ::Array[#{type}]"]
     end.uniq
-  end
-
-  # Two columns come back as a pair in the order asked for, including a
-  # column asked for twice. A column stays nil when the row has no value
-  # there. Three or more stay an untyped row: every ordered triple would
-  # grow with the cube of the columns.
-  def self.pluck_arms(types)
-    return [] if types.empty?
-    names = types.keys.map { ":#{_1}" }.join(" | ")
-    single = types.map { |field, type| "(:#{field}) -> ::Array[#{type}]" }
-    pair = types.flat_map do |left, left_type|
-      types.map do |right, right_type|
-        "(:#{left}, :#{right}) -> ::Array[[(#{left_type}), (#{right_type})]]"
-      end
-    end
-    rest = "((#{names}), (#{names}), (#{names}), *(#{names})) -> ::Array[::Array[untyped]]"
-    single + pair + [rest]
   end
 
   # others are the model's other associations, which the contract did not
@@ -284,49 +267,9 @@ module PortableModelQueries
   end
 
   def self.probe_extra(signature, report)
-    [probe_joins(signature, report), probe_pluck(signature, report), probe_collection_queries(signature, report)].reduce({ accepted: 0, rejected: 0 }) do |sum, part|
+    [probe_joins(signature, report), probe_collection_queries(signature, report)].reduce({ accepted: 0, rejected: 0 }) do |sum, part|
       { accepted: sum[:accepted] + part[:accepted], rejected: sum[:rejected] + part[:rejected] }
     end
-  end
-
-  # A swapped pair is a different tuple. The probe asks for the columns in
-  # one order and declares the other, which the two types do not share.
-  def self.probe_pluck(signature, report)
-    model = report.fetch(:models, []).find do |row|
-      pluck_pair(row[:pluck_types] || {})
-    end
-    return { accepted: 0, rejected: 0 } unless model
-    left, right = pluck_pair(model.fetch(:pluck_types))
-    left_type = model.fetch(:pluck_types).fetch(left)
-    right_type = model.fetch(:pluck_types).fetch(right)
-    owner = "::#{model.fetch(:name)}"
-    ruby = <<~RUBY
-      class SigfactoryPluckProbe
-        def one = #{owner}.pluck(:#{left})
-        def pair = #{owner}.pluck(:#{left}, :#{right})
-        def same = #{owner}.pluck(:#{left}, :#{left})
-        def swapped = #{owner}.pluck(:#{left}, :#{right})
-        def triple = #{owner}.pluck(:#{left}, :#{right}, :#{left})
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryPluckProbe
-        def one: () -> ::Array[#{left_type}]
-        def pair: () -> ::Array[[(#{left_type}), (#{right_type})]]
-        def same: () -> ::Array[[(#{left_type}), (#{left_type})]]
-        def swapped: () -> ::Array[[(#{right_type}), (#{left_type})]]
-        def triple: () -> ::Array[::Array[untyped]]
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/pluck_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected = [[5, "Ruby::MethodBodyTypeMismatch"]]
-    raise "Unexpected pluck diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 4, rejected: expected.size }
-  end
-
-  def self.pluck_pair(types)
-    types.to_a.combination(2).find { |(_, left), (_, right)| left != right && left.match?(/\A::/) && right.match?(/\A::/) }
-      &.map(&:first)
   end
 
   def self.probe_joins(signature, report)
@@ -492,17 +435,13 @@ module PortableModelQueries
       expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
       raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
     end
-    if observation["sources"]&.key?("lib/active_record/relation/calculations.rb")
-      expected = %w[ordered flipped duplicate nil_kept]
-      raise "Unexpected pluck rows #{observation["pluck_rows"]}" unless observation["pluck_rows"]&.slice(*expected) == expected.to_h { [_1, true] }
-    end
   end
 
   # The families that are methods of this file, in the order they run.
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[nested_members enum_members aggregates joins plucks construction].freeze
+  MEMBERS = %i[nested_members enum_members aggregates joins construction].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -693,29 +632,6 @@ module PortableModelQueries
     sheet.facts.merge!(includes: association_names, left_arms:)
   end
 
-  def self.plucks(sheet, _survey)
-    # A column no type is read for plucks untyped values.
-    pluck_untyped = sheet.model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] }
-      .select { _1.match?(PortableSchema::IDENT) && !sheet.pluck.key?(_1) }.uniq
-    untyped = pluck_untyped.to_h { [_1, "untyped"] }
-    # The class and a relation read the table's rows; a collection maps
-    # its loaded records, which can be built and not saved.
-    rows = sheet.pluck.merge(sheet.stored.slice(*sheet.pluck.keys))
-    text = lambda do |types|
-      arms = pluck_arms(types.merge(untyped))
-      arms.empty? ? "" : "  def pluck: #{arms.join("\n    | ")}\n"
-    end
-    class_pluck = !sheet.overridden.include?(:pluck)
-    sheet.member(:pluck, on_class(text.(rows)), on: %i[model]) if class_pluck
-    sheet.member(:pluck, text.(sheet.pluck), on: %i[collection])
-    sheet.member(:pluck, text.(rows), on: %i[relation])
-    left_arms = sheet.facts.fetch(:left_arms)
-    sheet.member(:pluck, "  def pluck: #{(left_arms.map(&:last) + pluck_arms(rows)).join("\n    | ")}\n", on: %i[left]) if left_arms.any?
-    sheet.facts.merge!(pluck_untyped:, class_pluck:)
-  end
-
-  # Model.new takes what create! takes where the model keeps Active
-  # Record's new and initialize and every writer of its own is read.
   def self.construction(sheet, survey)
     target = sheet.target
     class_construct = survey.construction && !sheet.overridden.include?(:new) &&
@@ -748,9 +664,8 @@ module PortableModelQueries
   def self.row(survey, sheet)
     found = ->(*names) { names.to_h { [_1, sheet.facts.fetch(_1)] } }
     { name: sheet.name, fields: sheet.write, query_types: sheet.where,
-      **found.(:pluck_untyped),
       pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
-      **found.(:collection, :class_pluck, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
+      **found.(:collection, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :money_fields, :class_aggregates,
         :aliases, :nested_attributes, :validations, :factories, :string_builders),
       sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },

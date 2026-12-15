@@ -472,6 +472,18 @@ A model's has_many, has_one, belongs_to, and has_and_belongs_to_many take each t
 - Takes for true: A class body declares its associations with literal names
 - Lean model: [AssociationMacros.lean](gems/activerecord/association_macros/AssociationMacros.lean)
 
+### column_plucks
+
+pluck of one column gives an Array of the column's type, of two columns an Array of pairs in the order asked for, and of three or more an Array of untyped rows, on the class, a relation, a collection, and a left-joined relation.
+
+- Folder: [gems/activerecord/column_plucks](gems/activerecord/column_plucks/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record pluck, with no custom pluck on the relation
+- Takes for true: A model that defines pluck on its class keeps its own
+- Lean model: [ColumnPlucks.lean](gems/activerecord/column_plucks/ColumnPlucks.lean)
+
 ### column_predicates
 
 Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared.

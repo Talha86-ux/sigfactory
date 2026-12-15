@@ -4,8 +4,8 @@
 # read the table's rows, so each element is a value. README.md beside
 # this file says what it stands on.
 #
-# It puts the element type on the sheets (`stored`), and the model query
-# stage writes it into the pluck of the class, of a relation, and of a
+# It puts the element type on the sheets (`stored`), and the pluck
+# contract (column_plucks) writes it into the pluck of the class, of a relation, and of a
 # left-joined relation. The pluck of a collection keeps the nil: a
 # collection maps its loaded records, and a record built on it and not
 # saved gives nil. The reader of the column, and `[]`, keep it too.

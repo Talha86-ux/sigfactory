@@ -5,7 +5,7 @@ pluck of a NOT NULL column, on the class and on a relation.
 ## What it says
 
 For each model, each NOT NULL column that [saved column readers](../saved_column_readers/README.md) speaks of (integer, bigint, string, text, boolean, and, as a part, datetime; no normalization and no other codec), whose pluck the stages before wrote with the column's own type: the element of a pluck of the column has no nil.
-It puts that type on the model's sheet as `stored`, and the model query stage writes it into the pluck of the class, of a relation, and of a relation after a left join.
+It puts that type on the model's sheet as `stored`, and [column plucks](../column_plucks/README.md) writes it into the pluck of the class, of a relation, and of a relation after a left join.
 
 It leaves the nil in:
 

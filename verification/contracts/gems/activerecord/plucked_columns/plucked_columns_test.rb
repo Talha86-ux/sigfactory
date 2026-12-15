@@ -4,15 +4,15 @@
 # NOT NULL column of a kind its conformance saw gets a stored type with
 # no nil; a column that may hold NULL, one the model normalizes, one of
 # another kind, and one whose pluck a stage wrote otherwise get none;
-# nothing is put on a sheet when no conformance ran; and the model query
-# stage writes the stored type into the pluck of the class and of a
-# relation, while a collection keeps the nil.
+# nothing is put on a sheet when no conformance ran; and the pluck
+# contract (column_plucks) writes the stored type into the pluck of the
+# class and of a relation, while a collection keeps the nil.
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
 require_relative "plucked_columns"
 require_relative "../../../../queries/portable_model_sheet"
-require_relative "../../../../queries/portable_model_queries"
+require_relative "../column_plucks/column_plucks"
 
 class PluckedColumnsTest < Minitest::Test
   include Contracts::ContractCase
@@ -62,11 +62,11 @@ class PluckedColumnsTest < Minitest::Test
     assert_equal "no conformance ran", report.fetch(:unresolved)
   end
 
-  def test_the_stage_writes_the_stored_type_for_the_class_and_a_relation_and_not_a_collection
+  def test_the_pluck_contract_writes_the_stored_type_for_the_class_and_a_relation_and_not_a_collection
     parcel = sheet
     written_on(parcel)
-    parcel.found(left_arms: [])
-    PortableModelQueries.plucks(parcel, nil)
+    parcel.found(left_arms: [], collection: true)
+    Contracts::ColumnPlucks.plucks(parcel)
     assert_includes parcel.members(:model), "(:label) -> ::Array[::String]"
     assert_includes parcel.members(:relation), "(:label) -> ::Array[::String]"
     assert_includes parcel.members(:relation), "(:note) -> ::Array[::String?]"

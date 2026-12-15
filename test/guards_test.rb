@@ -149,6 +149,18 @@ class GuardsTest < Minitest::Test
     assert_equal [[["orders.rb", 5, "::OrdersController & ::Sigfactory::Devise::_SignedMember"]], []], notes(files:, controllers:)
   end
 
+  # A callback that runs after the guard runs before the action too: one
+  # that signs the member out, or a block, which may, leaves nil.
+  def test_a_later_callback_that_can_sign_out_takes_the_note_away
+    later = Sigfactory::Facts::ActionCallback.new(method: "forget", only: %w[show], except: [], conditional: true)
+    block = later.with(method: nil, only: nil)
+    controllers = ->(callback) { [ORDERS_CONTROLLER.with(callbacks: [*ORDERS_CONTROLLER.callbacks, callback])] }
+
+    assert_equal [[], []], notes(controllers: controllers.(later))
+    assert_equal [[], []], notes(controllers: controllers.(block))
+    assert_equal 2, notes(controllers: controllers.(later.with(method: "receipt"))).first.size
+  end
+
   def test_a_line_that_has_a_note_already_is_left
     assert_equal [[["orders.rb", 23, "::OrdersController & ::Sigfactory::Devise::_SignedMember"]], []],
                  notes(taken: { "orders.rb" => Set[4, 5] })

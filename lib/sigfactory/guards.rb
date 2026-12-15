@@ -233,13 +233,15 @@ module Sigfactory
       def guards?(controller, action, guard)
         return false unless rooted?(controller.name)
 
-        runs = controller.callbacks.any? do |callback|
-          next false unless callback.method == guard.callback && !callback.conditional
-          next false if (only = callback.only) && !only.include?(action)
+        reaches = ->(callback) { (callback.only.nil? || callback.only.include?(action)) && !callback.except.include?(action) }
+        at = controller.callbacks.index { _1.method == guard.callback && !_1.conditional && reaches.(_1) }
+        return false unless at && stops?(controller.name, guard)
 
-          !callback.except.include?(action)
+        # A callback that runs after the guard can sign out before the
+        # action, as a block can, and a conditional one may run.
+        controller.callbacks.drop(at + 1).select(&reaches).none? do |callback|
+          (name = callback.method).nil? || clears?(controller.name, name.to_sym, guard, Set.new)
         end
-        runs && stops?(controller.name, guard)
       end
 
       # Whether the callback the controller runs stops the request unless

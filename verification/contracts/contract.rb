@@ -71,6 +71,7 @@ module Contracts
         contract.instance_variable_set(:@questions, {})
         contract.instance_variable_set(:@certified_with, [])
         contract.instance_variable_set(:@gives, [])
+        contract.instance_variable_set(:@guards, [])
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
@@ -196,6 +197,38 @@ module Contracts
         raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || type.include?("%{")) == !expands.nil?
 
         @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands: }
+      end
+
+      # A before callback of a library that stops the request unless a
+      # reader holds a value, as Devise's `authenticate_user!` does for
+      # `current_user`, given as `Owner#callback`. In a def that every way in
+      # reaches only after the callback, the gem reads the reader as `type`,
+      # which has no nil. The callback, the reader, and the test are made by
+      # `generator:` for each value of `expands:`, as a `gives` with a
+      # generator is, and `defined_by:` holds the def line of each in the
+      # generator's body (`callback:`, `reader:`, `test:`), and `shape:` the
+      # callback's parameters. `keeps:` names the variable the reader keeps
+      # its value in, `clears:` the methods whose call can change it, and
+      # `calls:` the library's methods the callback's body calls on self.
+      # `by:` names every method the claim stands on, and `values:` the
+      # values that no def holds, by the name Definitions::VALUES reads them
+      # with, as the terminator that stops a controller's callbacks once one
+      # rendered, redirected, or raised.
+      def guards(method = nil, reader: nil, test: nil, type: nil, shape: nil, keeps: nil, clears: [], calls: [], by: nil, values: [], generator: nil, expands: nil, defined_by: nil)
+        return @guards if method.nil?
+
+        raise ArgumentError, "guards #{method.inspect}: name the callback as Owner#name" unless method.is_a?(String) && method.match?(MADE_METHOD)
+        [reader, test, type, shape].each { raise ArgumentError, "guards #{method}: reader:, test:, type:, and shape: are Strings" unless _1.is_a?(String) }
+        by = Array(by)
+        raise ArgumentError, "guards #{method}: by: names the methods the claim stands on, and is not empty" if by.empty?
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "guards #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+        raise ArgumentError, "guards #{method}: a generator makes the three methods for each value of expands:" unless generator && expands && by.include?(generator)
+        raise ArgumentError, "guards #{method}: defined_by: holds the def line of the callback:, the reader:, and the test:" unless defined_by.is_a?(Hash) && defined_by.keys.sort == %i[callback reader test]
+        raise ArgumentError, "guards #{method}: keeps: names an instance variable" unless keeps.nil? || keeps.match?(/\A@[a-z_%][\w%{}]*\z/)
+        raise ArgumentError, "guards #{method}: clears: and calls: name methods by their names" unless (clears + calls).all? { _1.is_a?(String) && _1.match?(/\A[a-z_]\w*[?!]?\z/) }
+
+        @guards << { method:, reader:, test:, type:, shape:, keeps:, clears:, calls:, by:, values: Array(values), generator:, expands:, defined_by: }
       end
 
       # A value that the reviewed methods read while they run, and how the

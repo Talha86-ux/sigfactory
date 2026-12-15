@@ -311,6 +311,10 @@ jobs:
           fi
           if [[ $MODE != shipped-off ]]; then
             test "$status" = 0 && test "$renamablestatus" = 0 || exit 1
+            if [[ $MODE == templates ]]; then
+              revision=$(git -C "verification/targets/$TARGET" rev-parse HEAD)
+              ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json"
+            fi
             if [[ $MODE == shipped-on ]]; then
               check_copy "$RUNNER_TEMP/after.jsonl"
               ruby verification/targets/check_counts.rb "$RUNNER_TEMP/renamable" \
@@ -336,6 +340,7 @@ jobs:
             ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/controller_variables.json
             ${{ runner.temp }}/renamable/changes.json
+            ${{ runner.temp }}/renamable/full_check.json
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -3,6 +3,8 @@
 Each folder here is a submodule: an open source Rails application at a pinned commit.
 The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.md#target-applications)).
 
+In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
+
 ## Run the static portable check on a target
 
 `run.sh` prepares any of the four targets and runs `pipeline/run.sh` on it:

@@ -58,6 +58,33 @@ module Sigfactory
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
 
+    # What stands on the line Ruby names as a method's source location:
+    # a def of the name, or another statement, such as a `delegate` call,
+    # with its digest. The innermost statement that starts on the line is
+    # the one: a call in a class body holds no statement of its own on
+    # that line. A shared line, as the one a reader of attr_internal names,
+    # does not say which method it made; that is for a contract to refuse.
+    # @rbs file: String?
+    # @rbs line: Integer?
+    # @rbs name: String
+    # : (String?, Integer?, String) -> [String, String?]
+    def self.definition: (String?, Integer?, String) -> [ String, String? ]
+
+    # Whether a def of the name without a receiver starts on the line, as
+    # a statement or as the argument of one, such as `private def name`.
+    # @rbs node: Prism::Node
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (Prism::Node, Integer, String) -> bool
+    def self.def_at?: (Prism::Node, Integer, String) -> bool
+
+    # The innermost statement of a list that starts on the line. A def's
+    # own body defines nothing on the class, so it is not looked into.
+    # @rbs node: Prism::Node
+    # @rbs line: Integer
+    # : (Prism::Node, Integer) -> Prism::Node?
+    def self.statement_at: (Prism::Node, Integer) -> Prism::Node?
+
     # The class's or module's own definition of the name, nil when it has
     # none. A module prepended to it answers first, and the own one is
     # behind that.

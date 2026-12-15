@@ -14,7 +14,7 @@ class ContractTypesTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String")
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil)
   PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER])
 
   FILE = "abstract_controller/base.rbs"
@@ -31,7 +31,7 @@ class ContractTypesTest < Minitest::Test
   # the ones under which it stands.
   def facts(body: {}, held: {}, base: Shop.facts)
     answer = { gem: "actionpack", version: "8.1.0", path: PATH, key: PREMISE.key, digest: "aa", state: "active", detail: nil }.merge(body)
-    typed = { owner: OWNER, name: "controller_path", state: "defined", gem: "actionpack", path: PATH, ahead: [] }.merge(held)
+    typed = { owner: OWNER, name: "controller_path", state: "defined", gem: "actionpack", path: PATH, defined_as: "def", defined_by: nil, ahead: [] }.merge(held)
     base.with(bodies: [F::Body.new(**answer)], typed_methods: [F::TypedMethod.new(**typed)])
   end
 
@@ -134,5 +134,26 @@ class ContractTypesTest < Minitest::Test
                                                                              MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")])
     assert_equal written(Shop.facts, []), written(facts, [elsewhere])
     assert_equal Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines), Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [elsewhere])
+  end
+
+  # A method that a line such as `delegate` defines: the type stands only
+  # where the app answers that same line, and a type of a def only where
+  # the app answers a def.
+  def test_the_line_that_defines_the_method_is_the_one_that_was_checked
+    frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
+    line = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :class")])
+    statement = { defined_as: "statement", defined_by: "dd" }
+    assert_equal plain.sub(UNTYPED, TYPED), written(facts(held: statement), [line]).fetch(FILE)
+    assert_empty reasons(facts(held: statement), [line])
+    other = "it is defined by another line of actionpack/#{PATH} than the one sigfactory checked"
+    [{ defined_as: "statement", defined_by: "ee" }, { defined_as: "def", defined_by: nil }, { defined_as: "unread", defined_by: nil }].each do |held|
+      assert_equal plain, written(facts(held: held), [line]).fetch(FILE), held.inspect
+      assert_equal frame.(other), reasons(facts(held: held), [line])
+    end
+    no_def = "it is defined by a line of actionpack/#{PATH} that is no def of it"
+    [statement, { defined_as: "unread", defined_by: nil }].each do |held|
+      assert_equal plain, written(facts(held: held)).fetch(FILE), held.inspect
+      assert_equal frame.(no_def), reasons(facts(held: held))
+    end
   end
 end

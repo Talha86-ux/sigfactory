@@ -116,9 +116,69 @@ module Sigfactory
                 elsif own then "defined"
                 else "absent"
                 end
-        gem, path = own ? written(own.source_location&.first, root) : [nil, nil]
-        { owner: owner, name: name, state: state, gem: gem, path: path, ahead: own ? ahead(holder, name.to_sym) : [] }
+        file, line = own&.source_location
+        gem, path = own ? written(file, root) : [nil, nil]
+        defined_as, defined_by = own ? definition(file, line, name) : ["none", nil]
+        { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by,
+          ahead: own ? ahead(holder, name.to_sym) : [] }
       end
+    end
+
+    # What stands on the line Ruby names as a method's source location:
+    # a def of the name, or another statement, such as a `delegate` call,
+    # with its digest. The innermost statement that starts on the line is
+    # the one: a call in a class body holds no statement of its own on
+    # that line. A shared line, as the one a reader of attr_internal names,
+    # does not say which method it made; that is for a contract to refuse.
+    # @rbs file: String?
+    # @rbs line: Integer?
+    # @rbs name: String
+    #: (String?, Integer?, String) -> [String, String?]
+    def self.definition(file, line, name)
+      full = file && real(file)
+      return ["unread", nil] unless full && line && File.file?(full)
+
+      result = Prism.parse(File.read(full))
+      return ["def", nil] if def_at?(result.value, line, name)
+
+      found = statement_at(result.value, line) or return ["unread", nil]
+
+      ["statement", TreeDigest.of(found, result.source.encoding)]
+    rescue TreeDigest::Unknown
+      ["unread", nil]
+    end
+
+    # Whether a def of the name without a receiver starts on the line, as
+    # a statement or as the argument of one, such as `private def name`.
+    # @rbs node: Prism::Node
+    # @rbs line: Integer
+    # @rbs name: String
+    #: (Prism::Node, Integer, String) -> bool
+    def self.def_at?(node, line, name)
+      return true if node.is_a?(Prism::DefNode) && node.location.start_line == line && node.receiver.nil? && node.name.to_s == name
+
+      node.compact_child_nodes.any? { (_1.location.start_line.._1.location.end_line).cover?(line) && def_at?(_1, line, name) }
+    end
+
+    # The innermost statement of a list that starts on the line. A def's
+    # own body defines nothing on the class, so it is not looked into.
+    # @rbs node: Prism::Node
+    # @rbs line: Integer
+    #: (Prism::Node, Integer) -> Prism::Node?
+    def self.statement_at(node, line)
+      found = nil #: Prism::Node?
+      if node.is_a?(Prism::StatementsNode)
+        found = node.body.find { _1.location.start_line == line }
+      end
+      return found if node.is_a?(Prism::DefNode)
+
+      node.compact_child_nodes.each do |child|
+        next unless (child.location.start_line..child.location.end_line).cover?(line)
+
+        inner = statement_at(child, line)
+        found = inner if inner
+      end
+      found
     end
 
     # The class's or module's own definition of the name, nil when it has

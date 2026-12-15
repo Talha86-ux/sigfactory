@@ -112,8 +112,12 @@ module Contracts
       # the type stands on, each as `Owner#name`. It is narrower than the
       # markers on purpose: a change of another method the contract reads
       # must not take this type away. shipped.rb builds the gem's file.
-      # With no arguments it gives the list.
-      def gives(method = nil, type = nil, by: nil)
+      # For a method that a call in a class body defines, as `delegate`
+      # does, `defined_by:` is the text of that statement in a file the
+      # contract stands on, and `shape:` the parameters as the untyped
+      # skeleton writes them, since no def gives them. With no arguments it
+      # gives the list.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
@@ -122,7 +126,10 @@ module Contracts
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
         wrong = by.reject { _1.is_a?(String) && _1.match?(INSTANCE_METHOD) }
         raise ArgumentError, "gives #{method}: by: names each method as Owner#name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
-        @gives << { method:, type:, by: }
+        raise ArgumentError, "gives #{method}: defined_by: and shape: go together" unless defined_by.nil? == shape.nil?
+        raise ArgumentError, "gives #{method}: defined_by: is the text of one statement" unless defined_by.nil? || (defined_by.is_a?(String) && !defined_by.strip.empty?)
+
+        @gives << { method:, type:, by:, defined_by:, shape: }
       end
 
       # A value that the reviewed methods read while they run, and how the

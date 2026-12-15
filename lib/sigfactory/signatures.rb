@@ -1097,6 +1097,13 @@ module Sigfactory
           place = [answer.gem, answer.path].compact.join("/")
           return "it is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not in #{member.gem}/#{member.path}"
         end
+        # A type of a method that a line such as `delegate` defines is for
+        # what that line makes, and a type of a def is for a def.
+        if member.defined_by
+          return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless answer.defined_as == "statement" && answer.defined_by == member.defined_by
+        else
+          return "it is defined by a line of #{member.gem}/#{member.path} that is no def of it" unless answer.defined_as == "def"
+        end
 
         shape = Signatures.parameters(method.parameters)
         return "it takes #{shape}, not #{member.shape}" unless shape == member.shape

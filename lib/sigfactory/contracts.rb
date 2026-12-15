@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 1 #: Integer
+    FORMAT = 2 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -47,14 +47,20 @@ module Sigfactory
     # (`::Name`), so it reads the same wherever it is written. shape is
     # the method's parameters as an untyped skeleton writes them, from
     # what Ruby reported when the contract was checked: the type is for a
-    # method of that shape and no other.
+    # method of that shape and no other. defined_by is nil for a def; for
+    # a method that a call in a class body defines, as `delegate` does, it
+    # is the digest of the statement on the line Ruby names as the
+    # method's source location, and statement is that statement's text,
+    # kept for a reader: nothing is decided by the text.
     Member = Data.define(
       :owner, #: String
       :name, #: String
       :gem, #: String
       :path, #: String
       :shape, #: String
-      :type #: String
+      :type, #: String
+      :defined_by, #: String?
+      :statement #: String?
     )
 
     Contract = Data.define(
@@ -212,7 +218,8 @@ module Sigfactory
             typed_at = "#{at}.typed[#{place}]"
             entry = Member.new(owner: string(member["owner"], "#{typed_at}.owner"), name: string(member["name"], "#{typed_at}.name"),
                                gem: string(member["gem"], "#{typed_at}.gem"), path: string(member["path"], "#{typed_at}.path"),
-                               shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"))
+                               shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"),
+                               defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at))
             # Two types for one method would make the one an app gets
             # depend on the order of the file.
             other = typed[[entry.owner, entry.name]]
@@ -236,6 +243,18 @@ module Sigfactory
     # @rbs at: String
     #: (untyped, String) -> Array[untyped]
     def self.list(value, at) = value.is_a?(Array) ? value : raise(Invalid, "#{at}: expected array, got #{value.inspect}")
+
+    # A key every member has, whose value is a string or null.
+    # @rbs row: Hash[String, untyped]
+    # @rbs key: String
+    # @rbs at: String
+    #: (Hash[String, untyped], String, String) -> String?
+    def self.optional(row, key, at)
+      raise Invalid, "#{at}: expected key #{key}" unless row.key?(key)
+
+      value = row[key]
+      value.nil? ? nil : string(value, "#{at}.#{key}")
+    end
 
     # @rbs value: untyped
     # @rbs at: String

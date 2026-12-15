@@ -54,7 +54,11 @@ module Sigfactory
     # (`::Name`), so it reads the same wherever it is written. shape is
     # the method's parameters as an untyped skeleton writes them, from
     # what Ruby reported when the contract was checked: the type is for a
-    # method of that shape and no other.
+    # method of that shape and no other. defined_by is nil for a def; for
+    # a method that a call in a class body defines, as `delegate` does, it
+    # is the digest of the statement on the line Ruby names as the
+    # method's source location, and statement is that statement's text,
+    # kept for a reader: nothing is decided by the text.
     class Member < Data
       attr_reader owner(): String
 
@@ -68,12 +72,16 @@ module Sigfactory
 
       attr_reader type(): String
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String) -> instance
+      attr_reader defined_by(): String?
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type ]
+      attr_reader statement(): String?
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement ]
     end
 
     class Contract < Data
@@ -221,6 +229,13 @@ module Sigfactory
     # @rbs at: String
     # : (untyped, String) -> Array[untyped]
     def self.list: (untyped, String) -> Array[untyped]
+
+    # A key every member has, whose value is a string or null.
+    # @rbs row: Hash[String, untyped]
+    # @rbs key: String
+    # @rbs at: String
+    # : (Hash[String, untyped], String, String) -> String?
+    def self.optional: (Hash[String, untyped], String, String) -> String?
 
     # @rbs value: untyped
     # @rbs at: String

@@ -125,7 +125,16 @@ gives "ActionController::StrongParameters#params", PARAMS,
 `ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts.json`, the one file the gem reads (`Sigfactory::Contracts.shipped`), and `--check` exits 1 when the file differs from what the folders give. `DIR` holds the shop's locked gems (`ruby verification/dependencies/cache_shop.rb DIR`).
 Each `gives` becomes one shipped contract, named `<gem>/<contract>: Owner#name`, so a premise that does not hold in an application withholds that one method.
 Its premises are the `by:` methods with every body that the reviewed list holds for them, in a file the contract stands on, and its member is the def of the method in the shop's locked source, with the parameters an untyped skeleton writes.
-The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def, and a contract under `shapes/`.
+A method that a call in a class body defines, as `delegate` does, has no def. Name that statement and the shape:
+
+```ruby
+gives "ActionController::Metal#headers", HEADERS, by: ["ActionDispatch::Response#headers"],
+  defined_by: %(delegate :headers, to: "@_response"), shape: "(*untyped, **untyped)"
+```
+
+The builder finds the statement once in the files the contract stands on and keeps its digest. The type then stands in an application only while the line Ruby names as the method's source location holds a statement with that digest, and a type of a def only while that line is a def. `shape:` is what the untyped skeleton writes for the method, since no def gives it.
+
+The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a reader that `attr_internal` makes (Ruby names one shared line of Active Support for each, so its type needs the naming format as a premise of run time), and a contract under `shapes/`.
 It never adds a body to the list: read the body with `dependencies/method_review.rb` first.
 
 ## The conformance

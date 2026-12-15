@@ -12,7 +12,7 @@ class ContractsTest < Minitest::Test
   CREASE = C::Premise.new(gem: "paper", path: "lib/paper/sheet.rb", key: "Paper::Sheet#crease@0", bodies: %w[cc])
   INK = C::Premise.new(gem: "ink", path: "lib/ink.rb", key: "Ink.mix@0", bodies: %w[dd])
   FOLDS = C::Contract.new(name: "paper/folds", premises: [FOLD, CREASE],
-                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease")])
+                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease", defined_by: nil, statement: nil)])
   INKS = C::Contract.new(name: "ink/mixes", premises: [INK, FOLD], typed: [])
 
   def body(premise, digest: premise.bodies.first, state: "active", detail: nil)
@@ -26,7 +26,7 @@ class ContractsTest < Minitest::Test
     assert_empty C.asked([])
   end
 
-  def held(owner, name) = Sigfactory::Facts::TypedMethod.new(owner: owner, name: name, state: "defined", gem: "paper", path: "lib/paper/sheet.rb", ahead: [])
+  def held(owner, name) = Sigfactory::Facts::TypedMethod.new(owner: owner, name: name, state: "defined", gem: "paper", path: "lib/paper/sheet.rb", defined_as: "def", defined_by: nil, ahead: [])
 
   def test_facts_that_leave_out_a_method_have_to_be_read_again
     refute C.unanswered?([], nil, nil)
@@ -71,7 +71,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 1", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 2", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -84,7 +84,7 @@ class ContractsTest < Minitest::Test
   end
 
   def test_the_types_name_the_classes_an_app_has_to_know
-    members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)")]
+    members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil)]
     assert_equal %w[Array Ink Ink::Drop Integer Paper::Crease], C.names(members)
     assert_empty C.names([])
   end

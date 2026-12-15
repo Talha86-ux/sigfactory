@@ -4,6 +4,7 @@ require "test_helper"
 require "tmpdir"
 require "sigfactory/bodies"
 require "sigfactory/contracts"
+require "sigfactory/definitions"
 
 # The booted shop answers for the methods of its gems that a contract
 # stands on, and the contract stands or not by those answers. The
@@ -102,9 +103,9 @@ class BootedContractsTest < Minitest::Test
     C::Contract.new(
       name: "mailers",
       premises: [premise("actionpack", PATHS, path, [digest.("actionpack", PATHS, path)]), premise("actionmailer", MAILER, mail, [digest.("actionmailer", MAILER, mail)])],
-      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String"),
+      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil),
               C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
-                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message")]
+                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil)]
     )
   end
 
@@ -239,5 +240,56 @@ class BootedContractsTest < Minitest::Test
     assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
     assert_equal C.typed(C.shipped), Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
+  end
+
+  METAL = "lib/action_controller/metal.rb"
+  HEADERS = %(delegate :headers, to: "@_response")
+
+  # A contract on a method that a `delegate` line of Action Pack defines:
+  # the booted shop answers that line, and the type stands while the
+  # method is the one that line makes.
+  def headers(dir, shape)
+    source = File.read(shop_file(dir, "actionpack", METAL))
+    result = Prism.parse(source)
+    line = source.lines.index { _1.strip == HEADERS } or flunk("metal.rb has no #{HEADERS} line")
+    node = Sigfactory::Definitions.statement_at(result.value, line + 1) or flunk("no statement on the line")
+    path = "AbstractController::Base#controller_path@0"
+    body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
+    C::Contract.new(name: "headers", premises: [premise("actionpack", PATHS, path, [body])],
+                    typed: [C::Member.new(owner: "ActionController::Metal", name: "headers", gem: "actionpack", path: METAL, shape: shape, type: "#{shape} -> ::Hash[untyped, untyped]",
+                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS)])
+  end
+
+  def test_a_method_a_delegate_line_defines_is_typed_while_that_line_defines_it
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/orders_controller.rb", CONTROLLER)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      metal = File.join(dir, "sig/sigfactory/action_controller/metal.rbs")
+      untyped = File.read(metal)[/^  def headers: (.*) -> untyped$/, 1] or flunk("the skeleton writes no headers")
+      shape = untyped.sub(/ \?\{.*\z/, "")
+      contracts = [headers(dir, shape)]
+
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      held = facts.typed_methods.find { _1.name == "headers" }
+      assert_equal ["defined", "actionpack", METAL, "statement", contracts.first.typed.first.defined_by], [held.state, held.gem, held.path, held.defined_as, held.defined_by]
+      _, why, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes File.read(metal), "  def headers: #{shape} -> ::Hash[untyped, untyped]\n", why.lines.grep(/headers/).join
+
+      Probe.write(dir, "config/initializers/headers.rb", <<~RUBY)
+        ActiveSupport.on_load(:action_controller) do
+          ActionController::Metal.class_eval { def headers(...) = response.headers }
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      assert_match(/^  def headers: .* -> untyped$/, File.read(metal))
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "ActionController::Metal method headers: sigfactory has a type for it, and here it is defined in config/initializers/headers.rb, not in actionpack/#{METAL}, so it stays untyped\n"
+    end
   end
 end

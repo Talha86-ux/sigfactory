@@ -20,7 +20,7 @@ class ContractTypesPropertyTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa bb])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String")
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil)
   PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER])
   FILE = "abstract_controller/base.rbs"
   UNTYPED = "  def controller_path: () ?{ (untyped) -> untyped } -> untyped\n"
@@ -43,11 +43,15 @@ class ContractTypesPropertyTest < Minitest::Test
       defined = tc.draw(sampled_from(%w[defined defined defined absent unloaded]))
       gem, path = tc.draw(sampled_from([["actionpack", PATH], ["actionpack", PATH], ["actionpack", PATH], ["actionpack", "lib/abstract_controller.rb"], [nil, PATH], [nil, nil]]))
       ahead = tc.draw(subsequences(AHEAD))
-      held = (F::TypedMethod.new(owner: OWNER, name: "controller_path", state: defined, gem: gem, path: path, ahead: ahead.map(&:first)) if tc.draw(integers(min_value: 0, max_value: 9)) > 0)
+      defined_as, defined_by = tc.draw(sampled_from([["def", nil], ["def", nil], ["statement", "dd"], ["statement", "ee"], ["unread", nil], ["none", nil]]))
+      held = (F::TypedMethod.new(owner: OWNER, name: "controller_path", state: defined, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, ahead: ahead.map(&:first)) if tc.draw(integers(min_value: 0, max_value: 9)) > 0)
+      line = tc.draw(booleans)
+      contract = line ? PATHS.with(typed: [MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :class")]) : PATHS
       facts = Shop.facts.with(bodies: body ? [body] : nil, typed_methods: held ? [held] : nil)
 
-      checked = !body.nil? && state == "active" && %w[aa bb].include?(digest) && !held.nil? && defined == "defined" && [gem, path] == ["actionpack", PATH] && ahead.all?(&:last)
-      writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, [PATHS])
+      checked = !body.nil? && state == "active" && %w[aa bb].include?(digest) && !held.nil? && defined == "defined" && [gem, path] == ["actionpack", PATH] && ahead.all?(&:last) &&
+                (line ? [defined_as, defined_by] == ["statement", "dd"] : defined_as == "def")
+      writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, [contract])
       written = writer.files
       assert_equal plain.except(FILE), written.except(FILE)
       assert_equal plain.fetch(FILE).sub(UNTYPED, checked ? TYPED : UNTYPED), written.fetch(FILE)

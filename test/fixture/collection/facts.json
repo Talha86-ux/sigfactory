@@ -1,5 +1,5 @@
 {
-  "sigfactory": 27,
+  "sigfactory": 28,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -6315,6 +6315,8 @@
       "state": "defined",
       "gem": "actionpack",
       "path": "lib/action_controller/metal/strong_parameters.rb",
+      "defined_as": "def",
+      "defined_by": null,
       "ahead": []
     }
   ],

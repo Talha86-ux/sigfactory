@@ -5,8 +5,9 @@
 # refusal: a method that the reviewed list does not hold or holds with no
 # claim, a type that is no RBS method type or names a class not from the
 # root, one method given twice, a method with no def, a method no file
-# defines, a member with no locked gems to read, and a contract that
-# stands on no gem.
+# defines, a member with no locked gems to read, a contract that stands
+# on no gem, and a statement that defines a method that no file or two
+# files hold, or that attr_internal is.
 
 require "minitest/autorun"
 require "tmpdir"
@@ -72,7 +73,7 @@ end
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
-    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String")
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil)
     expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.
@@ -125,6 +126,32 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"] }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil }], contract.gives
+    assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
+  end
+
+  LINES = "module ParcelPost\n  class Stamp\n    delegate :tag, to: :label\n    attr_internal :seal\n    def code(size = 1) = @code\n  end\nend\n"
+  TWICE = "module ParcelPost\n  class Sheet\n    delegate :tag, to: :label\n  end\nend\n"
+  SHEET = "lib/parcel_post/sheet.rb"
+
+  def by_line(method, text) = %(    gives "#{method}", "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: #{text.inspect}, shape: "()"\n)
+
+  # A method that a call in a class body defines is held to the digest of
+  # that statement, found once in the files the contract stands on.
+  def test_a_method_a_statement_defines_is_held_to_that_statement
+    dir = root("gems/parcel_post/stamp_tags" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label"))
+    shipped = locked({ STAMP => LINES }) { text(dir) }
+    member = C.read(shipped).first.typed.first
+    node = Prism.parse(LINES).value.statements.body.first.body.body.first.body.body.first
+    assert_equal [STAMP, "()", "delegate :tag, to: :label", Sigfactory::TreeDigest.of(node, Encoding::UTF_8)], [member.path, member.shape, member.statement, member.defined_by]
+
+    dir = root("gems/parcel_post/stamp_none" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :ink"))
+    assert_match(/defined by "delegate :tag, to: :ink", which no file it stands on in the shop's lock holds as a statement/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
+    two = %(    stands_on "parcel_post", "#{STAMP}" => ["ParcelPost::Stamp#code: @code"], "#{SHEET}" => []\n)
+    dir = root("gems/parcel_post/stamp_two" => two + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label"))
+    message = locked({ STAMP => LINES, SHEET => TWICE }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message }
+    assert_match(/which parcel_post\/#{STAMP}:3 and parcel_post\/#{SHEET}:3 hold: stand on one/, message)
+    dir = root("gems/parcel_post/stamp_seals" => HEAD + by_line("ParcelPost::Stamp#seal", "attr_internal :seal"))
+    assert_match(/a reader that attr_internal makes: .*Module\.attr_internal_naming_format as a premise of run time/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
   end
 end

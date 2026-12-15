@@ -146,20 +146,23 @@ class DefinitionsTest < Minitest::Test
   end
 
   def test_a_method_a_contract_types_is_named_by_its_file
-    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", ahead: [] }, typed("Sheet", "crease"))
-    assert_equal({ state: "defined", gem: nil, path: "ahead.rb", ahead: [] }, typed("Sheet", "weight"))
-    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", ahead: [] }, typed("Folding", "halve"))
+    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, ahead: [] }, typed("Sheet", "crease"))
+    # A reader that a call defines is named by the digest of that call.
+    weight = typed("Sheet", "weight")
+    call = Prism.parse(AHEAD).value.statements.body.first.body.body.last
+    assert_equal({ state: "defined", gem: nil, path: "ahead.rb", defined_as: "statement", defined_by: Sigfactory::TreeDigest.of(call, Encoding::UTF_8), ahead: [] }, weight)
+    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, ahead: [] }, typed("Folding", "halve"))
     found = Sigfactory::Definitions.typed([{ "owner" => "Minitest::Test", "name" => "run" }], @dir).fetch(0)
     assert_equal ["Minitest::Test", "run", "defined", "minitest", "lib/minitest/test.rb"], found.values_at(:owner, :name, :state, :gem, :path)
   end
 
   def test_what_answers_the_name_ahead_of_the_owner_is_listed
-    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
+    assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
     # A module prepended to the owner and one included in a subclass
     # both stand before the owner's own def.
     assert_equal [{ name: "DefinitionsProbe::Loud", kind: "module" }, { name: "DefinitionsProbe::Thick", kind: "module" }], typed("Sheet", "tear").fetch(:ahead)
     # A class that removed the name answers with nothing.
-    assert_equal({ state: "defined", gem: nil, path: "other.rb", ahead: [{ name: "DefinitionsProbe::Scrap", kind: "class" }] }, typed("Sheet", "press"))
+    assert_equal({ state: "defined", gem: nil, path: "other.rb", defined_as: "def", defined_by: nil, ahead: [{ name: "DefinitionsProbe::Scrap", kind: "class" }] }, typed("Sheet", "press"))
   end
 
   def test_one_with_no_name_is_listed_by_its_kind
@@ -172,10 +175,10 @@ class DefinitionsTest < Minitest::Test
   end
 
   def test_a_name_the_owner_does_not_define_itself_is_absent
-    assert_equal({ state: "absent", gem: nil, path: nil, ahead: [] }, typed("Card", "crease"))
-    assert_equal({ state: "absent", gem: nil, path: nil, ahead: [] }, typed("Sheet", "blank"))
-    assert_equal({ state: "absent", gem: nil, path: nil, ahead: [] }, typed("Sheet", "roll"))
-    assert_equal({ state: "unloaded", gem: nil, path: nil, ahead: [] }, typed("Scroll", "fold"))
+    assert_equal({ state: "absent", gem: nil, path: nil, defined_as: "none", defined_by: nil, ahead: [] }, typed("Card", "crease"))
+    assert_equal({ state: "absent", gem: nil, path: nil, defined_as: "none", defined_by: nil, ahead: [] }, typed("Sheet", "blank"))
+    assert_equal({ state: "absent", gem: nil, path: nil, defined_as: "none", defined_by: nil, ahead: [] }, typed("Sheet", "roll"))
+    assert_equal({ state: "unloaded", gem: nil, path: nil, defined_as: "none", defined_by: nil, ahead: [] }, typed("Scroll", "fold"))
   end
 
   def test_each_asked_method_gets_one_answer_with_the_digest_of_the_file

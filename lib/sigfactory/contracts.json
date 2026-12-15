@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 1,
+  "sigfactory_contracts": 2,
   "digests": "tree-1",
   "contracts": [
     {
@@ -21,7 +21,9 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/strong_parameters.rb",
           "shape": "()",
-          "type": "() -> ::ActionController::Parameters"
+          "type": "() -> ::ActionController::Parameters",
+          "defined_by": null,
+          "statement": null
         }
       ]
     }

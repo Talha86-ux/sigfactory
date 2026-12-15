@@ -435,7 +435,12 @@ module Sigfactory
     # cannot load the owner. gem and path name the file the definition is
     # written in: a gem and the path in it, or no gem and the path from
     # the app's folder, or neither. ahead lists what answers the name in
-    # place of the owner for something that has the owner.
+    # place of the owner for something that has the owner. defined_as says
+    # what stands on the line Ruby names as the definition's source
+    # location: "def" for a def of the name, "statement" for another
+    # statement, such as a `delegate` call, whose digest is defined_by,
+    # "unread" where the line cannot be read, and "none" where the owner
+    # does not define the name.
     class TypedMethod < Data
       attr_reader owner(): String
 
@@ -447,17 +452,23 @@ module Sigfactory
 
       attr_reader path(): String?
 
+      attr_reader defined_as(): String
+
+      attr_reader defined_by(): String?
+
       attr_reader ahead(): Array[Facts::Ahead]
 
-      def self.new: (String owner, String name, String state, String? gem, String? path, Array[Facts::Ahead] ahead) -> instance
-                  | (owner: String, name: String, state: String, gem: String?, path: String?, ahead: Array[Facts::Ahead]) -> instance
+      def self.new: (String owner, String name, String state, String? gem, String? path, String defined_as, String? defined_by, Array[Facts::Ahead] ahead) -> instance
+                  | (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, ahead: Array[Facts::Ahead]) -> instance
 
-      def self.members: () -> [ :owner, :name, :state, :gem, :path, :ahead ]
+      def self.members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :ahead ]
 
-      def members: () -> [ :owner, :name, :state, :gem, :path, :ahead ]
+      def members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :ahead ]
     end
 
     TYPED_STATES: Array[String]
+
+    DEFINITIONS: Array[String]
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is

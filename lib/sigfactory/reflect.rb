@@ -197,7 +197,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 27,
+        sigfactory: 28,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,

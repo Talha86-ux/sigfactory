@@ -147,6 +147,8 @@ module Contracts
     # contract stands on, with its parameters as an untyped skeleton
     # writes them.
     def self.member(folder, row, sources)
+      return defined_by(folder, row, sources) if row[:defined_by]
+
       method = row.fetch(:method)
       owner, name = method.split("#", 2)
       found = sources.filter_map do |(gem, path), source|
@@ -161,9 +163,44 @@ module Contracts
       gem, path, written, body = found.first
       # A reader that attr_reader or attr_internal makes has no body to
       # compare, so what an app holds of it cannot be checked yet.
-      raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def, and a method with no body cannot be shipped yet" unless body
+      raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def: name the statement that defines it with defined_by: and shape:" unless body
 
-      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type))
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
+                                        defined_by: nil, statement: nil)
+    end
+
+    # The calls whose methods Ruby says are defined on one shared line of
+    # Active Support, which does not say which variable a reader reads: a
+    # type of one needs the naming format as a premise of run time.
+    SHARED_LINES = %w[attr_internal attr_internal_reader attr_internal_accessor attr_internal_writer].freeze
+
+    # The member of a method that a statement in a class body defines: the
+    # statement found once in the files the contract stands on, digested
+    # as the app's answer digests the line Ruby names.
+    def self.defined_by(folder, row, sources)
+      method = row.fetch(:method)
+      owner, name = method.split("#", 2)
+      text = row.fetch(:defined_by)
+      found = sources.flat_map do |(gem, path), source|
+        result = Prism.parse(source)
+        statements(result.value).select { _1.slice == text }.map { [gem, path, _1, result.source.encoding] }
+      end
+      raise Refused, "#{folder.name} gives #{method} defined by #{text.inspect}, which no file it stands on in the shop's lock holds as a statement" if found.empty?
+      raise Refused, "#{folder.name} gives #{method} defined by #{text.inspect}, which #{found.map { "#{_1}/#{_2}:#{_3.location.start_line}" }.join(" and ")} hold: stand on one" if found.size > 1
+
+      gem, path, node, encoding = found.first
+      if node.is_a?(Prism::CallNode) && SHARED_LINES.include?(node.name.to_s)
+        raise Refused, "#{folder.name} gives #{method}, a reader that #{node.name} makes: Ruby names one shared line of Active Support for every such reader, " \
+                       "which does not say which variable it reads, so its type needs Module.attr_internal_naming_format as a premise of run time and cannot be shipped yet"
+      end
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text)
+    end
+
+    # Every statement of every list in the tree.
+    def self.statements(node)
+      own = node.is_a?(Prism::StatementsNode) ? node.body : []
+      own + node.compact_child_nodes.flat_map { statements(_1) }
     end
 
     def self.main(argv)

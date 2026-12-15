@@ -1160,9 +1160,20 @@ module Sigfactory
     #: (untyped, untyped) -> bool
     def untyped_argument?(node, typing)
       return false unless node.is_a?(::Parser::AST::Node)
-      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && type_of(_1.children[1], typing) == "untyped" } if node.type == :hash
+      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && untyped_value?(_1.children[1], typing) } if node.type == :hash
 
-      type_of(%i[splat block_pass kwsplat].include?(node.type) ? node.children[0] : node, typing) == "untyped"
+      untyped_value?(%i[splat block_pass kwsplat].include?(node.type) ? node.children[0] : node, typing)
+    end
+
+    # Whether Steep gave the value untyped. A node Steep kept no type for,
+    # such as a literal in the keywords of a call, is not one.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_value?(node, typing)
+      typing.type_of(node: node).to_s == "untyped"
+    rescue Steep::Typing::UnknownNodeError
+      false
     end
 
     # @rbs node: untyped

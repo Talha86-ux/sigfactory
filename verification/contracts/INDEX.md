@@ -669,11 +669,11 @@ order takes the model's columns as Symbols, a hash of columns to a direction, an
 
 ### query_conditions
 
-A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count.
+A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, first, which gives a record or nil, or an Array of records for a count, and find_signed, which gives a record or nil.
 
 - Folder: [gems/activerecord/query_conditions](gems/activerecord/query_conditions/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 39 lines of 10 files
+- Stands on activerecord: 41 lines of 11 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record conditions and creation, with no custom where, create!, or predicate handler
 - Takes for true: A model that defines where or create! on its class keeps its own

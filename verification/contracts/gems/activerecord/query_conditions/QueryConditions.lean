@@ -79,6 +79,7 @@ inductive Method where
   | duplicate
   | firstBang
   | first
+  | findSigned
   | destroyAll
   deriving DecidableEq
 
@@ -96,6 +97,7 @@ inductive Overload where
   | records
   | optional
   | limited
+  | signed
   | other
   deriving DecidableEq
 
@@ -106,6 +108,7 @@ def overloads : Method → List Overload
   | .duplicate => [.copy]
   | .firstBang => [.record]
   | .first => [.optional, .limited]
+  | .findSigned => [.signed]
   | .destroyAll => [.records]
 
 /-- The method has each overload of its rule, once, and no other. -/

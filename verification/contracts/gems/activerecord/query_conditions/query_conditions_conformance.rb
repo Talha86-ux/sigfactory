@@ -86,6 +86,17 @@ Contracts::Conformance.run("query_conditions", database: :memory, plan: :require
       loaded.first == batch.first && loaded.first(5).then { _1.is_a?(Array) && _1 == batch } && loaded.first(0) == []
   end
 
+  # find_signed gives the record of a signed id with its purpose, on the
+  # class and on a relation, and nil for another purpose, a bad id, or a
+  # row the relation leaves out.
+  check.holds("find_signed gives a record for its signed id and purpose, else nil") do
+    record = batch.last
+    token = record.signed_id(purpose: :share)
+    parcel.find_signed(token, purpose: :share) == record && parcel.where(label: "second").find_signed(token, purpose: :share) == record &&
+      parcel.where(label: "missing").find_signed(token, purpose: :share).nil? &&
+      parcel.find_signed(token, purpose: :other).nil? && parcel.find_signed("not a signed id").nil? && parcel.find_signed(token).nil?
+  end
+
   check.holds("the relation answers exists?, count, limit, first!, and destroy_all as the members say") do
     found = parcel.where(label: "first")
     found.exists? == true && parcel.where(label: "missing").exists? == false && found.count == 1 &&

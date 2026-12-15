@@ -48,7 +48,8 @@ class QueryConditionsTest < Minitest::Test
     assert_includes model, "  def self.create!: (?::Parcel::create_attributes) -> ::Parcel\n"
     assert_includes parcel.members(:relation), "  def where: (::Parcel::query_attributes) -> ::Parcel::_Query\n"
     assert_includes parcel.members(:relation), "  def first!: () -> ::Parcel\n"
-    assert_includes parcel.members(:relation), "  def first: () -> ::Parcel?\n           | (::Integer) -> ::Array[::Parcel]\n"
+    assert_includes parcel.members(:relation), "  def first: () -> ::Parcel?\n           | (::Integer) -> ::Array[::Parcel]\n" \
+      "  def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Parcel?\n"
     assert_includes parcel.members(:collection), "  def create!: (?::Parcel::create_attributes) -> ::Parcel\n"
     assert_includes parcel.members(:chain), "  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n"
     assert_includes parcel.members(:left), "  def where: (::Parcel::query_attributes) -> ::Parcel::_Query\n"

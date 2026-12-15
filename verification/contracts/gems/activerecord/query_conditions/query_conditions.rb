@@ -8,8 +8,8 @@
 # hash of other tables' conditions, and with no argument gives the
 # chain, whose `not` takes the same; `create!` takes one create record or
 # an Array of them; and the relation answers `dup`, `exists?`, `count`,
-# `limit`, `destroy_all`, `first!`, and `first`. README.md beside this file says
-# what it stands on.
+# `limit`, `destroy_all`, `first!`, `first`, and `find_signed`. README.md
+# beside this file says what it stands on.
 #
 # It is a contract of the model queries: it writes no signature itself.
 # It puts the members on the sheets of the models (`page.models`), and
@@ -28,7 +28,7 @@ require "readers/schema"
 
 module Contracts
   class QueryConditions < Contract
-    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count."
+    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, first, which gives a record or nil, or an Array of records for a count, and find_signed, which gives a record or nil."
     # It reads the keys of `write` and `where`, which stand whole on each
     # sheet when the members come.
     after "model_members"
@@ -43,6 +43,10 @@ module Contracts
         "def first(limit = nil)", "find_nth_with_limit(0, limit)", "find_nth 0", "@offsets[index] ||= find_nth_with_limit(index, 1).first",
         "records[index, limit] || []", "relation.limit(limit).to_a",
         'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1'],
+      # find_signed reads the signed id and finds the record with find_by, or
+      # gives nil; a relation runs the class's own inside its scope.
+      "lib/active_record/signed_id.rb" => ["ActiveRecord::SignedId::ClassMethods#find_signed: find_by(primary_key => [id])",
+        "ActiveRecord::SignedId::RelationMethods#find_signed: scoping { model.find_signed(...) }"],
       "lib/active_record/relation/predicate_builder.rb" => ["register_handler(Range, RangeHandler.new(self))", "register_handler(Set, ArrayHandler.new(self))",
         "# Post.where(author: author)"],
       "lib/active_record/relation/predicate_builder/range_handler.rb" => ["def call(attribute, value)",
@@ -180,7 +184,8 @@ module Contracts
         "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
         "  def first!: () -> #{target}\n" \
-        "  def first: #{Sigfactory::Registry.finder_types(target).join("\n           | ")}\n", on: %i[relation])
+        "  def first: #{Sigfactory::Registry.finder_types(target).join("\n           | ")}\n" \
+        "  def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{target}?\n", on: %i[relation])
       sheet.found(class_where:, class_create:)
       keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type: } } +
         loose_keys.map { { name: _1, kind: :loose, type: "untyped" } }
@@ -205,6 +210,8 @@ module Contracts
       probe.accepts "#{owner}.where(id: 1).first", as: "#{owner}?"
       probe.accepts "#{owner}.where(id: 1).first(2)", as: "::Array[#{owner}]"
       probe.refuses "#{owner}.where(id: 1).first", as: owner
+      probe.accepts "#{owner}.where(id: 1).find_signed(\"token\", purpose: :share)", as: "#{owner}?"
+      probe.refuses "#{owner}.where(id: 1).find_signed(\"token\")", as: owner
       probe.accepts "#{owner}.where(\"id = ?\", 1).where.not(\"id = 2\")", as: "#{owner}::_Query"
       probe.accepts "#{owner}.where(id: 1..2)", as: "#{owner}::_Query"
       probe.refuses "#{owner}.where(#{missing}: 1)", because: "Ruby::UnresolvedOverloading"
@@ -226,14 +233,15 @@ module Contracts
       "record" => "() -> ::N",
       "records" => "() -> ::Array[::N]",
       "optional" => "() -> ::N?",
-      "limited" => "(::Integer) -> ::Array[::N]"
+      "limited" => "(::Integer) -> ::Array[::N]",
+      "signed" => "(untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::N?"
     }.freeze
 
     # For each model, Lean decides that its query record holds every key
     # with the values the rule gives its kind and type, under the table's
     # key too; that its create record holds every key of `write`, none
-    # required; and that where, create!, where.not, first!, first, and
-    # destroy_all have their overloads on each declaration that got them.
+    # required; and that where, create!, where.not, first!, first,
+    # find_signed, and destroy_all have their overloads on each declaration that got them.
     def self.certify(lean, report, signatures)
       report.fetch("models").each do |model|
         name = model.fetch("name")
@@ -252,6 +260,7 @@ module Contracts
         declarations = [[owner, :singleton, "where", model.fetch("class_where")], [owner, :singleton, "create!", model.fetch("class_create")],
           ["#{owner}::_Query", :instance, "where", true], ["#{owner}::_WhereChain", :instance, "not", true],
           ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "first", true],
+          ["#{owner}::_Query", :instance, "find_signed", true],
           ["#{owner}::_Query", :instance, "destroy_all", true], ["#{owner}::_Query", :instance, "dup", true],
           ["#{owner}::_Rows", :instance, "where", model.fetch("collection")], ["#{owner}::_Rows", :instance, "create!", model.fetch("collection")]]
         declarations.each do |declaration, kind, method, written|
@@ -273,7 +282,7 @@ module Contracts
       end
     end
 
-    METHODS = { "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "first" => :first, "destroy_all" => :destroy_all }.freeze
+    METHODS = { "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "first" => :first, "find_signed" => :findSigned, "destroy_all" => :destroy_all }.freeze
 
     class << self
       private

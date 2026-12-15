@@ -67,6 +67,7 @@ class QueryConditionsCertificateTest < Minitest::Test
       "an overload changed: first! that gives nil" => ["  def first!: () -> ::Parcel\n", "  def first!: () -> ::Parcel?\n"],
       "an overload changed: first that never gives nil" => ["  def first: () -> ::Parcel?\n", "  def first: () -> ::Parcel\n"],
       "an overload left out: first of a count" => ["           | (::Integer) -> ::Array[::Parcel]\n", ""],
+      "an overload changed: find_signed that never gives nil" => ["?on_rotation: untyped) -> ::Parcel?\n", "?on_rotation: untyped) -> ::Parcel\n"],
       "an overload changed: destroy_all that gives untyped" => ["  def destroy_all: () -> ::Array[::Parcel]\n", "  def destroy_all: () -> untyped\n"],
       "an overload changed: where.not that takes untyped" => ["  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n", "  def not: (untyped) -> ::Parcel::_Query\n"]
     ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }

@@ -31,7 +31,7 @@ require "prism"
 class PortableModelSheet
   # The families in the order their members stand in each declaration.
   ORDER = {
-    model: %i[types macros aliases nested_attributes validations enums aggregates pluck where joins create
+    model: %i[types macros aliases virtual_attributes nested_attributes validations enums aggregates pluck where joins create
       construction writers index predicates dirty order last factories string_builders],
     collection: %i[where create pluck aggregates each joins query_methods order last],
     chain: %i[where],

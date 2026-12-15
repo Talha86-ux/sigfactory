@@ -489,6 +489,18 @@ A model's validates of a nullable string column with presence, uniqueness, a lit
 - Takes for true: A validated string column keeps its schema type
 - Lean model: [Validations.lean](gems/activemodel/validations/Validations.lean)
 
+### virtual_attributes
+
+A model's attribute of the integer, string, or boolean type that names no column: the record reads it as the type casts it, which may be nil, and writes it with a value of that type or nil.
+
+- Folder: [gems/activerecord/virtual_attributes](gems/activerecord/virtual_attributes/)
+- Reads the signatures after: `model_members`
+- Stands on activemodel: 9 lines of 6 files
+- Stands on activerecord: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: The class body declares the attribute once, and no other macro of the class body names it: a macro such as serialize or normalizes puts its own type around the attribute's
+- Lean model: none
+
 ## After the stage `queried`
 
 ### named_scopes

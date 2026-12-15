@@ -1,9 +1,20 @@
 # frozen_string_literal: true
 
-require_relative "portable_routes"
-require_relative "../dependencies/dependency_composition"
+# The plain classes of the application that include
+# `Rails.application.routes.url_helpers` and nothing else that could
+# change their methods: which route helpers each one gets, with the same
+# signatures as the controllers, and its one-argument constructor when it
+# only keeps the argument. The application surface contract writes them.
+#
+# Boundary: it reads the checked files and the signatures so far, and
+# writes RBS text. It loads no gem of the application.
 
-module PortableIncludedRoutes
+require "digest"
+require_relative "../../actionpack/routes/route_shapes"
+require_relative "../../../../models/portable_schema"
+require_relative "../../../../dependencies/dependency_composition"
+
+module IncludedRoutes
   MACROS = %i[include prepend extend class_eval module_eval define_method remove_method undef_method
     alias_method private protected private_class_method delegate delegate_missing_to].freeze
 
@@ -75,7 +86,7 @@ module PortableIncludedRoutes
     helpers = paths.to_h { [_1.fetch("name"), _1] }
     rows.map do |row|
       definitions = row.fetch(:methods).map do |name|
-        "  def #{name}: #{PortableRoutes.overloads(helpers.fetch(name)).join("\n    | ")}\n"
+        "  def #{name}: #{RouteShapes.overloads(helpers.fetch(name)).join("\n    | ")}\n"
       end
       definitions << "  def initialize: (top) -> void\n" if row[:constructor]
       "class ::#{row.fetch(:owner)}\n#{definitions.join}end\n"

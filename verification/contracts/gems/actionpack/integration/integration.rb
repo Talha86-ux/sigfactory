@@ -14,7 +14,6 @@
 
 require "prism"
 require_relative "../../../contract"
-require_relative "../../../../web/portable_routes"
 require_relative "../../../../web/portable_application"
 require_relative "../routes/route_shapes"
 
@@ -129,7 +128,7 @@ module Contracts
       RBS
       routes = page.report[:contracts].fetch(:routes)
       helpers = routes.fetch(:helpers, [])
-      helpers.each { page.add("  def #{_1.fetch('name')}: #{PortableRoutes.overloads(_1).join("\n           | ")}\n") }
+      helpers.each { page.add("  def #{_1.fetch('name')}: #{RouteShapes.overloads(_1).join("\n           | ")}\n") }
       page.add(PortableApplication.untyped(routes.fetch(:untyped_helpers, []), []))
       page.add("end\n")
       # What certify reads of each helper, so the certificate reads no

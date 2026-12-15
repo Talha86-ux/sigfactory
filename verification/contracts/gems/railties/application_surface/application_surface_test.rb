@@ -136,15 +136,15 @@ class ApplicationSurfaceTest < Minitest::Test
       { "name" => "receipt_path", "included" => false }
     ]
     assert_equal [["ReceiptLink", 2, ["order_path"]]],
-      PortableIncludedRoutes.scan(files, helpers, "").map { _1.values_at(:owner, :line, :methods) }
-    constructor = PortableIncludedRoutes.scan(files, helpers, "").first.fetch(:constructor)
+      IncludedRoutes.scan(files, helpers, "").map { _1.values_at(:owner, :line, :methods) }
+    constructor = IncludedRoutes.scan(files, helpers, "").first.fetch(:constructor)
     assert_equal({ line: 4, argument: "order", slot: "@order" }, constructor)
 
     files["app/services/receipt_link.rb"] = ruby.sub("@order = order", "@order = order.to_param")
-    refute PortableIncludedRoutes.scan(files, helpers, "").first.key?(:constructor)
+    refute IncludedRoutes.scan(files, helpers, "").first.key?(:constructor)
 
     files["app/services/receipt_link.rb"] = ruby.sub("attr_reader :orders_path", "prepend CompetingHelpers")
-    assert_empty PortableIncludedRoutes.scan(files, helpers, "")
+    assert_empty IncludedRoutes.scan(files, helpers, "")
   end
 
   def test_forwards_only_unmodified_arguments_and_known_readers

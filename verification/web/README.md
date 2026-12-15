@@ -10,7 +10,7 @@ This contract has a folder of its own: [contracts/gems/actionpack/strong_paramet
 ## Named route helpers
 
 This contract has a folder of its own: [contracts/gems/actionpack/routes](../contracts/gems/actionpack/routes/README.md).
-`portable_routes.rb` here keeps the signature of one path helper, which the contracts and stages that give the helpers to other classes write with the same text.
+`route_shapes.rb` in that folder writes the signature of one path helper, which the contracts that give the helpers to other classes write with the same text.
 
 ## Request cookies and cookie jars
 

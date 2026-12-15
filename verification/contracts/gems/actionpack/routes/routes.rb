@@ -15,7 +15,6 @@ require_relative "../../../contract"
 require_relative "route_plan"
 require_relative "route_queries"
 require_relative "route_shapes"
-require_relative "../../../../web/portable_routes"
 require_relative "../../../../web/portable_application"
 require_relative "../../../../application/portable_returns"
 
@@ -130,7 +129,7 @@ module Contracts
         helpers.each do |helper|
           method = helper.fetch("name")
           raise "Unexpected helper name" unless method.match?(/\A[a-z_]\w*_path\z/)
-          rbs << "  def #{method}: #{PortableRoutes.overloads(helper).join("\n           | ")}\n"
+          rbs << "  def #{method}: #{RouteShapes.overloads(helper).join("\n           | ")}\n"
         end
         rbs << PortableApplication.untyped(untyped, [])
         rbs << "end\n"

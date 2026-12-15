@@ -1,17 +1,48 @@
 # frozen_string_literal: true
 
-# The two sides of one route helper as the Lean model of the routes
-# contract reads them: the helper of a row the conformance saw (name,
-# required keys, format segment), and the shape of each overload that a
-# contract wrote for it. The routes contract and the integration contract
-# both decide `sameCases` on these, so the text Lean gets is made here once.
+# The signature of one route helper, written and read back. `overloads`
+# writes it from the shape the routes contract observed: its required
+# keys, whether its path has a format segment, and the query keys it
+# takes. The routes contract writes these on the controllers, and the
+# contracts that give the same helpers to other classes write them with
+# the same text from here. The rest reads the two sides of a helper as the
+# Lean model of the routes contract takes them: the helper of a row the
+# conformance saw (name, required keys, format segment), and the shape of
+# each overload that a contract wrote for it. The routes contract and the
+# integration contract both decide `sameCases` on these, so the text Lean
+# gets is made here once, from the same types the helpers are written with.
 #
-# Boundary: it reads RBS method types and plain rows, and writes Lean
-# terms. It reads no file and no report.
+# Boundary: it reads RBS method types and plain rows, and writes method
+# types and Lean terms. It reads no file and no report.
 
 module RouteShapes
   PATH_PARAMETER = "::String | ::Integer | ::ActionDispatch::Routing::_PathParameter"
+  PATH_ARGUMENT = "(#{PATH_PARAMETER})".freeze
   FORMAT = "(::String | ::Symbol)?"
+  # A path key and a query key, as the routes contract reads them.
+  IDENT = /\A[a-z_]\w*\z/
+  KEY = /\A[a-z_][a-z_0-9]*\z/
+
+  def self.overloads(helper)
+    required = helper.fetch("required")
+    valid_keys = required.all? { |key| key.match?(IDENT) && !%w[format anchor].include?(key) }
+    raise "Invalid path keywords" unless required.uniq == required && valid_keys
+    positional = Array.new(required.size, PATH_ARGUMENT)
+    query_keys = helper.fetch("query_keys")
+    unless query_keys.uniq == query_keys && query_keys.all? { |key| KEY.match?(key) } &&
+        (query_keys & (required + %w[format anchor])).empty?
+      raise "Invalid query keywords"
+    end
+    options = ["?anchor: ::String?", *query_keys.map { |key| "?#{key}: ::String" }]
+    format = "format: #{FORMAT}"
+    base = positional + (helper.fetch("format_segment") ? ["?#{FORMAT}"] : []) + options
+    overloads = [base, positional + [format] + options]
+    if required.any?
+      keywords = required.map { |key| "#{key}: #{PATH_ARGUMENT}" }
+      overloads << keywords + ["?#{format}"] + options
+    end
+    overloads.map { "(#{_1.join(', ')}) -> ::String" }
+  end
 
   def self.names(values)
     "[" + values.map { quoted(_1) }.join(", ") + "]"

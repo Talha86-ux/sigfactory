@@ -16,16 +16,16 @@
 # conformance saw, and writes signatures. It boots nothing;
 # application_surface_conformance.rb boots the application.
 #
-# PortableApplication.untyped and PortableIncludedRoutes stay outside this
-# folder: other stages call them too.
+# PortableApplication.untyped stays outside this folder: other stages call
+# it too.
 
 require "digest"
 require "prism"
 require_relative "../../../contract"
 require_relative "../../../../../lib/sigfactory/outline"
 require_relative "../../../../web/portable_parameters"
-require_relative "../../../../web/portable_routes"
-require_relative "../../../../web/portable_included_routes"
+require_relative "../../actionpack/routes/route_shapes"
+require_relative "included_routes"
 require_relative "../../../../web/portable_application"
 
 module Contracts
@@ -162,7 +162,7 @@ module Contracts
         return unless parameter.is_a?(Prism::RequiredParameterNode)
         input = call.arguments&.arguments
         return unless input&.one? && input.first.is_a?(Prism::LocalVariableReadNode) && input.first.depth.zero? && input.first.name == parameter.name
-        { target:, kind: "route", type: "(#{PortableRoutes::PATH_ARGUMENT}) -> ::String" }
+        { target:, kind: "route", type: "(#{RouteShapes::PATH_ARGUMENT}) -> ::String" }
       end
     end
 
@@ -176,7 +176,7 @@ module Contracts
         next [] unless path.start_with?("app/", "lib/") && klass.body.is_a?(Prism::StatementsNode)
         next [] unless !klass.superclass || %w[Object ::Object].include?(klass.superclass.slice)
         body = klass.body.body
-        next [] unless body.all? { _1.is_a?(Prism::DefNode) || (_1.is_a?(Prism::CallNode) && PortableIncludedRoutes.inclusion?(_1)) }
+        next [] unless body.all? { _1.is_a?(Prism::DefNode) || (_1.is_a?(Prism::CallNode) && IncludedRoutes.inclusion?(_1)) }
         body.grep(Prism::DefNode).select(&:receiver).group_by(&:name).filter_map do |name, definitions|
           next unless definitions.one? && !methods.key?(["::#{owner}", :singleton, name.to_s])
           definition = definitions.first
@@ -239,7 +239,7 @@ module Contracts
         added << untyped(library.fetch("routes"), %w[url_helpers])
         added << "end\n"
         added << "interface ::Rails::_ApplicationUrlHelpers\n"
-        paths.each { |helper| added << "  def #{helper.fetch('name')}: #{PortableRoutes.overloads(helper).join("\n    | ")}\n" }
+        paths.each { |helper| added << "  def #{helper.fetch('name')}: #{RouteShapes.overloads(helper).join("\n    | ")}\n" }
         # The app's own helpers the contract does not type: each URL form, and
         # the routes the conformance could not observe.
         names = paths.map { _1.fetch("name") }
@@ -253,8 +253,8 @@ module Contracts
         options.each { |option| added << "  def #{option.fetch(:name)}: () -> #{option.fetch(:type)}\n" }
         added << "end\n"
       end
-      included_routes = PortableIncludedRoutes.scan(files, paths, signature + added)
-      added << PortableIncludedRoutes.members(included_routes, paths)
+      included_routes = IncludedRoutes.scan(files, paths, signature + added)
+      added << IncludedRoutes.members(included_routes, paths)
       forwarders = wrappers(files, options, paths, signature + added)
       forwarders.group_by { _1.fetch(:owner) }.each do |owner, members|
         added << "class ::#{owner}\n"
@@ -321,7 +321,7 @@ module Contracts
         actual = declared.(owner, name, singleton ? :singleton : :instance)
         written << method.(owner, singleton, name, actual) unless actual.empty?
       end
-      route = ->(helper) { PortableRoutes.overloads(helper).map { RBS::Parser.parse_method_type(_1).to_s } }
+      route = ->(helper) { RouteShapes.overloads(helper).map { RBS::Parser.parse_method_type(_1).to_s } }
 
       paths.each { record.("::Rails::_ApplicationUrlHelpers", false, _1.fetch("name"), route.(_1)) }
       options.each { record.("::Rails::_ApplicationConfig", false, _1.fetch("name"), ["() -> #{_1.fetch('type')}"]) }
@@ -340,7 +340,7 @@ module Contracts
         when "config" then "() -> #{option_types.fetch(target)}"
         when "route"
           raise "Different Rails wrapper arity" unless helpers.fetch(target).fetch("required").one?
-          "(#{PortableRoutes::PATH_ARGUMENT}) -> ::String"
+          "(#{RouteShapes::PATH_ARGUMENT}) -> ::String"
         else raise "Unsupported Rails wrapper"
         end
         record.("::#{row.fetch('owner')}", true, row.fetch("name"), [RBS::Parser.parse_method_type(type).to_s])

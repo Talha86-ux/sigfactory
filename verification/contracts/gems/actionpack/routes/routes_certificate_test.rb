@@ -24,7 +24,7 @@ class RoutesCertificateTest < Minitest::Test
   ROOT = { "name" => "root_path", "required" => [], "format_segment" => false, "query_keys" => [] }.freeze
 
   def signatures(helpers)
-    "class ::ApplicationController\n" + helpers.map { "  def #{_1.fetch('name')}: #{PortableRoutes.overloads(_1).join("\n    | ")}\n" }.join + "end\n"
+    "class ::ApplicationController\n" + helpers.map { "  def #{_1.fetch('name')}: #{RouteShapes.overloads(_1).join("\n    | ")}\n" }.join + "end\n"
   end
 
   def certify(paths: [PARCEL, ROOT], helpers: [PARCEL, ROOT], text: signatures(helpers))

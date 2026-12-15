@@ -601,3 +601,20 @@ Devise's helpers for each literal devise_for in the routes, and the test helpers
 - Takes for true: current_<scope> returns the mapping class or nil
 - Takes for true: a test helper include is written in the class body
 - Lean model: [Devise.lean](gems/devise/devise/Devise.lean)
+
+## After the stage `with_application`
+
+### saved_column_readers
+
+The reader of a NOT NULL integer, string, text, boolean, or datetime column gives a value on a saved record: it is nil only until the record is saved.
+
+- Folder: [gems/activerecord/saved_column_readers](gems/activerecord/saved_column_readers/)
+- Reads the signatures after: `with_application`
+- Stands on activemodel: 9 lines of 5 files
+- Its part `datetime` stands on activemodel: 1 line of 1 file
+- Its part `datetime` stands on activerecord: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Each stored value is one that the column's own type wrote: a row that other SQL wrote can hold a value that the type reads as nil, such as an empty string in a boolean column or a zero date
+- Takes for true: The code does not assign nil to the attribute of a saved record
+- Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
+- Lean model: none

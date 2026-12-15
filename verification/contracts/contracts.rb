@@ -210,6 +210,7 @@ module Contracts
       @checked = {}
       @staged = []
       @sheeted = []
+      @saved = []
     end
 
     # Runs the contracts of one place on the signatures of that stage.
@@ -247,6 +248,7 @@ module Contracts
         File.write(File.join(folder, "report.json"), JSON.pretty_generate(report))
         @report[:contracts][contract.name.to_sym] = report
         @signatures[contract] = written
+        @saved.concat(report[:saved].map { _1.merge(contract: contract.name) }) if report[:saved]
         notes = report[:annotations]
         checked = Contracts.annotated(checked, notes) if notes
         @checked[contract.name] = checked if handed
@@ -268,6 +270,11 @@ module Contracts
       end
       @sheeted = []
     end
+
+    # What each reader gives once its record is saved, as the contracts
+    # of this run said it (`page.when_saved`), each with its contract's
+    # name: what the saved world is written from (saved_world.rb).
+    def saved_readers = @saved
 
     # The measure of the signatures as they stood after one contract, or
     # nil where the contract added nothing. A place gives the measure

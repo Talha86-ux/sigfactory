@@ -94,6 +94,7 @@ The three methods:
   `page.rewrite { |text| ... }` changes the signatures of the stages before, for a contract that adds a member to an interface that one of them declared. Use `add` where a class can be opened again.
   `page.files` is the application's checked files by path, `page.report` what the stages before found, `page.wrote("its_name")` the report of a folder contract before this one when it wrote in this run and nil when it did not, `page.text` the signatures so far, `page.written` those signatures to ask about one declaration (a class declared inside a module is found by its full name), and `page.sources` the evidence of the files the contract stands on.
   `page.annotate(path, line, note)` puts a note for the checker at the end of one line of a checked file: a type assertion (`"#: ::Integer"`) or an annotation (`"# @type ivar @stamp: ::Stamp"`). The contract changes what the checker reads there and not the signatures. The note is a comment, so no line and no column moves, and the contract sees first that the line can take it: `page.takes_note?(path, line, after: column)` says whether nothing but space follows that column of the line, so a line that ends in a comment, or in a note of this contract, takes none. `page.checked` is the files as the checker reads them at the contract's place, with the notes of the stages and contracts before and of this contract so far; `page.files` stays the application's own text. The pipeline hands those files on at the places that say so (`contracts.stage(place, ..., checked: files) { |text, files| measure(files, text) }`), gives them back with the notes as a third value, and measures again after a note. Those are the files after the last contract of the place; `contracts.checked("its_name")` gives them as they stood after one contract in the middle. The report holds the notes as `annotations`.
+  `page.when_saved(owner, reader, written:, gives:, because:)` says what one reader gives once its record is saved, where that is more than the reader's type says: a reader that is nil only on a record from `new`. It adds no signature. See "The saved world".
   A contract that adds a line stands on its premises: the page reads the locked files by their markers and stops the contract when one method may not stand.
 - `examples(probe, report)` names uses of the signatures: `probe.accepts "expression", name: "type", as: "result type"` must pass the checker, and `probe.refuses` must fail it, with `because:` for a diagnostic other than a wrong result type. Each run then shows that the signature refuses a wrong use.
   `probe.inherits "::Some::TestCase"` puts the uses in a class that inherits, for calls of its own methods, and `probe.with(ruby:, rbs:)` adds declarations that the uses need.
@@ -214,6 +215,32 @@ The rules that differ from another contract:
 - `page.note` holds the report as before, and a test gives the sheets as `written(..., models: [...])`.
 
 A rule of the stage moves into a folder once every rule that is still a method there and reads what it found has moved: the methods run between the two places, so they cannot read what a contract at `model_members` finds. [`attribute_aliases`](gems/activerecord/attribute_aliases/) is the first such contract. Its part of the stage's conformance, of the certificate writer, and of the Lean model moved with it, each into the folder.
+
+## The saved world
+
+A signature keeps the nil of a reader that can give nil, also where only a record from `new` gives it: the reader of a NOT NULL column is `::String?`.
+That type is exact, and the checker then refuses each call on the reader's value, also in code that only meets records the database holds.
+A contract does not take the nil out to make those errors go. It says what a saved record gives:
+
+```ruby
+page.when_saved("Stamp", "ink", written: "::String?", gives: "::String", because: "stamps.ink is NOT NULL")
+```
+
+`written:` is the type the stages before give the reader, and `because:` is the fact of this application that makes the sentence true, for the person who reads an error.
+The contract stands on its premises as one that adds a line does, and its report holds the readers as `saved`.
+
+At the end of the chain the pipeline writes a second text from the last signatures, [the saved world](saved_world.rb): each reader that a contract named has the type of `gives:` there.
+A reader is changed only where the last signatures declare it once, with no parameter, and with the type of `written:`; any other is left as it is, with the reason in the report.
+The checker runs on both texts, and the report (`saved_world` in `portable.json`) has the errors in two groups:
+
+| Group | Which errors | What it means |
+| --- | --- | --- |
+| `first` | The errors of the saved world | They stand for a saved record too. `uncovered` lists those among them that the signatures as written do not show: the checker stops at the first refusal of an expression, so a nil can hide one. |
+| `second` | The errors of the signatures as written that the saved world does not have at the same place | Only a kept nil gives them: they are true of a record from `new`, and of code that runs before the first save. |
+
+No rule of the pipeline says which error is about a nil: the two runs of the checker do.
+The counts of every stage are those of the signatures as written, as before, and `<output>/saved_world.rbs` is the second text.
+
 
 ## Moving a contract here
 

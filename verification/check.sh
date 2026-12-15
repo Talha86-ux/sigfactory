@@ -58,6 +58,7 @@ lean lean/Update.lean
 bundle exec ruby contracts/contracts_test.rb
 bundle exec ruby contracts/conformance_test.rb
 bundle exec ruby contracts/probe_test.rb
+bundle exec ruby contracts/saved_world_test.rb
 folder_contracts=$(bundle exec ruby contracts/list.rb)
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   if [[ $model != - ]]; then

@@ -215,6 +215,15 @@ on the target's gems, on the same signatures and libraries
 stage. No stage before it reads the candidates, so their counts are the
 same with and without them.
 
+After the last stage the pipeline checks the application once more, in
+the saved world ([what that is](../contracts/README.md#the-saved-world)):
+the same signatures, with each reader that is nil only until its record
+is saved written as a saved record gives it. `saved_world.rbs` is that
+text, and `saved_world` in `portable.json` has the errors in two groups:
+`first`, the errors that stand for a saved record, and `second`, the
+errors that only a kept nil gives. The counts of the stages above are
+those of the signatures as written, and no stage reads the saved world.
+
 [Coverage probes](portable_probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that

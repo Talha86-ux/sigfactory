@@ -249,6 +249,7 @@ module Contracts
       @added = +""
       @notes = {}
       @annotations = []
+      @saved = []
       @entries = entries
     end
 
@@ -362,6 +363,26 @@ module Contracts
       @annotations << { path:, line:, note: }
     end
 
+    # What one reader gives once its record is saved, where the reader's
+    # own type says more: the reader of a NOT NULL column is written with
+    # nil, because a record from `new` gives nil, and a saved record
+    # gives none. `written:` is the type the reader is written with,
+    # `gives:` the type a saved record gives, and `because:` the fact of
+    # this application that makes it so, in one sentence.
+    #
+    # The contract adds no signature by this, and the signatures keep
+    # the nil. The pipeline writes a second text from them, the saved
+    # world (saved_world.rb), and checks the application against both:
+    # an error that only the kept nil gives is listed apart. A reader
+    # that the signatures at the end write with another type than
+    # `written:` is left as it is there. The report holds the readers as
+    # `saved`.
+    def when_saved(owner, reader, written:, gives:, because:)
+      types = [written, gives].map { RBS::Parser.parse_type(_1)&.to_s }
+      raise ArgumentError, "#{@contract.name}: #{owner}##{reader} gives #{gives} once saved, which is the type it is written with" if types.uniq.one?
+      @saved << { owner: "::#{owner.delete_prefix('::')}", reader: reader.to_s, written: types.first, gives: types.last, because: }
+    end
+
     # Facts of this run for the report: what was typed, and what was left.
     def note(**facts) = @notes.merge!(facts)
 
@@ -389,7 +410,7 @@ module Contracts
     def result
       raise "#{@contract.name} stopped (#{@stopped}) after it put a key or a member on a model's sheet" if @stopped && entries != @entries
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
-      return [run.text, @notes] if @added.empty? && text == run.text && @annotations.empty? && entries == @entries
+      return [run.text, @notes] if @added.empty? && text == run.text && @annotations.empty? && @saved.empty? && entries == @entries
       # A contract may not add a line that its premises do not hold.
       catch(:stopped) { sources } unless @contract.premises.empty? && @contract.parts.empty?
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
@@ -398,6 +419,7 @@ module Contracts
       report[:sources] = @sources if @sources
       report[:parts] = standing.keys unless @contract.parts.empty?
       report[:annotations] = @annotations unless @annotations.empty?
+      report[:saved] = @saved unless @saved.empty?
       report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
       [text + @added, report]
     end

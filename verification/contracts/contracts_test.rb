@@ -429,6 +429,30 @@ class ContractsTest < Minitest::Test
     assert_match(/is one comment, not "size = 1"/, assert_raises(ArgumentError) { bad.render(Contracts::Run.new(files: {}, report: {}, text: "", checked: { "app/stamp.rb" => "one\n" })) }.message)
   end
 
+  # A contract can say what a reader gives once its record is saved. That
+  # adds no signature and starts no measure; the pipeline holds what was
+  # said, with the contract's name, for the saved world.
+  def test_a_contract_can_say_what_a_reader_gives_once_its_record_is_saved
+    said = "    def self.write(page)\n      page.when_saved(\"Stamp\", :ink, written: \"(::String | nil)\", gives: \"(::String)\", because: \"stamps.ink is NOT NULL\")\n%s    end"
+    dir = root("shapes/saved_first" => format(said, ""),
+               "shapes/saved_stop" => "    after \"saved_first\"\n" + format(said, "      page.stop(\"nothing to say\")\n"))
+    row = { owner: "::Stamp", reader: "ink", written: "::String | nil", gives: "::String", because: "stamps.ink is NOT NULL" }
+    Dir.mktmpdir do |output|
+      report = {}
+      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
+      measures = 0
+      assert_equal ["class ::Stamp\nend\n", :before], pipeline.stage("with_application", "class ::Stamp\nend\n", :before) { measures += 1 }
+      assert_equal 0, measures
+      assert_equal({ written: true, saved: [row] }, report[:contracts][:saved_first])
+      # A contract that stops says nothing.
+      assert_equal({ unresolved: "nothing to say" }, report[:contracts][:saved_stop])
+      assert_equal [row.merge(contract: "saved_first")], pipeline.saved_readers
+    end
+    same = "    def self.write(page)\n      page.when_saved(\"Stamp\", :ink, written: \"::String\", gives: \"(::String)\", because: \"none\")\n    end"
+    bad = Contracts.all(root("shapes/saved_same" => same)).first.implementation
+    assert_match(/Stamp#ink gives \(::String\) once saved, which is the type it is written with/, assert_raises(ArgumentError) { bad.render(Contracts::Run.new(files: {}, report: {}, text: "")) }.message)
+  end
+
   def test_the_head_and_the_lean_file_hold_what_a_contract_says
     dir = root("shapes/plain_head" => idle("    derives \"the kinds of a stamp\"\n    assumes \"no file opens Stamp again\""))
     head = Contracts.all(dir).first.implementation

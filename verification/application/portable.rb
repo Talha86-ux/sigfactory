@@ -12,6 +12,7 @@ require_relative "../web/portable_actions"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
+require_relative "../contracts/saved_world"
 require_relative "portable_skeletons"
 require_relative "portable_includers"
 require_relative "portable_library_surface"
@@ -458,6 +459,17 @@ module Portable
     hinted, report[:candidates] = Candidates.render(standard, output, loaded)
     report[:with_candidates] = hinted == standard ? report[:with_standard_libraries] : measure(response_files, hinted, loaded)
     File.write("#{output}/candidates.rbs", hinted) unless hinted == standard
+    # The saved world: the last signatures with each reader as a saved
+    # record gives it, where a contract said so. The signatures above
+    # keep every nil, so the counts above are theirs. One more check
+    # here tells apart the errors that only a kept nil gives
+    # (contracts/saved_world.rb).
+    world = Contracts::SavedWorld.of(hinted, contracts.saved_readers)
+    unless world.written.empty?
+      File.write("#{output}/saved_world.rbs", world.text)
+      groups = Contracts::SavedWorld.groups(report[:with_candidates].fetch(:diagnostics), measure(response_files, world.text, loaded).fetch(:diagnostics))
+      report[:saved_world] = { readers: world.written.size, left: world.left, **groups }
+    end
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)
       combined, composition = DependencyComposition.link(application, signature)
@@ -496,6 +508,7 @@ module Portable
     puts report[:summary].merge(files: files.size).inspect
     %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
     puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
+    puts "saved_world #{report[:saved_world].transform_values { _1.is_a?(Array) ? _1.size : _1 }}" if report[:saved_world]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle
   end
 end

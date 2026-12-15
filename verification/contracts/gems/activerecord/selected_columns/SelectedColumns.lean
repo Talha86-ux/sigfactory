@@ -81,14 +81,3 @@ theorem select_without_the_columns_is_refused (model : String) (columns : List S
     simp [found] at this
 
 end Sigfactory.SelectedColumns
-
-open Sigfactory.SelectedColumns in
-def main : IO Unit := do
-  for (label, fields, block) in [
-    ("select_fields", 2, false),
-    ("select_block", 0, true),
-    ("select_both", 1, true),
-    ("select_neither", 0, false)
-  ] do
-    IO.println s!"{label} {repr (select fields block)}"
-  IO.println s!"reselect_fields {repr (reselect 1)}"

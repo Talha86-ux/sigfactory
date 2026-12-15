@@ -40,10 +40,6 @@ theorem trueRolledBack (bang : Bool) (p : Phase) :
      (run bang p).persisted = false) ↔ p = .beforeCommit := by
   cases bang <;> cases p <;> decide
 
-def casesToConformance : List (String × Phase) :=
-  [("success", .success), ("abort", .abort), ("before_update", .beforeUpdate),
-   ("after_update", .afterUpdate), ("before_commit", .beforeCommit), ("after_commit", .afterCommit)]
-
 -- The checker below holds a written status type to `allows`, for the
 -- update and update! of one run.
 
@@ -75,15 +71,3 @@ theorem written_status_is_the_exact_range (bang : Bool) (written : Status) (h : 
   cases bang <;> cases written <;> rcases v with _ | _ | _ <;> simp_all [statusWritten, admits, allowed]
 
 end Sigfactory.Updates
-
-open Sigfactory.Updates
-
-def main : IO Unit := do
-  for (name, bang) in [("update", false), ("update!", true), ("paid!", true), ("toggle!", false)] do
-    for (event, phase) in casesToConformance do
-      let result := run bang phase
-      let status := match result.outcome with
-        | .normal (some b) => toString b
-        | .normal none => "nil"
-        | .raised => "raised"
-      IO.println s!"{name} {event} {status} {result.persisted}"

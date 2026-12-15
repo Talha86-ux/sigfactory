@@ -11,6 +11,7 @@ inductive LastResult (α : Type) where
   | many (records : List α)
   deriving DecidableEq
 
+-- Only the printed cases read this, and order_columns_conformance.rb runs them on the gems.
 /-- `last` with no count gives the last row or nil; `last(n)` gives the
 last n rows in order. -/
 def selectLast {α : Type} (rows : List α) (limit : Option Nat) : LastResult α :=

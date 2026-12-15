@@ -11,6 +11,7 @@ inductive AttributeResult where
   | unknown
   deriving DecidableEq
 
+-- Only the printed cases read this, and attribute_index_conformance.rb runs them on the gems.
 /-- What `record[key]` reads for each kind of attribute key. -/
 def readAttribute : String → AttributeResult
   | "column" => .column

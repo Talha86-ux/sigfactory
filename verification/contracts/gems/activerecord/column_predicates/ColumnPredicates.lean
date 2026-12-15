@@ -13,6 +13,7 @@ inductive ColumnValue where
   | text
   deriving DecidableEq
 
+-- Only the printed cases read this, and column_predicates_conformance.rb runs them on the gems.
 /-- What Active Record's `column?` returns for each kind of value. -/
 def queryPredicate : ColumnValue → Bool
   | .absent => false
@@ -21,6 +22,7 @@ def queryPredicate : ColumnValue → Bool
   | .nonzero => true
   | .text => true
 
+-- Only the printed cases read this, and column_predicates_conformance.rb runs them on the gems.
 /-- What Active Record's four dirty predicates return before and after save
 for a modified attribute. -/
 def dirtyPredicate (saved : Bool) (kind : String) : Bool :=

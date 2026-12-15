@@ -57,13 +57,3 @@ theorem a_key_without_the_arm_is_refused (subquery : String) (keys : List (Strin
     cases this
 
 end Sigfactory.Subqueries
-
-open Sigfactory.Subqueries in
-def main : IO Unit := do
-  for (label, selects, key) in [
-    ("select_single", true, PrimaryKey.single),
-    ("bare_single", false, PrimaryKey.single),
-    ("bare_composite", false, PrimaryKey.composite),
-    ("bare_none", false, PrimaryKey.none)
-  ] do
-    IO.println s!"{label} {repr (handle selects key)}"

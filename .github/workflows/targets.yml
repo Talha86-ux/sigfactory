@@ -45,6 +45,10 @@ on:
         description: The targets to run, as a JSON list such as ["lobsters"] (empty runs all)
         type: string
         default: ""
+      scarp_commit:
+        description: The full commit of scarp whose rounds a compare run holds to Steep's (empty takes the pinned one)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -56,10 +60,55 @@ concurrency:
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
+  # A compare run also runs the rounds of types from bodies with scarp, at
+  # a pinned commit and not a release, beside Steep's (compare_rounds.sh):
+  # the rounds take a fifth of the time with scarp, and they switch to it
+  # once its decisions are Steep's on every target. A pinned commit, like
+  # tydy's, keeps a change in the numbers from coming from scarp. One job
+  # builds it, and the binary is kept by the commit, so a run with the
+  # same pin builds nothing.
+  scarp:
+    if: inputs.compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SCARP_COMMIT: ${{ inputs.scarp_commit || '27a44c78c299446958cd45c38d306b9cad9a104f' }}
+      # The Rust that scarp's own CI builds with at that commit.
+      RUST_VERSION: "1.97.0"
+    steps:
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: built
+        with:
+          path: ${{ runner.temp }}/scarp-bin
+          key: scarp-${{ env.SCARP_COMMIT }}-rust${{ env.RUST_VERSION }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          repository: meganemura/scarp
+          ref: ${{ env.SCARP_COMMIT }}
+          path: scarp
+          persist-credentials: false
+      - name: Build scarp
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          cargo "+$RUST_VERSION" build --release --locked --manifest-path scarp/Cargo.toml
+          mkdir -p "$RUNNER_TEMP/scarp-bin"
+          cp scarp/target/release/scarp "$RUNNER_TEMP/scarp-bin/scarp"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scarp-binary
+          path: ${{ runner.temp }}/scarp-bin/scarp
+          if-no-files-found: error
+          retention-days: 1
+
   # The measuring job runs the targets' own gems as they boot, so it holds
   # no token that can write: the credentials do not stay in the checkout,
   # and only the keep job, which runs none of their code, pushes.
   measure:
+    needs: scarp
+    # A run that does not compare skips the scarp job and still measures.
+    if: ${{ !cancelled() && needs.scarp.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -114,6 +163,14 @@ jobs:
       - name: Install tydy's bundle
         if: matrix.results == 'kept'
         run: BUNDLE_GEMFILE="$PWD/tydy/Gemfile" bundle install --quiet
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.mode == 'shipped-on' && matrix.results == 'kept'
+        with:
+          name: scarp-binary
+          path: ${{ runner.temp }}/scarp-bin
+      - name: Make the scarp binary executable
+        if: matrix.mode == 'shipped-on' && matrix.results == 'kept'
+        run: chmod +x "$RUNNER_TEMP/scarp-bin/scarp"
       - name: Install Lean
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
@@ -219,6 +276,9 @@ jobs:
                 "$RUNNER_TEMP/before.jsonl" "$RUNNER_TEMP/after.jsonl" "$app/.sigfactory/results.json"
               bundle exec ruby verification/targets/controller_variables.rb "$app" "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" \
                 > "$RUNNER_TEMP/renamable/controller_variables.json"
+              # Last, since it writes the copy's signatures again. A
+              # difference is a finding to read, not a failed run.
+              bash verification/targets/compare_rounds.sh "$app" "$RUNNER_TEMP/rounds" "$RUNNER_TEMP/scarp-bin/scarp" || true
             fi
             exit 0
           fi
@@ -235,6 +295,19 @@ jobs:
             ${{ runner.temp }}/renamable/controller_variables.json
             ${{ runner.temp }}/renamable/changes.json
           if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.mode == 'shipped-on' && matrix.results == 'kept'
+        with:
+          name: rounds-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/rounds/summary.json
+            ${{ runner.temp }}/rounds/diff.txt
+            ${{ runner.temp }}/rounds/steep.json
+            ${{ runner.temp }}/rounds/scarp.json
+            ${{ runner.temp }}/rounds/steep.log
+            ${{ runner.temp }}/rounds/scarp.log
+          if-no-files-found: warn
           retention-days: 7
       # Each refused method with its reasons, which the documents count but
       # do not list, so a ticket that sizes one kind of refusal reads the

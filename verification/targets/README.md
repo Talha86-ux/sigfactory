@@ -152,6 +152,11 @@ A missing decision or write is a gap in the evidence.
 An empty list means the report found no such blockers.
 To repeat the join on the same settled copy and rename answers, run `bundle exec ruby verification/targets/controller_variables.rb APP RENAME RENAMABLE` before the job removes them.
 
+Last, the shipped-on job runs the body rounds again on the same copy, once with Steep and once with scarp built at the commit the workflow pins (`SCARP_COMMIT`, or the `scarp_commit` input), with `compare_rounds.sh`.
+The seven-day `rounds-<target>` artifact holds the decisions of each (`steep.json`, `scarp.json`), each run's log, `diff.txt` with every method, instance variable, and parameter whose decision differs or that one side alone decided (`results_diff.rb`), and `summary.json` with the counts and the seconds of each run.
+Steep is the specification, so each line of `diff.txt` is a finding against scarp or sigfactory.
+The rounds of the job still run on Steep; they move to scarp when `diff.txt` is empty on all three targets.
+
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).
 Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left; `--summary-only` reads them again.

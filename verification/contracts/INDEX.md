@@ -478,7 +478,7 @@ order takes the model's columns as Symbols, a hash of columns to a direction, an
 
 - Folder: [gems/activerecord/order_columns](gems/activerecord/order_columns/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 14 lines of 6 files
+- Its part `finders` stands on activerecord: 14 lines of 6 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record ordering and last, with no custom order or last on the relation
 - Takes for true: A model that defines order or last on its class keeps its own

@@ -27,7 +27,7 @@ class OrderColumnsCertificateTest < Minitest::Test
 
   def certify(columns, text)
     certified("order_columns",
-      report: { models: [{ name: "Parcel", order_columns: columns, class_order: true, class_last: true, collection: false }] },
+      report: { models: [{ name: "Parcel", order_columns: columns, raw: true, class_order: true, class_last: true, collection: false }] },
       signatures: text)
   end
 
@@ -54,7 +54,17 @@ class OrderColumnsCertificateTest < Minitest::Test
     refute certify(%w[id], signatures(%w[id], last: LAST.sub("::Array[::Parcel]", "::Array[::Stamp]"))).first
   end
 
-  # A model with many columns: one theorem holds them all, and Lean
+# Without the finders, the relation has the Symbol and hash forms alone,
+# and the certificate holds it to those.
+def test_the_premise_free_forms_alone_are_accepted_without_the_finders
+  order = Contracts::OrderColumns.order_members(%w[id label], "::Parcel", raw: false)
+  text = "interface ::Parcel::_Query\n#{order}end\n"
+  report = { models: [{ name: "Parcel", order_columns: %w[id label], raw: false, class_order: false, class_last: false, collection: true }] }
+  assert_equal [true, ""], certified("order_columns", report:, signatures: text)
+  refute certified("order_columns", report:, signatures: signatures(%w[id label])).first
+end
+
+# A model with many columns: one theorem holds them all, and Lean
   # decides it in the kernel.
   def test_a_wide_model_is_accepted
     columns = (1..90).map { "field_#{_1}" }

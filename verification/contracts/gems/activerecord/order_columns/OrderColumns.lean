@@ -78,15 +78,16 @@ structure Forms where
   restTexts : List Suffix
   deriving DecidableEq
 
-/-- One column is written in every form `order` takes. -/
-def formsWritten (forms : Forms) : Bool :=
+/-- One column is written in every form `order` takes: the Symbol and the
+hash on every lock, and the plain Strings where the finders stand (`raw`). -/
+def formsWritten (raw : Bool) (forms : Forms) : Bool :=
   forms.key && forms.rest && forms.direction == some ":asc | :desc" &&
-    suffixes.all (fun ending => forms.texts.contains ending) &&
-    suffixes.all (fun ending => forms.restTexts.contains ending)
+    (!raw || (suffixes.all (fun ending => forms.texts.contains ending) &&
+      suffixes.all (fun ending => forms.restTexts.contains ending)))
 
 /-- Every column is written in every form. -/
-def columnsWritten (columns : List (String × Forms)) : Bool :=
-  columns.all (fun column => formsWritten column.2)
+def columnsWritten (raw : Bool) (columns : List (String × Forms)) : Bool :=
+  columns.all (fun column => formsWritten raw column.2)
 
 /-- What one `order` overload takes. -/
 inductive Takes where
@@ -105,16 +106,19 @@ structure Overload where
   gives : String
   deriving DecidableEq
 
-/-- The four overloads in their order, each giving the relation. -/
-def orderShape (query : String) (overloads : List Overload) : Bool :=
-  overloads == [⟨.keys, true, query⟩, ⟨.fields, false, query⟩, ⟨.literal, false, query⟩, ⟨.texts, true, query⟩]
+/-- The overloads in their order, each giving the relation: the Symbols
+and the hash, and where the finders stand (`raw`) the literal and the
+plain Strings. -/
+def orderShape (raw : Bool) (query : String) (overloads : List Overload) : Bool :=
+  overloads == [⟨.keys, true, query⟩, ⟨.fields, false, query⟩] ++
+    (if raw then [⟨.literal, false, query⟩, ⟨.texts, true, query⟩] else [])
 
 /-- The unions name each column once in each place, and nothing else:
 with `columnsWritten`, the forms are exactly the
 model's columns. -/
-def counted (columns keys rest fields texts restTexts : Nat) : Bool :=
-  keys == columns && rest == columns && fields == columns &&
-    texts == suffixes.length * columns && restTexts == suffixes.length * columns
+def counted (raw : Bool) (columns keys rest fields texts restTexts : Nat) : Bool :=
+  let strings := if raw then suffixes.length * columns else 0
+  keys == columns && rest == columns && fields == columns && texts == strings && restTexts == strings
 
 /-- What one `last` overload takes. -/
 inductive LastTakes where
@@ -134,13 +138,13 @@ inductive Gives where
 def lastShape (target : String) (overloads : List (LastTakes × Gives)) : Bool :=
   overloads == [(.optionalNil, .optional target), (.integer, .array target)]
 
-theorem a_column_without_its_symbol_is_refused (forms : Forms) (missing : forms.key = false) :
-    formsWritten forms = false := by
+theorem a_column_without_its_symbol_is_refused (raw : Bool) (forms : Forms) (missing : forms.key = false) :
+    formsWritten raw forms = false := by
   simp [formsWritten, missing]
 
-theorem a_missing_column_is_refused (forms : Forms) (column : String) (rest : List (String × Forms))
-    (missing : formsWritten forms = false) :
-    columnsWritten ((column, forms) :: rest) = false := by
+theorem a_missing_column_is_refused (raw : Bool) (forms : Forms) (column : String) (rest : List (String × Forms))
+    (missing : formsWritten raw forms = false) :
+    columnsWritten raw ((column, forms) :: rest) = false := by
   simp [columnsWritten, missing]
 
 theorem last_gives_the_target (target : String) (takes : LastTakes) (gives : Gives) (rest : List (LastTakes × Gives))

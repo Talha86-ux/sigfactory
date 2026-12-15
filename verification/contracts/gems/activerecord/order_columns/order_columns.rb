@@ -27,6 +27,8 @@ module Contracts
     # the members come.
     after "model_members"
 
+    # The symbol and hash forms of order on the relation stand on no line:
+    # the contract writes them on every lock. The rest stands on these.
     stands_on "activerecord",
       "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
       "lib/active_record/relation/query_methods.rb" => ["def order(*args)", ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"]],
@@ -37,7 +39,8 @@ module Contracts
       "lib/arel.rb" => ["def self.sql(sql_string, *positional_binds, retryable: false, **named_binds)",
         "if Arel::Nodes::SqlLiteral === sql_string", "elsif positional_binds.empty? && named_binds.empty?",
         "Arel::Nodes::SqlLiteral.new(sql_string, retryable: retryable)"],
-      "lib/arel/nodes/sql_literal.rb" => ["class SqlLiteral < String"]
+      "lib/arel/nodes/sql_literal.rb" => ["class SqlLiteral < String"],
+      part: :finders
     at_run_time "sql_string", :argument
     at_run_time "loaded? || has_limit_or_offset?",
       assumed: "last gives the last record or nil, and last(n) the last n records, on either branch: the conformance runs it on a loaded relation, a limited one, and a plain one"
@@ -75,34 +78,38 @@ module Contracts
       return if sheets.empty?
       # The Arel declaration is written once; one written before would
       # need merging.
-      raise "Arel is already declared" if page.text.match?(/^(?:module|class) ::Arel\b/)
-      page.observed(**SEEN)
+      raw = page.part?(:finders)
+      raise "Arel is already declared" if raw && page.text.match?(/^(?:module|class) ::Arel\b/)
+      page.observed(**SEEN) if raw
       rows = sheets.map do |sheet|
         target = sheet.target
         columns = sheet.model.fetch(:columns).map { _1.fetch(:name) } & sheet.write.keys
-        order = columns.empty? ? "" : order_members(columns, target)
-        last = "  def last: (?nil) -> #{target}?\n" \
-               "          | (::Integer) -> ::Array[#{target}]\n"
-        class_order = columns.any? && !sheet.overridden.include?(:order)
-        class_last = !sheet.overridden.include?(:last)
-        sheet.member(:order, order.sub("def order", "def self.order"), on: %i[model]) if class_order
-        sheet.member(:last, last.sub("def last", "def self.last"), on: %i[model]) if class_last
-        sheet.member(:order, order, on: %i[collection relation])
-        sheet.member(:last, last, on: %i[collection relation])
-        sheet.found(order_columns: columns, after_sheets: [ARELS])
-        { name: sheet.name, order_columns: columns, class_order:, class_last:, collection: sheet.facts.fetch(:collection) }
+        order = columns.empty? ? "" : order_members(columns, target, raw:)
+        class_order = raw && columns.any? && !sheet.overridden.include?(:order)
+        class_last = raw && !sheet.overridden.include?(:last)
+        sheet.member(:order, order, on: raw ? %i[collection relation] : %i[relation]) unless order.empty?
+        if raw
+          last = "  def last: (?nil) -> #{target}?\n" \
+                 "          | (::Integer) -> ::Array[#{target}]\n"
+          sheet.member(:order, order.sub("def order", "def self.order"), on: %i[model]) if class_order
+          sheet.member(:last, last.sub("def last", "def self.last"), on: %i[model]) if class_last
+          sheet.member(:last, last, on: %i[collection relation])
+        end
+        sheet.found(order_columns: columns, after_sheets: raw ? [ARELS] : [])
+        { name: sheet.name, order_columns: columns, raw:, class_order:, class_last:, collection: sheet.facts.fetch(:collection) }
       end
       page.note(models: rows)
     end
 
-    def self.order_members(columns, target)
+    # The symbol and hash forms, and with `raw` the literal and the plain
+    # Strings, which stand on the lines of the finders part.
+    def self.order_members(columns, target, raw: true)
       texts = columns.flat_map { texts(_1) }.map { "\"#{_1}\"" }.join(" | ")
       keys = columns.map { ":#{_1}" }.join(" | ")
       directions = columns.map { "?#{_1}: (:asc | :desc)" }.join(", ")
       "  def order: ((#{keys}), *(#{keys})) -> #{target}::_Query\n" \
-        "           | ({ #{directions} }) -> #{target}::_Query\n" \
-        "           | (::Arel::Nodes::SqlLiteral) -> #{target}::_Query\n" \
-        "           | ((#{texts}), *(#{texts})) -> #{target}::_Query\n"
+        "           | ({ #{directions} }) -> #{target}::_Query\n" +
+        (raw ? "           | (::Arel::Nodes::SqlLiteral) -> #{target}::_Query\n           | ((#{texts}), *(#{texts})) -> #{target}::_Query\n" : "")
     end
 
     # The uses of one model whose class takes order by id: a column, a
@@ -126,8 +133,8 @@ module Contracts
     # The ending of each plain String after the column's name.
     SUFFIXES = { "" => :bare, " ASC" => :asc_upper, " DESC" => :desc_upper, " asc" => :asc_lower, " desc" => :desc_lower }.freeze
 
-    # For each declaration that got the members (the class, the relation,
-    # and the collection), Lean decides that the four order overloads have
+    # For each declaration that got the members (the relation, and where
+    # the finders stand the class and the collection), Lean decides that the four order overloads have
     # their shape, that their unions name each column once, that every
     # column is written in every form,
     # and that last gives the record or nil, and an Array of records.
@@ -136,18 +143,19 @@ module Contracts
         name = model.fetch("name")
         target = "::#{name}"
         columns = model.fetch("order_columns")
+        raw = model.fetch("raw")
         declarations = [[target, :singleton, model.fetch("class_order"), model.fetch("class_last")],
-          ["#{target}::_Query", :instance, true, true]]
-        declarations << ["#{target}::_Rows", :instance, true, true] if model.fetch("collection")
+          ["#{target}::_Query", :instance, true, raw]]
+        declarations << ["#{target}::_Rows", :instance, true, true] if raw && model.fetch("collection")
         declarations.each do |owner, kind, order, last|
           if order && columns.any?
             written = signatures.methods(owner, :order, kind:).flat_map(&:overloads).map(&:method_type)
             decoded = decode_order(written)
-            lean.decide "orderShape", lean.word("#{target}::_Query"), lean.list(decoded.fetch(:overloads).map { |takes, rest, gives|
+            lean.decide "orderShape", raw, lean.word("#{target}::_Query"), lean.list(decoded.fetch(:overloads).map { |takes, rest, gives|
               "{ takes := #{lean.tag(takes)}, rest := #{rest}, gives := #{lean.string(gives)} }"
             }), about: "#{owner}: the order overloads take keys, fields, a literal, and texts, and give the relation"
-            lean.decide "counted", columns.size, *decoded.fetch(:counts), about: "#{owner}: the order unions name each column once"
-            lean.decide "columnsWritten", lean.list(columns.map { |column| lean.tuple(lean.word(column), forms(lean, decoded, column)) }),
+            lean.decide "counted", raw, columns.size, *decoded.fetch(:counts), about: "#{owner}: the order unions name each column once"
+            lean.decide "columnsWritten", raw, lean.list(columns.map { |column| lean.tuple(lean.word(column), forms(lean, decoded, column)) }),
               about: "#{owner}: each column is written in every form of order"
           end
           next unless last

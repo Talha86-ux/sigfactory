@@ -12,5 +12,5 @@
 - Runs at `model_members` and writes to the `:order` and `:last` slots of each sheet: the class (unless the model defines `order` or `last` on its class, and `order` only for a model with typed columns), the relation, and the collection. It says `order_columns` on each sheet, which the named scope and concern contracts read from the model's report row.
 - The `Arel.sql` declaration goes in `after_sheets`, and the stage writes it once after the sheets.
 - A plain String other than a column with a direction, such as a table prefix, stays refused, and so does an adapter's own expression.
-- When a file it stands on does not stand on the lock, it writes nothing, and the relation has no `order` or `last`.
+- The Symbol and hash forms of `order` on the relation stand on no line and are written on every lock. Everything else stands on the part `finders`: where one of its files does not stand on the lock, the class, the collection, `last`, the literal and the plain Strings, and `Arel.sql` are not written.
 - `OrderColumns.lean` models `last` (`selectLast`) and `Arel.sql` (`arelSql`), and its checkers hold the written overloads to the forms: `orderShape` and `counted` once a declaration, `columnsWritten` over every column, and `lastShape`.

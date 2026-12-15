@@ -48,6 +48,19 @@ class RefusalSetsTest < Minitest::Test
     assert_equal({ "methods" => 2, "every place a call" => 1, "no place a call" => 1, "some places calls" => 0, "examples with no call" => ["::Parcel#weight"] }, counts["template_only"])
   end
 
+  def test_an_unread_folder_frees_a_method_only_when_it_holds_every_blocker
+    unread = ->(path) { { "reason" => "a call of price in a file the type checker did not read", "path" => path, "line" => 1 } }
+    counts = RefusalSets.count([
+      answer("::Parcel#price", [unread.("test/models/parcel_test.rb"), unread.("spec/parcel_spec.rb")]),
+      answer("::Parcel#weight", [unread.("test/models/parcel_test.rb"), unread.("config/routes.rb")]),
+      answer("::Parcel#label", [unread.("db/seeds.rb"), row(TEMPLATE)])
+    ])
+    assert_equal({ "test/ and spec/" => [1, 2], "config/routes.rb" => [0, 1], "db/" => [0, 1] },
+                 counts["unread_folders"].transform_values { [_1["frees"], _1["blocks"]] })
+    assert_equal "lib/tasks and Rakefile", RefusalSets.folder("Rakefile")
+    assert_equal "config/", RefusalSets.folder("config/initializers/devise.rb")
+  end
+
   # Every refused method is in exactly one set, and a method is freed by at
   # most one kind, so the freed ones never outnumber the refused ones.
   def test_the_sets_partition_the_refused_methods

@@ -46,6 +46,25 @@ module RefusalSets
 
   def self.examples(rows, count = 2) = rows.first(count)
 
+  # Where a file the type checker did not read sits, by the work that would
+  # read it or decide its places: the routes, the rest of config, the
+  # tests, the database files, the tasks, the executables and scripts, and
+  # the app and lib files outside those.
+  FOLDERS = [
+    ["config/routes.rb", %r{\Aconfig/routes(\.rb\z|/)}],
+    ["config/", %r{\Aconfig/}],
+    ["test/ and spec/", %r{\A(test|spec)/}],
+    ["db/", %r{\Adb/}],
+    ["lib/tasks and Rakefile", %r{\A(lib/tasks/|Rakefile\z)}],
+    ["bin/", %r{\Abin/}],
+    ["script/ and scripts/", %r{\Ascripts?/}],
+    ["app/views", %r{\Aapp/views/}],
+    ["app/", %r{\Aapp/}],
+    ["lib/", %r{\Alib/}]
+  ].freeze
+
+  def self.folder(path) = FOLDERS.find { path.to_s.match?(_2) }&.first || "other"
+
   def self.count(answers, templates: ->(_path) {}, top: 15)
     done = answers.reject { _1.renamable.nil? }
     refused = done.reject(&:renamable)
@@ -66,6 +85,18 @@ module RefusalSets
       untyped.each_value { roots[_1][:blocks] << answer.target }
       alone = answer.blockers.map { |row| kind(row.fetch("reason")) == "no type" ? answer.causes[row] : row.fetch("reason") }.uniq
       roots[alone.first][:frees] += 1 if alone.one? && untyped.any?
+    end
+    # A folder frees a method when every blocker of the method is an
+    # unread file in that folder.
+    folders = Hash.new { |h, k| h[k] = { blocks: Set.new, frees: 0, examples: [] } }
+    refused.each do |answer|
+      unread = answer.blockers.select { kind(_1.fetch("reason")) == "unread file" }
+      groups = unread.map { folder(_1["path"]) }.uniq
+      groups.each { folders[_1][:blocks] << answer.target }
+      next unless groups.one? && unread.size == answer.blockers.size
+      row = folders[groups.first]
+      row[:frees] += 1
+      row[:examples] << answer.target if row[:examples].size < 2
     end
     uses = Hash.new(0)
     template_only = { "methods" => 0, "every place a call" => 0, "no place a call" => 0, "some places calls" => 0, "examples with no call" => [] }
@@ -92,7 +123,8 @@ module RefusalSets
       "no_type_roots" => roots.sort_by { |root, row| [-row[:frees], -row[:blocks].size, root] }.first(top).to_h { |root, row| [root, { "frees" => row[:frees], "blocks" => row[:blocks].size }] },
       "no_type_roots_total" => roots.size,
       "template_places" => uses.sort.to_h,
-      "template_only" => template_only
+      "template_only" => template_only,
+      "unread_folders" => folders.sort_by { |name, row| [-row[:frees], -row[:blocks].size, name] }.to_h { |name, row| [name, { "frees" => row[:frees], "blocks" => row[:blocks].size, "examples" => row[:examples] }] }
     }
   end
 

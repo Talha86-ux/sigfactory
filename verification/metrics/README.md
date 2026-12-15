@@ -389,3 +389,20 @@ The folder count includes all shop contracts and requires every part of a contra
 The shipped count checks the source premises alone. Runtime lookup can still withhold a type.
 A boot error leaves the second folder count null. An unresolved observation cannot support a body.
 The new body count compares each key with the previous release, including keys absent there.
+
+## Which parameters could take their type from their callers
+
+A parameter's type is a claim about every caller, so the gem may write one only where every call is seen.
+`parameter_callers.rb` counts, before that rule is built, how many parameters it would reach and what a type there would unlock:
+
+```sh
+ruby verification/metrics/parameter_callers.rb <app> <output folder> [--renamable <renamable output>]
+```
+
+The app is a copy where `sigfactory init` and `sigfactory rbs` ran (`targets/gem_app.sh` makes one), with the test folder in its Steepfile's `check` line, because a call in a test is a call.
+The script runs scarp there once with `--calls` and keeps the document in the output folder.
+It puts each method with a parameter in the first group that fits: called by Rails with values the app passes elsewhere (a job's `perform`, a mailer action, `initialize` from `new`, a helper only a template calls), called by Rails or a gem with values the app does not pass (an action, a callback, an override of a library's method), never called by name, private, or public.
+For each group it says which methods have every call seen and, of their parameters, how many get a typed value from every call (with the size of the union), how many get an untyped one (with where that value lost its type), and how many have no call.
+For the others it lists each reason a caller may be unseen: a call of the name on an untyped receiver, a non-literal `send` that could reach the class, the name as a symbol handed to a call, a template or a file outside the checked folders that names it.
+A non-literal `send` on an untyped receiver opens every public method at once, so the methods it alone opens get a row of their own.
+`summary.md` holds the tables and `summary.json` five examples of each group.

@@ -187,7 +187,7 @@ module PortableSkeletons
   # names. Each such def exists as written; its values stay untyped.
   DELEGATED = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped"
 
-  def self.additions(files, text)
+  def self.additions(files, text, helpers)
     readable = files.select { |path, _| path.start_with?("app/", "lib/", "test/") }
     outlines = readable.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
     decls = RBS::Parser.parse_signature(text).last
@@ -229,6 +229,8 @@ module PortableSkeletons
       end
     end
     decls.each { walk.(_1, "") }
+    controllers = Controllers.of(readable).map { _1.fetch(:owner) }.to_set
+    known = ->(name) { outlines.key?(name) || kinds.key?(name) }
     renamed = helper_overrides(readable)
     rows = []
     rbs = +""
@@ -236,10 +238,17 @@ module PortableSkeletons
       next unless kinds[name] == parts.first.kind && parts.map(&:kind).uniq.one?
       methods = parts.flat_map(&:defined_methods).reverse.uniq { [_1.singleton, _1.name] }.reverse
       methods = methods.reject { (_1.singleton ? singletons[name] : taken[name]).include?(_1.name) }
-      # A module the body includes, which the signature declares and the
-      # class does not include yet; only a library module, and only where no
-      # nesting could name another.
+      # A controller may already have a declaration from another contract.
+      # Its subclasses inherit the helper only if the include is on that
+      # controller. A nearer constant can hide even a declared helper.
       mixins = parts.flat_map(&:includes).filter_map do |ref|
+        if controllers.include?(name)
+          helper = Sigfactory::Signatures.resolve(ref, known)
+          if helpers.include?(helper)
+            next unless kinds[helper] == "module" && outlines.fetch(helper).all? { _1.kind == "module" }
+            next helper unless included[name].include?(helper)
+          end
+        end
         path = ref.path.delete_prefix("::")
         nested = ref.nesting.each_index.map { |index| "#{ref.nesting[0..index].join("::")}::#{path}" }
         path if kinds[path] == "module" && !outlines.key?(path) && nested.none? { kinds.key?(_1) } && !included[name].include?(path)
@@ -373,9 +382,8 @@ module PortableSkeletons
     # the Rails surface lists with every method untyped.
     library = text.scan(/^module ::([\w:]+)$/).flatten.to_set - names
     shapes = {}
-    # A helper module's methods run in a view, or in the ActionView::TestCase
-    # named after it, which include it; no model or controller does, so its
-    # untyped methods hide no typed one.
+    # A helper may also run in a controller that explicitly includes it.
+    # Its location alone never grants a controller its methods.
     helpers = own.select { |path, _| path.start_with?("app/helpers/") }
       .flat_map { |_, source| Sigfactory::Outline.of(source) }.select { _1.kind == "module" }.map(&:name).to_set
     outlines.each do |name, parts|
@@ -497,7 +505,7 @@ module PortableSkeletons
       rbs << "end\n"
     end
     left =shapes.select { _2[:reason] }.transform_values { _1[:reason] }
-    added, more = additions(files, text + rbs)
+    added, more = additions(files, text + rbs, helpers)
     [text + rbs + added, { declared: kept.size, added: more.size, methods: rows + more, left:,
       assumptions: ["The app's files under app/ and lib/ are what defines these classes and modules",
                     "No other file reopens them, and no code outside them defines methods on them"] }]

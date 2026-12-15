@@ -14,7 +14,7 @@ module Contracts
   class StrongParameters < Contract
     about "A controller reads params, a raw value with [], and a scalar or selected fields with expect."
     # The route and cookie stages after it ask whether the controllers stand.
-    after "formatted"
+    after "numeric_parsers"
 
     SCALARS = %w[String Symbol NilClass Numeric TrueClass FalseClass Date Time StringIO IO ActionDispatch::Http::UploadedFile Rack::Test::UploadedFile].freeze
 

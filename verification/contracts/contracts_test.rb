@@ -285,18 +285,18 @@ class ContractsTest < Minitest::Test
   end
 
   def test_a_contract_runs_after_the_one_it_names
-    dir = root("shapes/order_last" => idle, "shapes/order_early" => idle("    after \"formatted\""),
+    dir = root("shapes/order_last" => idle, "shapes/order_early" => idle("    after \"model_queries\""),
                "shapes/order_b" => idle("    after \"order_early\""), "shapes/order_a" => idle("    after \"order_early\""),
                "shapes/order_c" => idle("    after \"order_a\""))
     order = Contracts.ordered(Contracts.all(dir))
-    assert_equal %w[order_early order_a order_b order_c], order.fetch("formatted").map(&:name)
+    assert_equal %w[order_early order_a order_b order_c], order.fetch("model_queries").map(&:name)
     assert_equal %w[order_last], order.fetch("with_application").map(&:name)
   end
 
   # A contract of one gem may name a contract of another gem, which an
   # application without that gem does not get.
   def test_a_contract_keeps_its_place_without_the_one_it_names
-    dir = root("gems/parcel_post/post_first" => idle("    after \"formatted\""),
+    dir = root("gems/parcel_post/post_first" => idle("    after \"model_queries\""),
                "gems/wax_seal/seal_second" => idle("    after \"post_first\""),
                "shapes/shape_third" => idle("    after \"seal_second\""))
     all = Contracts.all(dir)
@@ -304,10 +304,10 @@ class ContractsTest < Minitest::Test
     assert_equal %w[seal_second shape_third], chosen.map(&:name)
     assert_match(/seal_second runs after post_first/, assert_raises(Contracts::Refused) { Contracts.ordered(chosen) }.message)
     order = Contracts.ordered(chosen, among: all)
-    assert_equal %w[seal_second shape_third], order.fetch("formatted").map(&:name)
+    assert_equal %w[seal_second shape_third], order.fetch("model_queries").map(&:name)
     assert_equal [], order.fetch("with_application")
     without = Contracts.for("GEM\n  specs:\n    rake (13.0.0)\n", dir)
-    assert_equal %w[shape_third], Contracts.ordered(without, among: all).fetch("formatted").map(&:name)
+    assert_equal %w[shape_third], Contracts.ordered(without, among: all).fetch("model_queries").map(&:name)
   end
 
   def test_an_order_that_cannot_be_kept_is_refused
@@ -316,8 +316,8 @@ class ContractsTest < Minitest::Test
     circle = root("shapes/circle_a" => idle("    after \"circle_b\""), "shapes/circle_b" => idle("    after \"circle_a\""))
     assert_match(/wait for each other: circle_a, circle_b/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(circle)) }.message)
     # A stage that moved into a folder took its name with it.
-    moved = root("shapes/formatted" => idle)
-    assert_match(/formatted is a contract and a place/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(moved)) }.message)
+    moved = root("shapes/model_queries" => idle)
+    assert_match(/model_queries is a contract and a place/, assert_raises(Contracts::Refused) { Contracts.ordered(Contracts.all(moved)) }.message)
   end
 
   # A contract can follow a stage that has not moved yet, and the stage's
@@ -347,7 +347,7 @@ class ContractsTest < Minitest::Test
     assert_equal 2, measured
     # The counts after each contract that wrote, by its name.
     assert_equal({ run_first: 1, run_second: 2 }, report[:measures])
-    assert_equal ["class ::Start\nend\n", :before], pipeline.stage("formatted", "class ::Start\nend\n", :before) { flunk }
+    assert_equal ["class ::Start\nend\n", :before], pipeline.stage("model_queries", "class ::Start\nend\n", :before) { flunk }
     refute File.exist?(File.join(output, "contracts/run_first/open"))
     # A place whose signatures a later stage closes says so in each folder.
     Dir.mktmpdir do |opened|
@@ -387,7 +387,7 @@ class ContractsTest < Minitest::Test
       # Only the contract that changed something has counts by its name.
       assert_equal({ hand_note: first }, report[:measures])
       assert_equal %i[hand_note hand_quiet], report[:contracts].keys
-      assert_equal [text, first], pipeline.stage("formatted", text, measured) { flunk }
+      assert_equal [text, first], pipeline.stage("model_queries", text, measured) { flunk }
     end
   end
 
@@ -444,7 +444,7 @@ class ContractsTest < Minitest::Test
       assert_nil pipeline.checked("note_code")
       assert_equal "size = size.to_i #: ::Integer\r\n1".size, pipeline.probes.fetch(:note_first)
       # A place that hands on no files gives two values, as before.
-      assert_equal ["", nil], Contracts::Pipeline.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("formatted", "", nil) { nil }
+      assert_equal ["", nil], Contracts::Pipeline.new([], root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {}).stage("model_queries", "", nil) { nil }
     end
     first = Contracts.all(dir).find { _1.name == "note_first" }.implementation
     run = ->(checked) { first.render(Contracts::Run.new(files: {}, report: {}, text: "", checked:)) }
@@ -600,11 +600,11 @@ class ContractsTest < Minitest::Test
   end
 
   def test_a_place_that_never_ran_stops_the_run
-    dir = root("shapes/left_out" => idle("    after \"formatted\""))
+    dir = root("shapes/left_out" => idle("    after \"model_queries\""))
     Dir.mktmpdir do |output|
       pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report: {})
       pipeline.stage("with_application", "", nil) { nil }
-      assert_match(/ran no contract at formatted: left_out/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+      assert_match(/ran no contract at model_queries: left_out/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
     end
   end
 
@@ -625,7 +625,7 @@ class ContractsTest < Minitest::Test
 
   def test_the_index_lists_a_contract_from_its_head
     body = <<~'RUBY'
-          after "formatted"
+          after "model_queries"
           stands_on "parcel_post", { "lib/parcel_post.rb" => ["def stamp", "ink"], "lib/parcel_post/ink.rb" => ["def dry"] }
           observed_by "stamp_index_conformance", on: :archives
           asks("config/parcels.rb") { |text| text }
@@ -637,14 +637,14 @@ class ContractsTest < Minitest::Test
     File.write(File.join(dir, "gems/parcel_post/stamp_index/StampIndex.lean"), "")
     page = Contracts::Index.text(Contracts.all(dir))
     assert_includes page, <<~MARKDOWN
-      ## After the stage `formatted`
+      ## After the stage `model_queries`
 
       ### stamp_index
 
       A made-up contract.
 
       - Folder: [gems/parcel_post/stamp_index](gems/parcel_post/stamp_index/)
-      - Reads the signatures after: `formatted`
+      - Reads the signatures after: `model_queries`
       - Stands on parcel_post: 3 lines of 2 files
       - Conformance: runs on gems installed from the locked archives
       - Asks the application: `config/parcels.rb`

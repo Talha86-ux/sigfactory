@@ -12,7 +12,7 @@ require_relative "../../../../lib/sigfactory"
 module Contracts
   class DataMembers < Contract
     about "A method in a Data.define block reads the members of the new class."
-    after "queried"
+    after "through_collections"
     observed_by "data_members_conformance"
     assumes "Ruby's Data and its define method are unchanged and no code reopens the new class"
 

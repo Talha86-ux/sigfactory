@@ -26,7 +26,7 @@ require_relative "../../../../application/portable_includers"
 module Contracts
   class NamedScopes < Contract
     about "Named scopes of a model: each gives the model's query on the class and on the query, and a nil filter with an extension block of ordering methods gives a narrowed query."
-    after "queried"
+    after "through_collections"
 
     # A scope of a concern's `included do` is its one host's own, because
     # Active Support runs that block on the class that includes the

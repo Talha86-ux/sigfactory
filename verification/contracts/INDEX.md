@@ -306,14 +306,12 @@ A private method that a helper maps each String of its input through, and that g
 - Takes for true: the constructor input hypothesis applies to the private helper
 - Lean model: [NumericParsers.lean](shapes/numeric_parsers/NumericParsers.lean)
 
-## After the stage `formatted`
-
 ### strong_parameters
 
 A controller reads params, a raw value with [], and a scalar or selected fields with expect.
 
 - Folder: [gems/actionpack/strong_parameters](gems/actionpack/strong_parameters/)
-- Reads the signatures after: `formatted`
+- Reads the signatures after: `numeric_parsers`
 - Stands on actionpack: 14 lines of 3 files
 - Stands on activesupport: 2 lines of 1 file
 - Stands on rack-test: 1 line of 1 file
@@ -827,14 +825,12 @@ A relation of a has_many through is a query of the collection after where, where
 - Takes for true: The model query stage gives the target's rows, query, and where-chain interfaces
 - Lean model: [ThroughCollections.lean](gems/activerecord/through_collections/ThroughCollections.lean)
 
-## After the stage `queried`
-
 ### data_members
 
 A method in a Data.define block reads the members of the new class.
 
 - Folder: [shapes/data_members](shapes/data_members/), a rule about the shape of any application's code
-- Reads the signatures after: `queried`
+- Reads the signatures after: `through_collections`
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ruby's Data and its define method are unchanged and no code reopens the new class
 - Lean model: [DataMembers.lean](shapes/data_members/DataMembers.lean)
@@ -844,7 +840,7 @@ A method in a Data.define block reads the members of the new class.
 Named scopes of a model: each gives the model's query on the class and on the query, and a nil filter with an extension block of ordering methods gives a narrowed query.
 
 - Folder: [gems/activerecord/named_scopes](gems/activerecord/named_scopes/)
-- Reads the signatures after: `queried`
+- Reads the signatures after: `through_collections`
 - Its part `included` stands on activesupport: 1 line of 1 file
 - Conformance: none
 - Takes for true: The scope facts (scope, reserved_relation_methods) are the model query stage's: its marker lines and its conformance stand for them
@@ -857,7 +853,7 @@ Named scopes of a model: each gives the model's query on the class and on the qu
 ActiveRecord::Base.primary_abstract_class takes no argument and gives its receiver.
 
 - Folder: [gems/activerecord/primary_abstract_class](gems/activerecord/primary_abstract_class/)
-- Reads the signatures after: `queried`
+- Reads the signatures after: `through_collections`
 - Stands on activerecord: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: ordinary schema decoding, association scopes and model construction

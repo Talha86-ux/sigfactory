@@ -18,7 +18,7 @@ module Contracts
     about "ActiveRecord::Base.primary_abstract_class takes no argument and gives its receiver."
     # The member goes at the header of the class that the model query
     # stage declared, before the members of the models.
-    after "queried"
+    after "through_collections"
 
     stands_on "activerecord",
       "lib/active_record/inheritance.rb" => ["def primary_abstract_class", "self.abstract_class = true",

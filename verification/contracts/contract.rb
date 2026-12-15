@@ -6,7 +6,7 @@
 #
 #   class StampReader < Contract
 #     about "What `ParcelPost::Stamp#code` gives."
-#     after "formatted"
+#     after "numeric_parsers"
 #     stands_on "parcel_post", "lib/parcel_post/stamp.rb" => ["ParcelPost::Stamp#code: @code"]
 #     at_run_time "ParcelPost.codes", guarded: "the contract stops when ..."
 #     derives "the kinds of a stamp, read from the locked ParcelPost::Stamp"

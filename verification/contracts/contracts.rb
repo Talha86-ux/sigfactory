@@ -42,11 +42,6 @@ module Contracts
   #   for the signatures of the test helpers alone.
   # - testing: the models' and the test helpers' signatures together, and
   #   the checked files, which its contracts put notes in.
-  # - formatted: the signatures and the measure after the testing place,
-  #   with no checked files. Only a read of the signatures after the
-  #   effect contract runs between the two places, so this one can join
-  #   the testing place once the contracts that name it run after the
-  #   numeric contract.
   # - routed: the checked files with the notes of the testing place, which
   #   the controller response contract puts notes in.
   # - model_keys, model_members: the sheets of the models, inside the model
@@ -54,9 +49,6 @@ module Contracts
   # - model_sheets: the signatures and the checked files after the model
   #   queries, for a contract that writes interfaces of its own from the
   #   ones a model got.
-  # - queried: the same, for the stages below that read what the model
-  #   queries wrote. Only reads of the reports of model_sheets run between
-  #   the two places, so this one can join model_sheets the same way.
   # - model_queries: the signatures after the model queries, before the
   #   library surface.
   # - model_surface: the skeletons and the library and model surfaces,
@@ -66,12 +58,10 @@ module Contracts
     scanned
     tests
     testing
-    formatted
     routed
     model_keys
     model_members
     model_sheets
-    queried
     model_queries
     model_surface
     with_application

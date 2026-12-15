@@ -408,16 +408,10 @@ module Portable
     # notes in the checked files, and from there the measure reads the
     # files with them (`checked`). The numeric contract puts notes in them
     # too, and the stages after this place read them as `summarized`.
-    formatted, measured, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
+    web, measured, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
     # The effect probe at the end reads the signatures as they stood after
     # the effect contract.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
-    # From here to the application's surface, each stage reads the
-    # signatures and the measure of whatever ran before it under one name
-    # (`web`, `measured`), and each stage that is a contract has a place
-    # after it. So a stage leaves the chain for a folder with its own lines
-    # alone, and two neighbours can leave in either order.
-    web, measured = contracts.stage("formatted", formatted, measured) { measure(summarized, _1) }
 
     # The stages from here on check copies of the files that they
     # annotated. The place `routed` hands them on (`checked:`), and the
@@ -437,12 +431,6 @@ module Portable
     queries, _, response_files = contracts.stage("model_sheets", queries, nil, checked: response_files) { nil }
     extensions = report.dig(:contracts, :extended_collections, :refined) || []
     through = report.dig(:contracts, :through_collections, :refined) || []
-    # The three stages below read what the model queries wrote, and two of
-    # them put notes in the checked files. Each has a place before it, so
-    # that each can move into a folder alone and model_queries.rbs keeps
-    # its bytes: a contract there runs `after` the place before its stage,
-    # or after the contract that took that place's name.
-    queries, _, response_files = contracts.stage("queried", queries, nil, checked: response_files) { nil }
     RBS::Parser.parse_signature(queries)
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)

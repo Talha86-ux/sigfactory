@@ -16,7 +16,7 @@ Its report, `rows`, lists each scope it read with its model, line, and file dige
 
 The part `included`: the line of Active Support's `Concern#append_features` that runs the included block on the class that includes the concern. Without it the contract reads class bodies alone. `concerns_conformance.rb` of the concerns contract runs that line: it installs a concern whose included block makes a scope, and reads the scope on its hosts.
 
-The rest is not its own. The scope facts, `scope` and `reserved_relation_methods`, are the model query stage's: that stage's marker lines and its conformance stand for them, and the contract reads them from the stage's report with the model rows (`query_types`, `order_columns`). It runs at the place `queried`, after the model queries and before `model_queries.rbs` is written.
+The rest is not its own. The scope facts, `scope` and `reserved_relation_methods`, are the model query stage's: that stage's marker lines and its conformance stand for them, and the contract reads them from the stage's report with the model rows (`query_types`, `order_columns`). It runs at `model_sheets` after `through_collections`, after the model queries and before `model_queries.rbs` is written.
 
 ## Why it is right
 

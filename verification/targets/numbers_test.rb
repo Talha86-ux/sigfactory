@@ -86,6 +86,9 @@ class NumbersTest < Minitest::Test
       KeepRuns.keep("#{dir}/kept", "2026-12-15T0300Z-abcdef0", [document])
       assert_includes File.read("#{dir}/kept/README.md"), "| 1 errors, 12 untyped; renamable 6/10 |"
       refute JSON.parse(File.read("#{dir}/kept/index.json")).first["targets"]["parcels"]["renamable"].key?("refused_by_reason")
+      document["renamable"].merge!("fixed_names" => 3, "free_renamable" => 5, "template_lines" => 8)
+      KeepRuns.keep("#{dir}/kept", "2026-12-15T0400Z-abcdef1", [document])
+      assert_includes File.read("#{dir}/kept/README.md"), "renamable 6/10; free names 5/7; template refusals 8"
     end
   end
 

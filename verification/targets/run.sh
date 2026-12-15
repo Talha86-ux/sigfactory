@@ -114,6 +114,12 @@ if [[ ! -f $booted/.prepared ]]; then
   touch "$booted/.prepared"
 fi
 
+# A comparison needs a fresh gem copy for each setting. Only the default
+# job also needs the portable signatures and conformance evidence.
+if [[ ${3:-} == --prepare-only ]]; then
+  exit 0
+fi
+
 # A conformance that boots the shop's gems reads the bodies of the Rails
 # that the target locks. Where the target locks another Rails than the
 # shop, as Writebook does from git, the shop's bundle would run other

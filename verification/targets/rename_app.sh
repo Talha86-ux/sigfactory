@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Give tydy the files of a plain clone and the signatures of the gem.
+# Only the disposable copy from gem_app.sh boots. No target files go into
+# the report, and no Git state is copied from the build repository.
+set -euo pipefail
+pin=${1:?pinned target checkout}
+app=${2:?initialized app}
+run=${3:?new run folder}
+mode=${4:?contract and body settings}
+case $mode in
+  shipped-off | shipped-on | bare-off | bare-on) ;;
+  *) echo "unknown rename setting: $mode" >&2; exit 2 ;;
+esac
+
+# Each setting runs on a fresh app. In particular the bare runs must ask
+# Reflect again, because a shipped contract changes what the gem asks for.
+if [[ $mode != shipped-off ]]; then
+  (
+    cd "$app"
+    if [[ $mode == *-on ]]; then
+      printf '\nSigfactory.types_from_bodies = true\n' >> config/sigfactory.rb
+    fi
+    for command in facts rbs; do
+      if [[ $mode == bare-* ]]; then
+        bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' "$command"
+      else
+        bundle exec sigfactory "$command"
+      fi
+    done
+  )
+fi
+
+checked=$run/checked
+git clone --quiet --no-local "$pin" "$checked"
+git -C "$checked" checkout --quiet --detach "$(git -C "$pin" rev-parse HEAD)"
+# Keep the clone's own Git index. A tree of just the checked files loses
+# templates and any Ruby code outside the Steepfile.
+cp "$app"/{Gemfile,Gemfile.lock,Steepfile} "$checked/"
+mkdir -p "$checked/config" "$checked/sig"
+cp "$app/config/sigfactory.rb" "$checked/config/"
+cp -R "$app/sig/." "$checked/sig/"

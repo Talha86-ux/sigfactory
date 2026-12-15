@@ -5,7 +5,7 @@ name: Targets
 # the errors of the last stage, by id and each one with its place, and the
 # untyped calls; then the gem itself on a copy of each target (gem_app.sh
 # and own_results.rb), and what tydy can rename with the signatures of the
-# run (renamable.rb). A ticket then names two runs and compares them, instead of
+# gem in a clone (renamable.rb). A ticket then names two runs and compares them, instead of
 # running a target again in its own container, where one run takes 10 to
 # 20 minutes. The documents are an artifact of the run and stay on the
 # targets branch, which holds the last twenty runs (keep_runs.rb). Nothing
@@ -15,6 +15,11 @@ on:
   schedule:
     - cron: "37 1,9,17 * * *"
   workflow_dispatch:
+    inputs:
+      compare:
+        description: Compare rename results with and without contracts and body types
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,10 +35,11 @@ jobs:
   # and only the keep job, which runs none of their code, pushes.
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
+        mode: ${{ fromJSON(inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on"]' || '["shipped-off"]') }}
         target: [codetriage, lobsters, writebook]
     # CodeTriage's datetime conformance makes and drops a table of its own
     # in Postgres. The user and password are this service's, which lives
@@ -94,10 +100,15 @@ jobs:
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
       - name: Run the target
+        env:
+          MODE: ${{ matrix.mode }}
+          TARGET: ${{ matrix.target }}
         run: |
           started=$(date -u +%FT%TZ)
           status=0
-          bash verification/targets/run.sh "${{ matrix.target }}" "$RUNNER_TEMP/out" || status=$?
+          options=()
+          if [[ $MODE != shipped-off ]]; then options+=(--prepare-only); fi
+          bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" "${options[@]}" || status=$?
           # A failed run shows more of its log here, where the runner masks
           # secrets; the log is not uploaded, since it can name the database.
           if [[ $status == 0 ]]; then
@@ -109,27 +120,41 @@ jobs:
           # `sigfactory init`. It starts from the booted copy run.sh made.
           extra=()
           if [[ $status == 0 ]]; then
+            app="$RUNNER_TEMP/app"
             gemstatus=0
-            ( bash verification/targets/gem_app.sh "${{ matrix.target }}" "$RUNNER_TEMP/app" &&
-              . "$RUNNER_TEMP/app.env" &&
-              ruby verification/targets/own_results.rb "$RUNNER_TEMP/app" "$RUNNER_TEMP/own" ) > "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+            bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+            renamablestatus=$gemstatus
+            if [[ $gemstatus == 0 ]]; then
+              . "$app.env"
+              if [[ $MODE == shipped-off ]]; then
+                ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+              fi
+              ( bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" &&
+                ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --jobs "$(nproc)" ) \
+                > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
+              tail -n 3 "$RUNNER_TEMP/renamable.log" || true
+            fi
             tail -n 3 "$RUNNER_TEMP/own.log" || true
-            extra=(--gem "$RUNNER_TEMP/own" "$gemstatus")
-            # tydy refs for each def of the app under the run's signatures.
-            # The scarp binary comes from this repository's bundle, with the
-            # rbs gem it was built with.
-            renamablestatus=0
-            ( export PATH="$(bundle exec ruby -e 'require "scarp/executable"; print File.dirname(Scarp.executable)'):$PATH" &&
-              export SCARP_RBS_DIR="$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("rbs").full_gem_path')" &&
-              ruby verification/targets/renamable.rb "$RUNNER_TEMP/out" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --jobs "$(nproc)" ) \
-              > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
-            tail -n 3 "$RUNNER_TEMP/renamable.log" || true
-            extra+=(--renamable "$RUNNER_TEMP/renamable" "$renamablestatus")
+            extra=(--gem "$RUNNER_TEMP/own" "$gemstatus" --renamable "$RUNNER_TEMP/renamable" "$renamablestatus")
+          fi
+          if [[ $MODE != shipped-off ]]; then
+            test "$status" = 0 && test "$renamablestatus" = 0 || exit 1
+            exit 0
           fi
           mkdir -p "$RUNNER_TEMP/numbers"
           ruby verification/targets/numbers.rb "${{ matrix.target }}" "$RUNNER_TEMP/out" "$status" --started "$started" "${extra[@]}" \
             > "$RUNNER_TEMP/numbers/${{ matrix.target }}.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.compare
+        with:
+          name: comparison-${{ matrix.target }}-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/renamable/summary.json
+            ${{ runner.temp }}/renamable/blockers.jsonl
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.mode == 'shipped-off'
         with:
           name: numbers-${{ matrix.target }}
           path: ${{ runner.temp }}/numbers/${{ matrix.target }}.json
@@ -152,6 +177,14 @@ jobs:
           pattern: numbers-*
           path: ${{ runner.temp }}/numbers
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.compare
+        with:
+          pattern: comparison-*
+          path: ${{ runner.temp }}/comparisons
+      - name: Match calls across settings
+        if: inputs.compare
+        run: ruby verification/targets/comparisons.rb "$RUNNER_TEMP/comparisons" "$RUNNER_TEMP"/numbers/*.json
       - name: Keep the run on the targets branch
         run: |
           git config user.name "github-actions[bot]"

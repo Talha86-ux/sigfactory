@@ -27,7 +27,6 @@ module Refusals
   end
 
   def self.count(methods, allowed = [])
-
     groups = ORDER.to_h { [_1, 0] }
     folders = []
     interfaces = []
@@ -42,7 +41,7 @@ module Refusals
       folders.concat(rows.filter_map do |row|
         next unless kind(row["reason"]) == "unchecked"
         path = row.fetch("path")
-        path.include?("/") ? path.split("/").first : "."
+        File.dirname(path).split("/").first(2).join("/")
       end.uniq)
       interfaces.concat(rows.filter_map { _1["reason"][INTERFACE, 1] }.uniq)
     end

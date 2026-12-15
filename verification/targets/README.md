@@ -58,7 +58,7 @@ The document then holds `gem`: each line of `sigfactory check --no-baseline`, th
 Before the rounds, `gem.untyped_roots.nodes` counts calls with an untyped receiver by the first node in the receiver chain.
 For a method call at that position, `gem.untyped_roots.sends` counts downstream calls by the root method, with no limit on the number of methods.
 These counts exclude other failures in `gem.untyped_calls` and do not trace a variable back to its assignment.
-It also runs `renamable.rb` on the run, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
+It also runs `renamable.rb` on a clone with the gem’s signatures, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
 
@@ -90,11 +90,12 @@ It loads the schema into SQLite in the test copy. The schema load needs no Redis
 
 ## Count what tydy can rename
 
-`renamable.rb` asks tydy, for every def under `app/` and `lib/` of a run's `checked` folder, whether it can rename the method with the signatures of that run alone:
+`rename_app.sh` makes a plain Git clone at the pin and copies in the Steepfile, config, bundle files and signatures from the app after `sigfactory init`.
+`renamable.rb` asks about each distinct method defined under `app/` and `lib/`. Tydy searches the checked files and also the Ruby files and templates Git lists, including untracked files Git does not ignore. The old portable folder left out files outside the check.
 
-```sh
-ruby verification/targets/renamable.rb /tmp/runs/codetriage-1 /tmp/renamable/codetriage-1 --tydy <tydy checkout> --jobs 4
-```
+The first share counts every method asked about. The second drops names fixed by an outside use, including routes among the assumptions. A refusal counts once under the first reason that applies (missing type, unchecked file, interface, fixed name, other). Folder and interface counts include all blockers, once per method per folder or interface. Template lines count blockers.
+
+A manual Targets run with `compare` saves four summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. Only shipped-off feeds the main table. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
 
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).

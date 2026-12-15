@@ -21,7 +21,7 @@ class RefusalsTest < Minitest::Test
     assert_equal [1, 0, 1, 0, 1], counts["groups"].values
     assert_equal 1, counts["fixed_names"]
     assert_equal 2, counts["template_lines"]
-    assert_equal({ "app" => 1 }, counts["unchecked_folders"])
+    assert_equal({ "app/views" => 1 }, counts["unchecked_folders"])
     assert_equal({ "::Parcel::_Record" => 2 }, counts["interfaces"])
   end
 

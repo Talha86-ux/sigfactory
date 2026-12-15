@@ -1,0 +1,25 @@
+# frozen_string_literal: true
+
+# Check what survives a comparison when a job is missing or two shop
+# methods have a blocker at the same place.
+require "minitest/autorun"
+require "tmpdir"
+require_relative "comparisons"
+
+class ComparisonsTest < Minitest::Test
+  def test_only_the_same_method_at_the_same_place_matches
+    Dir.mktmpdir do |root|
+      %w[off on].each do |setting|
+        folder = File.join(root, "comparison-shop-shipped-#{setting}")
+        Dir.mkdir(folder)
+        File.write("#{folder}/summary.json", "{}")
+        reason = setting == "off" ? "the receiver is untyped" : "the call goes through the interface _Item, and an object may stand behind it"
+        names = setting == "off" ? %w[price price] : %w[price cost]
+        File.write("#{folder}/blockers.jsonl", names.each_with_index.map { |name, i| JSON.generate([name, "shop.rb", i, reason]) }.join("\n"))
+      end
+      results = Comparisons.collect(root, "shop")
+      assert_equal %w[shipped-off shipped-on], results.keys
+      assert_equal [["shop.rb", 0, "_Item"]], results["shipped-on"]["interface_matches"]
+    end
+  end
+end

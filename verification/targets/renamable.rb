@@ -1,15 +1,15 @@
 # frozen_string_literal: true
 
 # Counts how many of an app's own methods tydy can rename with the
-# signatures of one pipeline run and nothing else, and what stops the
+# signatures of the gem and nothing else, and what stops the
 # others. The count of untyped calls says how much is untyped; this says
 # how far an app is from a refactoring tool that needs every call typed.
 #
 #   ruby verification/targets/renamable.rb <run folder> <output folder> \
 #     --tydy <tydy checkout> [--jobs 4] [--top 10]
 #
-# The run folder is the output of targets/run.sh. Its checked folder
-# holds the app's files and the signatures the last stage type checked.
+# The run folder is the output of rename_app.sh. Its checked folder
+# holds the app's files and the signatures after init.
 # The script runs scarp once there for the calls, then `tydy refs` for
 # every def under app/ and lib/, which reads those calls and writes
 # nothing. scarp must be on PATH. Each answer stays in the output folder
@@ -180,7 +180,7 @@ module Renamable
 
   def self.run(run_folder, output, tydy:, jobs:)
     root = File.expand_path("checked", run_folder)
-    abort "#{root} is not there: give the folder that targets/run.sh wrote" unless File.directory?(root)
+    abort "#{root} is not there: give the folder that rename_app.sh wrote" unless File.directory?(root)
     FileUtils.mkdir_p("#{output}/refs")
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)

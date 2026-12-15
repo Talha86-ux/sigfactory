@@ -211,7 +211,7 @@ The rules that differ from another contract:
 
 - What stands on a sheet cannot be taken off again. So `page.models` stops the contract when a file it stands on does not stand on this lock, and the contract calls `page.observed` before it puts the first key or member on a sheet. A contract that calls `page.stop` after that stops the run with an error.
 - The contract's `signature.rbs` is the text after the stage wrote the sheets, and `examples` and `certify` read that text: a member on a sheet is no signature yet. The chain says so with `contracts.sheets_written(text)`, and the run stops when it does not.
-- `page.add` still adds text. It stands before the declarations that the sheets give.
+- `page.add` still adds text. It stands before the declarations that the sheets give. A declaration that the members name and that must stand once after them goes in `sheet.found(after_sheets: [text])`, and the stage writes each such text once, after the sheets ([`order_columns`](gems/activerecord/order_columns/) declares `Arel.sql` so).
 - `page.note` holds the report as before, and a test gives the sheets as `written(..., models: [...])`.
 
 A rule of the stage moves into a folder once every rule that is still a method there and reads what it found has moved: the methods run between the two places, so they cannot read what a contract at `model_members` finds. [`attribute_aliases`](gems/activerecord/attribute_aliases/) is the first such contract. Its part of the stage's conformance, of the certificate writer, and of the Lean model moved with it, each into the folder.

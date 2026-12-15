@@ -6,7 +6,6 @@ require_relative "../models/portable_money"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
-require_relative "portable_ordered_finders"
 require_relative "portable_model_sheet"
 require_relative "../web/portable_application"
 
@@ -140,16 +139,15 @@ module PortableModelQueries
     optional_markers.each do |markers|
       sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})
     end
-    ordered_sources = PortableParameters.sources(lock, cache, files: PortableOrderedFinders::MARKERS)
     temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
     construction_sources = PortableParameters.sources(lock, cache, files: CONSTRUCTION_MARKERS)
-    [ordered_sources, temporal_sources, construction_sources].compact.each do |extra|
+    [temporal_sources, construction_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
       end
     end
     { lock: Digest::SHA256.hexdigest(lock), sources:,
-      ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
+      datetime: !!temporal_sources,
       construction: !!construction_sources }
   end
 
@@ -553,7 +551,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources ordered_finders datetime construction]
+    flags = %w[lock sources datetime construction]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -562,7 +560,7 @@ module PortableModelQueries
   # observation and what it stands for, the models and their class bodies,
   # and what the models say of one another.
   Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
-    :safe_collections, :queried, :ordered_finders,
+    :safe_collections, :queried,
     :construction, :parameters, :quiet_base, keyword_init: true)
 
   def self.survey(text, files, report, observation, _conformance_path)
@@ -592,13 +590,11 @@ module PortableModelQueries
     end
     # The models that get a query interface.
     queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
-    ordered_finders = observation["ordered_finders"] && observation["ordered_finder_observation"] ==
-      PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
     construction = observation["construction"] &&
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
     held(observation) if queried.any?
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
-      safe_collections:, queried:, ordered_finders:, construction:,
+      safe_collections:, queried:, construction:,
       parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files))
   end
 
@@ -624,8 +620,7 @@ module PortableModelQueries
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction
-    orders].freeze
+  MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -659,7 +654,7 @@ module PortableModelQueries
     KEYS.each { |family| sheets.each { send(family, _1, survey) } }
     MEMBERS.each { |family| sheets.each { send(family, _1, survey) } }
     added, = contracts.stage("model_members", added, nil, models: sheets) { nil }
-    rbs = written(text, added, sheets, survey)
+    rbs = written(text, added, sheets)
     contracts.sheets_written(rbs)
     # Each contract of the two places again, left out, for the measure of
     # what it does (contracts/impact.rb): what it put on the sheets
@@ -670,26 +665,22 @@ module PortableModelQueries
         keyed = contracts.replay("model_keys", text, fresh, name)
         KEYS.each { |family| fresh.each { send(family, _1, survey) } }
         MEMBERS.each { |family| fresh.each { send(family, _1, survey) } }
-        contracts.without(name, written(text, contracts.replay("model_members", keyed, fresh, name), fresh, survey), rbs.dup)
+        contracts.without(name, written(text, contracts.replay("model_members", keyed, fresh, name), fresh), rbs.dup)
       end
     end
     [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
-      ordered_finders: survey.ordered_finders,
       temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
   end
 
   # The signatures with each sheet written after what the contracts added.
-  def self.written(text, added, sheets, survey)
+  def self.written(text, added, sheets)
     rbs = added.dup
     sheets.each { write(rbs, _1) }
-    # Declared once, after the models, for their order overloads. No
-    # earlier contract declares Arel; one that did would need merging.
-    if survey.ordered_finders && sheets.any?
-      raise "Arel is already declared" if text.match?(/^(?:module|class) ::Arel\b/)
-      rbs << PortableOrderedFinders::ARELS
-    end
+    # What a contract put on the sheets to stand once after them, such as
+    # a declaration its members name: page.add would put it before them.
+    sheets.flat_map { _1.facts.fetch(:after_sheets) }.uniq.each { rbs << _1 }
     # The DateTime a datetime column takes; the date library, where it is
     # loaded, declares the same superclass.
     if sheets.any? && rbs.include?("::DateTime | ::String | nil") && !text.match?(/^class ::DateTime\b/)
@@ -739,9 +730,9 @@ module PortableModelQueries
     sheet.pluck.replace(pluck_types)
     child_fields = survey.contracts.fetch(name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
       .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
-    # A model has no alias, validation, factory, string builder, or column writer until the contracts of those find one.
+    # A model has no alias, validation, factory, string builder, column writer, or order column until the contracts of those find one.
     sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
-      writers: [], writers_booted: false,
+      writers: [], writers_booted: false, order_columns: [], after_sheets: [],
       collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
   end
@@ -964,20 +955,6 @@ module PortableModelQueries
     sheet.facts.merge!(class_construct:, construct_parameters: class_construct && survey.parameters)
   end
 
-  def self.orders(sheet, survey)
-    target, ordered_finders = sheet.target, survey.ordered_finders
-    columns = sheet.model.fetch(:columns).map { _1.fetch(:name) } & sheet.write.keys
-    order = columns.empty? ? "" : PortableOrderedFinders.order(columns, target, raw: ordered_finders)
-    last = ordered_finders ? PortableOrderedFinders.last(target) : ""
-    class_order = ordered_finders && columns.any? && !sheet.overridden.include?(:order)
-    class_last = ordered_finders && !sheet.overridden.include?(:last)
-    sheet.member(:order, order.sub("def order", "def self.order"), on: %i[model]) if class_order
-    sheet.member(:last, last.sub("def last", "def self.last"), on: %i[model]) if class_last
-    sheet.member(:order, order, on: ordered_finders ? %i[collection relation] : %i[relation])
-    sheet.member(:last, last, on: %i[collection relation])
-    sheet.facts.merge!(order_columns: columns, class_order:, class_last:)
-  end
-
   # Writes one sheet: the members into the class and the collection that
   # the schema stage declared, and the interfaces that are this stage's.
   def self.write(rbs, sheet)
@@ -1000,7 +977,7 @@ module PortableModelQueries
       **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key),
       pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
       **found.(:collection, :class_pluck, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
-        :writers, :writers_booted, :order_columns, :class_order, :class_last, :money_fields, :class_aggregates,
+        :writers, :writers_booted, :order_columns, :money_fields, :class_aggregates,
         :aliases, :nested_attributes, :validations, :factories, :string_builders),
       sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
       joins: sheet.facts.fetch(:left_arms).map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }

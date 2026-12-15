@@ -472,6 +472,18 @@ Each column whose writer is Active Record's takes and returns the type of its cr
 - Takes for true: No custom writer added dynamically after boot unless listed by the booted copy
 - Lean model: [ColumnWriters.lean](gems/activerecord/column_writers/ColumnWriters.lean)
 
+### order_columns
+
+order takes the model's columns as Symbols, a hash of columns to a direction, an Arel.sql literal, or a plain String naming a column with a direction, and gives the relation; last gives a record or nil, and last(n) an Array of records.
+
+- Folder: [gems/activerecord/order_columns](gems/activerecord/order_columns/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 14 lines of 6 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record ordering and last, with no custom order or last on the relation
+- Takes for true: A model that defines order or last on its class keeps its own
+- Lean model: [OrderColumns.lean](gems/activerecord/order_columns/OrderColumns.lean)
+
 ### record_factories
 
 A model's zero-argument class method that binds Model.create! to a local, writes only known child associations on it, and returns that local: returns the model.

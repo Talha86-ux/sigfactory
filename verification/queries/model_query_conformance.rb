@@ -101,76 +101,6 @@ module ModelQueryConformance
     end
   end
 
-  def self.ordered_finders(records, collection)
-    model = records.first.class
-    ids = records.map(&:id).sort
-    asc = model.order(:id, :label).where(id: ids)
-    desc = model.order(id: :desc).where(id: ids)
-    before = model.where(id: ids)
-    ordered = before.order(:id)
-    missing = model.order(:id).where(id: [])
-    proxy = collection.order(:id).where(id: ids)
-    associated_ids = records.sort_by { [_1.label, _1.id] }.map(&:id)
-    active_record = Gem.loaded_specs.fetch("activerecord").full_gem_path
-    active = [[model.method(:order), "lib/active_record/querying.rb"],
-      [asc.method(:order), "lib/active_record/relation/query_methods.rb"],
-      [asc.method(:last), "lib/active_record/relation/finder_methods.rb"],
-      [collection.method(:last), "lib/active_record/associations/collection_proxy.rb"]]
-    raise "Unexpected ordered finder dispatch" unless active.all? do |method, path|
-      method.source_location&.first == File.join(active_record, path)
-    end
-    invalid_direction = begin
-      model.order(id: :down)
-      false
-    rescue ArgumentError
-      true
-    end
-    evidence = {
-      model_identity: [asc, desc, ordered, proxy].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == model },
-      fresh_relation: !before.equal?(ordered) && before.order_values.empty? && ordered.order_values.any?,
-      sorted_symbols: asc.last.id == ids.last && asc.last.instance_of?(model),
-      sorted_directions: desc.last.id == ids.first,
-      counted: asc.last(2).map(&:id) == ids.last(2) && desc.last(2).map(&:id) == ids.reverse.last(2),
-      loaded: asc.load.last.id == ids.last && asc.last(2).map(&:id) == ids.last(2),
-      limited: desc.limit(2).last.id == ids.reverse.first(2).last,
-      empty: missing.last.nil? && missing.last(2).empty?,
-      zero: desc.last(0).empty?,
-      nil_argument: desc.last(nil).id == ids.first,
-      collection: proxy.last(2).map(&:id) == associated_ids.last(2) && collection.last.instance_of?(model),
-      invalid_direction:,
-      raw_sql: raw_sql(model, collection, ids)
-    }
-    raise "Unexpected ordered finder behavior #{evidence}" unless evidence.values.all?
-    evidence
-  end
-
-  # Arel.sql with no binds gives a SqlLiteral, which is a String, and hands
-  # one back as it is; with binds it gives a bound literal. order takes the
-  # literal as written SQL on a model and on an association.
-  def self.raw_sql(model, collection, ids)
-    literal = Arel.sql("id DESC")
-    retried = Arel.sql("id DESC", retryable: true)
-    bound = Arel.sql("id = ?", 1)
-    ordered = model.order(Arel.sql("id DESC")).where(id: ids)
-    proxied = collection.order(Arel.sql("id DESC"))
-    # A plain string naming a column, with a direction in either case,
-    # passes; any other text raises before a query runs.
-    plain = model.order("id DESC").where(id: ids)
-    lower = model.order("id desc", "id").where(id: ids)
-    refused = begin
-      model.order("id; DROP TABLE x").to_a
-      false
-    rescue ActiveRecord::UnknownAttributeReference
-      true
-    end
-    literal.instance_of?(Arel::Nodes::SqlLiteral) && literal.is_a?(String) && literal == "id DESC" &&
-      retried.instance_of?(Arel::Nodes::SqlLiteral) && Arel.sql(literal).equal?(literal) &&
-      !bound.is_a?(Arel::Nodes::SqlLiteral) &&
-      ordered.is_a?(ActiveRecord::Relation) && ordered.model == model && ordered.last.id == ids.first &&
-      proxied.is_a?(ActiveRecord::Relation) && proxied.model == model &&
-      plain.is_a?(ActiveRecord::Relation) && plain.model == model && plain.last.id == ids.first && lower.last.id == ids.first && refused
-  end
-
   module ShelfListing
     def heading = "Shelf parcels"
   end
@@ -420,7 +350,7 @@ module ModelQueryConformance
   end
 
   def self.run(singular_sources:, through_sources:, polymorphic_sources:,
-    nested_sources:, ordered_sources:, datetime_sources:,
+    nested_sources:, datetime_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
@@ -576,7 +506,6 @@ module ModelQueryConformance
       chained: "Shelf parcels", proxy: "Shelf parcels", filtered: "Shelf parcels", negated: "Shelf parcels", independent: false, array: false
     }
     base_query = Parcel.where(shelf_id: shelf.id, keeper_id: keeper.id)
-    ordered = ordered_finders([single, nested, *batch], shelf.parcels) if ordered_sources
     unfiltered = shelf.parcels.where({})
     raise "Wrong relation result" unless [scoped, base_query, unfiltered].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == Parcel }
     raise "Unexpected empty-argument where" unless shelf.parcels.where.is_a?(ActiveRecord::QueryMethods::WhereChain)
@@ -644,7 +573,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
-      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, ordered_finder_observation: ordered,
+      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
@@ -668,7 +597,7 @@ if $PROGRAM_NAME == __FILE__
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
                ModelQueryConformance.run(singular_sources:, through_sources:, polymorphic_sources:,
-                 nested_sources:, ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
+                 nested_sources:, datetime_sources: plan["datetime"],
                  construction_sources: plan["construction"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }

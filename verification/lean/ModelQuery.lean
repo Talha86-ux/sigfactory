@@ -203,48 +203,4 @@ theorem postgres_infinity_is_float (zoned : Bool) :
 theorem postgres_negative_infinity_is_float (zoned : Bool) :
     decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := rfl
 
-inductive LastResult (α : Type) where
-  | single (record : Option α)
-  | many (records : List α)
-  deriving DecidableEq
-
-def selectLast {α : Type} (rows : List α) (limit : Option Nat) : LastResult α :=
-  match limit with
-  | none => .single rows.getLast?
-  | some n => .many (rows.drop (rows.length - n))
-
-/-- What `Arel.sql` is handed: a plain String, or a literal it made before. -/
-inductive SqlText where
-  | text (sql : String)
-  | literal (sql : String)
-  deriving DecidableEq
-
-inductive SqlNode where
-  | literal (sql : String)
-  | bound (sql : String) (binds : Nat)
-  deriving DecidableEq
-
-/-- `Arel.sql(sql, *binds)`: a literal stays as it is, a String with no
-binds becomes a literal, and binds make a bound literal. -/
-def arelSql : SqlText → Nat → SqlNode
-  | .literal sql, _ => .literal sql
-  | .text sql, 0 => .literal sql
-  | .text sql, binds + 1 => .bound sql (binds + 1)
-
-theorem plain_sql_is_literal (sql : String) : arelSql (.text sql) 0 = .literal sql := rfl
-
-theorem literal_sql_is_kept (sql : String) (binds : Nat) : arelSql (.literal sql) binds = .literal sql := by
-  cases binds <;> rfl
-
-theorem bound_sql_is_not_literal (sql : String) (binds : Nat) (more : 0 < binds) (other : String) :
-    arelSql (.text sql) binds ≠ .literal other := by
-  cases binds with
-  | zero => cases more
-  | succ n => simp [arelSql]
-
-theorem last_on_empty {α : Type} : selectLast ([] : List α) none = .single none := rfl
-
-theorem last_count_retains_row_type {α : Type} (rows : List α) (count : Nat) :
-    selectLast rows (some count) = .many (rows.drop (rows.length - count)) := rfl
-
 end Sigfactory.ModelQuery

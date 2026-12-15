@@ -3,7 +3,6 @@
 require "json"
 require "rbs"
 require_relative "portable_temporal"
-require_relative "portable_ordered_finders"
 require_relative "portable_model_queries"
 require_relative "../models/model_certificates"
 
@@ -38,30 +37,6 @@ module ModelQueryCertificates
     expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain",
       "(::String, *untyped) -> ::#{name}::_Query", "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> ::#{name}::_Query"]
     raise "Changed where contract" unless methods.sort == expected.sort
-  end
-
-  def self.verify_ordered_finders(members, row, kind, order:, last:)
-    target = "::#{row.fetch('name')}"
-    columns = row.fetch("order_columns")
-    if order && columns.any?
-      actual = definition(members, :order, kind)
-      union = RBS::Parser.parse_type(columns.map { ":#{_1}" }.join(" | "))
-      directions = RBS::Parser.parse_type("{ #{columns.map { "?#{_1}: (:asc | :desc)" }.join(', ')} }")
-      args = actual.map { _1.type.required_positionals.map(&:type) }
-      literal = RBS::Parser.parse_type("::Arel::Nodes::SqlLiteral")
-      # The plain strings Rails takes without Arel.sql: a column, with a
-      # direction in either case.
-      texts = RBS::Parser.parse_type(columns.flat_map { [_1, "#{_1} ASC", "#{_1} DESC", "#{_1} asc", "#{_1} desc"] }.map { "\"#{_1}\"" }.join(" | "))
-      unless args == [[union], [directions], [literal], [texts]] && actual.first.type.rest_positionals.type == union &&
-          actual[2].type.rest_positionals.nil? && actual.last.type.rest_positionals.type == texts &&
-          actual.all? { _1.type.return_type.to_s == "#{target}::_Query" }
-        raise "Changed order contract"
-      end
-    end
-    return unless last
-    actual = definition(members, :last, kind).map(&:to_s)
-    expected = ["(?nil) -> #{target}?", "(::Integer) -> ::Array[#{target}]"]
-    raise "Changed last contract" unless actual == expected
   end
 
   def self.verify_macros(model, declarations)
@@ -168,14 +143,6 @@ module ModelQueryCertificates
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]
-    if report["ordered_finders"]
-      expected = PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed ordered finder conformance" unless source.fetch("ordered_finders") && source.fetch("ordered_finder_observation") == expected
-      observations << "theorem observed_last_empty : selectLast ([] : List Nat) none = .single none := last_on_empty"
-      observations << "theorem observed_raw_sql_literal (sql : String) : arelSql (.text sql) 0 = .literal sql := plain_sql_is_literal sql"
-      observations << "theorem observed_raw_sql_kept (sql : String) (binds : Nat) : arelSql (.literal sql) binds = .literal sql := literal_sql_is_kept sql binds"
-      observations << "theorem observed_last_suffix : selectLast ([1, 2, 3] : List Nat) (some 2) = .many [2, 3] := by decide"
-    end
     temporals = report.dig("temporal", "fields") || []
     unless temporals.empty?
       expected = PortableTemporal::OBSERVATIONS.to_h { [_1, true] }
@@ -251,10 +218,6 @@ module ModelQueryCertificates
       verify_pluck(model, rows, :singleton) if row.fetch("class_pluck")
       first = definition(relation, :first!, :instance).map(&:to_s)
       raise "Changed first! result" unless first == ["() -> ::#{name}"]
-      if report["ordered_finders"]
-        verify_ordered_finders(model, row, :singleton, order: row.fetch("class_order"), last: row.fetch("class_last"))
-        verify_ordered_finders(relation, row, :instance, order: true, last: true)
-      end
       includes = row.fetch("includes")
       if includes.any?
         typed = definition(relation, :includes, :instance).map(&:to_s)
@@ -273,7 +236,6 @@ module ModelQueryCertificates
         verify_where(collection, name, :instance)
         verify_create(collection, name, :instance)
         verify_pluck(collection, pluck, :instance)
-        verify_ordered_finders(collection, row, :instance, order: true, last: true) if report["ordered_finders"]
       end
       returned = definition(relation, :destroy_all, :instance).map { _1.type.return_type.to_s }
       raise "Changed query destruction result" unless returned == ["::Array[::#{name}]"]

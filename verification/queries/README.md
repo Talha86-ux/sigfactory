@@ -131,30 +131,9 @@ associations with unsupported options remain unresolved.
 
 ### Ordered finders
 
-The checker builds model-specific `order` signatures from known columns
-and the `:asc` and `:desc` directions. Ordering a model, relation, or
-supported association preserves the model in the result. The SQLite
-conformance checks both directions, existing association order, and the
-already-loaded and limited relation paths.
-
-`last` returns a record or `nil` when called without a count. With an
-integer count it returns an array of records in relation order, including
-an empty array for zero or an empty relation. Lean checks these result
-shapes on the ordered rows. Steep rejects an unknown column, an invalid
-direction, and a call that assumes a record exists.
-
-`order` also takes the literal `Arel.sql` gives, as written SQL, on a
-model, a relation, and an association. `Arel.sql` with no binds gives an
-`Arel::Nodes::SqlLiteral`, a `String`, and gives a literal back as it is;
-with binds it gives a bound literal, which stays untyped. The conformance
-checks each case and an order by `Arel.sql("id DESC")`, and
-[ModelQuery.lean](../lean/ModelQuery.lean) proves the three cases of
-`arelSql`. A plain String is taken where it is one of the model's columns,
-alone or with `ASC`, `DESC`, `asc`, or `desc`, each written out as a
-literal type, so a misspelled column is still refused. The conformance checks
-both cases and that any other string raises. Other forms Rails takes,
-such as a table prefix, stay refused. Adapter-specific expressions are
-outside this signature.
+`order` and `last` are a contract of their own in
+[contracts/gems/activerecord/order_columns](../contracts/gems/activerecord/order_columns/README.md).
+The stage writes the one declaration it adds after the sheets, `Arel.sql`.
 
 ### Enum fields and selected query results
 

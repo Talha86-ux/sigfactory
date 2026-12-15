@@ -74,6 +74,8 @@ modules it mixes in define above Active Record, leaving out the generated
 attribute and association methods. The other column writers are Active
 Record's and get the same types, when the model's file has the digest the
 checked tree has and nothing above Active Record defines `method_missing`.
+Column writers are a contract of their own in
+[contracts/gems/activerecord/column_writers](../contracts/gems/activerecord/column_writers/README.md).
 Recognized association declarations keep their literal
 name and options. Simple scope lambdas use the target model's query
 interface as their receiver.

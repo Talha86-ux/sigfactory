@@ -33,18 +33,6 @@ module ModelQueryCertificates
     raise "Changed new contract" unless methods == expected
   end
 
-  # A column writer takes and gives back the type of its create_attributes
-  # field, and exists only where Model.new is typed or a booted copy of the
-  # target shows no writer of its own above Active Record.
-  def self.verify_writers(members, row)
-    writers = row.fetch("writers", [])
-    raise "Writers without a typed new or a booted copy" if writers.any? && !row["class_construct"] && !row["writers_booted"]
-    writers.each do |column|
-      type = row.fetch("fields").fetch(column)
-      raise "Changed writer #{column}" unless definition(members, :"#{column}=", :instance).map(&:to_s) == [RBS::Parser.parse_method_type("(#{type}) -> (#{type})").to_s]
-    end
-  end
-
   def self.verify_where(members, name, kind)
     methods = definition(members, :where, kind).map(&:to_s)
     expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain",
@@ -250,7 +238,6 @@ module ModelQueryCertificates
       verify_where(model, name, :singleton) if row.fetch("class_where")
       verify_create(model, name, :singleton) if row.fetch("class_create")
       verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
-      verify_writers(model, row)
       verify_where(relation, name, :instance)
       # A column no type is read for plucks untyped values.
       untyped_columns = row.fetch("pluck_untyped", [])

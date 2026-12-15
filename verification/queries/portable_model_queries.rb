@@ -370,7 +370,7 @@ module PortableModelQueries
     expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"],
       [10, "Ruby::UnresolvedOverloading"]]
     raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" && _1[:writers].include?("id") }
+    built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" }
     extra = probe_extra(signature, report)
     return { accepted: 6 + extra[:accepted], rejected: expected.size + extra[:rejected] } unless built
     owner = "::#{built.fetch(:name)}"
@@ -381,8 +381,6 @@ module PortableModelQueries
         def bad_field = #{owner}.new(unknown_sigfactory_field: 1)
         def bad_batch = #{owner}.new([{ id: 1 }])
         def bad_return = #{owner}.new(id: 1)
-        def written = #{owner}.new.tap { _1.id = 1 }
-        def bad_write = #{owner}.new.tap { _1.id = "one" }
       end
     RUBY
     rbs = <<~RBS
@@ -392,14 +390,12 @@ module PortableModelQueries
         def bad_field: () -> #{owner}
         def bad_batch: () -> #{owner}
         def bad_return: () -> ::String
-        def written: () -> #{owner}
-        def bad_write: () -> #{owner}
       end
     RBS
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"], [8, "Ruby::ArgumentTypeMismatch"]]
+    built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 8 + extra[:accepted], rejected: expected.size + built_expected.size + extra[:rejected] }
+    { accepted: 7 + extra[:accepted], rejected: expected.size + built_expected.size + extra[:rejected] }
   end
 
   def self.probe_extra(signature, report)
@@ -566,15 +562,12 @@ module PortableModelQueries
   # observation and what it stands for, the models and their class bodies,
   # and what the models say of one another.
   Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
-    :safe_collections, :queried, :booted_writers, :ordered_finders,
+    :safe_collections, :queried, :ordered_finders,
     :construction, :parameters, :quiet_base, keyword_init: true)
 
-  def self.survey(text, files, report, observation, conformance_path)
+  def self.survey(text, files, report, observation, _conformance_path)
     models = report.fetch(:models).to_h { [_1[:owner], _1] }
     groups = PortableSchema.model_nodes(files.select { |path, _| path.start_with?("app/models/") }, true)
-    writer_path = File.join(File.dirname(conformance_path), "writer_observations.json")
-    booted_writers = File.file?(writer_path) ? JSON.parse(File.read(writer_path)) : {}
-    booted_writers = {} if booted_writers["unresolved"]
     edges = models.values.flat_map do |model|
       model.fetch(:associations).select { PortableSchema.direct_collection?(_1) }
     end
@@ -605,7 +598,7 @@ module PortableModelQueries
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
     held(observation) if queried.any?
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
-      safe_collections:, queried:, booted_writers:, ordered_finders:, construction:,
+      safe_collections:, queried:, ordered_finders:, construction:,
       parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files))
   end
 
@@ -632,7 +625,7 @@ module PortableModelQueries
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
   MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction
-    column_writers orders].freeze
+    orders].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -746,8 +739,9 @@ module PortableModelQueries
     sheet.pluck.replace(pluck_types)
     child_fields = survey.contracts.fetch(name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
       .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
-    # A model has no alias, validation, factory, or string builder until the contracts of those find one.
+    # A model has no alias, validation, factory, string builder, or column writer until the contracts of those find one.
     sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
+      writers: [], writers_booted: false,
       collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
   end
@@ -968,29 +962,6 @@ module PortableModelQueries
       sheet.member(:construction, "                | (::ActionController::Parameters) #{block} -> void\n", on: %i[model]) if survey.parameters
     end
     sheet.facts.merge!(class_construct:, construct_parameters: class_construct && survey.parameters)
-  end
-
-  # Model.new hands each key of its hash to that key's writer
-  # (public_send("#{key}=")), so a column's writer takes what the hash
-  # field takes. Ruby gives the right side back from an assignment.
-  # Where new is not typed, a booted copy of the target says which
-  # writers the model's class and mixins define above Active Record,
-  # such as Devise's; the other column writers are Active Record's.
-  def self.column_writers(sheet, survey)
-    name, model, fields, files = sheet.name, sheet.model, sheet.write, survey.files
-    class_construct = sheet.facts.fetch(:class_construct)
-    writers = []
-    booted = survey.booted_writers.dig("models", name)
-    booted = nil unless booted && !booted.fetch("missing") && files[booted.fetch("path")] &&
-      Digest::SHA256.hexdigest(files.fetch(booted.fetch("path"))) == booted.fetch("digest")
-    if class_construct || booted
-      own = sheet.instance_defs + (booted ? booted.fetch("writers") : [])
-      skipped = sheet.facts.fetch(:enums).map { _1.fetch(:name) } + sheet.facts.fetch(:aliases).map { _1.fetch(:name) }
-      writers = (model.fetch(:columns).map { _1.fetch(:name) } & survey.attributes.fetch(name).keys)
-        .reject { skipped.include?(_1) || own.include?("#{_1}=") }
-      writers.each { |column| sheet.member(:writers, "  def #{column}=: (#{fields.fetch(column)}) -> (#{fields.fetch(column)})\n", on: %i[model]) }
-    end
-    sheet.facts.merge!(writers:, writers_booted: !class_construct && !!booted)
   end
 
   def self.orders(sheet, survey)

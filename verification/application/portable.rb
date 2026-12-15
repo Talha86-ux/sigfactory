@@ -335,6 +335,9 @@ module Portable
       # application defines each method: the walk of the code they reach
       # needs both, and a concern or a gem can add a callback.
       model.merge!(hooks: row["hooks"], defined: row["defined"]) if model && row.key?("hooks")
+      # The writers defined above Active Record, when method_missing is absent:
+      # the column writer contract leaves those out and types the rest.
+      model[:booted_writers] = row["writers"] if model && row.key?("writers") && !row["missing"]
     end
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)

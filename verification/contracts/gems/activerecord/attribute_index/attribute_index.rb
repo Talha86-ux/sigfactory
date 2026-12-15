@@ -24,9 +24,9 @@ require_relative "../../../../models/portable_schema"
 module Contracts
   class AttributeIndex < Contract
     about "A record's [] reads each known column, enum, or alias with its attribute type (and any other Symbol or String untyped), and keeps Active Record's writer for a stored column with a custom reader."
-    # It reads sheet.pluck, sheet.facts[:writers], and sheet.instance_defs,
-    # which stand on each sheet when the members come.
-    after "model_members"
+    # It reads sheet.pluck, sheet.facts[:writers], and sheet.instance_defs;
+    # column_writers sets sheet.facts[:writers], so this runs after it.
+    after "column_writers"
 
     # It runs [] on a column, an alias, an enum, a column whose reader the
     # model overrides, and an unknown key on tables of its own in memory.

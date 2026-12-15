@@ -81,10 +81,16 @@ class ColumnWritersCertificateTest < Minitest::Test
                            writers: [{ column: "sent_at", type: TIME }] }] })
   end
 
+  # Lean decides the statement of a writer with a long type in the
+  # kernel, and the kernel refuses the proof of the false statement as an
+  # application type mismatch of decide over writersVerified, not with
+  # "is false".
   def test_a_long_writer_type_is_accepted_and_a_wrong_one_refused
     written = "class ::Parcel\n  def sent_at=: (#{TIME}) -> (#{TIME})\nend\n"
-    assert_equal [true, ""], stamped(written)
-    refute stamped(written.sub("::DateTime | ", "")).first
+    assert_certificate(
+      refused: /\(kernel\) application type mismatch.*decide\s+\(writersVerified/m,
+      "a wrong long writer type" => [written.sub("::DateTime | ", "")]
+    ) { |signatures = written| stamped(signatures) }
   end
 
   def writing(columns, signatures, guarded: true)
@@ -98,15 +104,17 @@ class ColumnWritersCertificateTest < Minitest::Test
   WIDE = ((1..MANY).map { ["field_#{_1}", "::Integer?"] } + [["phase", LONG_TYPE]]).freeze
 
   def test_many_writers_are_accepted_and_a_wrong_one_among_them_refused
-    assert_equal [true, ""], writing(WIDE, writers(WIDE))
-    refute writing(WIDE, writers(WIDE).sub("def field_60=: (::Integer?)", "def field_60=: (::String?)")).first
-    refute writing(WIDE, writers(WIDE.drop(1))).first
+    assert_certificate(
+      "a wrong writer among many" => [writers(WIDE).sub("def field_60=: (::Integer?)", "def field_60=: (::String?)")],
+      "a writer missing among many" => [writers(WIDE.drop(1))]
+    ) { |signatures = writers(WIDE)| writing(WIDE, signatures) }
   end
 
   # The text tests above say what the certificate states; this one says
   # that Lean holds a model with neither guard to it.
   def test_a_model_with_neither_guard_is_refused
-    assert_equal [true, ""], writing(WIDE.first(1), writers(WIDE.first(1)))
-    refute writing(WIDE.first(1), writers(WIDE.first(1)), guarded: false).first
+    assert_certificate(
+      "a model with neither guard" => { guarded: false }
+    ) { |guarded: true| writing(WIDE.first(1), writers(WIDE.first(1)), guarded:) }
   end
 end

@@ -30,14 +30,12 @@ class SavedColumnReadersCertificateTest < Minitest::Test
 
   COLUMNS = [self.column("label", "string"), self.column("sealed", "boolean"), self.column("sent_at", "datetime"), self.column("weight", "integer")].freeze
 
-  def test_the_named_columns_are_accepted
-    assert_equal [true, ""], certify(COLUMNS)
-  end
-
-  def test_a_column_the_rule_does_not_hold_for_is_refused
-    refute certify(COLUMNS + [column("note", "text", required: false)]).first
-    refute certify(COLUMNS + [column("code", "string", plain: false)]).first
-    refute certify(COLUMNS, kinds: KINDS - ["boolean"]).first
+  def test_the_named_columns_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a column the rule does not hold for: one that may be nil" => { columns: COLUMNS + [column("note", "text", required: false)] },
+      "a column the rule does not hold for: one that is not plain" => { columns: COLUMNS + [column("code", "string", plain: false)] },
+      "a column the rule does not hold for: a kind it was not checked for" => { kinds: KINDS - ["boolean"] }
+    ) { |columns: COLUMNS, kinds: KINDS| certify(columns, kinds:) }
   end
 
   def test_a_reader_written_without_its_nil_is_refused

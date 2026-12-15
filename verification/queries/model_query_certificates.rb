@@ -134,16 +134,6 @@ module ModelQueryCertificates
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
       verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
-      includes = row.fetch("includes")
-      if includes.any?
-        typed = definition(relation, :includes, :instance).map(&:to_s)
-        expected = RBS::Parser.parse_method_type("((#{includes.join(' | ')})) -> ::#{name}::_Query").to_s
-        # The second overload takes several associations, nested ones, and
-        # those the contract did not resolve; it gives the same query.
-        several = typed[1].to_s
-        raise "Changed include contract" unless typed.size == 2 && typed.first == expected &&
-          several.end_with?(" -> ::#{name}::_Query") && includes.all? { several.include?(_1) }
-      end
       enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{row.fetch("fields").keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +

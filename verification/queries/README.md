@@ -263,9 +263,9 @@ A datetime column also takes a `DateTime` in `create`, `new`, and `update`, wher
 
 Active Record runs the scope lambda of an association, such as `has_many :votes, -> { where(comment_id: nil) }`, on the target's relation, not on the declaring class. Where no row types the association and the call names one model plainly (by `class_name`, by the `source` of a through, or by its own name matched to one table), the declaration takes `^() [self: ::Target::_Query] -> untyped` before the untyped one, so the lambda's queries check against the target's columns.
 
-`joins` also takes the model's associations the contract did not resolve, several associations at once, and a Hash of nested ones, and returns the model's query: an inner join keeps the model's rows. The left forms answer untyped for those, because the other table's columns may be NULL. `where` takes a Hash under any Symbol key whose value is a Hash, which Rails reads as a joined table's conditions; those conditions stay untyped. A Hash under the model's own table name also falls to that overload when its first overload refuses it.
+`joins` and `includes` are a contract of their own ([joined relations](../contracts/gems/activerecord/joined_relations/README.md)). `where` takes a Hash under any Symbol key whose value is a Hash, which Rails reads as a joined table's conditions; those conditions stay untyped. A Hash under the model's own table name also falls to that overload when its first overload refuses it.
 
-`includes` also takes several associations, nested ones in a Hash, and those the contract did not resolve, and keeps the model's query. `exists?` takes an id or conditions, untyped, and answers a bool. `count` takes a column or a SQL fragment and answers an Integer. `pluck` is a contract of its own ([column plucks](../contracts/gems/activerecord/column_plucks/README.md)): one column keeps that column's type, two columns return a pair in the order asked for, and three or more a row whose elements stay untyped.
+`exists?` takes an id or conditions, untyped, and answers a bool. `count` takes a column or a SQL fragment and answers an Integer. `pluck` is a contract of its own ([column plucks](../contracts/gems/activerecord/column_plucks/README.md)): one column keeps that column's type, two columns return a pair in the order asked for, and three or more a row whose elements stay untyped.
 
 Each column's query predicate (`name?`) and four dirty predicates are a contract of their own, in [contracts/gems/activerecord/column_predicates](../contracts/gems/activerecord/column_predicates/README.md).
 
@@ -275,7 +275,7 @@ A column no type is read for, such as a float, and a belongs_to the contract did
 
 `where` also takes a Hash with String keys, each a column or a table's column after a dot, with untyped values. The conformance checks both forms against the Symbol key.
 
-`distinct` takes any value and reads it as true or false, as `distinct(value = true)` does.
+`distinct` takes any value and reads it as true or false, as `distinct(value = true)` does (joined relations).
 
 ### How the stage writes
 
@@ -286,7 +286,7 @@ It also holds the members of each declaration the model gets, by the family that
 A family reads the sheet's tables, adds its keys or its members, and says what it found, which becomes the model's row of the report.
 Then the stage writes each sheet.
 
-A family is one method of the stage (`aggregates`, `joins`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
+A family is one method of the stage (`aggregates`, `construction`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
 The first that moved is the attribute alias contract, [contracts/gems/activerecord/attribute_aliases](../contracts/gems/activerecord/attribute_aliases/README.md), and the validation contract, [contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md), followed it.
 The stage runs the families by turn, each over every sheet, in this order:
 

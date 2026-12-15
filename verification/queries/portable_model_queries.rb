@@ -12,11 +12,6 @@ require_relative "../web/portable_application"
 
 module PortableModelQueries
   OBSERVED_BY = %w[model_query_conformance].freeze
-  # The query methods of a collection that the conformance tries
-  # (model_query_conformance.rb, COLLECTION_QUERIES), and the joins among
-  # them, which the class types.
-  COLLECTION_QUERIES = %i[includes eager_load preload joins left_joins left_outer_joins group regroup reorder reselect].freeze
-  JOIN_METHODS = %i[joins left_joins left_outer_joins].freeze
   MARKERS = { "activerecord" => {
     "lib/active_record/associations.rb" => [
       "def has_many(name, scope = nil, **options, &extension)", "def belongs_to(name, scope = nil, **options)",
@@ -38,10 +33,8 @@ module PortableModelQueries
     "lib/active_record/associations/association_scope.rb" => [["scope.extending! reflection.extensions", "scope.extending!(extensions) unless extensions.empty?"]],
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
     "lib/active_record/associations/collection_proxy.rb" => ["delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
-    "lib/active_record/relation/query_methods.rb" => [["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"], ["spawn.includes!(*args)", "spawn._includes!(args)"],
-      "extend(*extending_values) if extending_values.any?",
-      "def joins(*args)", "def left_outer_joins(*args)", "alias :left_joins :left_outer_joins",
-      "def distinct(value = true)"],
+    "lib/active_record/relation/query_methods.rb" => [["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"],
+      "extend(*extending_values) if extending_values.any?"],
     "lib/active_record/relation.rb" => ["_scoping(nil, registry) { instance_exec(...) || self }"],
   }, "activemodel" => {
     "lib/active_model/type/integer.rb" => PortableEnum::INTEGER_MARKERS,
@@ -130,44 +123,6 @@ module PortableModelQueries
   # A range's endpoints are bound as the column, including a nil end.
   # A set is read by the array handler. A belongs_to value is the record,
   # or nil, or a list of them, not a range of records.
-  # A left join can miss the other table, so that table's id in pluck is
-  # nil even when the column itself is required. An inner join drops the
-  # row instead. The association reader stays nilable either way.
-  def self.left_pluck_arms(model, models)
-    model.fetch(:associations).filter_map do |edge|
-      next unless edge[:target] && edge[:name].to_s.match?(PortableSchema::IDENT)
-      other = models[edge[:target]]
-      table = other && other[:table].to_s
-      next unless table.match?(PortableSchema::IDENT)
-      column = other.fetch(:columns).find { _1[:name] == "id" && _1[:type] }
-      next unless column
-      type = column[:type].to_s.end_with?("?") ? column[:type] : "(#{column[:type]})?"
-      ["#{edge[:name]}", "(\"#{table}.id\") -> ::Array[#{type}]"]
-    end.uniq
-  end
-
-  # others are the model's other associations, which the contract did not
-  # resolve. An inner join on any association keeps the model's rows and
-  # their types; a left join on one the contract did not resolve may leave
-  # the other table's columns NULL, so it answers untyped. Several
-  # associations, or a hash of nested ones, join the same way.
-  def self.join_methods(names, target, left, others = [])
-    return "" if names.empty?
-    union = names.map { ":#{_1}" }.join(" | ")
-    argument = names.one? ? union : "(#{union})"
-    all = (names + others).uniq.map { ":#{_1}" }.join(" | ")
-    rest = others.empty? ? "" : "              | ((#{others.uniq.map { ":#{_1}" }.join(' | ')})) -> %s\n"
-    %w[joins left_joins left_outer_joins].map { |method|
-      inner = method == "joins"
-      returns = inner || !left ? "#{target}::_Query" : "#{target}::_Left"
-      loose = inner ? "#{target}::_Query" : "untyped"
-      "  def #{method}: (#{argument}) -> #{returns}\n" + format(rest, loose) +
-        "              | (::Hash[(#{all}), untyped]) -> #{loose}\n" \
-        "              | ((#{all}), (#{all} | ::Hash[(#{all}), untyped]), *(#{all} | ::Hash[(#{all}), untyped])) -> #{loose}\n" \
-        "              | (::String, *untyped) -> #{target}::_Query\n"
-    }.join
-  end
-
   def self.attributes(model)
     columns = model.fetch(:columns).filter_map do |column|
       type = column.fetch(:input_type, column[:type])
@@ -240,8 +195,7 @@ module PortableModelQueries
   # (contracts/gems/activerecord/query_conditions); these are of new.
   def self.probe(signature, report)
     built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" }
-    extra = probe_extra(signature, report)
-    return extra unless built
+    return { accepted: 0, rejected: 0 } unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
       class SigfactoryModelConstructionProbe
@@ -264,78 +218,7 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 2 + extra[:accepted], rejected: built_expected.size + extra[:rejected] }
-  end
-
-  def self.probe_extra(signature, report)
-    [probe_joins(signature, report), probe_collection_queries(signature, report)].reduce({ accepted: 0, rejected: 0 }) do |sum, part|
-      { accepted: sum[:accepted] + part[:accepted], rejected: sum[:rejected] + part[:rejected] }
-    end
-  end
-
-  def self.probe_joins(signature, report)
-    model = report.fetch(:models, []).find { _1[:class_where] && _1[:joins].is_a?(Array) && _1[:joins].any? }
-    return { accepted: 0, rejected: 0 } unless model
-    owner = "::#{model.fetch(:name)}"
-    row = model[:joins].first
-    column = row.fetch("pluck")[/\"([^\"]+)\"/, 1]
-    ruby = <<~RUBY
-      class SigfactoryJoinProbe
-        def inner = #{owner}.joins(:#{row.fetch("name")})
-        def outer = #{owner}.left_joins(:#{row.fetch("name")})
-        def sql = #{owner}.joins("LEFT OUTER JOIN t ON t.id = t.id")
-        def bad = #{owner}.joins(:missing_sigfactory_join)
-        def outer_id = #{owner}.left_joins(:#{row.fetch("name")}).pluck("#{column}")
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryJoinProbe
-        def inner: () -> #{owner}::_Query
-        def outer: () -> #{owner}::_Left
-        def sql: () -> #{owner}::_Query
-        def bad: () -> #{owner}::_Query
-        def outer_id: () -> ::Array[::String]
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/join_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected = [[5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
-    raise "Unexpected join diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 3, rejected: expected.size }
-  end
-
-  # On a collection, joins takes the class's association names and nothing
-  # else, and a query method the class answers untyped takes anything.
-  def self.probe_collection_queries(signature, report)
-    model = report.fetch(:models, []).find do |row|
-      row[:collection] && row[:collection_joins] && row[:joins].is_a?(Array) && row[:joins].any? && row[:collection_untyped].include?("group")
-    end
-    return { accepted: 0, rejected: 0 } unless model
-    owner = "::#{model.fetch(:name)}"
-    name = model[:joins].first.fetch("name")
-    ruby = <<~RUBY
-      class SigfactoryCollectionQueryProbe
-        def joined(rows) = rows.joins(:#{name})
-        def bare(rows) = rows.joins
-        def unknown(rows) = rows.joins(:missing_sigfactory_join)
-        def grouped(rows) = rows.group(:id)
-        def bare_group(rows) = rows.group
-        def any_group(rows) = rows.group(:missing_sigfactory_column)
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryCollectionQueryProbe
-        def joined: (#{owner}::_Rows) -> #{owner}::_Query
-        def bare: (#{owner}::_Rows) -> #{owner}::_Query
-        def unknown: (#{owner}::_Rows) -> #{owner}::_Query
-        def grouped: (#{owner}::_Rows) -> untyped
-        def bare_group: (#{owner}::_Rows) -> untyped
-        def any_group: (#{owner}::_Rows) -> untyped
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/collection_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected = [[3, "Ruby::UnresolvedOverloading"], [4, "Ruby::UnresolvedOverloading"]]
-    raise "Unexpected collection query diagnostics #{diagnostics.map { _1.values_at(:line, :id) }}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 4, rejected: expected.size }
+    { accepted: 2, rejected: built_expected.size }
   end
 
   def self.probe_enum(signature, report)
@@ -423,26 +306,16 @@ module PortableModelQueries
     queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
     construction = observation["construction"] &&
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
-    held(observation) if queried.any?
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
       safe_collections:, queried:, construction:,
       parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files))
-  end
-
-  # Stops the run where the conformance read the lines of where, joins, or
-  # pluck and did not see all of what the signatures below say of them.
-  def self.held(observation)
-    if observation["sources"]&.key?("lib/active_record/relation/query_methods.rb") && observation.key?("joins")
-      expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
-      raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
-    end
   end
 
   # The families that are methods of this file, in the order they run.
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[nested_members enum_members aggregates joins construction].freeze
+  MEMBERS = %i[nested_members enum_members aggregates construction].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -554,7 +427,7 @@ module PortableModelQueries
       .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
     # A model has no alias, validation, factory, string builder, column writer, or order column until the contracts of those find one.
     sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
-      writers: [], writers_booted: false, order_columns: [], after_sheets: [],
+      writers: [], writers_booted: false, order_columns: [], after_sheets: [], left_arms: [],
       association_contracts: survey.contracts.fetch(name),
       collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
@@ -599,40 +472,6 @@ module PortableModelQueries
     sheet.facts.merge!(money_fields:, class_aggregates: class_aggregates.map(&:first))
   end
 
-  # joins and includes by association name, and the relation after a left
-  # join, where the other table's id may be nil.
-  def self.joins(sheet, survey)
-    model, target, observation = sheet.model, sheet.target, survey.observation
-    association_names = model.fetch(:associations).filter_map { ":#{_1.fetch(:name)}" if _1[:type] }
-    join_names = model.fetch(:associations).filter_map { _1[:name].to_s if _1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) }
-    left_arms = observation["joins"] ? left_pluck_arms(model, survey.models) : []
-    join_others = model.fetch(:associations).filter_map { _1[:name].to_s if !_1[:target] && _1[:name].to_s.match?(PortableSchema::IDENT) } - join_names
-    join_text = observation["joins"] ? join_methods(join_names, target, left_arms.any?, join_others) : ""
-    sheet.member(:joins, on_class(join_text), on: %i[model]) unless sheet.overridden.intersect?(%i[joins left_joins left_outer_joins])
-    sheet.member(:joins, join_text, on: %i[relation])
-    # A collection takes the class's joins where the conformance saw each
-    # of them give a relation of the model on a collection.
-    seen = observation["collection_queries"] || {}
-    collection_joins = !join_text.empty? && !sheet.overridden.intersect?(JOIN_METHODS) && JOIN_METHODS.all? { seen[_1.to_s] == true }
-    sheet.member(:joins, join_text, on: %i[collection]) if collection_joins
-    # The class answers the other query methods untyped, so the collection
-    # does too, for each one the conformance saw there.
-    untyped = (COLLECTION_QUERIES - JOIN_METHODS).select { seen[_1.to_s] == true }.map(&:to_s)
-    sheet.member(:query_methods, PortableApplication.untyped(untyped, []), on: %i[collection])
-    sheet.facts.merge!(collection_joins:, collection_untyped: untyped)
-    sheet.member(:distinct, "  def distinct: (?boolish) -> self\n", on: %i[relation]) if observation["joins"]
-    sheet.member(:distinct, "  def distinct: (?boolish) -> self\n", on: %i[left])
-    # includes preloads any association the model declares, several at
-    # once and nested in a Hash, and keeps the model's rows.
-    unless association_names.empty?
-      preloads = (association_names + join_others.map { ":#{_1}" }).uniq.join(" | ")
-      sheet.member(:includes, "  def includes: ((#{association_names.join(' | ')})) -> #{target}::_Query\n" \
-        "              | ((#{preloads} | ::Hash[(#{preloads}), untyped]), *(#{preloads} | ::Hash[(#{preloads}), untyped])) -> #{target}::_Query\n",
-        on: %i[relation])
-    end
-    sheet.facts.merge!(includes: association_names, left_arms:)
-  end
-
   def self.construction(sheet, survey)
     target = sheet.target
     class_construct = survey.construction && !sheet.overridden.include?(:new) &&
@@ -666,11 +505,10 @@ module PortableModelQueries
     found = ->(*names) { names.to_h { [_1, sheet.facts.fetch(_1)] } }
     { name: sheet.name, fields: sheet.write, query_types: sheet.where,
       pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
-      **found.(:collection, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
+      **found.(:collection, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :money_fields, :class_aggregates,
         :aliases, :nested_attributes, :validations, :factories, :string_builders),
-      sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
-      joins: sheet.facts.fetch(:left_arms).map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }
+      sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
   end
 end
 

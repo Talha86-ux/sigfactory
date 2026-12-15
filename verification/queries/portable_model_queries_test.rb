@@ -4,42 +4,6 @@ require "minitest/autorun"
 require_relative "portable_model_queries"
 
 class PortableModelQueriesTest < Minitest::Test
-  def test_left_join_pluck_of_the_other_table_is_optional
-    model = { associations: [{ name: "shelf", target: "Shelf" }], columns: [] }
-    models = { "Shelf" => { table: "conformance_shelves", columns: [{ name: "id", type: "::Integer?" }] } }
-    assert_equal [["shelf", "(\"conformance_shelves.id\") -> ::Array[::Integer?]"]],
-      PortableModelQueries.left_pluck_arms(model, models)
-    text = PortableModelQueries.join_methods(["shelf"], "::Parcel", true)
-    assert_includes text, "def joins: (:shelf) -> ::Parcel::_Query"
-    assert_includes text, "def left_joins: (:shelf) -> ::Parcel::_Left"
-    assert_includes text, "| (::String, *untyped) -> ::Parcel::_Query"
-  end
-
-  # A collection gets the class's joins and the query methods the class
-  # answers untyped, each only where the conformance saw it on a collection.
-  def test_a_collection_takes_only_the_query_methods_the_conformance_saw
-    body = Prism.parse("class Parcel < ApplicationRecord\nend\n").value.statements.body.first
-    model = { associations: [{ name: "shelf", target: "Shelf", type: "::Shelf?" }], columns: [] }
-    models = { "Shelf" => { table: "conformance_shelves", columns: [{ name: "id", type: "::Integer?" }] } }
-    seen = PortableModelQueries::COLLECTION_QUERIES.to_h { [_1.to_s, true] }
-    collection = lambda do |queries|
-      sheet = PortableModelSheet.new("Parcel", model, body)
-      survey = PortableModelQueries::Survey.new(observation: { "joins" => true, "collection_queries" => queries }, models:)
-      PortableModelQueries.joins(sheet, survey)
-      sheet.members(:collection)
-    end
-    all = collection.(seen)
-    assert_includes all, "  def joins: (:shelf) -> ::Parcel::_Query\n"
-    assert_includes all, "  def left_outer_joins: (:shelf) -> ::Parcel::_Left\n"
-    assert_includes all, "  def group: #{PortableApplication::UNTYPED}\n"
-    assert_includes all, "  def includes: #{PortableApplication::UNTYPED}\n"
-    partial = collection.(seen.merge("left_joins" => false, "reselect" => false))
-    refute_includes partial, "def joins:"
-    refute_includes partial, "def reselect:"
-    assert_includes partial, "  def reorder: #{PortableApplication::UNTYPED}\n"
-    assert_equal "", collection.({})
-  end
-
   def test_uses_supported_columns_and_only_resolved_belongs_to_targets
     model = {
       columns: [{ name: "id", type: "::Integer?" }, { name: "seen_at", kind: :datetime, reason: "unsupported storage" },

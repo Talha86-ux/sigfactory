@@ -11,5 +11,5 @@ The class and a relation read the table's rows, so they take the types of the sh
 
 ## Boundary
 
-- Runs at `model_members` and writes to the `:pluck` slot of each sheet: the class (unless the model defines `pluck` on its class), the relation, the collection, and the relation after a left join. The left join's own arms (`left_arms`, the other table's id) come from the stage's joins, which put them on the sheet before this place.
+- Runs at `model_members`, after [joined relations](../joined_relations/README.md), and writes to the `:pluck` slot of each sheet: the class (unless the model defines `pluck` on its class), the relation, the collection, and the relation after a left join. The left join's own arms (`left_arms`, the other table's id) come from the joins contract, which puts them on the sheet.
 - `ColumnPlucks.lean` decides that the overloads of the class, the relation, and the collection are each column alone, each ordered pair, and the untyped row, in the order the rule writes them (`pluckWritten`).

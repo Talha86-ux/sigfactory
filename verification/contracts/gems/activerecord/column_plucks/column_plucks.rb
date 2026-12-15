@@ -12,7 +12,7 @@
 #
 # Boundary: this file reads each sheet's `pluck` and `stored` tables, the
 # model's schema columns, the class methods its own body defines, and the
-# arms a left join adds (`left_arms`, which the stage's joins say). It
+# arms a left join adds (`left_arms`, which the joins contract says). It
 # loads no gem; column_plucks_conformance.rb plucks on the bundle's own
 # Active Record.
 
@@ -25,8 +25,8 @@ module Contracts
     about "pluck of one column gives an Array of the column's type, of two columns an Array of pairs in the order asked for, and of three or more an Array of untyped rows, on the class, a relation, a collection, and a left-joined relation."
     # It reads the keys of `pluck` and `stored`, which stand whole on each
     # sheet when the members come, and the left join's arms, which the
-    # stage's joins put there before this place.
-    after "model_members"
+    # joins contract (joined_relations) puts there.
+    after "joined_relations"
 
     stands_on "activerecord",
       "lib/active_record/relation/calculations.rb" => ["def pluck(*column_names)", "type_cast_pluck_values(result, columns)"]

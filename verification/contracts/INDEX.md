@@ -490,18 +490,6 @@ A model's has_many, has_one, belongs_to, and has_and_belongs_to_many take each t
 - Takes for true: A class body declares its associations with literal names
 - Lean model: [AssociationMacros.lean](gems/activerecord/association_macros/AssociationMacros.lean)
 
-### column_plucks
-
-pluck of one column gives an Array of the column's type, of two columns an Array of pairs in the order asked for, and of three or more an Array of untyped rows, on the class, a relation, a collection, and a left-joined relation.
-
-- Folder: [gems/activerecord/column_plucks](gems/activerecord/column_plucks/)
-- Reads the signatures after: `model_members`
-- Stands on activerecord: 2 lines of 1 file
-- Conformance: runs on the gems that the conformances share
-- Takes for true: Ordinary Active Record pluck, with no custom pluck on the relation
-- Takes for true: A model that defines pluck on its class keeps its own
-- Lean model: [ColumnPlucks.lean](gems/activerecord/column_plucks/ColumnPlucks.lean)
-
 ### column_predicates
 
 Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared.
@@ -524,6 +512,18 @@ Each column whose writer is Active Record's takes and returns the type of its cr
 - Takes for true: Ordinary Active Record generated column writers and Active Model attribute assignment
 - Takes for true: No custom writer added dynamically after boot unless listed by the booted copy
 - Lean model: [ColumnWriters.lean](gems/activerecord/column_writers/ColumnWriters.lean)
+
+### joined_relations
+
+joins, left_joins, and includes by association name keep the model's query, except a left join on a resolved association, which gives the relation after a left join, where the other table's id may be nil; a collection takes the class's joins and the other query methods untyped where the conformance saw them.
+
+- Folder: [gems/activerecord/joined_relations](gems/activerecord/joined_relations/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 5 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record joins and preloading, with no custom joins on the relation
+- Takes for true: A model that defines joins on its class keeps its own
+- Lean model: [JoinedRelations.lean](gems/activerecord/joined_relations/JoinedRelations.lean)
 
 ### order_columns
 
@@ -642,6 +642,18 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 - Takes for true: Ordinary Active Record attribute [] lookup and generated attribute writers
 - Takes for true: No custom [] override unless defined directly in the model's class body
 - Lean model: [AttributeIndex.lean](gems/activerecord/attribute_index/AttributeIndex.lean)
+
+### column_plucks
+
+pluck of one column gives an Array of the column's type, of two columns an Array of pairs in the order asked for, and of three or more an Array of untyped rows, on the class, a relation, a collection, and a left-joined relation.
+
+- Folder: [gems/activerecord/column_plucks](gems/activerecord/column_plucks/)
+- Reads the signatures after: `joined_relations`
+- Stands on activerecord: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record pluck, with no custom pluck on the relation
+- Takes for true: A model that defines pluck on its class keeps its own
+- Lean model: [ColumnPlucks.lean](gems/activerecord/column_plucks/ColumnPlucks.lean)
 
 ## After the stage `queried`
 

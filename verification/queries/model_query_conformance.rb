@@ -6,30 +6,6 @@ require "set"
 require_relative "../../test/fixture/shop/config/environment"
 
 module ModelQueryConformance
-  # The query methods a has_many collection is tried with. Each takes the
-  # name of an association of the collection's model, or one of its
-  # columns. The stage types a collection member only for a method seen
-  # here.
-  COLLECTION_QUERIES = {
-    includes: :association, eager_load: :association, preload: :association,
-    joins: :association, left_joins: :association, left_outer_joins: :association,
-    group: :id, regroup: :id, reorder: :id, reselect: :column
-  }.freeze
-
-  # Each method of COLLECTION_QUERIES on the collection gives a relation
-  # of the collection's model, which still answers where, the next query
-  # method, and pluck, and reads rows of that model. A method the
-  # collection does not answer is false.
-  def self.collection_queries(collection, model, association:, column:)
-    COLLECTION_QUERIES.to_h do |name, argument|
-      next [name.to_s, false] unless collection.respond_to?(name)
-      relation = collection.public_send(name, { association:, id: :id, column: }.fetch(argument))
-      follow = relation.where(column => "nested").order(:id)
-      [name.to_s, relation.is_a?(ActiveRecord::Relation) && relation.model == model && follow.model == model &&
-        follow.pluck(:id).is_a?(Array) && relation.to_a.all?(model)]
-    end
-  end
-
   # An association's collection is a collection proxy and its query a
   # relation of the model, so each answers every public method of those
   # classes (the lists the library surface gives the model's rows and
@@ -443,28 +419,12 @@ module ModelQueryConformance
     # values of where were observed here.
     ModelQueryConformance::Shelf.create!
     Parcel.create!(keeper: nested.keeper, shelf: nested.shelf, label: "timed", seen_at: Time.utc(2025, 2, 1))
-    # An inner join drops a row whose parent is gone. A left join keeps
-    # the row and the parent's id is NULL. A loaded association can still
-    # answer the deleted parent; a fresh read cannot.
+    # The joins moved to contracts/gems/activerecord/joined_relations. The
+    # rows they made stay, so the rows the later checks read keep their ids.
     parent = ModelQueryConformance::Shelf.create!
     child = Parcel.create!(shelf: parent, keeper:, label: "joined")
-    loaded = Parcel.find(child.id)
-    cached_parent = loaded.shelf
     parent.delete
-    joins = {
-      inner: Parcel.joins(:shelf).where(id: child.id).none?,
-      left: Parcel.left_joins(:shelf).where(id: child.id).exists?,
-      outer: Parcel.left_outer_joins(:shelf).where(id: child.id).exists?,
-      alias_method: ActiveRecord::Relation.instance_method(:left_joins).original_name == :left_outer_joins,
-      distinct: Parcel.left_outer_joins(:shelf).distinct.model == Parcel,
-      orphan_pluck: Parcel.left_joins(:shelf).where(id: child.id).pluck("conformance_shelves.id") == [nil],
-      cached: cached_parent&.id == parent.id,
-      fresh: Parcel.find(child.id).shelf.nil?,
-      string_join: Parcel.joins("LEFT OUTER JOIN conformance_shelves ON conformance_shelves.id = conformance_parcels.shelf_id")
-        .where(id: child.id).exists?
-    }
     child.destroy
-    raise "Unexpected joins #{joins}" unless joins.values.all?
     # A collection answers any? without a block from the rows, and select
     # with columns as a query, not an Array.
     raise "Unexpected collection any? or select" unless shelf.parcels.any? == true && Shelf.create!.parcels.any? == false &&
@@ -524,10 +484,6 @@ module ModelQueryConformance
     through = through_association(shelf, keeper) if through_sources
     polymorphic = polymorphic_association(shelf, keeper) if polymorphic_sources
     nested_observation = nested_attributes(keeper) if nested_sources
-    # A through collection is a collection too, and must answer the same.
-    on_has_many = collection_queries(shelf.parcels, Parcel, association: :keeper, column: :label)
-    on_through = collection_queries(shelf.tags, Tag, association: :parcel, column: :description)
-    collection_queries = on_has_many.to_h { |name, seen| [name, seen && on_through.fetch(name)] }
     association_surfaces = { "has_many" => association_surface(shelf.parcels, Parcel), "through" => association_surface(shelf.tags, Tag) }
     reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
       klass.instance_methods + klass.private_instance_methods + klass.protected_instance_methods
@@ -536,7 +492,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
-      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, joins:,
+      association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],

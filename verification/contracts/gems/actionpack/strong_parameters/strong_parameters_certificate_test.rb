@@ -28,6 +28,7 @@ class StrongParametersCertificateTest < Minitest::Test
       class ::ActionController::Parameters
         def []: (::String | ::Symbol) -> ::ActionController::parameter_value
         def expect: (::Symbol) -> ::ActionController::scalar_parameter
+                    | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
       end
     RBS
   end

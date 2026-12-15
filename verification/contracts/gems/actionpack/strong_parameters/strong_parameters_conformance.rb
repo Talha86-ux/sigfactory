@@ -35,6 +35,13 @@ Contracts::Conformance.run("strong_parameters") do |check|
     end
   end
 
+  check.holds("a field list keeps only the requested fields, and two keys give a list") do
+    params = ActionController::Parameters.new(order: { note: "gift", extra: "red" }, item: { sku: "hat" })
+    one = check.observing { params.expect(order: [:note]) }
+    two = check.observing { params.expect(order: [:note], item: [:sku]) }
+    one.permitted? && one.to_h == { "note" => "gift" } && two.map(&:to_h) == [one.to_h, { "sku" => "hat" }]
+  end
+
   check.holds("a hash in a list or under a key is read as Parameters") do
     items = check.observing { ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" }) }
     items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)

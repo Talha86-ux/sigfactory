@@ -310,7 +310,7 @@ A private method that a helper maps each String of its input through, and that g
 
 ### strong_parameters
 
-What a controller reads from a request: params, a raw read with [], and expect with one symbol.
+A controller reads params, a raw value with [], and a scalar or selected fields with expect.
 
 - Folder: [gems/actionpack/strong_parameters](gems/actionpack/strong_parameters/)
 - Reads the signatures after: `formatted`

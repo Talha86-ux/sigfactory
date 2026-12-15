@@ -1,12 +1,13 @@
 # Strong parameters
 
-What a controller reads from a request: `params`, a raw read with `[]`, and `expect` with one symbol.
+What a controller reads from a request: `params`, a raw read with `[]`, and `expect` with one symbol or a hash of field lists.
 
 ## What it writes
 
 - `ActionController::Base#params` (and `ActionController::API#params` when an API controller is there) gives `ActionController::Parameters`.
 - `Parameters#[]` gives `parameter_value`: a scalar, a nested `Parameters`, an array, or nil.
 - `Parameters#expect` with one symbol gives `scalar_parameter`: one of the permitted scalar classes, and never nil. A missing or blank value raises, and `false` stays.
+- `Parameters#expect` also takes a hash from symbols to lists of symbols. Its result stays untyped because the hash type says neither how many keys it holds nor which lists are empty. One key can give parameters or an array of scalars. Several keys give an array of results.
 - `Object#presence` gives `self?`.
 - Each controller whose ancestry reaches `ActionController::Base` or `ActionController::API` through the application's own files is declared with its parent.
 

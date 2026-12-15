@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # The contract of strong parameters: a controller's params reader, a raw
-# read with [], and expect with one symbol, which gives a permitted scalar
-# and never nil. README.md beside this file says what it stands on.
+# read with [], and expect with one symbol or a hash of field lists.
+# Only the symbol gives a known scalar. README.md beside this file says what it stands on.
 #
 # Boundary: this file reads the locked source and writes signatures. It
 # loads no gem of the application; strong_parameters_conformance.rb does.
@@ -12,7 +12,7 @@ require_relative "../../../../application/controllers"
 
 module Contracts
   class StrongParameters < Contract
-    about "What a controller reads from a request: params, a raw read with [], and expect with one symbol."
+    about "A controller reads params, a raw value with [], and a scalar or selected fields with expect."
     # The route and cookie stages after it ask whether the controllers stand.
     after "formatted"
 
@@ -63,6 +63,7 @@ module Contracts
 
     def self.examples(probe, _report)
       probe.accepts "p.expect(:value)", p: PARAMETERS, as: "::ActionController::scalar_parameter"
+      probe.accepts "p.expect(order: [:note, :status])", p: PARAMETERS, as: "untyped"
       probe.accepts "p[:value]", p: PARAMETERS, as: "::ActionController::parameter_value"
       probe.accepts "v.presence", v: "::String", as: "::String?"
       probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
@@ -103,6 +104,7 @@ module Contracts
         class ::ActionController::Parameters
           def []: (::String | ::Symbol) -> ::ActionController::parameter_value
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
+                      | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
         end
         class ::ActionController::Base
           def params: #{PARAMS}
@@ -143,7 +145,8 @@ module Contracts
       raise "Raw alternatives changed" unless aliases.fetch("parameter_value").sort ==
         ["scalar_parameter", "::ActionController::Parameters", "::Array[::Object]", "nil"].sort
       expect = signatures.overloads("ActionController::Parameters", :expect)
-      raise "Expect signature changed" unless expect == ["(::Symbol) -> ::ActionController::scalar_parameter"]
+      raise "Expect signature changed" unless expect == ["(::Symbol) -> ::ActionController::scalar_parameter",
+        "(::Hash[::Symbol, ::Array[::Symbol]]) -> untyped"]
       table = report.fetch("sources").each_value.filter_map { _1["table"] }
       raise "The report holds #{table.size} tables of scalar classes" unless table.one?
       lean.decide "accepts", lean.words(table.first), lean.words(aliases.fetch("scalar_parameter"))

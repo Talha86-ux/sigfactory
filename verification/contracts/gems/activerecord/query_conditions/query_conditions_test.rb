@@ -6,6 +6,7 @@
 # the relation, and the collection, with the class's own where kept.
 
 require "minitest/autorun"
+require "hegel"
 require_relative "../../../contract_case"
 require_relative "../../../../models/portable_schema"
 require_relative "../../../../queries/portable_model_sheet"
@@ -13,6 +14,7 @@ require_relative "query_conditions"
 
 class QueryConditionsTest < Minitest::Test
   include Contracts::ContractCase
+  include Hegel::Syntax::Methods
 
   SEEN = Contracts::QueryConditions::SEEN.transform_keys(&:to_s)
   TIME = Contracts::QueryConditions::TIME_INPUT
@@ -55,6 +57,24 @@ class QueryConditionsTest < Minitest::Test
     assert_equal "parcels", row.fetch(:table_key)
     assert_equal [%w[id column], %w[label column], %w[seen_at column], %w[shelf association], %w[weight loose], %w[stamp loose]],
       row.fetch(:keys).map { [_1.fetch(:name), _1.fetch(:kind).to_s] }
+  end
+
+  def test_a_negated_table_names_one_other_record_and_never_shadows_a_key
+    Hegel.test(test_cases: 50, seed: 12) do |tc|
+      table = tc.draw(sampled_from(%w[shelves bins label parcels not-a-name]))
+      copies = tc.draw(integers(min_value: 0, max_value: 2))
+      parcel = sheet("")
+      others = copies.times.map do |index|
+        sheet("", name: "Shelf#{index}", table: table).tap { _1.model[:stem] = "shelf" }
+      end
+      written("query_conditions", models: [parcel, *others], sources: {}, seen: SEEN)
+      lines = parcel.members(:chain).lines.grep(/\{ /)
+      if copies == 1 && %w[shelves bins].include?(table)
+        assert_equal ["         | ({ #{table}: ::Shelf0::query_attributes }) -> ::Parcel::_Query\n"], lines
+      else
+        assert_empty lines
+      end
+    end
   end
 
   # A class that defines where or create! on itself keeps its own.

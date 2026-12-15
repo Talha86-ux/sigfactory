@@ -74,7 +74,7 @@ module Contracts
 
     # What the conformance must have seen for the members to stand.
     SEEN = %i[range outside endless set empty_set association association_set other_association nil_association cast_range
-      time_range record_id table negated_table].to_h { [_1, true] }.freeze
+      time_range record_id table negated_table negated_join duplicate].to_h { [_1, true] }.freeze
 
     # The value a datetime column takes in the stage's tables of keys.
     TIME_INPUT = "::Time | ::ActiveSupport::TimeWithZone | ::String | nil"
@@ -107,12 +107,19 @@ module Contracts
       sheets = page.models
       return if sheets.empty?
       page.observed(**SEEN)
-      rows = sheets.map { conditions(_1) }
+      # A condition names the SQL table itself. An association name can
+      # suggest a table even if we cannot type the association reader.
+      tables = sheets.group_by { _1.model[:table] }.filter_map do |table, owners|
+        next unless owners.one? && table.to_s.match?(PortableSchema::IDENT)
+        other = owners.first
+        [table, other.name, other.model[:stem]]
+      end
+      rows = sheets.map { conditions(_1, tables) }
       page.note(models: rows)
     end
 
     # The members of one sheet, and its row of the report.
-    def self.conditions(sheet)
+    def self.conditions(sheet, tables)
       model, target = sheet.model, sheet.target
       query_types = sheet.where
       fields_type = sheet.write.map { |key, type| "?#{key}: #{type}" }.join(", ")
@@ -156,12 +163,19 @@ module Contracts
       sheet.member(:where, query, on: %i[collection relation left])
       sheet.member(:create, on_class(create), on: %i[model]) if class_create
       sheet.member(:create, create, on: %i[collection])
+      edges = model.fetch(:associations)
+      joined = tables.filter_map do |table, name, stem|
+        next if name == sheet.name || query_types.key?(table) || loose_keys.include?(table)
+        next unless edges.any? { |edge| edge[:target] == name || (stem && edge[:kind] == :belongs_to && edge[:name] == stem) }
+        [table, name]
+      end
+      negated = joined.map { |table, name| "         | ({ #{table}: ::#{name}::query_attributes }) -> #{target}::_Query\n" }.join
       # missing and associated take association names and give the relation
       # back joined on them; the names stay unchecked.
       sheet.member(:where, "  def not: (#{target}::query_attributes) -> #{target}::_Query\n" \
         "         | (::String, *untyped) -> #{target}::_Query\n" \
-        "  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\n", on: %i[chain])
-      sheet.member(:finders, "  def exists?: () -> bool\n             | (untyped) -> bool\n" \
+        "#{negated}  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\n", on: %i[chain])
+      sheet.member(:finders, "  def dup: () -> self\n  def exists?: () -> bool\n             | (untyped) -> bool\n" \
         "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
         "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
@@ -170,7 +184,7 @@ module Contracts
       sheet.found(class_where:, class_create:)
       keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type: } } +
         loose_keys.map { { name: _1, kind: :loose, type: "untyped" } }
-      { name: sheet.name, fields: sheet.write, keys:, table_key:, relation:, class_where:, class_create:, collection: sheet.facts.fetch(:collection) }
+      { name: sheet.name, fields: sheet.write, keys:, joined:, table_key:, relation:, class_where:, class_create:, collection: sheet.facts.fetch(:collection) }
     end
 
     # The uses of one model whose class takes create! and where with an
@@ -185,6 +199,7 @@ module Contracts
       missing << "_" while row.fetch("keys").any? { _1.fetch("name") == missing }
       probe.accepts "#{owner}.create!(id: 1)", as: owner
       probe.accepts "#{owner}.create!([{ id: 2 }, { id: 3 }])", as: "::Array[#{owner}]"
+      probe.accepts "#{owner}.where(id: 1).dup.count", as: "::Integer"
       probe.accepts "#{owner}.where(id: 1).exists?", as: "bool"
       probe.accepts "#{owner}.where(id: 1).destroy_all", as: "::Array[#{owner}]"
       probe.accepts "#{owner}.where(id: 1).first", as: "#{owner}?"
@@ -201,6 +216,7 @@ module Contracts
     # The overloads of each method the contract writes, by the tag the
     # Lean model gives it, as RBS prints them for a model named N.
     FORMS = {
+      "copy" => "() -> self",
       "query" => "(::N::query_attributes) -> ::N::_Query",
       "chain" => "() -> ::N::_WhereChain",
       "fragment" => "(::String, *untyped) -> ::N::_Query",
@@ -236,18 +252,28 @@ module Contracts
         declarations = [[owner, :singleton, "where", model.fetch("class_where")], [owner, :singleton, "create!", model.fetch("class_create")],
           ["#{owner}::_Query", :instance, "where", true], ["#{owner}::_WhereChain", :instance, "not", true],
           ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "first", true],
-          ["#{owner}::_Query", :instance, "destroy_all", true],
+          ["#{owner}::_Query", :instance, "destroy_all", true], ["#{owner}::_Query", :instance, "dup", true],
           ["#{owner}::_Rows", :instance, "where", model.fetch("collection")], ["#{owner}::_Rows", :instance, "create!", model.fetch("collection")]]
         declarations.each do |declaration, kind, method, written|
           next unless written
-          overloads = signatures.overloads(declaration, method, kind:).map { decode_overload(_1, name) }
-          lean.decide "methodWritten", lean.tag(METHODS.fetch(method)), lean.list(overloads),
+          kind_tag = lean.tag(METHODS.fetch(method))
+          joined = method == "not" ? model.fetch("joined") : []
+          tables = joined.map { |table, other| lean.tuple(lean.word(table), lean.string(other)) }
+          kind_tag = "(.negation #{lean.list(tables)})" if method == "not"
+          overloads = signatures.overloads(declaration, method, kind:).map do |text|
+            index = joined.index do |table, other|
+              shape = "({ #{table}: ::#{other}::query_attributes }) -> ::#{name}::_Query"
+              RBS::Parser.parse_method_type(shape).to_s == text
+            end
+            index ? "(.joined #{tables.fetch(index)})" : decode_overload(text, name)
+          end
+          lean.decide "methodWritten", kind_tag, lean.list(overloads),
             about: "#{declaration}#{kind == :singleton ? '.' : '#'}#{method} has the overloads of the rule"
         end
       end
     end
 
-    METHODS = { "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "first" => :first, "destroy_all" => :destroy_all }.freeze
+    METHODS = { "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "first" => :first, "destroy_all" => :destroy_all }.freeze
 
     class << self
       private

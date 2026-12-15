@@ -35,14 +35,21 @@ class QueryConditionsCertificateTest < Minitest::Test
 
   # What the contract writes for the columns, as the stage writes it, and
   # the report it notes.
-  def output(columns = COLUMNS, relation: nil)
+  def output(columns = COLUMNS, relation: nil, joined: false)
     parcel = sheet(columns, relation:)
-    _, report = written("query_conditions", models: [parcel], sources: {}, seen: SEEN)
+    models = [parcel]
+    if joined
+      shelf = PortableModelSheet.new("Shelf", { table: "shelves", stem: "shelf", columns: [], associations: [] }, parcel.klass)
+      shelf.found(collection: false)
+      shelf.key("id", write: "::Integer?", where: "::Integer?", pluck: "::Integer?")
+      models << shelf
+    end
+    _, report = written("query_conditions", models:, sources: {}, seen: SEEN)
     text = "class ::Parcel\n#{parcel.members(:model)}end\n" \
       "interface ::Parcel::_Rows\n#{parcel.members(:collection)}end\n" \
       "interface ::Parcel::_WhereChain\n#{parcel.members(:chain)}end\n" \
       "interface ::Parcel::_Query\n#{parcel.members(:relation)}end\n"
-    [text, { models: JSON.parse(JSON.generate(report.fetch(:models))) }]
+    [text, { models: JSON.parse(JSON.generate(report.fetch(:models).take(1))) }]
   end
 
   def certify(text, report) = certified("query_conditions", report:, signatures: text)
@@ -62,6 +69,17 @@ class QueryConditionsCertificateTest < Minitest::Test
       "an overload left out: first of a count" => ["           | (::Integer) -> ::Array[::Parcel]\n", ""],
       "an overload changed: destroy_all that gives untyped" => ["  def destroy_all: () -> ::Array[::Parcel]\n", "  def destroy_all: () -> untyped\n"],
       "an overload changed: where.not that takes untyped" => ["  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n", "  def not: (untyped) -> ::Parcel::_Query\n"]
+    ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
+  end
+
+  def test_a_negated_table_requires_its_own_record_and_a_copy_keeps_the_receiver
+    text, report = output(joined: true)
+    assert_includes text, "({ shelves: ::Shelf::query_attributes }) -> ::Parcel::_Query"
+    assert_certificate(
+      "the wrong table's record" => ["shelves: ::Shelf::query_attributes", "shelves: ::Parcel::query_attributes"],
+      "an unknown table" => ["shelves: ::Shelf", "items: ::Shelf"],
+      "a missing copy" => ["  def dup: () -> self\n", ""],
+      "a copy that loses the receiver" => ["def dup: () -> self", "def dup: () -> untyped"]
     ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
   end
 

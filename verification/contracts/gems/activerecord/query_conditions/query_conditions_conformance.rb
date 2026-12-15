@@ -67,6 +67,8 @@ Contracts::Conformance.run("query_conditions", database: :memory, plan: :require
       record_id: parcel.where(id: single).ids == [single.id] && parcel.where(shelf_id: holder).ids.include?(single.id),
       # A hash under the model's own table name holds that table's columns.
       table: parcel.where(sigfactory_condition_parcels: { label: "nested" }).ids == parcel.where(label: "nested").ids,
+      negated_join: parcel.joins(:shelf).where.not(sigfactory_condition_shelves: { name: "back" }).ids.sort == parcel.where(shelf: holder).ids.sort,
+      duplicate: parcel.where(label: "first").then { |rows| rows.dup.then { |copy| !copy.equal?(rows) && copy.model == parcel && copy.ids == [batch.first.id] } },
       negated_table: parcel.where.not(sigfactory_condition_parcels: { label: "nested" }).ids.sort == parcel.where.not(label: "nested").ids.sort
     }
   end

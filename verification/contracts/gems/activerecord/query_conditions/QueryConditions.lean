@@ -75,7 +75,8 @@ def createWritten (expected written : List (String × String)) (required : Nat) 
 inductive Method where
   | where
   | create
-  | negation
+  | negation (tables : List (String × String))
+  | duplicate
   | firstBang
   | first
   | destroyAll
@@ -87,6 +88,8 @@ inductive Overload where
   | chain
   | fragment
   | tables
+  | joined (table : String × String)
+  | copy
   | createOne
   | createMany
   | record
@@ -99,7 +102,8 @@ inductive Overload where
 def overloads : Method → List Overload
   | .where => [.query, .chain, .fragment, .tables]
   | .create => [.createOne, .createMany]
-  | .negation => [.query, .fragment]
+  | .negation tables => [.query, .fragment] ++ tables.map Overload.joined
+  | .duplicate => [.copy]
   | .firstBang => [.record]
   | .first => [.optional, .limited]
   | .destroyAll => [.records]

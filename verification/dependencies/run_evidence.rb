@@ -80,14 +80,32 @@ module RunEvidence
     def initialize
       @seen = {}
       @phase = SETUP
+      # A Hash calls eql? on a key only when another key has the same hash,
+      # and the hash of a String changes from one process to the next. So
+      # whether it runs is chance, and a run that met a collision would list
+      # methods another run of the same code does not, such as the ones
+      # Gem::Specification#eql? calls. A call made through the name eql? is
+      # left out with all it calls in its thread, whatever made it: no
+      # contract stands on one. The return of eql? is watched only while one
+      # runs, so the trace pays for no other return.
+      @inside = 0
+      @thread = nil
+      @leave = TracePoint.new(:return) do |point|
+        next unless point.callee_id == :eql? && Thread.current.equal?(@thread)
+
+        @inside -= 1
+        @leave.disable if @inside.zero?
+      end
       @point = TracePoint.new(:call) do |point|
-        # A Hash calls eql? on a key only when another key has the same hash,
-        # and the hash of a String changes from one process to the next. So
-        # whether it runs is chance, and a run that met a collision would
-        # list a method another run of the same code does not. A call made
-        # through the name eql? is left out, whatever made it: no contract
-        # stands on one.
-        next if point.callee_id == :eql?
+        if point.callee_id == :eql?
+          if @inside.zero?
+            @thread = Thread.current
+            @leave.enable
+          end
+          @inside += 1 if Thread.current.equal?(@thread)
+          next
+        end
+        next if @inside.positive? && Thread.current.equal?(@thread)
 
         lines = @seen[point.path] ||= {}
         lines[point.lineno] = lines.fetch(point.lineno, 0) | @phase
@@ -98,8 +116,12 @@ module RunEvidence
 
     def stop
       @point.disable
+      @leave.disable
       @seen
     end
+
+    # Runs the block with the trace off.
+    def aside(&) = @point.disable(&)
 
     def observing
       @marked = true
@@ -116,6 +138,14 @@ module RunEvidence
   # A conformance without evidence runs the block as it is.
   def self.observing(&)
     @trace ? @trace.observing(&) : yield
+  end
+
+  # Runs work of the verifier's own with the trace off: what it runs depends
+  # on what an earlier run left, such as an archive install that a kept
+  # folder skips, and none of it is what the conformance observes. A
+  # conformance without evidence runs the block as it is.
+  def self.aside(&)
+    @trace ? @trace.aside(&) : yield
   end
 
   # { "gem path Owner#name@n" => body digest } for the noted lines that are

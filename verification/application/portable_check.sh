@@ -73,8 +73,13 @@ fi
 # Each conformance loads the app's gems, so each leaves what it stood on in
 # $output/evidence (dependencies/run_evidence.rb). Not RUBYOPT for the whole
 # script: the generators load none of the app's gems and need no evidence.
+# A conformance that boots an application in the test environment would
+# make Rails write tmp/local_secret.txt into it on the first boot, and so
+# list other methods than the next run. A fixed SECRET_KEY_BASE keeps
+# Rails from that write: a conformance never writes the app's files.
+secret=$(printf "c%.0s" {1..128})
 conformance() {
-  local evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json")
+  local evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json" SECRET_KEY_BASE="$secret")
   if [[ -z ${SIGFACTORY_CONFORMANCE_CACHE:-} ]]; then
     env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
     return

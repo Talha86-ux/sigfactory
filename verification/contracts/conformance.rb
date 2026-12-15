@@ -204,7 +204,11 @@ module Contracts
         gems = installed.filter_map { |gem| (spec = locked.find { _1.name == gem }) && [gem, spec.version.to_s, "installed"] } +
           stood.map { |id| locked.find { _1.full_name == id }.then { [_1.name, _1.version.to_s, "archive"] } }
         archives = stood.map { File.join(cache, "#{_1}.gem") } | ArchiveDependency.closure_archives(lock, cache, dependencies_of)
-        printed, status = InstalledArchives.within(archives) do |root|
+        # Installing the archives is the verifier's work, and a run that finds
+        # them kept (SIGFACTORY_INSTALL_CACHE) skips it, so the trace is off:
+        # else the first run would list other methods than the next.
+        install = defined?(RunEvidence) ? RunEvidence.method(:aside) : ->(&block) { block.call }
+        printed, status = install.call { InstalledArchives.within(archives) do |root|
           Bundler.with_unbundled_env do
             # The gems the child takes as installed come from the bundles
             # that the caller named in GEM_PATH, such as the target's own,
@@ -219,7 +223,7 @@ module Contracts
             command = RunEvidence.child(*command) if defined?(RunEvidence)
             Open3.capture2(*command)
           end
-        end
+        end }
         raise "#{name}: the conformance on the locked archives failed" unless status.success?
         JSON.parse(printed)
       end

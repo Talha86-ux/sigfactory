@@ -8,19 +8,21 @@
 # archives build made-up gems, and install them into temporary folders.
 
 require "minitest/autorun"
+require "bundler"
 require "digest"
 require "fileutils"
 require "json"
 require "open3"
 require "rbconfig"
 require "rubygems/package"
+require "rubygems/installer"
 require "tmpdir"
 
 class ConformanceTest < Minitest::Test
   FORM = File.expand_path("conformance", __dir__)
 
   # What a made-up conformance printed, and whether it ended well.
-  def run_conformance(body, cases: nil, plan: nil, keywords: "", given: [], postgres: nil)
+  def run_conformance(body, cases: nil, plan: nil, keywords: "", given: [], postgres: nil, shared: nil)
     Dir.mktmpdir do |folder|
       script = File.join(folder, "stamp_conformance.rb")
       File.write(script, <<~RUBY)
@@ -37,7 +39,9 @@ class ConformanceTest < Minitest::Test
       end
       # No folder of kept installs: a made-up gem is installed for one test.
       # No server either, unless the test names one.
-      printed, errors, status = Open3.capture3({ "SIGFACTORY_INSTALL_CACHE" => nil, "SIGFACTORY_POSTGRES_URL" => postgres }, RbConfig.ruby, script, *arguments, *given)
+      env = { "SIGFACTORY_INSTALL_CACHE" => nil, "SIGFACTORY_POSTGRES_URL" => postgres }
+      env["GEM_PATH"] = ([shared] + Gem.path).join(File::PATH_SEPARATOR) if shared
+      printed, errors, status = Open3.capture3(env, RbConfig.ruby, script, *arguments, *given)
       [status.success?, printed, errors]
     end
   end
@@ -287,6 +291,30 @@ end
       passed, printed, errors = run_conformance(body, plan: stamp_plan, keywords: %(, on: :archives, dependencies_of: %w[parcel_post]), given:)
       assert passed, errors
       assert_equal stamp_plan.merge("seen" => { "kinds" => %w[plain express] }, "checks" => 1), JSON.parse(printed)
+    end
+  end
+
+  def test_a_shared_folder_does_not_offer_other_versions_or_unrelated_gems
+    with_archives do |given|
+      cache = given.last
+      shared = File.join(cache, "shared")
+      build(cache, "letter_box", "3.0.0", "lib/letter_box.rb" => BOX)
+      build(cache, "parcel_label", "1.0.0", "lib/parcel_label.rb" => "")
+      %w[letter_box-3.0.0 parcel_label-1.0.0].each do |name|
+        Gem::Installer.at(File.join(cache, "#{name}.gem"), install_dir: shared, wrappers: false).install
+      end
+      body = <<~SCRIPT
+        check.saw(boxes: Gem::Specification.find_all_by_name("letter_box").map(&:full_name),
+          labels: Gem::Specification.find_all_by_name("parcel_label").map(&:full_name))
+      SCRIPT
+      [false, true].each do |only|
+        keywords = ", on: :archives, dependencies_of: %w[parcel_post], locked_only: #{only}"
+        passed, printed, errors = run_conformance(body, plan: stamp_plan, keywords:, given:, shared:)
+        assert passed, errors
+        seen = JSON.parse(printed).fetch("seen")
+        assert_equal only ? ["letter_box-2.0.0"] : %w[letter_box-2.0.0 letter_box-3.0.0], seen.fetch("boxes").sort
+        assert_equal only ? [] : ["parcel_label-1.0.0"], seen.fetch("labels")
+      end
     end
   end
 

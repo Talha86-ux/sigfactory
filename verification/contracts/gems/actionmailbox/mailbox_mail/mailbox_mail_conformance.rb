@@ -8,6 +8,8 @@
 # mail, and activesupport for a child Ruby, and the rest of the Rails of
 # the lock must be installed already. A Rails that the lock takes from git
 # is no installed gem, and the conformance is then unresolved.
+# Only locked gems may supply optional image libraries or dependencies
+# of the job and storage engines in the child.
 
 require_relative "../../../conformance"
 
@@ -23,7 +25,7 @@ module MailboxMailConformance
   end
 end
 
-Contracts::Conformance.run("mailbox_mail", on: :archives, installed: MailboxMailConformance::RAILS) do |check|
+Contracts::Conformance.run("mailbox_mail", on: :archives, locked_only: true, installed: MailboxMailConformance::RAILS) do |check|
   ENV["RAILS_ENV"] = "test"
   ENV.delete("DATABASE_URL")
   require "tmpdir"

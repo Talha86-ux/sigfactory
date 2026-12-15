@@ -38,7 +38,9 @@
 # on into a folder of its own, and runs the conformance's file again in a
 # child Ruby that sees that folder. The block runs in the child alone,
 # with each of those gems active at the lock's version, and loads what it
-# needs itself. Two words name more gems:
+# needs itself. With locked_only: true, the child also limits optional
+# gems and indirect dependencies to versions in the lock. Two words name
+# more gems:
 #
 #   installed: %w[railties]         gems the block needs that are installed
 #                                   already. The child takes each at the
@@ -99,11 +101,11 @@ module Contracts
     # application, and the database is the server that the run names.
     # Those are the two places where a conformance may write rows, and
     # there only in tables that it made.
-    def self.run(name, application: true, database: nil, plan: nil, on: nil, installed: [], dependencies_of: [], arguments: ARGV, &block)
+    def self.run(name, application: true, database: nil, plan: nil, on: nil, installed: [], dependencies_of: [], locked_only: false, arguments: ARGV, &block)
       raise "A conformance's database is :memory, :postgres, or none, not #{database.inspect}" unless [nil, :memory, :postgres].include?(database)
       raise "A conformance's plan is :required or none, not #{plan.inspect}" unless [nil, :required].include?(plan)
       raise "A conformance runs on: :archives, or in a bundle with no `on`, not #{on.inspect}" unless [nil, :archives].include?(on)
-      raise "#{name} names gems to install and does not run on: :archives" unless on || (installed.empty? && dependencies_of.empty?)
+      raise "#{name} names gems to install and does not run on: :archives" unless on || (installed.empty? && dependencies_of.empty? && !locked_only)
       # On the archives no application is booted, and the gems that are
       # installed are the ones of the plan.
       application, plan = false, :required if on
@@ -117,7 +119,7 @@ module Contracts
       raise "#{name} hands facts to its contract and got no plan" if plan && !files["--plan"]
       bound = plan ? JSON.parse(File.read(files.fetch("--plan"))) : {}
       return puts JSON.pretty_generate(unresolved: bound.fetch("unresolved")) if on && bound["unresolved"]
-      return puts JSON.pretty_generate(Archives.child(name, files, bound, installed, dependencies_of)) if on && !ENV[Archives::GEMS]
+      return puts JSON.pretty_generate(Archives.child(name, files, bound, installed, dependencies_of, locked_only)) if on && !ENV[Archives::GEMS]
       missing = on && Archives.activate
       return puts JSON.pretty_generate(unresolved: missing) if missing
       ENV["DATABASE_URL"] = "sqlite3::memory:" if database == :memory
@@ -181,10 +183,11 @@ module Contracts
       # The gems the child takes, each with its version and where it
       # comes from, as JSON.
       GEMS = "SIGFACTORY_CONFORMANCE_GEMS"
+      LOCKED = "SIGFACTORY_CONFORMANCE_LOCKED"
 
       # Starts the conformance's own file again where the locked gems are
       # installed, and gives what it printed.
-      def self.child(name, files, bound, installed, dependencies_of)
+      def self.child(name, files, bound, installed, dependencies_of, locked_only)
         raise "#{name} runs on the archives and got no --lock and --cache" unless files["--lock"] && files["--cache"]
         require "bundler"
         require "open3"
@@ -211,6 +214,7 @@ module Contracts
             outside = ENV.fetch("GEM_PATH", "").split(File::PATH_SEPARATOR).reject(&:empty?)
             command = [{ "GEM_PATH" => ([root] + Gem.path + outside).uniq.join(File::PATH_SEPARATOR), GEMS => JSON.generate(gems) },
               RbConfig.ruby, File.expand_path($PROGRAM_NAME), *files.slice("--cases", "--plan").flat_map { [_1, File.expand_path(_2)] }]
+            command.first[LOCKED] = locked_only ? JSON.generate(locked.map { [_1.name, _1.version.to_s] }) : nil
             # The methods the child runs count for this conformance (run_evidence.rb).
             command = RunEvidence.child(*command) if defined?(RunEvidence)
             Open3.capture2(*command)
@@ -224,6 +228,16 @@ module Contracts
       # when a gem that must be installed already is not there at the
       # lock's version, such as a Rails that the lock takes from git.
       def self.activate
+        # Before activating any parent gem, limit what RubyGems can
+        # resolve in this child. Keep Ruby's own default libraries when
+        # the lock has no entry for them.
+        if (pairs = ENV.delete(LOCKED))
+          versions = JSON.parse(pairs).group_by(&:first).transform_values { _1.map(&:last) }
+          Gem::Specification.all = Gem::Specification.select do |spec|
+            allowed = versions[spec.name]
+            allowed ? allowed.include?(spec.version.to_s) : spec.default_gem?
+          end
+        end
         JSON.parse(ENV.fetch(GEMS)).each do |name, version, from|
           gem name, "= #{version}"
         rescue Gem::LoadError

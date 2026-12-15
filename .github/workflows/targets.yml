@@ -172,6 +172,13 @@ jobs:
             renamablestatus=$gemstatus
             if [[ $gemstatus == 0 ]]; then
               . "$app.env"
+              if [[ $MODE == shipped-on ]]; then
+                # The copy still has the default signatures until rename_app turns on body inference.
+                check_copy() {
+                  (cd "$app" && { bundle exec sigfactory check --json --no-baseline || test "$?" = 1; }) > "$1"
+                }
+                check_copy "$RUNNER_TEMP/before.jsonl"
+              fi
               if [[ $MODE == shipped-off ]]; then
                 ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
               fi
@@ -186,9 +193,9 @@ jobs:
           if [[ $MODE != shipped-off ]]; then
             test "$status" = 0 && test "$renamablestatus" = 0 || exit 1
             if [[ $MODE == shipped-on ]]; then
-              (cd "$app" && { bundle exec sigfactory check --json --no-baseline || test "$?" = 1; }) \
-                > "$RUNNER_TEMP/check.jsonl"
-              ruby verification/targets/check_counts.rb "$RUNNER_TEMP/renamable/summary.json" < "$RUNNER_TEMP/check.jsonl"
+              check_copy "$RUNNER_TEMP/after.jsonl"
+              ruby verification/targets/check_counts.rb "$RUNNER_TEMP/renamable" \
+                "$RUNNER_TEMP/before.jsonl" "$RUNNER_TEMP/after.jsonl" "$app/.sigfactory/results.json"
               bundle exec ruby verification/targets/controller_variables.rb "$app" "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" \
                 > "$RUNNER_TEMP/renamable/controller_variables.json"
             fi
@@ -205,6 +212,7 @@ jobs:
             ${{ runner.temp }}/renamable/summary.json
             ${{ runner.temp }}/renamable/blockers.jsonl
             ${{ runner.temp }}/renamable/controller_variables.json
+            ${{ runner.temp }}/renamable/changes.json
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

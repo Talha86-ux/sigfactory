@@ -107,6 +107,8 @@ The table gives the checked and compiled file counts, the rename share and the n
 The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
 
 The shipped-on comparison also records `check`. Its `places` count includes every JSON entry before a baseline, `lines` counts the printed lines after folding, and `groups` counts first reads with at least one later read.
+The job runs the gem on its own copy before and after it turns on body inference. `check.before` gives the same counts with the switch off. `check.added` and `check.removed` count unmatched JSON entries. Each path, diagnostic id and message matches once per occurrence, even if the line moved. For the actual rows, open `changes.json` in the seven-day `comparison-<target>-shipped-on` artifact.
+The same summary gives `parameters.typed`, `parameters.untyped` and the ten most frequent reasons for an untyped parameter under `parameters.reasons`. These come from the body rounds, separate from the probe.
 
 The shipped-on comparison includes `controller_variables` for up to 15 controller variables that block the most distinct methods.
 Each entry lists the methods, the decision from the body rounds, the writes with their types and the first read that may come before a write.

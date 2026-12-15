@@ -37,26 +37,12 @@ class ApplicationSurfaceCertificateTest < Minitest::Test
 
   def accepted(report: self.report, signatures: rbs) = certified("application_surface", report:, signatures:)
 
-  def test_the_signatures_that_the_report_gives_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_type_taken_out_of_both_the_report_and_the_rbs_is_refused
-    taken, printed = accepted(report: report(options: []), signatures: rbs(config_method: "", option_method: ""))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_type_changed_in_the_rbs_alone_is_refused
-    taken, printed = accepted(signatures: rbs(option_method: "def parcel_host: () -> ::Integer"))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_changed_application_return_type_in_the_rbs_alone_is_refused
-    taken, printed = accepted(signatures: rbs(application: "::Object"))
-    refute taken
-    assert_includes printed, "is false"
+  def test_the_signatures_that_the_report_gives_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a type taken out of both the report and the rbs" => { report: report(options: []), signatures: rbs(config_method: "", option_method: "") },
+      "a type changed in the rbs alone" => { signatures: rbs(option_method: "def parcel_host: () -> ::Integer") },
+      "a changed application return type in the rbs alone" => { signatures: rbs(application: "::Object") }
+    ) { |**change| accepted(**change) }
   end
 
 
@@ -68,11 +54,14 @@ class ApplicationSurfaceCertificateTest < Minitest::Test
     accepted(report: report(options: OPTIONS), signatures: rbs(option_method: methods.join("\n  ")))
   end
 
-  def test_many_options_are_accepted
-    assert_equal [true, ""], wide
-  end
-
-  def test_a_long_type_changed_among_many_options_is_refused
-    refute wide("def phase: () -> #{LONG_TYPE.sub('"state_12"', '"state_13"')}").first
+  # Lean refuses this input with a kernel type mismatch on the accepts
+  # statement, not with the "is false" line that it prints for the smaller
+  # inputs, so this change is held to that refusal.
+  def test_many_options_are_accepted_and_a_long_type_changed_among_them_is_refused
+    kernel = /\(kernel\) application type mismatch\n  id \(Eq\.refl true\)\nargument has type\n  true = true\nbut function has type\n  decide\s+\(accepts/
+    assert_certificate(
+      refused: kernel,
+      "a long type changed among many options" => ["def phase: () -> #{LONG_TYPE.sub('"state_12"', '"state_13"')}"]
+    ) { |last = "def phase: () -> #{LONG_TYPE}"| wide(last) }
   end
 end

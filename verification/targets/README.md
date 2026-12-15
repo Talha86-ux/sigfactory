@@ -104,6 +104,12 @@ ruby verification/targets/compare.rb /tmp/kept/branches/<ref>/<run> /tmp/kept/ru
 For each target both runs hold, it prints the gem's check lines and untyped calls, every check line that one run alone has, the methods tydy can rename (all asked, and those whose name nothing outside fixes), the refusals by reason, and the errors of the pipeline's last stage that one run alone has.
 A failed run is named with its exit status, in place of counts.
 
+Each run also keeps, for 7 days, an artifact `blockers-<target>` with `blockers.jsonl`, every refused method with its reasons, which the documents only count:
+
+```sh
+gh run download <run id> -n blockers-lobsters -D /tmp/blockers-lobsters
+```
+
 ## Writebook
 
 Writebook's lock has no checksums, and it locks Rails from git.

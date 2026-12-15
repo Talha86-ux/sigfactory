@@ -236,6 +236,19 @@ jobs:
             ${{ runner.temp }}/renamable/changes.json
           if-no-files-found: error
           retention-days: 7
+      # Each refused method with its reasons, which the documents count but
+      # do not list, so a ticket that sizes one kind of refusal reads the
+      # run instead of renaming on a target of its own. The comparison
+      # artifact above holds the same file when compare is on.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !inputs.compare && matrix.mode == 'shipped-off' && matrix.results == 'kept' }}
+        with:
+          name: blockers-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/renamable/summary.json
+            ${{ runner.temp }}/renamable/blockers.jsonl
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.mode == 'shipped-off' && matrix.results == 'kept'
         with:

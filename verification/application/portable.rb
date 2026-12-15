@@ -481,16 +481,16 @@ module Portable
     # signatures above keep every nil, so the counts above are theirs.
     # Two more checks here, of the classes alone and of the whole second
     # text, tell the errors apart (pipeline/saved_world.rb).
-    world = Contracts::SavedWorld.of(hinted, contracts.saved_readers)
+    world = SavedWorld.of(hinted, contracts.saved_readers)
     unless world.written.empty?
-      unsaved = Contracts::SavedWorld.unsaved(world)
+      unsaved = SavedWorld.unsaved(world)
       File.write("#{output}/saved_world.rbs", unsaved.text)
       reached = (report.dig(:contracts, :unsaved_callbacks, :reached) || []).map { Contracts::UnsavedCode::Reached.new(**_1) }
       places, unnoted = Contracts::UnsavedCode.places(response_files, reached)
       notes = places.filter_map { |place| unsaved.type_of(place.owner)&.then { { path: place.path, line: place.line, note: "# @type self: #{_1}" } } }
       noted = Contracts.annotated(response_files, notes)
       plain = measure(response_files, world.text, loaded).fetch(:diagnostics)
-      groups = Contracts::SavedWorld.groups(report[:with_candidates].fetch(:diagnostics), measure(noted, unsaved.text, loaded).fetch(:diagnostics), plain)
+      groups = SavedWorld.groups(report[:with_candidates].fetch(:diagnostics), measure(noted, unsaved.text, loaded).fetch(:diagnostics), plain)
       # An error that only the unsaved type gives says which names lead
       # to it where it sits in the reached code; one with no such names
       # is about a record from `new`. `missed` are the errors of the
@@ -508,7 +508,7 @@ module Portable
     # run asks for it (pipeline/impact.rb).
     if Contracts::Pipeline.impact?
       saved = { text: hinted, readers: contracts.saved_readers, diagnostics: report[:with_candidates].fetch(:diagnostics) }
-      report[:impact] = Contracts::Impact.measure(contracts, output, saved:) { |text, checked| measure(checked || response_files, text, loaded) }
+      report[:impact] = Impact.measure(contracts, output, saved:) { |text, checked| measure(checked || response_files, text, loaded) }
     end
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)

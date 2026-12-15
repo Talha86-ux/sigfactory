@@ -54,6 +54,20 @@ class ShopTest < Minitest::Test
     end
   end
 
+  # Reflect prepends modules of its own to Active Record and Module while it
+  # reads the app. They are sigfactory's, so neither the facts nor the
+  # signatures an app gets name anything of sigfactory's.
+  def test_the_facts_name_nothing_of_sigfactorys_own
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
+      status, out, err = Shop.sigfactory(dir, "facts", "--json")
+      assert_equal [0, ""], [status, err]
+      assert_includes out, "ActiveRecord::Base"
+      assert_empty out.scan(/"Sigfactory(?:::\w+)*"/).uniq
+    end
+  end
+
   # check reads an app with no collection twice, the second time with the
   # standard libraries the app can call declared. Both commands write the
   # facts that the files give, whichever read came first.

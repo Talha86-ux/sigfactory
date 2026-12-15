@@ -43257,9 +43257,7 @@
           "ActiveRecord::SignedId::ClassMethods",
           "ActiveRecord::Suppressor::ClassMethods",
           "Tracking::Lookup",
-          "ActiveRecord::SignedId::DeprecateSignedIdVerifierSecret",
-          "Sigfactory::Reflect::EnumRecorder",
-          "Sigfactory::Reflect::ScopeRecorder"
+          "ActiveRecord::SignedId::DeprecateSignedIdVerifierSecret"
         ],
         "self_type": null,
         "constants": [],
@@ -76358,1272 +76356,6 @@
     {
       "library": null,
       "namespace": {
-        "name": "Sigfactory",
-        "kind": "module",
-        "superclass": null,
-        "includes": [],
-        "extends": [],
-        "self_type": null,
-        "constants": [],
-        "defined_methods": [
-          {
-            "name": "attribute_type",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "name"
-              ],
-              [
-                "key",
-                "reads"
-              ],
-              [
-                "key",
-                "writes"
-              ],
-              [
-                "block",
-                "block"
-              ]
-            ]
-          },
-          {
-            "name": "check_templates",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": []
-          },
-          {
-            "name": "check_templates=",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "on"
-              ]
-            ]
-          },
-          {
-            "name": "types_from_bodies",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": []
-          },
-          {
-            "name": "types_from_bodies=",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "on"
-              ]
-            ]
-          }
-        ],
-        "record": null,
-        "url_helpers": null,
-        "generated_methods": [],
-        "mailer_actions": [],
-        "prepends": []
-      },
-      "app_methods": []
-    },
-    {
-      "library": null,
-      "namespace": {
-        "name": "Sigfactory::Reflect",
-        "kind": "module",
-        "superclass": null,
-        "includes": [],
-        "extends": [],
-        "self_type": null,
-        "constants": [
-          "BUILT_IN",
-          "CHAINS",
-          "DECLARED",
-          "ENUM_OPTIONS",
-          "ENUM_TYPE",
-          "EXPANSIONS",
-          "EXPANSION_FILLS",
-          "EXPANSION_FORMS",
-          "IN_ZONE",
-          "KEYWORD",
-          "MISSING_TARGETS",
-          "SCOPE_EXTENSIONS",
-          "SHAPELESS",
-          "TIME_ZONE_CONVERTER",
-          "WRAPPERS",
-          "ZONED"
-        ],
-        "defined_methods": [
-          {
-            "name": "accessors",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "action_callbacks",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ]
-            ]
-          },
-          {
-            "name": "affix",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "option"
-              ],
-              [
-                "req",
-                "name"
-              ]
-            ]
-          },
-          {
-            "name": "anonymous_concerns",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "inputs"
-              ]
-            ]
-          },
-          {
-            "name": "answers_any?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "name"
-              ]
-            ]
-          },
-          {
-            "name": "association",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "reflection"
-              ],
-              [
-                "req",
-                "models"
-              ],
-              [
-                "req",
-                "untyped"
-              ],
-              [
-                "req",
-                "checked"
-              ]
-            ]
-          },
-          {
-            "name": "associations",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "models"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "attribute",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "column"
-              ],
-              [
-                "req",
-                "keys"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "autoload_roots",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "bare_names",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ],
-              [
-                "opt",
-                "found"
-              ]
-            ]
-          },
-          {
-            "name": "bodies",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "request"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "broken_through",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "reflection"
-              ]
-            ]
-          },
-          {
-            "name": "callback",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "chain"
-              ],
-              [
-                "req",
-                "kind"
-              ],
-              [
-                "req",
-                "filter"
-              ],
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "condition"
-              ]
-            ]
-          },
-          {
-            "name": "callbacks",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "checked_references",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ]
-            ]
-          },
-          {
-            "name": "class_method_owners",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "names"
-              ]
-            ]
-          },
-          {
-            "name": "config_options",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": []
-          },
-          {
-            "name": "constant_path",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ]
-            ]
-          },
-          {
-            "name": "constant_paths",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ],
-              [
-                "opt",
-                "found"
-              ]
-            ]
-          },
-          {
-            "name": "controllers",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "default_scoped?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ]
-            ]
-          },
-          {
-            "name": "defined",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "delegated",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "dirs"
-              ],
-              [
-                "req",
-                "relation"
-              ]
-            ]
-          },
-          {
-            "name": "eager_load",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "roots"
-              ]
-            ]
-          },
-          {
-            "name": "enums",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "expanded_classes",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "expansions"
-              ]
-            ]
-          },
-          {
-            "name": "expansions",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "request"
-              ]
-            ]
-          },
-          {
-            "name": "extensions",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "reflection"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "filled",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "request"
-              ],
-              [
-                "req",
-                "expansions"
-              ]
-            ]
-          },
-          {
-            "name": "generated",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "dirs"
-              ],
-              [
-                "block",
-                "skip"
-              ]
-            ]
-          },
-          {
-            "name": "generated_class_methods",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "dirs"
-              ]
-            ]
-          },
-          {
-            "name": "held?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "reflection"
-              ],
-              [
-                "req",
-                "target"
-              ],
-              [
-                "req",
-                "checked"
-              ]
-            ]
-          },
-          {
-            "name": "libraries",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "request"
-              ]
-            ]
-          },
-          {
-            "name": "library_model?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "declared"
-              ]
-            ]
-          },
-          {
-            "name": "load_hooks",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": []
-          },
-          {
-            "name": "macro?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "name"
-              ],
-              [
-                "req",
-                "method"
-              ]
-            ]
-          },
-          {
-            "name": "method_fact",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "name"
-              ],
-              [
-                "req",
-                "singleton"
-              ],
-              [
-                "req",
-                "visibility"
-              ],
-              [
-                "req",
-                "method"
-              ]
-            ]
-          },
-          {
-            "name": "missing_delegated",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "model",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "own"
-              ],
-              [
-                "req",
-                "models"
-              ],
-              [
-                "req",
-                "dirs"
-              ]
-            ]
-          },
-          {
-            "name": "model_generated",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "dirs"
-              ]
-            ]
-          },
-          {
-            "name": "model_path",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "file"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "option_name",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ]
-            ]
-          },
-          {
-            "name": "optional?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "reflection"
-              ]
-            ]
-          },
-          {
-            "name": "outside?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "method"
-              ],
-              [
-                "req",
-                "dirs"
-              ]
-            ]
-          },
-          {
-            "name": "own?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "owners_by_path",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "partial_names",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ],
-              [
-                "keyreq",
-                "bare"
-              ],
-              [
-                "key",
-                "found"
-              ]
-            ]
-          },
-          {
-            "name": "place",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "location"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "public_constant?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "mod"
-              ]
-            ]
-          },
-          {
-            "name": "real",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "path"
-              ]
-            ]
-          },
-          {
-            "name": "render_name?",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ]
-            ]
-          },
-          {
-            "name": "rendered_owners",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "path"
-              ],
-              [
-                "req",
-                "facts"
-              ],
-              [
-                "req",
-                "places"
-              ],
-              [
-                "req",
-                "rendered"
-              ],
-              [
-                "req",
-                "seen"
-              ]
-            ]
-          },
-          {
-            "name": "renderers",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "facts"
-              ],
-              [
-                "req",
-                "places"
-              ],
-              [
-                "req",
-                "owners"
-              ]
-            ]
-          },
-          {
-            "name": "required",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "patterns"
-              ]
-            ]
-          },
-          {
-            "name": "route_helpers",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": []
-          },
-          {
-            "name": "scope_extensions",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ]
-            ]
-          },
-          {
-            "name": "scopes",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "enums"
-              ]
-            ]
-          },
-          {
-            "name": "spell",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "value"
-              ]
-            ]
-          },
-          {
-            "name": "string_literal",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "node"
-              ]
-            ]
-          },
-          {
-            "name": "superclass_of",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "klass"
-              ],
-              [
-                "req",
-                "own"
-              ]
-            ]
-          },
-          {
-            "name": "target_of",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "reflection"
-              ],
-              [
-                "req",
-                "models"
-              ],
-              [
-                "req",
-                "untyped"
-              ]
-            ]
-          },
-          {
-            "name": "template_fact",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "file"
-              ],
-              [
-                "req",
-                "path"
-              ],
-              [
-                "req",
-                "parsed"
-              ],
-              [
-                "req",
-                "handler_name"
-              ],
-              [
-                "req",
-                "owners"
-              ]
-            ]
-          },
-          {
-            "name": "templates",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "dirs"
-              ]
-            ]
-          },
-          {
-            "name": "typed_methods",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "request"
-              ],
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "undeclared_locals",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "code"
-              ],
-              [
-                "req",
-                "owners"
-              ],
-              [
-                "req",
-                "contexts"
-              ]
-            ]
-          },
-          {
-            "name": "unloaded",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ],
-              [
-                "req",
-                "inputs"
-              ]
-            ]
-          },
-          {
-            "name": "unwrap",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "type"
-              ]
-            ]
-          },
-          {
-            "name": "value_classes",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "models"
-              ]
-            ]
-          },
-          {
-            "name": "view_contexts",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "owners"
-              ]
-            ]
-          },
-          {
-            "name": "view_roots",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "root"
-              ]
-            ]
-          },
-          {
-            "name": "write",
-            "singleton": true,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "path"
-              ],
-              [
-                "req",
-                "request"
-              ]
-            ]
-          }
-        ],
-        "record": null,
-        "url_helpers": null,
-        "generated_methods": [],
-        "mailer_actions": [],
-        "prepends": []
-      },
-      "app_methods": []
-    },
-    {
-      "library": null,
-      "namespace": {
-        "name": "Sigfactory::Reflect::EnumRecorder",
-        "kind": "module",
-        "superclass": null,
-        "includes": [],
-        "extends": [],
-        "self_type": null,
-        "constants": [],
-        "defined_methods": [
-          {
-            "name": "enum",
-            "singleton": false,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "name"
-              ],
-              [
-                "opt",
-                "values"
-              ],
-              [
-                "keyrest",
-                "options"
-              ]
-            ]
-          }
-        ],
-        "record": null,
-        "url_helpers": null,
-        "generated_methods": [],
-        "mailer_actions": [],
-        "prepends": []
-      },
-      "app_methods": []
-    },
-    {
-      "library": null,
-      "namespace": {
-        "name": "Sigfactory::Reflect::ScopeRecorder",
-        "kind": "module",
-        "superclass": null,
-        "includes": [],
-        "extends": [],
-        "self_type": null,
-        "constants": [],
-        "defined_methods": [
-          {
-            "name": "scope",
-            "singleton": false,
-            "visibility": "public",
-            "parameters": [
-              [
-                "req",
-                "name"
-              ],
-              [
-                "req",
-                "body"
-              ],
-              [
-                "block",
-                "block"
-              ]
-            ]
-          }
-        ],
-        "record": null,
-        "url_helpers": null,
-        "generated_methods": [],
-        "mailer_actions": [],
-        "prepends": []
-      },
-      "app_methods": []
-    },
-    {
-      "library": null,
-      "namespace": {
         "name": "Tracking::Carrier",
         "kind": "module",
         "superclass": null,
@@ -79532,7 +78264,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -79595,7 +78326,6 @@
       "ancestors": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
         "Class",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module",
         "Module::Concerning",
@@ -79615,7 +78345,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -79667,7 +78396,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -79722,7 +78450,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -80137,7 +78864,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -80606,7 +79332,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -80639,7 +79364,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -80719,7 +79443,6 @@
       ],
       "extended": [
         "ActiveSupport::CoreExt::ERBUtil",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -80763,7 +79486,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -80950,7 +79672,6 @@
       ],
       "extended": [
         "ActiveSupport::EnumerableCoreExt::Constants",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81001,7 +79722,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81050,7 +79770,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81123,7 +79842,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81183,7 +79901,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81252,7 +79969,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81330,7 +80046,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81710,7 +80425,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81768,7 +80482,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -81883,7 +80596,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82012,7 +80724,6 @@
         "Kernel"
       ],
       "extended": [
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82066,7 +80777,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82113,7 +80823,6 @@
         "Marshal"
       ],
       "extended": [
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82157,7 +80866,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82749,7 +81457,6 @@
       ],
       "ruby": true,
       "ancestors": [
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module",
         "Module::Concerning",
@@ -82768,7 +81475,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82836,7 +81542,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -82897,7 +81602,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83011,7 +81715,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83265,7 +81968,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83441,7 +82143,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83495,7 +82196,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83549,7 +82249,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83634,7 +82333,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83683,7 +82381,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83734,7 +82431,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83794,7 +82490,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83838,7 +82533,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83892,7 +82586,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -83946,7 +82639,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84008,7 +82700,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84078,7 +82769,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84126,7 +82816,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84174,7 +82863,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84236,7 +82924,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84274,7 +82961,6 @@
         "OpenSSL::Random"
       ],
       "extended": [
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84344,7 +83030,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84392,7 +83077,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84443,7 +83127,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84494,7 +83177,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84540,7 +83222,6 @@
       "extended": [
         "OpenSSL::Marshal::ClassMethods",
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84658,7 +83339,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84702,7 +83382,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84734,7 +83413,6 @@
       "extended": [
         "ActiveSupport::ForkTracker::CoreExt",
         "SQLite3::ForkSafety::CoreExt",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84772,7 +83450,6 @@
         "Process::GID"
       ],
       "extended": [
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84821,7 +83498,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84859,7 +83535,6 @@
         "Process::UID"
       ],
       "extended": [
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84928,7 +83603,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -84981,7 +83655,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85063,7 +83736,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85115,7 +83787,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85170,7 +83841,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85218,7 +83888,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85269,7 +83938,6 @@
       ],
       "extended": [
         "Random::Formatter",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85452,7 +84120,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85498,7 +84165,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -85534,7 +84200,6 @@
       ],
       "extended": [
         "Singleton::SingletonClassProperties",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86078,7 +84743,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86122,7 +84786,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86178,7 +84841,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86272,7 +84934,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86332,7 +84993,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86381,7 +85041,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86475,7 +85134,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -86583,7 +85241,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -87337,7 +85994,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -87410,7 +86066,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",
@@ -87460,7 +86115,6 @@
       ],
       "extended": [
         "ActiveSupport::DescendantsTracker::ReloadedClassesFiltering",
-        "Sigfactory::Reflect::MissingRecorder",
         "Zeitwerk::ConstAdded",
         "Module::Concerning",
         "ActiveSupport::Dependencies::RequireDependency",

@@ -139,6 +139,11 @@ module Sigfactory
       def enum: (untyped, ?untyped, **untyped) -> untyped
     end
 
+    # The modules Reflect itself prepends to record what Rails keeps no
+    # record of. They are sigfactory's, not the app's or a library's, so no
+    # list of the facts names them, and no signature an app gets does.
+    RECORDERS: Array[Module]
+
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and

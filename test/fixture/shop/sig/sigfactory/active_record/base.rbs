@@ -115,8 +115,6 @@ class ::ActiveRecord::Base
   extend ::ActiveRecord::Suppressor::ClassMethods
   extend ::Tracking::Lookup
   extend ::ActiveRecord::SignedId::DeprecateSignedIdVerifierSecret
-  extend ::Sigfactory::Reflect::EnumRecorder
-  extend ::Sigfactory::Reflect::ScopeRecorder
 
   def __callbacks: () ?{ (untyped) -> untyped } -> untyped
   def _before_commit_callbacks: () ?{ (untyped) -> untyped } -> untyped

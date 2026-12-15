@@ -187,6 +187,11 @@ module Sigfactory
       end
     end
 
+    # The modules Reflect itself prepends to record what Rails keeps no
+    # record of. They are sigfactory's, not the app's or a library's, so no
+    # list of the facts names them, and no signature an app gets does.
+    RECORDERS = [EnumRecorder, ScopeRecorder, MissingRecorder].freeze #: Array[Module]
+
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and
@@ -1971,7 +1976,7 @@ module Sigfactory
 
       # @rbs modules: Array[untyped]
       #: (Array[untyped]) -> Array[String]
-      def names_of(modules) = modules.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.uniq
+      def names_of(modules) = (modules - RECORDERS).filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.uniq
 
       # The modules a class mixes in itself: Ruby puts the ones it prepends
       # before it among its ancestors, and the ones it includes after it.
@@ -2361,7 +2366,7 @@ module Sigfactory
       def direct(ancestors)
         # A module with no name, such as the one a Rails engine's `helpers`
         # gives, cannot be written, so it covers none of what it includes.
-        modules = ancestors.reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
+        modules = (ancestors - RECORDERS).reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
         modules.reject { |mod| modules.any? { !_1.equal?(mod) && _1.include?(mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
       end
 
@@ -2546,7 +2551,7 @@ module Sigfactory
       # prepends to record what Rails keeps no record of.
       # @rbs modules: Array[untyped]
       #: (Array[untyped]) -> Array[String]
-      def names(modules) = (modules - [EnumRecorder, ScopeRecorder, MissingRecorder]).filter_map { name_of(_1) }
+      def names(modules) = (modules - RECORDERS).filter_map { name_of(_1) }
 
       # The nearest named superclass: an anonymous one, such as the one
       # Data.define makes, has no name a signature can write.

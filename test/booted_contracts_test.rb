@@ -389,6 +389,14 @@ class BootedContractsTest < Minitest::Test
                                                          %(require "action_cable/engine"\nrequire "active_storage/engine"\nrequire "action_mailbox/engine"\n)))
       Probe.write(dir, "app/mailboxes/application_mailbox.rb", MAILBOXES)
       Probe.write(dir, "app/mailboxes/parcels_mailbox.rb", PARCELS_MAILBOX)
+      # A call to show used to hide the mailbox reader because an
+      # unrelated controller writes a variable with the same name.
+      Probe.write(dir, "app/models/order_preview.rb", <<~RUBY)
+        class OrderPreview
+          def render = show
+          def show = "order"
+        end
+      RUBY
       base = File.join(dir, "sig/sigfactory/action_mailbox/base.rbs")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first

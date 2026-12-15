@@ -108,8 +108,8 @@ RBS コレクションがそのメソッドを宣言しているアプリでは�
 メールボックスでは、`inbound_email` が `() -> ::ActionMailbox::InboundEmail`、`mail` が `() -> ::Mail::Message` です。
 `inbound_email` は、メールボックスが `new` で受け取って持つ `@inbound_email` を読む Ruby 自身のアクセサです。
 `mail` はそれに `mail` を呼ぶ `delegate` の行で、ソースを `Mail.new` で一度だけ解析します。
-そのため、アプリの検査するコードのファイルが `@inbound_email` に書くとき、または `show` という名前のメソッドを呼ぶときは、どちらも `untyped` になります。
-`show` は Action Mailbox の conductor のコントローラが定義し、同じ名前の変数に書くメソッドです。
+そのため、アプリの検査するコードのファイルが `@inbound_email` に書くときは、どちらも `untyped` になります。
+別のクラスで同じ名前の変数に書き込む `show` を呼んでも、メールボックスの型は残ります。
 `sigfactory assumed` は、Action Mailbox が振り分ける inbound email でメールボックスを作ること、アプリが inbound email の `@mail` に書かないことを前提として出します。
 
 ### メソッドの本体から結果の型を書く

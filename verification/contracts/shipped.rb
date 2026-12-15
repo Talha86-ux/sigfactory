@@ -257,7 +257,7 @@ module Contracts
       raise Refused, "#{folder.name} gives #{method} as a reader, which #{found.map { "#{_1}/#{_2}:#{_3.location.start_line}" }.join(" and ")} name: stand on one" if found.size > 1
 
       gem, path, call, statements = found.first
-      writers = writers(folder, row.fetch(:reads), lock, cache)
+      writers = writers(folder, owner, row.fetch(:reads), lock, cache)
       # An accessor makes a writer of the same variable beside the reader,
       # public unless the call comes after a bare private or protected.
       if ACCESSORS.include?(call.name.to_s)
@@ -290,8 +290,16 @@ module Contracts
     # `set_request!`, writes the variable too: what it passes is what the
     # reader gives. A write outside a def is refused, since no body of it
     # can be read.
-    def self.writers(folder, variable, lock, cache)
-      found = defs_at(folder, lock, cache, variable, "writes #{variable}") { written_lines(_1, variable) }
+    def self.writers(folder, reader, variable, lock, cache)
+      hierarchy = nil
+      found = defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
+        written_lines(tree, variable) do |owner|
+          next true unless owner && owner != reader
+
+          hierarchy ||= writer_hierarchy(folder, lock, cache)
+          shares_receiver?(hierarchy, reader, owner)
+        end
+      end
       loop do
         reached = found.keys.flat_map do |key|
           owner, method = key.split("#", 2)
@@ -301,6 +309,92 @@ module Contracts
         break found.sort.to_h if added.empty?
 
         found.merge!(added)
+      end
+    end
+
+    # A class can be reopened in a file that never names the variable.
+    # A parent can come from a dependency of the gem that defines the
+    # writer. Read the locked declarations, without loading the gems.
+    def self.writer_hierarchy(folder, lock, cache)
+      gems = stood(folder).map(&:first).uniq
+      specs = Bundler::LockfileParser.new(lock).specs
+      dependencies = specs.select { gems.include?(_1.name) }.flat_map(&:dependencies).map(&:name)
+      classes = Hash.new { |h, key| h[key] = [] }
+      mixins = Hash.new { |h, key| h[key] = [] }
+      (gems | dependencies).each do |gem|
+        mentioning(lock, cache, gem, "").each_value do |source|
+          tree = Prism.parse(source)
+          declarations(tree.value.statements, [], classes, mixins) if tree.success?
+        end
+      end
+      known = ->(name) { mixins.key?(name) }
+      parents = classes.filter_map do |name, declarations|
+        parents = declarations.compact.map do |reference|
+          Sigfactory::Signatures.resolve(reference, known)
+        end.uniq
+        [name, parents.first] if parents.size <= 1
+      end.to_h
+      hosts = Hash.new { |h, key| h[key] = [] }
+      mixins.each do |host, references|
+        references.each do |reference|
+          hosts[Sigfactory::Signatures.resolve(reference, known)] << host
+        end
+      end
+      [parents, hosts]
+    end
+
+    # Use the same nesting as Bodies for a scoped class inside a module.
+    # An opening without a superclass must not erase a parent specified
+    # in another file. A computed superclass remains an unknown link.
+    def self.declarations(statements, nesting, classes, mixins)
+      statements&.body&.each do |node|
+        next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+        path = Sigfactory::Outline.written(node.constant_path) or next
+        name = path.start_with?("::") ? path.delete_prefix("::") : [nesting.first, path].compact.join("::")
+        if node.is_a?(Prism::ClassNode)
+          parent = node.superclass
+          classes[name] << (parent && Sigfactory::Outline::Reference.new(path: parent.slice, nesting: nesting))
+        end
+        inner = [name, *nesting]
+        includes = mixins[name]
+        next unless node.body.is_a?(Prism::StatementsNode)
+
+        node.body.body.each do |call|
+          next unless call.is_a?(Prism::CallNode) && %i[include prepend].include?(call.name)
+          next unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+
+          call.arguments&.arguments&.each do |argument|
+            path = Sigfactory::Outline.written(argument)
+            includes << Sigfactory::Outline::Reference.new(path: path, nesting: inner) if path
+          end
+        end
+        declarations(node.body, inner, classes, mixins)
+      end
+    end
+
+    # A module's methods run on its hosts. Follow all known includes,
+    # including through another module. Keep a writer whose host is
+    # unknown rather than taking silence as evidence of a separate class.
+    def self.shares_receiver?(hierarchy, reader, writer, seen = Set.new)
+      parents, hosts = hierarchy
+      return related?(parents, reader, writer) if parents.key?(writer)
+      return true unless hosts.key?(writer) && seen.add?(writer)
+
+      hosts.fetch(writer).any? { shares_receiver?(hierarchy, reader, _1, seen.dup) }
+    end
+
+    # Single inheritance rules out a shared instance only when neither
+    # class inherits from the other. An unknown link proves nothing.
+    def self.related?(parents, reader, writer)
+      [[reader, writer], [writer, reader]].any? do |start, other|
+        seen = Set.new
+        while start && start != other && seen.add?(start)
+          return true unless parents.key?(start)
+
+          start = parents.fetch(start)
+        end
+        !start.nil?
       end
     end
 
@@ -384,7 +478,7 @@ module Contracts
     end
 
     # The lines of the tree that write the variable.
-    def self.written_lines(node, variable)
+    def self.written_lines(node, variable, owner = nil, nesting = [], in_method = false, &keep)
       own = case node
             when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
                  Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
@@ -395,7 +489,16 @@ module Contracts
               literal ? [node.location.start_line] : []
             else []
             end
-      own + node.compact_child_nodes.flat_map { written_lines(_1, variable) }
+      # Only a write on self can be ruled out by the enclosing class.
+      # Outside a def there is no body to review. Preserve the refusal.
+      if own.any? && node.is_a?(Prism::CallNode) && node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+        owner = nil
+      end
+      own = [] if own.any? && in_method && !keep.call(owner)
+      inner, around = Sigfactory::Outline.within(node, owner, nesting)
+      inner = around.join("::") if node.is_a?(Prism::ModuleNode)
+      in_method = true if node.is_a?(Prism::DefNode)
+      own + node.compact_child_nodes.flat_map { written_lines(_1, variable, inner, around, in_method, &keep) }
     end
 
     # What the contract takes for granted at run time and cannot show,

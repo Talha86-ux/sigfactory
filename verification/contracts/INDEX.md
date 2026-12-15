@@ -503,7 +503,7 @@ The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mail
 
 - Folder: [gems/actionmailbox/mailbox_mail](gems/actionmailbox/mailbox_mail/)
 - Reads the signatures after: `request_and_response`
-- Stands on actionmailbox: 5 lines of 5 files
+- Stands on actionmailbox: 3 lines of 3 files
 - Stands on mail: 1 line of 1 file
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on gems installed from the locked archives

@@ -6304,29 +6304,11 @@
     {
       "gem": "actionmailbox",
       "version": "8.1.4.1",
-      "path": "app/controllers/rails/conductor/action_mailbox/inbound_emails_controller.rb",
-      "key": "Rails::Conductor::ActionMailbox::InboundEmailsController#show@0",
-      "digest": "a30c81c889d37ae76400f663310bed57c94082da14df44db8fa8c406f9b05812",
-      "state": "unloaded",
-      "detail": "the app cannot load Rails::Conductor::ActionMailbox::InboundEmailsController"
-    },
-    {
-      "gem": "actionmailbox",
-      "version": "8.1.4.1",
       "path": "app/models/action_mailbox/inbound_email.rb",
       "key": "ActionMailbox::InboundEmail#mail@0",
       "digest": "87310a477f79c7660e8ee8fe8209e2b4f11e039cd9fe2281e8cb0d8d99d3f7d3",
       "state": "unloaded",
       "detail": "the app cannot load ActionMailbox::InboundEmail"
-    },
-    {
-      "gem": "actionmailbox",
-      "version": "8.1.4.1",
-      "path": "app/models/action_mailbox/inbound_email/incineratable/incineration.rb",
-      "key": "ActionMailbox::InboundEmail::Incineratable::Incineration#initialize@0",
-      "digest": "b2273e1099dfdd4d0884d612f594fca669484cedf987a3fd04bd70460f0948e5",
-      "state": "unloaded",
-      "detail": "the app cannot load ActionMailbox::InboundEmail::Incineratable::Incineration"
     },
     {
       "gem": "actionmailbox",

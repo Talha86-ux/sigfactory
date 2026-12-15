@@ -19,14 +19,7 @@ module Contracts
     stands_on "actionmailbox",
       "lib/action_mailbox/base.rb" => ["ActionMailbox::Base#initialize: @inbound_email = inbound_email"],
       "app/models/action_mailbox/inbound_email.rb" => ["ActionMailbox::InboundEmail#mail: @mail ||= Mail.from_source(source)"],
-      "lib/action_mailbox/mail_ext/from_source.rb" => ["Mail.from_source: Mail.new Mail::Utilities.binary_unsafe_to_crlf(source.to_s)"],
-      # Two other classes of the gem write a variable of the same name on
-      # objects of their own. The builder of the shipped types reads every
-      # def of the gem that writes it, so their bodies are read too.
-      "app/models/action_mailbox/inbound_email/incineratable/incineration.rb" =>
-        ["ActionMailbox::InboundEmail::Incineratable::Incineration#initialize: @inbound_email = inbound_email"],
-      "app/controllers/rails/conductor/action_mailbox/inbound_emails_controller.rb" =>
-        ["Rails::Conductor::ActionMailbox::InboundEmailsController#show: @inbound_email = ActionMailbox::InboundEmail.find(params[:id])"]
+      "lib/action_mailbox/mail_ext/from_source.rb" => ["Mail.from_source: Mail.new Mail::Utilities.binary_unsafe_to_crlf(source.to_s)"]
     stands_on "mail", "lib/mail/mail.rb" => ["Mail.new: Message.new(args, &block)"]
     # The method that a `delegate` line becomes is written by these two.
     stands_on "activesupport",
@@ -52,15 +45,10 @@ module Contracts
     DELEGATE = ["Module#delegate", "ActiveSupport::Delegation::<<self#generate"].freeze
     INBOUND_EMAIL = "ActionMailbox::Base#inbound_email"
 
-    # inbound_email is Ruby's own reader that attr_reader makes. Every def
-    # of the gem that writes a variable of its name is in by:. Only
-    # Base#initialize writes it on a mailbox; show of the conductor's
-    # controller is public, so writers: names it, and the gem withholds
-    # the type where the app calls a method of that name.
-    gives INBOUND_EMAIL, INBOUND_EMAIL_TYPE, reads: "@inbound_email",
-      by: ["ActionMailbox::Base#initialize", "ActionMailbox::InboundEmail::Incineratable::Incineration#initialize",
-           "Rails::Conductor::ActionMailbox::InboundEmailsController#show"],
-      writers: ["show"]
+    # The same variable name in a controller or an incinerator belongs
+    # to another object. Only the mailbox initializer sets this reader.
+    gives INBOUND_EMAIL, INBOUND_EMAIL_TYPE, reads: "@inbound_email", by: ["ActionMailbox::Base#initialize"]
+
     # mail is a delegate line that calls mail on the inbound email, which
     # parses the source once with Mail.from_source, and that is Mail.new,
     # which gives Message.new.

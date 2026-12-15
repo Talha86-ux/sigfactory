@@ -12,10 +12,13 @@
 # and a reader of a variable with a writer that by: leaves out.
 
 require "minitest/autorun"
+require "hegel"
 require "tmpdir"
 require_relative "shipped"
 
 class ShippedTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   C = Sigfactory::Contracts
   STAMP = "lib/parcel_post/stamp.rb"
   SOURCE = "module ParcelPost\n  class Stamp\n    def code(size = 1)\n      @code\n    end\n    attr_reader :ink\n  end\nend\n"
@@ -228,6 +231,63 @@ end
     yield
   ensure
     Contracts::Shipped.define_singleton_method(:mentioning, original)
+  end
+
+  def test_only_a_write_on_a_separate_object_can_be_left_out
+    dir = root("gems/parcel_post/stamp_owners" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"]))
+    reviewed = REVIEWED.merge(PRESS => { "claim" => "press sets the seal.", "reviewed" => { "cc" => "parcel_post-1.2.0" } })
+    files = { STAMP => SEALS, "other.rb" => <<~RUBY }
+      module ParcelPost
+        class Label
+          def show = @_seal = :red
+        end
+        class Label::Note < Label
+          def note = self.instance_variable_set(:@_seal, :blue)
+        end
+      end
+    RUBY
+    shipped = mentioning(files) { locked(files) { text(dir, reviewed:) } }
+    assert_equal ["press"], C.read(shipped).first.typed.first.writers
+
+    # An opening alone gives no parent. It must not hide the declaration
+    # in a file without a single mention of the seal.
+    files["parent.rb"] = "module ParcelPost\n  class Label < Stamp\n  end\nend\n"
+    error = mentioning(files) { sealed(dir, reviewed:) }
+    assert_includes error, "ParcelPost::Label#show"
+    assert_includes error, "ParcelPost::Label::Note#note"
+
+    files["parent.rb"] = "module ParcelPost\n  class Label < factory()\n  end\nend\n"
+    assert_includes mentioning(files) { sealed(dir, reviewed:) }, "ParcelPost::Label#show"
+
+    files.delete("parent.rb")
+    files["mixin.rb"] = <<~RUBY
+      module Sealer
+        def mark = @_seal = :red
+      end
+      module Labels
+        include Sealer
+      end
+      class ParcelPost::Label
+        prepend Labels
+      end
+    RUBY
+    shipped = mentioning(files) { locked(files) { text(dir, reviewed:) } }
+    assert_equal ["press"], C.read(shipped).first.typed.first.writers
+    files["mixin.rb"] += "class ParcelPost::Stamp\n  include Labels\nend\n"
+    assert_includes mentioning(files) { sealed(dir, reviewed:) }, "Sealer#mark"
+  end
+
+  def test_siblings_are_separate_but_every_step_in_a_chain_shares_the_reader
+    Hegel.test(test_cases: 100, database: nil) do |tc|
+      length = tc.draw(integers(min_value: 1, max_value: 20))
+      names = Array.new(length) { |i| "Stamp#{i}" }
+      parents = names.each_with_index.to_h { |name, i| [name, i.zero? ? nil : names[i - 1]] }
+      parents["Label"] = names.first
+      picked = tc.draw(sampled_from(names))
+      assert Contracts::Shipped.related?(parents, picked, names.last)
+      assert_equal picked == names.first, Contracts::Shipped.related?(parents, picked, "Label")
+      assert Contracts::Shipped.related?(parents, picked, "Unknown")
+    end
   end
 
   # Ruby's own reader of a variable is named by its variable, and every

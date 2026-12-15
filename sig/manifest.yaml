@@ -3,3 +3,4 @@ dependencies:
   - name: logger
   - name: prism
   - name: pathname
+  - name: digest

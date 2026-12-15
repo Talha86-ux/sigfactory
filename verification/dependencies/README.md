@@ -425,7 +425,7 @@ The lines are in `body_versions.jsonl`, and the pairs are in `body_versions_summ
 A marker premise asks that a line be in a locked file.
 The line can stay while another line of its method changes: between Rails 8.1.3 and 8.1.4.1, 6 of the 184 methods that the markers sit in changed that way.
 So `method_digests.rb` holds each marker to the method it sits in.
-The digest of a method is the SHA-256 of the def's syntax tree, read through the frozen table of `tree_digest_form.json` (form `tree-1`): node types and their fields, without locations, so comments, whitespace, and the place of the def do not count, except the line of `__LINE__` and the source encoding, and the path of `__FILE__` never counts.
+The digest of a method is the SHA-256 of the def's syntax tree, read through the frozen table of `lib/sigfactory/tree_digest_form.json` (form `tree-1`): node types and their fields, without locations, so comments, whitespace, and the place of the def do not count, except the line of `__LINE__` and the source encoding, and the path of `__FILE__` never counts.
 The list's first entry, `form`, names the form its digests are in, with the Prism version it was written with as a note; a list of another form is refused whole, and so is run evidence of another form.
 A def with syntax the table does not know gets no digest, and a contract that reads it stops with that reason.
 The test of the form lists what the bundle's Prism reads that the table lacks; the answer is a new form, written with `ruby verification/dependencies/tree_digest.rb write` and carried to the list in one commit.

@@ -1,0 +1,64 @@
+# Generated from lib/sigfactory/tree_digest.rb with RBS::Inline
+
+module Sigfactory
+  # The body digest of a def: the SHA-256 of its syntax tree, read through a
+  # frozen table of node types and fields (tree_digest_form.json). A record
+  # of the bodies that were checked is keyed by it, so two bodies share a
+  # digest only when the parser reads the same program from them.
+  #
+  # A digest of the def's tokens was not enough: "x &&= f" and "x = x && f"
+  # hold the same tokens in another order of meaning, and a token digest
+  # also moved with the Prism version. The tree has neither fault.
+  #
+  # The table, not Prism::Reflection, says which fields count, so a new
+  # Prism with a new field does not move the digests: a node type the table
+  # does not know gives no digest, with the reason. A new table is a new
+  # form, and a record names the form it was written in. Locations do not
+  # count, so whitespace, comments, and moving the def do not; the values
+  # that a location carries do: the line of __LINE__, and the encoding of
+  # the source. The path of __FILE__ does not count: the same source read
+  # from two paths is the same body.
+  #
+  # Knows Prism and Digest. Knows nothing of gems, records, or markers.
+  module TreeDigest
+    FORM_FILE: String
+
+    # A def that holds syntax the form does not know.
+    Unknown: untyped
+
+    type field = [ Symbol, String, Array[Symbol]? ]
+
+    self.@form: Hash[String, untyped]?
+
+    self.@fields: Hash[Symbol, Array[field]]?
+
+    # : () -> Hash[String, untyped]
+    def self.form: () -> Hash[String, untyped]
+
+    # : () -> String
+    def self.form_name: () -> String
+
+    # { node type symbol => [[field, kind, flags]] }, read once.
+    # : () -> Hash[Symbol, Array[field]]
+    def self.fields: () -> Hash[Symbol, Array[field]]
+
+    # The digest of a def node of a parse result whose source has encoding.
+    # Raises Unknown for syntax the form does not know.
+    # @rbs node: Prism::Node
+    # @rbs encoding: Encoding
+    # : (Prism::Node, Encoding) -> String
+    def self.of: (Prism::Node, Encoding) -> String
+
+    # Each item with its length before it, so no two streams of items join
+    # into the same bytes.
+    # @rbs sha: Digest::SHA256
+    # @rbs text: String
+    # : (Digest::SHA256, String) -> void
+    def self.put: (Digest::SHA256, String) -> void
+
+    # @rbs node: Prism::Node?
+    # @rbs sha: Digest::SHA256
+    # : (Prism::Node?, Digest::SHA256) -> void
+    def self.walk: (Prism::Node?, Digest::SHA256) -> void
+  end
+end

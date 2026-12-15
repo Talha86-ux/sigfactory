@@ -24,7 +24,7 @@ class FactsTest < Minitest::Test
       FileUtils.cp_r(File.expand_path("../sig", __dir__), dir)
       Probe.write(dir, "Steepfile", <<~RUBY)
         target :reader do
-          library "rbs", "logger", "prism", "pathname"
+          library "rbs", "logger", "prism", "pathname", "digest"
           signature "sig"
           check "lib"
         end

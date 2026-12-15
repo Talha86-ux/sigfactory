@@ -1,0 +1,75 @@
+# Generated from lib/sigfactory/bodies.rb with RBS::Inline
+
+module Sigfactory
+  # The defs of a Ruby text, each with the digest of its body, and the
+  # place of a line in one of them. A premise about a library's code names
+  # a method and a line in it; the line can stay while another line of the
+  # method changes, so the premise is held to the method's whole body.
+  #
+  # The digest covers the method, not what it calls.
+  #
+  # Knows Prism and TreeDigest. Knows nothing of gems, files, or records:
+  # a text in, its methods out.
+  module Bodies
+    # A def of a text. key is its nesting, its name, and its place among
+    # the defs of that name: "ActionController::Parameters#[]@0". digest
+    # is nil for a def that holds syntax the digest form does not know,
+    # and reason says which.
+    class Method < Data
+      attr_reader key(): String
+
+      attr_reader digest(): String?
+
+      attr_reader first(): Integer
+
+      attr_reader last(): Integer
+
+      attr_reader range(): Range[Integer]
+
+      attr_reader reason(): String?
+
+      def self.new: (String key, String? digest, Integer first, Integer last, Range[Integer] range, String? reason) -> instance
+                  | (key: String, digest: String?, first: Integer, last: Integer, range: Range[Integer], reason: String?) -> instance
+
+      def self.members: () -> [ :key, :digest, :first, :last, :range, :reason ]
+
+      def members: () -> [ :key, :digest, :first, :last, :range, :reason ]
+    end
+
+    self.@read: Hash[String, Array[Method]]?
+
+    # Every def of a source, in the order it is written. A text is read
+    # once: a caller asks for the same file once a marker.
+    # @rbs source: String
+    # : (String) -> Array[Method]
+    def self.of: (String) -> Array[Method]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs encoding: Encoding
+    # @rbs found: Array[Method]
+    # : (Prism::Node, Array[String], Encoding, Array[Method]) -> void
+    def self.gather: (Prism::Node, Array[String], Encoding, Array[Method]) -> void
+
+    # The innermost def around a 1-based line, or nil in a class body.
+    # @rbs source: String
+    # @rbs line: Integer
+    # : (String, Integer) -> Method?
+    def self.around: (String, Integer) -> Method?
+
+    # A marker written as "Owner#name: line" is looked up in that method
+    # alone, so the same line in another method of the file is not taken for
+    # it. Owner is the whole nesting, as in a method's key; "@1" after the
+    # name picks the second def of that name.
+    SCOPED: Regexp
+
+    # The 0-based line a marker is on, or nil. A plain marker is the first
+    # line that is the text, anywhere in the file. With part, a line that
+    # holds the text and is not a comment counts.
+    # @rbs source: String
+    # @rbs marker: String
+    # @rbs part: bool
+    # : (String, String, ?part: bool) -> Integer?
+    def self.find: (String, String, ?part: bool) -> Integer?
+  end
+end

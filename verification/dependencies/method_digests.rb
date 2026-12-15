@@ -29,6 +29,7 @@ require "digest"
 require "json"
 require "prism"
 require_relative "tree_digest"
+require_relative "../../lib/sigfactory/bodies"
 
 module MethodDigests
   LOCK = File.expand_path("../metrics/premises.lock.json", __dir__)
@@ -44,73 +45,16 @@ module MethodDigests
   # body stops.
   OBSERVED = "SIGFACTORY_OBSERVED"
 
-  # digest is nil for a def that holds syntax the form does not know, and
-  # reason says which.
-  Method = Struct.new(:key, :digest, :first, :last, :range, :reason, keyword_init: true)
+  # The defs of a text and the place of a marker line are read in lib/,
+  # where the gem reads them too (Sigfactory::Bodies).
+  Method = Sigfactory::Bodies::Method
+  SCOPED = Sigfactory::Bodies::SCOPED
 
-  # Every def of a source, keyed by its nesting, its name, and its place
-  # among defs of the same name: "ActionController::Parameters#[]@0".
-  def self.methods(source)
-    @methods ||= {}
-    @methods[Digest::SHA256.hexdigest(source)] ||= begin
-      result = Prism.parse(source)
-      found = []
-      walk = lambda do |node, nesting|
-        case node
-        when Prism::ClassNode, Prism::ModuleNode
-          inner = nesting + [node.constant_path.slice]
-          node.compact_child_nodes.each { walk.(_1, inner) }
-          next
-        when Prism::SingletonClassNode
-          inner = nesting + ["<<#{node.expression.slice}"]
-          node.compact_child_nodes.each { walk.(_1, inner) }
-          next
-        when Prism::DefNode
-          base = "#{nesting.join('::')}#{node.receiver ? '.' : '#'}#{node.name}"
-          index = found.count { _1.key.sub(/@\d+\z/, "") == base }
-          location = node.location
-          method = Method.new(key: "#{base}@#{index}", first: location.start_line, last: location.end_line,
-                              range: location.start_offset...location.end_offset)
-          begin
-            method.digest = TreeDigest.of(node, result.source.encoding)
-          rescue TreeDigest::Unknown => e
-            method.reason = e.message
-          end
-found << method
-        end
-        node.compact_child_nodes.each { walk.(_1, nesting) }
-      end
-      walk.(result.value, [])
-      found
-    end
-  end
+  def self.methods(source) = Sigfactory::Bodies.of(source)
 
-  # The innermost def around a 1-based line, or nil in a class body.
-  def self.around(source, line)
-    methods(source).select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
-  end
+  def self.around(source, line) = Sigfactory::Bodies.around(source, line)
 
-  # A marker written as "Owner#name: line" is looked up in that method
-  # alone, so the same line in another method of the file is not taken for
-  # it. Owner is the whole nesting, as in a key of the reviewed list; "@1"
-  # after the name picks the second def of that name.
-  SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.][^\s@:]+)(@\d+)?: (.+)\z/m
-
-  # The 0-based line a marker is on, or nil. A plain marker is the first
-  # line that is the text, anywhere in the file. With part, a line that
-  # holds the text and is not a comment counts.
-  def self.find(source, marker, part: false)
-    lines = source.lines
-    first, last, text = 0, lines.size - 1, marker
-    if (scoped = SCOPED.match(marker))
-      method = methods(source).find { _1.key == "#{scoped[1]}#{scoped[2] || '@0'}" } or return
-      first, last, text = method.first - 1, method.last - 1, scoped[3]
-    end
-    (first..last).find do |index|
-      line = lines[index]
-      part ? !line.lstrip.start_with?("#") && line.include?(text) : line.strip == text
-    end
-  end
+  def self.find(source, marker, part: false) = Sigfactory::Bodies.find(source, marker, part:)
 
   def self.gem_name(gem)
     gem[/\A(.+?)-\d[^-]*(?:-.+)?\z/, 1] || gem

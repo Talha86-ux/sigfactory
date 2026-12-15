@@ -38,6 +38,9 @@ app/services/submit.rb:8:16: [error] Story#title can be nil on a record from Sto
   `new`、`build`、`find_or_initialize_by` が返したレコードと、それらのブロックが受け取るレコードが該当します。
   この文は「保存されていない」とは言いません。
   型検査は保存を追いかけないため、同じ変数は `save!` のあとでも同じように読まれます。
+- `sigfactory assumed` は、Rails が書き込みの前に実行しないメソッドの中の同じ読み取りを「if」を使って表示します（例: `Story#score can be nil if gone? runs before the record is saved. nil has no method <.`）。
+  アプリがそのメソッドを保存前のレコードで呼んだときだけ `nil` になるためです。
+  `check` はこれを診断として出しません。
 - 書き換えの対象は、読み取った値に対する呼び出しがエラーになった場合だけです。
   その値を引数に渡したり変数に入れたりした先の診断は、Steep の出力のまま表示します。
 

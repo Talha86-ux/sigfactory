@@ -21,6 +21,7 @@ module Sigfactory
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json]
+             sigfactory assumed [--json] [PATH ...]
     TEXT
 
     # @rbs @out: IO
@@ -45,13 +46,13 @@ module Sigfactory
       command, *args = argv
       options = { json: false, frozen: false, baseline: true } #: Hash[Symbol, bool]
       parser = OptionParser.new
-      parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped].include?(command)
+      parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed].include?(command)
       if command == "check"
         parser.on("--frozen") { options[:frozen] = true }
         parser.on("--no-baseline") { options[:baseline] = false }
       end
       paths = parser.parse(args)
-      return usage unless paths.empty? || %w[check unchecked].include?(command)
+      return usage unless paths.empty? || %w[check unchecked assumed].include?(command)
 
       case command
       when "init" then init
@@ -61,6 +62,7 @@ module Sigfactory
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped" then untyped(json: options.fetch(:json))
+      when "assumed" then assumed(paths, json: options.fetch(:json))
       else usage
       end
     rescue OptionParser::ParseError => e
@@ -204,7 +206,10 @@ module Sigfactory
 
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
-    # whether an entry of another file still occurs.
+    # whether an entry of another file still occurs. After the count, it
+    # says how many reads passed because their method was taken to run on
+    # a saved record. That takes a second check, so it comes last, and
+    # JSON output, which carries no count, goes without it.
     # @rbs paths: Array[String]
     # @rbs json: bool
     # @rbs frozen: bool
@@ -220,9 +225,14 @@ module Sigfactory
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = paths.map { @workspace.relative(_1) }
-      found = diagnose(project, facts, denied, unsaved, wanted, untyped: !shelf.nil?)
+      checked = project.diagnostics(wanted, untyped: !shelf.nil?)
+      found = explained(checked, facts, denied, unsaved, wanted)
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?)
+      unless json
+        taken = taken_as_saved(project, facts, unsaved, wanted, checked.map(&:first)).size
+        @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
+      end
       return 2 if frozen && result.stale.positive?
 
       result.printed.empty? ? 0 : 1
@@ -250,8 +260,8 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
-    # @rbs unsaved: Array[Unsaved::Reached]
-    #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]) -> [bool, Baseline::Result]
+    # @rbs unsaved: Array[Unsaved::Note]
+    #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [bool, Baseline::Result]
     def shelve(project, facts, denied, unsaved)
       found = diagnose(project, facts, denied, unsaved, [], untyped: true)
       shelf = Baseline.of(found)
@@ -408,15 +418,33 @@ module Sigfactory
       0
     end
 
+    # What a check let pass on something it took for granted and cannot
+    # show, each as the check would print it without that. Today that is
+    # one thing: a read in a method of a model that the check took to run
+    # on a saved record. Nothing fails on these: any method can be called
+    # on a record from `new`, and most never are.
+    # @rbs paths: Array[String]
+    # @rbs json: bool
+    #: (Array[String], json: bool) -> Integer
+    def assumed(paths, json:)
+      prepared = prepare(frozen: false) or return 2
+      project, facts, _, unsaved = prepared
+      wanted = paths.map { @workspace.relative(_1) }
+      taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
+      taken.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
+      @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
+      0
+    end
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
-    # code that runs before a model's row is written, which the project
-    # then reads as such. The facts are the committed ones when frozen,
+    # lines of the code that runs before a model's row is written, which
+    # the project then reads as such. The facts are the committed ones when frozen,
     # which must match what they were written from, and otherwise the
     # app's, with the signatures brought up to date. nil when frozen and
     # the committed files are stale.
     # @rbs frozen: bool
-    #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]]?
+    #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note]]?
     def prepare(frozen:)
       project = Project.open(@workspace.root)
       # Without the collection no Rails signature loads, and the checker
@@ -457,12 +485,59 @@ module Sigfactory
     # as all of it was before, and is not among the answer.
     # @rbs project: Project
     # @rbs facts: Facts
-    #: (Project, Facts) -> Array[Unsaved::Reached]
+    #: (Project, Facts) -> Array[Unsaved::Note]
     def unsaved_code(project, facts)
-      files = project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }
+      files = ruby_texts(project)
       notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
-      project.unsaved_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } })
-      notes.map(&:reached)
+      project.unsaved_at(noted(notes))
+      notes
+    end
+
+    # The diagnostics that a check gives only when every method of a model
+    # that can take a note is read as code before the write, and not just
+    # the ones that Rails runs there: what the check let pass by taking
+    # those methods to run on a saved record. checked is what the check
+    # gave for the same paths. A diagnostic counts when it sits in such a
+    # method at a place where the check had none of its kind, so one that
+    # only names the type of self in other words does not.
+    #
+    # The project reads the code as the check did again once this is done.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs paths: Array[String]
+    # @rbs checked: Array[Diagnostic]
+    #: (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
+    def taken_as_saved(project, facts, unsaved, paths, checked)
+      files = ruby_texts(project)
+      notes, = Unsaved.notes(files, Unsaved.taken(files, facts.models, unsaved.map(&:reached)))
+      return [] if notes.empty?
+
+      methods = notes.map(&:reached)
+      seen = checked.to_set { [_1.path, _1.line, _1.column, _1.id] }
+      project.unsaved_at(noted(unsaved + notes))
+      found = project.diagnostics(paths).filter_map do |diagnostic, call|
+        next if seen.include?([diagnostic.path, diagnostic.line, diagnostic.column, diagnostic.id])
+
+        method = Unsaved.around(diagnostic.path, diagnostic.line, methods) or next
+        read = call ? Diagnosis.rewrite(diagnostic, call, facts, method) : diagnostic
+        read.with(message: Diagnosis.saved(read.message))
+      end
+      project.unsaved_at(noted(unsaved))
+      found
+    end
+
+    # The app's checked Ruby files by path, each with its text.
+    # @rbs project: Project
+    #: (Project) -> Hash[String, String]
+    def ruby_texts(project) = project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }
+
+    # What the project takes of the notes: by path, each line with the type
+    # of its model's record when that may not be saved.
+    # @rbs notes: Array[Unsaved::Note]
+    #: (Array[Unsaved::Note]) -> Hash[String, Hash[Integer, String]]
+    def noted(notes)
+      notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } }
     end
 
     # What the app's own signature files claim that the booted app denies,
@@ -494,13 +569,26 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
-    # @rbs unsaved: Array[Unsaved::Reached]
+    # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached], Array[String], untyped: bool) -> Array[Diagnostic]
+    #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
-      found = project.diagnostics(paths, untyped: untyped).map do |diagnostic, call|
-        call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, unsaved)) : diagnostic
+      explained(project.diagnostics(paths, untyped: untyped), facts, denied, unsaved, paths)
+    end
+
+    # What the project gave for the paths, each diagnostic in the model's
+    # words where the facts explain it, with the denied claims among them.
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs facts: Facts
+    # @rbs denied: Array[Diagnostic]
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs paths: Array[String]
+    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
+    def explained(checked, facts, denied, unsaved, paths)
+      reached = unsaved.map(&:reached)
+      found = checked.map do |diagnostic, call|
+        call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
     end

@@ -96,6 +96,17 @@ class UnsavedTest < Minitest::Test
     refute(reached.any? { _1.first == 13 })
   end
 
+  # What the walk leaves is what a check takes to run on a saved record:
+  # each such method is a root of its own, named by the method.
+  def test_a_method_nothing_reaches_is_taken_to_run_on_a_saved_record
+    taken = Unsaved.taken(FILES, [model], reached)
+    assert_equal [["Parcel", "app/models/parcel.rb", 13, 13, :method, "summary", "summary"]],
+                 taken.map { [_1.owner, _1.path, _1.first, _1.last, _1.root.kind, _1.root.name, _1.through] }
+    assert_equal %w[weighed? label= summary weight_known tidy_label shout stamp_text], Unsaved.taken(FILES, [model], []).map { _1.root.name }
+    moved = model(unsaved("summary" => place("app/models/parcel.rb", 3)))
+    assert_empty Unsaved.taken(FILES, [moved], reached)
+  end
+
   def test_a_root_whose_def_is_not_in_the_text_is_left_out
     moved = model(unsaved("weight_known" => place("app/models/parcel.rb", 3)))
     refute(Unsaved.reached(FILES, [moved]).any? { _1.through.include?("weight_known") })

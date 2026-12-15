@@ -81,6 +81,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it |
+| `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record |
 | `sigfactory facts [--json]` | Boot the app, read its models, and write `.sigfactory/facts.json` |
 
 ## Checking with scarp

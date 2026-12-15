@@ -118,7 +118,9 @@ module Sigfactory
     # reader is one the model's unsaved interface holds, and the record is
     # self in code that runs before the write, or has the type that new
     # returns. The sentence does not say that the record is unsaved: after
-    # `record.save!` the variable keeps its type.
+    # `record.save!` the variable keeps its type. In a method that nothing
+    # Rails runs before the write reaches, it says `if`: the read is nil
+    # only when the app's own code calls the method on such a record.
     # @rbs diagnostic: Diagnostic
     # @rbs read: Read
     # @rbs facts: Facts
@@ -133,7 +135,8 @@ module Sigfactory
         where = "on a record from #{name}.new until it is saved."
       elsif reached
         name = reached.owner.delete_prefix("::")
-        where = "here. #{before_write(reached)}"
+        root = reached.root
+        where = root.kind == :method ? "if #{root.name} runs before the record is saved." : "here. #{before_write(reached)}"
       else
         return diagnostic
       end

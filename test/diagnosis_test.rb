@@ -115,6 +115,15 @@ class DiagnosisTest < Minitest::Test
     assert_equal "tidy runs before the record is saved: initialize calls it through check.", said.call(:initialize, "initialize", "check", "tidy")
   end
 
+  # A method that nothing Rails runs before the write reaches reads nil
+  # only when the app's own code calls it on such a record, so the
+  # sentence says if and names the method.
+  def test_a_read_in_a_method_taken_to_run_on_a_saved_record_says_if
+    diagnostic = unsaved(read("sku"), reached(:method, "label"))
+    assert_equal "LineItem#sku can be nil if label runs before the record is saved. nil has no method strip.", diagnostic.message
+    assert_equal ["LineItem", "unsaved_read", "sku"], [diagnostic.model, diagnostic.kind, diagnostic.name]
+  end
+
   # The checker's words stand wherever the facts do not say that the read
   # is nil only because the row is not written: a value that is not nil, a
   # column that can be nil in a row, an attribute with no column, a record

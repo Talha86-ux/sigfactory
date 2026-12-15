@@ -29,6 +29,7 @@ app/services/submit.rb:8:16: [error] Story#title can be nil on a record from Sto
 - A writer runs on a saved record too, so the sentence says that it can run before the record is saved.
 - "a record from Story.new" is a record whose type says that it may not be saved, whether `new`, `build`, or `find_or_initialize_by` returned it or a block took it. The sentence does not say that the record is unsaved: the checker does not follow a save, so the same variable reads this way after `save!` too.
 - Only a refused call on the read itself is rewritten. Where such a value is handed on, as an argument or through a variable, the diagnostic stays as Steep wrote it.
+- `sigfactory assumed` writes the same read in a method that Rails does not run before the write with "if", since the read is `nil` only when the app calls that method on such a record: `Story#score can be nil if gone? runs before the record is saved. nil has no method <.` `check` does not report it.
 
 To fix one, check for `nil` (`title&.strip`, `return if title.nil?`), or read the column from a record that a query returned. These diagnostics have the kind `unsaved_read`. Unlike the ones above, the baseline holds them, since code that an app already has can hold many.
 

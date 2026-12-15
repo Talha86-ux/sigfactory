@@ -63,6 +63,14 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 - **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on.
 - **False application signatures (`Sigfactory::FalseSignature`).** Claims in the app's own signature files that the booted app denies are reported as errors at the place the signature writes them. See [Where the app's own signatures are wrong](../diagnostics/README.md#where-the-apps-own-signatures-are-wrong). They have no kind, so the baseline holds them like any other unrewritten diagnostic, and fixing a signature makes the baseline stale. Passing a signature file path selects its findings.
 
+### What check takes for granted
+
+A method of a model that Rails does not run before the row is written is checked as code of a saved record (see [Saved records](../rules/README.md#saved-records)). Nothing shows that the app never calls it on a record from `new`. So after the count, `check` says on stderr how many reads passed on that: `sigfactory: took 36 reads as reads of a saved record; sigfactory assumed lists them`.
+
+- The line does not change the exit code, and the baseline does not hold these reads.
+- It takes one more type check, with every such method read as code that runs before the write.
+- With `--json` there is no line and no second check.
+
 ### Flags
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
@@ -106,6 +114,25 @@ This is a statement about the models, not an inferred type: the value could be a
 ## `sigfactory untyped [--json]`
 
 Lists what sigfactory leaves untyped, why, and what the app can do about it, grouped by class or module. `--json` prints one object per entry with `owner`, `subject`, `reason`, and `fix`.
+
+## `sigfactory assumed [--json] [PATH ...]`
+
+Lists what `check` let pass on something it took for granted and cannot show. Nothing in the list is an error.
+
+Today there is one such thing. A method of a model that Rails does not run before the row is written is checked as code of a saved record, so a `NOT NULL` column reads as non-nil in it (see [Saved records](../rules/README.md#saved-records)). Any method can be called on a record from `new`, though, and `assumed` lists each read that is `nil` then:
+
+```
+app/models/story.rb:88:11: Story#score can be nil if gone? runs before the record is saved. nil has no method <.
+```
+
+- It type checks the app twice: as `check` does, and with each of those methods read as code that runs before the write. It lists what only the second check reports, in those methods.
+- A refused call on a column or an association is in the model's words, as above. Anything else, such as that value handed on as an argument, keeps Steep's words.
+- A method is read this way only where `check` could read it so: a `def` in the model's own class body whose body starts on a line of its own. Code in a concern or in a parent class and an endless `def` are not in the list.
+- Passing one or more `PATH` arguments limits the list to those files.
+
+On stderr it prints the count, such as `36 reads taken as reads of a saved record`, and exits 0. `--json` prints one object per read, with the fields of a `check` diagnostic; a read in the model's words has the kind `unsaved_read`.
+
+Read the list before code starts to call a model's methods on records that are not saved, or to see how much the check leans on this. To make one of the reads safe, check for `nil` there.
 
 ---
 

@@ -77,7 +77,10 @@ module Sigfactory
 
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
-    # whether an entry of another file still occurs.
+    # whether an entry of another file still occurs. After the count, it
+    # says how many reads passed because their method was taken to run on
+    # a saved record. That takes a second check, so it comes last, and
+    # JSON output, which carries no count, goes without it.
     # @rbs paths: Array[String]
     # @rbs json: bool
     # @rbs frozen: bool
@@ -96,9 +99,9 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
-    # @rbs unsaved: Array[Unsaved::Reached]
-    # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]) -> [bool, Baseline::Result]
-    def shelve: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]) -> [ bool, Baseline::Result ]
+    # @rbs unsaved: Array[Unsaved::Note]
+    # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [bool, Baseline::Result]
+    def shelve: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [ bool, Baseline::Result ]
 
     # Prints a check's diagnostics, then on stderr a stale shelf and the
     # count.
@@ -141,16 +144,26 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def unchecked: (Array[String], json: bool) -> Integer
 
+    # What a check let pass on something it took for granted and cannot
+    # show, each as the check would print it without that. Today that is
+    # one thing: a read in a method of a model that the check took to run
+    # on a saved record. Nothing fails on these: any method can be called
+    # on a record from `new`, and most never are.
+    # @rbs paths: Array[String]
+    # @rbs json: bool
+    # : (Array[String], json: bool) -> Integer
+    def assumed: (Array[String], json: bool) -> Integer
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
-    # code that runs before a model's row is written, which the project
-    # then reads as such. The facts are the committed ones when frozen,
+    # lines of the code that runs before a model's row is written, which
+    # the project then reads as such. The facts are the committed ones when frozen,
     # which must match what they were written from, and otherwise the
     # app's, with the signatures brought up to date. nil when frozen and
     # the committed files are stale.
     # @rbs frozen: bool
-    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]]?
-    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Reached] ]?
+    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note]]?
+    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note] ]?
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project
@@ -159,8 +172,36 @@ module Sigfactory
     # as all of it was before, and is not among the answer.
     # @rbs project: Project
     # @rbs facts: Facts
-    # : (Project, Facts) -> Array[Unsaved::Reached]
-    def unsaved_code: (Project, Facts) -> Array[Unsaved::Reached]
+    # : (Project, Facts) -> Array[Unsaved::Note]
+    def unsaved_code: (Project, Facts) -> Array[Unsaved::Note]
+
+    # The diagnostics that a check gives only when every method of a model
+    # that can take a note is read as code before the write, and not just
+    # the ones that Rails runs there: what the check let pass by taking
+    # those methods to run on a saved record. checked is what the check
+    # gave for the same paths. A diagnostic counts when it sits in such a
+    # method at a place where the check had none of its kind, so one that
+    # only names the type of self in other words does not.
+    #
+    # The project reads the code as the check did again once this is done.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs paths: Array[String]
+    # @rbs checked: Array[Diagnostic]
+    # : (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
+    def taken_as_saved: (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
+
+    # The app's checked Ruby files by path, each with its text.
+    # @rbs project: Project
+    # : (Project) -> Hash[String, String]
+    def ruby_texts: (Project) -> Hash[String, String]
+
+    # What the project takes of the notes: by path, each line with the type
+    # of its model's record when that may not be saved.
+    # @rbs notes: Array[Unsaved::Note]
+    # : (Array[Unsaved::Note]) -> Hash[String, Hash[Integer, String]]
+    def noted: (Array[Unsaved::Note]) -> Hash[String, Hash[Integer, String]]
 
     # What the app's own signature files claim that the booted app denies,
     # as diagnostics with no kind, so the shelf can hold them. A name the
@@ -183,11 +224,21 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
-    # @rbs unsaved: Array[Unsaved::Reached]
+    # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached], Array[String], untyped: bool) -> Array[Diagnostic]
-    def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached], Array[String], untyped: bool) -> Array[Diagnostic]
+    # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
+    def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
+
+    # What the project gave for the paths, each diagnostic in the model's
+    # words where the facts explain it, with the denied claims among them.
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs facts: Facts
+    # @rbs denied: Array[Diagnostic]
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs paths: Array[String]
+    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
+    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
 
     # The denied claims put among Steep's diagnostics, which come file by
     # file in the order Project reads the files: each goes in its file

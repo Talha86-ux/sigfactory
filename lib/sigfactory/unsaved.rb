@@ -16,6 +16,11 @@ module Sigfactory
   # own text does not show. A call whose name has no place in the app's
   # code, such as a gem's method or a column reader, ends the walk there.
   #
+  # Every other method of a model is taken to run on a saved record. That
+  # is a premise and not a fact, since any method can be called on a
+  # record from `new`, so `taken` names those methods, and a check that
+  # reads them as code before the write shows what the premise let pass.
+  #
   # It is pure: the app's Ruby texts and the facts in, the reached code
   # and the lines where a note can say what self is out. It knows Prism
   # and the facts, and nothing of Steep or files.
@@ -25,7 +30,9 @@ module Sigfactory
     # model's own (`writer`), or initialize (`initialize`). name is the
     # callback as a model writes it, such as `validate` or `before_save`,
     # or the method's name. condition is `if` or `unless` when the method
-    # or the block is a callback's condition and not what it runs.
+    # or the block is a callback's condition and not what it runs. A root
+    # of the kind `method` is a method that nothing above reaches: Rails
+    # runs it on no unsaved record, and the app's own code may.
     Root = Data.define(
       :kind, #: Symbol
       :name, #: String
@@ -95,6 +102,28 @@ module Sigfactory
     def self.reached(files, models)
       trees = Trees.new(files)
       models.flat_map { |model| walk(trees, model) }
+    end
+
+    # Each method of a model that the app's code defines and the walk did
+    # not reach, as a root of its own: the code that a check reads as
+    # running on a saved record.
+    # @rbs files: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # @rbs reached: Array[Reached]
+    #: (Hash[String, String], Array[Facts::Model], Array[Reached]) -> Array[Reached]
+    def self.taken(files, models, reached)
+      trees = Trees.new(files)
+      walked = reached.to_set { [_1.owner, _1.path, _1.first] }
+      models.flat_map do |model|
+        model.unsaved.defined.filter_map do |name, place|
+          node = trees.def_at(place.path, place.line, name) or next
+          location = node.location
+          next if walked.include?([model.name, place.path, location.start_line])
+
+          Reached.new(owner: model.name, path: place.path, first: location.start_line, last: location.end_line,
+                      root: Root.new(kind: :method, name:, condition: nil), names: [])
+        end
+      end
     end
 
     # The names that lead to the narrowest reached code around a line, or

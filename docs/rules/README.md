@@ -50,6 +50,8 @@ end
 
 `sigfactory check` says which column can be `nil` and what makes the code run before the write: see [A read before the record is saved](../diagnostics/README.md#a-read-before-the-record-is-saved).
 
+Every other method of a model is checked as a saved record's. That is taken for granted and not shown: `LineItem.new.label` is not refused, and `label` then reads `nil` from `sku`. `sigfactory check` says after its count how many reads passed on it, and `sigfactory assumed` lists them (see [Commands](../commands/README.md)).
+
 A `belongs_to` association reads as its record or `nil`, whether required or not, unless the database holds the record to it: the key can point at a deleted row, a scope can hide the target, and `optional:` is a validation, which says nothing of a row that is older than it. On a saved record the reader has no `nil` only when all of these hold:
 
 - the key is one column, and it is `NOT NULL`;

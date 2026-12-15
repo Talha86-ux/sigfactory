@@ -410,6 +410,31 @@ class CheckTest < Minitest::Test
     ], found
   end
 
+  # A braced Hash is the same call as keywords to these methods, so a right
+  # one passes and a wrong key or value is refused as it is in keywords.
+  def test_a_braced_hash_is_checked_as_its_keywords
+    found = Probe.check(<<~RUBY, rbs: PROBE_RBS)
+      class Probe
+        def run(customer, order)
+          Order.where({status: "paid", customer: customer})
+          customer.orders.where({orders: {total: 1..}})
+          Order.new({note: "x", total: 3})
+          Order.create!({note: "x"})
+          Order.where({nte: "x"})
+          Order.new({totl: 3})
+          Order.find_by({placed_at: "yesterday"})
+          Order.where({"note" => "x"})
+        end
+      end
+    RUBY
+    columns = "(columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"
+    assert_equal [
+      "app/probe.rb:7:17: [error] Order has no column nte. Did you mean note? #{columns}",
+      "app/probe.rb:8:15: [error] Order has no column totl. Did you mean total? #{columns}",
+      "app/probe.rb:9:30: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String."
+    ], found.map(&:to_s)
+  end
+
   # What a macro such as has_secure_token or accepts_nested_attributes_for
   # generates is answered, untyped, and an assignment takes every public
   # writer the model has, such as a store key's.

@@ -1234,9 +1234,24 @@ module Sigfactory
     # facts record what is left out.
     KEYWORD: Regexp
 
+    RECORD_KEY: Regexp
+
     # @rbs types: Hash[String, String]
     # : (Hash[String, String]) -> String
     def self.keywords: (Hash[String, String]) -> String
+
+    # The keyword arm again as one positional Hash: `m({note: "a"})` is the
+    # call `m(note: "a")` to a method that takes no keyword parameter, which
+    # is true of every query and assignment method in the registry. A checker
+    # reads a braced literal as positional, so without this arm it meets only
+    # the String-keyed Hash and refuses a valid call; a record still refuses a
+    # key it does not name and a value of the wrong type. A name a record key
+    # cannot spell is left out, as the keyword arm leaves out what a keyword
+    # cannot. Nil when there is no key, so no arm takes an empty record.
+    # @rbs types: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> String?
+    def self.record: (Hash[String, String], String) -> String?
 
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
@@ -1551,6 +1566,14 @@ module Sigfactory
       # @rbs entry: Registry::Entry
       # : (Registry::Entry) -> Array[String]
       def overloads_of: (Registry::Entry) -> Array[String]
+
+      # The arms that name each key: as keywords, and as one braced Hash.
+      # @rbs types: Hash[String, String]
+      # @rbs name: String
+      # @rbs entry: Registry::Entry?
+      # @rbs returns: String
+      # : (Hash[String, String], String, Registry::Entry?, String) -> Array[String]
+      def named: (Hash[String, String], String, Registry::Entry?, String) -> Array[String]
 
       # @rbs returns: Symbol
       # : (Symbol) -> String

@@ -236,7 +236,14 @@ class SignaturesTest < Minitest::Test
 
   # create saves, and its block still runs before the row is written.
   def test_a_block_takes_the_record_before_its_row_is_written
-    assert_match(/^  def self\.create!: .*\n +\| \(::Hash\[::String, untyped\] attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order$/, order)
+    assert_match(/^  def self\.create!: .*\n +\| \(\{ .* \} attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order\n +\| \(::Hash\[::String, untyped\] attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order$/, order)
+  end
+
+  # A braced Hash literal is one positional argument to the checker, and the
+  # same call as keywords to these methods: a record names the same keys.
+  def test_a_braced_hash_meets_a_record_of_the_keyword_arm
+    keywords = order[/^  def self\.where: .*\n +\| \((\?id: .*)\) -> ::Order::ActiveRecord_Relation$/, 1]
+    assert_includes order, "\n                | ({ #{keywords} } conditions) -> ::Order::ActiveRecord_Relation\n"
   end
 
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation

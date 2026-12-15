@@ -2311,10 +2311,27 @@ module Sigfactory
     # keyword lists leave it out. Reflect::KEYWORD is the same rule, so the
     # facts record what is left out.
     KEYWORD = /\A[A-Za-z_][A-Za-z0-9_]*[?!]?\z/ #: Regexp
+    RECORD_KEY = /\A[A-Za-z_][A-Za-z0-9_]*\z/ #: Regexp
 
     # @rbs types: Hash[String, String]
     #: (Hash[String, String]) -> String
     def self.keywords(types) = types.filter_map { |name, type| "?#{name}: #{type}" if name.match?(KEYWORD) }.join(", ")
+
+    # The keyword arm again as one positional Hash: `m({note: "a"})` is the
+    # call `m(note: "a")` to a method that takes no keyword parameter, which
+    # is true of every query and assignment method in the registry. A checker
+    # reads a braced literal as positional, so without this arm it meets only
+    # the String-keyed Hash and refuses a valid call; a record still refuses a
+    # key it does not name and a value of the wrong type. A name a record key
+    # cannot spell is left out, as the keyword arm leaves out what a keyword
+    # cannot. Nil when there is no key, so no arm takes an empty record.
+    # @rbs types: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> String?
+    def self.record(types, name)
+      fields = types.filter_map { |key, type| "?#{key}: #{type}" if key.match?(RECORD_KEY) }
+      "({ #{fields.join(", ")} } #{name})" unless fields.empty?
+    end
 
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
@@ -3019,13 +3036,13 @@ module Sigfactory
       def overloads_of(entry)
         returns = returns(entry.returns)
         written = case entry.kind
-        when :conditions then ["(#{Signatures.keywords(Signatures.conditions(@model, @facts))})#{block(entry)} -> #{returns}"]
+        when :conditions then named(Signatures.conditions(@model, @facts), "conditions", entry, returns)
         when :attributes
-          ["(#{Signatures.keywords(Signatures.assignments(@model, writers))})#{block(entry)} -> #{returns}", "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}"]
+          [*named(Signatures.assignments(@model, writers), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}"]
         when :columns then column_overloads(entry, returns)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]
         when :column_values
-          ["(#{Signatures.keywords(Signatures.column_values(@model, @facts))}) -> #{returns}", "(::Hash[::String, untyped] attributes) -> #{returns}"]
+          [*named(Signatures.column_values(@model, @facts), "attributes", nil, returns), "(::Hash[::String, untyped] attributes) -> #{returns}"]
         # The entry's own overloads say what else the method takes.
         when :column, :attribute
           [] #: Array[String]
@@ -3045,6 +3062,20 @@ module Sigfactory
                  column_touch: Signatures.column_touch?(@facts) ? ", ?touch: untyped" : "")
         end
         entry.lead.map(&fill) + written + entry.also.map(&fill)
+      end
+
+      # The arms that name each key: as keywords, and as one braced Hash.
+      # @rbs types: Hash[String, String]
+      # @rbs name: String
+      # @rbs entry: Registry::Entry?
+      # @rbs returns: String
+      #: (Hash[String, String], String, Registry::Entry?, String) -> Array[String]
+      def named(types, name, entry, returns)
+        tail = "#{entry ? block(entry) : ""} -> #{returns}"
+        record = Signatures.record(types, name)
+        arms = ["(#{Signatures.keywords(types)})#{tail}"]
+        arms << "#{record}#{tail}" if record
+        arms
       end
 
       # @rbs returns: Symbol

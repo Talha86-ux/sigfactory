@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A query or an assignment that passes its conditions or attributes as a braced Hash, such as `Order.where({status: "paid"})` or `Order.create!({note: "x"})`, is now checked as the same call with keywords. It was refused because the only Hash it could take had String keys. A misspelled column or a wrong value in the braces is still refused, in the model's words.
 - In a mailbox, `mail` is `Mail::Message` and `inbound_email` is `ActionMailbox::InboundEmail` where no signature the app reads declares them, so `mail.in_reply_tooo` is now refused and a call such as `mail.to` or `mail.body` is no longer an untyped call. Both were untyped. As with `request`, each type is written only while the app holds the bodies sigfactory checked, and both stay untyped where a file of the app's checked code writes `@inbound_email` or calls a method named `show`, which writes a variable of that name in Action Mailbox. `sigfactory assumed` prints that the types take for granted that Action Mailbox makes each mailbox with the inbound email it routes. The skeleton now also holds `Mail::Message`, with untyped methods, in an app that loads the Mail gem.
 
 - On a model, its relations and its collection proxies, `first`, `last` and `take` return a record or nil without a count and an array of records with an integer count.

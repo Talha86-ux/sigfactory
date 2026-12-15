@@ -5,7 +5,7 @@
 
 require "minitest/autorun"
 require "hegel"
-require_relative "superclasses"
+require_relative "declared_superclasses"
 
 class DeclaredSuperclassesTest < Minitest::Test
   include Hegel::Syntax::Methods

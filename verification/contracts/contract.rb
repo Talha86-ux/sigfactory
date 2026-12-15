@@ -35,7 +35,7 @@ require_relative "../dependencies/locked_files"
 # The read of the class bodies of the application, which most contracts
 # use on `page.files`.
 require_relative "../models/portable_schema"
-require_relative "../signatures/superclasses"
+require "readers/declared_superclasses"
 
 module Contracts
   class Contract

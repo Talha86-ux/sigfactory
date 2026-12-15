@@ -10,7 +10,7 @@ require "prism"
 require "rbs"
 require "set"
 require_relative "../../lib/sigfactory"
-require_relative "../signatures/superclasses"
+require_relative "../readers/declared_superclasses"
 require_relative "controllers"
 
 module PortableSkeletons

@@ -154,6 +154,45 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  SHARED = {
+    "app/controllers/orders_controller.rb" => <<~RUBY,
+      class OrdersController < ActionController::Base
+        def show = nil
+      end
+    RUBY
+    "app/views/orders/show.html.erb" => "<%= order_path(1) %>\n",
+    "app/views/receipt_mailer/receipt.html.erb" => "<%= order_url(1) %>\n",
+    "app/views/layouts/mailer.html.erb" => <<~ERB
+      <a href="<%= order_url(1) %>">Shop</a>
+      <%= yield %>
+    ERB
+  }.freeze
+
+  # A template no one controller or mailer owns answers the route helpers
+  # every owner has: a controller's views have the path helpers, and a
+  # mailer's only the url ones, so a layout of both has the url ones.
+  def test_a_template_of_no_one_owner_has_the_route_helpers_every_owner_has
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      SHARED.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      views = File.read(File.join(dir, "sig/sigfactory/_views.rbs"))
+      any = views[/^class ::Sigfactory::AnyView .*?^end\n/m]
+      assert_includes any, "  include ::_RouteUrlHelpers\n"
+      refute_includes any, "_RoutePathHelpers"
+
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      project.templating(Sigfactory::Templates.read(facts))
+      assert_empty project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
+    end
+  end
+
   # The check prints what the checker finds in a template only where
   # config/sigfactory.rb turns templates on, and untyped names a template
   # no handler compiled.

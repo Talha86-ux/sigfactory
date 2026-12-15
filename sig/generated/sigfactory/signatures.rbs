@@ -817,18 +817,25 @@ module Sigfactory
       # reads the templates in (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
-      # The view of no one owner answers what every view answers.
+      # The view of no one owner answers what every view answers: the
+      # helpers and the route helpers all of them include.
       # : () -> String?
       def view_classes: () -> String?
+
+      # The route helper interfaces the owner of a view includes: a
+      # controller has the path and url helpers, a mailer the url ones.
+      # @rbs view: Facts::View
+      # : (Facts::View) -> Array[String]
+      def route_helpers_of: (Facts::View) -> Array[String]
 
       # One view class: Ruby looks up the helpers nearest first, and RBS
       # puts the last include first, so they are written the other way.
       # @rbs name: String
       # @rbs helpers: Array[String]
       # @rbs given: Array[Facts::Method]
-      # @rbs urls: String?
-      # : (String, Array[String], Array[Facts::Method], String?) -> String
-      def view_class: (String, Array[String], Array[Facts::Method], String?) -> String
+      # @rbs routes: Array[String]
+      # : (String, Array[String], Array[Facts::Method], Array[String]) -> String
+      def view_class: (String, Array[String], Array[Facts::Method], Array[String]) -> String
 
       # The options set on Rails.application.config, a reader and a writer
       # each, untyped: Rails answers them by method_missing, and what each

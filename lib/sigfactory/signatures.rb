@@ -1466,7 +1466,8 @@ module Sigfactory
       # reads the templates in (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
-      # The view of no one owner answers what every view answers.
+      # The view of no one owner answers what every view answers: the
+      # helpers and the route helpers all of them include.
       #: () -> String?
       def view_classes
         return nil if @facts.templates.none?(&:code) || !(@declared.declared?(VIEW) || outside?(VIEW))
@@ -1475,10 +1476,10 @@ module Sigfactory
         common = @facts.views.map(&:helpers).reduce { _1 & _2 } || [] #: Array[String]
         shared = @facts.views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&) || Set.new
         given = @facts.views.first&.helper_methods&.select { shared.include?(_1.name) } || []
-        urls = @facts.views.map { @facts.namespace(_1.owner.delete_prefix("::"))&.url_helpers }.uniq
-        any = view_class(Templates::ANY, common, given, urls.size == 1 ? urls.first : nil)
+        routes = views.map { route_helpers_of(_1) }.reduce { _1 & _2 } || [] #: Array[String]
+        any = view_class(Templates::ANY, common, given, routes)
         owned = views.map do |view|
-          view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, @facts.namespace(view.owner.delete_prefix("::"))&.url_helpers)
+          view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, route_helpers_of(view))
         end
         namespaces = views.flat_map do |view|
           parts = view.owner.delete_prefix("::").split("::")
@@ -1487,16 +1488,24 @@ module Sigfactory
         ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned].join("\n")
       end
 
+      # The route helper interfaces the owner of a view includes: a
+      # controller has the path and url helpers, a mailer the url ones.
+      # @rbs view: Facts::View
+      #: (Facts::View) -> Array[String]
+      def route_helpers_of(view)
+        ROUTE_HELPERS.fetch(@facts.namespace(view.owner.delete_prefix("::"))&.url_helpers || "", [])
+      end
+
       # One view class: Ruby looks up the helpers nearest first, and RBS
       # puts the last include first, so they are written the other way.
       # @rbs name: String
       # @rbs helpers: Array[String]
       # @rbs given: Array[Facts::Method]
-      # @rbs urls: String?
-      #: (String, Array[String], Array[Facts::Method], String?) -> String
-      def view_class(name, helpers, given, urls)
+      # @rbs routes: Array[String]
+      #: (String, Array[String], Array[Facts::Method], Array[String]) -> String
+      def view_class(name, helpers, given, routes)
         lines = [
-          *ROUTE_HELPERS.fetch(urls || "", []).map { "include ::#{_1}" },
+          *routes.map { "include ::#{_1}" },
           *helpers.reverse.map { "include ::#{_1}" },
           *given.filter_map do |method|
             next if method.name.include?("`")

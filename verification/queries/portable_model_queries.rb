@@ -3,7 +3,6 @@
 require_relative "../dependencies/locked_files"
 require_relative "../models/portable_schema"
 require_relative "../models/portable_enum"
-require_relative "../models/portable_money"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
@@ -458,10 +457,14 @@ module PortableModelQueries
     sheet.member(:enums, enum_members.join("\n") + "\n", on: %i[model]) if enum_members.any?
   end
 
-  # The aggregates of a money column, which give the column's value back.
+  # The aggregates of a money column (contracts/gems/activerecord/money),
+  # which give the column's value back: an ungrouped sum decodes the SQL
+  # result, but a none relation runs no query and gives 0.
+  MONEY_AGGREGATES = { "sum" => "(::Money | 0)", "minimum" => "::Money?", "maximum" => "::Money?" }.freeze
+
   def self.aggregates(sheet, _survey)
     money_fields = sheet.model.fetch(:columns).filter_map { _1.fetch(:name) if _1[:codec] == :money }
-    signatures = PortableMoney::AGGREGATE_TYPES.filter_map do |operation, type|
+    signatures = MONEY_AGGREGATES.filter_map do |operation, type|
       next if money_fields.empty?
       keys = money_fields.map { ":#{_1}" }.join(" | ")
       [operation, "  def #{operation}: ((#{keys})) -> #{type}\n"]

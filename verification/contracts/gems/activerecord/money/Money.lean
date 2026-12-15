@@ -1,6 +1,11 @@
 import Std
 
-namespace Sigfactory.MoneyAggregate
+-- A money column, as the application's codec reads an integer column
+-- of cents. An ungrouped sum decodes the SQL result, so an empty table
+-- sums to a Money of 0, but a none relation runs no query and gives the
+-- Integer 0. A minimum or maximum of no rows is nil.
+
+namespace Sigfactory.Money
 
 structure Money where
   cents : Int
@@ -37,4 +42,4 @@ theorem empty_extremes_are_missing :
 theorem addition_preserves_integer_payload (left right : Money) :
     (add left right).cents = left.cents + right.cents := rfl
 
-end Sigfactory.MoneyAggregate
+end Sigfactory.Money

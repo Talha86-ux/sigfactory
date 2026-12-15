@@ -22,6 +22,21 @@ A column that a model reads with an identifier class of TypedId is that identifi
 - Takes for true: no later attribute or association override
 - Lean model: [TypedIds.lean](gems/activerecord/typed_ids/TypedIds.lean)
 
+### money
+
+An integer column that a model reads with Money::Type is a Money, and its sum, minimum, and maximum give a Money back.
+
+- Folder: [gems/activerecord/money](gems/activerecord/money/)
+- Reads the signatures after: `typed_ids`
+- Stands on activemodel: 2 lines of 1 file
+- Stands on activerecord: 6 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Asks the application: `app/models/money.rb`
+- Takes for true: the money codec source matches the checked implementation
+- Takes for true: integer payloads of cents
+- Takes for true: standard ungrouped calculations and attribute dispatch
+- Lean model: [Money.lean](gems/activerecord/money/Money.lean)
+
 ## After the stage `tests`
 
 ### assertions

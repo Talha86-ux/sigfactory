@@ -186,7 +186,7 @@ keys remain unresolved.
 
 ### Money attributes and aggregates
 
-The money rule recognizes the checked integer-cent codec by source
+The [money contract](../contracts/gems/activerecord/money/) recognizes the checked integer-cent codec by source
 digest. Literal `attribute ..., Money::Type.new` declarations then
 supply nullable money readers and inputs that accept either money
 values or integer cents. The same contract applies to query fields and
@@ -197,8 +197,9 @@ decoding. It returns a money value even when there are no matches.
 An explicit `.none` relation bypasses that operation and returns the
 integer zero. These branches give the portable `sum` its
 `Money | 0` return type. Empty `minimum` and `maximum` return nil.
-[MoneyAggregate.lean](../lean/MoneyAggregate.lean) models both sum branches,
-the nullable extremes, and addition on integer-cent amounts. Grouped
+[Money.lean](../contracts/gems/activerecord/money/Money.lean) models both sum branches,
+the nullable extremes, and addition on integer-cent amounts. The query probe of the model queries ([money_queries.rb](money_queries.rb)) checks the
+creation input and the aggregate signatures. Grouped
 aggregate results and block-form sums are outside this rule.
 
 ### Named association extensions

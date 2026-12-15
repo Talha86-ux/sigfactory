@@ -1,15 +1,11 @@
 # frozen_string_literal: true
 
+# The declaration of `attribute` on a model's class, which the typed ids
+# and the money contracts (contracts/gems/activerecord/typed_ids and
+# money) both read: whichever of the two writes first writes it.
+#
+# Boundary: this file is text. It reads nothing.
 module PortableCustomAttributes
-  # The money plan and the typed id plan look up its markers.
-  OBSERVED_BY = %w[money_conformance typed_ids_conformance].freeze
-  REGISTRATION = {
-    "activemodel" => {
-      "lib/active_model/attribute_registration.rb" => ["def attribute(name, type = nil, default: (no_default = true), **options)",
-        "type = resolve_type_name(type, **options) if type.is_a?(Symbol)"]
-    }
-  }.freeze
-
   def self.signatures
     <<~RBS
       module ::ActiveModel

@@ -15,7 +15,7 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [contracts/](contracts/README.md) | One folder a contract, found by the pipeline: `gems/<gem name>/<contract>/` and `shapes/<rule>/`. [The index](contracts/INDEX.md) lists them from their heads |
 | [dependencies/](dependencies) | How locked gem code is fetched, verified, booted, observed, and counted |
 | [returns/](returns) | What a method body returns: readers, projections, literals, branches, constructors, delegates |
-| [models/](models) | What a model class declares: schema, enums, DSL commands, associations, concerns, typed ids, money |
+| [models/](models) | What a model class declares: schema, enums, DSL commands, associations, concerns |
 | [queries/](queries) | What a relation or a record call returns: scopes, finders, selections, joins, aggregates, updates |
 | [web/](web) | Controllers, actions, parameters, routes, cookies, redirects, responses, broadcasts |
 | [testing/](testing) | The test environment and its assertions |

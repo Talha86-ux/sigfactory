@@ -400,6 +400,8 @@ class ContractsTest < Minitest::Test
       pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:)
       text, = pipeline.stage("with_application", "class ::Start\nend\n", nil) { nil }
       assert_equal "class ::Start\n  def count: () -> ::Integer\n  def size: () -> ::Integer\nend\nclass ::More\nend\n", text
+      # A place that takes no measure publishes no counts.
+      assert_equal({}, report[:measures])
       # A contract that stops keeps nothing of what it changed.
       assert_equal({ change_only: { written: true }, change_more: { written: true }, change_stop: { unresolved: "nothing to say" } }, report[:contracts])
     end

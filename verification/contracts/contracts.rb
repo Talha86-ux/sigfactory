@@ -313,7 +313,11 @@ module Contracts
         notes = report[:annotations]
         checked = Contracts.annotated(checked, notes) if notes
         @checked[contract.name] = checked if handed
-        measured = @report[:measures][contract.name.to_sym] = yield(written, checked) unless written == text && !notes
+        unless written == text && !notes
+          measured = yield(written, checked)
+          # A place that takes no measure gives nil, which is no count.
+          @report[:measures][contract.name.to_sym] = measured unless measured.nil?
+        end
         @impact[contract.name] = { place:, before: under + text, after: under + written, files_before: before, files_after: checked } if Pipeline.impact?
         text = written
       end

@@ -42,9 +42,9 @@ A name is not a receiver: `find` on an Array counts as a finder call, and ERB is
 ## Run it by hand
 
 ```sh
-ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --detail
+bundle exec ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --detail
 bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
-ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --stats "$run/stats.csv" > line.json
+bundle exec ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --stats "$run/stats.csv" > line.json
 ruby verification/metrics/site.rb history.jsonl site
 ```
 

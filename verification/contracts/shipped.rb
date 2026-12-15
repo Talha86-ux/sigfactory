@@ -1,0 +1,183 @@
+# frozen_string_literal: true
+
+# Builds lib/sigfactory/contracts.json, the contracts the gem ships, from
+# the `gives` of the contract folders. Each `gives` becomes one shipped
+# contract, so a premise that does not hold in an app withholds the one
+# method it is about and no other.
+#
+#   ruby verification/contracts/shipped.rb [--check] [--cache DIR]
+#
+# A premise is a method that `by:` names, with the bodies that someone
+# read against its claim (metrics/premises.lock.json). A member is the
+# method that `gives` names, with the shape of its def in the shop's
+# locked source, which `--cache DIR` holds (dependencies/cache_shop.rb
+# fills it). The type is the contract's own text: the pipeline writes and
+# probes the same constant, so the builder does not compare texts.
+#
+# Boundary: this file is the one writer of the shipped file. It reads the
+# contract folders, the reviewed list, and the shop's locked gems, and
+# changes none of them: a method that is not on the list is refused, and
+# never added to make the build pass.
+
+require "json"
+require "rbs"
+require_relative "contracts"
+require_relative "../dependencies/locked_files"
+require_relative "../../lib/sigfactory/bodies"
+require_relative "../../lib/sigfactory/contracts"
+require_relative "../../lib/sigfactory/outline"
+require_relative "../../lib/sigfactory/signatures"
+
+module Contracts
+  module Shipped
+    FILE = Sigfactory::Contracts::FILE
+    LOCK = File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__)
+    COMMAND = "ruby verification/contracts/shipped.rb --cache DIR"
+
+    class Refused < StandardError; end
+
+    # The text of the shipped file for the contracts under root. reviewed
+    # is the parsed reviewed list; cache is read only when a contract
+    # gives a type.
+    def self.text(root: Contracts::ROOT, reviewed: JSON.parse(File.read(MethodDigests::LOCK)), lock: File.read(LOCK), cache: nil)
+      form = reviewed.dig("form", "name")
+      raise Refused, "the reviewed list holds digests of the form #{form.inspect}, and the gem reads #{Sigfactory::TreeDigest.form_name}" unless form == Sigfactory::TreeDigest.form_name
+
+      given = {}
+      contracts = Contracts.all(root).flat_map do |folder|
+        rows = folder.implementation.gives
+        next [] if rows.empty?
+        raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it gives no type" unless folder.gem
+
+        sources = nil
+        rows.map do |row|
+          method = row.fetch(:method)
+          # Two types for one method would make the one an app gets depend
+          # on the order of the file, and the gem refuses such a file.
+          raise Refused, "#{folder.name} gives #{method}, which #{given[method]} gives already" if given[method]
+
+          given[method] = folder.name
+          type(folder, row)
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          sources ||= locked(folder, lock, cache)
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [member(folder, row, sources)])
+        end
+      end
+      Sigfactory::Contracts.dump(contracts)
+    end
+
+    # Each file the contract stands on, its parts' too, as [gem, path, markers].
+    def self.stood(folder)
+      contract = folder.implementation
+      [contract.premises, *contract.parts.values].flat_map do |held|
+        held.flat_map { |gem, files| files.map { |path, markers| [gem, path, markers] } }
+      end
+    end
+
+    # The type parses as one RBS method type, and each class, module,
+    # interface, and alias it names is named from the root.
+    def self.type(folder, row)
+      parsed = RBS::Parser.parse_method_type(row.fetch(:type))
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
+
+      relative = []
+      walk = lambda do |type|
+        relative << type.name.to_s if type.respond_to?(:name) && type.name.is_a?(RBS::TypeName) && !type.name.absolute?
+        type.each_type { walk.(_1) } if type.respond_to?(:each_type)
+      end
+      parsed.type_params.each { walk.(_1.upper_bound) if _1.upper_bound }
+      parsed.each_type { walk.(_1) }
+      parsed.block&.type&.each_type { walk.(_1) }
+      return if relative.empty?
+
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{relative.uniq.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written"
+    rescue RBS::ParsingError => e
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type (#{e.message.lines.first.chomp})"
+    end
+
+    # The premise of one `by:` method: its reviewed bodies, in a file the
+    # contract stands on.
+    def self.premise(folder, method, reviewed)
+      found = stood(folder).map { |gem, path, _| [gem, path, "#{gem} #{path} #{method}@0"] }.uniq.select { reviewed.key?(_3) }
+      if found.empty?
+        files = stood(folder).map { "#{_1} #{_2}" }.uniq.join(", ")
+        raise Refused, "#{folder.name} stands by #{method}, and the reviewed list holds no body of it in a file the contract stands on (#{files}). " \
+                       "Read its body and put it on the list with `ruby verification/dependencies/method_review.rb accept LOCK CACHE KEY --claim TEXT --note TEXT`"
+      end
+      raise Refused, "#{folder.name} stands by #{method}, which the reviewed list holds in #{found.map { "#{_1} #{_2}" }.join(' and ')}: name one" if found.size > 1
+
+      gem, path, key = found.first
+      entry = reviewed.fetch(key)
+      claim = entry["claim"].to_s
+      raise Refused, "#{folder.name} stands by #{method}, whose entry has no claim. Write it with `ruby verification/dependencies/method_review.rb claim #{key.inspect} TEXT`" if claim.strip.empty?
+
+      bodies = (entry["reviewed"] || {}).keys.sort
+      raise Refused, "#{folder.name} stands by #{method}, and nobody read a body of it" if bodies.empty?
+
+      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:)
+    end
+
+    # The shop's locked source of each file the contract stands on, by
+    # gem and path, as the pipeline reads it.
+    def self.locked(folder, lock, cache)
+      raise Refused, "#{folder.name} gives a type, and its member is read from the shop's locked gems: " \
+                     "fill a cache with `ruby verification/dependencies/cache_shop.rb DIR` and run `#{COMMAND}`" unless cache
+
+      files = {}
+      stood(folder).each { |gem, path, markers| ((files[gem] ||= {})[path] ||= []).concat(markers) }
+      read = {}
+      by_path = stood(folder).to_h { |gem, path, _| [path, gem] }
+      evidence = LockedFiles.evidence(lock, cache, files:) do |path, source|
+        read[[by_path.fetch(path), path]] = source
+        {}
+      end
+      raise Refused, "#{folder.name}: the shop's lock does not hold the lines the contract stands on, so no member can be read from it" unless evidence
+
+      read
+    end
+
+    # The member that `gives` names: the def of the method in a file the
+    # contract stands on, with its parameters as an untyped skeleton
+    # writes them.
+    def self.member(folder, row, sources)
+      method = row.fetch(:method)
+      owner, name = method.split("#", 2)
+      found = sources.filter_map do |(gem, path), source|
+        written = Sigfactory::Outline.of(source).find { _1.name == owner }&.defined_methods&.find { !_1.singleton && _1.name == name }
+        next unless written
+
+        [gem, path, written, Sigfactory::Bodies.of(source).any? { _1.key == "#{method}@0" }]
+      end
+      raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
+      raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1
+
+      gem, path, written, body = found.first
+      # A reader that attr_reader or attr_internal makes has no body to
+      # compare, so what an app holds of it cannot be checked yet.
+      raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def, and a method with no body cannot be shipped yet" unless body
+
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type))
+    end
+
+    def self.main(argv)
+      check = argv.delete("--check")
+      at = argv.index("--cache")
+      cache = at && argv.slice!(at, 2).last
+      abort "usage: ruby verification/contracts/shipped.rb [--check] [--cache DIR]" unless argv.empty?
+
+      written = text(cache:)
+      current = File.file?(FILE) ? File.read(FILE, encoding: "UTF-8") : nil
+      if check
+        return if written == current
+
+        warn "#{FILE} is not what the contract folders give. Run `#{COMMAND}`."
+        exit 1
+      end
+      File.write(FILE, written)
+    rescue Refused => e
+      abort e.message
+    end
+  end
+end
+
+Contracts::Shipped.main(ARGV.dup) if $PROGRAM_NAME == __FILE__

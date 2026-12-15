@@ -89,9 +89,10 @@ class ContractsTest < Minitest::Test
     assert_empty C.names([])
   end
 
-  # Nothing is shipped until a contract of the pipeline is built into the
-  # gem; what is shipped then must be a file this sigfactory reads.
-  def test_what_is_shipped_reads
-    assert_equal (File.file?(C::FILE) ? C.read(File.read(C::FILE, encoding: "UTF-8")) : []), C.shipped
+  # The file is built from the contract folders where sigfactory is built
+  # (verification/contracts/shipped.rb), and this sigfactory reads it.
+  def test_the_committed_file_is_what_is_shipped
+    assert File.file?(C::FILE), "#{C::FILE} is missing"
+    assert_equal C.read(File.read(C::FILE, encoding: "UTF-8")), C.shipped
   end
 end

@@ -1,0 +1,119 @@
+# frozen_string_literal: true
+
+# Holds the builder of the shipped file to the committed file, and, with
+# made-up contracts over a made-up gem, to one good row and to each
+# refusal: a method that the reviewed list does not hold or holds with no
+# claim, a type that is no RBS method type or names a class not from the
+# root, one method given twice, a method with no def, a method no file
+# defines, a member with no locked gems to read, and a contract that
+# stands on no gem.
+
+require "minitest/autorun"
+require "tmpdir"
+require_relative "shipped"
+
+class ShippedTest < Minitest::Test
+  C = Sigfactory::Contracts
+  STAMP = "lib/parcel_post/stamp.rb"
+  SOURCE = "module ParcelPost\n  class Stamp\n    def code(size = 1)\n      @code\n    end\n    attr_reader :ink\n  end\nend\n"
+  KEY = "parcel_post #{STAMP} ParcelPost::Stamp#code@0"
+  REVIEWED = {
+    "form" => { "name" => Sigfactory::TreeDigest.form_name },
+    KEY => { "claim" => "code gives the stamp's code.", "reviewed" => { "bb" => "parcel_post-1.2.0", "aa" => "parcel_post-1.1.0" } }
+  }.freeze
+  HEAD = %(    stands_on "parcel_post", "#{STAMP}" => ["ParcelPost::Stamp#code: @code"]\n)
+
+  # A root with one contract a path, each with its head and a write.
+  def root(contracts)
+    dir = Dir.mktmpdir
+    Minitest.after_run { FileUtils.remove_entry(dir) }
+    contracts.each do |path, head|
+      name = File.basename(path)
+      FileUtils.mkdir_p(File.join(dir, path))
+      constant = name.split("_").map(&:capitalize).join
+      File.write(File.join(dir, path, "#{name}.rb"),
+                 "module Contracts\n  class #{constant} < Contract\n    about \"A made-up contract.\"\n#{head}    def self.write(page) = nil\n  end\nend\n")
+    end
+    dir
+  end
+
+  def gives(type = "(?::Integer size) -> ::String", method: "ParcelPost::Stamp#code", by: '["ParcelPost::Stamp#code"]')
+    %(    gives "#{method}", "#{type}", by: #{by}\n)
+  end
+
+  # The made-up gem's locked files, in place of the archives of a cache.
+  def locked(sources = { STAMP => SOURCE })
+    original = LockedFiles.method(:evidence)
+    LockedFiles.define_singleton_method(:evidence) do |_lock, _cache, files:, partial: [], &block|
+      files.values.flat_map(&:keys).to_h { [_1, block.(_1, sources.fetch(_1))] }
+    end
+    yield
+  ensure
+    LockedFiles.define_singleton_method(:evidence, original)
+  end
+
+  def text(dir, reviewed: REVIEWED, cache: "/cache") = Contracts::Shipped.text(root: dir, reviewed:, lock: "", cache:)
+
+  def refusal(dir, **options)
+    locked { assert_raises(Contracts::Shipped::Refused) { text(dir, **options) }.message }
+  end
+
+  def test_the_contract_folders_give_the_committed_file
+    assert_equal File.read(Contracts::Shipped::FILE, encoding: "UTF-8"), Contracts::Shipped.text
+  end
+
+  def test_one_gives_is_one_shipped_contract
+    dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
+    premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String")
+    expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])])
+    locked { assert_equal expected, text(dir) }
+    assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])], C.read(expected)
+  end
+
+  def test_a_method_the_reviewed_list_does_not_hold_is_refused
+    dir = root("gems/parcel_post/stamp_unread" => HEAD + gives(by: '["ParcelPost::Stamp#ink"]'))
+    assert_match(/stands by ParcelPost::Stamp#ink, and the reviewed list holds no body of it in a file the contract stands on \(parcel_post #{STAMP}\)\. .*method_review\.rb accept/, refusal(dir))
+    unclaimed = REVIEWED.merge(KEY => REVIEWED.fetch(KEY).merge("claim" => ""))
+    dir = root("gems/parcel_post/stamp_unclaimed" => HEAD + gives)
+    assert_match(/whose entry has no claim\. Write it with `ruby verification\/dependencies\/method_review\.rb claim/, refusal(dir, reviewed: unclaimed))
+    other = REVIEWED.merge("form" => { "name" => "tree-0" })
+    assert_match(/holds digests of the form "tree-0"/, refusal(dir, reviewed: other))
+  end
+
+  def test_a_type_that_is_no_rbs_method_type_or_names_a_class_not_from_the_root_is_refused
+    dir = root("gems/parcel_post/stamp_broken" => HEAD + gives("(::Integer -> ::String"))
+    assert_match(/gives ParcelPost::Stamp#code the type "\(::Integer -> ::String", which is no RBS method type/, refusal(dir))
+    dir = root("gems/parcel_post/stamp_relative" => HEAD + gives("(Integer) { (::ParcelPost::Ink) -> _Wet } -> ::Array[Code]"))
+    assert_match(/names Integer, Code, _Wet not from the root/, refusal(dir))
+  end
+
+  def test_one_method_given_twice_is_refused
+    dir = root("gems/parcel_post/stamp_first" => HEAD + gives, "gems/parcel_post/stamp_second" => HEAD + gives)
+    assert_match(/stamp_second gives ParcelPost::Stamp#code, which stamp_first gives already/, refusal(dir))
+  end
+
+  def test_a_member_must_be_a_def_in_a_file_the_contract_stands_on
+    dir = root("gems/parcel_post/stamp_ink" => HEAD + gives(method: "ParcelPost::Stamp#ink"))
+    assert_match(/gives ParcelPost::Stamp#ink, which #{STAMP} defines with no def/, refusal(dir))
+    dir = root("gems/parcel_post/stamp_seal" => HEAD + gives(method: "ParcelPost::Stamp#seal"))
+    assert_match(/gives ParcelPost::Stamp#seal, and no file it stands on in the shop's lock defines it/, refusal(dir))
+    dir = root("gems/parcel_post/stamp_uncached" => HEAD + gives)
+    assert_match(/cache_shop\.rb DIR/, refusal(dir, cache: nil))
+  end
+
+  def test_a_contract_that_stands_on_no_gem_gives_no_type
+    dir = root("shapes/plain_stamp" => HEAD + gives)
+    assert_match(/a contract under shapes\/ stands on no gem/, refusal(dir))
+  end
+
+  def test_the_word_takes_a_method_a_type_and_what_it_stands_by
+    contract = Class.new(Contracts::Contract)
+    assert_equal [], contract.gives
+    assert_match(/name an instance method as Owner#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp.code", "() -> ::String", by: ["ParcelPost::Stamp#code"]) }.message)
+    assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
+    assert_match(/by: names each method as Owner#name, not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
+    contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"] }], contract.gives
+  end
+end

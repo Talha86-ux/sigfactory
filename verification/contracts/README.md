@@ -87,6 +87,7 @@ The head says what the contract stands on, in words that every tool reads from t
 | `observed_by` | The conformances that run the methods the contract reads |
 | `assumes` | What the contract takes for true of an application without a check |
 | `certifies_with` | The contracts whose Lean models the certificate uses beside the contract's own, where a checker that another model proves decides on lines this contract wrote. `certify` names such a checker as `lean.of("routes", "sameCases")` |
+| `gives` | A type the gem ships for one method of a library, as `gives "Owner#name", TYPE, by: ["Owner#name"]`. See "What the gem ships" |
 
 The three methods:
 
@@ -106,6 +107,26 @@ The three methods:
 `write` is the one method every contract has. A new contract adds nothing to the counts that `metrics/premises.rb --check` holds.
 
 A class that is no whole contract is refused when it loads, before any stage runs: one with no `about`, one with no `write`, one whose folder holds a `<name>_conformance.rb` that `observed_by` does not name, and one that names its own conformance when the folder holds none.
+
+## What the gem ships
+
+Most contracts type what one application holds, and only the pipeline reads them.
+A contract can also give a type that the gem ships to every application, for one instance method of a library:
+
+```ruby
+gives "ActionController::StrongParameters#params", PARAMS,
+  by: ["ActionController::StrongParameters#params"]
+```
+
+- The first argument is the instance method, as `Owner#name`. The owner is the module or class that Ruby names as the method's owner, not a class that includes it.
+- The second is the RBS method type, with every class and module named from the root (`::Name`). `write` reads the same constant, so the type the pipeline writes and probes is the type the gem ships.
+- `by:` names the methods of the library whose bodies the type stands on, each as `Owner#name`. It is not empty, and it is narrower than the contract's markers on purpose: a change of another method the contract reads does not take this type away.
+
+`ruby verification/contracts/shipped.rb --cache DIR` writes `lib/sigfactory/contracts.json`, the one file the gem reads (`Sigfactory::Contracts.shipped`), and `--check` exits 1 when the file differs from what the folders give. `DIR` holds the shop's locked gems (`ruby verification/dependencies/cache_shop.rb DIR`).
+Each `gives` becomes one shipped contract, named `<gem>/<contract>: Owner#name`, so a premise that does not hold in an application withholds that one method.
+Its premises are the `by:` methods with every body that the reviewed list holds for them, in a file the contract stands on, and its member is the def of the method in the shop's locked source, with the parameters an untyped skeleton writes.
+The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def, and a contract under `shapes/`.
+It never adds a body to the list: read the body with `dependencies/method_review.rb` first.
 
 ## The conformance
 

@@ -35,6 +35,8 @@ require_relative "../signatures/superclasses"
 module Contracts
   class Contract
     HOLDS = %i[guarded assumed free].freeze
+    # An instance method as `Owner#name`, the owner named in full.
+    INSTANCE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/
 
     class << self
       def inherited(contract)
@@ -51,6 +53,7 @@ module Contracts
         contract.instance_variable_set(:@assumptions, [])
         contract.instance_variable_set(:@questions, {})
         contract.instance_variable_set(:@certified_with, [])
+        contract.instance_variable_set(:@gives, [])
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
@@ -99,6 +102,28 @@ module Contracts
       # in place of a marker line: one sentence a premise. The block of
       # `stands_on` does the reading.
       def derives(*sentences) = @derived.concat(sentences)
+
+      # A type the gem ships for one instance method of a library, as
+      # `Owner#name`, where the owner is the module or class that Ruby
+      # names as the method's owner. The type is an RBS method type that
+      # names every class and module from the root; `write` reads the same
+      # constant, so the type the pipeline writes and probes is the type
+      # the gem ships. `by:` names the methods of the library whose bodies
+      # the type stands on, each as `Owner#name`. It is narrower than the
+      # markers on purpose: a change of another method the contract reads
+      # must not take this type away. shipped.rb builds the gem's file.
+      # With no arguments it gives the list.
+      def gives(method = nil, type = nil, by: nil)
+        return @gives if method.nil? && type.nil? && by.nil?
+
+        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
+        by = Array(by)
+        raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
+        wrong = by.reject { _1.is_a?(String) && _1.match?(INSTANCE_METHOD) }
+        raise ArgumentError, "gives #{method}: by: names each method as Owner#name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+        @gives << { method:, type:, by: }
+      end
 
       # A value that the reviewed methods read while they run, and how the
       # contract holds it: `guarded:`, `assumed:`, or `free:` with the

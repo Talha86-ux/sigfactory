@@ -347,6 +347,19 @@ SecureRandom.hex gives a String, and the signed cookies a controller fills with 
 - Conformance: runs on the gems that the conformances share
 - Lean model: [CookieWriters.lean](gems/securerandom/cookie_writers/CookieWriters.lean)
 
+### flash_and_session
+
+A controller's flash and session inside a request: flash is the request's FlashHash and flash.now its FlashNow, the session answers reads, writes, delete, keys, and fetch by a String or Symbol key, and a value read from either is untyped.
+
+- Folder: [gems/actionpack/flash_and_session](gems/actionpack/flash_and_session/)
+- Reads the signatures after: `cookies`
+- Stands on actionpack: 23 lines of 3 files
+- Stands on rack-session: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: standard Rails request dispatch: the controller runs inside a request
+- Takes for true: no middleware or application code replaces the session object with one of another class
+- Lean model: none
+
 ### redirects
 
 redirect_to in a controller: a string, a named route, or URL options, a status, and the flash keys Rails adds, returning the status.

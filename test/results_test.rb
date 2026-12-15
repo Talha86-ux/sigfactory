@@ -99,6 +99,16 @@ class ResultsTest < Minitest::Test
     assert_equal [["@label", "::String | ::Symbol", nil], ["@weight", "::Float | ::Integer | nil", nil]], variables.map { [_1.name, _1.type, _1.reason] }
   end
 
+  # A controller writes a variable in a before callback, never in
+  # initialize: once Assigned says every read comes after a write, the
+  # read gets no nil. A write of nil still gives nil.
+  def test_a_variable_whose_reads_are_settled_gets_no_nil
+    writes = [write("@parcel", "::Parcel", within: "set_parcel"), write("@note", "::String | nil", within: "set_note")]
+    settled = [[OWNER, "@parcel"], [OWNER, "@note"]]
+    assert_equal [["@note", "::String | nil"], ["@parcel", "::Parcel"]], R.variables(writes, settled: settled).map { [_1.name, _1.type] }
+    assert_equal [["@note", "::String | nil"], ["@parcel", "::Parcel | nil"]], R.variables(writes, settled: [[OWNER, "@note"]]).map { [_1.name, _1.type] }
+  end
+
   def test_a_variable_stays_untyped_with_the_first_reason
     left = "so sigfactory leaves it untyped"
     variables = R.variables([write("@cache", "untyped", line: 4), write("@cache", "::Hash[::String, ::Integer]"),

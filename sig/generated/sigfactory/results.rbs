@@ -180,17 +180,22 @@ module Sigfactory
 
     # The variables of the classes, from the writes of one round. declared
     # holds the variables (owner, name) a signature already declares, and
-    # modules the owners that are modules.
+    # modules the owners that are modules. settled holds the variables
+    # (owner, name) that every way into a method that reads them writes
+    # first, as Assigned reads it: a before callback of an action, or each
+    # call of a private method. Those get no nil for a read before a write.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String]) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String]) -> Array[Variable]
+    # @rbs settled: Array[[String, String]]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]]) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]]) -> Array[Variable]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
-    # : (Array[Assignment], bool) -> [String?, String?]
-    def self.variable: (Array[Assignment], bool) -> [ String?, String? ]
+    # @rbs settled: bool
+    # : (Array[Assignment], bool, bool) -> [String?, String?]
+    def self.variable: (Array[Assignment], bool, bool) -> [ String?, String? ]
 
     # Whether a round changed nothing: the same decisions and variables,
     # in any order.

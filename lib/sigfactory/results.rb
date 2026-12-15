@@ -150,28 +150,34 @@ module Sigfactory
 
     # The variables of the classes, from the writes of one round. declared
     # holds the variables (owner, name) a signature already declares, and
-    # modules the owners that are modules.
+    # modules the owners that are modules. settled holds the variables
+    # (owner, name) that every way into a method that reads them writes
+    # first, as Assigned reads it: a before callback of an action, or each
+    # call of a private method. Those get no nil for a read before a write.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [])
+    # @rbs settled: Array[[String, String]]
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [])
       known = declared.to_set
       within = modules.to_set
+      first = settled.to_set
       assignments.group_by { [_1.owner.to_s, _1.name] }.filter_map do |_key, writes|
         owner = writes.fetch(0).owner.to_s
         name = writes.fetch(0).name
         next if owner.empty? || known.include?([owner, name])
 
-        type, reason = variable(writes, within.include?(owner))
+        type, reason = variable(writes, within.include?(owner), first.include?([owner, name]))
         Variable.new(owner: owner, name: name, type: type, reason: reason)
       end.sort_by { [_1.owner, _1.name] }
     end
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
-    #: (Array[Assignment], bool) -> [String?, String?]
-    def self.variable(writes, in_module)
+    # @rbs settled: bool
+    #: (Array[Assignment], bool, bool) -> [String?, String?]
+    def self.variable(writes, in_module, settled)
       left = "so sigfactory leaves it untyped"
       return [nil, "a module writes it, and each class that includes the module holds its own, #{left}"] if in_module
 
@@ -185,8 +191,9 @@ module Sigfactory
       end
       types = writes.map(&:type)
       # A read before any write gives nil, unless the write is in
-      # initialize, which runs before any other method of the instance.
-      types << "nil" unless writes.any? { _1.within == "initialize" }
+      # initialize, which runs before any other method of the instance, or
+      # every read is settled after a write.
+      types << "nil" unless settled || writes.any? { _1.within == "initialize" }
       [union(types), nil]
     end
 

@@ -235,6 +235,17 @@ module Sigfactory
       # : (Prism::Node?) -> Symbol?
       def test: (Prism::Node?) -> Symbol?
 
+      # : (Prism::Node?) -> Prism::Node?
+      def inner: (Prism::Node?) -> Prism::Node?
+
+      # : (Prism::Node?) -> Prism::Node?
+      def negated: (Prism::Node?) -> Prism::Node?
+
+      # Steps a condition that test reads: only the value of a write in it
+      # runs code; the test itself reads the variable as guarded.
+      # : (Prism::Node?, state) -> state
+      def tested: (Prism::Node?, state) -> state
+
       # Steps a condition, then the two branches with what it says.
       # : (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
       def branch: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state

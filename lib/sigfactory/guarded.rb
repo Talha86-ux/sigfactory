@@ -402,8 +402,10 @@ module Sigfactory
       # it holds none, nil when it says neither.
       #: (Prism::Node?) -> Symbol?
       def test(node)
-        node = node.body.body.last if node.is_a?(Prism::ParenthesesNode) && node.body.is_a?(Prism::StatementsNode) && node.body.body.size == 1
+        node = inner(node)
         return :held if ours?(node)
+        # `if (@x = find)` is true only when the value written is one.
+        return :held if node.is_a?(Prism::InstanceVariableWriteNode) && node.name == @name
         return nil unless node.is_a?(Prism::CallNode)
 
         if node.name == :! && node.arguments.nil?
@@ -416,11 +418,33 @@ module Sigfactory
         HELD.include?(node.name) ? :held : nil
       end
 
+      #: (Prism::Node?) -> Prism::Node?
+      def inner(node)
+        return node unless node.is_a?(Prism::ParenthesesNode) && node.body.is_a?(Prism::StatementsNode) && node.body.body.size == 1
+
+        node.body.body.last
+      end
+
+      #: (Prism::Node?) -> Prism::Node?
+      def negated(node)
+        return node unless node.is_a?(Prism::CallNode) && node.name == :! && node.arguments.nil?
+
+        negated(inner(node.receiver))
+      end
+
+      # Steps a condition that test reads: only the value of a write in it
+      # runs code; the test itself reads the variable as guarded.
+      #: (Prism::Node?, state) -> state
+      def tested(node, state)
+        found = negated(inner(node))
+        found.is_a?(Prism::InstanceVariableWriteNode) ? step(found.value, state) : state
+      end
+
       # Steps a condition, then the two branches with what it says.
       #: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
       def branch(predicate, state, yes, no)
         said = test(predicate)
-        at = said ? state : step(predicate, state)
+        at = said ? tested(predicate, state) : step(predicate, state)
         return at if at == :gone
 
         meet(step(yes, at || said == :held), no ? step(no, at || said == :empty) : (at || said == :empty))
@@ -469,13 +493,13 @@ module Sigfactory
           at = step(node.predicate, state)
           maybe(node.statements, at)
         when Prism::AndNode
-          at = test(node.left) ? state : step(node.left, state)
+          at = test(node.left) ? tested(node.left, state) : step(node.left, state)
           return at if at == :gone
 
           right = step(node.right, at || test(node.left) == :held)
           meet(at || test(node.left) == :empty, right)
         when Prism::OrNode
-          at = test(node.left) ? state : step(node.left, state)
+          at = test(node.left) ? tested(node.left, state) : step(node.left, state)
           return at if at == :gone
 
           right = step(node.right, at || test(node.left) == :empty)

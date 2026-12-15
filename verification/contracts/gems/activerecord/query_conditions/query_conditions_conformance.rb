@@ -73,6 +73,17 @@ Contracts::Conformance.run("query_conditions", database: :memory, plan: :require
   check.holds("where reads each value as the query record says") { seen.values.all? }
   check.saw(**seen)
 
+  # first gives a record or nil with no count, and an Array of records
+  # with one, on a relation that queries and on one already loaded.
+  check.holds("first gives a record or nil, or an Array of records for a count") do
+    found = parcel.where(label: "first")
+    none = parcel.where(label: "missing")
+    loaded = parcel.where(label: %w[first second]).order(:id).load
+    found.first == batch.first && none.first.nil? && none.load.first.nil? &&
+      found.first(2).then { _1.is_a?(Array) && _1 == [batch.first] } && none.first(2) == [] && found.first(0) == [] &&
+      loaded.first == batch.first && loaded.first(5).then { _1.is_a?(Array) && _1 == batch } && loaded.first(0) == []
+  end
+
   check.holds("the relation answers exists?, count, limit, first!, and destroy_all as the members say") do
     found = parcel.where(label: "first")
     found.exists? == true && parcel.where(label: "missing").exists? == false && found.count == 1 &&

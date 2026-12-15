@@ -4,7 +4,7 @@
 # for: Lean accepts the records and the overloads the contract writes, and
 # refuses a key's value narrowed or widened, a key left out or required,
 # the table's key left out, and an overload of where, create!, where.not,
-# first!, or destroy_all left out or changed, also for a model with many
+# first!, first, or destroy_all left out or changed, also for a model with many
 # columns. Each case runs `certify` and Lean on a made-up output folder,
 # so it needs `lean` and no application.
 
@@ -65,6 +65,8 @@ class QueryConditionsCertificateTest < Minitest::Test
     refute certify(text.sub("           | () -> ::Parcel::_WhereChain\n", ""), report).first
     refute certify(text.sub("(::Array[::Parcel::create_attributes]) -> ::Array[::Parcel]", "(::Array[::Parcel::create_attributes]) -> ::Parcel"), report).first
     refute certify(text.sub("  def first!: () -> ::Parcel\n", "  def first!: () -> ::Parcel?\n"), report).first
+    refute certify(text.sub("  def first: () -> ::Parcel?\n", "  def first: () -> ::Parcel\n"), report).first
+    refute certify(text.sub("           | (::Integer) -> ::Array[::Parcel]\n", ""), report).first
     refute certify(text.sub("  def destroy_all: () -> ::Array[::Parcel]\n", "  def destroy_all: () -> untyped\n"), report).first
     refute certify(text.sub("  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n", "  def not: (untyped) -> ::Parcel::_Query\n"), report).first
   end

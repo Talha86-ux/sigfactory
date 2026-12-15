@@ -79,6 +79,7 @@ inductive Method where
   | create
   | negation
   | firstBang
+  | first
   | destroyAll
   deriving DecidableEq
 
@@ -92,6 +93,8 @@ inductive Overload where
   | createMany
   | record
   | records
+  | optional
+  | limited
   | other
   deriving DecidableEq
 
@@ -100,6 +103,7 @@ def overloads : Method → List Overload
   | .create => [.createOne, .createMany]
   | .negation => [.query, .fragment]
   | .firstBang => [.record]
+  | .first => [.optional, .limited]
   | .destroyAll => [.records]
 
 /-- The method has each overload of its rule, once, and no other. -/

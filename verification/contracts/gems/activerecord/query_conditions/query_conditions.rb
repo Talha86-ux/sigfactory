@@ -8,7 +8,7 @@
 # hash of other tables' conditions, and with no argument gives the
 # chain, whose `not` takes the same; `create!` takes one create record or
 # an Array of them; and the relation answers `exists?`, `count`,
-# `limit`, `destroy_all`, and `first!`. README.md beside this file says
+# `limit`, `destroy_all`, `first!`, and `first`. README.md beside this file says
 # what it stands on.
 #
 # It is a contract of the model queries: it writes no signature itself.
@@ -27,7 +27,7 @@ require_relative "../../../../models/portable_schema"
 
 module Contracts
   class QueryConditions < Contract
-    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers exists?, count, limit, destroy_all, and first!."
+    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count."
     # It reads the keys of `write` and `where`, which stand whole on each
     # sheet when the members come.
     after "model_members"
@@ -39,6 +39,8 @@ module Contracts
         "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)"],
       "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }"],
       "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!",
+        "def first(limit = nil)", "find_nth_with_limit(0, limit)", "find_nth 0", "@offsets[index] ||= find_nth_with_limit(index, 1).first",
+        "records[index, limit] || []", "relation.limit(limit).to_a",
         'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1'],
       "lib/active_record/relation/predicate_builder.rb" => ["register_handler(Range, RangeHandler.new(self))", "register_handler(Set, ArrayHandler.new(self))",
         "# Post.where(author: author)"],
@@ -60,6 +62,10 @@ module Contracts
       assumed: "the predicate builder reads a Range and a Set with the handlers its constructor registers: the conformance runs a range, an endless range, a set, a record, and an association's record and set through where"
     at_run_time "@none",
       free: "exists? gives a boolean on either branch, and the members type it bool"
+    at_run_time "@offsets",
+      free: "find_nth keeps the first record of a limit of one, or nil, which first gives back as it is"
+    at_run_time "loaded?",
+      free: "a loaded relation and one that queries both give an Array of the model's records, and first takes the first of it"
     # It runs where and create! on tables of its own in memory.
     observed_by "query_conditions_conformance"
     assumes "Ordinary Active Record conditions and creation, with no custom where, create!, or predicate handler",
@@ -158,7 +164,9 @@ module Contracts
         "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
         "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
-        "  def first!: () -> #{target}\n", on: %i[relation])
+        "  def first!: () -> #{target}\n" \
+        "  def first: () -> #{target}?\n" \
+        "           | (::Integer) -> ::Array[#{target}]\n", on: %i[relation])
       sheet.found(class_where:, class_create:)
       keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type: } } +
         loose_keys.map { { name: _1, kind: :loose, type: "untyped" } }
@@ -179,6 +187,9 @@ module Contracts
       probe.accepts "#{owner}.create!([{ id: 2 }, { id: 3 }])", as: "::Array[#{owner}]"
       probe.accepts "#{owner}.where(id: 1).exists?", as: "bool"
       probe.accepts "#{owner}.where(id: 1).destroy_all", as: "::Array[#{owner}]"
+      probe.accepts "#{owner}.where(id: 1).first", as: "#{owner}?"
+      probe.accepts "#{owner}.where(id: 1).first(2)", as: "::Array[#{owner}]"
+      probe.refuses "#{owner}.where(id: 1).first", as: owner
       probe.accepts "#{owner}.where(\"id = ?\", 1).where.not(\"id = 2\")", as: "#{owner}::_Query"
       probe.accepts "#{owner}.where(id: 1..2)", as: "#{owner}::_Query"
       probe.refuses "#{owner}.where(#{missing}: 1)", because: "Ruby::UnresolvedOverloading"
@@ -197,13 +208,15 @@ module Contracts
       "createOne" => "(?::N::create_attributes) -> ::N",
       "createMany" => "(::Array[::N::create_attributes]) -> ::Array[::N]",
       "record" => "() -> ::N",
-      "records" => "() -> ::Array[::N]"
+      "records" => "() -> ::Array[::N]",
+      "optional" => "() -> ::N?",
+      "limited" => "(::Integer) -> ::Array[::N]"
     }.freeze
 
     # For each model, Lean decides that its query record holds every key
     # with the values the rule gives its kind and type, under the table's
     # key too; that its create record holds every key of `write`, none
-    # required; and that where, create!, where.not, first!, and
+    # required; and that where, create!, where.not, first!, first, and
     # destroy_all have their overloads on each declaration that got them.
     def self.certify(lean, report, signatures)
       report.fetch("models").each do |model|
@@ -222,7 +235,8 @@ module Contracts
           about: "#{owner}::create_attributes holds each key of the model's writes, none required"
         declarations = [[owner, :singleton, "where", model.fetch("class_where")], [owner, :singleton, "create!", model.fetch("class_create")],
           ["#{owner}::_Query", :instance, "where", true], ["#{owner}::_WhereChain", :instance, "not", true],
-          ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "destroy_all", true],
+          ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "first", true],
+          ["#{owner}::_Query", :instance, "destroy_all", true],
           ["#{owner}::_Rows", :instance, "where", model.fetch("collection")], ["#{owner}::_Rows", :instance, "create!", model.fetch("collection")]]
         declarations.each do |declaration, kind, method, written|
           next unless written
@@ -233,7 +247,7 @@ module Contracts
       end
     end
 
-    METHODS = { "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "destroy_all" => :destroy_all }.freeze
+    METHODS = { "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "first" => :first, "destroy_all" => :destroy_all }.freeze
 
     class << self
       private

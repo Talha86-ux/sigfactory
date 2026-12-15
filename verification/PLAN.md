@@ -311,7 +311,7 @@ Ruby 3.4.10, Lean 4.36.0, rbs 4.2.0, Steep 2.1.0, the shop lockfile with its 66 
 
 The handoff reproduced:
 
-- `bash verification/lean_smoke.sh <cache> <run>/smoke` emitted 33 dependency declarations, rejected 8, and left 780 uninferred. Steep checked 36 positive cases and rejected 74 negative cases.
+- `bash verification/pipeline/lean_smoke.sh <cache> <run>/smoke` emitted 33 dependency declarations, rejected 8, and left 780 uninferred. Steep checked 36 positive cases and rejected 74 negative cases.
 - The generated `Certificates.lean` checked on its own. A copy with a changed `runtime.json` stopped at `Stale runtime`. A copy whose RBS moved the projected slot, with its digest updated, failed `decide` in Lean.
 - `bash verification/check.sh` and the verification tests pass.
 

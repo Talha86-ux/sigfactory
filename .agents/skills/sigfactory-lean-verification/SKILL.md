@@ -19,7 +19,7 @@ lean --version
 mkdir -p tmp
 run=$(mktemp -d "$PWD/tmp/lean-verification.XXXXXX")
 bundle exec ruby verification/dependencies/cache_shop.rb "$run/cache"
-bash verification/lean_smoke.sh "$run/cache" "$run/smoke"
+bash verification/pipeline/lean_smoke.sh "$run/cache" "$run/smoke"
 ~~~
 
 Use an existing verified shop cache in the last command to reuse downloads. The cache fetcher uses the fixture lockfile and SHA-256 checksums. Choose a cache for the Ruby platform in use and keep the lockfiles intact if setup fails. A native archive or installation may require a compatible Ruby build, headers, and compiler.

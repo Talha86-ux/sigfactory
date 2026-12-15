@@ -333,7 +333,7 @@ every time, and so is a conformance that runs in the application of the run
 A reused evidence file carries `reused_from` (the time and commit of the
 kept run), and `evidence_check.rb` counts them.
 
-Measured on 2026-12-14 with the shop smoke (`lean_smoke.sh`): 162 s with
+Measured on 2026-12-14 with the shop smoke (`pipeline/lean_smoke.sh`): 162 s with
 no variable, 164 s cold, 134 s warm, with 16 of the 21 conformances reused. The
 evidence summary and every observation file were the same in the three
 runs:

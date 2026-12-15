@@ -5,7 +5,7 @@ set -euo pipefail
 cache=$(cd "${1:?expected verified shop archive cache}" && pwd)
 mkdir "${2:?expected new output directory}"
 output=$(cd "$2" && pwd)
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 printf 'Writing Lean verification output to %s\n' "$output"
 bundle exec ruby verification/dependencies/inventory.rb test/fixture/shop/Gemfile.lock "$cache" > "$output/inventory.json"
@@ -29,5 +29,5 @@ if ! bash verification/pipeline/check.sh test/fixture/shop "$cache" "$output/por
   tail -n 25 "$output/portable.log" >&2
   exit 1
 fi
-bundle exec ruby verification/application/call_verdicts.rb "$output/portable/checked"
+bundle exec ruby verification/pipeline/call_verdicts.rb "$output/portable/checked"
 printf 'Checked the shop fixture. See %s\n' "$output/portable/portable.json"

@@ -13,12 +13,14 @@ step() {
 }
 
 # A new experiment goes into the directory of the behavior it describes;
-# README.md lists the directories and the placement rule.
+# README.md lists the directories and the placement rule. This script is
+# the one entry point here: a script the pipeline runs, such as the shop
+# smoke plan, goes into pipeline/.
 # A reader of readers/ knows no stage, no contract, and no report, so it
 # loads gems and other readers alone, never a file of another folder.
 layout() {
   local flat reaching status=0
-  flat=$(find . -maxdepth 1 -type f \( -name '*.rb' -o -name '*.lean' \) | sort)
+  flat=$(find . -maxdepth 1 -type f \( -name '*.rb' -o -name '*.lean' -o \( -name '*.sh' ! -name check.sh \) \) | sort)
   if [[ -n $flat ]]; then
     printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
     status=1

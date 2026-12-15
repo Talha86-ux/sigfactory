@@ -6,15 +6,17 @@
 # how far an app is from a refactoring tool that needs every call typed.
 #
 #   ruby verification/targets/renamable.rb <run folder> <output folder> \
-#     --tydy <tydy checkout> [--top 10]
+#     --tydy <tydy checkout> [--top 10] [--workers N]
 #
 # The run folder is the output of rename_app.sh. Its checked folder
 # holds the app's files and the signatures after init.
 # The script runs scarp once there for the calls, then `tydy refs` for
 # every def under app/ and lib/, which reads those calls and writes
-# nothing; one tydy process answers them all. scarp must be on PATH.
+# nothing. Each of N tydy processes (one a processor by default) answers
+# every Nth method in one go; scarp must be on PATH.
 # Each answer stays in the output folder
 # (refs/), and summary.md holds the two tables.
+require "etc"
 require "fileutils"
 require "json"
 require "open3"
@@ -183,7 +185,7 @@ module Renamable
     "#{owners.include?(declaration[/\A[^#.]+/]) ? "app" : "library"} method #{declaration} returns untyped"
   end
 
-  def self.run(run_folder, output, tydy:)
+  def self.run(run_folder, output, tydy:, workers: Etc.nprocessors)
     root = File.expand_path("checked", run_folder)
     abort "#{root} is not there: give the folder that targets/run.sh wrote" unless File.directory?(root)
     FileUtils.mkdir_p("#{output}/refs")
@@ -199,11 +201,53 @@ module Renamable
     File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))
     started = Time.now
     asked = methods.each_with_index.reject { |_, index| File.exist?(refs_file(output, index)) }
-    ask(asked, output, root:, calls:, tydy:) unless asked.empty?
+    split(asked, output, root:, calls:, tydy:, workers:) unless asked.empty?
     File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds\n")
   end
 
   def self.refs_file(output, index) = format("%s/refs/%05d.jsonl", output, index)
+
+  # One process for every method still took six minutes on the largest
+  # target, on one of the runner's processors. So the methods are dealt out
+  # by index, every Nth to the same worker, and each worker writes into a
+  # folder of its own. merge then moves the answers into refs/, so refs/
+  # is the same as one process writes.
+  def self.split(asked, output, root:, calls:, tydy:, workers:)
+    workers = workers.clamp(1, asked.size)
+    folders = Array.new(workers) { "#{output}/workers/#{_1}" }
+    threads = folders.each_with_index.map do |folder, worker|
+      share = asked.select.with_index { |_, place| place % workers == worker }
+      FileUtils.mkdir_p("#{folder}/refs")
+      Thread.new { ask(share, folder, root:, calls:, tydy:) }
+    end
+    failures = threads.filter_map do |thread|
+      thread.value
+      nil
+    rescue StandardError => e
+      e.message
+    end
+    abort failures.join("\n") unless failures.empty?
+    merge(folders, output, asked.map(&:last))
+    FileUtils.rm_r("#{output}/workers")
+  end
+
+  # Moves each worker's answers into refs/, and stops when an index asked
+  # has no answer, or has one in two folders, or a folder holds one that
+  # was not asked: each would make the counts of a run wrong without a
+  # sign.
+  def self.merge(folders, output, indexes)
+    found = folders.flat_map { |folder| Dir.glob("#{folder}/refs/*.jsonl").map { [Integer(File.basename(_1, ".jsonl"), 10), _1] } }
+    by_index = found.group_by(&:first)
+    twice = by_index.select { _2.size > 1 }.keys.sort
+    raise "the index #{twice.join(', ')} was answered by two workers" unless twice.empty?
+    missing = indexes - by_index.keys
+    raise "no worker answered the index #{missing.sort.join(', ')}" unless missing.empty?
+    extra = by_index.keys - indexes
+    raise "a worker answered the index #{extra.sort.join(', ')}, which was not asked" unless extra.empty?
+
+    FileUtils.mkdir_p("#{output}/refs")
+    indexes.each { FileUtils.mv(by_index.fetch(_1).first.last, refs_file(output, _1)) }
+  end
 
   # One tydy process answers every method: a process a method read the
   # calls, the RBS, and the sources again each time, which took 25 of the
@@ -221,7 +265,7 @@ module Renamable
       stdout.each_line do |line|
         record = JSON.parse(line)
         method, index = pending.shift
-        abort "tydy answered #{record["method"]} where #{method&.target} was asked" unless method && record["method"] == method.target
+        raise "tydy answered #{record["method"]} where #{method&.target} was asked" unless method && record["method"] == method.target
 
         error = record["error"] ? "tydy: #{record["error"]}\n" : ""
         lines = record["lines"].map { JSON.generate(_1) + "\n" }.join
@@ -230,7 +274,7 @@ module Renamable
       err = reader.value
       wait.value
     end
-    abort "tydy refs --each stopped before #{pending.size} methods (exit #{status.exitstatus}):\n#{err.lines.last(10).join}" unless pending.empty?
+    raise "tydy refs --each stopped before #{pending.size} methods (exit #{status.exitstatus}):\n#{err.lines.last(10).join}" unless pending.empty?
   end
 
   # The answers read back: each method's result line, blockers, and
@@ -371,9 +415,10 @@ if $PROGRAM_NAME == __FILE__
     o.on("--tydy DIR") { options[:tydy] = File.expand_path(_1) }
     o.on("--top N", Integer) { options[:top] = _1 }
     o.on("--summary-only") { options[:summary_only] = true }
+    o.on("--workers N", Integer) { options[:workers] = _1 }
   end.parse!
-  abort "usage: renamable.rb <run folder> <output folder> --tydy DIR [--top N]" unless ARGV.size == 2 && options[:tydy]
+  abort "usage: renamable.rb <run folder> <output folder> --tydy DIR [--top N] [--workers N]" unless ARGV.size == 2 && options[:tydy]
   run_folder, output = ARGV
-  Renamable.run(run_folder, output, tydy: options[:tydy]) unless options[:summary_only]
+  Renamable.run(run_folder, output, tydy: options[:tydy], **options.slice(:workers)) unless options[:summary_only]
   Renamable.summary(run_folder, output, top: options[:top])
 end

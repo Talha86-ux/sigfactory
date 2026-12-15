@@ -130,7 +130,7 @@ It loads the schema into SQLite in the test copy. The schema load needs no Redis
 ## Count what tydy can rename
 
 `rename_app.sh` makes a plain Git clone at the pin and copies in the Steepfile, config, bundle files and signatures from the app after `sigfactory init`.
-`renamable.rb` asks about each distinct method defined under `app/` and `lib/`. Tydy searches the checked files and also the Ruby files and templates Git lists, including untracked files Git does not ignore. The old portable folder left out files outside the check.
+`renamable.rb` asks about each distinct method defined under `app/` and `lib/`. It deals the methods out to one tydy process a processor (`--workers N` sets how many), each answering every Nth method, and merges their answers into `refs/` in the order the methods were found; it stops when an answer is missing or comes twice. Tydy searches the checked files and also the Ruby files and templates Git lists, including untracked files Git does not ignore. The old portable folder left out files outside the check.
 
 The first share counts every method asked about. The second drops names fixed by an outside use, including routes among the assumptions. A refusal counts once under the first reason that applies (missing type, unchecked file, interface, fixed name, other). Folder and interface counts include all blockers, once per method per folder or interface. Template lines count blockers.
 

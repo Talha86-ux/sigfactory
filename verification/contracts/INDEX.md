@@ -447,6 +447,18 @@ pluck of a NOT NULL integer, string, text, boolean, or datetime column on the cl
 - Takes for true: The code does not assign nil to a column of a record in a loaded relation before it plucks the relation
 - Lean model: none
 
+### subqueries
+
+A relation is a value of any where key, column or belongs_to, and is read as a subquery; a relation of a model with the implicit id needs no select.
+
+- Folder: [gems/activerecord/subqueries](gems/activerecord/subqueries/)
+- Reads the signatures after: `model_keys`
+- Stands on activerecord: 5 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: No code registers another predicate handler for a relation
+- Takes for true: A model whose table has the implicit id column does not set another primary key outside its class body
+- Lean model: [Subqueries.lean](gems/activerecord/subqueries/Subqueries.lean)
+
 ## After the stage `model_members`
 
 ### association_macros

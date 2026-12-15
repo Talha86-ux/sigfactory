@@ -33,10 +33,10 @@ class PortableModelSheet
   ORDER = {
     model: %i[types macros aliases virtual_attributes nested_attributes validations enums aggregates pluck where joins create
       construction writers index predicates dirty order last factories string_builders],
-    collection: %i[where create pluck aggregates each joins query_methods order last],
+    collection: %i[where create pluck aggregates each joins query_methods order last subquery],
     chain: %i[where],
-    relation: %i[where finders pluck aggregates each distinct joins includes order last class_methods],
-    left: %i[where distinct pluck]
+    relation: %i[where finders pluck aggregates each distinct joins includes order last class_methods subquery],
+    left: %i[where distinct pluck subquery]
   }.freeze
 
   attr_reader :name, :model, :klass, :target, :write, :where, :pluck, :stored, :facts

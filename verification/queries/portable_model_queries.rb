@@ -729,9 +729,12 @@ module PortableModelQueries
     fields_type = sheet.write.map { |key, type| "?#{key}: #{type}" }.join(", ")
     values = survey.observation["where_values"]
     associations = model.fetch(:associations).filter_map { _1[:name] if _1[:kind] == :belongs_to && _1[:type] }
+    # A contract may name a type that every key takes besides its own, such
+    # as a relation, which Active Record reads as a subquery on any key.
+    relation = sheet.facts[:where_relation]
     query_fields = query_types.map { |key, type|
       arms = associations.include?(key) ? where_association(type, values) : where_column(type, values)
-      "?#{key}: #{arms}"
+      "?#{key}: #{arms}#{" | #{relation}" if relation}"
     }.join(", ")
     # A column no type is read for, such as a float, and a belongs_to the
     # contract did not resolve still name a condition Active Record reads:
@@ -888,7 +891,7 @@ module PortableModelQueries
   def self.row(survey, sheet)
     found = ->(*names) { names.to_h { [_1, sheet.facts.fetch(_1)] } }
     { name: sheet.name, fields: sheet.write, query_types: sheet.where,
-      **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key),
+      **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key), where_relation: sheet.facts[:where_relation],
       pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
       **found.(:collection, :class_pluck, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :money_fields, :class_aggregates,

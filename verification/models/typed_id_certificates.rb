@@ -37,8 +37,14 @@ module TypedIdCertificates
       filters = finder.overloads.map { _1.method_type.type.required_keywords[field.to_sym]&.type }.compact
       raise "Changed typed finder input" unless filters == [expected]
       query_input = RBS::Parser.parse_type("#{input} | ::Array[#{input}]")
+      # The subqueries contract adds a relation as the last arm of every
+      # key and certifies that arm itself; the identifier owns the others.
+      queried = query.type.optional_fields.fetch(field.to_sym)
+      if queried.is_a?(RBS::Types::Union) && queried.types.last.to_s == "::ActiveRecord::_Subquery"
+        queried = RBS::Types::Union.new(types: queried.types[0...-1], location: nil)
+      end
       raise "Changed identifier use in queries" unless creation.type.optional_fields.fetch(field.to_sym) == expected &&
-        query.type.optional_fields.fetch(field.to_sym) == query_input
+        queried == query_input
     end
     report.fetch("readers").each do |row|
       expected = "::Array[::#{row.fetch('nominal')}?]"

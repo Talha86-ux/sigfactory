@@ -155,9 +155,13 @@ module ModelQueryCertificates
       raise "Changed create fields" unless record.fields.empty? && actual == row.fetch("fields")
       query_aliases = model.grep(RBS::AST::Declarations::TypeAlias).select { _1.name.to_s == "query_attributes" }
       values = source["where_values"]
+      # The subqueries contract names the type of a relation, which it
+      # certifies on its own; here it is only one more arm on every key.
+      subquery = row["where_relation"]
+      raise "Invalid where relation" unless subquery.nil? || subquery.match?(/\A(::[A-Z_]\w*)+\z/)
       expected_query = row.fetch("query_types").map { |key, type|
         arms = row.fetch("where_associations").include?(key) ? PortableModelQueries.where_association(type, values) : PortableModelQueries.where_column(type, values)
-        "?#{key}: #{arms}"
+        "?#{key}: #{arms}#{" | #{subquery}" if subquery}"
       }.join(", ")
       # A column with no type, or a belongs_to with no target, names a
       # condition whose value stays untyped.

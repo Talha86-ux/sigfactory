@@ -228,14 +228,15 @@ module Contracts
       defined?(RunEvidence) ? RunEvidence.observing(&) : yield
     end
 
-    # A table of the conformance's own, in the database in memory.
-    def table(name, &columns)
+    # A table of the conformance's own, in the database in memory, with
+    # create_table's options, such as `id: false`.
+    def table(name, **options, &columns)
       raise "#{@name} makes a table and did not ask for a database in memory" unless @database
       unless ActiveRecord::Base.connection_db_config.database == ":memory:"
         raise "#{@name} needs a database in memory, and the application gave #{ActiveRecord::Base.connection_db_config.database}"
       end
       ActiveRecord::Schema.verbose = false
-      ActiveRecord::Schema.define { create_table(name, &columns) }
+      ActiveRecord::Schema.define { create_table(name, **options, &columns) }
     end
 
     # Runs each case of the model. The block gets the key and the input named

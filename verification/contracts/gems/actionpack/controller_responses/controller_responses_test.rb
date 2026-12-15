@@ -33,7 +33,7 @@ class ControllerResponsesTest < Minitest::Test
     end
   RUBY
 
-  SEEN = { head: { result: true, status: 204, double_render: true },
+  SEEN = { head: { result: true, status: 204, double_render: true }, options: { result: true, header: "/records" },
     formats: { html: { result: 302, status: 302, selected: "html" }, turbo_stream: { result: true, status: 204, selected: "turbo_stream" } },
     no_block: nil, unknown_format: true, duplicate: true }.freeze
 
@@ -61,12 +61,13 @@ class ControllerResponsesTest < Minitest::Test
     assert_equal <<~RBS, text
       module ::ActionController::MimeResponds
         class Collector
-          def html: () { () -> top } -> void
-          def turbo_stream: () { () -> top } -> void
+          def html: () ?{ () -> top } -> void
+          def turbo_stream: () ?{ () -> top } -> void
         end
       end
       class ::ActionController::Base
-        def head: (::Integer | ::Symbol | nil) -> true
+        def head: (::Integer | ::Symbol | nil, ?::Hash[untyped, untyped]) -> true
+                | (::Integer | ::Symbol | nil, **untyped) -> true
         def respond_to: () { (::ActionController::MimeResponds::Collector) -> void } -> top
       end
       class ::ParcelsController

@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# The contract of `redirect_to` in a controller: it takes a string or a
-# named route with no required parts, a status, the flash types Rails
-# adds, `flash:`, and `allow_other_host:`, and returns the status it gave
-# the response. README.md beside this file says what it stands on.
+# The contract of `redirect_to` in a controller: it takes a string, a
+# named route with no required parts, or a Hash of URL options, a status,
+# the flash types Rails adds, `flash:`, and `allow_other_host:`, and
+# returns the status it gave the response. Keywords with no URL before
+# them are the Hash of URL options. README.md beside this file says what it stands on.
 #
 # Boundary: this file reads the locked source, the routes and the
 # parameter contract of the stages before, and what the conformance saw,
@@ -14,7 +15,7 @@ require_relative "../../../contract"
 
 module Contracts
   class Redirects < Contract
-    about "redirect_to in a controller: a string or a named route, a status, and the flash keys Rails adds, returning the status."
+    about "redirect_to in a controller: a string, a named route, or URL options, a status, and the flash keys Rails adds, returning the status."
     after "cookie_writers"
 
     stands_on "actionpack",
@@ -24,13 +25,16 @@ module Contracts
         "def redirect_to(options = {}, response_options = {})", "raise AbstractController::DoubleRenderError if response_body",
         "proposed_status = _extract_redirect_to_status(options, response_options)", 'self.response_body = ""',
         "self.status        = proposed_status", "ActionDispatch::Response.rack_status_code(response_options[:status])",
-        "allow_other_host = response_options.delete(:allow_other_host)", "url_for(options)"
+        "allow_other_host = response_options.delete(:allow_other_host)", "url_for(options)",
+        "if options.is_a?(Hash) && options.key?(:status)", "ActionDispatch::Response.rack_status_code(options.delete(:status))",
+        "elsif response_options.key?(:status)"
       ],
       "lib/action_controller/metal/instrumentation.rb" => [
         'ActiveSupport::Notifications.instrument("redirect_to.action_controller", request: request) do |payload|',
         "result = super", "payload[:status]   = response.status", "result"
       ],
-      "lib/action_dispatch/routing/url_for.rb" => ["when Symbol", "HelperMethodBuilder.url.handle_string_call self, options"],
+      "lib/action_dispatch/routing/url_for.rb" => ["when Symbol", "HelperMethodBuilder.url.handle_string_call self, options",
+        "when Hash, ActionController::Parameters", "merged_url_options = options.to_h.symbolize_keys.reverse_merge!(url_options)"],
       "lib/action_dispatch/routing/polymorphic_routes.rb" => [
         "def handle_string_call(target, str)", "target.public_send get_method_for_string str",
         '"#{prefix}#{str}_#{suffix}"'
@@ -121,18 +125,24 @@ module Contracts
       seen = page.observed
       raise "Symbol redirect dispatch changed" unless seen.fetch("symbols").values_at("known", "required", "missing") == [true, true, true]
       raise "Unexpected flash evidence" unless seen.fetch("flash").values_at("notice", "alert", "flash", "ignored", "external") == [true] * 5
+      raise "URL options dispatch changed" unless seen.fetch("urls") == URLS
       routes = page.report[:contracts][:routes]
       destinations = symbol_destinations(routes)
       keywords = "?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]"
       lines = ["(::String, #{keywords}) -> ::Integer", "(::String, redirect_options) -> ::Integer"]
       lines << "(redirect_route, #{keywords}) -> ::Integer" unless destinations.empty?
       lines << "(redirect_route, redirect_options) -> ::Integer" unless destinations.empty?
+      # URL options: a Hash before the response options, or keywords alone,
+      # which Ruby hands over as that Hash. A flash type among them is a
+      # part of the URL, so the keywords alone take any name.
+      lines.push("(redirect_url, #{keywords}) -> ::Integer", "(redirect_url, redirect_options) -> ::Integer", "(**untyped) -> ::Integer")
       body = +""
       body << "  type redirect_route = #{destinations.map { ":#{_1}" }.join(" | ")}\n" unless destinations.empty?
       body << "  def redirect_to: #{lines.join("\n                 | ")}\n"
       page.add(<<~RBS)
         class ::ActionController::Base
           type redirect_status = ::Integer | ::Symbol
+          type redirect_url = ::Hash[::Symbol | ::String, untyped]
           type redirect_options = { ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped] }
         #{body.chomp}
         end
@@ -142,6 +152,12 @@ module Contracts
     end
 
     NONE = "Ruby::UnresolvedOverloading"
+    # What the conformance must see of URL options: keywords alone go to
+    # url_for with the status taken out of them and a flash type left in
+    # the URL, and a Hash before the response options takes the flash
+    # types from those, and its own status first.
+    URLS = { "keywords" => [303, 303, "http://test.host/records/1?notice=saved", nil],
+             "hash" => [303, 303, "http://test.host/records/2", "saved"], "status" => [307, 307] }.freeze
 
     def self.examples(probe, report)
       probe.inherits "::ActionController::Base"
@@ -158,6 +174,11 @@ module Contracts
       probe.accepts 'redirect_to("/records", { notice: "Saved", status: :see_other })', as: "::Integer"
       probe.refuses 'redirect_to("/records", message: "Saved")', as: "::Integer", because: mismatch
       probe.refuses 'redirect_to("/records", flash: "Saved")', as: "::Integer", because: NONE
+      probe.accepts 'redirect_to(action: :show, id: 1)', as: "::Integer"
+      probe.accepts 'redirect_to({ action: :show, id: 1 }, notice: "Saved")', as: "::Integer"
+      probe.refuses 'redirect_to({ action: :show }, message: "Saved")', as: "::Integer", because: NONE
+      probe.accepts 'redirect_to({ "action" => "show" })', as: "::Integer"
+      probe.refuses "redirect_to({ 1 => 2 })", as: "::Integer", because: NONE
       return if destinations.empty?
       symbol = destinations.first
       probe.accepts "redirect_to(:#{destinations.last})", as: "::Integer" if destinations.last != symbol
@@ -179,6 +200,7 @@ module Contracts
       aliases = members.grep(RBS::AST::Declarations::TypeAlias).to_h { [_1.name.to_s, _1.type] }
       options = aliases["redirect_options"]
       raise "Changed redirect options" unless options.is_a?(RBS::Types::Record)
+      raise "Changed URL options" unless aliases["redirect_url"].to_s == "::Hash[::Symbol | ::String, untyped]"
       route = aliases["redirect_route"]
       definitions = signatures.methods("ActionController::Base", :redirect_to, kind: :instance)
       raise "Missing or ambiguous redirect method" unless definitions.one?
@@ -186,7 +208,8 @@ module Contracts
       # What stays in Ruby is the shape around the types: the positional
       # parameters and the result of each overload, which the contract
       # writes from a literal of its own and no observation decides.
-      expected = ["(::String, keywords) -> ::Integer", "(::String, redirect_options) -> ::Integer"]
+      expected = ["(::String, keywords) -> ::Integer", "(::String, redirect_options) -> ::Integer",
+        "(redirect_url, keywords) -> ::Integer", "(redirect_url, redirect_options) -> ::Integer", "(**untyped) -> ::Integer"]
       expected.push("(redirect_route, keywords) -> ::Integer", "(redirect_route, redirect_options) -> ::Integer") if route
       raise "Changed redirect method" unless shapes.map(&:first).sort == expected.sort
       ([rows(options.fields, options.optional_fields)] + shapes.map(&:last).reject(&:empty?)).each do |written|
@@ -211,8 +234,15 @@ module Contracts
 
       # The positional parameters and the result of an overload, written
       # with its keywords left out, and the keywords as Lean holds them.
+      # The overload of keywords alone is the Hash of URL options, and has
+      # no keyword for Lean.
       def split(method_type)
         function = method_type.type
+        if function.is_a?(RBS::Types::Function) && function.rest_keywords && function.required_positionals.empty? &&
+            function.optional_positionals.empty? && function.rest_positionals.nil? && function.trailing_positionals.empty? &&
+            function.required_keywords.empty? && function.optional_keywords.empty? && method_type.block.nil?
+          return ["(**#{function.rest_keywords.type}) -> #{function.return_type}", []]
+        end
         unless function.is_a?(RBS::Types::Function) && function.optional_positionals.empty? && function.rest_positionals.nil? &&
             function.trailing_positionals.empty? && function.rest_keywords.nil? && method_type.block.nil?
           raise "Changed redirect method"

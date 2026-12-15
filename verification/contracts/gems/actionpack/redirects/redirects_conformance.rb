@@ -2,7 +2,8 @@
 
 # Runs redirect_to in controllers of the booted application: the status a
 # redirect returns and gives the response, a second redirect, the
-# notification Rails wraps it in, the flash keys, and a symbol destination.
+# notification Rails wraps it in, the flash keys, a symbol destination, and
+# URL options as keywords and as a Hash.
 # It hands the contract each status it saw and what the flash and the
 # symbols did.
 
@@ -78,7 +79,29 @@ Contracts::Conformance.run("redirects", plan: :required) do |check|
     symbols = { known: known_result.is_a?(Integer) && known.response.location == "http://test.host/",
                 required: raises.(ArgumentError) { controller.(routed).redirect_to(:user) },
                 missing: raises.(NoMethodError) { controller.(routed).redirect_to(:missing) } }
-    { redirects: rows, instrumented:, flash:, symbols: }
+    # A Hash goes to url_for, after its status is taken out. Keywords with
+    # no URL before them are that Hash, so a flash type among them is a
+    # part of the URL. A Hash may name its options by strings. The routes
+    # are a set of the conformance's own.
+    routes = ActionDispatch::Routing::RouteSet.new
+    routes.draw { get "records/:id" => "records#show" }
+    with_routes = Class.new(ActionController::Base) { include routes.url_helpers }
+    url = lambda do
+      instance = controller.(with_routes)
+      # The location of a URL with a query is filtered through the request.
+      instance.response.request = instance.request
+      instance
+    end
+    by_keywords = url.()
+    given = by_keywords.redirect_to(controller: "records", action: "show", id: 1, status: :see_other, notice: "saved")
+    keywords = [given, by_keywords.response.status, by_keywords.response.location, by_keywords.flash[:notice]]
+    by_hash = url.()
+    given = by_hash.redirect_to({ "controller" => "records", "action" => "show", "id" => 2 }, notice: "saved", status: :see_other)
+    from_hash = [given, by_hash.response.status, by_hash.response.location, by_hash.flash[:notice]]
+    both = url.()
+    given = both.redirect_to({ controller: "records", action: "show", id: 3, status: 307 }, status: 301)
+    urls = { keywords:, hash: from_hash, status: [given, both.response.status] }
+    { redirects: rows, instrumented:, flash:, symbols:, urls: }
   end
   check.saw(**seen)
 end

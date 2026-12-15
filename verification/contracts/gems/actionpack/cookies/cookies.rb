@@ -26,7 +26,9 @@ module Contracts
         "self.cookie_jar = Cookies::CookieJar.build(self, cookies)", "include RequestCookieMethods",
         "@cookies[name.to_s]", "@cookies[name.to_s] = value", "value = options[:value]",
         "@permanent ||= PermanentCookieJar.new(self)", "@signed ||= SignedKeyRotatingCookieJar.new(self)",
-        "@encrypted ||= EncryptedKeyRotatingCookieJar.new(self)", "value = serializer.load(dumped)"
+        "@encrypted ||= EncryptedKeyRotatingCookieJar.new(self)", "value = serializer.load(dumped)",
+        "def each(&block)", "@cookies.each(&block)", "def delete(name, options = {})",
+        "return unless @cookies.has_key? name.to_s", "value = @cookies.delete(name.to_s)", "@delete_cookies[name.to_s] = options"
       ]
     stands_on "rack",
       "lib/rack/request.rb" => ["hash.replace Utils.parse_cookies_header(string)", "string = get_header(HTTP_COOKIE)"],
@@ -37,6 +39,9 @@ module Contracts
     assumes "standard Rails request and cookie dispatch", "Rack cookie cache derives from an HTTP header",
       "no middleware or application replacement of Rack's parsed cookie cache"
 
+    # each yields names as strings: the jar keeps each name as a string,
+    # from the header and from each write. delete gives the value it
+    # removed, or nil for a name the jar lacks, so it reads as top.
     SIGNATURES = <<~RBS
       module ::ActionDispatch
         class Request
@@ -54,6 +59,9 @@ module Contracts
             include ChainedCookieJars
             def []: (cookie_name) -> top
             def []=: (cookie_name, top) -> void
+            def each: () { ([::String, top]) -> void } -> ::Hash[::String, top]
+                    | () -> ::Enumerator[[::String, top], ::Hash[::String, top]]
+            def delete: (cookie_name, ?::Hash[untyped, untyped]) -> top
           end
           class AbstractCookieJar
             include ChainedCookieJars
@@ -78,10 +86,16 @@ module Contracts
       # The controllers are declared with their parents by the parameter
       # contract; with no such ancestry there is no controller to type.
       page.stop("no verified controller ancestry") unless page.wrote("strong_parameters")
-      page.observed
+      page.observed(walked: WALKED, deleted: DELETED)
       page.add(SIGNATURES)
       page.note(unresolved_values: ["in-memory jar writes can hold arbitrary Ruby objects", "decoded values depend on the serializer and writers"])
     end
+
+    # What the conformance must see for each and delete: each yields the
+    # names as strings with their values and gives the hash it walked, and
+    # delete gives the value it removed, then nil for a name the jar lacks.
+    WALKED = [[%w[one 1], %w[two 2]], "Hash"].freeze
+    DELETED = ["1", nil].freeze
 
     SIGNED = "::ActionDispatch::Cookies::SignedKeyRotatingCookieJar"
 
@@ -91,6 +105,9 @@ module Contracts
       probe.accepts "cookies.permanent.signed", as: SIGNED
       probe.accepts "cookies.encrypted", as: "::ActionDispatch::Cookies::EncryptedKeyRotatingCookieJar"
       probe.accepts "cookies[:count] = 42", as: "void"
+      probe.accepts 'cookies.each { |name, _value| name.start_with?("a") }', as: "::Hash[::String, top]"
+      probe.accepts "cookies.delete(:count)", as: "top"
+      probe.refuses "cookies.delete(:count)", as: "::String?"
       probe.refuses 'request.cookies["flag"]', as: "::String"
       probe.refuses "cookies[:count]", as: "::String?"
       probe.refuses "cookies.signed[:count]", as: "::String?"

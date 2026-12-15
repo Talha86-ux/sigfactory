@@ -27,10 +27,13 @@ module Contracts
       "lib/action_controller/base.rb" => ["include ConditionalGet", "include MimeResponds"],
       "lib/action_controller/metal/conditional_get.rb" => ["include Head"],
       "lib/action_controller/metal/head.rb" => ["def head(status, options = nil)", "raise ::AbstractController::DoubleRenderError if response_body",
+        "if options", "location = options.delete(:location)", "content_type = options.delete(:content_type)", "options.each do |key, value|",
+        'headers[key.to_s.split(/[-_]/).each { |v| v[0] = v[0].upcase }.join("-")] = value.to_s',
         "self.status = status", 'self.response_body = ""', "true"],
       "lib/action_controller/metal/mime_responds.rb" => [
         ["def respond_to(*mimes)", "def respond_to(*mimes, &block)"], "if format = collector.negotiate_format(request)", "response = collector.response",
-        "response.call if response", "raise ActionController::UnknownFormat", "@responses[mime_type] ||= if block_given?",
+        "response.call if response", "raise ActionController::UnknownFormat", "def custom(mime_type, &block)", "@responses[mime_type] ||= if block_given?",
+        "VariantCollector.new(@variant)",
         "elsif response.nil? || response.arity == 0 # `format.html` - just a format, call its block"
       ],
       "lib/action_dispatch/http/mime_negotiation.rb" => ["def negotiate_mime(order)", "return priority", "order.include?(Mime::ALL) ? format : nil"],
@@ -49,9 +52,13 @@ module Contracts
     # What the conformance must see for the signatures of head and
     # respond_to to hold.
     HEAD = { result: true, status: 204, double_render: true }.freeze
+    # head with options: a key other than location and content_type is a
+    # header, its words capitalized and joined by "-", and its value as
+    # text.
+    OPTIONS = { result: true, header: "/records" }.freeze
 
     def self.write(page)
-      seen = page.observed(head: HEAD, no_block: nil, unknown_format: true, duplicate: true)
+      seen = page.observed(head: HEAD, options: OPTIONS, no_block: nil, unknown_format: true, duplicate: true)
       # The wrappers are read from the controllers that the parameter
       # contract declared; with none, there is nothing to write.
       parameters = page.wrote("strong_parameters")
@@ -67,11 +74,12 @@ module Contracts
       rbs = +<<~RBS
         module ::ActionController::MimeResponds
           class Collector
-        #{formats.map { "    def #{_1}: () { () -> top } -> void" }.join("\n")}
+        #{formats.map { "    def #{_1}: () ?{ () -> top } -> void" }.join("\n")}
           end
         end
         class ::ActionController::Base
-          def head: (::Integer | ::Symbol | nil) -> true
+          def head: (::Integer | ::Symbol | nil, ?::Hash[untyped, untyped]) -> true
+                  | (::Integer | ::Symbol | nil, **untyped) -> true
           def respond_to: () { (::ActionController::MimeResponds::Collector) -> void } -> top
         end
       RBS
@@ -165,6 +173,9 @@ module Contracts
       probe.inherits "::ActionController::Base"
       probe.accepts "head(:no_content)", as: "true"
       probe.refuses "head(:no_content)", as: "::Integer"
+      probe.accepts 'head(:ok, x_location: "/records")', as: "true"
+      probe.refuses 'head(:ok, x_location: "/records")', as: "::Integer"
+      probe.accepts "respond_to { |reply| reply.html }", as: "top"
       probe.accepts "respond_to { |reply| reply.html { head(:accepted) } } #: true", as: "true"
       probe.refuses "respond_to { |reply| reply.html { head(:accepted) } } #: true", as: "::Integer"
     end
@@ -188,8 +199,10 @@ module Contracts
       end
       if report["controller"]
         observed = { true => "ReturnKind.affirmative" }.fetch(seen.fetch("head").fetch("result"))
-        lean.state "#{observed} = #{RETURN_KINDS.fetch(signatures.returns('ActionController::Base', :head).to_s)}", by: "rfl",
-          about: "The written head gives what the conformance saw head give."
+        head, = signatures.methods("ActionController::Base", :head)
+        written = head.overloads.map { RETURN_KINDS.fetch(_1.method_type.type.return_type.to_s) }.uniq
+        lean.state "#{lean.list([observed])} = #{lean.list(written)}", by: "rfl",
+          about: "Each overload of the written head gives what the conformance saw head give."
       end
       report.fetch("wrappers").each do |row|
         definition, = signatures.methods(row.fetch("owner"), row.fetch("method"), kind: :instance)

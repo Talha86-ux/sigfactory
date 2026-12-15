@@ -20,7 +20,8 @@ class CookiesTest < Minitest::Test
   SOURCES = { "lib/rack/utils.rb" => { gem: "rack-0.0.0", sha256: "f" * 64 } }.freeze
   SEEN = { initial: ["parcel", nil, nil], in_memory: 42, after_wire: "42", signed_false: false, encrypted: ["stamp", 42],
     invalid: [nil, nil], jars: %w[CookieJar PermanentCookieJar SignedKeyRotatingCookieJar EncryptedKeyRotatingCookieJar
-      SignedKeyRotatingCookieJar].map { "ActionDispatch::Cookies::#{_1}" } }.freeze
+      SignedKeyRotatingCookieJar].map { "ActionDispatch::Cookies::#{_1}" },
+    walked: [[%w[one 1], %w[two 2]], "Hash"], deleted: ["1", nil] }.freeze
 
   WRITTEN = <<~RBS
     class ::Parcel
@@ -41,6 +42,9 @@ class CookiesTest < Minitest::Test
           include ChainedCookieJars
           def []: (cookie_name) -> top
           def []=: (cookie_name, top) -> void
+          def each: () { ([::String, top]) -> void } -> ::Hash[::String, top]
+                  | () -> ::Enumerator[[::String, top], ::Hash[::String, top]]
+          def delete: (cookie_name, ?::Hash[untyped, untyped]) -> top
         end
         class AbstractCookieJar
           include ChainedCookieJars

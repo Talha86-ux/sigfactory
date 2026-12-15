@@ -3,7 +3,8 @@
 # Calls head and respond_to on a controller of the booted shop: head gives
 # true with an empty 204 response and refuses a second render, each
 # registered format runs its own arm (a redirect for HTML, head for Turbo
-# Stream where turbo-rails registers it), a format with no block gives
+# Stream where turbo-rails registers it), head with options sets each
+# other key as a header, a format with no block gives
 # nil, an unregistered format raises, and the first block of a format
 # wins. It hands the contract what it saw.
 
@@ -41,6 +42,10 @@ Contracts::Conformance.run("controller_responses", plan: :required) do |check|
     check.holds("head gives true with an empty 204 response") { result == true && plain.response.status == 204 && plain.response.body == "" }
     double_render = raises.(AbstractController::DoubleRenderError) { plain.head(:accepted) }
     check.holds("a second head raises") { double_render }
+    headed = controller.("text/html")
+    optioned = headed.head(:ok, x_location: "/records")
+    header = headed.response.headers["X-Location"]
+    check.holds("head with options gives true and sets each other key as a header") { optioned == true && header == "/records" }
 
     formats = media.to_h do |format, accept|
       instance = controller.(accept)
@@ -59,7 +64,7 @@ Contracts::Conformance.run("controller_responses", plan: :required) do |check|
       reply.html { true }
       reply.html { false }
     end
-    { head: { result: true, status: 204, double_render: }, formats:, no_block:, unknown_format: missing, duplicate: }
+    { head: { result: true, status: 204, double_render: }, options: { result: optioned, header: }, formats:, no_block:, unknown_format: missing, duplicate: }
   end
   check.saw(**seen)
 end

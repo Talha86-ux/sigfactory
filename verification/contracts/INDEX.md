@@ -299,7 +299,7 @@ Request cookies and cookie jars: the parsed header gives a String or nil, a cont
 
 - Folder: [gems/actionpack/cookies](gems/actionpack/cookies/)
 - Reads the signatures after: `controller_tests`
-- Stands on actionpack: 15 lines of 5 files
+- Stands on actionpack: 21 lines of 5 files
 - Stands on rack: 5 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request and cookie dispatch
@@ -319,11 +319,11 @@ SecureRandom.hex gives a String, and the signed cookies a controller fills with 
 
 ### redirects
 
-redirect_to in a controller: a string or a named route, a status, and the flash keys Rails adds, returning the status.
+redirect_to in a controller: a string, a named route, or URL options, a status, and the flash keys Rails adds, returning the status.
 
 - Folder: [gems/actionpack/redirects](gems/actionpack/redirects/)
 - Reads the signatures after: `cookie_writers`
-- Stands on actionpack: 30 lines of 8 files
+- Stands on actionpack: 35 lines of 8 files
 - Stands on activesupport: 3 lines of 2 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
@@ -352,7 +352,7 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 
 - Folder: [gems/actionpack/controller_responses](gems/actionpack/controller_responses/)
 - Reads the signatures after: `routed`
-- Stands on actionpack: 20 lines of 6 files
+- Stands on actionpack: 27 lines of 6 files
 - Its part `turbo` stands on turbo-rails: 1 line of 1 file, which the conformance does not load
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails controller and MIME dispatch
@@ -524,6 +524,17 @@ A model method that is one expression over typed readers: present?, split with a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application redefines present?, blank?, or empty? on the classes a reader returns
 - Lean model: [ReaderExpressions.lean](gems/activesupport/reader_expressions/ReaderExpressions.lean)
+
+### perform_all_later
+
+ActiveJob.perform_all_later gives nil.
+
+- Folder: [gems/activejob/perform_all_later](gems/activejob/perform_all_later/)
+- Reads the signatures after: `reader_expressions`
+- Stands on activejob: 5 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the application redefines ActiveJob.perform_all_later
+- Lean model: [PerformAllLater.lean](gems/activejob/perform_all_later/PerformAllLater.lean)
 
 ## After the stage `model_surface`
 

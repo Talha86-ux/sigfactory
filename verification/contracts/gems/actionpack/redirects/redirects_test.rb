@@ -20,16 +20,21 @@ WRITTEN = <<~RBS
   end
   class ::ActionController::Base
     type redirect_status = ::Integer | ::Symbol
+    type redirect_url = ::Hash[::Symbol | ::String, untyped]
     type redirect_options = { ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped] }
     type redirect_route = :root | :stamps
     def redirect_to: (::String, ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]) -> ::Integer
                    | (::String, redirect_options) -> ::Integer
                    | (redirect_route, ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]) -> ::Integer
                    | (redirect_route, redirect_options) -> ::Integer
+                   | (redirect_url, ?status: redirect_status, ?allow_other_host: boolish, ?notice: untyped, ?alert: untyped, ?flash: ::Hash[untyped, untyped]) -> ::Integer
+                   | (redirect_url, redirect_options) -> ::Integer
+                   | (**untyped) -> ::Integer
   end
 RBS
 SEEN = { "symbols" => { "known" => true, "required" => true, "missing" => true },
-         "flash" => { "notice" => true, "alert" => true, "flash" => true, "ignored" => true, "external" => true } }.freeze
+         "flash" => { "notice" => true, "alert" => true, "flash" => true, "ignored" => true, "external" => true },
+         "urls" => Contracts::Redirects::URLS }.freeze
 ROUTES = { observation: { "paths" => [{ "name" => "root_path", "required" => [] }, { "name" => "parcel_path", "required" => ["id"] },
   { "name" => "stamps_path", "required" => [] }], "unresolved_helpers" => {} } }.freeze
 

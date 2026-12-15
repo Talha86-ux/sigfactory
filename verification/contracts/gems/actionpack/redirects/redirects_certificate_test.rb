@@ -39,9 +39,11 @@ class RedirectsCertificateTest < Minitest::Test
     route = symbols.empty? ? "" : "  type redirect_route = #{symbols.map { ":#{_1}" }.join(" | ")}\n"
     lines = ["(::String, #{written.join(", ")}) -> ::Integer", "(::String, redirect_options) -> ::Integer"]
     lines.push("(redirect_route, #{written.join(", ")}) -> ::Integer", "(redirect_route, redirect_options) -> ::Integer") unless symbols.empty?
+    lines.push("(redirect_url, #{written.join(", ")}) -> ::Integer", "(redirect_url, redirect_options) -> ::Integer", "(**untyped) -> ::Integer")
     <<~RBS
       class ::ActionController::Base
         type redirect_status = ::Integer | ::Symbol
+        type redirect_url = ::Hash[::Symbol | ::String, untyped]
         type redirect_options = { #{written.join(", ")} }
       #{route.chomp}
         def redirect_to: #{lines.join("\n                 | ")}

@@ -4,7 +4,7 @@
 # for: Lean accepts the wrappers whose written unions cover their arms and
 # the formats whose arms gave what the model chooses, and refuses an arm
 # taken out of the written union, a format that gave another kind, and a
-# head that the RBS alone says is an Integer. Each case runs `certify` and
+# head, with or without options, that the RBS alone says is an Integer. Each case runs `certify` and
 # Lean on a made-up output folder, so it needs `lean` and no application.
 
 require "minitest/autorun"
@@ -15,7 +15,8 @@ class ControllerResponsesCertificateTest < Minitest::Test
 
   SIGNATURES = <<~RBS
     class ::ActionController::Base
-      def head: (::Integer | ::Symbol | nil) -> true
+      def head: (::Integer | ::Symbol | nil, ?::Hash[untyped, untyped]) -> true
+              | (::Integer | ::Symbol | nil, **untyped) -> true
     end
     class ::ParcelsController
       def show: () -> (true)
@@ -50,7 +51,11 @@ class ControllerResponsesCertificateTest < Minitest::Test
   end
 
   def test_a_head_that_the_rbs_alone_says_is_an_integer_is_refused
-    refute accepted(signatures: SIGNATURES.sub("nil) -> true", "nil) -> ::Integer")).first
+    refute accepted(signatures: SIGNATURES.sub("untyped]) -> true", "untyped]) -> ::Integer")).first
+  end
+
+  def test_a_head_whose_overload_with_keywords_the_rbs_alone_says_is_an_integer_is_refused
+    refute accepted(signatures: SIGNATURES.sub("**untyped) -> true", "**untyped) -> ::Integer")).first
   end
 
   def test_a_wrapper_made_public_in_the_rbs_alone_is_refused

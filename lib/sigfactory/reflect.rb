@@ -197,7 +197,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 26,
+        sigfactory: 27,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -218,6 +218,7 @@ module Sigfactory
         config_options: config_options,
         load_hooks: load_hooks,
         views: views,
+        controllers: controllers(root),
         answers: answers
       }
       # After every other fact is read: asking an owner for a method can
@@ -552,7 +553,51 @@ module Sigfactory
       end
     end
 
-    # Where each instance method of the model is defined, for a method
+    # The controllers and mailers the app defines, each with the actions
+    # Rails runs on it, its before_action callbacks in the order the chain
+    # runs them, and where each instance method is written in the app's
+    # code. An abstract class runs no action, but its callbacks and
+    # methods are its subclasses' too.
+    # @rbs root: String
+    #: (String) -> Array[Hash[Symbol, untyped]]
+    def self.controllers(root)
+      return [] unless defined?(AbstractController::Base)
+
+      AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
+        actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
+        { name: "::#{klass.name}", actions:,
+          callbacks: action_callbacks(klass), defined: defined(klass, root) }
+      end
+    end
+
+    # The before callbacks of the chain Rails runs around an action. Rails
+    # turns only: and except: into conditions that hold the action names;
+    # any other condition, or more than one of either, is told as one the
+    # actions alone do not decide.
+    # @rbs klass: untyped
+    #: (untyped) -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks(klass)
+      filter = defined?(AbstractController::Callbacks::ActionFilter) ? AbstractController::Callbacks::ActionFilter : nil #: Class?
+      chain = klass.__callbacks[:process_action] or return []
+      chain.filter_map do |callback|
+        next unless callback.kind == :before
+
+        # Active Support keeps the conditions in these two variables and
+        # gives no reader for them.
+        ifs = Array(callback.instance_variable_get(:@if)) #: Array[untyped]
+        unlesses = Array(callback.instance_variable_get(:@unless)) #: Array[untyped]
+        only, others = ifs.partition { filter ? _1.is_a?(filter) : false }
+        except, rest = unlesses.partition { filter ? _1.is_a?(filter) : false }
+        # ActionFilter keeps its actions in this variable and gives no reader.
+        names = ->(found) { found.instance_variable_get(:@actions).to_a.map(&:to_s).sort }
+        { method: callback.filter.is_a?(Symbol) ? callback.filter.to_s : nil,
+          only: only.empty? ? nil : names.(only.first),
+          except: except.flat_map { names.(_1) }.uniq.sort,
+          conditional: !others.empty? || !rest.empty? || only.size > 1 }
+      end
+    end
+
+    # Where each instance method of the class is defined, for a method
     # whose definition is in the app's code: a call on self finds its def
     # through this, across the concerns and superclasses that hold it.
     # @rbs klass: untyped

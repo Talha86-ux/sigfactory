@@ -271,7 +271,24 @@ module Sigfactory
     # : (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
     def self.callback: (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
 
-    # Where each instance method of the model is defined, for a method
+    # The controllers and mailers the app defines, each with the actions
+    # Rails runs on it, its before_action callbacks in the order the chain
+    # runs them, and where each instance method is written in the app's
+    # code. An abstract class runs no action, but its callbacks and
+    # methods are its subclasses' too.
+    # @rbs root: String
+    # : (String) -> Array[Hash[Symbol, untyped]]
+    def self.controllers: (String) -> Array[Hash[Symbol, untyped]]
+
+    # The before callbacks of the chain Rails runs around an action. Rails
+    # turns only: and except: into conditions that hold the action names;
+    # any other condition, or more than one of either, is told as one the
+    # actions alone do not decide.
+    # @rbs klass: untyped
+    # : (untyped) -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks: (untyped) -> Array[Hash[Symbol, untyped]]
+
+    # Where each instance method of the class is defined, for a method
     # whose definition is in the app's code: a call on self finds its def
     # through this, across the concerns and superclasses that hold it.
     # @rbs klass: untyped

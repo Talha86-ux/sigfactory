@@ -1,0 +1,534 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "facts"
+
+module Sigfactory
+  # Decides, for each instance variable that a class of the app writes in
+  # its methods, whether every read of it in the app's code is reached
+  # only after a write. Such a variable needs no nil in its type; any
+  # other keeps nil, since a read can find it unset.
+  #
+  # A read is settled when one of these holds for the def that holds it:
+  # a write comes before it on every path of the def; the def is an
+  # action and every controller that runs it has a before_action that
+  # writes the variable on every path that goes on to the action; the def
+  # is private or protected and the class calls it only where the
+  # variable is written; or initialize writes the variable. A callback
+  # that renders, redirects, or raises stops the chain, so its path does
+  # not reach the action. Rails resolves only: and except: to action
+  # names, so the facts give each callback's actions, in the order the
+  # chain runs them.
+  #
+  # Anything the text does not settle counts as a read before a write:
+  # a read in a module, in the class body, in a public method that is no
+  # action, in a method that a symbol names (a callback, helper_method,
+  # send), or in a callback that is a block or has another condition.
+  #
+  # It is pure: the app's Ruby texts and the facts' controllers in, a
+  # verdict for each variable out. It knows Prism and the facts, and
+  # nothing of Steep or files.
+  module Assigned
+    # A variable that a class writes, and when its reads are not all
+    # settled, the first one that is not and why.
+    Variable = Data.define(
+      :owner, #: String
+      :name, #: String
+      :path, #: String?
+      :line, #: Integer?
+      :reason #: String?
+    )
+
+    class Variable
+      #: () -> bool
+      def settled? = reason.nil?
+    end
+
+    # The calls that end a path of the def they are in.
+    ENDS = %i[raise fail].to_set.freeze #: Set[Symbol]
+
+    # The calls that end a before_action's path to the action: the chain
+    # stops once the controller has performed or raised.
+    HALTS = (ENDS | %i[render redirect_to redirect_back redirect_back_or_to head]).freeze #: Set[Symbol]
+
+    # @rbs files: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    #: (Hash[String, String], Array[Facts::Controller]) -> Array[Variable]
+    def self.variables(files, controllers)
+      code = Code.new(files)
+      code.classes.keys.sort.flat_map do |owner|
+        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable }
+      end
+    end
+
+    # A def of a class body: its node, file, and visibility.
+    Def = Data.define(
+      :node, #: Prism::DefNode
+      :path, #: String
+      :visibility #: Symbol
+    )
+
+    # What a class body says, merged over the bodies that reopen it.
+    class Body
+      attr_reader :defs #: Hash[Symbol, Def]
+      attr_reader :named #: Set[Symbol]
+      attr_reader :loose #: Array[[String, Prism::InstanceVariableReadNode]]
+      attr_accessor :superclass #: String?
+
+      #: () -> void
+      def initialize
+        @defs = {}
+        @named = Set.new
+        @loose = []
+        @superclass = nil
+      end
+    end
+
+    # The classes the texts define, by absolute name, and the variables
+    # that modules read.
+    class Code
+      attr_reader :classes #: Hash[String, Body]
+      attr_reader :module_reads #: Set[Symbol]
+
+      # @rbs @written: Hash[String, Set[Symbol]]
+
+      # @rbs files: Hash[String, String]
+      #: (Hash[String, String]) -> void
+      def initialize(files)
+        @classes = {}
+        @module_reads = Set.new
+        files.sort.each { |path, text| visit(Prism.parse(text).value, [], path, nil) }
+        @written = {} #: Hash[String, Set[Symbol]]
+      end
+
+      # The variables the class writes in its instance methods.
+      #: (String) -> Set[Symbol]
+      def written(owner)
+        found = @written[owner]
+        return found if found
+
+        names = Set.new #: Set[Symbol]
+        @classes.fetch(owner).defs.each_value { |written| Code.writes(written.node).each { names << _1 } }
+        @written[owner] = names
+      end
+
+      # The class and every class the texts derive from it.
+      #: (String) -> Array[String]
+      def family(owner) = @classes.keys.select { descends?(_1, owner) }
+
+      #: (String, String) -> bool
+      def descends?(name, owner) = chain(name).include?(owner)
+
+      # The class and the classes above it that the texts define, nearest
+      # first, up to the first that the texts do not define.
+      #: (String, ?Array[String]) -> Array[String]
+      def chain(name, names = [])
+        return names if names.include?(name)
+
+        names << name
+        above = @classes[name]&.superclass
+        above ? chain(above, names) : names
+      end
+
+      # The def a call on self reaches from the class: its own, or the
+      # nearest class above it that the texts define.
+      #: (String, Symbol) -> [String, Def]?
+      def find(owner, name)
+        chain(owner).each do |at|
+          found = @classes[at]&.defs&.[](name)
+          return [at, found] if found
+        end
+        nil
+      end
+
+      #: (Prism::Node) -> Array[Symbol]
+      def self.writes(node)
+        names = [] #: Array[Symbol]
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          case child
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+               Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+            names << child.name
+          end
+          pending.concat(child.compact_child_nodes)
+        end
+        names
+      end
+
+      #: (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
+      def self.reads(node)
+        found = [] #: Array[Prism::InstanceVariableReadNode]
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          found << child if child.is_a?(Prism::InstanceVariableReadNode)
+          pending.concat(child.compact_child_nodes)
+        end
+        found
+      end
+
+      private
+
+      # `owner` is the absolute name of the class whose body holds the
+      # node; nil in a module, where a def's reads count as reads of no
+      # settled place; :singleton where a def is the class's own and reads
+      # the class's variables, not an instance's.
+      #: (Prism::Node, Array[String], String, (String | :singleton)?) -> void
+      def visit(node, nesting, path, owner)
+        case node
+        when Prism::ClassNode
+          inner = [*nesting, absolute(node.constant_path.slice, nesting)]
+          name = inner.last.to_s
+          body = (@classes[name] ||= Body.new)
+          written = node.superclass&.slice
+          body.superclass ||= resolve(written, nesting) if written
+          statements(node.body, inner, path, name, body)
+        when Prism::ModuleNode
+          inner = [*nesting, absolute(node.constant_path.slice, nesting)]
+          node.body&.compact_child_nodes&.each { visit(_1, inner, path, nil) }
+        when Prism::SingletonClassNode
+          node.body&.compact_child_nodes&.each { visit(_1, nesting, path, :singleton) }
+        when Prism::DefNode
+          Code.reads(node).each { @module_reads << _1.name } if owner.nil? && node.receiver.nil?
+        else node.compact_child_nodes.each { visit(_1, nesting, path, owner) }
+        end
+      end
+
+      # The statements of a class body: its defs with their visibility,
+      # the symbols it names, and the reads outside a def, which run with
+      # no write before them that the text shows.
+      #: (Prism::Node?, Array[String], String, String, Body) -> void
+      def statements(node, nesting, path, owner, body)
+        visibility = :public
+        list = node.is_a?(Prism::StatementsNode) ? node.body : [] #: Array[Prism::Node]
+        list.each do |child|
+          if child.is_a?(Prism::DefNode) && child.receiver.nil?
+            body.defs[child.name] = Def.new(node: child, path:, visibility:)
+            next
+          end
+          if child.is_a?(Prism::CallNode) && child.receiver.nil? && %i[private protected public].include?(child.name)
+            arguments = child.arguments&.arguments || []
+            visibility = child.name if arguments.empty?
+            arguments.each do |argument|
+              case argument
+              when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: child.name)
+              when Prism::SymbolNode
+                name = argument.unescaped.to_sym
+                found = body.defs[name]
+                body.defs[name] = found.with(visibility: child.name) if found
+              end
+            end
+            next
+          end
+          case child
+          when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then visit(child, nesting, path, owner)
+          else
+            symbols(child).each { body.named << _1 }
+            Code.reads(child).each { body.loose << [path, _1] }
+          end
+        end
+      end
+
+      #: (Prism::Node) -> Array[Symbol]
+      def symbols(node)
+        found = [] #: Array[Symbol]
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          found << child.unescaped.to_sym if child.is_a?(Prism::SymbolNode)
+          pending.concat(child.compact_child_nodes)
+        end
+        found
+      end
+
+      #: (String, Array[String]) -> String
+      def absolute(written, nesting)
+        return written if written.start_with?("::")
+
+        "#{nesting.last}::#{written}"
+      end
+
+      # A superclass as written, by the nesting Ruby looks it up through,
+      # among the classes the texts define, else from the top.
+      #: (String, Array[String]) -> String
+      def resolve(written, nesting)
+        return written if written.start_with?("::")
+
+        nesting.reverse.map { "#{_1}::#{written}" }.find { @classes.key?(_1) } || "::#{written}"
+      end
+    end
+
+    # The reads of one variable of one class and its subclasses, and
+    # whether each is settled.
+    class Verdict
+      # @rbs @code: Code
+      # @rbs @controllers: Array[Facts::Controller]
+      # @rbs @owner: String
+      # @rbs @name: Symbol
+      # @rbs @memo: Hash[[String, Symbol, bool], bool]
+      # @rbs @calls: Hash[[String, Symbol], Array[bool]]
+
+      #: (Code, Array[Facts::Controller], String, Symbol) -> void
+      def initialize(code, controllers, owner, name)
+        @code = code
+        @controllers = controllers
+        @owner = owner
+        @name = name
+        @memo = {}
+        @calls = Hash.new { |hash, at| hash[at] = [] }
+      end
+
+      #: () -> Variable
+      def variable
+        initialize_writes = @code.find(@owner, :initialize)&.last
+        return verdict(nil, nil, nil) if initialize_writes && Code.writes(initialize_writes.node.body || initialize_writes.node).include?(@name)
+
+        family = @code.family(@owner)
+        family.each do |klass|
+          @code.classes.fetch(klass).loose.each do |path, read|
+            return verdict(path, read.location.start_line, "the body of #{klass} reads it outside a method") if read.name == @name
+          end
+        end
+        return verdict(nil, nil, "a module reads it") if @code.module_reads.include?(@name)
+
+        defs = family.flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Def]]
+        entries = settle(defs)
+        first = nil #: [String, Integer, String]?
+        defs.each do |klass, name, written|
+          Flow.new(self, klass, @name, halts: false).tap { _1.run(written.node.body, entries.fetch([klass, name])) }.unsettled.each do |read|
+            row = [written.path, read.start_line, why(klass, name, written)] #: [String, Integer, String]
+            first = row if first.nil? || (row <=> first).to_i.negative?
+          end
+        end
+        return verdict(nil, nil, nil) unless first
+
+        verdict(first[0], first[1], first[2])
+      end
+
+      # Whether the def that a call on self reaches from the class writes
+      # the variable on every path that returns. With halts, a path that
+      # renders or redirects ends too, as a before_action's does.
+      #: (String, Symbol, bool) -> bool
+      def writes?(klass, name, halts)
+        key = [klass, name, halts] #: [String, Symbol, bool]
+        return @memo.fetch(key) if @memo.key?(key)
+
+        @memo[key] = false
+        found = @code.find(klass, name) or return false
+        @memo[key] = Flow.new(self, klass, @name, halts:).run(found.last.node.body, false) != false
+      end
+
+      # The def a call on self reaches, by where it is written.
+      #: (String, Symbol) -> [String, Symbol]?
+      def target(klass, name)
+        found = @code.find(klass, name) or return nil
+        [found.first, name]
+      end
+
+      # A call site of a def, with whether the variable is written there.
+      #: ([String, Symbol], bool) -> void
+      def called(key, written) = @calls[key] << written
+
+      private
+
+      #: (String?, Integer?, String?) -> Variable
+      def verdict(path, line, reason) = Variable.new(owner: @owner, name: @name.to_s, path:, line:, reason:)
+
+      # Whether each def starts with the variable written: an action when
+      # every controller that runs it writes it first, a private or
+      # protected def when every call of it in the class sits after a
+      # write. The calls are read again until nothing changes; each round
+      # can only add a def, since a written start never makes a call less
+      # written.
+      #: (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
+      def settle(defs)
+        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found)] } #: Hash[[String, Symbol], bool]
+        loop do
+          @calls = Hash.new { |hash, at| hash[at] = [] } #: Hash[[String, Symbol], Array[bool]]
+          defs.each { |klass, name, found| Flow.new(self, klass, @name, halts: false).run(found.node.body, entries.fetch([klass, name])) }
+          calls = @calls
+          changed = false
+          defs.each do |klass, name, found|
+            next if found.visibility == :public || named?(name)
+
+            sites = calls.fetch([klass, name], [])
+            now = !sites.empty? && sites.all?
+            changed ||= now != entries[[klass, name]]
+            entries[[klass, name]] = now
+          end
+          return entries unless changed
+        end
+      end
+
+      # An action that each controller running it reaches through a
+      # before_action that writes the variable. A def no controller runs
+      # as an action is not settled.
+      #: (String, Symbol, Def) -> bool
+      def action?(klass, name, found)
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        running = @controllers.select { _1.actions.include?(name.to_s) && _1.defined[name.to_s] == place }
+        !running.empty? && running.all? { |controller| before?(controller, name.to_s) }
+      end
+
+      #: (Facts::Controller, String) -> bool
+      def before?(controller, action)
+        controller.callbacks.any? do |callback|
+          method = callback.method
+          next false unless method && !callback.conditional
+          next false if (only = callback.only) && !only.include?(action)
+          next false if callback.except.include?(action)
+
+          writes?(controller.name, method.to_sym, true)
+        end
+      end
+
+      #: (Symbol) -> bool
+      def named?(name) = @code.family(@owner).any? { @code.classes.fetch(_1).named.include?(name) }
+
+      #: (String, Symbol, Def) -> String
+      def why(klass, name, found)
+        if found.visibility == :public
+          return "#{klass}##{name} reads it before a write" unless @controllers.any? { _1.actions.include?(name.to_s) }
+
+          "#{klass}##{name} is an action that no before_action writes it for"
+        elsif named?(name)
+          "#{klass}##{name} is named by a symbol, so Rails or a send can run it before a write"
+        else
+          "#{klass}##{name} is called before a write, or nothing in the class calls it"
+        end
+      end
+    end
+
+    # One walk of a def's body in the order Ruby runs it, with whether the
+    # variable is written: true, false, or :gone where the path has ended.
+    # A write in a block, a loop, or the right side of `and` and `or` may
+    # not run, so it does not count after them; a read in one counts as a
+    # read at the place the code is.
+    class Flow
+      # @rbs!
+      #   type state = bool | :gone
+
+      # Where the variable is read while it may be unset.
+      attr_reader :unsettled #: Array[Prism::Location]
+
+      # @rbs @verdict: Verdict
+      # @rbs @klass: String
+      # @rbs @name: Symbol
+      # @rbs @halts: bool
+
+      #: (Verdict, String, Symbol, halts: bool) -> void
+      def initialize(verdict, klass, name, halts:)
+        @verdict = verdict
+        @klass = klass
+        @name = name
+        @halts = halts
+        @unsettled = []
+      end
+
+      #: (Prism::Node?, bool) -> state
+      def run(node, written) = node ? step(node, written) : written
+
+      private
+
+      #: (state, state) -> state
+      def meet(left, right)
+        return right if left == :gone
+        return left if right == :gone
+
+        left && right
+      end
+
+      #: (Prism::Node?, state) -> state
+      def step(node, state)
+        return state if state == :gone || node.nil?
+
+        case node
+        when Prism::InstanceVariableReadNode
+          @unsettled << node.location if node.name == @name && !state
+          state
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
+          after = step(node.value, state)
+          after == :gone || node.name != @name ? after : true
+        when Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
+          @unsettled << node.name_loc if node.name == @name && !state
+          after = step(node.value, state)
+          after == :gone || node.name != @name ? after : true
+        when Prism::MultiWriteNode
+          after = step(node.value, state)
+          targets = [*node.lefts, node.rest, *node.rights].compact
+          after != :gone && targets.any? { _1.is_a?(Prism::InstanceVariableTargetNode) && _1.name == @name } ? true : after
+        when Prism::StatementsNode
+          node.body.inject(state) { |at, child| step(child, at) }
+        when Prism::ParenthesesNode then step(node.body, state)
+        when Prism::BeginNode
+          body = step(node.else_clause, step(node.statements, state))
+          rescued = rescues(node.rescue_clause, state)
+          ensured = step(node.ensure_clause&.statements, state)
+          ensured == :gone ? :gone : meet(body, rescued)
+        when Prism::RescueModifierNode then meet(step(node.expression, state), step(node.rescue_expression, state))
+        when Prism::IfNode
+          at = step(node.predicate, state)
+          meet(step(node.statements, at), node.subsequent ? step(node.subsequent, at) : at)
+        when Prism::UnlessNode
+          at = step(node.predicate, state)
+          meet(step(node.statements, at), node.else_clause ? step(node.else_clause, at) : at)
+        when Prism::ElseNode then step(node.statements, state)
+        when Prism::CaseNode, Prism::CaseMatchNode
+          at = step(node.predicate, state)
+          branches = node.conditions.map do |branch|
+            case branch
+            when Prism::WhenNode then step(branch.statements, branch.conditions.inject(at) { |each, condition| step(condition, each) })
+            else step(branch.statements, step(branch.pattern, at))
+            end
+          end
+          [*branches, node.else_clause ? step(node.else_clause, at) : at].inject { |left, right| meet(left, right) } || at
+        when Prism::WhileNode, Prism::UntilNode
+          at = step(node.predicate, state)
+          step(node.statements, at)
+          at
+        when Prism::AndNode, Prism::OrNode
+          at = step(node.left, state)
+          step(node.right, at)
+          at
+        when Prism::ReturnNode, Prism::BreakNode, Prism::NextNode
+          step(node.arguments, state)
+          :gone
+        when Prism::BlockNode, Prism::LambdaNode
+          step(node.body, state)
+          state
+        when Prism::DefNode then state
+        when Prism::CallNode then call(node, state)
+        else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+        end
+      end
+
+      #: (Prism::RescueNode?, state) -> state
+      def rescues(clause, state)
+        return :gone unless clause
+
+        meet(step(clause.statements, state), rescues(clause.subsequent, state))
+      end
+
+      #: (Prism::CallNode, state) -> state
+      def call(node, state)
+        at = step(node.receiver, state)
+        at = step(node.arguments, at)
+        block = node.block
+        step(block, at) if block
+        return at if at == :gone
+
+        on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        return at unless on_self
+        return :gone if node.receiver.nil? && (@halts ? HALTS : ENDS).include?(node.name)
+
+        key = @verdict.target(@klass, node.name) or return at
+        @verdict.called(key, at == true)
+        at == true || @verdict.writes?(@klass, node.name, @halts) ? true : at
+      end
+    end
+  end
+end

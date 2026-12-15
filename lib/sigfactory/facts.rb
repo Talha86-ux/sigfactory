@@ -25,6 +25,7 @@ module Sigfactory
     :typed_methods, #: Array[Facts::TypedMethod]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
+    :controllers, #: Array[Facts::Controller]
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :answers #: Array[Facts::Answer]
@@ -32,7 +33,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 26 #: Integer
+    FORMAT = 27 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -391,6 +392,27 @@ module Sigfactory
       :defined #: Hash[String, Place]
     )
 
+    # A before_action of a controller, as the chain holds it: the method
+    # it names, or nil for a block; the actions Rails resolved only: to,
+    # or nil when every action runs it; the actions except: names; and
+    # whether another condition (if: or unless:) decides it as well.
+    ActionCallback = Data.define(
+      :method, #: String?
+      :only, #: Array[String]?
+      :except, #: Array[String]
+      :conditional #: bool
+    )
+
+    # A controller or a mailer that the app defines: the actions Rails
+    # runs on it, its before_action callbacks in the order the chain runs
+    # them, and where each instance method is written in the app's code.
+    Controller = Data.define(
+      :name, #: String
+      :actions, #: Array[String]
+      :callbacks, #: Array[ActionCallback]
+      :defined #: Hash[String, Place]
+    )
+
     # One model. accessors are methods it answers with no declared type, such
     # as the keys of a store; untyped says why each is so. attributes are
     # the columns; virtual_attributes are the attributes with no column,
@@ -487,6 +509,7 @@ module Sigfactory
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         views: views.map { { helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
+        controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         answers: answers.map(&:to_json_value)
       }
     end
@@ -552,6 +575,7 @@ module Sigfactory
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
           views: each("views") { View.new(helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
+          controllers: each("controllers") { _1.controller },
           answers: each("answers") { _1.answer }
         )
       end
@@ -674,14 +698,28 @@ module Sigfactory
       end
 
       #: () -> Unsaved
-      def unsaved
-        Unsaved.new(
-          callbacks: each("callbacks") { _1.callback },
-          defined: fetch("defined", Hash).to_h do |name, place|
-            reader = Reader.new(place, "#{@at}.defined.#{name}")
-            [name, Place.new(path: reader.fetch("path", String), line: reader.fetch("line", Integer))]
-          end
+      def unsaved = Unsaved.new(callbacks: each("callbacks") { _1.callback }, defined: places)
+
+      #: () -> Controller
+      def controller
+        Controller.new(
+          name: fetch("name", String),
+          actions: each("actions") { _1.as(String) },
+          callbacks: each("callbacks") do |found|
+            only = found["only"].value.nil? ? nil : found.each("only") { _1.as(String) }
+            ActionCallback.new(method: found.optional("method", String), only:, except: found.each("except") { _1.as(String) }, conditional: found.boolean("conditional"))
+          end,
+          defined: places
         )
+      end
+
+      # Where each method is written, by its name.
+      #: () -> Hash[String, Place]
+      def places
+        fetch("defined", Hash).to_h do |name, place|
+          reader = Reader.new(place, "#{@at}.defined.#{name}")
+          [name, Place.new(path: reader.fetch("path", String), line: reader.fetch("line", Integer))]
+        end
       end
 
       # A callback names a method or a block's place, never both.

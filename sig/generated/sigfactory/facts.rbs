@@ -35,18 +35,20 @@ module Sigfactory
 
     attr_reader views(): Array[Facts::View]
 
+    attr_reader controllers(): Array[Facts::Controller]
+
     attr_reader config_options(): Array[String]
 
     attr_reader load_hooks(): Array[Facts::LoadHook]
 
     attr_reader answers(): Array[Facts::Answer]
 
-    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
-                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
+    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
+                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
 
-    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :patches, :views, :config_options, :load_hooks, :answers ]
+    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :patches, :views, :controllers, :config_options, :load_hooks, :answers ]
 
-    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :patches, :views, :config_options, :load_hooks, :answers ]
+    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :patches, :views, :controllers, :config_options, :load_hooks, :answers ]
   end
 
   class Facts
@@ -660,6 +662,47 @@ module Sigfactory
       def members: () -> [ :callbacks, :defined ]
     end
 
+    # A before_action of a controller, as the chain holds it: the method
+    # it names, or nil for a block; the actions Rails resolved only: to,
+    # or nil when every action runs it; the actions except: names; and
+    # whether another condition (if: or unless:) decides it as well.
+    class ActionCallback < Data
+      attr_reader method(): String?
+
+      attr_reader only(): Array[String]?
+
+      attr_reader except(): Array[String]
+
+      attr_reader conditional(): bool
+
+      def self.new: (String? method, Array[String]? only, Array[String] except, bool conditional) -> instance
+                  | (method: String?, only: Array[String]?, except: Array[String], conditional: bool) -> instance
+
+      def self.members: () -> [ :method, :only, :except, :conditional ]
+
+      def members: () -> [ :method, :only, :except, :conditional ]
+    end
+
+    # A controller or a mailer that the app defines: the actions Rails
+    # runs on it, its before_action callbacks in the order the chain runs
+    # them, and where each instance method is written in the app's code.
+    class Controller < Data
+      attr_reader name(): String
+
+      attr_reader actions(): Array[String]
+
+      attr_reader callbacks(): Array[ActionCallback]
+
+      attr_reader defined(): Hash[String, Place]
+
+      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Hash[String, Place] defined) -> instance
+                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place]) -> instance
+
+      def self.members: () -> [ :name, :actions, :callbacks, :defined ]
+
+      def members: () -> [ :name, :actions, :callbacks, :defined ]
+    end
+
     # One model. accessors are methods it answers with no declared type, such
     # as the keys of a store; untyped says why each is so. attributes are
     # the columns; virtual_attributes are the attributes with no column,
@@ -792,6 +835,13 @@ module Sigfactory
 
       # : () -> Unsaved
       def unsaved: () -> Unsaved
+
+      # : () -> Controller
+      def controller: () -> Controller
+
+      # Where each method is written, by its name.
+      # : () -> Hash[String, Place]
+      def places: () -> Hash[String, Place]
 
       # A callback names a method or a block's place, never both.
       # : () -> Callback

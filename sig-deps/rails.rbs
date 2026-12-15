@@ -32,6 +32,17 @@ module ActiveSupport
   end
 end
 
+module AbstractController
+  class Base
+    def self.descendants: () -> Array[untyped]
+  end
+
+  module Callbacks
+    class ActionFilter
+    end
+  end
+end
+
 module ActionMailer
   class Base
   end

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 26,
+  "sigfactory": 27,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -21677,6 +21677,30 @@
           ]
         }
       ]
+    }
+  ],
+  "controllers": [
+    {
+      "name": "::ReceiptMailer",
+      "actions": [
+        "order_mention",
+        "receipt"
+      ],
+      "callbacks": [],
+      "defined": {
+        "order_mention": {
+          "path": "app/mailers/order_mention.rb",
+          "line": 7
+        },
+        "receipt": {
+          "path": "app/mailers/receipt_mailer.rb",
+          "line": 10
+        },
+        "store_name": {
+          "path": "app/mailers/receipt_mailer.rb",
+          "line": 16
+        }
+      }
     }
   ],
   "answers": [

@@ -117,6 +117,7 @@ module Renamable
           .gsub(/line \d+/, "line _")
           .gsub(/\(\w+\) on .+\z/, "(_) on _")
           .gsub(/a literal "[^"]*"/, %q(a literal "_"))
+          .gsub(/\Aa template names .+, and the type checker/, "a template names _, and the type checker")
           .gsub(/the gem \S+ looks up \S+ by name/, "the gem _ looks up _ by name")
           .gsub(/\A[\w?!]+\(:[^)]*\)/, "_(:_)")
           .gsub(/\A&:\S+/, "&:_")

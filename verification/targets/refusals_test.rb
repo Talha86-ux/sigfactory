@@ -9,7 +9,7 @@ class RefusalsTest < Minitest::Test
   include Hegel::Syntax::Methods
   Answer = Data.define(:blockers, :assumptions)
   REASONS = ["the receiver is untyped", "a template names price, and the type checker does not read templates",
-             "the call goes through the interface ::Parcel::_Record, and an object of ::Parcel may stand behind it",
+             "the call goes through the interface ::Parcel::_Record#price, and an object of ::Parcel may stand behind it",
              "the gem shop looks up price by name", "a different reason"].freeze
 
   def answer(indices)

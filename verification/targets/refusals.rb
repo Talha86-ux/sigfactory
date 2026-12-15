@@ -43,7 +43,7 @@ module Refusals
         path = row.fetch("path")
         File.dirname(path).split("/").first(2).join("/")
       end.uniq)
-      interfaces.concat(rows.filter_map { _1["reason"][INTERFACE, 1] }.uniq)
+      interfaces.concat(rows.filter_map { _1["reason"][INTERFACE, 1]&.split(/[#.]/, 2)&.first }.uniq)
     end
     { "groups" => groups, "fixed_names" => fixed, "free_renamable" => allowed.count { !fixed?(_1) }, "template_lines" => templates,
       "unchecked_folders" => folders.tally, "interfaces" => interfaces.tally.sort_by { [-_2, _1] }.first(5).to_h }

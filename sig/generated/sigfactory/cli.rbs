@@ -96,8 +96,9 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
-    # : (Project, Facts, Array[Diagnostic]) -> [bool, Baseline::Result]
-    def shelve: (Project, Facts, Array[Diagnostic]) -> [ bool, Baseline::Result ]
+    # @rbs unsaved: Array[Unsaved::Reached]
+    # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]) -> [bool, Baseline::Result]
+    def shelve: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]) -> [ bool, Baseline::Result ]
 
     # Prints a check's diagnostics, then on stderr a stale shelf and the
     # count.
@@ -141,13 +142,25 @@ module Sigfactory
     def unchecked: (Array[String], json: bool) -> Integer
 
     # The project, the facts its signatures were written from, and what
-    # the app's own signature files claim that the app denies. The facts
-    # are the committed ones when frozen, which must match what they were
-    # written from, and otherwise the app's, with the signatures brought
-    # up to date. nil when frozen and the committed files are stale.
+    # the app's own signature files claim that the app denies, and the
+    # code that runs before a model's row is written, which the project
+    # then reads as such. The facts are the committed ones when frozen,
+    # which must match what they were written from, and otherwise the
+    # app's, with the signatures brought up to date. nil when frozen and
+    # the committed files are stale.
     # @rbs frozen: bool
-    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic]]?
-    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic] ]?
+    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]]?
+    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Reached] ]?
+
+    # The defs and blocks of the checked code that run before a model's row
+    # is written, each where its opening line can take a note. The project
+    # gets those lines, so the checker reads self there as a record that
+    # may not be saved. Code that can take no note stays a saved record's,
+    # as all of it was before, and is not among the answer.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[Unsaved::Reached]
+    def unsaved_code: (Project, Facts) -> Array[Unsaved::Reached]
 
     # What the app's own signature files claim that the booted app denies,
     # as diagnostics with no kind, so the shelf can hold them. A name the
@@ -165,14 +178,16 @@ module Sigfactory
     # files among them. With untyped, each call Steep could not check for
     # an untyped receiver too: the shelf holds their number per file and
     # method, so new code cannot add one unseen. Without a shelf they are
-    # left out, because an app starts with hundreds.
+    # left out, because an app starts with hundreds. unsaved is the code
+    # that the project reads as running before a row is written.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
+    # @rbs unsaved: Array[Unsaved::Reached]
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (Project, Facts, Array[Diagnostic], Array[String], untyped: bool) -> Array[Diagnostic]
-    def diagnose: (Project, Facts, Array[Diagnostic], Array[String], untyped: bool) -> Array[Diagnostic]
+    # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached], Array[String], untyped: bool) -> Array[Diagnostic]
+    def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached], Array[String], untyped: bool) -> Array[Diagnostic]
 
     # The denied claims put among Steep's diagnostics, which come file by
     # file in the order Project reads the files: each goes in its file

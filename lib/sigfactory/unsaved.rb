@@ -20,25 +20,63 @@ module Sigfactory
   # and the lines where a note can say what self is out. It knows Prism
   # and the facts, and nothing of Steep or files.
   module Unsaved
+    # Where a walk starts. kind says what Rails runs: the method a callback
+    # names (`callback`), a callback's block (`block`), a writer of the
+    # model's own (`writer`), or initialize (`initialize`). name is the
+    # callback as a model writes it, such as `validate` or `before_save`,
+    # or the method's name. condition is `if` or `unless` when the method
+    # or the block is a callback's condition and not what it runs.
+    Root = Data.define(
+      :kind, #: Symbol
+      :name, #: String
+      :condition #: String?
+    )
+
+    class Root
+      #: () -> String
+      def to_s
+        callback = condition ? "#{name} #{condition}:" : name
+        case kind
+        when :block then "#{callback} block"
+        when :writer then "writer #{name}"
+        else callback
+        end
+      end
+    end
+
     # A def or a block that the code before the write reaches, with the
-    # names that lead to it from a root, such as
-    # `validate > check_name > label`.
+    # root it is reached from and the methods that lead to it from there,
+    # itself last. A root's own block or method has no such name, or one.
     Reached = Data.define(
       :owner, #: String
       :path, #: String
       :first, #: Integer
       :last, #: Integer
-      :through #: String
+      :root, #: Root
+      :names #: Array[String]
     )
 
+    class Reached
+      # The names that lead here as one text, such as
+      # `validate > check_name > label`.
+      #: () -> String
+      def through = [root.to_s, *names].join(" > ")
+    end
+
     # A line where a note can say what self is in a reached def or block,
-    # with the absolute name of the class that the code is written in.
+    # with the absolute name of the class that the code is written in, and
+    # the reached code as that class's model reaches it.
     Note = Data.define(
       :owner, #: String
       :path, #: String
       :line, #: Integer
-      :through #: String
+      :reached #: Reached
     )
+
+    class Note
+      #: () -> String
+      def through = reached.through
+    end
 
     # Reached code that can take no note, and why.
     Left = Data.define(
@@ -62,9 +100,12 @@ module Sigfactory
     # The names that lead to the narrowest reached code around a line, or
     # nil where no reached code holds it.
     #: (String, Integer, Array[Reached]) -> String?
-    def self.through(path, line, reached)
-      around = reached.select { _1.path == path && line.between?(_1.first, _1.last) }
-      around.min_by { _1.last - _1.first }&.through
+    def self.through(path, line, reached) = around(path, line, reached)&.through
+
+    # The narrowest reached code around a line, or nil where none holds it.
+    #: (String, Integer, Array[Reached]) -> Reached?
+    def self.around(path, line, reached)
+      reached.select { _1.path == path && line.between?(_1.first, _1.last) }.min_by { _1.last - _1.first }
     end
 
     # The lines that can take a note about self, one for each reached def
@@ -100,7 +141,7 @@ module Sigfactory
           left << Left.new(reached: first, reason: "the line its parameters end on holds more, or it has no line of its own")
           next
         end
-        notes << Note.new(owner: written, path: first.path, line:, through: row.through)
+        notes << Note.new(owner: written, path: first.path, line:, reached: row)
       end
       [notes, left]
     end
@@ -112,51 +153,53 @@ module Sigfactory
       seen = {} #: Hash[[String, Integer, Integer], bool]
       rows = [] #: Array[Reached]
       until queue.empty?
-        node, path, through = queue.shift || break
+        node, path, root, names = queue.shift || break
         location = node.location
         key = [path, location.start_line, location.start_column] #: [String, Integer, Integer]
         next if seen[key]
 
         seen[key] = true
-        rows << Reached.new(owner: model.name, path:, first: location.start_line, last: location.end_line, through:)
+        rows << Reached.new(owner: model.name, path:, first: location.start_line, last: location.end_line, root:, names:)
         calls(node).each do |name|
           place = defined[name] or next
           found = trees.def_at(place.path, place.line, name) or next
-          queue << [found, place.path, "#{through} > #{name}"]
+          queue << [found, place.path, root, [*names, name]]
         end
       end
       rows
     end
 
     # Each callback's method or block, each writer the model's own code
-    # defines, and initialize, as the node it runs, its file, and its name
-    # in a sentence.
-    #: (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[node, String, String]]
+    # defines, and initialize, as the node it runs, its file, its root,
+    # and the names from the root to it.
+    #: (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[node, String, Root, Array[String]]]
     def self.roots(trees, callbacks, defined)
       found = callbacks.filter_map do |callback|
-        label = label(callback)
         if (name = callback.method)
           place = defined[name] or next
           node = trees.def_at(place.path, place.line, name) or next
-          [node, place.path, "#{label} > #{name}"] #: [node, String, String]
+          [node, place.path, root(:callback, callback), [name]] #: [node, String, Root, Array[String]]
         elsif (path = callback.path) && (line = callback.line)
           block = trees.block_at(path, line) or next
-          [block, path, "#{label} block"] #: [node, String, String]
+          [block, path, root(:block, callback), []] #: [node, String, Root, Array[String]]
         end
       end
       others = defined.filter_map do |name, place|
         next unless name.end_with?("=") || name == "initialize"
 
         node = trees.def_at(place.path, place.line, name) or next
-        [node, place.path, name.end_with?("=") ? "writer #{name}" : name] #: [node, String, String]
+        kind = name.end_with?("=") ? :writer : :initialize
+        [node, place.path, Root.new(kind:, name:, condition: nil), []] #: [node, String, Root, Array[String]]
       end
       found + others
     end
 
-    #: (Facts::Callback) -> String
-    def self.label(callback)
-      label = callback.chain == "validate" ? "validate" : "#{callback.kind}_#{callback.chain}"
-      callback.condition ? "#{label} #{callback.condition}:" : label
+    # A callback as a model writes it: `validate`, or the kind and the
+    # chain, such as `before_save`.
+    #: (Symbol, Facts::Callback) -> Root
+    def self.root(kind, callback)
+      name = callback.chain == "validate" ? "validate" : "#{callback.kind}_#{callback.chain}"
+      Root.new(kind:, name:, condition: callback.condition)
     end
 
     # The names a def or a block calls on self: with no receiver, or with
@@ -176,7 +219,7 @@ module Sigfactory
       names.uniq
     end
 
-    private_class_method :walk, :roots, :label, :calls
+    private_class_method :walk, :roots, :root, :calls
 
     # The parsed files, each parsed once, with the defs and blocks by the
     # line they start on, and the class each is written in.

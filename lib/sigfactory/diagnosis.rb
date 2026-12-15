@@ -5,6 +5,7 @@ require "did_you_mean"
 require_relative "facts"
 require_relative "registry"
 require_relative "signatures"
+require_relative "unsaved"
 
 module Sigfactory
   # One diagnostic as `sigfactory check` prints it. model, kind, name, and
@@ -49,10 +50,26 @@ module Sigfactory
     :value_at #: [Integer, Integer]
   )
 
+  # A call that Steep refused on what another call returned: in
+  # `title.strip`, strip is refused on what title reads. reader is the
+  # inner call's name. receiver is Steep's type of what the reader is
+  # called on, or nil when it is written with no receiver or on `self`.
+  # value is Steep's type of what the reader returned, and method the call
+  # that was refused.
+  Read = Data.define(
+    :reader, #: String
+    :receiver, #: String?
+    :value, #: String
+    :method #: String
+  )
+
   # Says in the model's words why Steep refused a call to a registry method:
   # a name the model does not have, or a value of a type the column does not
-  # take. It reads the call and the facts only, and returns nil when the
-  # facts do not explain the refusal, so Steep's own words stand.
+  # take. It also says why a column that is never nil on a saved record can
+  # be nil where Steep refused a call on it: in code that runs before the
+  # row is written, or on a record from new. It reads the call, the facts,
+  # and the code before the write that the diagnostic sits in, and leaves
+  # Steep's own words where those do not explain the refusal.
   module Diagnosis
     # A rewritten diagnostic's place, words, and what it names.
     Explained = Data.define(
@@ -75,11 +92,20 @@ module Sigfactory
       "_WhereChain" => :where_chain
     }.freeze #: Hash[String, Symbol]
 
+    # The kind of a diagnostic about a read that can be nil before the
+    # record is saved.
+    UNSAVED_READ = "unsaved_read" #: String
+
+    # reached is the code around the diagnostic that runs before its
+    # model's row is written, where there is such code.
     # @rbs diagnostic: Diagnostic
-    # @rbs call: Call
+    # @rbs call: Call | Read
     # @rbs facts: Facts
-    #: (Diagnostic, Call, Facts) -> Diagnostic
-    def self.rewrite(diagnostic, call, facts)
+    # @rbs reached: Unsaved::Reached?
+    #: (Diagnostic, Call | Read, Facts, ?Unsaved::Reached?) -> Diagnostic
+    def self.rewrite(diagnostic, call, facts, reached = nil)
+      return unsaved_read(diagnostic, call, facts, reached) if call.is_a?(Read)
+
       explained = explain(call, facts) or return diagnostic
       line, column = explained.at
       diagnostic.with(
@@ -87,6 +113,70 @@ module Sigfactory
         model: explained.model, kind: explained.kind, name: explained.name, suggestion: explained.suggestion
       )
     end
+
+    # A read that can be nil only because the record may not be saved: the
+    # reader is one the model's unsaved interface holds, and the record is
+    # self in code that runs before the write, or has the type that new
+    # returns. The sentence does not say that the record is unsaved: after
+    # `record.save!` the variable keeps its type.
+    # @rbs diagnostic: Diagnostic
+    # @rbs read: Read
+    # @rbs facts: Facts
+    # @rbs reached: Unsaved::Reached?
+    #: (Diagnostic, Read, Facts, Unsaved::Reached?) -> Diagnostic
+    def self.unsaved_read(diagnostic, read, facts, reached)
+      return diagnostic unless read.value.end_with?("?") || read.value.delete_prefix("(").delete_suffix(")").split(" | ").include?("nil")
+
+      receiver = read.receiver
+      if receiver
+        name = receiver[/\A\(?#{UNSAVED.source}\)?\z/, 1]&.delete_prefix("::") or return diagnostic
+        where = "on a record from #{name}.new until it is saved."
+      elsif reached
+        name = reached.owner.delete_prefix("::")
+        where = "here. #{before_write(reached)}"
+      else
+        return diagnostic
+      end
+      model = facts.models.find { _1.name == name } or return diagnostic
+      return diagnostic unless Signatures.unsaved_readers(model).include?(read.reader)
+
+      diagnostic.with(message: "#{name}##{read.reader} can be nil #{where} nil has no method #{read.method}.",
+                      model: name, kind: UNSAVED_READ, name: read.reader, suggestion: nil)
+    end
+
+    # Why the code runs before the row is written, in one sentence: what
+    # Rails runs, and the calls on self from there to this code. A writer
+    # runs on a saved record too, so it only can run before the write.
+    # @rbs reached: Unsaved::Reached
+    #: (Unsaved::Reached) -> String
+    def self.before_write(reached)
+      root = reached.root
+      names = reached.names
+      case root.kind
+      when :callback
+        role = root.condition ? "#{root.name} #{root.condition}: condition" : "#{root.name} callback"
+        entry, *rest = names
+        return "#{entry} runs before the record is saved: it is a #{role}." if rest.empty?
+
+        "#{rest.last} runs before the record is saved: the #{role} #{entry} calls it#{by_way_of(rest[...-1] || [])}."
+      when :block
+        return "This #{root} runs before the record is saved." if names.empty?
+
+        "#{names.last} runs before the record is saved: a #{root} calls it#{by_way_of(names[...-1] || [])}."
+      when :writer
+        return "The writer #{root.name} can run before the record is saved." if names.empty?
+
+        "#{names.last} can run before the record is saved: the writer #{root.name} calls it#{by_way_of(names[...-1] || [])}."
+      else
+        return "initialize runs before the record is saved." if names.empty?
+
+        "#{names.last} runs before the record is saved: initialize calls it#{by_way_of(names[...-1] || [])}."
+      end
+    end
+
+    # @rbs names: Array[String]
+    #: (Array[String]) -> String
+    def self.by_way_of(names) = names.empty? ? "" : " through #{names.join(", ")}"
 
     # @rbs call: Call
     # @rbs facts: Facts

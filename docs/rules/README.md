@@ -29,6 +29,27 @@ item.quantity.succ  # refused too, though the schema gives quantity a default
 - The checker does not follow a save. A read after `save!` on the same variable can still be `nil` to it; read the column from the record another call returns, or check for `nil`.
 - `create` and `find_or_create_by` return the model as a saved record, though a record that failed validation is not saved.
 
+Code that Rails runs before the row is written reads such a record too, so `self` is the model with `Model::_Unsaved` there:
+
+- the method or the block of a callback that runs before the write (`validate`, `before_validation`, `after_validation`, `before_save`, `around_save`, `before_create`, `around_create`, `before_update`, `around_update`, and `after_initialize`), and the method or the block of its `if:` or `unless:`;
+- a writer that the model's own code defines, such as `def label=(value)`, which `new` calls with what it is given, and `initialize`;
+- each method of the model that those call on `self`, through any number of calls.
+
+```ruby
+class LineItem < ApplicationRecord
+  validate do
+    errors.add(:sku, "is short") if sku.size < 3  # refused: sku can be nil here
+  end
+end
+```
+
+- The booted app names the callbacks, so one that a concern, a parent class, or a gem adds counts too.
+- A method that such code reaches is checked once, as code that can run before the write, though a saved record can call it too.
+- Only a `def` or a block in the model's own class body is read this way, and only when its body starts on a line of its own. Code in a concern or in a parent class, a block on one line, and an endless `def` stay read as a saved record's, as all code was before.
+- The checker does not follow an assignment to an attribute. After `self.sku = "A-1"` in such code, `sku` can still be `nil` to it; keep the value in a local variable, or check for `nil`.
+
+`sigfactory check` says which column can be `nil` and what makes the code run before the write: see [A read before the record is saved](../diagnostics/README.md#a-read-before-the-record-is-saved).
+
 A `belongs_to` association reads as its record or `nil`, whether required or not: the foreign key can point at a deleted row, a scope can hide the target, and assigning `nil` returns `nil` before the record is saved. `optional:` specifies whether the foreign key may be null, not whether the reader can return `nil`.
 
 ## Custom types

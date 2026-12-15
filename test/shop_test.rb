@@ -245,6 +245,27 @@ class ShopTest < Minitest::Test
     end
   end
 
+  # The command takes the callbacks from the booted app, so it checks a
+  # callback's block and method as code that runs before the row is
+  # written, and says in the model's words why a column can be nil there.
+  # The shelf holds such a read as it holds the checker's own findings,
+  # because code that an app already has can hold many, and a check
+  # prints the next one.
+  def test_check_reads_a_callback_as_code_that_runs_before_the_row_is_written
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      item = File.join(dir, "app/models/line_item.rb")
+      File.write(item, File.read(item).sub("  before_validation { self.sku = sku.to_s.strip }\n", "  before_validation do\n    self.sku = sku.strip\n  end\n"))
+      in_block = "app/models/line_item.rb:15:19: [error] LineItem#sku can be nil here. This before_validation block runs before the record is saved. nil has no method strip.\n"
+      assert_equal [1, in_block, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (60 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+
+      File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", "  def upcase_sku\n    self.sku = sku.upcase\n  end\n"))
+      in_method = "app/models/line_item.rb:26:19: [error] LineItem#sku can be nil here. upcase_sku runs before the record is saved: it is a before_save callback. nil has no method upcase.\n"
+      assert_equal [1, in_method, "1 diagnostic (60 in the baseline)\n"], Shop.sigfactory(dir, "check")
+    end
+  end
+
   # An entry that no longer occurs is stale: check says so and passes,
   # and --frozen fails, so a shelf cannot outlive what it holds. A check
   # of some files judges only their entries.

@@ -5,9 +5,12 @@ module Sigfactory
   # .sigfactory/baseline.json holds them, and what a run prints once they are
   # set aside. An entry is a path, a diagnostic id, a message, and how many
   # times the three occur together, with no line, so an edit above a
-  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote is about
-  # a model, so it never goes on the shelf and is always printed. Pure:
-  # diagnostics in, the shelf or what to print out.
+  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote
+  # names what a model does not have, so it never goes on the shelf and is
+  # always printed. A read that can be nil before the record is saved is
+  # the checker's own finding in the model's words, and code that an app
+  # already has can hold many, so it goes on the shelf as the checker's
+  # do. Pure: diagnostics in, the shelf or what to print out.
   class Baseline < Data
     attr_reader entries(): Array[Baseline::Entry]
 
@@ -64,7 +67,12 @@ module Sigfactory
       def members: () -> [ :printed, :hidden, :stale ]
     end
 
-    # The shelf of every diagnostic sigfactory did not rewrite.
+    # Whether the shelf can hold the diagnostic.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.holds?: (Diagnostic) -> bool
+
+    # The shelf of every diagnostic it can hold.
     # @rbs diagnostics: Array[Diagnostic]
     # : (Array[Diagnostic]) -> Baseline
     def self.of: (Array[Diagnostic]) -> Baseline

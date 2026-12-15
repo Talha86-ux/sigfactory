@@ -43,4 +43,23 @@ class ImplementsPropertyTest < Minitest::Test
       assert_equal tokens(text), tokens(noted), noted
     end
   end
+
+  # A note about self is a comment at the end of a line too, on any lines
+  # the caller names, and what Implements adds after it moves nothing
+  # either.
+  def test_a_note_about_self_moves_nothing
+    Hegel.test(**SETTINGS) do |tc|
+      text = draw_text(tc, self)
+      lines = tc.draw(arrays(integers(min_value: 1, max_value: text.lines.size + 2), max_size: 4, unique: true))
+      noted = Sigfactory::Implements.noted(text, lines.to_h { [_1, "::Order & ::Order::_Unsaved"] })
+      both = Sigfactory::Implements.annotate(noted, ->(_) { true }, ->(_) { "Order" })
+      [noted, both].each do |after_text|
+        assert_equal text.lines.size, after_text.lines.size, text
+        text.lines.zip(after_text.lines).each { |before, after| assert after.start_with?(before.chomp), text }
+        # The end of the text is past a note on the last line.
+        assert_equal tokens(text)[...-1], tokens(after_text)[...-1], after_text
+      end
+      assert_equal lines.count { _1 <= text.lines.size }, noted.scan("# @type self: ::Order & ::Order::_Unsaved").size
+    end
+  end
 end

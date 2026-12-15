@@ -79,10 +79,36 @@ module Sigfactory
     def members: () -> [ :keyword, :symbol, :type, :at, :value_at ]
   end
 
+  # A call that Steep refused on what another call returned: in
+  # `title.strip`, strip is refused on what title reads. reader is the
+  # inner call's name. receiver is Steep's type of what the reader is
+  # called on, or nil when it is written with no receiver or on `self`.
+  # value is Steep's type of what the reader returned, and method the call
+  # that was refused.
+  class Read < Data
+    attr_reader reader(): String
+
+    attr_reader receiver(): String?
+
+    attr_reader value(): String
+
+    attr_reader method(): String
+
+    def self.new: (String reader, String? receiver, String value, String method) -> instance
+                | (reader: String, receiver: String?, value: String, method: String) -> instance
+
+    def self.members: () -> [ :reader, :receiver, :value, :method ]
+
+    def members: () -> [ :reader, :receiver, :value, :method ]
+  end
+
   # Says in the model's words why Steep refused a call to a registry method:
   # a name the model does not have, or a value of a type the column does not
-  # take. It reads the call and the facts only, and returns nil when the
-  # facts do not explain the refusal, so Steep's own words stand.
+  # take. It also says why a column that is never nil on a saved record can
+  # be nil where Steep refused a call on it: in code that runs before the
+  # row is written, or on a record from new. It reads the call, the facts,
+  # and the code before the write that the diagnostic sits in, and leaves
+  # Steep's own words where those do not explain the refusal.
   module Diagnosis
     # A rewritten diagnostic's place, words, and what it names.
     class Explained < Data
@@ -114,11 +140,41 @@ module Sigfactory
 
     RECEIVERS: Hash[String, Symbol]
 
+    # The kind of a diagnostic about a read that can be nil before the
+    # record is saved.
+    UNSAVED_READ: String
+
+    # reached is the code around the diagnostic that runs before its
+    # model's row is written, where there is such code.
     # @rbs diagnostic: Diagnostic
-    # @rbs call: Call
+    # @rbs call: Call | Read
     # @rbs facts: Facts
-    # : (Diagnostic, Call, Facts) -> Diagnostic
-    def self.rewrite: (Diagnostic, Call, Facts) -> Diagnostic
+    # @rbs reached: Unsaved::Reached?
+    # : (Diagnostic, Call | Read, Facts, ?Unsaved::Reached?) -> Diagnostic
+    def self.rewrite: (Diagnostic, Call | Read, Facts, ?Unsaved::Reached?) -> Diagnostic
+
+    # A read that can be nil only because the record may not be saved: the
+    # reader is one the model's unsaved interface holds, and the record is
+    # self in code that runs before the write, or has the type that new
+    # returns. The sentence does not say that the record is unsaved: after
+    # `record.save!` the variable keeps its type.
+    # @rbs diagnostic: Diagnostic
+    # @rbs read: Read
+    # @rbs facts: Facts
+    # @rbs reached: Unsaved::Reached?
+    # : (Diagnostic, Read, Facts, Unsaved::Reached?) -> Diagnostic
+    def self.unsaved_read: (Diagnostic, Read, Facts, Unsaved::Reached?) -> Diagnostic
+
+    # Why the code runs before the row is written, in one sentence: what
+    # Rails runs, and the calls on self from there to this code. A writer
+    # runs on a saved record too, so it only can run before the write.
+    # @rbs reached: Unsaved::Reached
+    # : (Unsaved::Reached) -> String
+    def self.before_write: (Unsaved::Reached) -> String
+
+    # @rbs names: Array[String]
+    # : (Array[String]) -> String
+    def self.by_way_of: (Array[String]) -> String
 
     # @rbs call: Call
     # @rbs facts: Facts

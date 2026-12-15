@@ -113,7 +113,7 @@ class UnsavedTest < Minitest::Test
       ["::Parcel", "app/models/parcel.rb", 17, "validate > weight_known"],
       ["::Parcel", "app/models/parcel.rb", 9, "writer label="],
       ["::Parcel", "app/models/parcel.rb", 23, "writer label= > shout"]
-    ], notes.map(&:deconstruct)
+    ], notes.map { [_1.owner, _1.path, _1.line, _1.through] }
     one_line = "the line its parameters end on holds more, or it has no line of its own"
     assert_equal [
       ["app/models/parcel.rb", 7, one_line], ["app/models/parcel.rb", 5, one_line],
@@ -157,7 +157,14 @@ class UnsavedTest < Minitest::Test
     end
   RUBY
 
-  def at(owner, first, last, through) = Unsaved::Reached.new(owner:, path: "app/models/ledger.rb", first:, last:, through:)
+  # A reached row from the text of its names: a root that is a block, or
+  # one with a name alone, and the methods after it.
+  def at(owner, first, last, through)
+    root, *names = through.split(" > ")
+    kind = root.to_s.end_with?(" block") ? :block : :initialize
+    Unsaved::Reached.new(owner:, path: "app/models/ledger.rb", first:, last:, names:,
+                         root: Unsaved::Root.new(kind:, name: root.to_s.delete_suffix(" block"), condition: nil))
+  end
 
   def test_the_note_goes_where_the_parameters_end_and_only_where_self_is_the_model
     rows = [at("Post::Ledger", 9, 11, "validate block"), at("Post::Ledger", 13, 15, "before_save block"),
@@ -176,7 +183,8 @@ class UnsavedTest < Minitest::Test
   def test_code_that_two_models_reach_takes_one_note_where_one_of_them_is_its_class
     rows = [at("Post::Ledger", 2, 4, "before_save block > settle"), at("Record", 2, 4, "validate > settle")]
     notes, left = Unsaved.notes({ "app/models/ledger.rb" => LEDGER }, rows)
-    assert_equal [["::Record", "app/models/ledger.rb", 2, "validate > settle"]], notes.map(&:deconstruct)
+    assert_equal [["::Record", "app/models/ledger.rb", 2, "validate > settle"]], notes.map { [_1.owner, _1.path, _1.line, _1.through] }
+    assert_equal ["Record"], notes.map { _1.reached.owner }
     assert_empty left
   end
 

@@ -1873,6 +1873,28 @@ module Sigfactory
     #: (String) -> String
     def self.unsaved_interface(model) = "::#{model}::_Unsaved"
 
+    # The type of a record of the model whose row may not be written yet.
+    # @rbs model: String
+    #: (String) -> String
+    def self.unsaved(model) = "::#{model} & #{unsaved_interface(model)}"
+
+    # The readers that can be nil only until the row is written: the key
+    # and each column that is NOT NULL, with the aliases of those. The
+    # database holds such a column to a value, and only once the row is
+    # written. A default does not change that: it is what a new record
+    # reads until something assigns, and the caller of new can assign
+    # nil, as a request with a null value does. A column whose type is not
+    # known reads untyped in both states, and no row holds a virtual
+    # attribute, which reads the same before and after. An alias that
+    # shares an attribute's name is that attribute.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Array[String]
+    def self.unsaved_readers(model)
+      held = model.attributes.reject { _1.null || (_1.reads || "untyped") == "untyped" }.map(&:name)
+      attributes = (model.attributes + model.virtual_attributes).map(&:name)
+      held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys
+    end
+
     # The tables a query on the model can name: its own, and those of the
     # models it is associated with, which a join brings in.
     # @rbs model: Facts::Model
@@ -2154,15 +2176,10 @@ module Sigfactory
       #: () -> Array[String?]
       def attribute_methods
         columns = @model.attributes.to_set(&:name)
+        unsaved = Signatures.unsaved_readers(@model)
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
           reads = attribute.reads || "untyped"
-          # The database holds a column that is NOT NULL to a value, and
-          # only once the row is written. Before that the reader can be
-          # nil. A default does not change that: it is what a new record
-          # reads until something assigns, and the caller of new can
-          # assign nil, as a request with a null value does. No row holds
-          # a virtual attribute, which reads the same before and after.
-          held = columns.include?(attribute.name) && !attribute.null && reads != "untyped"
+          held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           types = {
             reads: attribute.null ? Signatures.optional(reads) : Signatures.group(reads),

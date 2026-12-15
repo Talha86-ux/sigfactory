@@ -475,14 +475,91 @@ class CheckTest < Minitest::Test
         end
       end
     RUBY
+    from_new = "can be nil on a record from LineItem.new until it is saved."
     assert_equal [
-      "app/probe.rb:3:45: [error] Type `(::String | nil)` does not have method `upcase`",
-      "app/probe.rb:4:13: [error] Type `(::String | nil)` does not have method `upcase`",
-      "app/probe.rb:5:12: [error] Type `(::Integer | nil)` does not have method `succ`",
-      "app/probe.rb:6:18: [error] Type `(::Integer | nil)` does not have method `succ`",
-      "app/probe.rb:7:31: [error] Type `(::String | nil)` does not have method `upcase`",
-      "app/probe.rb:8:51: [error] Type `(::String | nil)` does not have method `upcase`"
+      "app/probe.rb:3:45: [error] LineItem#sku #{from_new} nil has no method upcase.",
+      "app/probe.rb:4:13: [error] LineItem#sku #{from_new} nil has no method upcase.",
+      "app/probe.rb:5:12: [error] LineItem#id #{from_new} nil has no method succ.",
+      "app/probe.rb:6:18: [error] LineItem#quantity #{from_new} nil has no method succ.",
+      "app/probe.rb:7:31: [error] LineItem#sku #{from_new} nil has no method upcase.",
+      "app/probe.rb:8:51: [error] LineItem#sku #{from_new} nil has no method upcase."
     ], found
+  end
+
+  # The shop's facts with the line item's callbacks and methods as the
+  # probe's text holds them, as Reflect would write them for that text.
+  def line_item_run_before_the_write(callbacks, defined)
+    facts = Shop.facts
+    place = ->(line) { Sigfactory::Facts::Place.new(path: "app/probe.rb", line:) }
+    unsaved = Sigfactory::Facts::Unsaved.new(
+      callbacks: callbacks.map do |chain, at|
+        Sigfactory::Facts::Callback.new(chain:, kind: "before", condition: nil, method: (at if at.is_a?(String)), path: ("app/probe.rb" if at.is_a?(Integer)), line: (at if at.is_a?(Integer)))
+      end,
+      defined: defined.transform_values(&place)
+    )
+    facts.with(models: facts.models.map { _1.name == "LineItem" ? _1.with(unsaved:) : _1 })
+  end
+
+  # Rails runs a validate block, a before_save method, and what they call
+  # before the row is written, and a writer can run then too. In that
+  # code a NOT NULL column of self can be nil, and the sentence says what
+  # makes the code run before the write. A method that none of them
+  # reaches reads a saved record, as all code did before.
+  def test_code_that_runs_before_the_write_reads_nil_from_a_column_the_row_would_hold
+    facts = line_item_run_before_the_write({ "validate" => 2, "save" => "sku_known" }, "sku_known" => 6, "code" => 10, "label" => 14, "sku_text=" => 18)
+    rbs = <<~RBS
+      class LineItem
+        def sku_known: () -> untyped
+        def code: () -> ::String
+        def label: () -> ::String
+        def sku_text=: (::String text) -> untyped
+      end
+    RBS
+    found = Probe.check(<<~RUBY, rbs:, facts:).map(&:to_s)
+      class LineItem
+        validate do
+          errors.add(:sku, "is short") if sku.size < 3
+        end
+
+        def sku_known
+          errors.add(:sku, "is unknown") unless code.start_with?("A") || self.sku.empty?
+        end
+
+        def code
+          sku.upcase
+        end
+
+        def label
+          sku.upcase
+        end
+
+        def sku_text=(text)
+          self.sku = text + sku.to_s + quantity.succ.to_s
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:3:40: [error] LineItem#sku can be nil here. This validate block runs before the record is saved. nil has no method size.",
+      "app/probe.rb:7:76: [error] LineItem#sku can be nil here. sku_known runs before the record is saved: it is a before_save callback. nil has no method empty?.",
+      "app/probe.rb:11:8: [error] LineItem#sku can be nil here. code runs before the record is saved: the before_save callback sku_known calls it. nil has no method upcase.",
+      "app/probe.rb:19:42: [error] LineItem#quantity can be nil here. The writer sku_text= can run before the record is saved. nil has no method succ."
+    ], found
+  end
+
+  # The note is the checker's, so it gives every error of a value that can
+  # be nil. Only a refused call on a reader says in the model's words why:
+  # an argument of that value keeps the checker's words.
+  def test_a_nil_value_handed_on_before_the_write_keeps_the_checkers_words
+    facts = line_item_run_before_the_write({ "validate" => 2 }, {})
+    found = Probe.check(<<~RUBY, facts:).map(&:to_s)
+      class LineItem
+        validate do
+          errors.add(:sku, "is taken") if LineItem.exists?(sku: sku.itself) && Integer.sqrt(quantity) > 2
+        end
+      end
+    RUBY
+    assert_equal 1, found.size, found.inspect
+    assert_match(/\Aapp\/probe\.rb:3:\d+: \[error\] Cannot pass a value of type `\(::Integer \| nil\)` as an argument of type/, found.fetch(0))
   end
 
   # A required belongs_to still returns nil when the target row is gone.

@@ -33,8 +33,8 @@ module Sigfactory
 
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, Call?]]
-    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, Call? ]]
+    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Query]
@@ -90,8 +90,8 @@ module Sigfactory
     def entry_of: (Hash[String, untyped], untyped) -> Hash[String, untyped]?
 
     # @rbs file: Hash[String, untyped]
-    # : (Hash[String, untyped]) -> Array[[Diagnostic, Call?]]
-    def signature_diagnostics: (Hash[String, untyped]) -> Array[[ Diagnostic, Call? ]]
+    # : (Hash[String, untyped]) -> Array[[Diagnostic, (Call | Read)?]]
+    def signature_diagnostics: (Hash[String, untyped]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs file: Hash[String, untyped]
     # @rbs found: Hash[String, untyped]
@@ -101,8 +101,8 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs untyped: bool
-    # : (Hash[String, untyped], untyped: bool) -> Array[[Diagnostic, Call?]]
-    def source_diagnostics: (Hash[String, untyped], untyped: bool) -> Array[[ Diagnostic, Call? ]]
+    # : (Hash[String, untyped], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics: (Hash[String, untyped], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # A file with no typing: it did not parse, or the check stopped on it.
     # @rbs path: Pathname
@@ -123,6 +123,16 @@ module Sigfactory
     # @rbs inner: [Integer, Integer, Integer, Integer]
     # : ([Integer, Integer, Integer, Integer], [Integer, Integer, Integer, Integer]) -> bool
     def covers?: ([ Integer, Integer, Integer, Integer ], [ Integer, Integer, Integer, Integer ]) -> bool
+
+    # The read a refused call sits on, as Project#read_of finds it. The
+    # document gives the refused call with the type of its receiver, which
+    # is what the reader returned.
+    # @rbs file: Hash[String, untyped]
+    # @rbs reported: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Read?
+    def read_under: (Hash[String, untyped], Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Read?
 
     # The registry call an argument diagnostic is about, as Project#call_of
     # finds it.

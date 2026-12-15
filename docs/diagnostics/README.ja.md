@@ -17,6 +17,35 @@ app/services/checkout.rb:22:38: [error] LineItem.order_id takes Order::Id, Integ
 なお、書き換えの対象になるのは Steep 上でレシーバがモデル・リレーション・関連プロキシの型になっている呼び出しに限られます。
 レシーバが `untyped` の呼び出しは検査されず、`sigfactory unchecked` で一覧を確認できます。
 
+## レコードを保存する前の読み取り
+
+`NOT NULL` カラムと主キーは、保存済みのレコードでは `nil` にならないものとして、まだ保存されていないかもしれないレコードでは「その型または `nil`」として型付けされます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
+こうした読み取りが `nil` になり得るために Steep がその先の呼び出しをエラーにした場合、`sigfactory check` はカラム名と、レコードが保存されていないかもしれない理由を表示します。
+
+```
+app/models/story.rb:12:41: [error] Story#title can be nil here. This validate block runs before the record is saved. nil has no method starts_with?.
+app/models/story.rb:31:16: [error] Story#title can be nil here. check_title runs before the record is saved: a validate block calls it. nil has no method size.
+app/models/story.rb:40:22: [error] Story#url can be nil here. tidy_url runs before the record is saved: it is a before_save callback. nil has no method strip.
+app/models/story.rb:52:12: [error] Story#url can be nil here. The writer link= can run before the record is saved. nil has no method strip.
+app/services/submit.rb:8:16: [error] Story#title can be nil on a record from Story.new until it is saved. nil has no method strip.
+```
+
+- 「here」は、行が書き込まれる前に Rails が実行するコードです。
+  2 文目は、Rails が実行するもの（`validate` や `before_save` のようにモデルに書かれたコールバック、ライター、`initialize`）を示します。
+  そこからこのコードまでに複数のメソッドを経る場合は、途中のメソッドも示します（例: `label runs before the record is saved: the before_save callback tidy calls it through shorten.`）。
+- ライターは保存済みのレコードでも実行されるため、「保存前に実行され得る」（can run）と表示します。
+- 「a record from Story.new」は、型の上でまだ保存されていないかもしれないレコードです。
+  `new`、`build`、`find_or_initialize_by` が返したレコードと、それらのブロックが受け取るレコードが該当します。
+  この文は「保存されていない」とは言いません。
+  型検査は保存を追いかけないため、同じ変数は `save!` のあとでも同じように読まれます。
+- 書き換えの対象は、読み取った値に対する呼び出しがエラーになった場合だけです。
+  その値を引数に渡したり変数に入れたりした先の診断は、Steep の出力のまま表示します。
+
+直すには、`nil` かどうかを確かめるか（`title&.strip`、`return if title.nil?`）、クエリが返したレコードからカラムを読みます。
+これらの診断の kind は `unsaved_read` です。
+上のクエリの診断と違い、ベースラインに入ります。
+すでにあるコードに多く含まれることがあるためです。
+
 ## アプリ自身の RBS の誤り
 
 アプリ自身の RBS ファイルに書かれた宣言は sigfactory の生成物より優先されるため、内容に誤りがあっても Steep はその宣言を正としてすべての呼び出し元を検査します。

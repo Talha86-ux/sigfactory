@@ -9,9 +9,12 @@ module Sigfactory
   # .sigfactory/baseline.json holds them, and what a run prints once they are
   # set aside. An entry is a path, a diagnostic id, a message, and how many
   # times the three occur together, with no line, so an edit above a
-  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote is about
-  # a model, so it never goes on the shelf and is always printed. Pure:
-  # diagnostics in, the shelf or what to print out.
+  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote
+  # names what a model does not have, so it never goes on the shelf and is
+  # always printed. A read that can be nil before the record is saved is
+  # the checker's own finding in the model's words, and code that an app
+  # already has can hold many, so it goes on the shelf as the checker's
+  # do. Pure: diagnostics in, the shelf or what to print out.
   Baseline = Data.define(
     :entries #: Array[Baseline::Entry]
   )
@@ -41,11 +44,16 @@ module Sigfactory
       :stale #: Integer
     )
 
-    # The shelf of every diagnostic sigfactory did not rewrite.
+    # Whether the shelf can hold the diagnostic.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.holds?(diagnostic) = diagnostic.kind.nil? || diagnostic.kind == Diagnosis::UNSAVED_READ
+
+    # The shelf of every diagnostic it can hold.
     # @rbs diagnostics: Array[Diagnostic]
     #: (Array[Diagnostic]) -> Baseline
     def self.of(diagnostics)
-      counts = diagnostics.reject(&:kind).map { key(_1) }.tally
+      counts = diagnostics.select { holds?(_1) }.map { key(_1) }.tally
       sorted(counts.map { |(path, id, message), count| Entry.new(path: path, id: id, message: message, count: count) })
     end
 
@@ -112,7 +120,7 @@ module Sigfactory
     #: (Array[Diagnostic], ?paths: Array[String]?) -> Result
     def apply(diagnostics, paths: nil)
       shelf = entries.select { paths.nil? || paths.include?(_1.path) }.to_h { [[_1.path, _1.id, _1.message], _1.count] }
-      found = diagnostics.reject(&:kind).group_by { Baseline.key(_1) }
+      found = diagnostics.select { Baseline.holds?(_1) }.group_by { Baseline.key(_1) }
       hidden = {} #: Hash[Diagnostic, true]
       hidden.compare_by_identity
       found.each do |key, occurrences|

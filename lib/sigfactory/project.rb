@@ -19,6 +19,7 @@ module Sigfactory
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
+    # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -38,6 +39,7 @@ module Sigfactory
     # What Steep reports when it raised while it checked a node, and when a
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
+    NO_METHOD = "Ruby::NoMethod" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
     # The ids of what sigfactory reports about code Steep did not check.
@@ -80,6 +82,7 @@ module Sigfactory
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
+      @unsaved_at = {}
     end
 
     # Reads the signatures of the libraries named too, as if the Steepfile
@@ -137,12 +140,28 @@ module Sigfactory
       @instance_of = instance_of
     end
 
+    # Names the lines where a def or a block that runs before its model's
+    # row is written opens, by path, each with the type of that model's
+    # record when it may not be saved. The checker then reads self there
+    # as that record, so a column the row would hold can be nil.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def unsaved_at(notes)
+      @unsaved_at = notes
+    end
+
     # The text the checker reads for a Ruby file, a path from the root.
+    # The notes about unsaved records go in first: Implements leaves a
+    # line that has a note already.
     # @rbs path: String
     #: (String) -> String
     def source(path)
       text = File.read(File.join(@root, path), encoding: "UTF-8")
-      path.end_with?(".rb") ? Implements.annotate(text, @known, @self_of, @instance_of) : text
+      return text unless path.end_with?(".rb")
+
+      notes = @unsaved_at[path]
+      text = Implements.noted(text, notes) if notes
+      Implements.annotate(text, @known, @self_of, @instance_of)
     end
 
     # The project of the app at root, checked by scarp where its gem and
@@ -159,10 +178,10 @@ module Sigfactory
     # check because its receiver is untyped comes as a warning too.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, Call?]]
+    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics(paths = [], untyped: false)
       changes = load
-      found = [] #: Array[[Diagnostic, Call?]]
+      found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
         next unless paths.empty? || paths.include?(path.to_s)
 
@@ -590,9 +609,9 @@ module Sigfactory
     end
 
     # @rbs path: Pathname
-    #: (Pathname) -> Array[[Diagnostic, Call?]]
+    #: (Pathname) -> Array[[Diagnostic, (Call | Read)?]]
     def signature_diagnostics(path)
-      found = [] #: Array[[Diagnostic, Call?]]
+      found = [] #: Array[[Diagnostic, (Call | Read)?]]
       @steep.targets.each do |target|
         next unless target.possible_signature_file?(path)
 
@@ -608,7 +627,7 @@ module Sigfactory
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    #: (Pathname, untyped: bool) -> Array[[Diagnostic, Call?]]
+    #: (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def source_diagnostics(path, untyped:)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = service.typecheck_source(path: path, target: target) || []
@@ -624,7 +643,7 @@ module Sigfactory
     
         severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?
-        [build(path, line, column, severity, diagnostic), call_of(diagnostic, typing, parents, self_type)]
+        [build(path, line, column, severity, diagnostic), call_of(diagnostic, typing, parents, self_type) || read_of(diagnostic, typing)]
       end
       found.concat(untyped_calls(path, typing).map { [_1, nil] }) if untyped
       found
@@ -697,6 +716,27 @@ module Sigfactory
         id: diagnostic.diagnostic_code, message: diagnostic.header_line,
         model: nil, kind: nil, name: nil, suggestion: nil
       )
+    end
+
+    # The read a refused call sits on, when its receiver is a call with no
+    # argument, which a reader is: in `title.strip`, the read of title.
+    # @rbs diagnostic: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> Read?
+    def read_of(diagnostic, typing)
+      return nil unless diagnostic.diagnostic_code == NO_METHOD
+
+      node = diagnostic.node
+      return nil unless %i[send csend].include?(node.type)
+
+      reader = node.children[0]
+      return nil unless reader && reader.type == :send && reader.children.size == 2
+
+      on = reader.children[0]
+      receiver = on.nil? || on.type == :self ? nil : typing.type_of(node: on).to_s
+      Read.new(reader: reader.children[1].to_s, receiver: receiver, value: diagnostic.type.to_s, method: diagnostic.method.to_s)
+    rescue Steep::Typing::UnknownNodeError
+      nil
     end
 
     # The registry call an argument diagnostic is about: the call itself,

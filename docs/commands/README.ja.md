@@ -88,6 +88,7 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
 `.sigfactory/baseline.json` がある場合、ベースラインに含まれる診断を非表示にし、非表示にした件数を併記します（例: `3 diagnostics (84 in the baseline)`）。
 
 - sigfactory が書き換えた診断は、ベースラインに含まれず常に表示されます。
+  ただし、レコードを保存する前の読み取り（kind は `unsaved_read`）はベースラインに入ります。
 - 同じ診断がベースラインの件数より多く発生した場合は、ファイル内で後ろに出現した分から表示します。
 - ベースラインにある診断が発生しなくなった、または件数が減った場合は、その件数と `run sigfactory baseline` を標準エラー出力に案内します（終了コードは失敗にしません）。
 - `PATH` を指定した場合は、指定されたファイルの分だけをベースラインと比較します。
@@ -117,7 +118,7 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   ただし、`untyped` なレシーバへの呼び出しは導入直後のアプリに何百件もあるため除外します。
 - `--json`
   テキスト出力と同じ診断を 1 件ずつ JSON オブジェクトで出力します。
-  `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type` のいずれか）、`name`、`suggestion` も付きます。
+  `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
   CI 向けのオプションで、アプリを起動しません。
@@ -129,10 +130,10 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
 ## `sigfactory baseline`
 
 型検査を実行し、`.sigfactory/baseline.json` を書き出します。
-書き換え対象外の診断と `untyped` な呼び出しを、パス・ID・メッセージ・出現回数で記録します。
+書き換え対象外の診断、レコードを保存する前の読み取り、`untyped` な呼び出しを、パス・ID・メッセージ・出現回数で記録します。
 行番号は記録しないため、診断箇所より上を編集してもベースラインから外れません。
 
-ベースラインに入らない診断（sigfactory が書き換えた診断）と件数は、次回の `sigfactory check` と同様に表示されます。
+ベースラインに入らない診断（sigfactory が書き換えたそのほかの診断）と件数は、次回の `sigfactory check` と同様に表示されます。
 変更がなければ 2 回目の実行では何も書き込みません。
 旧バージョンの sigfactory が書いたベースライン（`untyped` 呼び出しを含まない形式 1）は読み込めないため、`sigfactory baseline` を再実行してください。
 `Steepfile` が `sig/sigfactory` を読み込んでいない場合は、何も書き込まず終了コード 2 で終了します。

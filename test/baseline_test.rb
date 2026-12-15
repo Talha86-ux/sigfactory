@@ -36,6 +36,17 @@ class BaselineTest < Minitest::Test
     assert_equal [[rewritten, other], 1, 0], [result.printed, result.hidden, result.stale]
   end
 
+  # A read that can be nil before the record is saved is in the model's
+  # words and is still the checker's finding, so the shelf holds it.
+  def test_the_shelf_holds_a_read_that_can_be_nil_before_the_record_is_saved
+    read = diagnostic("a.rb", 2, "Order#total can be nil here.", kind: "unsaved_read")
+    shelf = Sigfactory::Baseline.of([read, diagnostic("a.rb", 3, "Order has no column nte.", kind: "missing_column")])
+    assert_equal [entry("a.rb", "Order#total can be nil here.", 1)], shelf.entries
+    later = diagnostic("a.rb", 9, "Order#total can be nil here.", kind: "unsaved_read")
+    result = shelf.apply([read, later])
+    assert_equal [[later], 1, 0], [result.printed, result.hidden, result.stale]
+  end
+
   def test_more_occurrences_than_the_shelf_holds_print_the_last_ones_in_the_file
     shelf = Sigfactory::Baseline.new(entries: [entry("a.rb", "no method x", 2)])
     found = [9, 2, 30, 14].map { diagnostic("a.rb", _1, "no method x") }

@@ -347,4 +347,13 @@ class ImplementsTest < Minitest::Test
     assert_includes noted, "    def printable_count # @type self: singleton(::Order)\n"
     assert_equal printable.lines.size, noted.lines.size
   end
+
+  # A note about self goes at the end of the line the caller names, and
+  # Implements then leaves that line, which has a note already.
+  def test_a_note_about_self_goes_at_the_end_of_its_line
+    text = "class Parcel\n  validate do\n    label\n  end\n\n  def tidy(a,\n           b)\n  end\nend"
+    noted = Sigfactory::Implements.noted(text, { 2 => "::Parcel & ::Parcel::_Unsaved", 7 => "::Parcel", 40 => "::Gone" })
+    assert_equal "class Parcel\n  validate do # @type self: ::Parcel & ::Parcel::_Unsaved\n    label\n  end\n\n  def tidy(a,\n           b) # @type self: ::Parcel\n  end\nend", noted
+    assert_same text, Sigfactory::Implements.noted(text, {})
+  end
 end

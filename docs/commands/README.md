@@ -52,7 +52,7 @@ Brings the facts and signatures up to date, then type checks the app with its `S
 
 When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the baseline and prints how many were hidden: `3 diagnostics (84 in the baseline)`.
 
-- A diagnostic sigfactory rewrote is always printed.
+- A diagnostic sigfactory rewrote is always printed, but for a read before the record is saved (kind `unsaved_read`), which the baseline holds.
 - When a file has more occurrences of a diagnostic than the baseline holds, the last ones in the file are printed.
 - When the baseline holds a diagnostic that no longer occurs, or occurs fewer times, `check` prints how many and `run sigfactory baseline` on stderr, and does not fail.
 - With a `PATH` argument, it judges the baseline for those files only: a run that did not check a file cannot know whether its entries still occur.
@@ -66,14 +66,14 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 ### Flags
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
-- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, or `wrong_type`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
+- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, or `unsaved_read`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
 - `--frozen` is for CI. It never boots the app: it reads the committed `.sigfactory/facts.json` and `sig/sigfactory/`, and exits 2 with the file name when either is stale (including the name of an input that changed, such as one of the app's own signature files). It also exits 2 when one of the app's own signature files names a class, method, or constant the committed facts were not asked about, showing where (`sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs`), and when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. Commit `.sigfactory/facts.json`, `sig/sigfactory/`, and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`
 
-Runs the check and writes `.sigfactory/baseline.json`: each diagnostic sigfactory did not rewrite, and each untyped call, recorded by path, id, message, and count—with no line number, so editing above a diagnostic does not knock it off the baseline.
+Runs the check and writes `.sigfactory/baseline.json`: each diagnostic sigfactory did not rewrite, each read before the record is saved, and each untyped call, recorded by path, id, message, and count—with no line number, so editing above a diagnostic does not knock it off the baseline.
 
-It prints the diagnostics it leaves out (the rewritten ones) and the count, as the next check will. A second run with nothing changed writes nothing. A baseline written by an older sigfactory (format 1, without untyped calls) cannot be read: run `sigfactory baseline` again. When the `Steepfile` reads no signature in `sig/sigfactory`, it writes nothing and exits 2.
+It prints the diagnostics it leaves out (the other rewritten ones) and the count, as the next check will. A second run with nothing changed writes nothing. A baseline written by an older sigfactory (format 1, without untyped calls) cannot be read: run `sigfactory baseline` again. When the `Steepfile` reads no signature in `sig/sigfactory`, it writes nothing and exits 2.
 
 ## `sigfactory unchecked [--json] [PATH ...]`
 

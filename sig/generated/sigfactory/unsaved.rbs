@@ -16,9 +16,35 @@ module Sigfactory
   # and the lines where a note can say what self is out. It knows Prism
   # and the facts, and nothing of Steep or files.
   module Unsaved
+    # Where a walk starts. kind says what Rails runs: the method a callback
+    # names (`callback`), a callback's block (`block`), a writer of the
+    # model's own (`writer`), or initialize (`initialize`). name is the
+    # callback as a model writes it, such as `validate` or `before_save`,
+    # or the method's name. condition is `if` or `unless` when the method
+    # or the block is a callback's condition and not what it runs.
+    class Root < Data
+      attr_reader kind(): Symbol
+
+      attr_reader name(): String
+
+      attr_reader condition(): String?
+
+      def self.new: (Symbol kind, String name, String? condition) -> instance
+                  | (kind: Symbol, name: String, condition: String?) -> instance
+
+      def self.members: () -> [ :kind, :name, :condition ]
+
+      def members: () -> [ :kind, :name, :condition ]
+    end
+
+    class Root
+      # : () -> String
+      def to_s: () -> String
+    end
+
     # A def or a block that the code before the write reaches, with the
-    # names that lead to it from a root, such as
-    # `validate > check_name > label`.
+    # root it is reached from and the methods that lead to it from there,
+    # itself last. A root's own block or method has no such name, or one.
     class Reached < Data
       attr_reader owner(): String
 
@@ -28,18 +54,28 @@ module Sigfactory
 
       attr_reader last(): Integer
 
-      attr_reader through(): String
+      attr_reader root(): Root
 
-      def self.new: (String owner, String path, Integer first, Integer last, String through) -> instance
-                  | (owner: String, path: String, first: Integer, last: Integer, through: String) -> instance
+      attr_reader names(): Array[String]
 
-      def self.members: () -> [ :owner, :path, :first, :last, :through ]
+      def self.new: (String owner, String path, Integer first, Integer last, Root root, Array[String] names) -> instance
+                  | (owner: String, path: String, first: Integer, last: Integer, root: Root, names: Array[String]) -> instance
 
-      def members: () -> [ :owner, :path, :first, :last, :through ]
+      def self.members: () -> [ :owner, :path, :first, :last, :root, :names ]
+
+      def members: () -> [ :owner, :path, :first, :last, :root, :names ]
+    end
+
+    class Reached
+      # The names that lead here as one text, such as
+      # `validate > check_name > label`.
+      # : () -> String
+      def through: () -> String
     end
 
     # A line where a note can say what self is in a reached def or block,
-    # with the absolute name of the class that the code is written in.
+    # with the absolute name of the class that the code is written in, and
+    # the reached code as that class's model reaches it.
     class Note < Data
       attr_reader owner(): String
 
@@ -47,14 +83,19 @@ module Sigfactory
 
       attr_reader line(): Integer
 
-      attr_reader through(): String
+      attr_reader reached(): Reached
 
-      def self.new: (String owner, String path, Integer line, String through) -> instance
-                  | (owner: String, path: String, line: Integer, through: String) -> instance
+      def self.new: (String owner, String path, Integer line, Reached reached) -> instance
+                  | (owner: String, path: String, line: Integer, reached: Reached) -> instance
 
-      def self.members: () -> [ :owner, :path, :line, :through ]
+      def self.members: () -> [ :owner, :path, :line, :reached ]
 
-      def members: () -> [ :owner, :path, :line, :through ]
+      def members: () -> [ :owner, :path, :line, :reached ]
+    end
+
+    class Note
+      # : () -> String
+      def through: () -> String
     end
 
     # Reached code that can take no note, and why.
@@ -85,6 +126,10 @@ module Sigfactory
     # : (String, Integer, Array[Reached]) -> String?
     def self.through: (String, Integer, Array[Reached]) -> String?
 
+    # The narrowest reached code around a line, or nil where none holds it.
+    # : (String, Integer, Array[Reached]) -> Reached?
+    def self.around: (String, Integer, Array[Reached]) -> Reached?
+
     # The lines that can take a note about self, one for each reached def
     # or block, and the reached code that can take none, with the reason.
     #
@@ -101,13 +146,15 @@ module Sigfactory
     def self.walk: (Trees, Facts::Model) -> Array[Reached]
 
     # Each callback's method or block, each writer the model's own code
-    # defines, and initialize, as the node it runs, its file, and its name
-    # in a sentence.
-    # : (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[node, String, String]]
-    def self.roots: (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[ node, String, String ]]
+    # defines, and initialize, as the node it runs, its file, its root,
+    # and the names from the root to it.
+    # : (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[node, String, Root, Array[String]]]
+    def self.roots: (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[ node, String, Root, Array[String] ]]
 
-    # : (Facts::Callback) -> String
-    def self.label: (Facts::Callback) -> String
+    # A callback as a model writes it: `validate`, or the kind and the
+    # chain, such as `before_save`.
+    # : (Symbol, Facts::Callback) -> Root
+    def self.root: (Symbol, Facts::Callback) -> Root
 
     # The names a def or a block calls on self: with no receiver, or with
     # `self`. A def inside it defines another method, which runs only when

@@ -315,8 +315,14 @@ module Probe
   # checker reads it with the notes Implements adds.
   def self.check(ruby, rbs: "", collection: false, facts: shop(collection), app: Shop.app_signatures, untyped: false, outlined: false)
     project(ruby, rbs: rbs, facts: facts, app: app, outlined: outlined, collection: collection) do |project|
+      # As the command does: the code of the probe that the facts say runs
+      # before a row is written is read as such.
+      files = { "app/probe.rb" => ruby }
+      notes, = Sigfactory::Unsaved.notes(files, Sigfactory::Unsaved.reached(files, facts.models))
+      project.unsaved_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Sigfactory::Signatures.unsaved(_1.owner.delete_prefix("::"))] } })
+      unsaved = notes.map(&:reached)
       project.diagnostics(untyped: untyped).map do |diagnostic, call|
-        (call ? Sigfactory::Diagnosis.rewrite(diagnostic, call, facts) : diagnostic)
+        (call ? Sigfactory::Diagnosis.rewrite(diagnostic, call, facts, Sigfactory::Unsaved.around(diagnostic.path, diagnostic.line, unsaved)) : diagnostic)
       end
     end
   end

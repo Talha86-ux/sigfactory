@@ -6,6 +6,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @unsaved_at: Hash[String, Hash[Integer, String]]
+
     @instance_of: ^(String) -> String?
 
     @self_of: ^(String) -> String?
@@ -26,6 +28,8 @@ module Sigfactory
     # What Steep reports when it raised while it checked a node, and when a
     # file did not parse. Its default severities hide both.
     UNEXPECTED: String
+
+    NO_METHOD: String
 
     SYNTAX: String
 
@@ -92,7 +96,17 @@ module Sigfactory
     # : (^(String) -> bool, ^(String) -> String?, ?^(String) -> String?) -> void
     def implementing: (^(String) -> bool, ^(String) -> String?, ?^(String) -> String?) -> void
 
+    # Names the lines where a def or a block that runs before its model's
+    # row is written opens, by path, each with the type of that model's
+    # record when it may not be saved. The checker then reads self there
+    # as that record, so a column the row would hold can be nil.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def unsaved_at: (Hash[String, Hash[Integer, String]]) -> void
+
     # The text the checker reads for a Ruby file, a path from the root.
+    # The notes about unsaved records go in first: Implements leaves a
+    # line that has a note already.
     # @rbs path: String
     # : (String) -> String
     def source: (String) -> String
@@ -111,8 +125,8 @@ module Sigfactory
     # check because its receiver is untyped comes as a warning too.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, Call?]]
-    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, Call? ]]
+    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
@@ -308,13 +322,13 @@ module Sigfactory
     def load: () -> Hash[Pathname, Array[untyped]]
 
     # @rbs path: Pathname
-    # : (Pathname) -> Array[[Diagnostic, Call?]]
-    def signature_diagnostics: (Pathname) -> Array[[ Diagnostic, Call? ]]
+    # : (Pathname) -> Array[[Diagnostic, (Call | Read)?]]
+    def signature_diagnostics: (Pathname) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    # : (Pathname, untyped: bool) -> Array[[Diagnostic, Call?]]
-    def source_diagnostics: (Pathname, untyped: bool) -> Array[[ Diagnostic, Call? ]]
+    # : (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics: (Pathname, untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # A file Steep has no typing for: it did not parse, or Steep raised on it
     # and checked none of it.
@@ -349,6 +363,13 @@ module Sigfactory
     # @rbs diagnostic: untyped
     # : (Pathname, Integer, Integer, String, untyped) -> Diagnostic
     def build: (Pathname, Integer, Integer, String, untyped) -> Diagnostic
+
+    # The read a refused call sits on, when its receiver is a call with no
+    # argument, which a reader is: in `title.strip`, the read of title.
+    # @rbs diagnostic: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> Read?
+    def read_of: (untyped, untyped) -> Read?
 
     # The registry call an argument diagnostic is about: the call itself,
     # or the call whose argument, keyword, or value the diagnostic names.

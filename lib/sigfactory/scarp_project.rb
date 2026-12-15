@@ -51,7 +51,7 @@ module Sigfactory
 
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, Call?]]
+    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics(paths = [], untyped: false)
       # sigfactory builds the project before it writes the signatures a check
       # reads, so each check reads the files again.
@@ -192,7 +192,7 @@ module Sigfactory
     end
 
     # @rbs file: Hash[String, untyped]
-    #: (Hash[String, untyped]) -> Array[[Diagnostic, Call?]]
+    #: (Hash[String, untyped]) -> Array[[Diagnostic, (Call | Read)?]]
     def signature_diagnostics(file)
       file.fetch("diagnostics").map { [diagnostic(file, _1, "error"), nil] }
     end
@@ -208,7 +208,7 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs untyped: bool
-    #: (Hash[String, untyped], untyped: bool) -> Array[[Diagnostic, Call?]]
+    #: (Hash[String, untyped], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def source_diagnostics(file, untyped:)
       path = Pathname(file.fetch("path"))
       return [[not_checked_file(path, file.fetch("unchecked")), nil]] unless file["status"] == "typed"
@@ -217,11 +217,12 @@ module Sigfactory
       stopped = file.fetch("unchecked").select { _1["reason"] == "unexpected_error" && _1["start"] }
       found = stopped.map do |code|
         [not_checked(path, code.dig("start", "line"), code.dig("start", "column"), "Steep stopped on this code, so it is not checked: #{code["message"]}"), nil]
-      end #: Array[[Diagnostic, Call?]]
+      end #: Array[[Diagnostic, (Call | Read)?]]
       file.fetch("diagnostics").each do |reported|
         next unless SEVERITIES.value?(reported["severity"]) && reported["code"] != UNEXPECTED
 
-        found << [diagnostic(file, reported, reported.fetch("severity")), call_under(file, reported, root, parents)]
+        found << [diagnostic(file, reported, reported.fetch("severity")),
+                  call_under(file, reported, root, parents) || read_under(file, reported, root, parents)]
       end
       found.concat(untyped_calls(file, root, parents).map { [_1, nil] }) if untyped
       found
@@ -268,6 +269,31 @@ module Sigfactory
     #: ([Integer, Integer, Integer, Integer], [Integer, Integer, Integer, Integer]) -> bool
     def covers?(outer, inner)
       (outer.take(2) <=> inner.take(2)).to_i <= 0 && (outer.drop(2) <=> inner.drop(2)).to_i >= 0
+    end
+
+    # The read a refused call sits on, as Project#read_of finds it. The
+    # document gives the refused call with the type of its receiver, which
+    # is what the reader returned.
+    # @rbs file: Hash[String, untyped]
+    # @rbs reported: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Read?
+    def read_under(file, reported, root, parents)
+      return nil unless reported["code"] == NO_METHOD && root
+
+      value = reported.dig("call", "receiver_type") or return nil
+      node = node_of(reported, root, parents)
+      return nil unless node && %i[send csend].include?(node.type)
+
+      reader = node.children[0]
+      return nil unless reader && reader.type == :send && reader.children.size == 2
+
+      on = reader.children[0]
+      unless on.nil? || on.type == :self
+        receiver = entry_of(file, reader)&.fetch("receiver_type", nil) or return nil
+      end
+      Read.new(reader: reader.children[1].to_s, receiver: receiver&.to_s, value: value.to_s, method: node.children[1].to_s)
     end
 
     # The registry call an argument diagnostic is about, as Project#call_of

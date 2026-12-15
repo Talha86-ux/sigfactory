@@ -1031,6 +1031,24 @@ module Sigfactory
     # : (String) -> String
     def self.unsaved_interface: (String) -> String
 
+    # The type of a record of the model whose row may not be written yet.
+    # @rbs model: String
+    # : (String) -> String
+    def self.unsaved: (String) -> String
+
+    # The readers that can be nil only until the row is written: the key
+    # and each column that is NOT NULL, with the aliases of those. The
+    # database holds such a column to a value, and only once the row is
+    # written. A default does not change that: it is what a new record
+    # reads until something assigns, and the caller of new can assign
+    # nil, as a request with a null value does. A column whose type is not
+    # known reads untyped in both states, and no row holds a virtual
+    # attribute, which reads the same before and after. An alias that
+    # shares an attribute's name is that attribute.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def self.unsaved_readers: (Facts::Model) -> Array[String]
+
     # The tables a query on the model can name: its own, and those of the
     # models it is associated with, which a join brings in.
     # @rbs model: Facts::Model

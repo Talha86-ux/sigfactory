@@ -22,6 +22,24 @@ module Sigfactory
     # The calls whose block Ruby runs on the class or module they make.
     MAKERS = { "Data" => "define", "Struct" => "new", "Class" => "new", "Module" => "new" }.freeze #: Hash[String, String]
 
+    # The text with a note at the end of each named line that says what
+    # self is in the def or block that opens there: the line, and the type.
+    # The caller names lines that end where a note can go, so no line and
+    # no column moves.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, String]
+    #: (String, Hash[Integer, String]) -> String
+    def self.noted(text, notes)
+      return text if notes.empty?
+
+      lines = text.lines
+      notes.each do |line, type|
+        at = lines[line - 1] or next
+        lines[line - 1] = "#{at.chomp} # @type self: #{type}#{"\n" if at.end_with?("\n")}"
+      end
+      lines.join
+    end
+
     # The text with the annotations added, or the same text when no block
     # needs one.
     # self_of gives, by the module a class_methods or an association block

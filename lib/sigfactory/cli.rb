@@ -7,6 +7,7 @@ require_relative "init"
 require_relative "workspace"
 require_relative "project"
 require_relative "scarp_project"
+require_relative "unsaved"
 
 module Sigfactory
   # The sigfactory command, run from the app root. It prints to the given IOs
@@ -214,12 +215,12 @@ module Sigfactory
       # the type check.
       shelf = (@workspace.baseline if baseline)
       prepared = prepare(frozen: frozen) or return 2
-      project, facts, denied = prepared
+      project, facts, denied, unsaved = prepared
       unless project.reads?(SIGNATURE)
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = paths.map { @workspace.relative(_1) }
-      found = diagnose(project, facts, denied, wanted, untyped: !shelf.nil?)
+      found = diagnose(project, facts, denied, unsaved, wanted, untyped: !shelf.nil?)
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?)
       return 2 if frozen && result.stale.positive?
@@ -234,12 +235,12 @@ module Sigfactory
     #: () -> Integer
     def baseline
       prepared = prepare(frozen: false) or return 2
-      project, facts, denied = prepared
+      project, facts, denied, unsaved = prepared
       unless project.reads?(SIGNATURE)
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}, so the baseline would hold what sigfactory explains; add signature \"#{Workspace::SIGNATURES}\" to a target"
         return 2
       end
-      wrote, result = shelve(project, facts, denied)
+      wrote, result = shelve(project, facts, denied, unsaved)
       @err.puts "sigfactory: #{wrote ? "wrote #{Workspace::BASELINE}" : "#{Workspace::BASELINE} is up to date"}"
       report(result, json: false, shelf: true)
       0
@@ -249,9 +250,10 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
-    #: (Project, Facts, Array[Diagnostic]) -> [bool, Baseline::Result]
-    def shelve(project, facts, denied)
-      found = diagnose(project, facts, denied, [], untyped: true)
+    # @rbs unsaved: Array[Unsaved::Reached]
+    #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]) -> [bool, Baseline::Result]
+    def shelve(project, facts, denied, unsaved)
+      found = diagnose(project, facts, denied, unsaved, [], untyped: true)
       shelf = Baseline.of(found)
       [@workspace.write_baseline(shelf), shelf.apply(found)]
     end
@@ -333,6 +335,7 @@ module Sigfactory
       touched = @workspace.write_signatures(facts, declared, sources)
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
+      unsaved = unsaved_code(project, facts)
       denied = denied_claims(declared, facts, sources)
       written = touched.count { File.file?(File.join(root, _1)) }
       removed = touched.size - written
@@ -347,9 +350,9 @@ module Sigfactory
         @out.puts "skipped #{Workspace::BASELINE}: #{blocked}; once that is fixed, run sigfactory baseline"
       elsif (shelf = @workspace.baseline)
         @out.puts "#{Workspace::BASELINE} is already there"
-        report(shelf.apply(diagnose(project, facts, denied, [], untyped: true)), json: false, shelf: true)
+        report(shelf.apply(diagnose(project, facts, denied, unsaved, [], untyped: true)), json: false, shelf: true)
       else
-        _, result = shelve(project, facts, denied)
+        _, result = shelve(project, facts, denied, unsaved)
         @out.puts "wrote #{Workspace::BASELINE}"
         report(result, json: false, shelf: true)
       end
@@ -406,12 +409,14 @@ module Sigfactory
     end
 
     # The project, the facts its signatures were written from, and what
-    # the app's own signature files claim that the app denies. The facts
-    # are the committed ones when frozen, which must match what they were
-    # written from, and otherwise the app's, with the signatures brought
-    # up to date. nil when frozen and the committed files are stale.
+    # the app's own signature files claim that the app denies, and the
+    # code that runs before a model's row is written, which the project
+    # then reads as such. The facts are the committed ones when frozen,
+    # which must match what they were written from, and otherwise the
+    # app's, with the signatures brought up to date. nil when frozen and
+    # the committed files are stale.
     # @rbs frozen: bool
-    #: (frozen: bool) -> [Project, Facts, Array[Diagnostic]]?
+    #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Reached]]?
     def prepare(frozen:)
       project = Project.open(@workspace.root)
       # Without the collection no Rails signature loads, and the checker
@@ -442,7 +447,22 @@ module Sigfactory
       end
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
-      [project, facts, denied_claims(declared, facts, sources)]
+      [project, facts, denied_claims(declared, facts, sources), unsaved_code(project, facts)]
+    end
+
+    # The defs and blocks of the checked code that run before a model's row
+    # is written, each where its opening line can take a note. The project
+    # gets those lines, so the checker reads self there as a record that
+    # may not be saved. Code that can take no note stays a saved record's,
+    # as all of it was before, and is not among the answer.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[Unsaved::Reached]
+    def unsaved_code(project, facts)
+      files = project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }
+      notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
+      project.unsaved_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } })
+      notes.map(&:reached)
     end
 
     # What the app's own signature files claim that the booted app denies,
@@ -469,16 +489,18 @@ module Sigfactory
     # files among them. With untyped, each call Steep could not check for
     # an untyped receiver too: the shelf holds their number per file and
     # method, so new code cannot add one unseen. Without a shelf they are
-    # left out, because an app starts with hundreds.
+    # left out, because an app starts with hundreds. unsaved is the code
+    # that the project reads as running before a row is written.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
+    # @rbs unsaved: Array[Unsaved::Reached]
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (Project, Facts, Array[Diagnostic], Array[String], untyped: bool) -> Array[Diagnostic]
-    def diagnose(project, facts, denied, paths, untyped:)
+    #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Reached], Array[String], untyped: bool) -> Array[Diagnostic]
+    def diagnose(project, facts, denied, unsaved, paths, untyped:)
       found = project.diagnostics(paths, untyped: untyped).map do |diagnostic, call|
-        call ? Diagnosis.rewrite(diagnostic, call, facts) : diagnostic
+        call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, unsaved)) : diagnostic
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
     end

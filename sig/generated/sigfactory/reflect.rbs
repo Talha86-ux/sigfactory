@@ -5,7 +5,9 @@
 # module the app's own code defines, and what the app answers about each name
 # the app's own signature files declare. It runs inside the app process (through
 # `bin/rails runner`), so it loads nothing of sigfactory but Inputs, and nothing
-# outside the standard library. Everything after it reads the JSON.
+# outside the standard library. Asked about the methods a shipped contract
+# stands on, it loads Definitions too, which reads them with Prism.
+# Everything after it reads the JSON.
 module Sigfactory
   # Declares the Ruby types of an attribute type class the app defines.
   # config/sigfactory.rb calls it; the block receives the type object.
@@ -115,6 +117,15 @@ module Sigfactory
     # @rbs request: String
     # : (String, String) -> void
     def self.write: (String, String) -> void
+
+    # What the app holds of each method of a library that a shipped
+    # contract stands on, nil when the request names none. Definitions is
+    # loaded here and not at the top: it needs Prism, and an app that no
+    # contract speaks of is read without it.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # @rbs root: String
+    # : (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
+    def self.bodies: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
 
     # Each name ActiveSupport.on_load has run blocks for on one named class
     # or module: a block the app hands it runs with that one as self. A name

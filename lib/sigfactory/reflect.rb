@@ -9,7 +9,9 @@ require_relative "inputs"
 # module the app's own code defines, and what the app answers about each name
 # the app's own signature files declare. It runs inside the app process (through
 # `bin/rails runner`), so it loads nothing of sigfactory but Inputs, and nothing
-# outside the standard library. Everything after it reads the JSON.
+# outside the standard library. Asked about the methods a shipped contract
+# stands on, it loads Definitions too, which reads them with Prism.
+# Everything after it reads the JSON.
 module Sigfactory
   # Declares the Ruby types of an attribute type class the app defines.
   # config/sigfactory.rb calls it; the block receives the type object.
@@ -194,7 +196,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 23,
+        sigfactory: 24,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -209,13 +211,31 @@ module Sigfactory
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) }),
         referenced: referenced,
         libraries: libraries,
+        bodies: nil,
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
         views: views,
         answers: answers
       }
+      # After every other fact is read: asking an owner for a method can
+      # load the owner, and the rest describes the app as it was booted.
+      facts[:bodies] = bodies(asked["bodies"], root)
       File.write(path, JSON.generate(facts))
+    end
+
+    # What the app holds of each method of a library that a shipped
+    # contract stands on, nil when the request names none. Definitions is
+    # loaded here and not at the top: it needs Prism, and an app that no
+    # contract speaks of is read without it.
+    # @rbs request: Array[Hash[String, untyped]]?
+    # @rbs root: String
+    #: (Array[Hash[String, untyped]]?, String) -> Array[Hash[Symbol, untyped]]?
+    def self.bodies(request, root)
+      return nil unless request
+
+      require_relative "definitions"
+      Definitions.read(request, root)
     end
 
     # Each name ActiveSupport.on_load has run blocks for on one named class

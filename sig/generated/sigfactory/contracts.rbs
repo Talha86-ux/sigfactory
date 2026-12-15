@@ -1,0 +1,195 @@
+# Generated from lib/sigfactory/contracts.rb with RBS::Inline
+
+module Sigfactory
+  # The contracts sigfactory ships: types of a library's own methods that
+  # were checked where sigfactory is built, each with the methods of the
+  # library it stands on and the bodies those methods had when it was
+  # checked. In an app, a contract stands while every one of those methods
+  # is the one Ruby runs and has one of those bodies; otherwise the
+  # methods it types stay untyped, and the first premise that does not hold says
+  # why.
+  #
+  # A contract is not keyed on a gem version: two releases with the same
+  # bodies are the same to it, and a release with another body is not
+  # covered until someone checked that body.
+  #
+  # Pure: contracts and the booted app's answers in, what stands out. It
+  # knows nothing of Rails, files of a gem, or how a body was checked.
+  module Contracts
+    # The layout of the shipped file. A change an older sigfactory cannot
+    # read raises it.
+    FORMAT: Integer
+
+    FILE: String
+
+    # The text is not a list of contracts this sigfactory can read.
+    class Invalid < StandardError
+    end
+
+    # A method of a library that a contract stands on: key names its def
+    # in the file, as Bodies does, and bodies are the digests of the bodies
+    # that were checked.
+    class Premise < Data
+      attr_reader gem(): String
+
+      attr_reader path(): String
+
+      attr_reader key(): String
+
+      attr_reader bodies(): Array[String]
+
+      def self.new: (String gem, String path, String key, Array[String] bodies) -> instance
+                  | (gem: String, path: String, key: String, bodies: Array[String]) -> instance
+
+      def self.members: () -> [ :gem, :path, :key, :bodies ]
+
+      def members: () -> [ :gem, :path, :key, :bodies ]
+    end
+
+    # A method the contract types: type is an RBS method type.
+    class Member < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      def self.new: (String owner, String name, String type) -> instance
+                  | (owner: String, name: String, type: String) -> instance
+
+      def self.members: () -> [ :owner, :name, :type ]
+
+      def members: () -> [ :owner, :name, :type ]
+    end
+
+    class Contract < Data
+      attr_reader name(): String
+
+      attr_reader premises(): Array[Premise]
+
+      attr_reader typed(): Array[Member]
+
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member]) -> instance
+
+      def self.members: () -> [ :name, :premises, :typed ]
+
+      def members: () -> [ :name, :premises, :typed ]
+    end
+
+    # The methods of one file of a gem that the booted app is asked about.
+    class Asked < Data
+      attr_reader gem(): String
+
+      attr_reader path(): String
+
+      attr_reader keys(): Array[String]
+
+      def self.new: (String gem, String path, Array[String] keys) -> instance
+                  | (gem: String, path: String, keys: Array[String]) -> instance
+
+      def self.members: () -> [ :gem, :path, :keys ]
+
+      def members: () -> [ :gem, :path, :keys ]
+    end
+
+    # A premise that does not hold in an app. state is the answer's, or
+    # "unanswered" when the facts hold no answer for the method, or
+    # "changed" when the method is the one Ruby runs with a body that
+    # nobody checked.
+    class Broken < Data
+      attr_reader premise(): Premise
+
+      attr_reader state(): String
+
+      attr_reader detail(): String?
+
+      def self.new: (Premise premise, String state, String? detail) -> instance
+                  | (premise: Premise, state: String, detail: String?) -> instance
+
+      def self.members: () -> [ :premise, :state, :detail ]
+
+      def members: () -> [ :premise, :state, :detail ]
+    end
+
+    # A contract in an app, with the premises that do not hold there.
+    class Standing < Data
+      attr_reader contract(): Contract
+
+      attr_reader broken(): Array[Broken]
+
+      def self.new: (Contract contract, Array[Broken] broken) -> instance
+                  | (contract: Contract, broken: Array[Broken]) -> instance
+
+      def self.members: () -> [ :contract, :broken ]
+
+      def members: () -> [ :contract, :broken ]
+    end
+
+    class Standing
+      # : () -> bool
+      def stands?: () -> bool
+    end
+
+    self.@shipped: Array[Contract]?
+
+    # The contracts this sigfactory ships; none until the file is there.
+    # : () -> Array[Contract]
+    def self.shipped: () -> Array[Contract]
+
+    # What the booted app is asked: each method the contracts stand on,
+    # once, by the file it is in.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Array[Asked]
+    def self.asked: (Array[Contract]) -> Array[Asked]
+
+    # Whether the answers leave out a method the contracts stand on, so
+    # the app has to be asked again. bodies is nil for facts that were
+    # asked about none.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # : (Array[Contract], Array[Facts::Body]?) -> bool
+    def self.unanswered?: (Array[Contract], Array[Facts::Body]?) -> bool
+
+    # Each contract with the premises that do not hold in the app that
+    # gave these answers.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # : (Array[Contract], Array[Facts::Body]?) -> Array[Standing]
+    def self.standing: (Array[Contract], Array[Facts::Body]?) -> Array[Standing]
+
+    # Why a premise does not hold by the app's answer for its method, nil
+    # when it holds.
+    # @rbs premise: Premise
+    # @rbs answer: Facts::Body?
+    # : (Premise, Facts::Body?) -> Broken?
+    def self.broken: (Premise, Facts::Body?) -> Broken?
+
+    # The contracts as the shipped file holds them, with the form the
+    # digests were written in.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> String
+    def self.dump: (Array[Contract]) -> String
+
+    # Raises Invalid for a text that is not what dump writes, or whose
+    # digests another form of the digest wrote: those would match no body.
+    # @rbs text: String
+    # : (String) -> Array[Contract]
+    def self.read: (String) -> Array[Contract]
+
+    # @rbs value: untyped
+    # @rbs at: String
+    # : (untyped, String) -> Hash[String, untyped]
+    def self.hash: (untyped, String) -> Hash[String, untyped]
+
+    # @rbs value: untyped
+    # @rbs at: String
+    # : (untyped, String) -> Array[untyped]
+    def self.list: (untyped, String) -> Array[untyped]
+
+    # @rbs value: untyped
+    # @rbs at: String
+    # : (untyped, String) -> String
+    def self.string: (untyped, String) -> String
+  end
+end

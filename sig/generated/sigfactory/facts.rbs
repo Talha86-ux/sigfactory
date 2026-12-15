@@ -27,6 +27,8 @@ module Sigfactory
 
     attr_reader libraries(): Facts::Libraries?
 
+    attr_reader bodies(): Array[Facts::Body]?
+
     attr_reader patches(): Array[Facts::Patch]
 
     attr_reader views(): Array[Facts::View]
@@ -37,12 +39,12 @@ module Sigfactory
 
     attr_reader answers(): Array[Facts::Answer]
 
-    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
-                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
+    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::Patch] patches, Array[Facts::View] views, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers) -> instance
+                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, patches: Array[Facts::Patch], views: Array[Facts::View], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer]) -> instance
 
-    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :patches, :views, :config_options, :load_hooks, :answers ]
+    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :patches, :views, :config_options, :load_hooks, :answers ]
 
-    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :patches, :views, :config_options, :load_hooks, :answers ]
+    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :patches, :views, :config_options, :load_hooks, :answers ]
   end
 
   class Facts
@@ -383,6 +385,45 @@ module Sigfactory
 
       def members: () -> [ :asked, :loaded, :read ]
     end
+
+    # What the booted app says of one method of a library that a shipped
+    # contract stands on: the def with this key in this file of the gem,
+    # the digest of its body, and whether Ruby runs it.
+    #   active     the owner answers the name with this def
+    #   displaced  another definition answers: a prepended module, a def
+    #              of another file, or another def of the name in the file
+    #   missing    the bundle has no such gem, the gem no such file, or
+    #              the file no such def
+    #   unloaded   the app cannot load the owner
+    #   unread     the def holds syntax the digest form does not know
+    #   unsettled  the key names no owner that Ruby can be asked about
+    # detail says what was found where the state is not active. version is
+    # nil for a gem the bundle does not hold, and digest is nil where no
+    # def was read.
+    class Body < Data
+      attr_reader gem(): String
+
+      attr_reader version(): String?
+
+      attr_reader path(): String
+
+      attr_reader key(): String
+
+      attr_reader digest(): String?
+
+      attr_reader state(): String
+
+      attr_reader detail(): String?
+
+      def self.new: (String gem, String? version, String path, String key, String? digest, String state, String? detail) -> instance
+                  | (gem: String, version: String?, path: String, key: String, digest: String?, state: String, detail: String?) -> instance
+
+      def self.members: () -> [ :gem, :version, :path, :key, :digest, :state, :detail ]
+
+      def members: () -> [ :gem, :version, :path, :key, :digest, :state, :detail ]
+    end
+
+    BODY_STATES: Array[String]
 
     # A class or module outside the app's own code that one of the app's
     # mixes in, descends from, takes as its self type, or names, or that

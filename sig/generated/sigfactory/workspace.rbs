@@ -84,9 +84,12 @@ module Sigfactory
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
+    # contracts are the shipped contracts: the app is asked which body
+    # each method they stand on has, and whether Ruby runs it.
     # @rbs read: Array[String]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
 
     # Why sigfactory cannot boot an app here, nil when it can try.
     # : () -> String?
@@ -118,9 +121,12 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs libraries: bool
     # @rbs checked: Array[String]
+    # So are facts that do not answer for a method a shipped contract
+    # stands on, as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
-    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
+    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
 
     # The constants the checked files name that neither a signature nor
     # the source sigfactory reads defines, by where they are written. A

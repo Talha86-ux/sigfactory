@@ -1,0 +1,70 @@
+# Generated from lib/sigfactory/definitions.rb with RBS::Inline
+
+module Sigfactory
+  # Says, inside a booted app, what the app holds of each method of a
+  # library that a shipped contract stands on: the body the def has in the
+  # gem of the app's bundle, as a digest, and whether that def is the one
+  # Ruby runs. A digest says what the file holds; Ruby can still run
+  # another body under the same name, from a module prepended to the owner
+  # or from a file that opens the class again. So the owner is asked.
+  #
+  # The check is about the owner alone. A class between a receiver and the
+  # owner that defines the name again is a question of that class, which
+  # the facts answer where the class is the app's.
+  #
+  # Reflect loads this file, and through it Bodies and TreeDigest, only
+  # when the request names a method: they need Prism, which every Ruby
+  # sigfactory runs on ships, and an app no contract speaks of boots as it
+  # did without them. It writes no absolute path into an answer: a gem's
+  # folder is another one on each machine.
+  module Definitions
+    # A key of Bodies: the nesting, whether the def is in `class << self`,
+    # `#` or `.`, the name, and the place among the defs of that name.
+    KEY: Regexp
+
+    # One answer per asked method, in the order asked. asked is the
+    # request's list: the gem, the path in it, and the keys. root is the
+    # app's folder, which a file of the app is named from, and specs the
+    # gems of the bundle by name.
+    # @rbs asked: Array[Hash[String, untyped]]
+    # @rbs root: String
+    # @rbs specs: Hash[String, untyped]
+    # : (Array[Hash[String, untyped]], String, ?Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
+    def self.read: (Array[Hash[String, untyped]], String, ?Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
+
+    # @rbs key: String
+    # @rbs file: String?
+    # @rbs source: String?
+    # @rbs root: String
+    # @rbs lacking: String
+    # : (String, String?, String?, String, String) -> [String?, String, String?]
+    def self.answer: (String, String?, String?, String, String) -> [ String?, String, String? ]
+
+    # Whether the def with this key in this file is what its owner answers
+    # the name with.
+    # @rbs key: String
+    # @rbs file: String
+    # @rbs source: String
+    # @rbs root: String
+    # : (String, String, String, String) -> [String, String?]
+    def self.running: (String, String, String, String) -> [ String, String? ]
+
+    # The class or module a name is bound to. The lookup may load it, as
+    # the app's first use of the name would, and a hook that changes the
+    # owner when it loads has then run.
+    # @rbs name: String
+    # : (String) -> untyped
+    def self.constant: (String) -> untyped
+
+    # @rbs path: String
+    # : (String) -> String?
+    def self.real: (String) -> String?
+
+    # A file as an answer names it: from the app's folder, by its gem, or
+    # by its name alone.
+    # @rbs file: String?
+    # @rbs root: String
+    # : (String?, String) -> String
+    def self.place: (String?, String) -> String
+  end
+end

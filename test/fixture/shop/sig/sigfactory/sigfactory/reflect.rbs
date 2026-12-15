@@ -19,6 +19,7 @@ module ::Sigfactory::Reflect
   def self.associations: (untyped klass, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.attribute: (untyped klass, untyped column, untyped keys, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.autoload_roots: (untyped root) ?{ (untyped) -> untyped } -> untyped
+  def self.bodies: (untyped request, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.broken_through: (untyped klass, untyped reflection) ?{ (untyped) -> untyped } -> untyped
   def self.callback: (untyped chain, untyped kind, untyped filter, untyped root, untyped condition) ?{ (untyped) -> untyped } -> untyped
   def self.callbacks: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped

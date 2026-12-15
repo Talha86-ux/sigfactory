@@ -1,5 +1,5 @@
 {
-  "sigfactory": 23,
+  "sigfactory": 24,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -6290,6 +6290,7 @@
       "uri"
     ]
   },
+  "bodies": null,
   "patches": [
     {
       "name": "AbstractController::Base",

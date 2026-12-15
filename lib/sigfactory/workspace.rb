@@ -6,6 +6,7 @@ require "json"
 require "open3"
 require "rbconfig"
 require_relative "baseline"
+require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
@@ -119,9 +120,12 @@ module Sigfactory
     # @rbs claims: FalseSignatures::Claims
     # @rbs declared: Array[String]?
     # @rbs referenced: Array[Facts::Reference]?
+    # contracts are the shipped contracts: the app is asked which body
+    # each method they stand on has, and whether Ruby runs it.
     # @rbs read: Array[String]
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [])
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], contracts: Contracts.shipped)
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
 
@@ -131,7 +135,9 @@ module Sigfactory
       request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
-        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries }),
+        bodies = Contracts.asked(contracts).map(&:to_h)
+        File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
+                                            bodies: (bodies unless bodies.empty?) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -178,9 +184,12 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs libraries: bool
     # @rbs checked: Array[String]
+    # So are facts that do not answer for a method a shipped contract
+    # stands on, as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
-    def fresh_facts(declared, libraries:, checked: [], reading: [])
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?contracts: Array[Contracts::Contract]) -> Facts
+    def fresh_facts(declared, libraries:, checked: [], reading: [], contracts: Contracts.shipped)
       claims = declared.claims
       names = (declared.names if libraries)
       current = facts
@@ -189,12 +198,12 @@ module Sigfactory
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
       unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
-      return reflect(claims, names, referenced, reading) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers)
+      return reflect(claims, names, referenced, reading, contracts: contracts) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers) || Contracts.unanswered?(contracts, current.bodies)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced, reading) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading, contracts: contracts) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       File.write(File.join(@root, FACTS), refreshed.to_json)

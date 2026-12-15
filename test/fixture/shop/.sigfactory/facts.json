@@ -1,5 +1,5 @@
 {
-  "sigfactory": 23,
+  "sigfactory": 24,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -59582,6 +59582,21 @@
             ]
           },
           {
+            "name": "bodies",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "request"
+              ],
+              [
+                "req",
+                "root"
+              ]
+            ]
+          },
+          {
             "name": "broken_through",
             "singleton": true,
             "visibility": "public",
@@ -61211,6 +61226,7 @@
       "zlib"
     ]
   },
+  "bodies": null,
   "patches": [
     {
       "name": "Array",

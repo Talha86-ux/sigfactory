@@ -21,6 +21,7 @@ module Sigfactory
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :libraries, #: Facts::Libraries?
+    :bodies, #: Array[Facts::Body]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
     :config_options, #: Array[String]
@@ -30,7 +31,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 23 #: Integer
+    FORMAT = 24 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -230,6 +231,32 @@ module Sigfactory
       :read #: Array[String]
     )
 
+    # What the booted app says of one method of a library that a shipped
+    # contract stands on: the def with this key in this file of the gem,
+    # the digest of its body, and whether Ruby runs it.
+    #   active     the owner answers the name with this def
+    #   displaced  another definition answers: a prepended module, a def
+    #              of another file, or another def of the name in the file
+    #   missing    the bundle has no such gem, the gem no such file, or
+    #              the file no such def
+    #   unloaded   the app cannot load the owner
+    #   unread     the def holds syntax the digest form does not know
+    #   unsettled  the key names no owner that Ruby can be asked about
+    # detail says what was found where the state is not active. version is
+    # nil for a gem the bundle does not hold, and digest is nil where no
+    # def was read.
+    Body = Data.define(
+      :gem, #: String
+      :version, #: String?
+      :path, #: String
+      :key, #: String
+      :digest, #: String?
+      :state, #: String
+      :detail #: String?
+    )
+
+    BODY_STATES = %w[active displaced missing unloaded unread unsettled].freeze #: Array[String]
+
     # A class or module outside the app's own code that one of the app's
     # mixes in, descends from, takes as its self type, or names, or that
     # holds one of those, which the signatures the app read when sigfactory asked did
@@ -424,6 +451,7 @@ module Sigfactory
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         libraries: libraries&.to_h,
+        bodies: bodies&.map(&:to_h),
         patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
                                      library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
         config_options: config_options,
@@ -483,6 +511,8 @@ module Sigfactory
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
+          bodies: self["bodies"].value.nil? ? nil : each("bodies") { Body.new(gem: _1.fetch("gem", String), version: _1.optional("version", String), path: _1.fetch("path", String), key: _1.fetch("key", String),
+                                                                           digest: _1.optional("digest", String), state: _1.one_of("state", BODY_STATES), detail: _1.optional("detail", String)) },
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
                                          library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },
                                          superclasses: _1.each("superclasses") { |name| name.as(String) }, extended: _1.each("extended") { |name| name.as(String) }) },

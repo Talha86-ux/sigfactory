@@ -37,6 +37,18 @@ module Sigfactory
     # : () -> Integer
     def rbs: () -> Integer
 
+    # Writes the signatures, and, where config/sigfactory.rb turns types
+    # from bodies on, runs the rounds that type the app's own methods and
+    # instance variables. Returns the paths written or removed, the
+    # decisions the signatures hold, and the lines that say what the
+    # rounds did.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
+    def write_signatures: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [ Array[String], Results::Decisions, Array[String] ]
+
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
     # installed.

@@ -36,6 +36,10 @@ A change to one of the app's own signature files, the `Steepfile`, or `rbs_colle
 
 sigfactory owns `sig/sigfactory/`: it removes any file that no class produces any more, and a second run writes nothing. When one of the app's signature files does not parse, it prints the file and the parser's message, exits 1, and writes nothing.
 
+### Result types from the method bodies
+
+Where `config/sigfactory.rb` turns them on (`Sigfactory.types_from_bodies = true`), `sigfactory rbs` writes the signatures, type checks the checked files, writes the types the checker gave the bodies of the app's own methods and the values written to their instance variables, and checks again, until a round changes nothing or 12 have run. It prints one line with the count of methods and variables it typed and the rounds it ran. It keeps the types in `.sigfactory/results.json`, so a run with nothing changed runs no round. See [Result types from the method bodies](../signatures/README.md#result-types-from-the-method-bodies).
+
 ### Library signatures and caching
 
 `sigfactory rbs` reads the library signatures the `Steepfile` names, so it requires a `Steepfile`.

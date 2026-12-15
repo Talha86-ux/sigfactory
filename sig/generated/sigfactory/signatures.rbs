@@ -86,6 +86,9 @@ module Sigfactory
     # ancestor of Object.
     OBJECT_ANCESTORS: Array[String]
 
+    # Where Ruby looks for a class method after the class's own.
+    CLASS_ANCESTORS: Array[String]
+
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
 
@@ -345,6 +348,8 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
       @variables: Hash[String, Array[Results::Variable]]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
@@ -495,6 +500,38 @@ module Sigfactory
       # : (String) -> Array[Results::Variable]
       def typed_variables: (String) -> Array[Results::Variable]
 
+      # Notes a method of a class or module of the app's own that the
+      # skeleton writes from its body alone: its result is untyped unless
+      # the checker's answers give it a type.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> void
+      def from_body: (String, Facts::Method) -> void
+
+      # The methods the skeletons write from their bodies alone, as the
+      # pure step takes them: each with the other such methods it
+      # overrides or that override it, and the first method of the name it
+      # overrides that sigfactory does not write from a body.
+      # : () -> Array[Results::Method]
+      def own_methods: () -> Array[Results::Method]
+
+      # The modules of the app's own, as the pure step names owners.
+      # : () -> Array[String]
+      def own_modules: () -> Array[String]
+
+      # For each class of the app's own, the other classes of the app's
+      # that it inherits from or that inherit from it: their instances run
+      # each other's methods, and so share their instance variables.
+      # : () -> Hash[String, Array[String]]
+      def related_classes: () -> Hash[String, Array[String]]
+
+      # Whether a signature declares the instance variable on the class
+      # named or on a class or module it inherits from.
+      # @rbs owner: String
+      # @rbs variable: String
+      # : (String, String) -> bool
+      def declares_variable?: (String, String) -> bool
+
       # Whether the method is one a library wrote on a class or module
       # outside the app's code, so the checker never reads its body.
       # @rbs name: String
@@ -618,6 +655,32 @@ module Sigfactory
       def leave: (String, String, String, ?String?) -> nil
 
       private
+
+      # Where Ruby looks for a method of the class or module named after
+      # the class or module itself, as far as the facts and the signatures
+      # say: for an instance method, the modules it mixes in and its
+      # superclasses, then Object's; for a class method, its superclasses
+      # and the modules each extends, then what every class answers. Each
+      # comes with the kind of method Ruby looks for there.
+      # @rbs name: String
+      # @rbs singleton: bool
+      # : (String, bool) -> Array[[String, Symbol]]
+      def ancestors_of: (String, bool) -> Array[[ String, Symbol ]]
+
+      # The superclasses of the class named, nearest first, as far as the
+      # facts know them.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def superclasses: (String) -> Array[String]
+
+      # Whether the class or module named gives the method otherwise than
+      # from a body sigfactory reads: a signature declares it, or the app
+      # or a library defines it there.
+      # @rbs name: String
+      # @rbs kind: Symbol
+      # @rbs method: String
+      # : (String, Symbol, String) -> bool
+      def answers?: (String, Symbol, String) -> bool
 
       # The types the contracts give, by owner and method name, for the
       # public instance methods that the skeleton of a class or module

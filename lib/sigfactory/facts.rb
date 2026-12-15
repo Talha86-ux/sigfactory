@@ -28,12 +28,13 @@ module Sigfactory
     :controllers, #: Array[Facts::Controller]
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
-    :answers #: Array[Facts::Answer]
+    :answers, #: Array[Facts::Answer]
+    :types_from_bodies #: bool
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 28 #: Integer
+    FORMAT = 29 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -519,7 +520,8 @@ module Sigfactory
         load_hooks: load_hooks.map(&:to_h),
         views: views.map { { helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
-        answers: answers.map(&:to_json_value)
+        answers: answers.map(&:to_json_value),
+        types_from_bodies: types_from_bodies
       }
     end
 
@@ -586,7 +588,8 @@ module Sigfactory
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
           views: each("views") { View.new(helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
-          answers: each("answers") { _1.answer }
+          answers: each("answers") { _1.answer },
+          types_from_bodies: boolean("types_from_bodies")
         )
       end
 

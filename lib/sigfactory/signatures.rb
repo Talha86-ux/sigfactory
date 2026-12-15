@@ -126,6 +126,8 @@ module Sigfactory
     # What every object is: a module mixed into one of these is an
     # ancestor of Object.
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
+    # Where Ruby looks for a class method after the class's own.
+    CLASS_ANCESTORS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
     # The same for a relation and for an association's proxy.
     RELATION_METHODS = "ActiveRecord::Relation::Methods" #: String
     RELATION = "ActiveRecord::Relation" #: String
@@ -590,6 +592,7 @@ module Sigfactory
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
+      # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -789,12 +792,76 @@ module Sigfactory
       # @rbs owner: String
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> String?
-      def result_type(owner, method) = @results[["::#{owner}", method.singleton, method.name]]&.type
+      def result_type(owner, method)
+        type = @results[["::#{owner}", method.singleton, method.name]]&.type or return
+
+        # A union, or a proc type, is one result only in parentheses.
+        Results.arms(type).size > 1 || type.start_with?("^") ? "(#{type})" : type
+      end
 
       # The instance variables the checker's answers type in the class named.
       # @rbs owner: String
       #: (String) -> Array[Results::Variable]
       def typed_variables(owner) = (@variables.fetch("::#{owner}", nil) || []).select(&:type)
+
+      # Notes a method of a class or module of the app's own that the
+      # skeleton writes from its body alone: its result is untyped unless
+      # the checker's answers give it a type.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> void
+      def from_body(owner, method)
+        found = (@from_body ||= {}) #: Hash[[String, bool, String], Facts::Method]
+        found[[owner, method.singleton, method.name]] = method
+      end
+
+      # The methods the skeletons write from their bodies alone, as the
+      # pure step takes them: each with the other such methods it
+      # overrides or that override it, and the first method of the name it
+      # overrides that sigfactory does not write from a body.
+      #: () -> Array[Results::Method]
+      def own_methods
+        found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
+        found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
+          owner, singleton, name = key
+          kind = singleton ? :singleton : :instance
+          above = ancestors_of(owner, singleton)
+          family = found.keys.filter_map do |other, other_singleton, other_name|
+            next unless other_singleton == singleton && other_name == name && other != owner
+
+            other if above.include?([other, kind]) || ancestors_of(other, singleton).include?([owner, kind])
+          end
+          library = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }&.first
+          Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
+                              family: family.sort.map { "::#{_1}" }, library: library)
+        end
+      end
+
+      # The modules of the app's own, as the pure step names owners.
+      #: () -> Array[String]
+      def own_modules = @facts.namespaces.select { _1.kind == "module" && !outside?(_1.name) }.map { "::#{_1.name}" }
+
+      # For each class of the app's own, the other classes of the app's
+      # that it inherits from or that inherit from it: their instances run
+      # each other's methods, and so share their instance variables.
+      #: () -> Hash[String, Array[String]]
+      def related_classes
+        classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
+        above = classes.to_h { [_1, superclasses(_1) & classes] }
+        classes.to_h do |name|
+          below = classes.select { above.fetch(_1).include?(name) }
+          ["::#{name}", (above.fetch(name) | below).sort.map { "::#{_1}" }]
+        end
+      end
+
+      # Whether a signature declares the instance variable on the class
+      # named or on a class or module it inherits from.
+      # @rbs owner: String
+      # @rbs variable: String
+      #: (String, String) -> bool
+      def declares_variable?(owner, variable)
+        lineage([owner]).any? { @declared.member?(_1, :variable, variable) }
+      end
 
       # Whether the method is one a library wrote on a class or module
       # outside the app's code, so the checker never reads its body.
@@ -1022,6 +1089,50 @@ module Sigfactory
       end
 
       private
+
+      # Where Ruby looks for a method of the class or module named after
+      # the class or module itself, as far as the facts and the signatures
+      # say: for an instance method, the modules it mixes in and its
+      # superclasses, then Object's; for a class method, its superclasses
+      # and the modules each extends, then what every class answers. Each
+      # comes with the kind of method Ruby looks for there.
+      # @rbs name: String
+      # @rbs singleton: bool
+      #: (String, bool) -> Array[[String, Symbol]]
+      def ancestors_of(name, singleton)
+        return ((lineage([name]) - [name]) | OBJECT_ANCESTORS).map { [_1, :instance] } unless singleton
+
+        chain = superclasses(name)
+        extended = [name, *chain].flat_map { lineage(@facts.namespace(_1)&.extends || []) }
+        [*chain.map { [_1, :singleton] }, *(extended | CLASS_ANCESTORS).map { [_1, :instance] }]
+      end
+
+      # The superclasses of the class named, nearest first, as far as the
+      # facts know them.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def superclasses(name)
+        found = [] #: Array[String]
+        below = name
+        while (above = @facts.namespace(below)&.superclass) && !found.include?(above) && above != name
+          found << above
+          below = above
+        end
+        found
+      end
+
+      # Whether the class or module named gives the method otherwise than
+      # from a body sigfactory reads: a signature declares it, or the app
+      # or a library defines it there.
+      # @rbs name: String
+      # @rbs kind: Symbol
+      # @rbs method: String
+      #: (String, Symbol, String) -> bool
+      def answers?(name, kind, method)
+        return true if @declared.answers?(name, kind, method)
+
+        (@facts.namespace(name)&.defined_methods || []).any? { _1.name == method && _1.singleton == (kind == :singleton) }
+      end
 
       # The types the contracts give, by owner and method name, for the
       # public instance methods that the skeleton of a class or module
@@ -1646,6 +1757,7 @@ module Sigfactory
           next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
+          @writer.from_body(@name, method) unless initialize || @writer.outside?(@name)
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
           "#{head}#{Signatures.parameters(method.parameters)} #{block} -> #{result}"
         end

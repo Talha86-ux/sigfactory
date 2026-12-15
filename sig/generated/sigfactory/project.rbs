@@ -177,6 +177,32 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
+    # A project that answers results and assignments, reading the files
+    # as this one does: this one.
+    # : () -> Project
+    def answering_results: () -> Project
+
+    # Reads the files again before the next answer, as after sigfactory
+    # wrote signatures: results and assignments reuse the last check
+    # otherwise.
+    # : () -> void
+    def reread: () -> void
+
+    # Reads the files as the other project does: the same Steepfile's text
+    # with the libraries it added, and the same notes.
+    # @rbs other: Project
+    # : (Project) -> self
+    def read_as: (Project) -> self
+
+    # : () -> String
+    def steepfile_text: () -> String
+
+    # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def unsaved_notes: () -> Hash[String, Hash[Integer, String]]
+
     private
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
@@ -503,6 +529,13 @@ module Sigfactory
     # @rbs typing: untyped
     # : (untyped, untyped) -> String
     def type_of: (untyped, untyped) -> String
+
+    # The type Steep gives the value of a body. Steep types `@x ||= value`
+    # on the write it makes, and leaves the whole expression without a type.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> String
+    def body_type: (untyped, untyped) -> String
 
     # @rbs node: untyped
     # : (untyped) -> [Integer, Integer]

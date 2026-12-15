@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest"
 require "fileutils"
 require "json"
 require "open3"
@@ -10,8 +11,10 @@ require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
+require_relative "init"
 require_relative "inputs"
 require_relative "outline"
+require_relative "results"
 require_relative "signatures"
 
 module Sigfactory
@@ -24,6 +27,7 @@ module Sigfactory
   class Workspace
     FACTS = ".sigfactory/facts.json" #: String
     BASELINE = ".sigfactory/baseline.json" #: String
+    RESULTS = ".sigfactory/results.json" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
@@ -322,9 +326,10 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, ?Array[Outline::Namespace]) -> Array[String]
-    def write_signatures(facts, declared, outlines = [])
-      wanted = Signatures.of(facts, declared, outlines, @contracts).transform_keys { File.join(SIGNATURES, _1) }
+    # @rbs decisions: Results::Decisions
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> Array[String]
+    def write_signatures(facts, declared, outlines = [], decisions = Results::NONE)
+      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions).transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
         full = File.join(@root, path)
@@ -347,16 +352,158 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, ?Array[Outline::Namespace]) -> String?
-    def stale_signature(facts, declared, outlines = [])
-      wanted = Signatures.of(facts, declared, outlines, @contracts).transform_keys { File.join(SIGNATURES, _1) }
+    # @rbs decisions: Results::Decisions
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> String?
+    def stale_signature(facts, declared, outlines = [], decisions = Results::NONE)
+      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions).transform_keys { File.join(SIGNATURES, _1) }
       (wanted.keys | written_signatures).sort.find do |path|
         full = File.join(@root, path)
         !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]
       end
     end
 
+    # The most rounds of writing and checking before sigfactory stops
+    # looking for types that no longer change.
+    ROUNDS = 12 #: Integer
+
+    # What the rounds wrote, when the facts turn types from bodies on.
+    Settled = Data.define(
+      :decisions, #: Results::Decisions
+      :rounds, #: Integer
+      :touched, #: Array[String]
+      :bounded #: bool
+    )
+
+    # Writes the signatures and asks the checker what types it gives the
+    # bodies of the app's own methods and the values written to their
+    # instance variables, writes those, and asks again, until a round
+    # changes nothing or ROUNDS have run. Each type is one the checker
+    # accepted the code at over the signatures it read, so the code holds
+    # it by construction. settled names the variables that every way into
+    # their reads writes first. The decisions of the last run stand in
+    # RESULTS with a key of what they depend on, the checked files among
+    # them, so a run with nothing changed asks the checker nothing.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs settled: Array[[String, String]]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
+    def settle(project, facts, declared, outlines, settled: [])
+      checked = project.checked_files.select { _1.end_with?(".rb") }
+      key = results_key(facts, checked)
+      if (kept = decisions(key))
+        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept), bounded: false)
+      end
+
+      writer = Signatures::Writer.new(facts, declared, outlines, @contracts)
+      methods = writer.own_methods
+      modules = writer.own_modules
+      related = writer.related_classes
+      in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      decisions = Results::NONE
+      touched = [] #: Array[String]
+      rounds = 0
+      bounded = false
+      loop do
+        touched |= write_signatures(facts, declared, outlines, decisions)
+        project.reread
+        results = project.results(checked)
+        assignments = project.assignments(checked)
+        rounds += 1
+        written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
+        known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
+        found = Results::Decisions.new(
+          methods: Results.decide(methods, results, in_blocks: in_blocks),
+          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related)
+        )
+        break if Results.settled?(decisions, found)
+
+        if rounds == ROUNDS
+          # The types that still moved are not ones the checker accepted
+          # the code at, so only the ones two rounds agree on stand.
+          decisions = unsettled(decisions, found)
+          touched |= write_signatures(facts, declared, outlines, decisions)
+          bounded = true
+          break
+        end
+        decisions = found
+      end
+      write_decisions(key, decisions)
+      Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
+    end
+
+    # The decisions RESULTS holds for the key, nil when it holds none or
+    # holds them for other inputs.
+    # @rbs key: String
+    #: (String) -> Results::Decisions?
+    def decisions(key)
+      path = File.join(@root, RESULTS)
+      return nil unless File.file?(path)
+
+      found = JSON.parse(File.read(path, encoding: "UTF-8"))
+      return nil unless found.is_a?(Hash) && found["key"] == key
+
+      Results::Decisions.new(
+        methods: found.fetch("methods").map do
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"])
+        end,
+        variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) }
+      )
+    rescue JSON::ParserError, KeyError, NoMethodError, TypeError
+      nil
+    end
+
+    # The key of the decisions: what the signatures are written from, the
+    # app's own signature files, the Steepfile and the collection's lock,
+    # which say what the library signatures declare, every checked file,
+    # and sigfactory's own code.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    #: (Facts, Array[String]) -> String
+    def results_key(facts, checked)
+      digest = Digest::SHA256.new
+      digest << JSON.generate(facts.to_h) << "\0"
+      own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
+      files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq
+      files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }
+      own.each { |path| digest << File.read(path, mode: "rb") << "\0" }
+      digest.hexdigest
+    end
+
+    # Takes away RESULTS, for an app that turned types from bodies off.
+    #: () -> void
+    def forget_decisions
+      path = File.join(@root, RESULTS)
+      File.delete(path) if File.file?(path)
+    end
+
     private
+
+    # @rbs key: String
+    # @rbs decisions: Results::Decisions
+    #: (String, Results::Decisions) -> void
+    def write_decisions(key, decisions)
+      path = File.join(@root, RESULTS)
+      FileUtils.mkdir_p(File.dirname(path))
+      text = JSON.pretty_generate({ key: key, methods: decisions.methods.map(&:to_h), variables: decisions.variables.map(&:to_h) })
+      File.write(path, "#{text}\n")
+    end
+
+    # The decisions two rounds agree on; each other one stays untyped,
+    # with the reason.
+    # @rbs before: Results::Decisions
+    # @rbs after: Results::Decisions
+    #: (Results::Decisions, Results::Decisions) -> Results::Decisions
+    def unsettled(before, after)
+      reason = "its type still changed after #{ROUNDS} rounds of writing and checking, so sigfactory leaves it untyped"
+      kept = before.methods.to_set
+      held = before.variables.to_set
+      Results::Decisions.new(
+        methods: after.methods.map { kept.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
+        variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }
+      )
+    end
 
     #: () -> Array[String]
     def written_signatures

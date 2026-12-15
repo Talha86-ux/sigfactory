@@ -27,6 +27,29 @@ module Sigfactory
     Reflect::DECLARED[name] = block || ->(_type) { { reads: reads, writes: writes } }
   end
 
+  # @rbs!
+  #   self.@types_from_bodies: bool
+
+  @types_from_bodies = false
+
+  # Whether sigfactory writes the result type of each method of the app's
+  # own, and the type of each instance variable, from the types the
+  # checker gives their bodies and the values written to them.
+  # config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.types_from_bodies = true
+  #
+  # @rbs on: bool
+  #: (bool) -> void
+  def self.types_from_bodies=(on)
+    raise ArgumentError, "config/sigfactory.rb: types_from_bodies takes true or false, not #{on.inspect}" unless on == true || on == false
+
+    @types_from_bodies = on
+  end
+
+  #: () -> bool
+  def self.types_from_bodies = @types_from_bodies
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -197,7 +220,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 28,
+        sigfactory: 29,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -219,7 +242,8 @@ module Sigfactory
         load_hooks: load_hooks,
         views: views,
         controllers: controllers(root),
-        answers: answers
+        answers: answers,
+        types_from_bodies: Sigfactory.types_from_bodies
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.

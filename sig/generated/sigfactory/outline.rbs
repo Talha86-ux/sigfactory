@@ -84,6 +84,13 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.tags: (String) -> Array[String]
 
+    # The lines of the defs the text writes inside a block, which Ruby may
+    # run more than once, or never, and so whose method no one body
+    # settles. A text that does not parse has none here.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.block_defs: (String) -> Array[Integer]
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       @nesting: Array[String]

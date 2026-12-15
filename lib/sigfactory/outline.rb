@@ -89,6 +89,28 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # The lines of the defs the text writes inside a block, which Ruby may
+    # run more than once, or never, and so whose method no one body
+    # settles. A text that does not parse has none here.
+    # @rbs text: String
+    #: (String) -> Array[Integer]
+    def self.block_defs(text)
+      return [] unless text.include?("def ")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[Integer]
+      queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
+      while (pair = queue.pop)
+        node, in_block = pair
+        found << node.location.start_line if in_block && node.is_a?(Prism::DefNode)
+        inside = in_block || node.is_a?(Prism::BlockNode)
+        node.compact_child_nodes.each { queue << [_1, inside] }
+      end
+      found.sort
+    end
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       # @rbs @nesting: Array[String]

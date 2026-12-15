@@ -188,7 +188,7 @@ module Sigfactory
 
     # Whether the class or module declares the member: an :instance or a
     # :singleton method (an attribute or an alias declares its methods), a
-    # :constant, or a :type alias.
+    # :constant, a :type alias, or a :variable of the instance ("@name").
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs member: String

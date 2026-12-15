@@ -275,6 +275,46 @@ module Sigfactory
       checked_sources(paths).flat_map { source_assignments(_1) }
     end
 
+    # A project that answers results and assignments, reading the files
+    # as this one does: this one.
+    #: () -> Project
+    def answering_results = self
+
+    # Reads the files again before the next answer, as after sigfactory
+    # wrote signatures: results and assignments reuse the last check
+    # otherwise.
+    #: () -> void
+    def reread
+      @loaded = false
+      @checked.clear
+    end
+
+    # Reads the files as the other project does: the same Steepfile's text
+    # with the libraries it added, and the same notes.
+    # @rbs other: Project
+    #: (Project) -> self
+    def read_as(other)
+      @steepfile = other.steepfile_text
+      @steep = steep_of(@steepfile)
+      @added_libraries = other.added_libraries
+      @known, @self_of, @instance_of = other.implemented
+      @unsaved_at = other.unsaved_notes
+      @service = nil
+      reread
+      self
+    end
+
+    protected
+
+    #: () -> String
+    def steepfile_text = @steepfile
+
+    #: () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def implemented = [@known, @self_of, @instance_of]
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def unsaved_notes = @unsaved_at
+
     private
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
@@ -680,7 +720,7 @@ module Sigfactory
       typing.source_index.method_index.each do |method_name, entry|
         entry.definitions.each do |node|
           body_node = node.type == :def ? node.children[2] : node.children[3]
-          body = body_node ? type_of(body_node, typing) : "nil"
+          body = body_node ? body_type(body_node, typing) : "nil"
           singleton = method_name.is_a?(Steep::SingletonMethodName) || node.type == :defs || in_sclass?(node, parents)
           entries << [
             node.location.expression.begin_pos,
@@ -1074,6 +1114,15 @@ module Sigfactory
       typing.type_of(node: node).to_s
     rescue Steep::Typing::UnknownNodeError
       "untyped"
+    end
+
+    # The type Steep gives the value of a body. Steep types `@x ||= value`
+    # on the write it makes, and leaves the whole expression without a type.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> String
+    def body_type(node, typing)
+      %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? type_of(node.children[0], typing) : type_of(node, typing)
     end
 
     # @rbs node: untyped

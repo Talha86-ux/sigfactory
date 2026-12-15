@@ -106,6 +106,7 @@ On any other platform, or without the gem, sigfactory uses Steep. `SIGFACTORY_CH
 - `lib/sigfactory/signatures.rb` generates RBS from facts, declarations, and outlines.
 - `lib/sigfactory/false_signatures.rb` compares what the app's signature files claim against what the booted app reports.
 - `lib/sigfactory/project.rb` and `lib/sigfactory/scarp_project.rb` interface with Steep and scarp.
+- `lib/sigfactory/results.rb` turns the types the checker gives the bodies of the app's own methods into their result types, when `config/sigfactory.rb` turns that on (off by default; see [Result types from the method bodies](docs/signatures/README.md#result-types-from-the-method-bodies)).
 
 ## Help wanted
 

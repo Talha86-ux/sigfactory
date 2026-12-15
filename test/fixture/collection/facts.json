@@ -1,5 +1,5 @@
 {
-  "sigfactory": 28,
+  "sigfactory": 29,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -22159,5 +22159,6 @@
       "singleton_methods": {},
       "constants": {}
     }
-  ]
+  ],
+  "types_from_bodies": false
 }

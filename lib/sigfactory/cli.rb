@@ -3,6 +3,7 @@
 
 require "json"
 require "optparse"
+require_relative "assigned"
 require_relative "init"
 require_relative "workspace"
 require_relative "project"
@@ -138,10 +139,43 @@ module Sigfactory
     def rbs
       project = Project.open(@workspace.root)
       declared, facts = declared_facts(project)
-      @workspace.write_signatures(facts, declared, outlines(project, facts)).each do |path|
+      touched, _, said = write_signatures(project, facts, declared, outlines(project, facts))
+      touched.each do |path|
         @out.puts "#{File.file?(File.join(@workspace.root, path)) ? "wrote" : "removed"} #{path}"
       end
+      said.each { @out.puts _1 }
       0
+    end
+
+    # Writes the signatures, and, where config/sigfactory.rb turns types
+    # from bodies on, runs the rounds that type the app's own methods and
+    # instance variables. Returns the paths written or removed, the
+    # decisions the signatures hold, and the lines that say what the
+    # rounds did.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Array[String], Results::Decisions, Array[String]]
+    def write_signatures(project, facts, declared, sources)
+      unless facts.types_from_bodies
+        @workspace.forget_decisions
+        return [@workspace.write_signatures(facts, declared, sources), Results::NONE, []]
+      end
+
+      known, self_of, instance_of = Signatures.known(facts, declared, sources)
+      project.implementing(known, self_of, instance_of)
+      unsaved_code(project, facts)
+      settled = Assigned.variables(ruby_texts(project), facts.controllers).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      done = @workspace.settle(project.answering_results, facts, declared, sources, settled: settled)
+      said = [] #: Array[String]
+      unless done.rounds.zero?
+        methods = done.decisions.methods.count(&:type)
+        variables = done.decisions.variables.count(&:type)
+        said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies in #{count(done.rounds, "round")}"
+        said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
+      end
+      [done.touched, done.decisions, said]
     end
 
     # The project and the declarations with the libraries the Steepfile
@@ -343,7 +377,8 @@ module Sigfactory
       declared, facts = declared_facts(project)
       @out.puts(facts.to_json == before ? "#{Workspace::FACTS} is up to date" : "wrote #{Workspace::FACTS} (#{count(facts.models.size, "model")})")
       sources = outlines(project, facts)
-      touched = @workspace.write_signatures(facts, declared, sources)
+      touched, _, said = write_signatures(project, facts, declared, sources)
+      said.each { @out.puts _1 }
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
       unsaved = unsaved_code(project, facts)
@@ -467,12 +502,17 @@ module Sigfactory
 
       sources = outlines(project, facts)
       if frozen
-        if (stale = @workspace.stale_signature(facts, declared, sources))
+        decisions = facts.types_from_bodies ? @workspace.decisions(@workspace.results_key(facts, project.checked_files.select { _1.end_with?(".rb") })) : Results::NONE
+        unless decisions
+          @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
+          return nil
+        end
+        if (stale = @workspace.stale_signature(facts, declared, sources, decisions))
           @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
           return nil
         end
       else
-        @workspace.write_signatures(facts, declared, sources)
+        write_signatures(project, facts, declared, sources)
       end
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
@@ -672,8 +712,11 @@ module Sigfactory
     def untyped(json:)
       project = Project.open(@workspace.root)
       declared, facts = declared_facts(project)
+      sources = outlines(project, facts)
+      decisions = Results::NONE
+      _, decisions, = write_signatures(project, facts, declared, sources) if facts.types_from_bodies
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
-      entries = owned + Signatures.untyped(facts, declared, outlines(project, facts), @workspace.contracts)
+      entries = owned + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions)
       entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|
         if json
           @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix })

@@ -151,6 +151,17 @@ module Sigfactory
       end
     end
 
+    # This one where scarp prints results, and a Steep project that reads
+    # the files as this one does where it does not.
+    #: () -> Project
+    def answering_results = self.class.results_supported? ? self : Project.new(@root).read_as(self)
+
+    # The next answer runs scarp again: the signatures may have changed.
+    #: () -> void
+    def reread
+      @files = nil
+    end
+
     private
 
     # Maps each def in the parsed tree to the one-line source of its body's

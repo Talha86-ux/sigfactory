@@ -81,16 +81,26 @@ class ResultsTest < Minitest::Test
   end
 
   def test_an_override_of_a_library_method_stays_untyped
-    assert_equal [["to_s", nil, "it overrides Object#to_s, which a library's signature declares, so sigfactory leaves its result untyped"]],
+    assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])
   end
 
-  def test_a_family_of_the_apps_gets_one_decision
+  def test_a_family_of_the_apps_gets_one_type_or_none
     methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
-    results = [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")]
-    assert_equal [["label", "::String", nil], ["label", "::Symbol", nil]], decide(methods, results)
-    refused = "the checker refuses the result types of its family (::Letter, ::Parcel) together, so sigfactory leaves its result untyped"
-    assert_equal [["label", nil, refused], ["label", nil, refused]], decide(methods, results, refused: [["::Letter", "label", false]])
+    agreed = [result("label", "::String"), result("label", "::String", owner: "::Letter")]
+    assert_equal [["label", "::String", nil], ["label", "::String", nil]], decide(methods, agreed)
+    split = "the methods of its family (::Letter, ::Parcel) do not all get one result type, so sigfactory leaves its result untyped"
+    assert_equal [["label", nil, split], ["label", nil, split]], decide(methods, [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")])
+    assert_equal [["label", nil, split], ["label", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
+                 decide(methods, [result("label", "::String"), result("label", "untyped", owner: "::Letter")])
+  end
+
+  def test_a_variable_another_class_of_its_lineage_writes_stays_untyped
+    variables = R.variables([write("@weight", "::Integer"), write("@weight", "::Integer", owner: "::Letter")],
+                            related: { OWNER => ["::Letter"], "::Letter" => [OWNER] })
+    assert_equal [["::Letter", nil, "::Parcel, which shares the instances of ::Letter through inheritance, writes it too, so sigfactory leaves it untyped"],
+                  [OWNER, nil, "::Letter, which shares the instances of ::Parcel through inheritance, writes it too, so sigfactory leaves it untyped"]],
+                 variables.map { [_1.owner, _1.type, _1.reason] }
   end
 
   def test_a_variable_gets_the_union_of_its_writes_and_nil_unless_initialize_writes_it

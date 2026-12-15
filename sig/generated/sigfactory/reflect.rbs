@@ -21,6 +21,22 @@ module Sigfactory
   # : (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
   def self.attribute_type: (String, ?reads: untyped, ?writes: untyped) ?{ (untyped) -> Hash[Symbol, untyped] } -> void
 
+  self.@types_from_bodies: bool
+
+  # Whether sigfactory writes the result type of each method of the app's
+  # own, and the type of each instance variable, from the types the
+  # checker gives their bodies and the values written to them.
+  # config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.types_from_bodies = true
+  #
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.types_from_bodies=: (bool) -> void
+
+  # : () -> bool
+  def self.types_from_bodies: () -> bool
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not

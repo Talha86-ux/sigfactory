@@ -37,7 +37,7 @@ module Sigfactory
     # module or an interface the declaration includes or extends, by the
     # name written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
-              "prepend" => :prepend }.freeze #: Hash[String, Symbol]
+              "prepend" => :prepend, "variable" => :variable }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -304,7 +304,7 @@ module Sigfactory
 
     # Whether the class or module declares the member: an :instance or a
     # :singleton method (an attribute or an alias declares its methods), a
-    # :constant, or a :type alias.
+    # :constant, a :type alias, or a :variable of the instance ("@name").
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs member: String
@@ -580,6 +580,11 @@ module Sigfactory
         name = member.name.to_s
         members << [member.kind, name] unless member.is_a?(RBS::AST::Members::AttrWriter)
         members << [member.kind, "#{name}="] unless member.is_a?(RBS::AST::Members::AttrReader)
+        # An attribute declares its instance variable too, unless it says
+        # it has none.
+        members << [:variable, (member.ivar_name || "@#{name}").to_s] if member.kind == :instance && member.ivar_name != false
+      when RBS::AST::Members::InstanceVariable
+        members << [:variable, member.name.to_s]
       when RBS::AST::Members::Alias
         members << [member.kind, member.new_name.to_s]
       when RBS::AST::Members::Include

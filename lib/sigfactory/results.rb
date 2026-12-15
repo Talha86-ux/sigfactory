@@ -48,8 +48,9 @@ module Sigfactory
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
     # method of the name overrides this one or is overridden by it, and
-    # library the owner of the first such method a library's signature
-    # declares.
+    # library the owner of a method of the name this one overrides that a
+    # signature declares, or that sigfactory writes from elsewhere than
+    # the method's body.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -92,42 +93,51 @@ module Sigfactory
     # caller can use.
     UNWRITTEN = %w[untyped self instance class top void bot].freeze #: Array[String]
 
-    # The decisions for the methods, from the results of one round. refused
-    # holds the methods (owner, name, singleton) whose family the checker
-    # refused at the types of the last round, and in_blocks the places
-    # ("path:line") of the defs written in a block.
+    # The decisions for the methods, from the results of one round.
+    # in_blocks holds the places ("path:line") of the defs written in a
+    # block.
+    #
+    # A family of overrides gets one result type or none: the checker
+    # does not hold an override to the method it overrides, so a caller
+    # that reaches a subclass's method through the superclass's type would
+    # get a value of another type. Each member gets its type only when
+    # every member gets the same one.
     # @rbs methods: Array[Method]
     # @rbs results: Array[Result]
-    # @rbs refused: Array[[String, String, bool]]
     # @rbs in_blocks: Array[String]
-    #: (Array[Method], Array[Result], ?refused: Array[[String, String, bool]], ?in_blocks: Array[String]) -> Array[Decision]
-    def self.decide(methods, results, refused: [], in_blocks: [])
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [])
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       blocks = in_blocks.to_set
-      refusals = refused.to_set
-      methods.filter_map do |method|
+      decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, refusals)
-        Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks)
+        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason)]
+      end #: Array[[Method, Decision]]
+      types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
+      decided.map do |pair|
+        method = pair[0]
+        decision = pair[1]
+        next decision if method.family.empty? || decision.type.nil?
+
+        family = [method.owner, *method.family].sort
+        agreed = family.map { types[[_1, method.name, method.singleton]] }
+        next decision if agreed.none?(&:nil?) && agreed.uniq.size == 1
+
+        decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
       end
     end
 
     # @rbs method: Method
     # @rbs defs: Array[Result]
     # @rbs blocks: Set[String]
-    # @rbs refused: Set[[String, String, bool]]
-    #: (Method, Array[Result], Set[String], Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, refused)
+    #: (Method, Array[Result], Set[String]) -> [String?, String?]
+    def self.verdict(method, defs, blocks)
       left = "so sigfactory leaves its result untyped"
       return [nil, "Ruby returns the value given to a writer, whatever its body returns, #{left}"] if writer?(method.name)
       if method.library
-        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a library's signature declares, #{left}"]
-      end
-
-      family = [method.owner, *method.family].sort
-      if family.any? { refused.include?([_1, method.name, method.singleton]) }
-        return [nil, "the checker refuses the result types of its family (#{family.join(", ")}) together, #{left}"]
+        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a signature declares, #{left}"]
       end
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
       return [nil, "the app's files define it #{defs.size} times, #{left}"] if defs.size > 1
@@ -154,21 +164,33 @@ module Sigfactory
     # (owner, name) that every way into a method that reads them writes
     # first, as Assigned reads it: a before callback of an action, or each
     # call of a private method. Those get no nil for a read before a write.
+    # related gives, for an owner, the other classes of the app's whose
+    # instances run its methods or whose methods its instances run: the
+    # classes it inherits from and the ones that inherit from it. A
+    # variable that one of those writes too is one variable of two
+    # classes, and is left out.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
     # @rbs settled: Array[[String, String]]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [])
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {})
       known = declared.to_set
       within = modules.to_set
       first = settled.to_set
+      writers = assignments.group_by(&:name).transform_values { |writes| writes.map { _1.owner.to_s }.to_set }
       assignments.group_by { [_1.owner.to_s, _1.name] }.filter_map do |_key, writes|
         owner = writes.fetch(0).owner.to_s
         name = writes.fetch(0).name
         next if owner.empty? || known.include?([owner, name])
 
-        type, reason = variable(writes, within.include?(owner), first.include?([owner, name]))
+        shared = related.fetch(owner, []).sort.find { writers.fetch(name).include?(_1) }
+        type, reason = if shared
+                         [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
+                       else
+                         variable(writes, within.include?(owner), first.include?([owner, name]))
+                       end
         Variable.new(owner: owner, name: name, type: type, reason: reason)
       end.sort_by { [_1.owner, _1.name] }
     end

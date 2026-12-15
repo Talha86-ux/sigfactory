@@ -54,6 +54,35 @@ A standard library class that RBS ships signatures for (such as `Net::HTTP`) get
 
 sigfactory ships a few types of library methods that no signature the app reads may declare, each with the body of the method it was checked against: `ActionController::StrongParameters#params` is `() -> ::ActionController::Parameters`. The booted app reports which body of each such method it holds and whether the class answers the name with it. The type goes into the skeleton only when both hold; else the method stays untyped, and `sigfactory untyped` names what differs: another body of the method (update sigfactory), or a module of the app or a gem that answers the name first (declare the method in the app's own signature files). An app whose RBS collection declares the method keeps the collection's type.
 
+### Result types from the method bodies
+
+This is off by default. One line in `config/sigfactory.rb` turns it on:
+
+```ruby
+Sigfactory.types_from_bodies = true
+```
+
+Then `sigfactory rbs` and `sigfactory check` write the skeletons, ask the checker what type it gives the body of each method of the app's own and each value the code writes to an instance variable, write those types, and ask again, until a round changes nothing. A type written this way is one the checker accepted the code at, over the signatures the app reads. sigfactory stops after 12 rounds, keeps the types the last two rounds agree on, and says so in one line.
+
+```rbs
+# sig/sigfactory/shelf_tag.rbs
+class ::ShelfTag
+  @size: ::Integer
+  def first: () ?{ (?) -> untyped } -> ::String
+  def second: () ?{ (?) -> untyped } -> ::String
+  def size: () ?{ (?) -> untyped } -> ::Integer
+  def third: () ?{ (?) -> untyped } -> ::String
+end
+```
+
+- A method gets a type only when the end of its body and each `return` have one, and none of them is `untyped` as a whole or `self`, `instance`, `class`, `top`, `void`, or `bot`. The type is their union.
+- A method that a signature the app reads declares keeps that declaration. So does `initialize`, a writer (`name=`), a method with overloads, a method the app's files define twice, a method defined in a block, and a method that overrides one that a signature declares.
+- The methods of one name that override each other in the app's own classes and modules get one type or none: the checker does not hold an override to the method it overrides.
+- An instance variable gets the union of the values its class writes, and `nil` unless `initialize` writes it or every way into a method that reads it writes it first. A variable that a module writes, one written outside an instance method, and one that another class of the same inheritance line writes too stay untyped.
+- Nothing is typed from a call site.
+
+`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file. Where the installed scarp does not print the types of bodies, the rounds use Steep.
+
 ### Tests and other non-autoloaded code
 
 A Ruby file the `Steepfile` checks that the autoloaders do not load (such as a test, or a file ignored by `autoload_lib(ignore: %w[ext])`) gets a skeleton read from source with Prism on every run. The facts do not store it, so editing a test never requires rebooting the app. To type check tests, add `test` to `Steepfile`:

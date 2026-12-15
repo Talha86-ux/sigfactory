@@ -74,8 +74,9 @@ module Sigfactory
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
     # method of the name overrides this one or is overridden by it, and
-    # library the owner of the first such method a library's signature
-    # declares.
+    # library the owner of a method of the name this one overrides that a
+    # signature declares, or that sigfactory writes from elsewhere than
+    # the method's body.
     class Method < Data
       attr_reader owner(): String
 
@@ -160,23 +161,26 @@ module Sigfactory
     # caller can use.
     UNWRITTEN: Array[String]
 
-    # The decisions for the methods, from the results of one round. refused
-    # holds the methods (owner, name, singleton) whose family the checker
-    # refused at the types of the last round, and in_blocks the places
-    # ("path:line") of the defs written in a block.
+    # The decisions for the methods, from the results of one round.
+    # in_blocks holds the places ("path:line") of the defs written in a
+    # block.
+    #
+    # A family of overrides gets one result type or none: the checker
+    # does not hold an override to the method it overrides, so a caller
+    # that reaches a subclass's method through the superclass's type would
+    # get a value of another type. Each member gets its type only when
+    # every member gets the same one.
     # @rbs methods: Array[Method]
     # @rbs results: Array[Result]
-    # @rbs refused: Array[[String, String, bool]]
     # @rbs in_blocks: Array[String]
-    # : (Array[Method], Array[Result], ?refused: Array[[String, String, bool]], ?in_blocks: Array[String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?refused: Array[[ String, String, bool ]], ?in_blocks: Array[String]) -> Array[Decision]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String]) -> Array[Decision]
 
     # @rbs method: Method
     # @rbs defs: Array[Result]
     # @rbs blocks: Set[String]
-    # @rbs refused: Set[[String, String, bool]]
-    # : (Method, Array[Result], Set[String], Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String], Set[[ String, String, bool ]]) -> [ String?, String? ]
+    # : (Method, Array[Result], Set[String]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String]) -> [ String?, String? ]
 
     # The variables of the classes, from the writes of one round. declared
     # holds the variables (owner, name) a signature already declares, and
@@ -184,12 +188,18 @@ module Sigfactory
     # (owner, name) that every way into a method that reads them writes
     # first, as Assigned reads it: a before callback of an action, or each
     # call of a private method. Those get no nil for a read before a write.
+    # related gives, for an owner, the other classes of the app's whose
+    # instances run its methods or whose methods its instances run: the
+    # classes it inherits from and the ones that inherit from it. A
+    # variable that one of those writes too is one variable of two
+    # classes, and is left out.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
     # @rbs settled: Array[[String, String]]
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]]) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]]) -> Array[Variable]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]]) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]]) -> Array[Variable]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool

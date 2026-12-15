@@ -25,25 +25,21 @@ class ValidationsCertificateTest < Minitest::Test
 
   def accepted(signatures, rows = ROWS) = certified("validations", report: { models: [{ name: "Parcel", validations: rows }] }, signatures:)
 
-  def test_the_overloads_of_the_validations_are_accepted
-    assert_equal [true, ""], accepted(SIGNATURES)
+  def test_the_overloads_of_the_validations_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "an overload on a column of another type" => { signatures: SIGNATURES.sub("def code: () -> ::String?", "def code: () -> ::Integer?") },
+      "a validation left out: an overload gone from the rbs" => { signatures: SIGNATURES.sub(/\n +\| \(:code, uniqueness: true\) -> void/, "") },
+      "a validation left out: a row that no overload states" => { rows: ROWS + [{ field: "label", options: %w[format] }] }
+    ) { |signatures: SIGNATURES, rows: ROWS| accepted(signatures, rows) }
   end
 
+  # Lean names the validated statement that refuses an overload of another
+  # column or option, so these changes are held to that statement.
   def test_an_overload_of_another_column_or_option_is_refused
-    ["(:label, presence: true, length: { maximum: ::String })", "(:weight, uniqueness: true)", "(:code, uniqueness: false)"].each do |changed|
-      passed, printed = accepted(SIGNATURES.sub("(:code, uniqueness: true)", changed))
-      refute passed, changed
-      assert_match(/validated .*is false/m, printed)
+    changes = ["(:label, presence: true, length: { maximum: ::String })", "(:weight, uniqueness: true)", "(:code, uniqueness: false)"]
+    assert_certificate(refused: /validated .*is false/m, **changes.to_h { [_1, [SIGNATURES.sub("(:code, uniqueness: true)", _1)]] }) do |signatures = SIGNATURES|
+      accepted(signatures)
     end
-  end
-
-  def test_an_overload_on_a_column_of_another_type_is_refused
-    refute accepted(SIGNATURES.sub("def code: () -> ::String?", "def code: () -> ::Integer?")).first
-  end
-
-  def test_a_validation_left_out_is_refused
-    refute accepted(SIGNATURES.sub(/\n +\| \(:code, uniqueness: true\) -> void/, "")).first
-    refute accepted(SIGNATURES, ROWS + [{ field: "label", options: %w[format] }]).first
   end
 
   # Columns as many as MANY. The contract types validates on string
@@ -59,13 +55,19 @@ class ValidationsCertificateTest < Minitest::Test
 
   def rows(fields = FIELDS) = fields.map { |field, _| { field:, options: %w[presence] } }
 
-  def test_many_validations_are_accepted
-    assert_equal [true, ""], accepted(many, rows)
+  def test_many_validations_are_accepted_and_a_validation_left_out_among_them_is_refused
+    assert_certificate(
+      "a validation left out among many" => { extra: [{ field: "field_1", options: %w[length] }] }
+    ) { |fields: FIELDS, extra: []| accepted(many(fields), rows(fields) + extra) }
   end
 
-  def test_a_validation_left_out_or_on_an_enum_among_many_is_refused
-    refute accepted(many, rows + [{ field: "field_1", options: %w[length] }]).first
-    enum = FIELDS + [["phase", LONG_TYPE]]
-    refute accepted(many(enum), rows(enum)).first
+  # Lean refuses this input with a kernel type mismatch on the validated
+  # statement, not with the "is false" line that it prints for the smaller
+  # inputs, so this change is held to that refusal.
+  def test_a_validation_on_an_enum_among_many_is_refused
+    kernel = /\(kernel\) application type mismatch\n  id \(Eq\.refl true\)\nargument has type\n  true = true\nbut function has type\n  decide\s+\(validated/
+    assert_certificate(refused: kernel, "a validation on an enum among many" => { fields: FIELDS + [["phase", LONG_TYPE]] }) do |fields: FIELDS|
+      accepted(many(fields), rows(fields))
+    end
   end
 end

@@ -4,3 +4,4 @@
 /test/fixture/shop/tmp/
 /test/fixture/collection/.gem_rbs_collection/
 /tmp/
+test/fixture/shop/.bundle/

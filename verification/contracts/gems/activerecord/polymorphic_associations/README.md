@@ -9,5 +9,5 @@ A model that says `belongs_to :subject, polymorphic: true`, with nothing else, o
 
 ## Boundary
 
-- Runs on the scan, after the through associations place and before the schema render. It gives the scan's readers their types (`reader.gives`) or leaves them (`reader.stays_left`), and declares the interface of each inverse collection.
+- Runs on the scan, after the through association contract and before the schema render. It gives the scan's readers their types (`reader.gives`) or leaves them (`reader.stays_left`), and declares the interface of each inverse collection.
 - `PolymorphicAssociations.lean` holds that the rows an inverse selects carry the owner's tag and key (`polymorphic_row_preserves_tag_and_key`), and that a key with no encoding matches no row (`missing_encoded_key_matches_no_row`).

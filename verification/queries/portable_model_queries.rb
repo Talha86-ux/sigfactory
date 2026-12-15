@@ -40,15 +40,6 @@ module PortableModelQueries
       ["unless subclass == self || descendants.include?(subclass)", "unless subclass <= self"]],
     "lib/active_record/persistence.rb" => ["klass = discriminate_class_for_record(attributes)"]
   } }.freeze
-  THROUGH_ASSOCIATION_MARKERS = { "activerecord" => {
-    "lib/active_record/reflection.rb" => ["active_record._reflect_on_association(options[:through])",
-      "through_reflection.klass._reflect_on_association(source_reflection_name)",
-      "names = [name.to_s.singularize, name].collect(&:to_sym).uniq"],
-    "lib/active_record/associations/through_association.rb" => ["unless source_reflection.belongs_to?",
-      "raise HasManyThroughCantAssociateThroughHasOneOrManyReflection.new(owner, reflection)"],
-    "lib/active_record/associations/has_many_through_association.rb" => ["class HasManyThroughAssociation < HasManyAssociation # :nodoc:",
-      "save_through_record(record)"]
-  } }.freeze
   NESTED_ATTRIBUTE_MARKERS = { "activerecord" => {
     "lib/active_record/nested_attributes.rb" => [
       "def accepts_nested_attributes_for(*attr_names)", "reflection.autosave = true",
@@ -65,8 +56,7 @@ module PortableModelQueries
   def self.plan(lock, cache)
     sources = LockedFiles.evidence(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
-    optional_markers = [STI_MARKERS,
-      THROUGH_ASSOCIATION_MARKERS, NESTED_ATTRIBUTE_MARKERS]
+    optional_markers = [STI_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|
       sources.merge!(LockedFiles.evidence(lock, cache, files: markers) || {})
     end

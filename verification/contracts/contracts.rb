@@ -35,7 +35,6 @@ module Contracts
   PLACES = %w[
     scanned
     temporal
-    through_associations
     tests
     testing
     formatted

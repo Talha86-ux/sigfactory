@@ -64,7 +64,18 @@ A has_one with no options but a literal class name, and no scope but an order by
 - Takes for true: Database scope ordering with no additional order for ties
 - Lean model: [SingularAssociations.lean](gems/activerecord/singular_associations/SingularAssociations.lean)
 
-## After the stage `through_associations`
+### through_associations
+
+A has_many through two direct has_many collections reads the target's rows that the owner's bridge rows hold, refuses create!, and deletes what a query of it selects.
+
+- Folder: [gems/activerecord/through_associations](gems/activerecord/through_associations/)
+- Reads the signatures after: `singular_associations`
+- Stands on activerecord: 7 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Conventional inflection and foreign keys
+- Takes for true: Direct, unambiguous source and intermediate associations
+- Takes for true: Ordinary Active Record query and association dispatch
+- Lean model: [ThroughAssociations.lean](gems/activerecord/through_associations/ThroughAssociations.lean)
 
 ### polymorphic_associations
 
@@ -749,6 +760,17 @@ A relation of a has_many collection that a module extends keeps the module after
 - Lean model: [ExtendedCollections.lean](gems/activerecord/extended_collections/ExtendedCollections.lean)
 - Its certificate also uses the model of: `association_extensions`
 - Its certificate also uses the model of: `money`
+
+### through_collections
+
+A relation of a has_many through is a query of the collection after where, where.not, order, limit, and includes; it has no create! and no destroy_all, and delete_all gives the count it deleted.
+
+- Folder: [gems/activerecord/through_collections](gems/activerecord/through_collections/)
+- Reads the signatures after: `extended_collections`
+- Conformance: none
+- Takes for true: create! on the collection raises and writes nothing, and delete_all on a query deletes the rows it selects, as the conformance of the through association contract saw
+- Takes for true: The model query stage gives the target's rows, query, and where-chain interfaces
+- Lean model: [ThroughCollections.lean](gems/activerecord/through_collections/ThroughCollections.lean)
 
 ## After the stage `queried`
 

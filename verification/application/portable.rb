@@ -20,7 +20,6 @@ require_relative "portable_library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../queries/typed_id_queries"
 require_relative "../queries/money_queries"
-require_relative "../models/portable_through_associations"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "portable_standard_libraries"
@@ -315,7 +314,7 @@ module Portable
   # The places before the schema render, each after the stage it is named
   # for. A contract there says what a reader of a model gives
   # (models/portable_scanned_model.rb).
-  SCAN_PLACES = %w[scanned temporal through_associations].freeze
+  SCAN_PLACES = %w[scanned temporal].freeze
 
   # The signatures of the models' readers. The stages from the scan to
   # the render each type readers that the scan left: they change the rows
@@ -338,10 +337,9 @@ module Portable
     # run at this place, after the column stages: a block reads the codec
     # of a column. The has_one readers
     # (contracts/gems/activerecord/singular_associations) come after them,
-    # and the through associations read those readers.
+    # and the has_many through readers
+    # (contracts/gems/activerecord/through_associations) after those.
     declared = yield("temporal", declared + PortableTemporal.signatures(report.fetch(:temporal)), models)
-    report[:through_associations] = PortableThroughAssociations.enrich(files, rows, observation)
-    declared = yield("through_associations", declared + report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join, models)
     text = PortableSchema.render(report) + declared
     RBS::Parser.parse_signature(text)
     text
@@ -452,13 +450,15 @@ module Portable
       "#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache, contracts)
     # The place where the sheets of the models are written and no stage
     # read them yet: for a contract that writes interfaces of its own
-    # from the ones a model got, as the two stages below do.
+    # from the ones a model got.
     # The relations of an extended collection keep its module
     # (contracts/gems/activerecord/extended_collections), which writes its
-    # interfaces again here and says which collections it wrote.
+    # interfaces again here and says which collections it wrote. So does
+    # the contract of a has_many through
+    # (contracts/gems/activerecord/through_collections).
     queries, _, response_files = contracts.stage("model_sheets", queries, nil, checked: response_files) { nil }
     extensions = report.dig(:contracts, :extended_collections, :refined) || []
-    queries = PortableThroughAssociations.specialize(queries, report.fetch(:through_associations), report[:model_queries].fetch(:models, []))
+    through = report.dig(:contracts, :through_collections, :refined) || []
     # The three stages below read what the model queries wrote, and two of
     # them put notes in the checked files. Each has a place before it, so
     # that each can move into a folder alone and model_queries.rbs keeps
@@ -473,7 +473,7 @@ module Portable
     gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
     application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
-    associations = PortableLibrarySurface.associations({ has_many: extensions, through: report.fetch(:through_associations) },
+    associations = PortableLibrarySurface.associations({ has_many: extensions, through: },
       report[:model_queries].dig(:observation, "association_surfaces"))
     application, report[:library_surface] = PortableLibrarySurface.render(application, output, associations)
     application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files), associations)
@@ -558,9 +558,8 @@ module Portable
       temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
       typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),
       money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
-      through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-      association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + report.fetch(:through_associations)),
+      association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + through),
       effects: PortableProbes.effects(report, effects),
       writes: PortableProbes.writes(report, effects),
       tests: PortableProbes.test_bodies(response_files, queries), readers: PortableProbes.readers(report, effects)

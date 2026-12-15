@@ -83,54 +83,6 @@ module ModelQueryCertificates
         "nested_edit_retains_owner _ _ _ _ found"
     end
   end
-
-  def self.verify_through(report, signature)
-    rows = report.fetch("through_associations")
-    return [] if rows.empty?
-    expected = %w[empty direct filtered owner_filter write_blocked deleted].to_h { [_1, true] }
-    actual = report.dig("model_queries", "observation", "through")
-    raise "Changed through association conformance" unless actual == expected
-    declarations = RBS::Parser.parse_signature(signature).last
-    models = report.fetch("models").to_h { [_1.fetch("owner"), _1] }
-    rows.each_with_index.map do |row, index|
-      owner, name, through, bridge, target, collection = row.values_at("owner", "name", "through", "bridge", "target", "interface")
-      links = [[owner, through, bridge, row.fetch("bridge_foreign_key")],
-        [bridge, name, target, row.fetch("source_foreign_key")]]
-      links.each do |from, association, to, key|
-        edge = models.fetch(from).fetch("associations").find { _1["name"] == association && _1["type"] }
-        raise "Changed through association link" unless edge && !edge["through"] &&
-          edge.values_at("kind", "target", "foreign_key") == ["has_many", to, key]
-      end
-      reader = definition(members(declarations, "::#{owner}"), name.to_sym, :instance).map(&:to_s)
-      raise "Changed through reader" unless reader == ["() -> #{collection}"]
-      read_methods = members(declarations, collection).grep(RBS::AST::Members::MethodDefinition)
-      find = definition(read_methods, :find, :instance).map(&:to_s)
-      raise "Changed through collection element" unless find == ["() { (::#{target}) -> boolish } -> ::#{target}?"]
-      if row["refined"]
-        query = "#{collection}Query"
-        chain = "#{collection}WhereChain"
-        query_members = members(declarations, query).grep(RBS::AST::Members::MethodDefinition)
-        raise "Exposed through write methods" unless ((read_methods + query_members).map(&:name) & %i[create! destroy_all]).empty?
-        # A query of the association deletes the rows it selects, as the
-        # conformance checks.
-        raise "Changed through delete_all" unless
-          definition(query_members, :delete_all, :instance).map(&:to_s) == (row["delete_all"] ? ["() -> ::Integer"] : [])
-        [read_methods, query_members].each do |methods|
-          where = definition(methods, :where, :instance).map(&:to_s)
-          first = definition(methods, :first!, :instance).map(&:to_s)
-          raise "Changed through query contract" unless first == ["() -> ::#{target}"] &&
-            where == ["(::#{target}::query_attributes) -> #{query}", "() -> #{chain}", "(::String, *untyped) -> #{query}",
-              "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{query}"]
-        end
-        negation = definition(members(declarations, chain), :not, :instance).map(&:to_s)
-        raise "Changed through negation" unless negation == ["(::#{target}::query_attributes) -> #{query}", "(::String, *untyped) -> #{query}"]
-      end
-      "theorem through_row_#{index} (owner : Nat) (bridges : List BridgeRow) (sources : List ThroughRow) (row : ThroughRow) " \
-        "(typed : ∀ source ∈ sources, source.model = #{target.dump}) (selected : row ∈ throughRows owner bridges sources) : " \
-        "row.model = #{target.dump} ∧ ∃ bridge ∈ bridges, bridge.owner = owner ∧ bridge.id = row.bridgeId := " \
-        "through_row_preserves_links _ _ _ _ _ typed selected"
-    end
-  end
 end
 
 if $PROGRAM_NAME == __FILE__
@@ -140,6 +92,5 @@ if $PROGRAM_NAME == __FILE__
   signature = File.read(File.join(output, "model_queries.rbs"))
   lines = ["import ModelQuery", "open Sigfactory.ModelQuery"]
   lines.concat(ModelQueryCertificates.render(report, signature)) if report["observation"]
-  lines.concat(ModelQueryCertificates.verify_through(portable, signature))
   File.write(File.join(output, "ModelQueryChecks.lean"), lines.join("\n") + "\n")
 end

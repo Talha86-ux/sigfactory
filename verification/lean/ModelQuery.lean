@@ -65,26 +65,6 @@ def destroyModel (accepted : Bool) (record : StoredRecord) : StoredRecord :=
 theorem rejected_destroy_returns_a_persisted_record (model : String) :
     (destroyModel false ⟨model, true⟩).persisted = true := rfl
 
-structure BridgeRow where
-  id : Nat
-  owner : Nat
-
-structure ThroughRow where
-  bridgeId : Nat
-  model : String
-
-def throughRows (owner : Nat) (bridges : List BridgeRow) (sources : List ThroughRow) : List ThroughRow :=
-  sources.filter (fun row => bridges.any (fun bridge => bridge.owner == owner && bridge.id == row.bridgeId))
-
-theorem through_row_preserves_links (owner : Nat) (target : String)
-    (bridges : List BridgeRow) (sources : List ThroughRow) (row : ThroughRow)
-    (typed : ∀ source ∈ sources, source.model = target)
-    (selected : row ∈ throughRows owner bridges sources) :
-    row.model = target ∧ ∃ bridge ∈ bridges, bridge.owner = owner ∧ bridge.id = row.bridgeId := by
-  have kept := List.mem_filter.mp selected
-  obtain ⟨bridge, present, linked⟩ := List.any_eq_true.mp kept.2
-  exact ⟨typed row kept.1, bridge, present, by simpa using linked⟩
-
 structure NestedChild where
   owner : Nat
   id : Nat

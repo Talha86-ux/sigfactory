@@ -124,32 +124,7 @@ module ModelQueryConformance
     belongs_to :tally, class_name: "ModelQueryConformance::Tally", counter_cache: :marks_count, touch: true
   end
 
-  def self.through_association(shelf, keeper)
-    selected = shelf.parcels.create!(keeper:, label: "selected")
-    direct = selected.tags.create!(description: "chosen")
-    other_parcel = Shelf.create!.parcels.create!(keeper:, label: "other")
-    other_parcel.tags.create!(description: "chosen")
-    empty = Shelf.create!.tags.empty?
-    result = shelf.tags.where(description: "chosen").where.not(id: 0).limit(1)
-    before = Tag.count
-    write_blocked = begin
-      shelf.tags.create!(description: "unsupported", parcel: selected)
-      false
-    rescue ActiveRecord::HasManyThroughCantAssociateThroughHasOneOrManyReflection
-      Tag.count == before
-    end
-    actual = { empty:, direct: shelf.tags.first! == direct, filtered: result.first! == direct && result.model == Tag,
-      owner_filter: shelf.tags.pluck(:id) == [direct.id], write_blocked: }
-    # A query of the association is a relation of the target, so delete_all
-    # deletes the rows it selects with one statement and gives their count.
-    gone = selected.tags.create!(description: "gone")
-    actual[:deleted] = shelf.tags.where(description: "gone").delete_all == 1 && !Tag.exists?(gone.id) && Tag.exists?(direct.id)
-    raise "Unexpected has_many through results" unless actual.values.all?
-    actual
-  end
-
-  def self.run(through_sources:,
-    nested_sources:, datetime_sources:)
+  def self.run(nested_sources:, datetime_sources:)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
     ActiveRecord::Schema.define do
@@ -285,7 +260,6 @@ module ModelQueryConformance
       Parcel.create!(keeper: first, shelf:, label: "older", seen_at: Time.utc(2025, 1, 1))
       Parcel.create!(keeper: second, shelf:, label: "other", seen_at: Time.utc(2025, 1, 3))
     end
-    through = through_association(shelf, keeper) if through_sources
     nested_observation = nested_attributes(keeper) if nested_sources
     association_surfaces = { "has_many" => association_surface(shelf.parcels, Parcel), "through" => association_surface(shelf.tags, Tag) }
     reserved_relation_methods = [ActiveRecord::Relation, ActiveRecord::Associations::CollectionProxy].flat_map do |klass|
@@ -294,7 +268,7 @@ module ModelQueryConformance
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, scope:,
-      through:, nested_attributes: nested_observation,
+      nested_attributes: nested_observation,
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
@@ -311,11 +285,9 @@ if $PROGRAM_NAME == __FILE__
       gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }
       gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == row.fetch("sha256")
     end
-    through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
-               ModelQueryConformance.run(through_sources:,
-                 nested_sources:, datetime_sources: plan["datetime"]).merge(plan)
+               ModelQueryConformance.run(nested_sources:, datetime_sources: plan["datetime"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }
              end

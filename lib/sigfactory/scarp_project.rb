@@ -54,14 +54,36 @@ module Sigfactory
       false
     end
 
-    # Whether the installed scarp binary accepts --results on check.
+    # Whether the installed scarp binary prints results as the rounds read
+    # them: with the facts that say where a value's type holds for part of
+    # its values (`chosen_by_untyped`, `untyped_branch`), in `returns`. The
+    # first scarp with --results printed `return_types` without them, and
+    # its usage line reads the same, so this asks scarp to check a file.
     #: () -> bool
     def self.results_supported?
       return @results_supported if defined?(@results_supported)
       return @results_supported = false unless executable?
 
-      out, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--help")
-      @results_supported = (out + err).include?("--results")
+      @results_supported = Dir.mktmpdir("sigfactory-results") do |dir|
+        File.write(File.join(dir, "Steepfile"), %(target :probe do\n  check "probe.rb"\n  signature "probe.rbs"\nend\n))
+        File.write(File.join(dir, "probe.rb"), "class Probe\n  def value = 1\nend\n")
+        File.write(File.join(dir, "probe.rbs"), "class Probe\n  def value: () -> untyped\nend\n")
+        out, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--format=json", "--results", chdir: dir)
+        file = JSON.parse(out).fetch("files").find { _1["path"] == "probe.rb" }
+        file&.fetch("results", nil)&.first&.key?("returns") || false
+      rescue JSON::ParserError, KeyError
+        false
+      end
+    end
+
+    # The type a value of scarp's results stands for: untyped where scarp
+    # says that the type holds for part of the value's values alone. Steep's
+    # Project leaves the same values untyped (Project#value_type).
+    # @rbs entry: Hash[String, untyped]
+    # @rbs type: String
+    #: (Hash[String, untyped], String) -> String
+    def self.exact(entry, type)
+      entry["chosen_by_untyped"] || entry["untyped_branch"] ? "untyped" : type
     end
 
     # @rbs file: Hash[String, untyped]
@@ -76,8 +98,8 @@ module Sigfactory
         Results::Result.new(
           path: path, line: line, owner: entry["class_name"],
           name: name, singleton: singleton,
-          body: entry.fetch("body_type"), body_text: body_texts[[line, name, singleton]],
-          returns: entry.fetch("return_types")
+          body: exact(entry, entry.fetch("body_type")), body_text: body_texts[[line, name, singleton]],
+          returns: entry.fetch("returns").map { exact(_1, _1.fetch("type")) }
         )
       end
     end
@@ -89,7 +111,7 @@ module Sigfactory
       (file["assignments"] || []).map do |entry|
         Results::Assignment.new(
           path: path, line: entry.dig("start", "line"), owner: entry["class_name"],
-          name: entry.fetch("name"), type: entry.fetch("type"),
+          name: entry.fetch("name"), type: exact(entry, entry.fetch("type")),
           within: entry["method_name"], singleton: entry.fetch("singleton")
         )
       end
@@ -196,13 +218,12 @@ module Sigfactory
       end
     end
 
-    # A Steep project that reads the files as this one does. Where scarp
-    # prints results, they still lack two things the rounds need: the type
-    # of the write in `@x ||= value`, and which overload an untyped argument
-    # chose (Project#value_type). Without them a result can be close, and
-    # sigfactory writes a type exact or not at all.
+    # This project where scarp prints results with the facts the rounds
+    # read, else a Steep project that reads the files as this one does.
+    # Without the facts a result can be close, and sigfactory writes a type
+    # exact or not at all.
     #: () -> Project
-    def answering_results = Project.new(@root).read_as(self)
+    def answering_results = self.class.results_supported? ? self : Project.new(@root).read_as(self)
 
     # The next answer runs scarp again: the signatures may have changed.
     #: () -> void
@@ -236,7 +257,7 @@ module Sigfactory
     def files_with_results
       files = @files
       return files if files && @with_results
-      raise Unsupported, "scarp does not support --results yet" unless self.class.results_supported?
+      raise Unsupported, "scarp does not print results with the facts sigfactory reads" unless self.class.results_supported?
 
       check(results: true)
     end

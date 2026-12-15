@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- With `Sigfactory.types_from_bodies = true` and a scarp that says where a type holds for part of a value (`chosen_by_untyped` and `untyped_branch` in its `--results`), the rounds run on scarp, not Steep. The first scarp with `--results` lacks them, and the rounds still use Steep with it.
+
+- With `Sigfactory.types_from_bodies = true`, a value is untyped when an untyped keyword argument chose one of several overloads, as `Integer(text, exception: flag)` with an untyped `flag`. It was the first overload's type.
+
 - A write of a variable that a shipped type reads, in a class that is plain itself, takes the type away again when a subclass in the checked code mixes in the module or descends from the class that reads it, as `class Checked < LabelList; include ActiveModel::Validations; end` does for `@errors`. Before, only the class's own statements were read. A class that mixes in only modules of the app that do not lead to the reader no longer takes the type away.
 
 - In an app with Devise, `user_signed_in?` is `bool` in a controller, for each `devise_for` mapping, where no signature the app reads declares it. It was untyped. The booted app says which mappings it holds (scope and class) and that Devise's `define_helpers` made each method, and the type is written only while the app's Devise holds the body of `define_helpers` that sigfactory checked and the method is the one `define_helpers` made. Otherwise it stays untyped and `sigfactory untyped` says why. `current_user` stays untyped for now: a check would refuse each call on it behind `if current_user` or `before_action :authenticate_user!`, where it is never `nil`. The facts format is now 37, so the first run of this version reads the app once.

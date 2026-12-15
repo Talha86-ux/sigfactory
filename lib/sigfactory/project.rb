@@ -956,7 +956,10 @@ module Sigfactory
       case node.children.size
       when 0 then "nil"
       when 1 then value_type(node.children[0], typing)
-      else "[#{node.children.map { value_type(_1, typing) }.join(", ")}]"
+      else
+        # `return a, b` returns one array: untyped when any of its values is.
+        values = node.children.map { value_type(_1, typing) }
+        values.include?("untyped") ? "untyped" : "[#{values.join(", ")}]"
       end
     end
 
@@ -1047,7 +1050,8 @@ module Sigfactory
     def record_assignment(path, node, name, typing, owner, within, singleton, found)
       value = node.children[1]
       type = overload_by_untyped?(node, typing) || untyped_part?(value, typing) ? "untyped" : typing.type_of(node: node).to_s
-      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: singleton)
+      # Outside a def, self is the class or module itself.
+      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton)
     rescue Steep::Typing::UnknownNodeError
       nil
     end
@@ -1344,7 +1348,7 @@ module Sigfactory
     #: (untyped, untyped) -> bool
     def untyped_argument?(node, typing)
       return false unless node.is_a?(::Parser::AST::Node)
-      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && untyped_value?(_1.children[1], typing) } if node.type == :hash
+      return node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :pair && untyped_value?(_1.children[1], typing) } if %i[hash kwargs].include?(node.type)
 
       untyped_value?(%i[splat block_pass kwsplat].include?(node.type) ? node.children[0] : node, typing)
     end

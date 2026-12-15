@@ -25,6 +25,14 @@ class ProjectResultsTest < Minitest::Test
     module ProbeHelper
       def mod_m: () -> untyped
     end
+
+    class ProbeLoose
+      def memo: () -> untyped
+      def listed: (untyped item) -> untyped
+      def picked: (untyped item) -> untyped
+      def pair: (untyped item) -> untyped
+      def counted: (untyped item) -> untyped
+    end
   RBS
 
   RUBY = <<~RUBY
@@ -70,6 +78,30 @@ class ProjectResultsTest < Minitest::Test
     module ProbeHelper
       def mod_m = "bar"
     end
+
+    class ProbeLoose
+      def memo
+        @memo ||= "s"
+      end
+
+      def listed(item)
+        return Array(item) if item
+        @listed = Array(item)
+      end
+
+      def picked(item)
+        if item
+          item.size
+        end
+      end
+
+      def pair(item)
+        return item, 1 if item
+        return 2, 3
+      end
+
+      def counted(item) = Integer("1", exception: item)
+    end
   RUBY
 
   EXPECTED_RESULTS = [
@@ -81,16 +113,27 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Result.new(path: PATH, line: 21, owner: "::ProbeResult", name: "sclass_m", singleton: true, body: "::Integer", body_text: "99", returns: []),
     Sigfactory::Results::Result.new(path: PATH, line: 26, owner: "::ProbeResult", name: "writes", singleton: false, body: "[::Integer, ::Symbol]", body_text: "@first, @second = 10, :sym", returns: []),
     Sigfactory::Results::Result.new(path: PATH, line: 33, owner: "::ProbeResult", name: "with_block", singleton: false, body: "::Integer", body_text: "1", returns: ["::String"]),
-    Sigfactory::Results::Result.new(path: PATH, line: 41, owner: "::ProbeHelper", name: "mod_m", singleton: false, body: "::String", body_text: "\"bar\"", returns: [])
+    Sigfactory::Results::Result.new(path: PATH, line: 41, owner: "::ProbeHelper", name: "mod_m", singleton: false, body: "::String", body_text: "\"bar\"", returns: []),
+    # The value of `@memo ||= "s"` is the write's.
+    Sigfactory::Results::Result.new(path: PATH, line: 45, owner: "::ProbeLoose", name: "memo", singleton: false, body: "::String", body_text: "@memo ||= \"s\"", returns: []),
+    # Array(untyped) takes the first overload, the [] of Array(nil).
+    Sigfactory::Results::Result.new(path: PATH, line: 49, owner: "::ProbeLoose", name: "listed", singleton: false, body: "untyped", body_text: "@listed = Array(item)", returns: ["untyped"]),
+    # The checker joins the untyped branch into nil.
+    Sigfactory::Results::Result.new(path: PATH, line: 54, owner: "::ProbeLoose", name: "picked", singleton: false, body: "untyped", body_text: "if item item.size end", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 60, owner: "::ProbeLoose", name: "pair", singleton: false, body: "bot", body_text: "return 2, 3", returns: ["untyped", "[::Integer, ::Integer]"]),
+    # An untyped keyword chooses the overload too: exception: false gives nil.
+    Sigfactory::Results::Result.new(path: PATH, line: 65, owner: "::ProbeLoose", name: "counted", singleton: false, body: "untyped", body_text: "Integer(\"1\", exception: item)", returns: [])
   ].freeze
 
   EXPECTED_ASSIGNMENTS = [
-    Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::ProbeResult", name: "@cls_iv", type: "::Integer", within: nil, singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::ProbeResult", name: "@cls_iv", type: "::Integer", within: nil, singleton: true),
     Sigfactory::Results::Assignment.new(path: PATH, line: 27, owner: "::ProbeResult", name: "@count", type: "::Integer", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 28, owner: "::ProbeResult", name: "@memo", type: "::String", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 29, owner: "::ProbeResult", name: "@count", type: "::Integer", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@first", type: "::Integer", within: "writes", singleton: false),
-    Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@second", type: "::Symbol", within: "writes", singleton: false)
+    Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@second", type: "::Symbol", within: "writes", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 46, owner: "::ProbeLoose", name: "@memo", type: "::String", within: "memo", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 51, owner: "::ProbeLoose", name: "@listed", type: "untyped", within: "listed", singleton: false)
   ].freeze
 
   def test_results_and_assignments_from_opened_checker
@@ -135,7 +178,16 @@ class ProjectResultsTest < Minitest::Test
           "method_name" => "total",
           "singleton" => false,
           "body_type" => "::Integer",
-          "return_types" => ["nil"]
+          "returns" => [{ "type" => "nil" }, { "type" => "[]", "chosen_by_untyped" => true }]
+        },
+        {
+          "start" => { "line" => 20, "column" => 2 },
+          "class_name" => "::Shop::Order",
+          "method_name" => "note",
+          "singleton" => false,
+          "body_type" => "nil",
+          "untyped_branch" => true,
+          "returns" => []
         }
       ],
       "assignments" => [
@@ -154,37 +206,62 @@ class ProjectResultsTest < Minitest::Test
           "type" => "::Integer",
           "method_name" => nil,
           "singleton" => false
+        },
+        {
+          "start" => { "line" => 8, "column" => 4 },
+          "class_name" => "::Shop::Order",
+          "name" => "@tags",
+          "type" => "[]",
+          "chosen_by_untyped" => true,
+          "method_name" => "initialize",
+          "singleton" => false
         }
       ]
     }
 
     assert_equal [
-      Sigfactory::Results::Result.new(path: PATH, line: 12, owner: "::Shop::Order", name: "total", singleton: false, body: "::Integer", body_text: nil, returns: ["nil"])
+      Sigfactory::Results::Result.new(path: PATH, line: 12, owner: "::Shop::Order", name: "total", singleton: false, body: "::Integer", body_text: nil, returns: ["nil", "untyped"]),
+      Sigfactory::Results::Result.new(path: PATH, line: 20, owner: "::Shop::Order", name: "note", singleton: false, body: "untyped", body_text: nil, returns: [])
     ], Sigfactory::ScarpProject.results_from(file)
 
     assert_equal [
       Sigfactory::Results::Assignment.new(path: PATH, line: 5, owner: "::Shop::Order", name: "@lines", type: "::Array[::Shop::Line]", within: "initialize", singleton: false),
-      Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::Shop::Order", name: "@default", type: "::Integer", within: nil, singleton: false)
+      Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::Shop::Order", name: "@default", type: "::Integer", within: nil, singleton: false),
+      Sigfactory::Results::Assignment.new(path: PATH, line: 8, owner: "::Shop::Order", name: "@tags", type: "untyped", within: "initialize", singleton: false)
     ], Sigfactory::ScarpProject.assignments_from(file)
+  end
+
+  def test_scarp_answers_results_itself_when_it_prints_the_facts
+    skip "scarp is not available" unless Sigfactory::ScarpProject.executable?
+
+    with_probe_shop do |dir|
+      project = Sigfactory::ScarpProject.new(dir)
+      answering = project.answering_results
+      if Sigfactory::ScarpProject.results_supported?
+        assert_same project, answering
+      else
+        assert_instance_of Sigfactory::Project, answering
+      end
+    end
   end
 
   def test_scarp_raises_clear_sentence_when_results_unsupported
     skip "scarp is not available" unless Sigfactory::ScarpProject.executable?
-    skip "scarp supports --results" if Sigfactory::ScarpProject.results_supported?
+    skip "scarp prints results with the facts sigfactory reads" if Sigfactory::ScarpProject.results_supported?
 
     with_probe_shop do |dir|
       project = Sigfactory::ScarpProject.new(dir)
       project.reading(Shop.facts.libraries&.loaded || [])
       error = assert_raises(Sigfactory::ScarpProject::Unsupported) { project.results([PATH]) }
-      assert_equal "scarp does not support --results yet", error.message
+      assert_equal "scarp does not print results with the facts sigfactory reads", error.message
       error = assert_raises(Sigfactory::ScarpProject::Unsupported) { project.assignments([PATH]) }
-      assert_equal "scarp does not support --results yet", error.message
+      assert_equal "scarp does not print results with the facts sigfactory reads", error.message
     end
   end
 
   def test_steep_and_scarp_match_as_text
     skip "scarp is not available" unless Sigfactory::ScarpProject.executable?
-    skip "scarp does not support --results yet" unless Sigfactory::ScarpProject.results_supported?
+    skip "scarp does not print results with the facts sigfactory reads" unless Sigfactory::ScarpProject.results_supported?
 
     with_probe_shop do |dir|
       libraries = Shop.facts.libraries&.loaded || []

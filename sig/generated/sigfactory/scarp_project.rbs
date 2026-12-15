@@ -39,9 +39,21 @@ module Sigfactory
     # : () -> bool
     def self.executable?: () -> bool
 
-    # Whether the installed scarp binary accepts --results on check.
+    # Whether the installed scarp binary prints results as the rounds read
+    # them: with the facts that say where a value's type holds for part of
+    # its values (`chosen_by_untyped`, `untyped_branch`), in `returns`. The
+    # first scarp with --results printed `return_types` without them, and
+    # its usage line reads the same, so this asks scarp to check a file.
     # : () -> bool
     def self.results_supported?: () -> bool
+
+    # The type a value of scarp's results stands for: untyped where scarp
+    # says that the type holds for part of the value's values alone. Steep's
+    # Project leaves the same values untyped (Project#value_type).
+    # @rbs entry: Hash[String, untyped]
+    # @rbs type: String
+    # : (Hash[String, untyped], String) -> String
+    def self.exact: (Hash[String, untyped], String) -> String
 
     # @rbs file: Hash[String, untyped]
     # @rbs body_texts: Hash[[Integer, String, bool], String?]
@@ -79,11 +91,10 @@ module Sigfactory
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
 
-    # A Steep project that reads the files as this one does. Where scarp
-    # prints results, they still lack two things the rounds need: the type
-    # of the write in `@x ||= value`, and which overload an untyped argument
-    # chose (Project#value_type). Without them a result can be close, and
-    # sigfactory writes a type exact or not at all.
+    # This project where scarp prints results with the facts the rounds
+    # read, else a Steep project that reads the files as this one does.
+    # Without the facts a result can be close, and sigfactory writes a type
+    # exact or not at all.
     # : () -> Project
     def answering_results: () -> Project
 

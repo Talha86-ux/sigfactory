@@ -7,7 +7,7 @@
 # `where` takes the query record, a SQL fragment with its binds, or a
 # hash of other tables' conditions, and with no argument gives the
 # chain, whose `not` takes the same; `create!` takes one create record or
-# an Array of them; and the relation answers `exists?`, `count`,
+# an Array of them; and the relation answers `dup`, `exists?`, `count`,
 # `limit`, `destroy_all`, `first!`, and `first`. README.md beside this file says
 # what it stands on.
 #
@@ -28,7 +28,7 @@ require_relative "../../../../models/portable_schema"
 
 module Contracts
   class QueryConditions < Contract
-    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count."
+    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count."
     # It reads the keys of `write` and `where`, which stand whole on each
     # sheet when the members come.
     after "model_members"

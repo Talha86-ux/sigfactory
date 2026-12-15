@@ -646,7 +646,7 @@ order takes the model's columns as Symbols, a hash of columns to a direction, an
 
 ### query_conditions
 
-A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count.
+A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, and first, which gives a record or nil, or an Array of records for a count.
 
 - Folder: [gems/activerecord/query_conditions](gems/activerecord/query_conditions/)
 - Reads the signatures after: `model_members`

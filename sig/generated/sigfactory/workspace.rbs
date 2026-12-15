@@ -184,24 +184,28 @@ module Sigfactory
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, each with the first such file, from the root. Read on
-    # every run, as the outlines are. A write on the object of a class
-    # that is plain in every checked file and in the booted app, with no
-    # superclass but Object and no module mixed in, is not on an object of
-    # the library's, so it does not count. A method that a library made
-    # for a value of the app names its variable with that value, which the
-    # facts' expansions give.
+    # every run, as the outlines are. A write counts unless Receivers shows
+    # that it lands on no object of any reader of its variable, from the
+    # booted app and the checked files: the builder of the shipped
+    # contracts holds the library's own writes to the same rule. A method
+    # that a library made for a value of the app names its variable with
+    # that value, which the facts' expansions give.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> Hash[String, String]
     def written_variables: (Array[String], Facts) -> Hash[String, String]
 
-    # Whether a class is plain where the checked files and the booted app
-    # can say so.
-    # @rbs owner: String?
-    # @rbs mixed: Array[String]
+    # The classes and modules of the app as the booted app and the checked
+    # files say. The booted app's word stands for what it loaded; a class
+    # only a checked file defines takes the superclass every file that
+    # writes one agrees on. A class is closed where no checked file gives
+    # it a superclass but Object or mixes a module into it from anywhere
+    # (Outline.mixed), since then the app's code holds all of its
+    # subclasses and mixins.
+    # @rbs texts: Array[String]
     # @rbs facts: Facts
-    # : (String?, Array[String], Facts) -> bool
-    def plain?: (String?, Array[String], Facts) -> bool
+    # : (Array[String], Facts) -> Receivers::Hierarchy
+    def receivers: (Array[String], Facts) -> Receivers::Hierarchy
 
     # The tag builder as the checked code calls it: an element method for
     # each name, which the skeleton leaves out where a signature declares

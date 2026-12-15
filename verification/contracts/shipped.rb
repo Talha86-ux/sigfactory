@@ -30,6 +30,7 @@ require_relative "../../lib/sigfactory/facts"
 require_relative "../../lib/sigfactory/reflect"
 require_relative "../../lib/sigfactory/outline"
 require_relative "../../lib/sigfactory/signatures"
+require_relative "../../lib/sigfactory/receivers"
 
 module Contracts
   module Shipped
@@ -363,7 +364,7 @@ module Contracts
           next true unless owner && owner != reader
 
           hierarchy ||= writer_hierarchy(folder, lock, cache)
-          shares_receiver?(hierarchy, reader, owner)
+          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
         end
       end
       loop do
@@ -387,10 +388,11 @@ module Contracts
       dependencies = specs.select { gems.include?(_1.name) }.flat_map(&:dependencies).map(&:name)
       classes = Hash.new { |h, key| h[key] = [] }
       mixins = Hash.new { |h, key| h[key] = [] }
+      modules = []
       (gems | dependencies).each do |gem|
         mentioning(lock, cache, gem, "").each_value do |source|
           tree = Prism.parse(source)
-          declarations(tree.value.statements, [], classes, mixins) if tree.success?
+          declarations(tree.value.statements, [], classes, mixins, modules) if tree.success?
         end
       end
       known = ->(name) { mixins.key?(name) }
@@ -400,19 +402,19 @@ module Contracts
         end.uniq
         [name, parents.first] if parents.size <= 1
       end.to_h
-      hosts = Hash.new { |h, key| h[key] = [] }
-      mixins.each do |host, references|
-        references.each do |reference|
-          hosts[Sigfactory::Signatures.resolve(reference, known)] << host
-        end
+      resolved = mixins.to_h do |host, references|
+        [host, references.map { Sigfactory::Signatures.resolve(_1, known) }]
       end
-      [parents, hosts]
+      # No library class is closed: the app can subclass any of them. The
+      # gem itself is not open, so a module's hosts are the ones its
+      # sources name.
+      Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins: resolved)
     end
 
     # Use the same nesting as Bodies for a scoped class inside a module.
     # An opening without a superclass must not erase a parent specified
     # in another file. A computed superclass remains an unknown link.
-    def self.declarations(statements, nesting, classes, mixins)
+    def self.declarations(statements, nesting, classes, mixins, modules)
       statements&.body&.each do |node|
         next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
 
@@ -421,6 +423,8 @@ module Contracts
         if node.is_a?(Prism::ClassNode)
           parent = node.superclass
           classes[name] << (parent && Sigfactory::Outline::Reference.new(path: parent.slice, nesting: nesting))
+        else
+          modules << name
         end
         inner = [name, *nesting]
         includes = mixins[name]
@@ -435,32 +439,7 @@ module Contracts
             includes << Sigfactory::Outline::Reference.new(path: path, nesting: inner) if path
           end
         end
-        declarations(node.body, inner, classes, mixins)
-      end
-    end
-
-    # A module's methods run on its hosts. Follow all known includes,
-    # including through another module. Keep a writer whose host is
-    # unknown rather than taking silence as evidence of a separate class.
-    def self.shares_receiver?(hierarchy, reader, writer, seen = Set.new)
-      parents, hosts = hierarchy
-      return related?(parents, reader, writer) if parents.key?(writer)
-      return true unless hosts.key?(writer) && seen.add?(writer)
-
-      hosts.fetch(writer).any? { shares_receiver?(hierarchy, reader, _1, seen.dup) }
-    end
-
-    # Single inheritance rules out a shared instance only when neither
-    # class inherits from the other. An unknown link proves nothing.
-    def self.related?(parents, reader, writer)
-      [[reader, writer], [writer, reader]].any? do |start, other|
-        seen = Set.new
-        while start && start != other && seen.add?(start)
-          return true unless parents.key?(start)
-
-          start = parents.fetch(start)
-        end
-        !start.nil?
+        declarations(node.body, inner, classes, mixins, modules)
       end
     end
 

@@ -449,6 +449,15 @@ class BootedContractsTest < Minitest::Test
       assert_equal ["app/models/order_labels.rb:4:34: [error] Type `::ActiveModel::Errors` does not have method `nope`\n"],
                    out.lines.grep(/order_labels/)
 
+      # A subclass that mixes the reader in puts the plain class's write on
+      # an object the reader reads.
+      Probe.write(dir, "app/models/checked_list.rb", "class CheckedList < LabelList\n  include ActiveModel::Validations\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def errors: \(\) .* -> untyped$/, File.read(validations))
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "and a file of the app writes @errors (app/models/label_list.rb), so it stays untyped\n"
+      File.delete(File.join(dir, "app/models/checked_list.rb"))
+
       # A module can be mixed into a model, so its write of @errors takes
       # the type away.
       Probe.write(dir, "app/models/concerns/quiet_errors.rb", "module QuietErrors\n  def quiet! = @errors = nil\nend\n")

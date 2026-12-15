@@ -15,6 +15,7 @@ require_relative "init"
 require_relative "inputs"
 require_relative "outline"
 require_relative "parameters"
+require_relative "receivers"
 require_relative "results"
 require_relative "signatures"
 
@@ -309,44 +310,85 @@ module Sigfactory
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, each with the first such file, from the root. Read on
-    # every run, as the outlines are. A write on the object of a class
-    # that is plain in every checked file and in the booted app, with no
-    # superclass but Object and no module mixed in, is not on an object of
-    # the library's, so it does not count. A method that a library made
-    # for a value of the app names its variable with that value, which the
-    # facts' expansions give.
+    # every run, as the outlines are. A write counts unless Receivers shows
+    # that it lands on no object of any reader of its variable, from the
+    # booted app and the checked files: the builder of the shipped
+    # contracts holds the library's own writes to the same rule. A method
+    # that a library made for a value of the app names its variable with
+    # that value, which the facts' expansions give.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
     def written_variables(checked, facts)
       typed = Contracts.expand(@contracts, facts.expansions).flat_map(&:typed)
-      names = (typed.filter_map(&:reads) + typed.filter_map(&:reaches)).uniq
+      readers = {} #: Hash[String, Array[String]]
+      typed.each do |member|
+        variable = member.reads || member.reaches
+        (readers[variable] ||= []) << member.owner if variable
+      end
       writers = typed.flat_map(&:writers).uniq
-      return {} if names.empty? && writers.empty?
+      return {} if readers.empty? && writers.empty?
 
       texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
-      mixed = texts.values.flat_map { Outline.mixed(_1) }.uniq unless names.empty?
-      mixed ||= [] #: Array[String]
+      hierarchy = receivers(texts.values, facts) unless readers.empty?
       found = {} #: Hash[String, String]
       texts.each do |path, text|
-        Outline.writes_on(text, names).each { |name, owner| found[name] ||= path unless plain?(owner, mixed, facts) }
+        Outline.writes_on(text, readers.keys).each do |name, owner|
+          next if found.key?(name)
+
+          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { Receivers.shared?(hierarchy, _1, owner) }
+          found[name] = path if lands
+        end
         Outline.calls(text, writers).each { found[_1] ||= path }
       end
       found
     end
 
-    # Whether a class is plain where the checked files and the booted app
-    # can say so.
-    # @rbs owner: String?
-    # @rbs mixed: Array[String]
+    # The classes and modules of the app as the booted app and the checked
+    # files say. The booted app's word stands for what it loaded; a class
+    # only a checked file defines takes the superclass every file that
+    # writes one agrees on. A class is closed where no checked file gives
+    # it a superclass but Object or mixes a module into it from anywhere
+    # (Outline.mixed), since then the app's code holds all of its
+    # subclasses and mixins.
+    # @rbs texts: Array[String]
     # @rbs facts: Facts
-    #: (String?, Array[String], Facts) -> bool
-    def plain?(owner, mixed, facts)
-      return false if owner.nil? || mixed.include?(owner.split("::").last)
+    #: (Array[String], Facts) -> Receivers::Hierarchy
+    def receivers(texts, facts)
+      root = ->(name) { %w[Object BasicObject].include?(name) ? nil : name }
+      parents = {} #: Hash[String, String?]
+      modules = Set.new #: Set[String]
+      mixins = {} #: Hash[String, Array[String]]
+      facts.namespaces.each do |space|
+        if space.kind == "module"
+          modules << space.name
+        else
+          parents[space.name] = root.(space.superclass)
+        end
+        mixins[space.name] = space.includes | space.prepends | space.extends
+      end
+      booted = parents.keys.to_set | modules
+      outlines = texts.flat_map { Outline.of(_1, hooks: HOOKS) }
+      names = booted | outlines.map(&:name)
+      known = ->(name) { names.include?(name) }
+      stated = {} #: Hash[String, Array[String?]]
+      outlines.each do |outline|
+        next if booted.include?(outline.name)
 
-      booted = facts.namespace(owner) or return true
-      booted.kind == "class" && [nil, "Object"].include?(booted.superclass) &&
-        booted.includes.empty? && booted.extends.empty? && booted.prepends.empty?
+        if outline.kind == "module"
+          modules << outline.name
+        else
+          (stated[outline.name] ||= []) << outline.superclass&.then { root.(Signatures.resolve(_1, known)) }
+        end
+        mixins[outline.name] = (mixins.fetch(outline.name, []) | (outline.includes + outline.extends).map { Signatures.resolve(_1, known) })
+      end
+      stated.each do |name, written|
+        named = written.compact.uniq
+        parents[name] = named.first if named.size <= 1
+      end
+      mixed = texts.flat_map { Outline.mixed(_1) }.to_set
+      closed = parents.keys.reject { mixed.include?(_1.split("::").last) }.to_set
+      Receivers.hierarchy(parents:, modules:, mixins:, closed:)
     end
 
     # The tag builder as the checked code calls it: an element method for

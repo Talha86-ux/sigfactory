@@ -1,0 +1,105 @@
+# Generated from lib/sigfactory/receivers.rb with RBS::Inline
+
+module Sigfactory
+  # Whether code of one class or module, writing an instance variable on
+  # self, can be writing on an object that a reader of another class or
+  # module reads the variable from. A type of a reader holds what the
+  # writers of its variable write, so every write that may land on the
+  # reader's object counts, and only a write shown to land elsewhere is
+  # left out.
+  #
+  # One rule for the two places that ask: the builder of the shipped
+  # contracts, which reads the library's sources, and the gem, which reads
+  # the app's checked code and the facts. Each hands in the hierarchy it
+  # knows; this module reads no file and knows neither Prism nor Rails.
+  module Receivers
+    # What the caller knows of the classes and modules.
+    # parents: each class whose superclass is known, with it, or nil where
+    # it is Object; a class missing here is unknown. modules: the known
+    # modules. mixins: what each class or module includes, prepends, or
+    # extends. closed: the classes whose subclasses and mixins are all in
+    # this hierarchy, which only a reading of the whole program can say.
+    # open: the modules that code outside this hierarchy may mix into
+    # something. hosts: what mixes each module in, which `hierarchy` works
+    # out from mixins.
+    class Hierarchy < Data
+      attr_reader parents(): Hash[String, String?]
+
+      attr_reader modules(): Set[String]
+
+      attr_reader mixins(): Hash[String, Array[String]]
+
+      attr_reader closed(): Set[String]
+
+      attr_reader open(): Set[String]
+
+      attr_reader hosts(): Hash[String, Array[String]]
+
+      def self.new: (Hash[String, String?] parents, Set[String] modules, Hash[String, Array[String]] mixins, Set[String] closed, Set[String] open, Hash[String, Array[String]] hosts) -> instance
+                  | (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], closed: Set[String], open: Set[String], hosts: Hash[String, Array[String]]) -> instance
+
+      def self.members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts ]
+
+      def members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts ]
+    end
+
+    # @rbs parents: Hash[String, String?]
+    # @rbs modules: Set[String]
+    # @rbs mixins: Hash[String, Array[String]]
+    # @rbs closed: Set[String]
+    # @rbs open: Set[String]
+    # : (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String]) -> Hierarchy
+    def self.hierarchy: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String]) -> Hierarchy
+
+    # The known classes below one class.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # : (Hierarchy, String) -> Array[String]
+    def self.descendants: (Hierarchy, String) -> Array[String]
+
+    # A class and its ancestors as far as they are known, the first unknown
+    # one included, and whether the walk ended above a known root.
+    # @rbs parents: Hash[String, String?]
+    # @rbs klass: String
+    # : (Hash[String, String?], String) -> [Array[String], bool]
+    def self.ancestry: (Hash[String, String?], String) -> [ Array[String], bool ]
+
+    # Whether a write by code of writer can land on an object that a reader
+    # owned by reader reads. A module's code runs on its hosts. Between
+    # two classes, single inheritance rules out a shared instance when
+    # neither inherits from the other. Where the reader is a module, or a
+    # class this hierarchy does not hold, a subclass of the writer can mix
+    # it in, so the write is left out only when the writer and every class
+    # below it are closed and mix in nothing but known modules that are
+    # not the reader. An unknown link keeps the write.
+    # @rbs hierarchy: Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    # @rbs seen: Set[String]
+    # : (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.shared?: (Hierarchy, String, String, ?Set[String]) -> bool
+
+    # Whether one class inherits from the other, or a link between them is
+    # unknown.
+    # @rbs parents: Hash[String, String?]
+    # @rbs reader: String
+    # @rbs writer: String
+    # : (Hash[String, String?], String, String) -> bool
+    def self.related?: (Hash[String, String?], String, String) -> bool
+
+    # Whether a class's whole ancestry is known and holds neither the
+    # reader nor a module that is not known.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # @rbs reader: String
+    # : (Hierarchy, String, String) -> bool
+    def self.clear?: (Hierarchy, String, String) -> bool
+
+    # @rbs hierarchy: Hierarchy
+    # @rbs names: Array[String]
+    # @rbs reader: String
+    # @rbs seen: Set[String]
+    # : (Hierarchy, Array[String], String, Set[String]) -> bool
+    def self.known_modules?: (Hierarchy, Array[String], String, Set[String]) -> bool
+  end
+end

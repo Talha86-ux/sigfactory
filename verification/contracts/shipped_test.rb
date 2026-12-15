@@ -285,19 +285,6 @@ end
     assert_includes mentioning(files) { sealed(dir, reviewed:) }, "Sealer#mark"
   end
 
-  def test_siblings_are_separate_but_every_step_in_a_chain_shares_the_reader
-    Hegel.test(test_cases: 100, database: nil) do |tc|
-      length = tc.draw(integers(min_value: 1, max_value: 20))
-      names = Array.new(length) { |i| "Stamp#{i}" }
-      parents = names.each_with_index.to_h { |name, i| [name, i.zero? ? nil : names[i - 1]] }
-      parents["Label"] = names.first
-      picked = tc.draw(sampled_from(names))
-      assert Contracts::Shipped.related?(parents, picked, names.last)
-      assert_equal picked == names.first, Contracts::Shipped.related?(parents, picked, "Label")
-      assert Contracts::Shipped.related?(parents, picked, "Unknown")
-    end
-  end
-
   # Ruby's own reader of a variable is named by its variable, and every
   # def of the gem that writes the variable stands in by:, so the type is
   # what those write; what the contract assumes ships with it.

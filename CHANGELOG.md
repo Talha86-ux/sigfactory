@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A write of a variable that a shipped type reads, in a class that is plain itself, takes the type away again when a subclass in the checked code mixes in the module or descends from the class that reads it, as `class Checked < LabelList; include ActiveModel::Validations; end` does for `@errors`. Before, only the class's own statements were read. A class that mixes in only modules of the app that do not lead to the reader no longer takes the type away.
+
 - In an app with Devise, `user_signed_in?` is `bool` in a controller, for each `devise_for` mapping, where no signature the app reads declares it. It was untyped. The booted app says which mappings it holds (scope and class) and that Devise's `define_helpers` made each method, and the type is written only while the app's Devise holds the body of `define_helpers` that sigfactory checked and the method is the one `define_helpers` made. Otherwise it stays untyped and `sigfactory untyped` says why. `current_user` stays untyped for now: a check would refuse each call on it behind `if current_user` or `before_action :authenticate_user!`, where it is never `nil`. The facts format is now 37, so the first run of this version reads the app once.
 - A model that no module of the app takes as its self type now declares its record methods (columns, associations, its own public methods) on the class itself, and has no `_Record` interface. The check reads the same, and a call such as `line_item.upcase_sku` now reaches the declaration on `LineItem`, which a refactoring tool can follow. A model that a module includes alone still keeps them on `_Record`.
 

@@ -44,6 +44,8 @@ cp "$app/config/sigfactory.rb" "$checked/config/"
 # Copying over them would leave files that the gem removed.
 if [[ -e $checked/sig ]]; then mv "$checked/sig" "$run/before"; fi
 cp -R "$app/sig" "$checked/sig"
+# The templates setting hands tydy each template compiled, with the calls
+# the checker finds in it, as `sigfactory templates` writes them.
 if [[ $mode == templates ]]; then
-  bundle exec ruby "$(dirname "$0")/rename_templates.rb" "$app" "$run"
+  (cd "$app" && bundle exec sigfactory templates "$run/compiled")
 fi

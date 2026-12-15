@@ -102,11 +102,8 @@ module Renamable
     end
   end
 
-  def self.defs(root, compiled = Set.new)
+  def self.defs(root)
     UNDER.flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.sort.flat_map do |path|
-      # The wrapper method of a compiled view is not a def of the app.
-      next [] if compiled.include?(path)
-
       visitor = Defs.new(path)
       Prism.parse(File.read(File.join(root, path))).value.accept(visitor)
       visitor.found
@@ -195,14 +192,20 @@ module Renamable
       out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--output=#{calls}", chdir: root)
       abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
     end
-    manifest = File.join(run_folder, "templates.json")
-    compiled = File.file?(manifest) ? JSON.parse(File.read(manifest)).to_set : Set.new
-    methods = defs(root, compiled)
+    templates = compiled_templates(run_folder)
+    methods = defs(root)
     File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))
     started = Time.now
     asked = methods.each_with_index.reject { |_, index| File.exist?(refs_file(output, index)) }
-    split(asked, output, root:, calls:, tydy:, workers:) unless asked.empty?
+    split(asked, output, root:, calls:, tydy:, workers:, templates:) unless asked.empty?
     File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds\n")
+  end
+
+  # The folder `sigfactory templates` wrote for the templates setting, nil
+  # for the others.
+  def self.compiled_templates(run_folder)
+    folder = File.join(run_folder, "compiled")
+    File.file?(File.join(folder, "templates.json")) ? folder : nil
   end
 
   def self.refs_file(output, index) = format("%s/refs/%05d.jsonl", output, index)
@@ -212,13 +215,13 @@ module Renamable
   # by index, every Nth to the same worker, and each worker writes into a
   # folder of its own. merge then moves the answers into refs/, so refs/
   # is the same as one process writes.
-  def self.split(asked, output, root:, calls:, tydy:, workers:)
+  def self.split(asked, output, root:, calls:, tydy:, workers:, templates: nil)
     workers = workers.clamp(1, asked.size)
     folders = Array.new(workers) { "#{output}/workers/#{_1}" }
     threads = folders.each_with_index.map do |folder, worker|
       share = asked.select.with_index { |_, place| place % workers == worker }
       FileUtils.mkdir_p("#{folder}/refs")
-      Thread.new { ask(share, folder, root:, calls:, tydy:) }
+      Thread.new { ask(share, folder, root:, calls:, tydy:, templates:) }
     end
     failures = threads.filter_map do |thread|
       thread.value
@@ -253,10 +256,11 @@ module Renamable
   # calls, the RBS, and the sources again each time, which took 25 of the
   # 40 minutes of a run on the largest target. Each answer is kept in the
   # form one `tydy refs METHOD` gave: a head line, then what it printed.
-  def self.ask(asked, output, root:, calls:, tydy:)
+  def self.ask(asked, output, root:, calls:, tydy:, templates: nil)
     list = "#{output}/asked.txt"
     File.write(list, asked.map { _1.first.target + "\n" }.join)
     command = ["bundle", "exec", "ruby", "-I#{tydy}/lib", "#{tydy}/exe/tydy", "refs", "--each", list, "--root", root, "--calls", calls]
+    command += ["--templates", templates] if templates
     pending = asked.dup
     err = +""
     status = Open3.popen3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command) do |stdin, stdout, stderr, wait|
@@ -339,12 +343,11 @@ module Renamable
                "renamable_with_other_assumptions" => renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
                "refused" => refused.size, "tydy_failed" => answers.size - done.size }
     counts.merge!(Refusals.count(refused, renamable))
-    manifest = File.join(run_folder, "templates.json")
-    if File.file?(manifest)
-      compiled = JSON.parse(File.read(manifest)).to_set
-      files = JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files")
-      counts["compiled_templates"] = compiled.size
-      counts["checked_templates"] = files.count { compiled.include?(_1["path"]) && _1["status"] == "typed" }
+    if (folder = compiled_templates(run_folder))
+      listed = JSON.parse(File.read(File.join(folder, "templates.json"))).fetch("templates")
+      files = JSON.parse(File.read(File.join(folder, "calls.json"))).fetch("files")
+      counts["compiled_templates"] = listed.count { _1["compiled"] }
+      counts["checked_templates"] = files.count { _1["status"] == "typed" }
     end
     # The comparison needs examples of an interface replacing an untyped
     # receiver. Keep locations in the job artifact, out of the public table.

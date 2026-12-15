@@ -541,6 +541,19 @@ A controller's head gives true, and a private wrapper whose respond_to arms each
 - Takes for true: only normal return values
 - Lean model: [ControllerResponses.lean](gems/actionpack/controller_responses/ControllerResponses.lean)
 
+### action_callbacks
+
+A before action runs on the controller. A page cache wrapper can pass its own condition to the after action.
+
+- Folder: [gems/actionpack/action_callbacks](gems/actionpack/action_callbacks/)
+- Reads the signatures after: `controller_responses`
+- Stands on actionpack: 0 lines of 1 file
+- Stands on activesupport: 0 lines of 1 file
+- Reads from the locked code on each run: the receiver of a before action from a request on a fresh controller and the condition from the page cache observation
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the application keeps the Rails callbacks, Kernel proc and the page cache methods in place
+- Lean model: [ActionCallbacks.lean](gems/actionpack/action_callbacks/ActionCallbacks.lean)
+
 ## After the stage `model_keys`
 
 ### attribute_aliases

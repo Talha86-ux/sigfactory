@@ -16,3 +16,8 @@ The certificate reads each method from the written RBS. For a single
 positional signature, `same_calls` proves that matching the two ends of
 the range gives exactly the same accepted argument counts as Ruby.
 The shop tests change both ends and remove each directory reader.
+
+A request on a fresh subclass also checks which condition reaches the
+after action. Only the last options hash supplies that condition. It sees
+the instance that served the request and returns false so no page is
+written. The action callbacks contract reads this observation.

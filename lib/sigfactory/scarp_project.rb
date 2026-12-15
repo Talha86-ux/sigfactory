@@ -109,8 +109,9 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs built: Set[[Integer, String]]
-    #: (Hash[String, untyped], ?built: Set[[Integer, String]]) -> Array[Results::Assignment]
-    def self.assignments_from(file, built: Set.new)
+    # @rbs inputs: Hash[[Integer, Integer], String]
+    #: (Hash[String, untyped], ?built: Set[[Integer, String]], ?inputs: Hash[[Integer, Integer], String]) -> Array[Results::Assignment]
+    def self.assignments_from(file, built: Set.new, inputs: {})
       path = file.fetch("path")
       (file["assignments"] || []).map do |entry|
         line = entry.dig("start", "line")
@@ -119,7 +120,7 @@ module Sigfactory
           path: path, line: line, owner: entry["class_name"],
           name: name, type: exact(entry, entry.fetch("type")),
           within: entry["method_name"], singleton: entry.fetch("singleton"),
-          built: built.include?([line, name])
+          input: inputs[[line, entry.dig("start", "column")]], built: built.include?([line, name])
         )
       end
     end
@@ -210,7 +211,7 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
-        self.class.assignments_from(file, built: built_writes_in(root, parents))
+        self.class.assignments_from(file, built: built_writes_in(root, parents), inputs: write_inputs(file, root, parents))
       end
     end
 
@@ -313,6 +314,37 @@ module Sigfactory
         found << [node.location.line, name, node.type == :defs || in_sclass?(node, parents)] if ends_built?(body)
       end
       found
+    end
+
+    # Match columns too: the same line can write a variable twice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[[Integer, Integer], String]
+    def write_inputs(file, root, parents)
+      inputs = {} #: Hash[[Integer, Integer], String]
+      return inputs unless root
+
+      wanted = (file["assignments"] || []).filter_map do |entry|
+        [entry.dig("start", "line"), entry.dig("start", "column")] if self.class.exact(entry, entry.fetch("type")) == "untyped"
+      end.to_set
+      return inputs if wanted.empty?
+
+      [root, *parents.keys].each do |node|
+        next unless node.type == :ivasgn && wanted.include?(place(node))
+
+        value = written_value(node, parents[node])
+        input = unknown_input(value) do |part, call, index|
+          if call
+            entry = entry_of(file, call)
+            (index ? entry&.dig("arguments", index, "type") : entry&.fetch("receiver_type", nil)) == "untyped"
+          else
+            %i[send csend].include?(part.type) && entry_of(file, part)&.fetch("return_type", nil) == "untyped"
+          end
+        end
+        inputs[place(node)] = input if input
+      end
+      inputs
     end
 
     # The writes of instance variables in the parsed tree whose value is a

@@ -4,6 +4,8 @@
 
 - The defs of a module that several models alone include are now checked with self as the union of those models, so a call there reaches each model's own method. `<Module>::_Shared` and `<Model>::_Unsaved` now carry `%a{implemented_by: ...}`, which names the classes behind them, so a tool that reads the signatures alone sees them too. Both let a tool that follows a call, such as a rename, see which methods it can reach.
 
+- With types from bodies on, `sigfactory untyped` shows the first unknown input it finds in a value written to an instance variable.
+
 - When inferring types from bodies, sigfactory requires a write on every path through `initialize` in a plain gem, keeps nil for a first read by `||=` and leaves an instance variable untyped if an attribute writer can change it.
 
 - With types from bodies on, the rounds read the Steepfile with Steep's `implicitly_returns_nil!` in each target, so a type written from a call of a method RBS marks `%a{implicitly-returns-nil}`, such as `Hash#[]`, `Array#first`, or `Module#name`, keeps the nil the call can return. It had dropped it. The check still reads the app's own setting, and the Steepfile on disk is not changed. A target the Steepfile does not show under its name, as one made in a loop, gets no types from bodies.

@@ -485,6 +485,19 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def untyped?: (untyped, untyped) -> bool
 
+    # A compound assignment keeps the value on its parent. A target in
+    # a parallel assignment has no value of its own in the syntax tree.
+    # : (untyped, untyped) -> untyped
+    def written_value: (untyped, untyped) -> untyped
+
+    # Follow only inputs the checker marked untyped. The two checkers
+    # store their evidence in different places: on the expression or on
+    # the call that reads it. A missing answer proves nothing.
+    # @rbs node: untyped
+    # @rbs &unknown: (untyped, untyped, Integer?) -> bool
+    # : (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
+    def unknown_input: (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
+
     # The source of the expression a method body ends with, on one line, or
     # nil when the body is empty.
     # @rbs node: untyped

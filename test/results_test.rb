@@ -160,6 +160,14 @@ class ResultsTest < Minitest::Test
     assert_equal [["@note", "::String | nil"], ["@parcel", "::Parcel | nil"]], R.variables(writes, settled: [[OWNER, "@note"]]).map { [_1.name, _1.type] }
   end
 
+  def test_the_first_unknown_belongs_to_the_write_that_prevents_a_type
+    known = write("@label", "::String")
+    unknown = write("@label", "untyped", line: 7).with(input: "@item")
+    variable = R.variables([known, unknown]).fetch(0)
+    assert_nil variable.type
+    assert_includes variable.reason, "app/models/parcel.rb:7 is untyped (first unknown: `@item`)"
+  end
+
   def test_a_variable_stays_untyped_with_the_first_reason
     left = "so sigfactory leaves it untyped"
     variables = R.variables([write("@cache", "untyped", line: 4), write("@cache", "::Hash[::String, ::Integer]"),

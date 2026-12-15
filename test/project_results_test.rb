@@ -166,10 +166,10 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@first", type: "::Integer", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@second", type: "::Symbol", within: "writes", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 46, owner: "::ProbeLoose", name: "@memo", type: "::String", within: "memo", singleton: false),
-    Sigfactory::Results::Assignment.new(path: PATH, line: 51, owner: "::ProbeLoose", name: "@listed", type: "untyped", within: "listed", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 51, owner: "::ProbeLoose", name: "@listed", type: "untyped", input: "item", within: "listed", singleton: false),
     Sigfactory::Results::Assignment.new(path: PATH, line: 74, owner: "::ProbeLoose", name: "@remembered", type: "::Hash[::Symbol, ::Integer]", within: "remembered", singleton: false,
                                         built: true),
-    Sigfactory::Results::Assignment.new(path: PATH, line: 79, owner: "::ProbeLoose", name: "@sale", type: "untyped", within: "saved_sale", singleton: false)
+    Sigfactory::Results::Assignment.new(path: PATH, line: 79, owner: "::ProbeLoose", name: "@sale", type: "untyped", input: "value", within: "saved_sale", singleton: false)
   ].freeze
 
   def test_results_and_assignments_from_opened_checker
@@ -380,6 +380,7 @@ end
         project = checker.new(dir)
         project.reading(Shop.facts.libraries&.loaded || [])
         assert_equal ["untyped", "::String"], project.results([PATH]).map(&:body), checker.name
+        assert_equal ["item", "item", nil], project.assignments([PATH]).map(&:input), checker.name
       end
     end
   end

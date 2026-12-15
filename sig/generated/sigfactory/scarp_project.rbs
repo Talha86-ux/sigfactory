@@ -64,8 +64,9 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs built: Set[[Integer, String]]
-    # : (Hash[String, untyped], ?built: Set[[Integer, String]]) -> Array[Results::Assignment]
-    def self.assignments_from: (Hash[String, untyped], ?built: Set[[ Integer, String ]]) -> Array[Results::Assignment]
+    # @rbs inputs: Hash[[Integer, Integer], String]
+    # : (Hash[String, untyped], ?built: Set[[Integer, String]], ?inputs: Hash[[Integer, Integer], String]) -> Array[Results::Assignment]
+    def self.assignments_from: (Hash[String, untyped], ?built: Set[[ Integer, String ]], ?inputs: Hash[[ Integer, Integer ], String]) -> Array[Results::Assignment]
 
     # The calls of a file of the document, as Parameters reads them. A
     # call scarp builds for the checker's own use is no call of the code.
@@ -135,6 +136,13 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, Hash[untyped, untyped]) -> Set[[Integer, String, bool]]
     def built_ends_in: (untyped, Hash[untyped, untyped]) -> Set[[ Integer, String, bool ]]
+
+    # Match columns too: the same line can write a variable twice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[[Integer, Integer], String]
+    def write_inputs: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[[ Integer, Integer ], String]
 
     # The writes of instance variables in the parsed tree whose value is a
     # hash the code builds with its keys written out, by line and name.

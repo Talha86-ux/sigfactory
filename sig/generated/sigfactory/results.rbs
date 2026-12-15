@@ -76,18 +76,20 @@ module Sigfactory
 
       attr_reader type(): String
 
+      attr_reader input(): String?
+
       attr_reader within(): String?
 
       attr_reader singleton(): bool
 
       attr_reader built(): bool
 
-      def self.new: (String path, Integer line, String? owner, String name, String type, String? within, bool singleton, bool built) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, built: bool) -> instance
+      def self.new: (String path, Integer line, String? owner, String name, String type, String? input, String? within, bool singleton, bool built) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, type: String, input: String?, within: String?, singleton: bool, built: bool) -> instance
 
-      def self.members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton, :built ]
+      def self.members: () -> [ :path, :line, :owner, :name, :type, :input, :within, :singleton, :built ]
 
-      def members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton, :built ]
+      def members: () -> [ :path, :line, :owner, :name, :type, :input, :within, :singleton, :built ]
     end
 
     class Assignment
@@ -96,11 +98,12 @@ module Sigfactory
       # @rbs owner: String?
       # @rbs name: String
       # @rbs type: String
+      # @rbs input: String?
       # @rbs within: String?
       # @rbs singleton: bool
       # @rbs built: bool
-      # : (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool) -> void
-      def initialize: (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool) -> void
+      # : (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool, ?input: String?) -> void
+      def initialize: (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool, ?input: String?) -> void
     end
 
     # A method the skeletons write for a class or module of the app's own.

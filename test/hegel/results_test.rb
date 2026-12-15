@@ -73,6 +73,16 @@ end
     end
   end
 
+  def test_naming_an_unknown_input_never_changes_a_variable_type
+    Hegel.test(**SETTINGS) do |tc|
+      writes = tc.draw(arrays(sampled_from(TYPES), min_size: 1, max_size: 4)).each_with_index.map do |type, line|
+        R::Assignment.new(path: "lib/crate.rb", line: line + 1, owner: "::Crate", name: "@lid", type: type, within: "pack", singleton: false)
+      end
+      named = writes.map { _1.type == "untyped" ? _1.with(input: "item") : _1 }
+      assert_equal R.variables(writes).map(&:type), R.variables(named).map(&:type)
+    end
+  end
+
   def test_a_variable_has_nil_unless_its_reads_are_settled
     Hegel.test(**SETTINGS) do |tc|
       settled = tc.draw(booleans)

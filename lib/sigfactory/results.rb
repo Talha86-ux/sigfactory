@@ -59,6 +59,7 @@ module Sigfactory
       :owner, #: String?
       :name, #: String
       :type, #: String
+      :input, #: String?
       :within, #: String?
       :singleton, #: bool
       :built #: bool
@@ -70,11 +71,12 @@ module Sigfactory
       # @rbs owner: String?
       # @rbs name: String
       # @rbs type: String
+      # @rbs input: String?
       # @rbs within: String?
       # @rbs singleton: bool
       # @rbs built: bool
-      #: (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool) -> void
-      def initialize(path:, line:, owner:, name:, type:, within:, singleton:, built: false) = super
+      #: (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool, ?built: bool, ?input: String?) -> void
+      def initialize(path:, line:, owner:, name:, type:, within:, singleton:, built: false, input: nil) = super
     end
 
     # A method the skeletons write for a class or module of the app's own.
@@ -277,7 +279,8 @@ module Sigfactory
       writes -= later if later.size < writes.size
       writes.each do |write|
         refusal = unwritten(write.type) or next
-        return [nil, "the value written at #{write.path}:#{write.line} is #{refusal}, #{left}"]
+        input = write.input ? " (first unknown: `#{write.input}`)" : ""
+        return [nil, "the value written at #{write.path}:#{write.line} is #{refusal}#{input}, #{left}"]
       end
       types = writes.map(&:type)
       lost = writes.find { _1.built && keys_lost?(_1.type) }

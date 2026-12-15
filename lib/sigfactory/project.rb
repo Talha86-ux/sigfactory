@@ -874,6 +874,54 @@ module Sigfactory
       false
     end
 
+    # A compound assignment keeps the value on its parent. A target in
+    # a parallel assignment has no value of its own in the syntax tree.
+    #: (untyped, untyped) -> untyped
+    def written_value(node, parent)
+      return node if node.type == :op_asgn
+      return node.children[1] if node.children[1]
+      return unless parent && %i[or_asgn and_asgn].include?(parent.type)
+
+      parent.children[1]
+    end
+
+    # Follow only inputs the checker marked untyped. The two checkers
+    # store their evidence in different places: on the expression or on
+    # the call that reads it. A missing answer proves nothing.
+    # @rbs node: untyped
+    # @rbs &unknown: (untyped, untyped, Integer?) -> bool
+    #: (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
+    def unknown_input(node, &unknown)
+      return unless node.is_a?(::Parser::AST::Node)
+
+      loop do
+        case node.type
+        when :begin, :kwbegin
+          node = node.children.last or return
+        when :block, :numblock
+          node = node.children.first
+        when :send, :csend
+          receiver, _, *arguments = node.children
+          if receiver && unknown.call(receiver, node, nil)
+            node = receiver
+            next
+          end
+          index = arguments.each_index.find { unknown.call(arguments[_1], node, _1) }
+          return one_line(node) unless index
+
+          node = arguments[index]
+        when :if, :and, :or
+          parts = node.type == :if ? node.children.drop(1) : node.children
+          part = parts.find { _1 && unknown.call(_1, nil, nil) }
+          return one_line(node) unless part
+
+          node = part
+        else
+          return one_line(node)
+        end
+      end
+    end
+
     # The source of the expression a method body ends with, on one line, or
     # nil when the body is empty.
     # @rbs node: untyped
@@ -1257,7 +1305,12 @@ module Sigfactory
       value = node.children[1]
       type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
       # Outside a def, self is the class or module itself.
-      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton, built: built)
+      input = nil #: String?
+      if type == "untyped"
+        rhs = written_value(node, parents[node])
+        input = unknown_input(rhs) { |part, _, _| untyped?(part, typing) }
+      end
+      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton, built: built, input: input)
     rescue Steep::Typing::UnknownNodeError
       nil
     end

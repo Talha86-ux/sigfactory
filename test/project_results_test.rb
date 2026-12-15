@@ -33,6 +33,7 @@ class ProjectResultsTest < Minitest::Test
       def pair: (untyped item) -> untyped
       def counted: (untyped item) -> untyped
       def firsts: (untyped item) -> untyped
+      def sliced: (untyped item) -> untyped
     end
   RBS
 
@@ -104,6 +105,8 @@ class ProjectResultsTest < Minitest::Test
       def counted(item) = Integer("1", exception: item)
 
       def firsts(item) = [1].first(item)
+
+      def sliced(item) = [1].each_slice(item) { _1 }
     end
   RUBY
 
@@ -128,7 +131,9 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Result.new(path: PATH, line: 65, owner: "::ProbeLoose", name: "counted", singleton: false, body: "untyped", body_text: "Integer(\"1\", exception: item)", returns: []),
     # One argument reaches only first(n), so the overload by an untyped
     # argument does not matter.
-    Sigfactory::Results::Result.new(path: PATH, line: 67, owner: "::ProbeLoose", name: "firsts", singleton: false, body: "::Array[::Integer]", body_text: "[1].first(item)", returns: [])
+    Sigfactory::Results::Result.new(path: PATH, line: 67, owner: "::ProbeLoose", name: "firsts", singleton: false, body: "::Array[::Integer]", body_text: "[1].first(item)", returns: []),
+    # A call with a block reaches only the overloads that take one.
+    Sigfactory::Results::Result.new(path: PATH, line: 69, owner: "::ProbeLoose", name: "sliced", singleton: false, body: "::Array[::Integer]", body_text: "[1].each_slice(item) { _1 }", returns: [])
   ].freeze
 
   EXPECTED_ASSIGNMENTS = [

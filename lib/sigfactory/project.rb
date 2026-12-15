@@ -1401,25 +1401,7 @@ module Sigfactory
       overloads = member.respond_to?(:overloads) ? member.overloads.map(&:method_type) : [] #: Array[untyped]
       overloads.each_with_index.map do |method_type, index|
         function = method_type.type
-        returns = method_type.type_params.empty? ? expanded_alias(function.return_type).to_s : "    # @rbs node: untyped
-    # @rbs typing: untyped
-    #: (untyped, untyped) -> bool
-    def overload_by_untyped?(node, typing)
-      return false unless node.is_a?(::Parser::AST::Node)
-      return false if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
-
-      if %i[send csend].include?(node.type) && node.children.drop(2).any? { untyped_argument?(_1, typing) }
-        call = begin
-          typing.call_of(node: node)
-        rescue StandardError
-          nil
-        end
-        decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
-        return true if decls.any? { |decl| (member = decl.method_def.member).respond_to?(:overloads) && member.overloads.size > 1 }
-      end
-      node.children.any? { overload_by_untyped?(_1, typing) }
-    end
-#{index}"
+        returns = method_type.type_params.empty? ? expanded_alias(function.return_type).to_s : "<generic #{index}>"
         block = method_type.block && (method_type.block.required ? "required" : "optional")
         if function.is_a?(::RBS::Types::Function)
           Overloads::Overload.new(

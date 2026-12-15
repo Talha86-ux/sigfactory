@@ -14,7 +14,7 @@ require_relative "../../../contract"
 module Contracts
   class DelegatedTypes < Contract
     about "The readers delegated_type makes for each listed class: <singular>? is a bool, and <singular> is the delegate when the type column names that class and nil when it does not."
-    after "mailbox_mail"
+    after "delegated_lists"
 
     # delegated_type is a polymorphic belongs_to and a method maker. The
     # maker defines, for each listed name, a predicate that compares the
@@ -44,9 +44,7 @@ module Contracts
       "that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
     at_run_time "the classes each list names", free: "a stored name outside the list makes every predicate false and every reader nil; " \
       "the role's own reader gives that record, which is why the role stays untyped"
-    # It reads the lists of the booted application, then makes tables and
-    # models of its own in memory and stores a delegate of each kind.
-    observed_by "delegated_types_conformance", on: :application
+    observed_by "delegated_types_conformance"
     assumes "no file of the application defines <role> or <role>_type again on a model with delegated_type",
       "no model with delegated_type sets store_full_class_name to false"
 
@@ -83,7 +81,9 @@ module Contracts
     # them: each model with delegated_type, and each listed class with the
     # singular of its readers.
     def self.write(page)
-      lists = page.observed(**SEEN.transform_keys(&:to_sym)).fetch("lists")
+      page.observed(**SEEN.transform_keys(&:to_sym))
+      lists = page.report.dig(:contracts, :delegated_lists, :lists)
+      page.stop("no delegated lists were observed") unless lists
       rbs = +""
       lists.sort.each do |model, rows|
         next unless page.text.match?(/^class ::#{Regexp.escape(model)}\b/)

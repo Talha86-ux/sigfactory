@@ -1,29 +1,11 @@
 # frozen_string_literal: true
 
-# Reads the lists of delegated_type in the booted application: each model
-# that defines <role>_types itself, with each listed class and the
-# singular its readers are named by. Then it makes tables and models of
-# its own in memory, with a delegated_type over two classes, one in a
-# module, and stores a delegate of each listed class, of a subclass of
-# one, of a class outside the list, and none. It hands the contract the
-# lists, the singulars Active Record made, and what the readers gave.
+# Tests the generated readers on records made in the shop alone.
+# The examples include a subclass, a class outside the list and no delegate.
 
 require_relative "../../../conformance"
 
 Contracts::Conformance.run("delegated_types", database: :memory, plan: :required) do |check|
-  # The application's own lists, read before the made-up models exist.
-  Rails.application.eager_load!
-  lists = {}
-  ActiveRecord::Base.descendants.select(&:name).sort_by(&:name).each do |model|
-    model.reflect_on_all_associations(:belongs_to).select(&:polymorphic?).each do |reflection|
-      reader = :"#{reflection.name}_types"
-      next unless model.singleton_methods(false).include?(reader)
-
-      rows = model.public_send(reader).map { |listed| { "listed" => listed, "singular" => listed.tableize.tr("/", "_").singularize } }
-      (lists[model.name] ||= []).concat(rows)
-    end
-  end
-
   check.table(:sigfactory_parcels) { |t| t.string :contents_type; t.integer :contents_id }
   check.table(:sigfactory_cartons) { |t| t.string :type }
   check.table(:sigfactory_pouches)
@@ -57,5 +39,5 @@ Contracts::Conformance.run("delegated_types", database: :memory, plan: :required
   end
   check.holds("a subclass stores its base class's name") { parcel.where(contents_type: "SigfactoryCarton").count == 2 }
 
-  check.saw(singulars:, answers:, lists: lists.transform_values { |rows| rows.uniq.sort_by { _1.fetch("listed") } })
+  check.saw(singulars:, answers:)
 end

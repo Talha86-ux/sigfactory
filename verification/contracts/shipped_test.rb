@@ -7,7 +7,8 @@
 # root, one method given twice, a method with no def, a method no file
 # defines, a member with no locked gems to read, a contract that stands
 # on no gem, and a statement that defines a method that no file or two
-# files hold, and a reader of a variable with a writer that by: leaves out.
+# files hold, a delegate statement whose by: leaves out Module#delegate,
+# and a reader of a variable with a writer that by: leaves out.
 
 require "minitest/autorun"
 require "tmpdir"
@@ -136,16 +137,25 @@ end
   TWICE = "module ParcelPost\n  class Sheet\n    delegate :tag, to: :label\n  end\nend\n"
   SHEET = "lib/parcel_post/sheet.rb"
 
-  def by_line(method, text) = %(    gives "#{method}", "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: #{text.inspect}, shape: "()"\n)
+  def by_line(method, text, by: ["ParcelPost::Stamp#code"]) = %(    gives "#{method}", "() -> ::String", by: #{by.inspect}, defined_by: #{text.inspect}, shape: "()"\n)
+
+  DELEGATION = "lib/active_support/core_ext/module/delegation.rb"
+  DELEGATING = %(    stands_on "parcel_post", "#{STAMP}" => ["ParcelPost::Stamp#code: @code"]\n    stands_on "activesupport", "#{DELEGATION}" => ["Module#delegate: to = to.to_s"]\n)
+  DELEGATED = REVIEWED.merge("activesupport #{DELEGATION} Module#delegate@0" => { "claim" => "delegate defines a method that calls the target.", "reviewed" => { "cc" => "activesupport-8.1.4.1" } }).freeze
+  DELEGATE_SOURCE = "class Module\n  def delegate(*methods, to: nil)\n    to = to.to_s\n  end\nend\n"
 
   # A method that a call in a class body defines is held to the digest of
   # that statement, found once in the files the contract stands on.
   def test_a_method_a_statement_defines_is_held_to_that_statement
-    dir = root("gems/parcel_post/stamp_tags" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label"))
-    shipped = locked({ STAMP => LINES }) { text(dir) }
+    dir = root("gems/parcel_post/stamp_tags" => DELEGATING + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label", by: ["ParcelPost::Stamp#code", "Module#delegate"]))
+    shipped = locked({ STAMP => LINES, DELEGATION => DELEGATE_SOURCE }) { text(dir, reviewed: DELEGATED) }
     member = C.read(shipped).first.typed.first
     node = Prism.parse(LINES).value.statements.body.first.body.body.first.body.body.first
     assert_equal [STAMP, "()", "delegate :tag, to: :label", Sigfactory::TreeDigest.of(node, Encoding::UTF_8)], [member.path, member.shape, member.statement, member.defined_by]
+
+    # What a delegate statement does is the body of Module#delegate.
+    dir = root("gems/parcel_post/stamp_bare" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :label"))
+    assert_match(/which a delegate statement defines: .*put Module#delegate in by:/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
 
     dir = root("gems/parcel_post/stamp_none" => HEAD + by_line("ParcelPost::Stamp#tag", "delegate :tag, to: :ink"))
     assert_match(/defined by "delegate :tag, to: :ink", which no file it stands on in the shop's lock holds as a statement/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })

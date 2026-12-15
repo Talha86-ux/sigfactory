@@ -296,6 +296,12 @@ jobs:
                 ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
                 > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
               tail -n 3 "$RUNNER_TEMP/renamable.log" || true
+              # The refused methods by the whole set of their reasons. A
+              # failure here leaves the measure as it is.
+              if [[ $renamablestatus == 0 ]]; then
+                ruby verification/targets/refusal_sets.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" > /dev/null 2>> "$RUNNER_TEMP/renamable.log" ||
+                  echo "refusal_sets.rb failed; see renamable.log"
+              fi
             fi
             tail -n 3 "$RUNNER_TEMP/own.log" || true
             extra=(--gem "$RUNNER_TEMP/own" "$gemstatus" --renamable "$RUNNER_TEMP/renamable" "$renamablestatus")
@@ -324,6 +330,7 @@ jobs:
           path: |
             ${{ runner.temp }}/renamable/summary.json
             ${{ runner.temp }}/renamable/blockers.jsonl
+            ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/controller_variables.json
             ${{ runner.temp }}/renamable/changes.json
           if-no-files-found: error
@@ -352,6 +359,7 @@ jobs:
           path: |
             ${{ runner.temp }}/renamable/summary.json
             ${{ runner.temp }}/renamable/blockers.jsonl
+            ${{ runner.temp }}/renamable/refusal_sets.json
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

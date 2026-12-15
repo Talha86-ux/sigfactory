@@ -175,6 +175,7 @@ A contract reads the signatures of the stages before it. `after` names the stage
 
 | Place | What is declared there |
 | --- | --- |
+| `scanned`, and one after each model stage | No signature of a model yet: the models as the scan read them. See "A contract before the schema render". |
 | `assertions` | The test helpers alone, with no model. For a contract that types an assertion. |
 | `formatted` | Models, the test helpers, and the value stages. Before routes, cookies, redirects, and responses. |
 | `application_surface` | The routes, the model queries, and the application's own surface. Before the stages that type calls into the gems. |
@@ -189,6 +190,33 @@ The order is that of every contract here, and an application runs the ones its l
 
 Between `formatted` and `application_surface` the pipeline measures the application after each stage that wrote, and after each contract that wrote at a place there. A contract at such a place needs no word for it.
 
+## A contract before the schema render
+
+The scan ([`models/portable_schema.rb`](../models/portable_schema.rb)) reads each model's columns from the schema and its associations from its class body. Each is a reader, which the scan types or leaves with the reason, such as an option of `has_many` that it does not know. The render then writes one class a model with every reader that has a type.
+
+A stage between the two types readers that the scan left. A stage that is a contract of a folder runs at a place there:
+
+| Place | Which readers have a type there |
+| --- | --- |
+| `scanned` | The ones the scan typed. |
+| `typed_ids`, `money`, `temporal`, `association_extensions`, `singular_associations`, `through_associations` | Also the ones of the stage the place is named for, and of the stages before it. |
+
+`page.models` gives the models, one for each that the scan kept ([`models/portable_scanned_model.rb`](../models/portable_scanned_model.rb)). The contract uses the words of a model and of a reader:
+
+- `model.columns`, `model.associations`, `model.column(name)`, and `model.association(name)` give the readers. `reader.type` is its type, `reader.left` the reason it has none, and `reader[:target]` a fact that the scan or a stage before holds with it. The model's class body is there as `model.statements`, `model.calls`, and `model.defs`, and an association's own call as `association.call`.
+- `association.allowing(extension: "ParcelListing")` asks the scan again about the association's call, with what the scan refuses by itself allowed: the answer has the type and the keys, or the reason that is left.
+- `reader.gives(type, **facts)` says what a reader gives that the scan left. The facts hold with the type, and the stages after read them by name (`reader[:extension]`). For a reader that has a type, `in_place_of:` names it, so a contract cannot take a reader that another one typed without saying so.
+- `reader.stays_left(reason)` gives the contract's own reason for a reader that it read further than the scan and cannot type either.
+
+The rules that differ from another contract are those of the model queries:
+
+- What a contract said of a reader cannot be taken back. So `page.models` stops the contract when a file it stands on does not stand on this lock, the contract calls `page.observed` before the first `gives`, and a `page.stop` after one stops the run with an error.
+- `page.add` adds what the contract declares beside the readers, such as a module that a reader's type names. It stands after the classes of the models, in the order the stages run.
+- The contract's `signature.rbs` is the text after the render, and `examples` and `certify` read that text. They read no query of a model there: the model query stage runs later. A rule about what a query gives is a contract of a later place, which reads what this one noted (`page.wrote`).
+- The stages after the render read the rows of the scan as before (`report[:models]`), with what the contract said.
+
+A stage of the chain moves here as any other does ("Moving a contract here"): its contract takes the name of the place after it, and says `after` the place or the contract before it. What it declared after the render goes into `page.add`, so `portable.rbs` keeps its bytes.
+
 ## A contract of the model queries
 
 The model query stage ([`queries/portable_model_queries.rb`](../queries/portable_model_queries.rb)) writes one set of declarations a model: its class, its relation, its collection, and more. Many rules add to the same declarations, so no rule there writes a line. Each puts what it found on the model's sheet ([`queries/portable_model_sheet.rb`](../queries/portable_model_sheet.rb)), and the stage writes the sheets at its end. [`queries/README.md`](../queries/README.md) has the steps under "How the stage writes".
@@ -202,6 +230,8 @@ A contract joins that stage at one of two places:
 
 A contract at `model_keys` that reads the keys of another says `after` that contract.
 
+A third place, `model_sheets`, comes after the stage wrote the sheets. The signatures there hold every interface of every model, and the place hands the checked files on. It is for a contract that writes interfaces of its own from the ones a model got, such as the relation of one association whose steps keep a module. It is a place like any other: `page.models` gives nothing there, and the contract reads the text (`page.written`) and changes it (`page.rewrite`, `page.add`).
+
 `page.models` gives the sheets, one a model that gets a query interface. The contract uses the words of a sheet:
 
 - `sheet.key(name, write:, where:, pluck:)` adds a key, with its type in each use. A use that is left out does not take the key.
@@ -213,7 +243,7 @@ The rules that differ from another contract:
 - What stands on a sheet cannot be taken off again. So `page.models` stops the contract when a file it stands on does not stand on this lock, and the contract calls `page.observed` before it puts the first key or member on a sheet. A contract that calls `page.stop` after that stops the run with an error.
 - The contract's `signature.rbs` is the text after the stage wrote the sheets, and `examples` and `certify` read that text: a member on a sheet is no signature yet. The chain says so with `contracts.sheets_written(text)`, and the run stops when it does not.
 - `page.add` still adds text. It stands before the declarations that the sheets give. A declaration that the members name and that must stand once after them goes in `sheet.found(after_sheets: [text])`, and the stage writes each such text once, after the sheets ([`order_columns`](gems/activerecord/order_columns/) declares `Arel.sql` so).
-- `page.note` holds the report as before, and a test gives the sheets as `written(..., models: [...])`.
+- `page.note` holds the report as before, and a test gives the sheets as `written(..., models: [...])`. A test of a contract before the schema render gives the scanned models the same way (`PortableScannedModel.all(rows, files, schema)`).
 
 A rule of the stage moves into a folder once every rule that is still a method there and reads what it found has moved: the methods run between the two places, so they cannot read what a contract at `model_members` finds. [`attribute_aliases`](gems/activerecord/attribute_aliases/) is the first such contract. Its part of the stage's conformance, of the certificate writer, and of the Lean model moved with it, each into the folder.
 

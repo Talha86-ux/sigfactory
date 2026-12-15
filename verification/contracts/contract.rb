@@ -311,24 +311,30 @@ module Contracts
 
     def add(signatures) = @added << signatures
 
-    # The sheet of each model that gets a query interface, at a place of
-    # the model queries: a contract there puts keys and members on the
+    # The models, at a place that hands them on. Before the schema render
+    # each is the model as the scan read it: a contract there says what a
+    # reader gives that the scan left (`gives`), and the render writes
+    # the readers after the last contract. What `add` adds comes after
+    # the classes of the models.
+    #
+    # In the model query stage each is the sheet of a model that gets a
+    # query interface: a contract there puts keys and members on the
     # sheets (`key`, `member`), says what it found for a model (`found`),
     # and the chain writes the sheets after the last contract. What `add`
     # adds comes before the interfaces that the sheets give.
     #
-    # What stands on a sheet cannot be taken off again. So the contract
-    # stops here when a file it stands on does not stand on this lock,
-    # and it asks its conformance (`observed`) before it puts the first
-    # key or member on a sheet.
+    # What a contract said of a model cannot be taken back. So the
+    # contract stops here when a file it stands on does not stand on this
+    # lock, and it asks its conformance (`observed`) before it says the
+    # first thing of a model.
     def models
       handed = run.models or raise "#{@contract.name}: the pipeline hands on no models at this place (stage ..., models:)"
       sources unless @contract.premises.empty? && @contract.parts.empty?
       handed
     end
 
-    # How much stands on the sheets, to see whether this contract put
-    # something there.
+    # How much was said of the models, to see whether this contract said
+    # something.
     private def entries = (run.models || []).sum(&:entries)
 
     # The files as the checker reads them at this contract: the checked
@@ -411,7 +417,7 @@ module Contracts
     private def standing = @standing ||= @contract.standing(run.lock, run.cache)
 
     def result
-      raise "#{@contract.name} stopped (#{@stopped}) after it put a key or a member on a model's sheet" if @stopped && entries != @entries
+      raise "#{@contract.name} stopped (#{@stopped}) after it said something of a model" if @stopped && entries != @entries
       return [run.text, @notes.merge(unresolved: @stopped)] if @stopped
       return [run.text, @notes] if @added.empty? && text == run.text && @annotations.empty? && @saved.empty? && entries == @entries
       # A contract may not add a line that its premises do not hold.

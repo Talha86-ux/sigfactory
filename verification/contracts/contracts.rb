@@ -28,13 +28,25 @@ module Contracts
   # takes the name: the place goes from this list and from the chain in
   # application/portable.rb in the same change. One name a line, so two
   # sessions that take two places out change two lines.
+  #
+  # The first places are before the schema render, where no reader of a
+  # model is written yet: a contract there says what a reader gives, on
+  # the models as the scan read them (models/portable_scanned_model.rb).
   PLACES = %w[
+    scanned
+    typed_ids
+    money
+    temporal
+    association_extensions
+    singular_associations
+    through_associations
     tests
     testing
     formatted
     routed
     model_keys
     model_members
+    model_sheets
     queried
     model_queries
     model_surface
@@ -49,8 +61,9 @@ module Contracts
   # report of the stages before it, and the signatures written so far.
   # `checked` is the files as the checker reads them at the contract's
   # place, with the notes of the stages and contracts before, or nil at a
-  # place that hands none on. `models` is the sheet of each model at a
-  # place that hands the sheets on, or nil.
+  # place that hands none on. `models` is each model at a place that
+  # hands the models on, or nil: as the scan read it before the schema
+  # render, and as its sheet in the model query stage.
   Run = Struct.new(:root, :files, :lock, :cache, :output, :folder, :report, :text, :checked, :models, keyword_init: true)
 
   # The files with each note at the end of its line. A note is a comment,
@@ -240,11 +253,13 @@ module Contracts
     # (`page.annotate`). The block then gets those files with the notes
     # as its second argument, and they are the third value given back.
     #
-    # `models:` hands on the sheet of each model (`page.models`). A
-    # contract there puts keys and members on the sheets, and the chain
-    # writes the sheets into the signatures after the last such place. So
-    # the signatures of a contract of this place are not whole until the
-    # chain says what it wrote (`sheets_written`).
+    # `models:` hands on each model (`page.models`): before the schema
+    # render the model as the scan read it, where a contract says what a
+    # reader gives, and in the model query stage its sheet, where a
+    # contract puts keys and members. The chain writes the models into
+    # the signatures after the last such place. So the signatures of a
+    # contract of this place are not whole until the chain says what it
+    # wrote (`sheets_written`).
     #
     # `under:` is the text the checker reads below the signatures of this
     # place, where the place starts from none: the measure of what a

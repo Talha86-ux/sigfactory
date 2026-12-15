@@ -10,6 +10,7 @@ require "tmpdir"
 require_relative "contracts"
 require_relative "index"
 require_relative "../queries/portable_model_sheet"
+require_relative "../models/portable_scanned_model"
 
 class ContractsTest < Minitest::Test
   LOCK = "GEM\n  remote: https://rubygems.org/\n  specs:\n    parcel_post (1.2.0)\n      rack (>= 2)\n    rack (3.0.0)\n"
@@ -531,10 +532,42 @@ class ContractsTest < Minitest::Test
     # stops after it put something there is an error.
     late = Contracts.all(root("shapes/sheet_stop" => put.sub("      page.note", "      page.stop(\"nothing to say\")\n      page.note"))).first.implementation
     fresh = PortableModelSheet.new("Parcel", {}, Prism.parse("class Parcel\nend\n").value.statements.body.first)
-    assert_match(/SheetStop stopped \(nothing to say\) after it put a key or a member on a model's sheet/,
+    assert_match(/SheetStop stopped \(nothing to say\) after it said something of a model/,
       assert_raises(RuntimeError) { late.render(Contracts::Run.new(files: {}, report: {}, text: "", models: [fresh])) }.message)
     early = Contracts.all(root("shapes/sheet_wait" => "    def self.write(page)\n      page.models\n      page.stop(\"nothing to say\")\n    end")).first.implementation
     assert_equal ["", { unresolved: "nothing to say" }], early.render(Contracts::Run.new(files: {}, report: {}, text: "", models: [fresh]))
+  end
+
+  # Before the schema render no reader of a model is written. A contract
+  # there says what a reader gives that the scan left, and its signatures
+  # are the text that the chain renders after the last such place.
+  def test_a_contract_types_a_reader_before_the_schema_render
+    typed = "    def self.write(page)\n      page.models.each do |model|\n        model.columns.select { _1.left == \"unsupported storage\" }.each { _1.gives(\"::String?\", codec: :plain) }\n      end\n      page.add(\"class ::Plain\\nend\\n\")\n    end"
+    dir = root("shapes/plain_columns" => "    after \"scanned\"\n#{typed}",
+               "shapes/plain_reader" => "    after \"plain_columns\"\n    def self.write(page) = page.note(typed: page.models.flat_map { |model| model.columns.select(&:type).map(&:to_s) })")
+    files = { "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base\nend\n", "app/models/parcel.rb" => "class Parcel < ApplicationRecord\nend\n" }
+    schema = "ActiveRecord::Schema[8.0].define(version: 1) do\n  create_table \"parcels\", force: :cascade do |t|\n    t.json \"label\"\n  end\nend\n"
+    scan = PortableSchema.scan(files, schema)
+    models = PortableScannedModel.all(scan.fetch(:models), files, schema)
+    Dir.mktmpdir do |output|
+      report = {}
+      pipeline = Contracts::Pipeline.new(Contracts.all(dir), root: "/app", files:, lock: LOCK, cache: "/cache", output:, report:)
+      declared, = pipeline.stage("scanned", "", nil, models:) { nil }
+      assert_equal "class ::Plain\nend\n", declared
+      assert_equal({ plain_columns: { written: true }, plain_reader: { typed: %w[Parcel#id Parcel#label] } }, report[:contracts])
+      assert_equal ["::String?", nil, :plain], scan.fetch(:models).first.fetch(:columns).last.values_at(:type, :reason, :codec)
+      assert_match(/did not say what it wrote from the sheets of the models, which plain_columns, plain_reader/, assert_raises(Contracts::Refused) { pipeline.probes }.message)
+      whole = PortableSchema.render(scan) + declared
+      assert_includes whole, "class ::Parcel < ::ApplicationRecord\n  def id: () -> ::Integer?\n  def label: () -> ::String?\nend\n"
+      pipeline.sheets_written(whole)
+      assert_equal whole, File.read(File.join(output, "contracts/plain_columns/signature.rbs"))
+      pipeline.probes
+    end
+    # A contract that types a reader and then stops would leave the type behind.
+    late = Contracts.all(root("shapes/plain_stop" => typed.sub("      page.add", "      page.stop(\"nothing to say\")\n      page.add"))).first.implementation
+    fresh = PortableScannedModel.all(PortableSchema.scan(files, schema).fetch(:models), files, schema)
+    assert_match(/PlainStop stopped \(nothing to say\) after it said something of a model/,
+      assert_raises(RuntimeError) { late.render(Contracts::Run.new(files:, report: {}, text: "", models: fresh)) }.message)
   end
 
   def test_a_place_that_never_ran_stops_the_run

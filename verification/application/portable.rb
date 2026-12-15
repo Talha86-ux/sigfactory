@@ -7,6 +7,7 @@ require "fileutils"
 require "tmpdir"
 require "rbs"
 require_relative "../models/portable_schema"
+require_relative "../models/portable_scanned_model"
 require_relative "portable_probes"
 require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
@@ -315,6 +316,53 @@ module Portable
     end
   end
 
+  # The places before the schema render, each after the stage it is named
+  # for. A contract there says what a reader of a model gives
+  # (models/portable_scanned_model.rb).
+  SCAN_PLACES = %w[scanned typed_ids money temporal association_extensions singular_associations through_associations].freeze
+
+  # The signatures of the models' readers. The stages from the scan to
+  # the render each type readers that the scan left: they change the rows
+  # of the models, and the render writes the rows after the last of them.
+  # What a stage declares beside the readers stands after the render in
+  # the order the stages run, so a stage that moves into a folder keeps
+  # its place in the text. The column stages come first: an association
+  # block reads the codec of a column, and a polymorphic association the
+  # type of an id.
+  #
+  # The block runs the folder contracts of one place on what is declared
+  # so far, with the models as scanned and typed so far, and gives what is
+  # declared after them. The report gets the row of each stage.
+  def self.readers(report, files:, schema:, root:, cache:, output:, observation:)
+    rows = report.fetch(:models)
+    models = PortableScannedModel.all(rows, files, schema)
+    any = ->(stage) { report.fetch(stage).fetch(:fields, []).any? }
+    declared = yield("scanned", +"", models)
+    report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, rows, "#{output}/typed_id_observations.json")
+    declared += PortableCustomAttributes.signatures if any.(:typed_ids)
+    declared = yield("typed_ids", declared + PortableTypedIds.signatures(report.fetch(:typed_ids)), models)
+    report[:money] = PortableMoney.enrich(root, cache, files, rows, "#{output}/money_observations.json")
+    # The typed ids and the money fields read one declaration, written once.
+    declared += PortableCustomAttributes.signatures if any.(:money) && !any.(:typed_ids)
+    declared = yield("money", declared + PortableMoney.signatures(report.fetch(:money)), models)
+    report[:temporal] = PortableTemporal.enrich(root, rows, observation, cache, "#{output}/temporal_postgres_observations.json")
+    declared = yield("temporal", declared + PortableTemporal.signatures(report.fetch(:temporal)), models)
+    report[:association_extensions] = PortableAssociationExtensions.enrich(files, rows, schema, observation)
+    report[:association_blocks] = PortableAssociationBlocks.enrich(files, rows, schema, observation)
+    # The named extensions and the blocks are one stage: one writer.
+    extensions = report.values_at(:association_extensions, :association_blocks).flatten
+    declared = yield("association_extensions", declared + PortableAssociationExtensions.signatures(extensions), models)
+    report[:singular_associations] = PortableSingularAssociations.enrich(files, rows, schema, observation)
+    declared = yield("singular_associations", declared, models)
+    report[:through_associations] = PortableThroughAssociations.enrich(files, rows, observation)
+    declared = yield("through_associations", declared + report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join, models)
+    report[:polymorphic_associations] = PortablePolymorphicAssociations.enrich(files, rows, observation)
+    declared += PortablePolymorphicAssociations.signatures(report.fetch(:polymorphic_associations))
+    text = PortableSchema.render(report) + declared
+    RBS::Parser.parse_signature(text)
+    text
+  end
+
   def self.run(root, output, cache, dependency_bundle: nil)
     files = Dir.glob("{app,test,lib}/**/*.rb", base: root).sort.to_h do |name|
       path = File.realpath(File.join(root, name))
@@ -339,37 +387,28 @@ module Portable
       model[:booted_writers] = row["writers"] if model && row.key?("writers") && !row["missing"]
     end
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
-    # The stages from here to the render each type readers that the scan
-    # left: they change the rows of the models, and the render writes the
-    # rows after the last of them. What a stage declares beside the
-    # readers stands after the render in the order the stages run, so a
-    # stage that moves into a folder keeps its place in the text. The
-    # column stages come first: an association block reads the codec of a
-    # column, and a polymorphic association the type of an id.
-    models = report.fetch(:models)
-    declared = +""
-    report[:typed_ids] = PortableTypedIds.enrich(root, cache, files, models, "#{output}/typed_id_observations.json")
-    report[:money] = PortableMoney.enrich(root, cache, files, models, "#{output}/money_observations.json")
-    codecs = report.values_at(:typed_ids, :money)
-    declared << PortableCustomAttributes.signatures if codecs.any? { _1.fetch(:fields, []).any? }
-    declared << PortableTypedIds.signatures(report.fetch(:typed_ids)) << PortableMoney.signatures(report.fetch(:money))
-    report[:temporal] = PortableTemporal.enrich(root, models, observation, cache, "#{output}/temporal_postgres_observations.json")
-    declared << PortableTemporal.signatures(report.fetch(:temporal))
-    report[:association_extensions] = PortableAssociationExtensions.enrich(files, models, schema, observation)
-    report[:association_blocks] = PortableAssociationBlocks.enrich(files, models, schema, observation)
+    # The contracts that live in folders of their own (contracts/README.md)
+    # run between the stages of this chain, each at the place it names.
+    # The first places are before the schema render, where a contract
+    # types a reader that the scan left (`readers` above).
+    contracts = Contracts::Pipeline.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
+    scanned = Marshal.load(Marshal.dump(report.slice(:base, :models))) if Contracts::Pipeline.impact?
+    typed = { files:, schema:, root:, cache:, output:, observation: }
+    text = readers(report, **typed) { |place, declared, models| contracts.stage(place, declared, nil, models:) { nil }.first }
+    contracts.sheets_written(text)
+    # Each contract of those places again, left out, for the measure of
+    # what it does (contracts/impact.rb): a reader that it typed is in the
+    # render, and the stages after it read what it said.
+    (scanned ? SCAN_PLACES.flat_map { contracts.at(_1) } : []).each do |name|
+      fresh = Marshal.load(Marshal.dump(scanned))
+      contracts.without(name, readers(fresh, **typed) { |place, declared, models| contracts.replay(place, declared, models, name) }, text.dup)
+    end
     extensions = report.values_at(:association_extensions, :association_blocks).flatten
-    declared << PortableAssociationExtensions.signatures(extensions)
-    report[:singular_associations] = PortableSingularAssociations.enrich(files, models, schema, observation)
-    report[:through_associations] = PortableThroughAssociations.enrich(files, models, observation)
-    declared << report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join
-    report[:polymorphic_associations] = PortablePolymorphicAssociations.enrich(files, models, observation)
-    declared << PortablePolymorphicAssociations.signatures(report.fetch(:polymorphic_associations))
+    models = report.fetch(:models)
     report[:summary][:columns] = models.sum { _1.fetch(:columns).count { |column| column[:type] } }
     report[:summary][:associations] = models.sum { _1.fetch(:associations).count { |edge| edge[:type] } }
     unresolved = models.flat_map { _1.fetch(:columns) + _1.fetch(:associations) }.filter_map { _1[:reason] }
     report[:summary][:unresolved] = unresolved.tally
-    text = PortableSchema.render(report) + declared
-    RBS::Parser.parse_signature(text)
     raise if text.match?(/\buntyped\b/)
     report.merge!(files: files.transform_values { Digest::SHA256.hexdigest(_1) },
                   schema: Digest::SHA256.hexdigest(schema), lock: Digest::SHA256.file("#{root}/Gemfile.lock").hexdigest,
@@ -377,13 +416,10 @@ module Portable
     File.write("#{output}/portable.rbs", text)
     report[:core] = measure(files, "")
     report[:generated] = measure(files, text)
-    # The contracts that live in folders of their own (contracts/README.md)
-    # run between the stages of this chain, each at the place it names. A
-    # place that takes no measure is one where no stage reads a measure.
+    # A place that takes no measure is one where no stage reads a measure.
     # The place here holds the signatures of the test helpers alone: the
     # test case contract (contracts/gems/activesupport/assertions) writes
     # them from nothing.
-    contracts = Contracts::Pipeline.new(Contracts.for(lock), among: Contracts.all, root:, files:, lock:, cache:, output:, report:)
     test_rbs, = contracts.stage("tests", "", nil, under: text) { nil }
     # The stages from here to `effects` each have a place after them, as
     # the value stages below have, so each can leave the chain for a
@@ -431,6 +467,10 @@ module Portable
     responses, report[:with_controller_responses], response_files = contracts.stage("routed", web, measured, checked: summarized) { |text, files| measure(files, text) }
     queries, report[:model_queries] = PortableModelQueries.render(responses, files, report,
       "#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache, contracts)
+    # The place where the sheets of the models are written and no stage
+    # read them yet: for a contract that writes interfaces of its own
+    # from the ones a model got, as the two stages below do.
+    queries, _, response_files = contracts.stage("model_sheets", queries, nil, checked: response_files) { nil }
     queries = PortableAssociationExtensions.specialize(queries, extensions, report[:model_queries].fetch(:models, []))
     queries = PortableThroughAssociations.specialize(queries, report.fetch(:through_associations), report[:model_queries].fetch(:models, []))
     response_files = PortableAssociationBlocks.annotate(response_files, report.fetch(:association_blocks))

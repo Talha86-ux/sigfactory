@@ -31,51 +31,52 @@ class OrderColumnsCertificateTest < Minitest::Test
       signatures: text)
   end
 
-  def test_the_written_overloads_are_accepted
-    assert_equal [true, ""], certify(%w[id label], signatures(%w[id label]))
+  # Each change of a written form names the form it takes away, so the
+  # test fails when the form is no longer written.
+  def changed(text, written, change)
+    text.gsub(written, change).tap { refute_equal text, _1, written }
   end
 
-  def test_a_changed_form_is_refused
+  def test_the_written_overloads_are_accepted_and_each_change_is_refused
     text = signatures(%w[id label])
-    [[%( | "label desc"), ""], ["?label: (:asc | :desc)", "?label: :asc"], [", ?label: (:asc | :desc)", ""],
-      [") -> ::Parcel::_Query\n           | ({", ") -> ::Parcel\n           | ({"]].each do |written, changed|
-      changed_text = text.gsub(written, changed)
-      refute_equal text, changed_text, written
-      refute certify(%w[id label], changed_text).first, changed
-    end
+    assert_certificate(
+      "a changed form: the descending String left out" => { text: changed(text, %( | "label desc"), "") },
+      "a changed form: a direction left out" => { text: changed(text, "?label: (:asc | :desc)", "?label: :asc") },
+      "a changed form: a column left out of the hash" => { text: changed(text, ", ?label: (:asc | :desc)", "") },
+      "a changed form: an order that gives a record" => { text: changed(text, ") -> ::Parcel::_Query\n           | ({", ") -> ::Parcel\n           | ({") },
+      "a column too many" => { columns: %w[id] },
+      "a column too few" => { text: signatures(%w[id]) },
+      "a last of another class" => { columns: %w[id], text: signatures(%w[id], last: LAST.sub("::Array[::Parcel]", "::Array[::Stamp]")) }
+    ) { |columns: %w[id label], text: signatures(%w[id label])| certify(columns, text) }
   end
 
-  def test_a_column_too_many_or_too_few_is_refused
-    refute certify(%w[id], signatures(%w[id label])).first
-    refute certify(%w[id label], signatures(%w[id])).first
+  # Without the finders, the relation has the Symbol and hash forms alone,
+  # and the certificate holds it to those.
+  def test_the_premise_free_forms_alone_are_accepted_without_the_finders
+    order = Contracts::OrderColumns.order_members(%w[id label], "::Parcel", raw: false)
+    report = { models: [{ name: "Parcel", order_columns: %w[id label], raw: false, class_order: false, class_last: false, collection: true }] }
+    assert_certificate(
+      "the forms of the finders without the finders" => [signatures(%w[id label])]
+    ) { |text = "interface ::Parcel::_Query\n#{order}end\n"| certified("order_columns", report:, signatures: text) }
   end
 
-  def test_a_last_of_another_class_is_refused
-    refute certify(%w[id], signatures(%w[id], last: LAST.sub("::Array[::Parcel]", "::Array[::Stamp]"))).first
-  end
-
-# Without the finders, the relation has the Symbol and hash forms alone,
-# and the certificate holds it to those.
-def test_the_premise_free_forms_alone_are_accepted_without_the_finders
-  order = Contracts::OrderColumns.order_members(%w[id label], "::Parcel", raw: false)
-  text = "interface ::Parcel::_Query\n#{order}end\n"
-  report = { models: [{ name: "Parcel", order_columns: %w[id label], raw: false, class_order: false, class_last: false, collection: true }] }
-  assert_equal [true, ""], certified("order_columns", report:, signatures: text)
-  refute certified("order_columns", report:, signatures: signatures(%w[id label])).first
-end
-
-# A model with many columns: one theorem holds them all, and Lean
+  # A model with many columns: one theorem holds them all, and Lean
   # decides it in the kernel.
   def test_a_wide_model_is_accepted
     columns = (1..90).map { "field_#{_1}" }
     assert_equal [true, ""], certify(columns, signatures(columns))
   end
 
-
   # A last that the application writes with a long type is refused by
-  # Lean, not by the text that holds it.
+  # Lean, not by the text that holds it. Lean decides the statement of
+  # last in the kernel, and the kernel refuses the proof of the false
+  # statement as an application type mismatch of decide over lastShape,
+  # not with "is false".
   def test_a_last_with_a_long_type_is_refused
     columns = (1..MANY).map { "field_#{_1}" }
-    refute certify(columns, signatures(columns, last: LAST.sub("::Parcel?", "::Set[#{LONG_TYPE}]?"))).first
+    assert_certificate(
+      refused: /\(kernel\) application type mismatch.*decide\s+\(lastShape/m,
+      "a last with a long type" => { last: LAST.sub("::Parcel?", "::Set[#{LONG_TYPE}]?") }
+    ) { |last: LAST| certify(columns, signatures(columns, last:)) }
   end
 end

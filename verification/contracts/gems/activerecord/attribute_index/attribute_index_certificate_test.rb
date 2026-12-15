@@ -27,21 +27,20 @@ class AttributeIndexCertificateTest < Minitest::Test
   def accepted(signatures, columns = COLUMNS) =
     certified("attribute_index", report: { models: [{ name: "Parcel", columns: }] }, signatures:)
 
-  def test_valid_attribute_index_is_accepted
-    assert_equal [true, ""], accepted(SIGNATURES)
+  def test_valid_attribute_index_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a missing column" => [SIGNATURES.sub(/\n +\| \(:marks_count\) -> \(::Integer\?\)/, "")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 
-  def test_wrong_column_type_or_fallback_is_refused
-    [["(:label) -> (::String?)", "(:label) -> (::Integer?)"],
-      ["(::Symbol | ::String) -> untyped", "(::Symbol) -> untyped"]].each do |written, changed|
-      passed, printed = accepted(SIGNATURES.sub(written, changed))
-      refute passed, changed
-      assert_match(/indexed .*is false/m, printed)
-    end
-  end
-
-  def test_a_missing_column_is_refused
-    refute accepted(SIGNATURES.sub(/\n +\| \(:marks_count\) -> \(::Integer\?\)/, "")).first
+  # The old test held these changes to the statement of the indexed
+  # columns, so their refusal names that statement.
+  def test_wrong_column_type_or_fallback_is_refused_by_the_statement_of_the_index
+    assert_certificate(
+      refused: /indexed .*is false/m,
+      "a wrong column type" => [SIGNATURES.sub("(:label) -> (::String?)", "(:label) -> (::Integer?)")],
+      "a wrong fallback" => [SIGNATURES.sub("(::Symbol | ::String) -> untyped", "(::Symbol) -> untyped")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 
   # As many columns as an application can hold, and one with a long type.
@@ -52,13 +51,21 @@ class AttributeIndexCertificateTest < Minitest::Test
     "class ::Parcel\n  def []: #{overloads.join("\n        | ")}\nend\n"
   end
 
-  def test_a_model_with_many_columns_is_accepted
-    assert_equal [true, ""], accepted(wide_signatures, WIDE)
+  def test_a_model_with_many_columns_is_accepted_and_a_wrong_or_missing_column_among_them_is_refused
+    assert_certificate(
+      "a wrong column among many" => [wide_signatures.sub("(:field_60) -> (::Integer?)", "(:field_60) -> (::String?)")],
+      "a missing column among many" => [wide_signatures(WIDE.drop(1))]
+    ) { |signatures = wide_signatures| accepted(signatures, WIDE) }
   end
 
-  def test_a_wrong_or_missing_column_among_many_is_refused
-    refute accepted(wide_signatures.sub("(:field_60) -> (::Integer?)", "(:field_60) -> (::String?)"), WIDE).first
-    refute accepted(wide_signatures.sub('"state_12"', '"state_13"'), WIDE).first
-    refute accepted(wide_signatures(WIDE.drop(1)), WIDE).first
+  # Lean decides the indexed statement of a wide model in the kernel, and
+  # with a long type changed the kernel refuses the proof of the false
+  # statement as an application type mismatch of decide over indexed, not
+  # with "is false".
+  def test_a_wrong_member_of_a_long_type_among_many_is_refused
+    assert_certificate(
+      refused: /\(kernel\) application type mismatch.*decide\s+\(indexed/m,
+      "a wrong member of the long type among many" => [wide_signatures.sub('"state_12"', '"state_13"')]
+    ) { |signatures = wide_signatures| accepted(signatures, WIDE) }
   end
 end

@@ -593,6 +593,10 @@ module Sigfactory
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes
+      attributes = checked.flat_map do |path|
+        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        Outline.attribute_writers(text, hooks: HOOKS)
+      end
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       itself = checked.flat_map { |path| Outline.self_writes(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, name| [path, line, name] } } #: Array[[String, Integer, String]]
       decisions = Results::NONE
@@ -611,7 +615,7 @@ module Sigfactory
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks),
-          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, itself: itself, before: decisions.variables, unchecked: unchecked),
+          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, itself: itself, before: decisions.variables, unchecked: unchecked),
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
         )
         break if Results.settled?(decisions, found)

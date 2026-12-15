@@ -218,10 +218,27 @@ class AssignedTest < Minitest::Test
     assert_equal ["app/controllers/returns_controller.rb", 2], [parcel.path, parcel.line]
   end
 
-  def test_initialize_and_a_write_that_reads_nothing_settle_and_a_public_method_does_not
+  def test_a_plain_class_needs_a_write_on_every_path_through_initialize
+    text = <<~RUBY
+      class Basket
+        def initialize(empty)
+          @count = 0
+          @label ||= "new"
+          return if empty
+          @item = "plum"
+        end
+
+        def fill = @price = 3
+      end
+    RUBY
+    variables = Sigfactory::Assigned.variables({ "lib/basket.rb" => text }, [], plain: true)
+    assert_equal ["@count"], variables.select(&:settled?).map(&:name)
+  end
+
+  def test_initialize_settles_a_read_but_a_first_read_by_or_assignment_does_not
     found = verdicts
     assert found.fetch("::Courier @route").settled?
-    assert found.fetch("::Courier @stops").settled?
+    refute found.fetch("::Courier @stops").settled?
     leg = found.fetch("::Courier @leg")
     refute leg.settled?
     assert_equal "::Courier#leg reads it before a write", leg.reason

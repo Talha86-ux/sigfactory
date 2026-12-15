@@ -270,6 +270,12 @@ module Sigfactory
     # : (String, ?hooks: Array[String]) -> Array[Namespace]
     def self.of: (String, ?hooks: Array[String]) -> Array[Namespace]
 
+    # Writers have no Ruby assignment for the checker to report.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    # : (String, ?hooks: Array[String]) -> Array[[String, String]]
+    def self.attribute_writers: (String, ?hooks: Array[String]) -> Array[[ String, String ]]
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
@@ -329,6 +335,9 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # A call of the writer can store a value the assignments in the file never show.
+      attr_reader attribute_writers: Array[[ String, String ]]
+
       @hooks: Array[String]
 
       @found: Hash[String, Builder]

@@ -222,15 +222,17 @@ module Sigfactory
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
+    # @rbs attributes: Array[[String, String]]
     # @rbs settled: Array[[String, String]]
     # @rbs related: Hash[String, Array[String]]
     # @rbs itself: Array[[String, Integer, String]]
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, itself: [], before: [], unchecked: {})
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], itself: [], before: [], unchecked: {})
       known = declared.to_set
       within = modules.to_set
+      external = attributes.to_set
       first = settled.to_set
       reading = itself.to_set
       decided = before.to_set { [_1.owner, _1.name] }
@@ -241,10 +243,13 @@ module Sigfactory
         next if owner.empty? || known.include?([owner, name])
 
         shared = related.fetch(owner, []).sort.find { writers.fetch(name).include?(_1) }
+        writer = [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
         type, reason = if unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
+                       elsif writer
+                         [nil, "an attribute writer on #{writer} can store other values in #{name}, so sigfactory leaves it untyped"]
                        elsif shared
                          [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
                        else
@@ -278,10 +283,8 @@ module Sigfactory
       lost = writes.find { _1.built && keys_lost?(_1.type) }
       return [nil, "the value written at #{lost.path}:#{lost.line} is `#{lost.type}`: #{KEYS_LOST}, #{left}"] if lost
 
-      # A read before any write gives nil, unless the write is in
-      # initialize, which runs before any other method of the instance, or
-      # every read is settled after a write.
-      types << "nil" unless settled || writes.any? { _1.within == "initialize" }
+      # Only Assigned sees whether a write in initialize can be skipped.
+      types << "nil" unless settled
       typed(union(types), "its type", ", #{left}")
     end
 

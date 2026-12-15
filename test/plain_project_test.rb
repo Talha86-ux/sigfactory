@@ -115,6 +115,35 @@ class PlainProjectTest < Minitest::Test
 
   # The project's own signatures are its own: sigfactory writes none of
   # what they declare, and boots nothing to judge them.
+  def test_a_plain_gem_cannot_see_all_the_callers_of_a_writer
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/basket.rb"), <<~RUBY)
+        class Basket
+          attr_accessor :item
+
+          def initialize
+            @item = nil
+            @count = 0
+          end
+
+          def price = @price ||= 1
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
+      basket = variables.select { _1["owner"] == "::Basket" }.to_h { [_1["name"], _1] }
+      assert_equal "::Integer", basket.fetch("@count")["type"]
+      assert_equal "::Integer | nil", basket.fetch("@price")["type"]
+      assert_nil basket.fetch("@item")["type"]
+      assert_includes basket.fetch("@item")["reason"], "attribute writer"
+    end
+  end
+
   def test_the_projects_own_signatures_are_left_out
     Dir.mktmpdir do |dir|
       root = gem_in(dir)

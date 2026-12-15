@@ -55,11 +55,12 @@ module Sigfactory
 
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
-    #: (Hash[String, String], Array[Facts::Controller]) -> Array[Variable]
-    def self.variables(files, controllers)
+    # @rbs plain: bool
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
+    def self.variables(files, controllers, plain: false)
       code = Code.new(files)
       code.classes.keys.sort.flat_map do |owner|
-        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable }
+        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain) }
       end
     end
 
@@ -282,10 +283,17 @@ module Sigfactory
         @calls = Hash.new { |hash, at| hash[at] = [] }
       end
 
-      #: () -> Variable
-      def variable
-        initialize_writes = @code.find(@owner, :initialize)&.last
-        return verdict(nil, nil, nil) if initialize_writes && Code.writes(initialize_writes.node.body || initialize_writes.node).include?(@name)
+      # A plain gem can have callers outside the checked files. Only its
+      # constructor can establish a value for all those callers.
+      #: (bool) -> Variable
+      def variable(plain)
+        constructor = @code.find(@owner, :initialize)&.last
+        if constructor && Code.writes(constructor.node).include?(@name)
+          flow = Flow.new(self, @owner, @name, halts: false)
+          after = flow.run(constructor.node.body, false)
+          return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
+        end
+        return verdict(nil, nil, "initialize does not settle every read") if plain
 
         family = @code.family(@owner)
         family.each do |klass|
@@ -413,6 +421,7 @@ module Sigfactory
       #   type state = bool | :gone
 
       # Where the variable is read while it may be unset.
+      attr_reader :early_return #: bool
       attr_reader :unsettled #: Array[Prism::Location]
 
       # @rbs @verdict: Verdict
@@ -426,6 +435,7 @@ module Sigfactory
         @klass = klass
         @name = name
         @halts = halts
+        @early_return = false
         @unsettled = []
       end
 
@@ -450,10 +460,10 @@ module Sigfactory
         when Prism::InstanceVariableReadNode
           @unsettled << node.location if node.name == @name && !state
           state
-        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
+        when Prism::InstanceVariableWriteNode
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : true
-        when Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
+        when Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOrWriteNode
           @unsettled << node.name_loc if node.name == @name && !state
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : true
@@ -495,6 +505,7 @@ module Sigfactory
           step(node.right, at)
           at
         when Prism::ReturnNode, Prism::BreakNode, Prism::NextNode
+          @early_return = true if node.is_a?(Prism::ReturnNode) && !state
           step(node.arguments, state)
           :gone
         when Prism::BlockNode, Prism::LambdaNode

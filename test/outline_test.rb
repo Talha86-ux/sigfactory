@@ -181,6 +181,20 @@ class OutlineTest < Minitest::Test
     RUBY
   end
 
+  def test_only_instance_attribute_writers_can_change_an_instance_variable
+    text = <<~RUBY
+      class Shop
+        attr_accessor :count
+        attr_reader :label
+        private attr_writer "price"
+        class << self
+          attr_accessor :total
+        end
+      end
+    RUBY
+    assert_equal [["::Shop", "@count"], ["::Shop", "@price"]], Sigfactory::Outline.attribute_writers(text)
+  end
+
   def test_attributes_take_the_visibility_around_them
     assert_equal [
       "public a []", "public a= [[\"req\"]]", "public b []", "private c []", "private c= [[\"req\"]]", "public d= [[\"req\"]]", "private e []"

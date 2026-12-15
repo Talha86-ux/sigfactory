@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- When inferring types from bodies, sigfactory requires a write on every path through `initialize` in a plain gem, keeps nil for a first read by `||=` and leaves an instance variable untyped if an attribute writer can change it.
+
 - When a method ends by writing an instance variable, scarp now keeps the result untyped if a branch of the write is untyped.
 
 - Where Steep raises an error of its own while it checks a file, as Steep 2.1.0 does on a call on an untyped receiver that passes an anonymous `**` on, sigfactory no longer lets Steep print FATAL and a backtrace. When Steep only answers the types and calls of the rounds for scarp, `check` and `rbs` print one line per such file with what Steep raised, and sigfactory takes no type, write, or call from that file: each method and instance variable it names stays untyped, with the file as the reason.

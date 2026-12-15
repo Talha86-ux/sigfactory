@@ -135,9 +135,18 @@ class ResultsTest < Minitest::Test
                  variables.map { [_1.owner, _1.type, _1.reason] }
   end
 
-  def test_a_variable_gets_the_union_of_its_writes_and_nil_unless_initialize_writes_it
+  def test_a_writer_can_change_even_a_variable_set_in_initialize
+    writes = [write("@label", "nil", within: "initialize")]
+    [OWNER, "::Box"].each do |owner|
+      label = R.variables(writes, related: { OWNER => ["::Box"] }, attributes: [[owner, "@label"]]).fetch(0)
+      assert_nil label.type
+      assert_includes label.reason, "an attribute writer on #{owner}"
+    end
+  end
+
+  def test_a_variable_gets_the_union_of_its_writes_and_nil_unless_settled
     variables = R.variables([write("@weight", "::Integer"), write("@weight", "::Float", line: 8),
-                             write("@label", "::String", within: "initialize"), write("@label", "::Symbol", within: "rename")])
+                             write("@label", "::String", within: "initialize"), write("@label", "::Symbol", within: "rename")], settled: [[OWNER, "@label"]])
     assert_equal [["@label", "::String | ::Symbol", nil], ["@weight", "::Float | ::Integer | nil", nil]], variables.map { [_1.name, _1.type, _1.reason] }
   end
 

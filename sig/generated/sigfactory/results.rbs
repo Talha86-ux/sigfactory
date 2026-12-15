@@ -244,13 +244,14 @@ module Sigfactory
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
+    # @rbs attributes: Array[[String, String]]
     # @rbs settled: Array[[String, String]]
     # @rbs related: Hash[String, Array[String]]
     # @rbs itself: Array[[String, Integer, String]]
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?itself: Array[[ String, Integer, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?itself: Array[[ String, Integer, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool

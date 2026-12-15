@@ -61,8 +61,9 @@ module Sigfactory
 
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
-    # : (Hash[String, String], Array[Facts::Controller]) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller]) -> Array[Variable]
+    # @rbs plain: bool
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
 
     # A def of a class body: its node, file, and visibility.
     class Def < Data
@@ -179,8 +180,10 @@ module Sigfactory
       # : (Code, Array[Facts::Controller], String, Symbol) -> void
       def initialize: (Code, Array[Facts::Controller], String, Symbol) -> void
 
-      # : () -> Variable
-      def variable: () -> Variable
+      # A plain gem can have callers outside the checked files. Only its
+      # constructor can establish a value for all those callers.
+      # : (bool) -> Variable
+      def variable: (bool) -> Variable
 
       # Whether the def that a call on self reaches from the class writes
       # the variable on every path that returns. With halts, a path that
@@ -235,6 +238,8 @@ module Sigfactory
       type state = bool | :gone
 
       # Where the variable is read while it may be unset.
+      attr_reader early_return: bool
+
       attr_reader unsettled: Array[Prism::Location]
 
       @verdict: Verdict

@@ -600,6 +600,18 @@ module Sigfactory
       Reader.new(hooks).read(result.value)
     end
 
+    # Writers have no Ruby assignment for the checker to report.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    #: (String, ?hooks: Array[String]) -> Array[[String, String]]
+    def self.attribute_writers(text, hooks: [])
+      return [] unless text.include?("attr_writer") || text.include?("attr_accessor")
+
+      reader = Reader.new(hooks)
+      reader.read(Prism.parse(text).value)
+      reader.attribute_writers
+    end
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
@@ -671,11 +683,15 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # A call of the writer can store a value the assignments in the file never show.
+      attr_reader :attribute_writers #: Array[[String, String]]
+
       # @rbs @found: Hash[String, Builder]
       # @rbs @hooks: Array[String]
 
       # @rbs hooks: Array[String]
       def initialize(hooks) #: void
+        @attribute_writers = []
         @found = {} #: Hash[String, Builder]
         @hooks = hooks
       end
@@ -1102,6 +1118,7 @@ module Sigfactory
           methods << [attribute, []] unless name == :attr_writer
           methods << ["#{attribute}=", [Facts::Parameter.new(kind: "req", name: nil)]] if %i[attr_writer attr_accessor].include?(name)
           methods.map do |method, parameters|
+            @attribute_writers << ["::#{frame.builder.name}", "@#{attribute}"] unless frame.singleton || parameters.empty?
             put(frame.builder, frame.singleton, method, frame.visibility, parameters, [parameters.empty? ? :reader : :writer, attribute])
             [frame.singleton, method]
           end

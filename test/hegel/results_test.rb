@@ -73,14 +73,17 @@ end
     end
   end
 
-  def test_a_variable_has_nil_unless_initialize_writes_it_or_its_reads_are_settled
+  def test_a_variable_has_nil_unless_its_reads_are_settled
     Hegel.test(**SETTINGS) do |tc|
       settled = tc.draw(booleans)
       writes = tc.draw(arrays(sampled_from(%w[initialize ship rename]), min_size: 1, max_size: 4)).each_with_index.map do |within, line|
         R::Assignment.new(path: "app/models/crate.rb", line: line, owner: "::Crate", name: "@lid", type: "::Integer", within: within, singleton: false)
       end
       type = R.variables(writes, settled: settled ? [["::Crate", "@lid"]] : [["::Crate", "@cap"]]).fetch(0).type
-      assert_equal settled || writes.any? { _1.within == "initialize" } ? "::Integer" : "::Integer | nil", type
+      external = R.variables(writes, attributes: [["::Crate", "@lid"]]).fetch(0)
+      assert_nil external.type
+      assert_includes external.reason, "attribute writer"
+      assert_equal settled ? "::Integer" : "::Integer | nil", type
     end
   end
 

@@ -90,6 +90,15 @@ step layout
 step ruby metrics/premises.rb --check
 step ruby dependencies/method_review.rb check
 
+# The models of the contracts are built first, several at a time, into a
+# folder the tests of the contracts read them from (LeanBuild): a model
+# is built once a run however many tests certify with it. Building a
+# model checks it, so the step below leaves these out.
+lean_kept=$(mktemp -d)
+trap 'rm -r "$lean_kept"' EXIT
+export SIGFACTORY_LEAN_BUILD=$lean_kept
+built=$(bundle exec ruby contracts/lean_build.rb --all) || failed+=("contracts/lean_build.rb --all")
+
 # Every *_test.rb under verification/ is a test, and each runs in a process
 # of its own, as when a person runs the one file. A certificate must fail
 # when its subject is taken away, and such a test runs Lean on made-up
@@ -98,16 +107,17 @@ step ruby dependencies/method_review.rb check
 tests=$(own '*_test.rb')
 together bundle exec ruby <<< "$tests"
 
-# Every Lean file under verification/ is checked: the models of lean/ and
-# the one of each contract folder. The ones that others import are
+# Every other Lean file under verification/ is checked: the models of
+# lean/ and of the other areas. The ones that others import are
 # compiled first, and the import lines say which, so no order is kept here.
 build=$(mktemp -d)
-trap 'rm -r "$build"' EXIT
+trap 'rm -r "$build" "$lean_kept"' EXIT
 export build
 export -f compiled model
 models=$(own '*.lean')
 alone=()
 while IFS= read -r file; do
+  grep -qsxF "$file" <<< "$built" && continue
   folder=$(dirname "$file")
   if grep -qsx "import $(basename "$file" .lean) *" "$folder"/*.lean; then
     step compile "$file"

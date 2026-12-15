@@ -10,11 +10,10 @@ require "json"
 require "open3"
 require "tmpdir"
 require_relative "contracts"
+require_relative "lean_build"
 
 module Contracts
   module ContractCase
-    MODELS = {}
-
     # The size of a long input. A certificate must not pass or fail by the
     # size of the application, and 60 names in one theorem are more than
     # the elaborator's `decide` could walk.
@@ -22,21 +21,10 @@ module Contracts
     # A type text of more than 100 characters, such as an enum column's.
     LONG_TYPE = "(#{(1..12).map { "\"state_#{_1}\"" }.join(' | ')})?"
 
-    # The folder that holds the built Lean models that the certificate of
+    # The LEAN_PATH of the built Lean models that the certificate of
     # a contract needs (its own, and those of the contracts it certifies
-    # with), built once a run.
-    def self.model(folder)
-      MODELS[folder.name] ||= begin
-        build = Dir.mktmpdir
-        Minitest.after_run { FileUtils.remove_entry(build) }
-        Contracts.models(folder).each do |model|
-          compiled = File.join(build, "#{File.basename(model, '.lean')}.olean")
-          output, status = Open3.capture2e({ "LEAN_PATH" => build }, "lean", "-o", compiled, model)
-          raise "#{model} does not build:\n#{output}" unless status.success?
-        end
-        build
-      end
-    end
+    # with). LeanBuild keeps them for the run.
+    def self.model(folder) = LeanBuild.of(folder)
 
     # Runs the block with the contract standing on this evidence, whatever
     # the lock and the cache: the one place a test stands in for the

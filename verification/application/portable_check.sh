@@ -118,14 +118,21 @@ stage() {
   fi
   stage_name=${1:-} stage_start=$now
 }
-# Each Lean model is compiled once a run, into one folder, and every
+# Each model of lean/ is compiled once a run, into one folder, and every
 # check of the run reads it there. The model's source digest is kept
 # beside its .olean, and a second model with the same module name and
 # another source stops the run, as Lean would read one in place of the
-# other. Each model's imports are compiled first: the models a
-# certificate needs come in order (contracts/certify.rb).
+# other. Each model's imports are compiled first.
 lean_build=$(mktemp -d)
-trap 'rm -f "$lean_build"/*.olean "$lean_build"/*.ilean "$lean_build"/*.sha256 && rmdir "$lean_build"' EXIT
+# The models of the contracts are built apart, once a run, by
+# contracts/lean_build.rb, which certify.rb calls. A caller that names a
+# kept folder (SIGFACTORY_LEAN_BUILD) shares its builds with this run.
+made_lean_build=
+if [[ -z ${SIGFACTORY_LEAN_BUILD:-} ]]; then
+  made_lean_build=$(mktemp -d)
+  export SIGFACTORY_LEAN_BUILD=$made_lean_build
+fi
+trap 'rm -f "$lean_build"/*.olean "$lean_build"/*.ilean "$lean_build"/*.sha256 && rmdir "$lean_build"; [[ -z $made_lean_build ]] || rm -r "$made_lean_build"' EXIT
 compiled_model() {
   local model=$1 name digest
   name=$(basename "$model" .lean)
@@ -380,15 +387,17 @@ joined
 unset 'took[validate contracts]'
 # The certificate of each folder contract: its writer reads the contract's
 # folder of this run, and Lean checks what it wrote against the model.
-# The writers run at the same time, then the models are compiled one at a
-# time in the order of the contracts, since two contracts can need the
-# same model, and then the checks run at the same time again.
+# The writers run at the same time, and each builds the models that its
+# certificate needs (contracts/lean_build.rb): a model two contracts need
+# is built once, by whichever writer comes first, and the other reads it.
+# Then the checks run at the same time.
 stage
 certificates=()
 certified() {
-  # The writer prints the models that the certificate needs: the
-  # contract's own, after those of the contracts it certifies with.
-  bundle exec ruby verification/contracts/certify.rb "$1" "$output/contracts/$1" > "$output/contracts/$1/models.txt"
+  # The writer prints the LEAN_PATH of the models that the certificate
+  # needs: the contract's own, after those of the contracts it certifies
+  # with.
+  bundle exec ruby verification/contracts/certify.rb "$1" "$output/contracts/$1" > "$output/contracts/$1/lean_path"
 }
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   certificates+=("certificate $contract")
@@ -396,15 +405,10 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
 done 3< "$output/contracts.txt"
 joined
 checked() {
-  LEAN_PATH="$lean_build" lean "$1"
+  LEAN_PATH="$(cat "$(dirname "$1")/lean_path")" lean "$1"
 }
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   if [[ -f $output/contracts/$contract/Checks.lean ]]; then
-    start=$(date +%s%N)
-    while read -r needed; do
-      compiled_model "$needed"
-    done < "$output/contracts/$contract/models.txt"
-    took["certificate $contract"]=$((took["certificate $contract"] + ($(date +%s%N) - start) / 1000000))
     job "certificate $contract" checked "$output/contracts/$contract/Checks.lean"
   fi
 done 3< "$output/contracts.txt"

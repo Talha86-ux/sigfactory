@@ -224,7 +224,7 @@ module Contracts
       method = row.fetch(:method)
       owner, name = method.split("#", 2)
       found = sources.flat_map do |(gem, path), source|
-        statements(Prism.parse(source).value).select do |node|
+        class_statements(Prism.parse(source).value, owner).select do |node|
           node.is_a?(Prism::CallNode) && node.receiver.nil? && READERS.include?(node.name.to_s) &&
             node.arguments&.arguments&.any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == name }
         end.map { [gem, path, _1] }
@@ -303,6 +303,19 @@ module Contracts
     end
 
     # Every statement of every list in the tree.
+    # The statements written in the body of the class or module named
+    # owner, outside its defs: another class of the same file can name a
+    # reader of the same name, as a response names its request.
+    def self.class_statements(node, owner, nesting = [])
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        nesting = [*nesting, node.constant_path.full_name]
+        return node.body&.body || [] if nesting.join("::") == owner
+      end
+      return [] if node.is_a?(Prism::DefNode)
+
+      node.compact_child_nodes.flat_map { class_statements(_1, owner, nesting) }
+    end
+
     def self.statements(node)
       own = node.is_a?(Prism::StatementsNode) ? node.body : []
       own + node.compact_child_nodes.flat_map { statements(_1) }

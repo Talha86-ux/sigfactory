@@ -3,6 +3,43 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "actionpack/request_and_response: ActionController::Metal#request",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#initialize@0",
+          "bodies": [
+            "2b8eeb48efbe9eac8de8bf1859899da6db37e289d53485b449ffde8581397fc1"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "key": "ActionController::Metal#set_request!@0",
+          "bodies": [
+            "887831fb72ab3a91ab329b64d6a8806cc7113c58ede2de90f6b65eab8b064d3e"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Metal",
+          "name": "request",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal.rb",
+          "shape": "()",
+          "type": "() -> ::ActionDispatch::Request",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@_request"
+        }
+      ],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil"
+      ]
+    },
+    {
       "name": "actionpack/strong_parameters: ActionController::StrongParameters#params",
       "premises": [
         {

@@ -207,6 +207,10 @@ end
     contract = C.read(shipped).first
     assert_equal [STAMP, "()", "@_seal", nil], contract.typed.first.then { [_1.path, _1.shape, _1.reads, _1.defined_by] }
     assert_equal ["a stamp is pressed before it is read"], contract.assumed
+    # Another class of the file may name a reader of the same name.
+    waxed = SEALS.sub("end\nend\n", "end\n  class Wax\n    attr_reader :seal\n  end\nend\n")
+    shipped = mentioning({ STAMP => waxed }) { locked({ STAMP => waxed }) { text(dir, reviewed:) } }
+    assert_equal "@_seal", C.read(shipped).first.typed.first.reads
 
     dir = root("gems/parcel_post/stamp_unpressed" => HEAD + by_reader(["ParcelPost::Stamp#code"]))
     message = mentioning({ STAMP => SEALS }) { sealed(dir, reviewed:) }

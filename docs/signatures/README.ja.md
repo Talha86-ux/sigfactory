@@ -82,12 +82,17 @@ sigfactory は検査対象ファイル内で未解決の定数を収集し、そ
 ### 確かめた型を持つライブラリのメソッド
 
 読み込み済みの RBS に宣言がないことのあるライブラリのメソッドについて、sigfactory はいくつかの型を、確かめたときのメソッドの本体とともに同梱しています。
-いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters` です。
+いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request` です。
 起動したアプリは、そのメソッドのどの本体を持っているか、そしてクラスがその名前をその本体で答えるかを報告します。
 両方が成り立つときだけ、スケルトンにその型を書きます。
 そうでなければメソッドは `untyped` のままで、`sigfactory untyped` が何が違うかを示します。
 本体が違うなら sigfactory を更新し、アプリや gem のモジュールが先にその名前を答えるならアプリ自身の RBS ファイルでメソッドを宣言してください。
 RBS コレクションがそのメソッドを宣言しているアプリでは、コレクションの型をそのまま使います。
+
+`request` は `@_request` を読む Ruby 自身のアクセサで、Action Pack がリクエストを振り分けるときにそこへ書きます。
+型はそこに書かれたものの型なので、起動したアプリがそのメソッドをいまもそのアクセサだと答え、アプリの検査するコードのどのファイルも `@_request` に書かないとき(`=`、`||=`、名前をリテラルで渡す `instance_variable_set`)だけ、型を書きます。
+振り分けの前は `nil` を返すので、この型はコントローラがリクエストの中で request を読むことを前提にしています。
+`sigfactory assumed` は、アプリが受け取るそういう型ごとに、その前提の文を出します。
 
 ### メソッドの本体から結果の型を書く
 

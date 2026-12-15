@@ -25,7 +25,9 @@ module Contracts
       "lib/action_dispatch/http/headers.rb" => [
         "@req.get_header env_name(key)", "@req.set_header env_name(key), value"
       ],
-      "lib/action_dispatch/http/response.rb" => ["@headers = Headers.new"]
+      "lib/action_dispatch/http/response.rb" => ["@headers = Headers.new"],
+      "lib/action_controller/metal.rb" => ["ActionController::Metal#initialize: @_request = nil",
+        "ActionController::Metal#set_request!: @_request = request"]
     stands_on "rack",
       "lib/rack/request.rb" => [
         "@env[name]", "script_name + path_info", "query_string.empty? ? path : \"\#{path}?\#{query_string}\"",
@@ -35,6 +37,12 @@ module Contracts
         "def user_agent;      get_header('HTTP_USER_AGENT')                  end"
       ],
       "lib/rack/headers.rb" => ["super(KNOWN_HEADERS[key] || key.downcase.freeze, value)"]
+    # The type of a controller's request, which the gem ships too. request
+    # is Ruby's own reader of @_request, which attr_internal names request.
+    # initialize writes nil there and set_request! the request that dispatch
+    # makes; the assumption below says the reader is read after that.
+    gives "ActionController::Metal#request", "() -> ::ActionDispatch::Request", reads: "@_request",
+      by: ["ActionController::Metal#initialize", "ActionController::Metal#set_request!"]
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
       "request and response are there; in a class body, in initialize, or on a controller made with new they are nil"
     at_run_time "the env hash", free: "a value read from the env or from a header is untyped, so the types say nothing of what " \

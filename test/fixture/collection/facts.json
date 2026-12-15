@@ -6301,6 +6301,24 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#initialize@0",
+      "digest": "2b8eeb48efbe9eac8de8bf1859899da6db37e289d53485b449ffde8581397fc1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal.rb",
+      "key": "ActionController::Metal#set_request!@0",
+      "digest": "887831fb72ab3a91ab329b64d6a8806cc7113c58ede2de90f6b65eab8b064d3e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal/strong_parameters.rb",
       "key": "ActionController::StrongParameters#params@0",
       "digest": "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498",
@@ -6309,6 +6327,17 @@
     }
   ],
   "typed_methods": [
+    {
+      "owner": "ActionController::Metal",
+      "name": "request",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/module/attr_internal.rb",
+      "defined_as": "unread",
+      "defined_by": null,
+      "reads": "@_request",
+      "ahead": []
+    },
     {
       "owner": "ActionController::StrongParameters",
       "name": "params",

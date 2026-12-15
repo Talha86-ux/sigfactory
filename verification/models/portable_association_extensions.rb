@@ -114,13 +114,18 @@ module PortableAssociationExtensions
     { accepted: 4, rejected: expected.size }
   end
 
+  # A relation that select or reselect spawns keeps the scope's and the
+  # association's extensions, as one that where spawns does. Their other
+  # arms (a block's Array, the untyped one) stay as they are.
+  KEPT = %i[select reselect].freeze
+
   def self.members(declaration, replacements, selected, excluding: [])
     declaration.members.grep(RBS::AST::Members::MethodDefinition).filter_map do |method|
       next if excluding.include?(method.name)
       overloads = method.overloads.map do |overload|
         annotation = overload.method_type
         original = annotation.type.return_type.to_s
-        if selected.include?(method.name)
+        if selected.include?(method.name) || (KEPT.include?(method.name) && replacements.key?(original))
           annotation.to_s.delete_suffix(original) + replacements.fetch(original)
         else
           annotation.to_s

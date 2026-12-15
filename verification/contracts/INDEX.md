@@ -554,6 +554,18 @@ each on a model's relation and collection: with a block it yields the model's re
 - Takes for true: Ordinary Active Record relation delegation and record loading
 - Lean model: [RelationIteration.lean](gems/activerecord/relation_iteration/RelationIteration.lean)
 
+### selected_columns
+
+select and reselect with the model's own columns on the class, a relation, or a collection give a relation of the model; select with a block gives an Array of its records.
+
+- Folder: [gems/activerecord/selected_columns](gems/activerecord/selected_columns/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 5 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: The model's class body does not define select or reselect, and no module it extends does
+- Takes for true: A record of a relation that selected some columns raises ActiveModel::MissingAttributeError on a reader of another column: the type does not refuse that call
+- Lean model: [SelectedColumns.lean](gems/activerecord/selected_columns/SelectedColumns.lean)
+
 ### string_builders
 
 A model's zero-argument class method that builds a string from bounded character/integer ranges, sample on nonempty arrays, and join: returns String.

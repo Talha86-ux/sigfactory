@@ -165,10 +165,9 @@ module Contracts
         text = text.sub(head, head + members + finders(model, true))
         head = "interface ::#{model[:owner]}::_Rows\n"
         if targets.include?(model[:owner])
-          filters = %w[select reject].map { "  def #{_1}: () { (::#{model[:owner]}) -> boolish } -> ::Array[::#{model[:owner]}]\n" }.join
-          # select with columns, not a block, is a query of those columns only, whose
-          # records lack the rest; that stays untyped.
-          filters = filters.sub(/(def select: .*)\n/) { "#{$1}\n    | (*untyped) -> untyped\n" }
+          # select is the selected_columns contract's, with its block: a
+          # relation's select is a query method before it is Enumerable's.
+          filters = "  def reject: () { (::#{model[:owner]}) -> boolish } -> ::Array[::#{model[:owner]}]\n"
           text = text.sub(head, head + filters + finders(model, false))
         end
       end

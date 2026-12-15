@@ -295,50 +295,16 @@ A plain class whose constructor sets its instance variables at once from a priva
 - Takes for true: no code outside the class sets the instance variables that its readers read
 - Lean model: [Objects.lean](shapes/objects/Objects.lean)
 
-### tally
-
-After an early return on an empty input and a tally of that input, max_by on the counts gives a key of the input's element type and its Integer count.
-
-- Folder: [shapes/tally](shapes/tally/), a rule about the shape of any application's code
-- Reads the signatures after: `objects`
-- Conformance: runs on the gems that the conformances share
-- Takes for true: ordinary Array, Hash and Enumerable dispatch with a homogeneous input
-- Takes for true: no external mutation between the guard and tally or on the fresh hash
-- Lean model: [Tally.lean](shapes/tally/Tally.lean)
-
 ### numeric_parsers
 
 A private method that a helper maps each String of its input through, and that gives a literal Float, to_f, or nil, takes a String and gives a Float or nil.
 
 - Folder: [shapes/numeric_parsers](shapes/numeric_parsers/), a rule about the shape of any application's code
-- Reads the signatures after: `tally`
+- Reads the signatures after: `objects`
 - Conformance: runs on the gems that the conformances share
 - Takes for true: ordinary String comparison, match? and to_f
 - Takes for true: the constructor input hypothesis applies to the private helper
 - Lean model: [NumericParsers.lean](shapes/numeric_parsers/NumericParsers.lean)
-
-### parsed_collections
-
-Where a helper maps its input through a numeric parser and compacts it, the collection is an Array of Floats, and under a nonempty guard its min, max, and mean are Floats.
-
-- Folder: [shapes/parsed_collections](shapes/parsed_collections/), a rule about the shape of any application's code
-- Reads the signatures after: `numeric_parsers`
-- Conformance: none
-- Takes for true: ordinary Array#compact, min, max, sum, and size on Floats
-- Takes for true: no write of the collection between the guard and the reads
-- Lean model: none
-
-### formatting
-
-A private method that an interpolation calls with a Float extremum or mean, and that returns a String on each normal exit, takes a Float and gives a String.
-
-- Folder: [shapes/formatting](shapes/formatting/), a rule about the shape of any application's code
-- Reads the signatures after: `parsed_collections`
-- Conformance: runs on the gems that the conformances share
-- Takes for true: ordinary CRuby numeric dispatch
-- Takes for true: local bindings follow the nonempty guard
-- Takes for true: RBS describes normal returns; operations may raise for nonfinite operands or intermediate results
-- Lean model: [Formatting.lean](shapes/formatting/Formatting.lean)
 
 ## After the stage `formatted`
 
@@ -649,18 +615,6 @@ A model's create! takes its create record or an Array of them, and where and whe
 - Takes for true: A model that defines where or create! on its class keeps its own
 - Lean model: [QueryConditions.lean](gems/activerecord/query_conditions/QueryConditions.lean)
 
-### record_factories
-
-A model's zero-argument class method that binds Model.create! to a local, writes only known child associations on it, and returns that local: returns the model.
-
-- Folder: [shapes/record_factories](shapes/record_factories/), a rule about the shape of any application's code
-- Reads the signatures after: `model_members`
-- Conformance: runs on the gems that the conformances share
-- Takes for true: Ordinary Active Record create! and has_many collection create!
-- Takes for true: No later override of the factory method, create!, or new
-- Takes for true: The returned record does not establish that no outer transaction rolled back
-- Lean model: [RecordFactories.lean](shapes/record_factories/RecordFactories.lean)
-
 ### relation_class_methods
 
 A model's public class methods called on its relation, run scoped to that relation: untyped members on the relation unless the relation answers the name first.
@@ -695,17 +649,6 @@ select and reselect with the model's own columns on the class, a relation, or a 
 - Takes for true: The model's class body does not define select or reselect, and no module it extends does
 - Takes for true: A record of a relation that selected some columns raises ActiveModel::MissingAttributeError on a reader of another column: the type does not refuse that call
 - Lean model: [SelectedColumns.lean](gems/activerecord/selected_columns/SelectedColumns.lean)
-
-### string_builders
-
-A model's zero-argument class method that builds a string from bounded character/integer ranges, sample on nonempty arrays, and join: returns String.
-
-- Folder: [shapes/string_builders](shapes/string_builders/), a rule about the shape of any application's code
-- Reads the signatures after: `model_members`
-- Conformance: runs on the gems that the conformances share
-- Takes for true: Ordinary Ruby core Range, Array#sample, and Array#join dispatch
-- Takes for true: No later override of the builder method
-- Lean model: [StringBuilders.lean](shapes/string_builders/StringBuilders.lean)
 
 ### validations
 

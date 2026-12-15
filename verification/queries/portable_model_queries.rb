@@ -293,13 +293,11 @@ module PortableModelQueries
     sheet.write.replace(fields)
     sheet.where.replace(query_types)
     sheet.pluck.replace(pluck_types)
-    child_fields = survey.contracts.fetch(name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
-      .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
-    # A model has no alias, validation, factory, string builder, column writer, or order column until the contracts of those find one.
-    sheet.found(enums: enumerations, aliases: [], validations: [], factories: [], string_builders: [],
+    # A model has no alias, validation, column writer, or order column until the contracts of those find one.
+    sheet.found(enums: enumerations, aliases: [], validations: [],
       class_construct: false, construct_parameters: false, writers: [], writers_booted: false, order_columns: [], after_sheets: [], left_arms: [],
       association_contracts: survey.contracts.fetch(name),
-      collection: survey.safe_collections.key?(name), factory_children: child_fields)
+      collection: survey.safe_collections.key?(name))
     sheet
   end
 
@@ -360,7 +358,7 @@ module PortableModelQueries
       pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
       **found.(:collection, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :money_fields, :class_aggregates,
-        :aliases, :nested_attributes, :validations, :factories, :string_builders),
+        :aliases, :nested_attributes, :validations),
       sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] } }
   end
 end

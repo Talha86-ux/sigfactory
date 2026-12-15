@@ -16,9 +16,8 @@ require_relative "portable_numeric"
 module Contracts
   class NumericParsers < Contract
     about "A private method that a helper maps each String of its input through, and that gives a literal Float, to_f, or nil, takes a String and gives a Float or nil."
-    # Where the chain typed these parsers: after the tallies of the object
-    # classes, before the notes on the parsed collections.
-    after "tally"
+    # Where the chain typed these parsers: after the object classes.
+    after "objects"
 
     # It reads Ruby's own String and Float methods, and no gem.
     observed_by "numeric_parsers_conformance"

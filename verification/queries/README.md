@@ -106,14 +106,6 @@ Literal `validates` declarations on known string columns are a contract
 of their own, in
 [contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md).
 
-A zero-argument class factory that binds `Model.create!` to a local and
-writes known child associations is a contract of its own, in
-[contracts/shapes/record_factories](../contracts/shapes/record_factories/README.md).
-
-Nested maps over literal integer ranges that build a string from sampled
-letters and joins are a contract of their own, in
-[contracts/shapes/string_builders](../contracts/shapes/string_builders/README.md).
-
 [ModelQuery.lean](../lean/ModelQuery.lean) models the nominal record type across
 filtering and the result shape for single and batch construction. The
 certificate checks the schema-derived fields and return types parsed

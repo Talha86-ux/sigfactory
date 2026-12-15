@@ -380,20 +380,11 @@ A separate Rails conformance shows that an association
 projection can still include nil from an unsaved record even when the
 database column has a NOT NULL constraint.
 
-### Selecting from a nonempty tally
-
-The tally contract moved to [contracts/shapes/tally](../contracts/shapes/tally/README.md). It puts its notes in the checked files that the place `effects` hands on, and the numeric stages read those files.
-
 ### Optional numeric results
 
-Numeric parsers and the lists they make are contracts of their own:
+Numeric parsers are a contract of their own:
 [contracts/shapes/numeric_parsers](../contracts/shapes/numeric_parsers/README.md)
-types the parser, and [contracts/shapes/parsed_collections](../contracts/shapes/parsed_collections/README.md)
-notes the list and its extrema and mean in the checker copy.
-
-### Numeric formatting
-
-Numeric formatting is a folder contract: [contracts/shapes/formatting](../contracts/shapes/formatting/README.md).
+types the parser.
 
 The Steepfile reads the standard libraries the app requires by a literal `require` and that the rbs gem ships, and `date` when the app names `Date` or `DateTime`. `Open3.capture2e` also takes an environment hash and spawn options, as Ruby's own `Open3` does.
 

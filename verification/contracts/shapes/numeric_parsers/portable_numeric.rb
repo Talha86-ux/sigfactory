@@ -2,12 +2,10 @@
 
 require_relative "../../../models/portable_schema"
 require_relative "../objects/portable_objects"
-require_relative "../tally/portable_tally"
+require_relative "portable_tally"
 
-# The shared part of the numeric contracts (contracts/shapes/numeric_parsers
-# and contracts/shapes/parsed_collections) and of the formatting contract: where a
-# helper maps a collection through a parser and compacts it, and the
-# extrema and the mean of that collection under a nonempty guard.
+# Where a helper maps a collection through a parser and compacts it, for
+# the numeric parsers contract.
 #
 # Boundary: this file reads Ruby text. It writes no signature and no note.
 module PortableNumeric
@@ -44,47 +42,5 @@ module PortableNumeric
       next unless arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == param.requireds.first.name
       { parser: dependent.name, line: node.location.start_line, column: node.location.start_column, collection: node.name }
     end
-  end
-
-  def self.nonempty_guard?(node, collection)
-    return false unless node.is_a?(Prism::IfNode) && node.statements.is_a?(Prism::StatementsNode)
-    condition = node.predicate
-    return false unless condition.is_a?(Prism::CallNode) && condition.name == :> &&
-                        !condition.block && !condition.safe_navigation? &&
-                        PortableTally.call?(condition.receiver, collection, :size) &&
-                        !condition.receiver.block && !condition.receiver.arguments
-    args = condition.arguments&.arguments
-    args&.one? && args.first.is_a?(Prism::IntegerNode) && args.first.value >= 0
-  end
-
-  def self.mean?(node, collection)
-    return false unless node.is_a?(Prism::CallNode) && node.name == :/ && !node.block && !node.safe_navigation?
-    args = node.arguments&.arguments
-    args&.one? && simple_call(node.receiver, :sum) && simple_call(args.first, :size) &&
-      PortableTally.call?(node.receiver, collection, :sum) && PortableTally.call?(args.first, collection, :size)
-  end
-
-  def self.annotation_sites(helper, use)
-    statements = helper.body.body
-    index = statements.index do |node|
-      node.location.start_line == use[:line] && node.location.start_column == use[:column]
-    end
-    return [] unless index
-    collection = use[:collection]
-    annotations = [[statements.fetch(index), "::Array[::Float]", "compact"]]
-    branch = statements[index + 1]
-    return annotations unless nonempty_guard?(branch, collection)
-    branch.statements.body.each do |assignment|
-      break unless assignment.is_a?(Prism::LocalVariableWriteNode) && assignment.name != collection
-      call = assignment.value
-      if %i[min max].any? { simple_call(call, _1) && PortableTally.call?(call, collection, _1) }
-        annotations << [assignment, "::Float", call.name.to_s]
-      elsif mean?(call, collection)
-        annotations << [assignment, "::Float", "mean"]
-      else
-        break
-      end
-    end
-    annotations
   end
 end

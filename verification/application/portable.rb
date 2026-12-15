@@ -404,9 +404,8 @@ module Portable
     # follow one another at this place; the chain keeps the measure after
     # each under its old name. The action contract puts notes in the
     # checked files, and from there the measure reads the files with them
-    # (`checked`). The tally and numeric contracts put notes in them too,
-    # and the stages after the formatting contract read them as
-    # `summarized`.
+    # (`checked`). The numeric contract puts notes in them too, and the
+    # stages after this place read them as `summarized`.
     formatted, _, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
     report[:propagated] = contracts.measured("flow") || report[:testing]
     report[:updated] = contracts.measured("updates") || report[:propagated]
@@ -416,20 +415,17 @@ module Portable
     report[:refined] = contracts.measured("scalars") || report[:commands]
     report[:declared] = contracts.measured("constants") || report[:refined]
     report[:constructed] = contracts.measured("objects") || report[:declared]
-    report[:tallied] = contracts.measured("tally") || report[:constructed]
     # The effect probe at the end reads the signatures as they stood after
     # the effect contract.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
-    report[:parsed] = contracts.measured("numeric_parsers") || report[:tallied]
-    report[:aggregated] = contracts.measured("parsed_collections") || report[:parsed]
-    report[:formatted] = contracts.measured("formatting") || report[:aggregated]
+    report[:parsed] = contracts.measured("numeric_parsers") || report[:constructed]
     # From here to the application's surface, each stage reads the
     # signatures and the measure of whatever ran before it under one name
     # (`web`, `measured`), and each stage that is a contract has a place
     # after it. So a stage leaves the chain for a folder with its own lines
     # alone, and two neighbours can leave in either order.
-    web, measured = contracts.stage("formatted", formatted, report[:formatted]) { measure(summarized, _1) }
-    report[:parameterized] = contracts.measured("strong_parameters") || report[:formatted]
+    web, measured = contracts.stage("formatted", formatted, report[:parsed]) { measure(summarized, _1) }
+    report[:parameterized] = contracts.measured("strong_parameters") || report[:parsed]
     report[:routed] = measured
 
     # The stages from here on check copies of the files that they
@@ -558,7 +554,7 @@ module Portable
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
     keep_checked(response_files, hinted, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
-    %i[core generated testing propagated updated linked dispatched commands refined declared constructed tallied parsed aggregated formatted parameterized routed with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
+    %i[core generated testing propagated updated linked dispatched commands refined declared constructed parsed parameterized routed with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
     puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
     puts "saved_world #{report[:saved_world].transform_values { _1.is_a?(Array) ? _1.size : _1 }}" if report[:saved_world]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle

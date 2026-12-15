@@ -19,7 +19,7 @@ class GuardTypesTest < Minitest::Test
   PREMISE = C::Premise.new(gem: "teller", path: PATH, key: MAKER, bodies: %w[aa])
   GUARD = C::Guard.new(owner: OWNER, gem: "teller", path: PATH, callback: "authenticate_%{scope}!", callback_shape: "(?untyped opts)",
                        reader: "current_%{scope}", test: "%{scope}_signed_in?", type: "() -> ::%{model}", clears: %w[sign_out],
-                       kept: "@current_%{scope}", generator: MAKER, expands: "tellers")
+                       calls: %w[on_duty?], kept: "@current_%{scope}", generator: MAKER, expands: "tellers")
   TELLERS = C::Contract.new(name: "teller/helpers", premises: [PREMISE], typed: [], guards: [GUARD], assumed: ["a session holds one customer"])
   INTERFACE = <<~RBS
     module Sigfactory
@@ -31,7 +31,7 @@ class GuardTypesTest < Minitest::Test
     end
   RBS
 
-  NAMES = { "authenticate_customer!" => [F::Parameter.new(kind: "opt", name: "opts")], "current_customer" => [], "customer_signed_in?" => [] }.freeze
+  NAMES = { "authenticate_customer!" => [F::Parameter.new(kind: "opt", name: "opts")], "current_customer" => [], "customer_signed_in?" => [], "on_duty?" => [] }.freeze
 
   # The shop's facts with the library's module and the app's answers for
   # it: by default the ones under which the guard stands.
@@ -71,6 +71,17 @@ class GuardTypesTest < Minitest::Test
     assert_equal [false], guards(facts(held:)).map(&:library)
   end
 
+  # The library's callback calls a method of its module on self, so a
+  # class of the app that answers it ahead changes what the callback
+  # does: its body is then the app's, and only Guards' one statement
+  # can guard.
+  def test_a_method_the_callback_calls_that_the_app_answers_leaves_the_guard_to_the_app
+    held = { "on_duty?" => { ahead: [F::Ahead.new(name: "ApplicationController", kind: "class")] } }
+
+    assert_equal [false], guards(facts(held:)).map(&:library)
+    assert_includes reasons(facts(held:)).first, "here something answers on_duty? ahead of #{OWNER}"
+  end
+
   def test_a_guard_stands_only_where_the_reader_and_the_test_are_the_librarys
     {
       { body: { digest: "bb" } } => "only while Teller::Helpers.define_helpers of teller is the method it checked, and here the app's teller 1.0.0 has a body of that method that sigfactory has not checked",
@@ -93,7 +104,8 @@ class GuardTypesTest < Minitest::Test
   end
 
   def test_the_app_is_asked_about_the_three_names
-    assert_equal [[OWNER, "%{scope}_signed_in?", "tellers"], [OWNER, "authenticate_%{scope}!", "tellers"], [OWNER, "current_%{scope}", "tellers"]], C.typed([TELLERS])
+    assert_equal [[OWNER, "%{scope}_signed_in?", "tellers"], [OWNER, "authenticate_%{scope}!", "tellers"], [OWNER, "current_%{scope}", "tellers"], [OWNER, "on_duty?", nil]],
+                 C.typed([TELLERS])
   end
 
   def test_the_shipped_file_keeps_the_guard

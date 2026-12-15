@@ -838,7 +838,7 @@ class BootedContractsTest < Minitest::Test
   def guarded(dir)
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionview", LOOKUP))).find { _1.key == REGISTER }.digest
     guard = C::Guard.new(owner: "ActionView::LookupContext::Accessors", gem: "actionview", path: LOOKUP, callback: "admit_%{scope}", callback_shape: "()",
-                         reader: "%{scope}", test: "%{scope}_signed", type: "() -> ::%{model}", clears: [], kept: nil, generator: REGISTER, expands: "devise_mappings")
+                         reader: "%{scope}", test: "%{scope}_signed", type: "() -> ::%{model}", clears: [], calls: [], kept: nil, generator: REGISTER, expands: "devise_mappings")
     [C::Contract.new(name: "admits", premises: [C::Premise.new(gem: "actionview", path: LOOKUP, key: REGISTER, bodies: [body])], typed: [], guards: [guard],
                      assumed: ["each mapping keeps its class"])]
   end

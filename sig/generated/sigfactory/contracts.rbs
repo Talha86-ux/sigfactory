@@ -132,7 +132,10 @@ module Sigfactory
     # the guard is a template, as a member is; callback_shape is the
     # callback's parameters as a skeleton writes them, and the reader and
     # the test take none. clears are the methods that can change the
-    # reader's value, and kept the variable it keeps its value in.
+    # reader's value, and kept the variable it keeps its value in. calls
+    # are the library's methods that the callback's body calls on self, as
+    # Devise's calls devise_controller? and warden: a class of the app
+    # that answers one of them changes what the callback does.
     class Guard < Data
       attr_reader owner(): String
 
@@ -152,18 +155,20 @@ module Sigfactory
 
       attr_reader clears(): Array[String]
 
+      attr_reader calls(): Array[String]
+
       attr_reader kept(): String?
 
       attr_reader generator(): String?
 
       attr_reader expands(): String?
 
-      def self.new: (String owner, String gem, String path, String callback, String callback_shape, String reader, String test, String type, Array[String] clears, String? kept, String? generator, String? expands) -> instance
-                  | (owner: String, gem: String, path: String, callback: String, callback_shape: String, reader: String, test: String, type: String, clears: Array[String], kept: String?, generator: String?, expands: String?) -> instance
+      def self.new: (String owner, String gem, String path, String callback, String callback_shape, String reader, String test, String type, Array[String] clears, Array[String] calls, String? kept, String? generator, String? expands) -> instance
+                  | (owner: String, gem: String, path: String, callback: String, callback_shape: String, reader: String, test: String, type: String, clears: Array[String], calls: Array[String], kept: String?, generator: String?, expands: String?) -> instance
 
-      def self.members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :kept, :generator, :expands ]
+      def self.members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :calls, :kept, :generator, :expands ]
 
-      def members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :kept, :generator, :expands ]
+      def members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :calls, :kept, :generator, :expands ]
     end
 
     # assumed holds what the type takes for granted and cannot show, each

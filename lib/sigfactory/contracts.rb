@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 7 #: Integer
+    FORMAT = 8 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -106,7 +106,10 @@ module Sigfactory
     # the guard is a template, as a member is; callback_shape is the
     # callback's parameters as a skeleton writes them, and the reader and
     # the test take none. clears are the methods that can change the
-    # reader's value, and kept the variable it keeps its value in.
+    # reader's value, and kept the variable it keeps its value in. calls
+    # are the library's methods that the callback's body calls on self, as
+    # Devise's calls devise_controller? and warden: a class of the app
+    # that answers one of them changes what the callback does.
     Guard = Data.define(
       :owner, #: String
       :gem, #: String
@@ -117,6 +120,7 @@ module Sigfactory
       :test, #: String
       :type, #: String
       :clears, #: Array[String]
+      :calls, #: Array[String]
       :kept, #: String?
       :generator, #: String?
       :expands #: String?
@@ -193,6 +197,7 @@ module Sigfactory
       rows = contracts.flat_map(&:typed).map { [_1.owner, _1.name, _1.expands] } #: Array[[String, String, String?]]
       contracts.flat_map(&:guards).each do |guard|
         [guard.callback, guard.reader, guard.test].each { rows << [guard.owner, _1, guard.expands] }
+        guard.calls.each { rows << [guard.owner, _1, nil] }
       end
       rows.uniq.sort_by { [_1, _2, _3.to_s] }
     end
@@ -386,7 +391,8 @@ module Sigfactory
       guard = Guard.new(owner: string(row["owner"], "#{at}.owner"), gem: string(row["gem"], "#{at}.gem"), path: string(row["path"], "#{at}.path"),
                         callback: string(row["callback"], "#{at}.callback"), callback_shape: string(row["callback_shape"], "#{at}.callback_shape"),
                         reader: string(row["reader"], "#{at}.reader"), test: string(row["test"], "#{at}.test"), type: string(row["type"], "#{at}.type"),
-                        clears: list(row["clears"], "#{at}.clears").map { string(_1, "#{at}.clears") }, kept: optional(row, "kept", at),
+                        clears: list(row["clears"], "#{at}.clears").map { string(_1, "#{at}.clears") },
+                        calls: list(row["calls"], "#{at}.calls").map { string(_1, "#{at}.calls") }, kept: optional(row, "kept", at),
                         generator: optional(row, "generator", at), expands: optional(row, "expands", at))
       unless guard.expands.nil? == [guard.callback, guard.reader, guard.test, guard.type, guard.kept.to_s].none? { _1.include?("%{") }
         raise Invalid, "#{at}: a guard names the values it is filled with (expands) exactly when a name or its type holds %{...}"

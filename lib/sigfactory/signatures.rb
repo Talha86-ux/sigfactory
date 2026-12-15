@@ -1573,7 +1573,15 @@ module Sigfactory
 
             interface = Signatures.guard_interface(guard.callback)
             @guard_types[interface] = "def #{guard.reader}: #{guard.type}"
-            library = (found.dig(guard.callback, 1)&.ahead || []).empty? && found.dig(guard.callback, 0).nil?
+            # The library's callback guards only where its body runs as it
+            # was checked: nothing answers it, or a method it calls on
+            # self, ahead of the library's module.
+            called = guard.calls.select { |name| (answers&.find { _1.owner == guard.owner && _1.name == name }&.ahead || []).any? }
+            library = (found.dig(guard.callback, 1)&.ahead || []).empty? && found.dig(guard.callback, 0).nil? && called.empty?
+            unless called.empty?
+              leave(guard.owner, subject, "sigfactory reads #{guard.callback} as the app's own callback, since here something answers #{called.join(' and ')} ahead of #{guard.owner}",
+                    "remove the def of #{called.join(' and ')} from the app's controllers if it is not needed")
+            end
             @guards << Guards::Guard.new(callback: guard.callback, reader: guard.reader, test: guard.test, type: interface, clears: guard.clears,
                                          kept: guard.kept, library:)
             stood.contract.assumed.each { @assumed << ["#{guard.owner}##{guard.callback}", _1] }

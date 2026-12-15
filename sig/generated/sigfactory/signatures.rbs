@@ -660,6 +660,13 @@ module Sigfactory
       # : (String?) -> String?
       def url_helpers_of: (String?) -> String?
 
+      # Whether the signature of the class or module includes the route
+      # interfaces. A class whose superclass is the app's and includes the
+      # same helpers inherits them.
+      # @rbs namespace: Facts::Namespace
+      # : (Facts::Namespace) -> bool
+      def includes_route_helpers?: (Facts::Namespace) -> bool
+
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
       # @rbs name: String
@@ -789,7 +796,7 @@ module Sigfactory
       # Each route helper returns a String. Its arguments fill the route's
       # parts by position or by name, or come as a record or options, so
       # they stay untyped. A helper that one of the app's own signature files
-      # declares is the app's.
+      # declares where the helpers meet it is the app's.
       # : () -> String
       def route_helpers: () -> String
 
@@ -804,6 +811,19 @@ module Sigfactory
       # routes are the ones in reach.
       # : () -> String
       def mounted_helpers: () -> String
+
+      # Whether one of the app's own signature files declares the method
+      # where the route interfaces meet it: on a class or module whose
+      # signature includes them, or in a module or an interface that one of
+      # those includes, and on the url_helpers module, which extends them.
+      # RBS refuses a class that gets one method from its own declaration
+      # and an interface, or from two interfaces, so there the app's
+      # declaration wins. A declaration on any other class leaves the
+      # helpers alone: the interfaces are shared by every includer, so one
+      # unrelated method of the same name would take the helper from all.
+      # @rbs name: String
+      # : (String) -> bool
+      def route_helper_declared?: (String) -> bool
     end
 
     # One class or module of the app's, exact in what Ruby shows of its shape
@@ -847,8 +867,6 @@ module Sigfactory
       # : () -> Array[String]
       def queries: () -> Array[String]
 
-      # A class whose superclass is the app's and includes the same helpers
-      # inherits them.
       # : () -> Array[String]
       def route_helpers: () -> Array[String]
 

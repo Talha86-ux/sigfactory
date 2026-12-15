@@ -188,7 +188,6 @@ module Sigfactory
     # whether it is an alias, and its members.
     def initialize #: void
       @entries = {} #: Hash[String, Hash[Symbol, untyped]]
-      @app_methods = Set.new #: Set[String]
       @namespaces = [] #: Array[FalseSignatures::Claims::Namespace]
       @constants = [] #: Array[FalseSignatures::Claims::Constant]
       @methods = [] #: Array[FalseSignatures::Claims::Method]
@@ -202,14 +201,11 @@ module Sigfactory
     # declaration names its superclass or a self type, and its members.
     attr_reader :entries #: Hash[String, Hash[Symbol, untyped]]
 
-    # The instance methods the app's own signature files declare, by name.
-    attr_reader :app_methods #: Set[String]
-
     # Two reads that declare the same things are equal, whichever way each
     # read the library files.
     # @rbs other: untyped
     #: (untyped) -> bool
-    def ==(other) = other.is_a?(Declarations) && entries == other.entries && app_methods == other.app_methods && claims == other.claims
+    def ==(other) = other.is_a?(Declarations) && entries == other.entries && claims == other.claims
 
     # Adds the entries of a later read, as if its declarations came after
     # these: a later list of type parameters wins, and the rest add up.
@@ -240,7 +236,6 @@ module Sigfactory
       decls.each { walk(_1, RBS::Namespace.root) }
       return self unless app
 
-      decls.each { collect_methods(_1) }
       decls.each { claim(_1, RBS::Namespace.root, [], directives) }
       self
     end
@@ -262,12 +257,6 @@ module Sigfactory
       end
       FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods)
     end
-
-    # Whether one of the app's own signature files declares an instance
-    # method of the name anywhere: in a class, a module, or an interface.
-    # @rbs name: String
-    #: (String) -> bool
-    def app_method?(name) = @app_methods.include?(name)
 
     # @rbs name: String
     #: (String) -> bool
@@ -367,23 +356,6 @@ module Sigfactory
 
       parts = owner.split("::")
       parts.size.downto(0).map { [*parts.first(_1), written].join("::") }.find { @entries.key?(_1) }
-    end
-
-    # @rbs decl: untyped
-    #: (untyped) -> void
-    def collect_methods(decl)
-      case decl
-      when RBS::AST::Members::MethodDefinition
-        @app_methods << decl.name.to_s unless decl.kind == :singleton
-      when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
-        name = decl.name.to_s
-        @app_methods << name unless decl.kind == :singleton || decl.is_a?(RBS::AST::Members::AttrWriter)
-        @app_methods << "#{name}=" unless decl.kind == :singleton || decl.is_a?(RBS::AST::Members::AttrReader)
-      when RBS::AST::Members::Alias
-        @app_methods << decl.new_name.to_s unless decl.kind == :singleton
-      when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module, RBS::AST::Declarations::Interface
-        decl.members.each { collect_methods(_1) }
-      end
     end
 
     # What one declaration of the app's claims, and each declaration in it.

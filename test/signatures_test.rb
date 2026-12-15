@@ -486,6 +486,25 @@ class SignaturesTest < Minitest::Test
     RBS::Parser.parse_signature(routes)
   end
 
+  # The route interfaces are shared by every class that includes them, so
+  # a method of the same name on a class that does not include them takes
+  # no helper from the others. Where the helpers meet the app's method, in
+  # the including class or in an interface it includes, RBS would refuse
+  # the two definitions, and the app's declaration wins.
+  def test_a_route_helper_stays_unless_the_app_declares_it_where_the_helpers_meet_it
+    unrelated = { "sig/ledger.rbs" => "class Ledger\n  def order_path: () -> Integer\n  def main_app: () -> Ledger\n  def polymorphic_url: () -> Integer\nend\n" }
+    routes = written_with(unrelated).fetch("_route_helpers.rbs")
+    assert_includes routes, "  def order_path: (*untyped, **untyped) -> ::String\n"
+    assert_includes routes, "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n"
+    assert_includes routes, "  def polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
+
+    met = { "sig/receipt_link.rbs" => "interface _Linked\n  def order_path: () -> Integer\nend\nclass ReceiptLink\n  include _Linked\nend\n" }
+    routes = written_with(met).fetch("_route_helpers.rbs")
+    refute_includes routes, "def order_path:"
+    assert_includes routes, "  def order_url: (*untyped, **untyped) -> ::String\n"
+    RBS::Parser.parse_signature(routes)
+  end
+
   # Ruby's order of parameters that RBS has no spelling for takes anything
   # in that place, never a narrower list.
   def test_parameters_ruby_orders_and_rbs_cannot_spell_take_anything

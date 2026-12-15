@@ -111,9 +111,6 @@ module Sigfactory
     # declaration names its superclass or a self type, and its members.
     attr_reader entries: Hash[String, Hash[Symbol, untyped]]
 
-    # The instance methods the app's own signature files declare, by name.
-    attr_reader app_methods: Set[String]
-
     # Two reads that declare the same things are equal, whichever way each
     # read the library files.
     # @rbs other: untyped
@@ -146,12 +143,6 @@ module Sigfactory
     # @rbs known: ^(String) -> bool
     # : (?^(String) -> bool) -> FalseSignatures::Claims
     def claims: (?^(String) -> bool) -> FalseSignatures::Claims
-
-    # Whether one of the app's own signature files declares an instance
-    # method of the name anywhere: in a class, a module, or an interface.
-    # @rbs name: String
-    # : (String) -> bool
-    def app_method?: (String) -> bool
 
     # @rbs name: String
     # : (String) -> bool
@@ -223,10 +214,6 @@ module Sigfactory
     # @rbs written: String
     # : (String, String) -> String?
     def mixin_name: (String, String) -> String?
-
-    # @rbs decl: untyped
-    # : (untyped) -> void
-    def collect_methods: (untyped) -> void
 
     # What one declaration of the app's claims, and each declaration in it.
     # context holds the names of the declarations around it, innermost

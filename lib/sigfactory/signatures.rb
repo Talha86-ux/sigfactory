@@ -1093,6 +1093,16 @@ module Sigfactory
       #: (String?) -> String?
       def url_helpers_of(name) = name && @facts.namespace(name)&.url_helpers
 
+      # Whether the signature of the class or module includes the route
+      # interfaces. A class whose superclass is the app's and includes the
+      # same helpers inherits them.
+      # @rbs namespace: Facts::Namespace
+      #: (Facts::Namespace) -> bool
+      def includes_route_helpers?(namespace)
+        helpers = namespace.url_helpers or return false
+        !(namespace.kind == "class" && url_helpers_of(namespace.superclass) == helpers)
+      end
+
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
       # @rbs name: String
@@ -1467,12 +1477,12 @@ module Sigfactory
       # Each route helper returns a String. Its arguments fill the route's
       # parts by position or by name, or come as a record or options, so
       # they stay untyped. A helper that one of the app's own signature files
-      # declares is the app's.
+      # declares where the helpers meet it is the app's.
       #: () -> String
       def route_helpers
         { "_RouteUrlHelpers" => "_url", "_RoutePathHelpers" => "_path" }.map do |interface, suffix|
           methods = @facts.route_helpers.filter_map do |name|
-            next unless name.end_with?(suffix) && !@declared.app_method?(name)
+            next unless name.end_with?(suffix) && !route_helper_declared?(name)
 
             "def #{Signatures.method_name(name)}: (*untyped, **untyped) -> ::String"
           end
@@ -1485,7 +1495,7 @@ module Sigfactory
       # Rails signatures already give them to url_helpers' own module.
       #: () -> String
       def polymorphic_routes
-        methods = POLYMORPHIC_ROUTES.reject { @declared.app_method?(_1) }.map do |name|
+        methods = POLYMORPHIC_ROUTES.reject { route_helper_declared?(_1) }.map do |name|
           "  def #{name}: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n"
         end
         "interface ::_RoutePolymorphicHelpers\n#{methods.join}end\n"
@@ -1496,8 +1506,24 @@ module Sigfactory
       # routes are the ones in reach.
       #: () -> String
       def mounted_helpers
-        main_app = @declared.app_method?("main_app") ? "" : "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n"
+        main_app = route_helper_declared?("main_app") ? "" : "  def main_app: () -> (::_RoutePathHelpers & ::_RouteUrlHelpers)\n"
         "interface ::_RouteMountedHelpers\n#{main_app}end\n"
+      end
+
+      # Whether one of the app's own signature files declares the method
+      # where the route interfaces meet it: on a class or module whose
+      # signature includes them, or in a module or an interface that one of
+      # those includes, and on the url_helpers module, which extends them.
+      # RBS refuses a class that gets one method from its own declaration
+      # and an interface, or from two interfaces, so there the app's
+      # declaration wins. A declaration on any other class leaves the
+      # helpers alone: the interfaces are shared by every includer, so one
+      # unrelated method of the same name would take the helper from all.
+      # @rbs name: String
+      #: (String) -> bool
+      def route_helper_declared?(name)
+        @facts.namespaces.any? { includes_route_helpers?(_1) && @declared.answers?(_1.name, :instance, name) } ||
+          @declared.answers?(URL_HELPERS_MODULE, :singleton, name)
       end
     end
 
@@ -1577,14 +1603,11 @@ module Sigfactory
         rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[untyped, untyped, untyped]"] : []
       end
 
-      # A class whose superclass is the app's and includes the same helpers
-      # inherits them.
       #: () -> Array[String]
       def route_helpers
-        helpers = @namespace.url_helpers or return []
-        return [] if @namespace.kind == "class" && @writer.url_helpers_of(@namespace.superclass) == helpers
+        return [] unless @writer.includes_route_helpers?(@namespace)
 
-        ROUTE_HELPERS.fetch(helpers).map { "include ::#{_1}" }
+        ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" }
       end
 
       #: () -> Array[String]

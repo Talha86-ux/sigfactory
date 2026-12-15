@@ -296,6 +296,21 @@ An integration test's get, post, assert_response, and assert_select, and the pat
 - Lean model: [Integration.lean](gems/actionpack/integration/Integration.lean)
 - Its certificate also uses the model of: `routes`
 
+### route_parameters
+
+A read of params[:key] in a controller: a String where every route that reaches it gives :key as a required path segment.
+
+- Folder: [gems/actionpack/route_parameters](gems/actionpack/route_parameters/)
+- Reads the signatures after: `routes`
+- Stands on actionpack: 12 lines of 4 files
+- Conformance: runs on the application of the run, booted in its test environment
+- Asks the application: `app/{views,helpers}/**/*.*`
+- Takes for true: a library calls a method of a controller by name only where one of its own modules or classes defines that name
+- Takes for true: a controller of a gem that inherits a controller of the application defines the actions its routes name
+- Takes for true: a Rack application mounted in the routes that is no engine runs no controller of the application
+- Takes for true: no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request
+- Lean model: [RouteParameters.lean](gems/actionpack/route_parameters/RouteParameters.lean)
+
 ### controller_tests
 
 The request helpers of ActionController::TestCase: get, post, patch, put, delete, and head take the keywords of process but method.

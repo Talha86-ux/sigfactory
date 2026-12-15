@@ -303,6 +303,44 @@ end
     end
   end
 
+  def test_a_local_cannot_hide_an_untyped_branch
+    with_probe_shop do |dir|
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeLoose
+          def saved(item, sale, open)
+            value = sale || (open && item)
+            value
+          end
+
+          def explicit(item, sale, open)
+            value = sale || (open && item)
+            return value
+          end
+
+          def replaced(item, sale, open)
+            value = sale || (open && item)
+            value = 1
+            other = sale || (open && item)
+            value
+          end
+        end
+      CODE
+      File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+        class ProbeLoose
+          def saved: (untyped, bool, bool) -> untyped
+          def explicit: (untyped, bool, bool) -> untyped
+          def replaced: (untyped, bool, bool) -> untyped
+        end
+      SIG
+      project = Sigfactory::Project.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      results = project.results([PATH])
+      assert_equal "untyped", results.fetch(0).body
+      assert_equal ["untyped"], results.fetch(1).returns
+      assert_equal "::Integer", results.fetch(2).body
+    end
+  end
+
   private
 
   def with_probe_shop

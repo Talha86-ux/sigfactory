@@ -873,7 +873,7 @@ module Sigfactory
       typing.source_index.method_index.each do |method_name, entry|
         entry.definitions.each do |node|
           body_node = node.type == :def ? node.children[2] : node.children[3]
-          body = body_node ? body_type(body_node, typing) : "nil"
+          body = body_node ? body_type(body_node, typing, parents) : "nil"
           singleton = method_name.is_a?(Steep::SingletonMethodName) || node.type == :defs || in_sclass?(node, parents)
           entries << [
             node.location.expression.begin_pos,
@@ -881,7 +881,7 @@ module Sigfactory
               path: path.to_s, line: node.location.line, owner: method_name.type_name.to_s,
               name: method_name.method_name.to_s, singleton: singleton, body: body,
               body_text: body_text_of(body_node),
-              returns: return_types_of(body_node, typing),
+              returns: return_types_of(body_node, typing, parents),
               built: ends_built?(body_node)
             )
           ]
@@ -977,29 +977,31 @@ module Sigfactory
     # lambda or a nested def returns from itself.
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> Array[String]
-    def return_types_of(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> Array[String]
+    def return_types_of(node, typing, parents)
       return [] unless node.is_a?(::Parser::AST::Node)
 
       found = [] #: Array[String]
-      collect_returns(node, typing, found)
+      collect_returns(node, typing, found, parents)
       found
     end
 
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs found: Array[String]
-    #: (untyped, untyped, Array[String]) -> void
-    def collect_returns(node, typing, found)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Array[String], Hash[untyped, untyped]) -> void
+    def collect_returns(node, typing, found, parents)
       return unless node.is_a?(::Parser::AST::Node)
       return if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
 
       if node.type == :return
-        found << return_value_type(node, typing)
+        found << return_value_type(node, typing, parents)
         return
       end
 
-      node.children.each { collect_returns(_1, typing, found) }
+      node.children.each { collect_returns(_1, typing, found, parents) }
     end
 
     # @rbs node: untyped
@@ -1013,14 +1015,15 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> String
-    def return_value_type(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> String
+    def return_value_type(node, typing, parents)
       case node.children.size
       when 0 then "nil"
-      when 1 then value_type(node.children[0], typing)
+      when 1 then value_type(node.children[0], typing, parents)
       else
         # `return a, b` returns one array: untyped when any of its values is.
-        values = node.children.map { value_type(_1, typing) }
+        values = node.children.map { value_type(_1, typing, parents) }
         values.include?("untyped") ? "untyped" : "[#{values.join(", ")}]"
       end
     end
@@ -1358,9 +1361,10 @@ module Sigfactory
     # on the write it makes, and leaves the whole expression without a type.
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> String
-    def body_type(node, typing)
-      %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? value_type(node.children[0], typing) : value_type(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> String
+    def body_type(node, typing, parents)
+      %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? value_type(node.children[0], typing, parents) : value_type(node, typing, parents)
     end
 
     # The type Steep gives a value, or untyped when a call in it chose one
@@ -1369,9 +1373,10 @@ module Sigfactory
     # overload alone, as `Array(x)` gives the empty tuple of `Array(nil)`.
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> String
-    def value_type(node, typing)
-      overload_by_untyped?(node, typing) || untyped_part?(node, typing) ? "untyped" : type_of(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> String
+    def value_type(node, typing, parents)
+      overload_by_untyped?(node, typing) || untyped_part?(node, typing, parents) ? "untyped" : type_of(node, typing)
     end
 
     # Whether a value the node can end with is untyped. Steep joins the
@@ -1379,8 +1384,9 @@ module Sigfactory
     # of the whole would leave out every value y can be.
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> bool
-    def untyped_part?(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, ?Hash[untyped, untyped]) -> bool
+    def untyped_part?(node, typing, parents = {})
       return false unless node.is_a?(::Parser::AST::Node)
 
       parts = case node.type
@@ -1392,7 +1398,37 @@ module Sigfactory
               when :resbody then [node.children[2]]
               when :ensure then [node.children[0]]
               end
-      parts ? parts.any? { untyped_part?(_1, typing) } : untyped_value?(node, typing)
+      return parts.any? { untyped_part?(_1, typing, parents) } if parts
+      return true if untyped_value?(node, typing)
+
+      node.type == :lvar && lost_branch?(node, typing, parents)
+    end
+
+    # Steep may drop an untyped branch when it joins two types. A local
+    # then carries the smaller type to a return. Look back to its last
+    # direct write in the enclosing statements, stopping at a new scope.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> bool
+    def lost_branch?(node, typing, parents)
+      name = node.children.first
+      while (parent = parents[node])
+        break if LOCAL_SCOPES.include?(parent.type) || %i[block numblock itblock].include?(parent.type)
+
+        if %i[begin kwbegin].include?(parent.type)
+          parent.children.take_while { !_1.equal?(node) }.reverse_each do |statement|
+            next unless statement.type == :lvasgn && statement.children.first == name
+
+            value = statement.children[1]
+            # A local assigned an untyped value can have been narrowed
+            # since. Only follow a join that looked typed to the checker.
+            return !!value && !untyped_value?(value, typing) && untyped_part?(value, typing)
+          end
+        end
+        node = parent
+      end
+      false
     end
 
     # Whether a call in the node passes an untyped argument to a method

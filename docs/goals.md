@@ -1,19 +1,41 @@
-# Research goals
+# Goals
 
-The goal is to take a large Ruby or Rails application with no type definitions, recover the types of its code and all its locked dependencies, verify the recovered contracts, and use them to refactor safely.
-The inputs are the application's source, Ruby and Rails runtime, `Gemfile.lock`, the selected gem archives, and the database schema.
-The resulting RBS environment should let a checker run on the application without an external RBS collection.
+## The goal
+
+A person who develops a Rails application adds sigfactory, and the application can be type checked and refactored with almost no signature written by hand.
+
+Two things must be true for that, and they are the goal:
+
+1. **The check tells the truth.** `sigfactory check` runs on the application with Steep or scarp, and every line it prints is a real fault of the code or a real gap in what the application states. A type sigfactory writes is exact or `untyped`, never close. A false "may be nil" is a bug of sigfactory, even when the type that caused it is right.
+2. **Almost nothing is left for a person to write.** A refactoring tool that renames a method only where the types prove every call that reaches it can rename nine of ten of the application's methods, with the signatures sigfactory wrote and nothing else. What stays `untyped` is listed with its reason, and the few types a person can add are listed in the order of how much they settle.
+
+The goal is Rails first. A plain Ruby project, a library's new release on the day it comes out, and a 1.0 release come after the yardstick below passes 80% on the targets.
+
+## Where types come from
+
+A type comes from one of four places. Each is exact or leaves the slot `untyped` with its reason.
+
+1. **The booted application's facts.** Columns, associations, enums, routes, the classes and modules of the application's code and where each method is defined. Reflect reads them in the booted application.
+2. **Contracts on library methods.** A contract says what a public method of a library takes and returns, in the words of the application's facts. sigfactory ships a contract only where it stands on the method bodies the application's lock holds ([the premise sigfactory adds](#the-premise-sigfactory-adds)).
+3. **The application's own code, in the order it depends on itself.** Once the facts and the contracts type some values, the checker types more: the result of a method from its body, an instance variable from what is written to it, a parameter from what every caller passes. Each newly typed method types the code that calls it. sigfactory asks the checker, writes what it settled, and asks again until nothing changes. A type is written only where every way into it is seen: an instance variable only where every read follows a write, a parameter only where every call is seen and every argument is typed.
+4. **A person, for what no code says.** Data from outside the application (parsed JSON, a value a request carries) and a name made at run time. sigfactory reports the place a type was first lost (its root) and how many calls and methods a type there would settle, so a person writes the few that matter most.
+
+The templates are part of the application's code. A method a template calls, and a value a template reads, count as calls the checker must see.
+
+Three things never give a type:
+
+- running the application's tests, or watching it run in production;
+- how a body uses a value ("it calls `downcase`, so it is a String");
+- a rule that asks the application to be written another way.
 
 ## The ideal
 
-A person who develops a Rails application adds sigfactory, and the application has RBS that Steep or scarp can check.
-This works for any application, on any release of Rails and of its other gems, on the day the release comes out.
-
+This works for any application, on any release of Rails and of its other gems.
 For that, sigfactory holds no signature files for gems, and it does not change when a library has a new release.
 It holds a small set of axioms and a way to derive the rest from them, on the application's own machine:
 
 - **Axioms.** What Ruby's core and its standard library do, as the signatures that come with RBS itself say, and rules that give the type of a piece of code from its shape: a reader, a delegation, a lookup in a table. Each rule is proved once in Lean, for every code of that shape.
-- **Facts.** What the booted application and its locked gems are: the columns, the associations, the routes, the tables that constants hold, and where each method is defined.
+- **Facts.** What the booted application and its locked gems are.
 - **Theorems.** The application's signatures. Each one follows from the axioms and the facts, with evidence that a second person or agent can check.
 
 In this picture nothing is about one gem or one version, so the same sigfactory serves every application.
@@ -35,84 +57,64 @@ This is knowledge of Rails, and sigfactory holds it. The public API changes slow
 Four rules keep the work near the ideal:
 
 1. **A contract is about the public API.** It says what a public method takes and returns in the words of the application's facts. It does not say how Rails writes the method.
-2. **The application's own gems decide whether a contract applies.** A conformance calls the public API on the gems the application locks, and the result must fit the contract's model. No person reads the new release. Where the behavior differs, the type becomes `untyped`. It never becomes wrong.
+2. **The application's own gems decide whether a contract applies.** A contract is keyed on the method bodies it stands on, never on a gem version. Where the application's lock holds another body, or the application or a gem puts another method ahead of it, or the application writes what the method reads, the type becomes `untyped`. It never becomes wrong.
 3. **Reading the internals is a grade, not a gate.** A conformance shows the behavior for the inputs it tried. A body of an internal method that a person or an agent read against the contract moves the claim toward every input. So does a shape rule, by machine, wherever the code has a shape it knows. A contract with neither still applies when its conformance passes, and its record says which grade it has.
-4. **What has no contract stays exact in shape and `untyped` in type.** A gem that no contract names gets its classes, modules, and methods from the booted application, with `untyped` for what is not known. That needs nothing from sigfactory for that gem.
+4. **What has no contract stays exact in shape and `untyped` in type.** A gem that no contract names gets its classes, modules, and methods from the booted application, with `untyped` for what is not known.
 
 A conformance writes only what it made: a database in memory, tables of its own in a database that the run names, and the output folder. It does not read or write the application's data.
 
-**Where a conformance runs** (decided 2026-12-14). A user's machine runs no conformance by default.
-A conformance runs where sigfactory is built, once for each method body that no run has seen, and leaves an observation record: the methods it ran, each with a digest of its body.
-The key of a record is those bodies, never a gem version.
-On the user's machine sigfactory reads the gems of the application's lock as text and compares.
-A contract applies there when every body its record names is the same body in those gems, so the application's own gems still decide (rule 2), by what they hold and not by a run.
-Where a body differs, the contract's types become `untyped`, and sigfactory names the methods that changed.
-A comparison cannot stand for everything, and the rest is said plainly: a method written in C and a value a database returns are keyed on the Ruby and on the adapter; the application's configuration, schema, and routes are facts read from the booted application; and a new body that fits no shape rule needs one run somewhere before its contract applies again.
-sigfactory designs no way to run a conformance on a user's machine until a measurement shows the need for one.
+A user's machine runs no conformance and no Lean (decided 2026-12-14). Both run where sigfactory is built. On the user's machine sigfactory reads the bodies in the application's lock as text and compares their digests with the bodies a contract was checked for. A method written in C and a value a database returns are keyed on the Ruby and on the adapter; the application's configuration, schema, and routes are facts read from the booted application.
 
-These rules are the direction. [The verification plan](../verification/PLAN.md) says which of them the pipeline holds today; the comparison on a user's machine is not built yet.
+[The verification plan](../verification/PLAN.md) says which of these rules the pipeline holds today.
 
-### How far from the ideal
+## The yardstick
 
-Three numbers say how far the work is from the ideal. Report them with the others below.
+The [Targets workflow](../.github/workflows/targets.yml) runs the released gem on each target application three times a day and keeps the numbers on the `targets` branch. Progress is these numbers, compared between two runs:
 
-1. After a library release, the share of an application's types that stay, with no change to sigfactory and no reading. The ideal is all of them.
-2. The count of contracts, which is the count of things sigfactory states about a public API. It grows with the features of Rails that applications use, not with releases.
-3. For each contract on a lock, its grade: applied on the conformance alone, or also on reviewed bodies, or also on a shape rule.
+1. **Renamable methods.** The share of the application's methods that the refactoring tool renames with sigfactory's signatures alone. Reported twice: of all methods, and of the methods whose name is not fixed from outside the code (an action a route names, `initialize`, a hook a library looks up by name). The tool searches what a person's clone of the application holds, templates included. The goal is 90% of the second.
+2. **Why the others are refused,** each method under the first reason that applies: no type (sigfactory's to remove), a file the checker did not read (templates, files outside the Steepfile), a type that is there but too wide, a name fixed from outside.
+3. **Untyped calls,** grouped by their root, with the share the top roots cover. The goal is that a few roots, which only a person can type, cover most of what is left.
+4. **Check lines,** and for each change of sigfactory, every new line graded true or false. The goal for false lines is zero.
+
+A new contract, rule, or check starts from a count on the targets of what it would type or remove. A change that moves none of these numbers on any target waits.
 
 ## Target applications
 
-The targets are public Rails applications, each pinned at a commit when its turn comes. They are taken in this order, from the smallest and most ordinary to the largest:
+The targets are public Rails applications, each pinned at a commit:
 
 | Order | Application | License | Commit | Ruby in `app/` | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [CodeTriage](https://github.com/codetriage/CodeTriage) | MIT | `b1041cb` | about 3,000 lines | Released Rails 8.1.4.1 and Postgres, 163 Ruby files (app, lib, config, test), 225 locked packages with Bundler, all with checksums |
-| 2 | [Writebook](https://github.com/basecamp/writebook) | MIT | `45422f2` | about 4,700 lines | Rails from GitHub at `439aad5` (8.2.0.alpha), SQLite, 227 Ruby files, 132 locked packages, 2 git sources |
-| 3 | [Lobsters](https://github.com/lobsters/lobsters) | BSD-3-Clause | `264d5897` | about 11,600 lines | Rails 8.1.4.1 and SQLite, 205 Ruby files (app, lib, config, test), 180 locked packages, all with checksums; tests in RSpec |
-| 4 | [Fizzy](https://github.com/basecamp/fizzy) | O'Saasy | not pinned yet | about 16,800 lines | Tried on a local copy only. Its numbers are not published |
-| 5 | [Campfire](https://github.com/basecamp/once-campfire) | MIT | `8a58768` | about 6,400 lines | Rails from GitHub at `439aad5`, 385 Ruby files, 144 locked packages, 5 git sources |
+| 2 | [Lobsters](https://github.com/lobsters/lobsters) | BSD-3-Clause | `264d5897` | about 11,600 lines | Rails 8.1.4.1 and SQLite, 205 Ruby files (app, lib, config, test), 180 locked packages, all with checksums; tests in RSpec |
+| 3 | [Writebook](https://github.com/basecamp/writebook) | MIT | `45422f2` | about 4,700 lines | Rails from GitHub at `439aad5` (8.2.0.alpha), SQLite, 227 Ruby files, 132 locked packages, 2 git sources |
+| 4 | [Campfire](https://github.com/basecamp/once-campfire) | MIT | `8a58768` | about 6,400 lines | Rails from GitHub at `439aad5`, 385 Ruby files, 144 locked packages, 5 git sources |
 
-CodeTriage comes first because it runs on released Rails and its lock has checksums, so nothing in it waits on an alpha Rails or another trust anchor.
-Writebook and Campfire take Rails from GitHub at `439aad5` (8.2.0.alpha) with rack 3.2.9.
-Each step runs the same commands as the one before it.
 A result on any of them can be checked by anyone with the same commit, so progress is reported on them.
+A target is added only after the yardstick passes 80% on the ones before it.
 The invented shop under `test/fixture/shop` stays as the regression fixture: the smoke run and the existing conformances keep passing on it.
-The [daily metrics](../verification/metrics/README.md) measure each published target from the first one on.
+The [daily metrics](../verification/metrics/README.md) measure how far the Lean models reach.
 
-Progress on each application is reported as three numbers:
+## The order of the work
 
-1. the contracts with evidence, as a count and as a share of the calls the application makes;
-2. the calls whose receiver is still `untyped`;
-3. the empty cells of a table of the Rails features the application uses against three stages: checked in Ruby, modeled in Lean, and checked in Lean on certificates from the application's own inputs.
+Each step is chosen by how far it moves the yardstick on the targets, and the next is cut from the numbers of the last.
 
-Write each result so these can be counted from it: one record per unit, one item per line.
+1. **The yardstick itself:** what the refactoring tool searches, and the refusals by reason.
+2. **No false lines:** every line that typing the application's own code adds is read and graded, and each false shape gets a fact that shows the value is there, or stays `untyped`.
+3. **The controller's entry points:** `request`, `response`, `session`, `flash`, `cookies`, `headers`, `redirect_to`, `render`, as shipped contracts. A contract's type is withheld where the application calls a public writer of what the reader reads.
+4. **Templates:** read as the application's own handlers compile them, first so their calls count as calls, then for the types of what they read.
+5. **Parameters,** from callers: private methods and `initialize` first, then public methods whose every call is seen (the same question the refactoring tool asks), then the arguments a library hands on (a job's `perform_later` to `perform`).
+6. **The report of roots** for a person, in the order of their effect.
 
-## What success looks like
+Before 1.0, the right shape wins over compatibility: an output line, a JSON layout, a facts format, a command, or a setting changes when a better one is found, and the change is written in `CHANGELOG.md`.
 
-- Record the source, version, platform, runtime owner, and calling conditions that support each declaration when they matter. Carry unresolved assumptions alongside the declaration.
-- Use Lean 4 to specify each supported inference rule independently of the Ruby inference and RBS generator. Prove what acceptance by the executable validator establishes, and check that the evidence extracted from the actual program supplies its premises.
-- Check representative calls and counterexamples in Ruby or Rails. Keep the cases that distinguish valid behavior from an appealing but incorrect contract.
-- Validate the generated RBS, exercise valid and invalid callers in Steep, and check the same application files before and after a change. When the property spans checkers, keep a runnable Ruby and RBS example that shows the observed difference.
+## Evidence
 
-A Lean proof establishes a property of its model under its premises. A runtime conformance establishes behavior for the observed cases and environment. Report both and name the assumptions that connect them.
-Key a contract on its premises about the code, not on a library version. Prove each model once for every code that meets its premises, and when a locked library changes, check the premises again by machine instead of reviewing the new version. The conformance on the application's gems decides whether a contract applies, and the premises about internal code give its grade ([the premise sigfactory adds](#the-premise-sigfactory-adds)). Prefer premises derived from the locked code to reviewed bodies, and reviewed bodies to lines that only need to appear somewhere in a file.
-Keep uncertain dispatch, missing sources, unsupported native code, and unverified input or result types visible with their reasons. Preserve the application's validation scope and its evidence for possible failures.
+- Use Lean 4 to specify each rule a contract rests on, independently of the Ruby that writes the types. Prove what acceptance by the executable checker establishes, and check that the evidence extracted from the actual program supplies its premises. A Lean theorem earns its place by proving a law over every input the contract reads; one that restates a definition, or is read by nothing, goes.
+- A Lean proof establishes a property of its model under its premises. A conformance establishes behavior for the observed cases. Report both and name the assumptions that connect them.
+- Check representative calls and counterexamples in Ruby. Keep the cases that tell valid behavior from an appealing but wrong contract.
+- Keep uncertain dispatch, missing sources, native code, and unverified types visible with their reasons.
+- A refactoring has, besides the type facts, a behavior obligation for the particular edit: dispatch, evaluation order, effects, and exceptions.
 
-## Evidence for refactoring
-
-A recovered signature can establish a type fact about a particular method or call site. Share its provenance, the Ruby and RBS that express the case, the property proved in Lean, and the conditions a validator needs to establish from the actual code. A refactoring also has a Ruby behavior obligation for the particular edit, including any change in dispatch, evaluation order, effects, or exceptions.
-
-## Milestones
-
-1. Make Writebook at its pinned commit a repeatable benchmark, with the shop as the regression fixture. Inventory the entire locked dependency graph and track which packages and API entries have generated declarations.
-2. Extend recovery to direct and transitive dependencies, including methods provided by Rails DSLs, mixins, dynamic definitions, and native extensions. Generate signatures from the verified environment and record the gaps that still block callers.
-3. Run the same workflow against different application structures. Measure the effect of the recovered signatures on the application's own methods and queries, and keep reproductions of discovered counterexamples.
-4. Demonstrate a refactoring on a previously untyped application. Give the checker enough evidence to check the affected call sites and show how it rejects an incompatible change.
-
-For each milestone, report the checked Ruby file set, locked packages and verified archives, public API candidates and observed methods, and emitted declarations. Track argument and return coverage separately. Include unresolved items, `untyped` or weakly constrained slots, and diagnostic changes with their causes. Count generated contracts separately from declarations supplied with a gem or application.
-
-A small proof or a working fixture is an intermediate result. The project reaches its goal when this workflow can build and check an application's full type environment, recover the APIs of its locked dependencies, and support a checked refactoring with evidence a second person or agent can reproduce. Keep Lean in the research and verification workflow so gem users can run sigfactory with its existing runtime dependencies.
-
-The [verification plan](../verification/PLAN.md) records the current priority and its exit test. The [experiment notes](../verification/README.md) hold reproduction commands and findings. The [repository skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) gives the procedure for repeating and extending the work.
+The [verification plan](../verification/PLAN.md) records the current priority. The [experiment notes](../verification/README.md) hold reproduction commands and findings. The [repository skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) gives the procedure for repeating and extending the work.
 
 [Related work](related-work.md) gives the full reference of each work that this design takes an idea from, and says where sigfactory differs.

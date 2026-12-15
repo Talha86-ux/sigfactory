@@ -167,6 +167,8 @@ jobs:
           options=()
           if [[ $MODE != shipped-off ]]; then options+=(--prepare-only); fi
           bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" "${options[@]}" || status=$?
+          # Which conformances ran in place of a kept result, and why.
+          grep -h '^conformance cache:' "$RUNNER_TEMP/out.log" | sort | uniq -c || true
           # The slowest steps of the run, for the run's page.
           if [[ -f $RUNNER_TEMP/out/stages.tsv ]]; then
             {

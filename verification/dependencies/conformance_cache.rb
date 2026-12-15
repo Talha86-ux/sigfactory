@@ -220,9 +220,12 @@ module ConformanceCache
 
   def fetch(cache, key_file, conformance, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION, lean: LEAN)
     name, fixed, parts = key(conformance, arguments, env:, root:, harness:, ruby:, lean:)
-    entry = find(cache, name, fixed, inventory(env, ruby:))
+    gems = inventory(env, ruby:)
+    entry = find(cache, name, fixed, gems)
     unless entry
       File.write(key_file, JSON.generate("name" => name, "fixed" => fixed, "parts" => parts))
+      reason = missed(cache, name, fixed, parts, gems)
+      warn "conformance cache: ran: #{name}: #{reason}" if reason
       return MISS
     end
     kept = JSON.parse(File.read(File.join(entry, "entry.json")))
@@ -236,6 +239,31 @@ module ConformanceCache
     FileUtils.cp(File.join(entry, "evidence.closure"), File.join(folder, "#{name}.closure"))
     out.write(File.binread(File.join(entry, "stdout")))
     0
+  end
+
+  # Why the newest kept entry of the conformance was not given back: the
+  # parts of its key that differ, or the loaded gems that are not the same
+  # now; nil when nothing of the conformance is kept. A run that keeps
+  # running a conformance says so, and the log names the input to look at.
+  def missed(cache, name, fixed, parts, gems)
+    newest = Dir[File.join(cache, name, "*", "*", "entry.json")].max_by { File.mtime(_1) }
+    return nil unless newest
+
+    entry = File.dirname(newest)
+    if File.basename(File.dirname(entry)) == fixed
+      loaded = JSON.parse(File.read(newest)).fetch("loaded")
+      changed = loaded.reject { |id, sha| !sha.nil? && gems[id] == sha }.keys
+      return "the loaded gems differ: #{changed.first(5).join(', ')}"
+    end
+    kept = JSON.parse(File.read(File.join(entry, "key.json")))
+    differences = (parts.keys | kept.keys).flat_map do |part|
+      now, before = parts[part], kept[part]
+      next [] if now == before
+      next [part] unless now.is_a?(Hash) && before.is_a?(Hash)
+
+      (now.keys | before.keys).reject { now[_1] == before[_1] }.map { "#{part} #{_1}" }
+    end
+    "the key differs in #{differences.first(5).join(', ')}#{differences.size > 5 ? " and #{differences.size - 5} more" : ''}"
   end
 
   # Keeps a run that exited 0, unless it cannot be judged by its gems.

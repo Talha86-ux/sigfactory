@@ -140,6 +140,18 @@ class ConformanceCacheTest < Minitest::Test
     assert_equal :reused, run_conformance({ "SIGFACTORY_INSTALL_CACHE" => other }).first
   end
 
+  # A run that keeps running a conformance says which input moved.
+  def test_a_miss_names_what_differs_from_the_newest_kept_entry
+    _, err = capture_io { run_conformance }
+    assert_empty err, "nothing was kept before"
+    File.write(@helper, "#{File.read(@helper)}# changed\n")
+    _, err = capture_io { run_conformance }
+    assert_includes err, "conformance cache: ran: paper_conformance: the key differs in files verification/fold.rb"
+    inventory("paper-1.0" => "c" * 64, "ink-1.0" => "b" * 64)
+    _, err = capture_io { run_conformance }
+    assert_includes err, "the loaded gems differ: paper-1.0"
+  end
+
   def test_a_change_to_a_gem_the_conformance_did_not_load_is_still_reused
     run_conformance
     inventory("paper-1.0" => "a" * 64, "ink-1.0" => "d" * 64)

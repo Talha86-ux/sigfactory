@@ -57,33 +57,21 @@ class RedirectsCertificateTest < Minitest::Test
     certified("redirects", report:, signatures: signatures(symbols, written))
   end
 
-  # Lean refuses by deciding the statement false, and not by failing to
-  # read the file, so each refusal says so. A statement decided in the
-  # kernel (`by decide +kernel`) says it as a type mismatch of its proof.
-  def refused(**options)
-    taken, printed = accepted(**options)
-    refute taken
-    assert_match(/is false|\(kernel\) application type mismatch\n  id \(Eq\.refl true\)/, printed)
-  end
-
-  def test_the_signature_that_the_observation_gives_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_symbol_taken_out_of_the_alias_is_refused
-    refused(symbols: SYMBOLS - %w[rates])
-  end
-
-  def test_a_symbol_changed_in_the_alias_is_refused
-    refused(symbols: %w[parcel rates root])
-  end
-
-  def test_a_symbol_of_a_helper_that_needs_a_part_is_refused
-    refused(symbols: SYMBOLS + %w[parcel])
-  end
-
-  def test_a_symbol_of_an_untyped_helper_is_refused
-    refused(symbols: SYMBOLS + %w[stamps])
+  def test_the_signature_that_the_observation_gives_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a symbol taken out of the alias" => { symbols: SYMBOLS - %w[rates] },
+      "a symbol changed in the alias" => { symbols: %w[parcel rates root] },
+      "a symbol of a helper that needs a part" => { symbols: SYMBOLS + %w[parcel] },
+      "a symbol of an untyped helper" => { symbols: SYMBOLS + %w[stamps] },
+      "a symbol when no helper is observed" => { symbols: SYMBOLS, helpers: [] },
+      "a flash keyword taken out of the signatures" => { written: keywords(FLASH_TYPES - %w[alert]) },
+      "a keyword type changed: notice" => { written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: ::String", "?#{FLASH}"] },
+      "a keyword type changed: flash" => { written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: untyped", "?flash: untyped"] },
+      "a keyword that is not optional" => { written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "notice: untyped", "?#{FLASH}"] },
+      "a keyword that the source does not add" => { written: keywords(FLASH_TYPES + %w[warning]) },
+      "a flash type that the source adds without its keyword" => { flash_types: FLASH_TYPES + %w[warning], written: keywords(FLASH_TYPES) },
+      "a redirect that returned another status" => { row: { "result" => 302, "status" => 303 } }
+    ) { |**change| accepted(**change) }
   end
 
   def test_a_helper_that_left_the_observation_leaves_the_alias
@@ -92,34 +80,11 @@ class RedirectsCertificateTest < Minitest::Test
 
   def test_no_symbol_is_a_destination_when_no_helper_is_observed
     assert_equal [true, ""], accepted(symbols: [], helpers: [])
-    refused(symbols: SYMBOLS, helpers: [])
-  end
-
-  def test_a_flash_keyword_taken_out_of_the_signatures_is_refused
-    refused(written: keywords(FLASH_TYPES - %w[alert]))
-  end
-
-  def test_a_keyword_type_changed_is_refused
-    refused(written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: ::String", "?#{FLASH}"])
-    refused(written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: untyped", "?flash: untyped"])
-  end
-
-  def test_a_keyword_that_is_not_optional_is_refused
-    refused(written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "notice: untyped", "?#{FLASH}"])
-  end
-
-  def test_a_keyword_that_the_source_does_not_add_is_refused
-    refused(written: keywords(FLASH_TYPES + %w[warning]))
   end
 
   # A lock whose own source adds another flash type takes the keyword for it.
   def test_a_flash_type_that_the_source_adds_takes_its_keyword
     assert accepted(flash_types: FLASH_TYPES + %w[warning]).first
-    refused(flash_types: FLASH_TYPES + %w[warning], written: keywords(FLASH_TYPES))
-  end
-
-  def test_a_redirect_that_returned_another_status_is_refused
-    refused(row: { "result" => 302, "status" => 303 })
   end
 
 
@@ -128,13 +93,23 @@ class RedirectsCertificateTest < Minitest::Test
   MANY_HELPERS = (1..MANY).map { { "name" => "shelf_#{_1}s_path", "required" => 0, "unresolved" => false } }.freeze
   MANY_SYMBOLS = (1..MANY).map { "shelf_#{_1}s" }.freeze
 
-  def test_many_helpers_are_accepted
-    assert_equal [true, ""], accepted(symbols: MANY_SYMBOLS, helpers: MANY_HELPERS)
+  def many(**change) = accepted(**{ symbols: MANY_SYMBOLS, helpers: MANY_HELPERS }.merge(change))
+
+  def test_many_helpers_are_accepted_and_a_symbol_left_out_among_them_is_refused
+    assert_certificate(
+      "a symbol left out among many" => { symbols: MANY_SYMBOLS - %w[shelf_60s] }
+    ) { |**change| many(**change) }
   end
 
-  def test_a_symbol_left_out_among_many_or_a_long_keyword_type_is_refused
-    refused(symbols: MANY_SYMBOLS - %w[shelf_60s], helpers: MANY_HELPERS)
-    refused(symbols: MANY_SYMBOLS, helpers: MANY_HELPERS,
-            written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: #{LONG_TYPE}", "?#{FLASH}"])
+  # The keywords are decided in the kernel (`by decide +kernel`). For a
+  # long type text the elaborator does not say that the statement is false,
+  # and the kernel refuses it as a type mismatch of its proof.
+  KERNEL_REFUSED = /\(kernel\) application type mismatch\n  id \(Eq\.refl true\)\nargument has type\n  true = true\nbut function has type\n  decide\n        \(acceptsKeywords \["alert", "notice"\]/
+
+  def test_a_long_keyword_type_among_many_helpers_is_refused
+    assert_certificate(
+      refused: KERNEL_REFUSED,
+      "a long keyword type among many" => { written: ["?#{STATUS}", "?#{HOST}", "?alert: untyped", "?notice: #{LONG_TYPE}", "?#{FLASH}"] }
+    ) { |**change| many(**change) }
   end
 end

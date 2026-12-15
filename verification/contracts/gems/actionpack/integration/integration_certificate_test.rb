@@ -42,33 +42,17 @@ class IntegrationCertificateTest < Minitest::Test
     RBS
   end
 
-  def refused(report: REPORT, **returns)
-    taken, printed = certified("integration", report:, signatures: signatures(**returns))
-    refute taken
-    assert_includes printed, "is false"
-  end
+  def accepted(report: REPORT, **returns) = certified("integration", report:, signatures: signatures(**returns))
 
-  def test_the_returns_the_model_admits_are_accepted
-    assert_equal [true, ""], certified("integration", report: REPORT, signatures: signatures)
-  end
-
-  def test_a_request_that_returns_another_type_is_refused
-    refused(request: "true")
-  end
-
-  def test_a_selection_that_never_returns_nil_is_refused
-    refused(selection: NODES)
-  end
-
-  def test_a_response_assertion_that_may_return_nil_is_refused
-    refused(response: "true?")
-  end
-  def test_a_route_helper_with_an_overload_taken_away_is_refused
-    refused(parcel: PARCEL.first(2))
-  end
-
-  def test_a_route_helper_with_a_required_key_more_is_refused
-    refused(report: { route_helpers: [REPORT.fetch(:route_helpers).first.merge(required: %w[id slug])] })
+  def test_the_returns_the_model_admits_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a request that returns another type" => { request: "true" },
+      "a selection that never returns nil" => { selection: NODES },
+      "a response assertion that may return nil" => { response: "true?" },
+      "a route helper with an overload taken away" => { parcel: PARCEL.first(2) },
+      "a route helper with a required key more" =>
+        { report: { route_helpers: [REPORT.fetch(:route_helpers).first.merge(required: %w[id slug])] } }
+    ) { |**change| accepted(**change) }
   end
 
 
@@ -81,13 +65,9 @@ class IntegrationCertificateTest < Minitest::Test
     certified("integration", report:, signatures: signatures.sub("end\n", "#{helpers}end\n"))
   end
 
-  def test_many_route_helpers_are_accepted
-    assert_equal [true, ""], wide
-  end
-
-  def test_a_route_helper_among_many_with_an_overload_taken_away_is_refused
-    taken, printed = wide(parcel: PARCEL.first(2))
-    refute taken
-    assert_match(/is false|\(kernel\) application type mismatch/, printed)
+  def test_many_route_helpers_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a route helper among many with an overload taken away" => { parcel: PARCEL.first(2) }
+    ) { |**change| wide(**change) }
   end
 end

@@ -38,7 +38,7 @@ class ContractTypesPropertyTest < Minitest::Test
     end
     answers = OWNERS.zip(links).map do |owner, names|
       F::TypedMethod.new(owner: owner, name: MEMBER.name, state: "defined", gem: MEMBER.gem, path: PATH,
-                         defined_as: "def", defined_by: nil, ahead: names.map { F::Ahead.new(name: _1, kind: "module") })
+                         defined_as: "def", defined_by: nil, reads: nil, ahead: names.map { F::Ahead.new(name: _1, kind: "module") })
     end
     Shop.facts.with(outside: [base] + wrappers, typed_methods: answers, models: [], namespaces: [], views: [], patches: [], controllers: [])
   end
@@ -60,6 +60,8 @@ class ContractTypesPropertyTest < Minitest::Test
     assert_equal OWNERS, held(facts, contracts)
     broken = contracts.last.with(premises: [PREMISE])
     assert_empty held(facts, contracts.take(2) + [broken])
+    paths = contracts.first.with(assumed: ["a request is under way"])
+    assert_empty Sigfactory::Signatures.assumed(facts, Shop.declarations, [], [paths, contracts[1], broken])
 
     different = contracts_for([MEMBER.type, "() -> ::Integer", "() -> ::Integer"])
     assert_equal OWNERS.drop(1), held(facts, different)

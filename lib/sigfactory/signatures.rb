@@ -1180,7 +1180,6 @@ module Sigfactory
             if reason then leave(member.owner, "method #{member.name}", reason, fix)
             else
               types[[member.owner, member.name]] = member.type
-              stood.contract.assumed.each { @assumed << ["#{member.owner}##{member.name}", _1] }
             end
           end
         end
@@ -1200,6 +1199,14 @@ module Sigfactory
           break if drop.empty?
 
           drop.each { types.delete(_1) }
+        end
+        # Only a type that survived every wrapper relies on its assumptions.
+        standing.each do |stood|
+          stood.contract.typed.each do |member|
+            next unless types.key?([member.owner, member.name])
+
+            stood.contract.assumed.each { @assumed << ["#{member.owner}##{member.name}", _1] }
+          end
         end
         types
       end

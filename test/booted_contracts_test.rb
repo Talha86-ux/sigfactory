@@ -166,8 +166,8 @@ class BootedContractsTest < Minitest::Test
         digest = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", path))).find { _1.key == key }.digest
         premises << premise("actionpack", path, key, [digest])
         member = C::Member.new(owner: owner, name: "redirect_to", gem: "actionpack", path: path, shape: shape,
-                               type: type, defined_by: nil, statement: nil)
-        C::Contract.new(name: part, premises: premises.dup, typed: [member])
+                               type: type, defined_by: nil, statement: nil, reads: nil)
+        C::Contract.new(name: part, premises: premises.dup, typed: [member], assumed: [])
       end
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
       assert_equal [0, ""], [status, err]

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "portable_association_extensions"
+require_relative "../signatures/replaced_returns"
 require_relative "../queries/portable_model_queries"
 
 module PortableThroughAssociations
@@ -63,11 +63,11 @@ module PortableThroughAssociations
       query = "#{collection}Query"
       chain = "#{collection}WhereChain"
       replacements = { "#{target}::_Query" => query, "#{target}::_WhereChain" => chain }
-      collection_methods = PortableAssociationExtensions.members(declarations.fetch("#{target}::_Rows"), replacements, %i[where order],
+      collection_methods = ReplacedReturns.members(declarations.fetch("#{target}::_Rows"), replacements, %i[where order],
         excluding: [:create!])
-      query_methods = PortableAssociationExtensions.members(declarations.fetch("#{target}::_Query"), replacements,
+      query_methods = ReplacedReturns.members(declarations.fetch("#{target}::_Query"), replacements,
         %i[where order limit includes], excluding: [:destroy_all])
-      chain_methods = PortableAssociationExtensions.members(declarations.fetch("#{target}::_WhereChain"), replacements, [:not])
+      chain_methods = ReplacedReturns.members(declarations.fetch("#{target}::_WhereChain"), replacements, [:not])
       signature.sub!(initial(row), "interface #{collection}\n#{collection_methods}  def first!: () -> #{target}\nend\n") or
         raise "Missing through association interface"
       query_methods += "  def delete_all: () -> ::Integer\n" if row[:delete_all]

@@ -37,6 +37,20 @@ An integer column that a model reads with Money::Type is a Money, and its sum, m
 - Takes for true: standard ungrouped calculations and attribute dispatch
 - Lean model: [Money.lean](gems/activerecord/money/Money.lean)
 
+## After the stage `temporal`
+
+### association_extensions
+
+A has_many collection that a module extends, by `extend:` or by a block, gives the collection with the module, and the module has the methods its body defines with the types they return.
+
+- Folder: [gems/activerecord/association_extensions](gems/activerecord/association_extensions/)
+- Reads the signatures after: `temporal`
+- Stands on activerecord: 6 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: No other code redefines the extension's methods or extends the collection again
+- Takes for true: The application's money type sums to itself, and to 0 on a relation that holds no row (the money stage)
+- Lean model: [AssociationExtensions.lean](gems/activerecord/association_extensions/AssociationExtensions.lean)
+
 ## After the stage `through_associations`
 
 ### polymorphic_associations
@@ -695,6 +709,21 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 - Takes for true: Ordinary Active Record attribute [] lookup and generated attribute writers
 - Takes for true: No custom [] override unless defined directly in the model's class body
 - Lean model: [AttributeIndex.lean](gems/activerecord/attribute_index/AttributeIndex.lean)
+
+## After the stage `model_sheets`
+
+### extended_collections
+
+A relation of a has_many collection that a module extends keeps the module after where, where.not, order, limit, and includes, and the collection's other methods are the target's.
+
+- Folder: [gems/activerecord/extended_collections](gems/activerecord/extended_collections/)
+- Reads the signatures after: `model_sheets`
+- Conformance: none
+- Takes for true: The relation steps keep the modules that extend the collection, as the conformance of the association extension contract saw on the collection, after where, after where.not, and after the steps that follow
+- Takes for true: The model query stage gives the target's rows, query, and where-chain interfaces
+- Lean model: [ExtendedCollections.lean](gems/activerecord/extended_collections/ExtendedCollections.lean)
+- Its certificate also uses the model of: `association_extensions`
+- Its certificate also uses the model of: `money`
 
 ## After the stage `queried`
 

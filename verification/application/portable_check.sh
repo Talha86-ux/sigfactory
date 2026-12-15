@@ -242,7 +242,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/AssociationExtension.olean" "$build/Money.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -280,10 +280,6 @@ bundle exec ruby verification/queries/model_query_certificates.rb "$output"
 lean -o "$build/ModelQuery.olean" verification/lean/ModelQuery.lean
 lean -o "$build/Enum.olean" verification/lean/Enum.lean
 LEAN_PATH="$build" lean "$output/ModelQueryChecks.lean"
-lean -o "$build/Money.olean" verification/contracts/gems/activerecord/money/Money.lean
-bundle exec ruby verification/models/association_extension_certificates.rb "$output"
-lean -o "$build/AssociationExtension.olean" verification/lean/AssociationExtension.lean
-LEAN_PATH="$build" lean "$output/AssociationExtensionChecks.lean"
 # The generators after the conformances read the archives again. A question one
 # of them added gets its answer here.
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence" > /dev/null

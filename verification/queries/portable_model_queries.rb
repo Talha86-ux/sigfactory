@@ -24,14 +24,8 @@ module PortableModelQueries
     "lib/active_record/associations/builder/belongs_to.rb" => ["valid = super + [:polymorphic, :counter_cache, :optional, :default]"],
     "lib/active_record/associations/builder/singular_association.rb" => ["super + [:required, :touch]"],
     "lib/active_record/associations/builder/has_many.rb" => [["valid = super + [:counter_cache, :join_table, :index_errors, :as, :through]", "valid = super + [:counter_cache, :join_table, :index_errors, :fallback_order, :as, :through]"]],
-    "lib/active_record/associations/builder/collection_association.rb" => [
-      "def self.define_extensions(model, name, &block)", "extension = Module.new(&block)",
-      "model.const_set(extension_module_name, extension)"
-    ],
-    "lib/active_record/reflection.rb" => [["Array(options[:extend])", "@extensions = options[:extend] ? Array(options[:extend]) : FROZEN_EMPTY_ARRAY"]],
-    "lib/active_record/associations/association_scope.rb" => [["scope.extending! reflection.extensions", "scope.extending!(extensions) unless extensions.empty?"]],
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
-    "lib/active_record/associations/collection_proxy.rb" => ["delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
+    "lib/active_record/associations/collection_proxy.rb" => ["delegate(*delegate_methods, to: :scope)"],
     "lib/active_record/relation/query_methods.rb" => [["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"],
       "extend(*extending_values) if extending_values.any?"],
     "lib/active_record/relation.rb" => ["_scoping(nil, registry) { instance_exec(...) || self }"],

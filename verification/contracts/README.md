@@ -199,7 +199,7 @@ A stage between the two types readers that the scan left. A stage that is a cont
 | Place | Which readers have a type there |
 | --- | --- |
 | `scanned` | The ones the scan typed. |
-| `typed_ids`, `money`, `temporal`, `association_extensions`, `singular_associations`, `through_associations` | Also the ones of the stage the place is named for, and of the stages before it. |
+| `typed_ids`, `money`, `temporal`, `singular_associations`, `through_associations` | Also the ones of the stage the place is named for, and of the stages before it. |
 
 `page.models` gives the models, one for each that the scan kept ([`models/portable_scanned_model.rb`](../models/portable_scanned_model.rb)). The contract uses the words of a model and of a reader:
 

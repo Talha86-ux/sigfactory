@@ -46,18 +46,11 @@ module ModelQueryConformance
     end
   end
 
-  module ShelfListing
-    def heading = "Shelf parcels"
-  end
-
   class Shelf < ActiveRecord::Base
     self.table_name = "conformance_shelves"
-    has_many :parcels, -> { order(:label, :id) }, class_name: "ModelQueryConformance::Parcel", dependent: :destroy, extend: ShelfListing
+    has_many :parcels, -> { order(:label, :id) }, class_name: "ModelQueryConformance::Parcel", dependent: :destroy
     has_many :tags, through: :parcels
     accepts_nested_attributes_for :parcels
-    has_many :priced_parcels, class_name: "ModelQueryConformance::Parcel", foreign_key: :shelf_id do
-      def packed_total = where(phase: "packed").sum(:amount)
-    end
   end
 
   def self.nested_attributes(keeper)
@@ -174,23 +167,6 @@ module ModelQueryConformance
     actual[:deleted] = shelf.tags.where(description: "gone").delete_all == 1 && !Tag.exists?(gone.id) && Tag.exists?(direct.id)
     raise "Unexpected has_many through results" unless actual.values.all?
     actual
-  end
-
-  def self.association_block(shelf, nested)
-    nested.update!(amount: Money.new(19))
-    proxy = shelf.priced_parcels
-    evidence = {
-      owner: proxy.method(:packed_total).owner == Shelf::PricedParcelsAssociationExtension,
-      proxy: proxy.packed_total,
-      filtered: proxy.where(id: nested.id).packed_total,
-      empty: Shelf.create!.priced_parcels.packed_total,
-      none: proxy.none.packed_total,
-      independent: Parcel.where(id: nested.id).respond_to?(:packed_total)
-    }
-    raise "Unexpected association block results" unless evidence == {
-      owner: true, proxy: Money.new(19), filtered: Money.new(19), empty: Money.new(0), none: 0, independent: false
-    }
-    evidence.transform_values { _1.is_a?(Money) ? ["Money", _1.cents] : _1 }
   end
 
   def self.integer_enums(nested, single, shelf)
@@ -349,16 +325,6 @@ module ModelQueryConformance
     # with columns as a query, not an Array.
     raise "Unexpected collection any? or select" unless shelf.parcels.any? == true && Shelf.create!.parcels.any? == false &&
       shelf.parcels.select(:id).is_a?(ActiveRecord::Relation)
-    negated = shelf.parcels.where.not(label: "missing")
-    followup = negated.order(label: :desc).limit(1).includes(:keeper)
-    extension = {
-      chained: followup.heading,
-      proxy: shelf.parcels.heading, filtered: scoped.heading, negated: negated.heading,
-      independent: Parcel.where(label: "nested").respond_to?(:heading), array: shelf.parcels.to_a.respond_to?(:heading)
-    }
-    raise "Unexpected association extension" unless extension == {
-      chained: "Shelf parcels", proxy: "Shelf parcels", filtered: "Shelf parcels", negated: "Shelf parcels", independent: false, array: false
-    }
     base_query = Parcel.where(shelf_id: shelf.id, keeper_id: keeper.id)
     unfiltered = shelf.parcels.where({})
     raise "Wrong relation result" unless [scoped, base_query, unfiltered].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == Parcel }
@@ -380,7 +346,6 @@ module ModelQueryConformance
     raise "Unexpected pluck or included model" unless selected.model == Parcel && selected.where(label: "nested").first! == nested &&
       selected.where(label: "nested").pluck(:phase) == ["packed"] && selected.where(label: "missing").pluck(:phase) == []
     raise "Unexpected enum round trip" unless ready == "ready" && encoded == "p" && nested.reload.phase == "packed"
-    block_extension = association_block(shelf, nested)
     Parcel.where(id: single.id).update_all(phase: "legacy")
     legacy = Parcel.where(phase: :legacy).pluck(:phase)
     raise "Unexpected legacy decode" unless legacy == [nil] && single.reload.phase.nil?
@@ -409,7 +374,7 @@ module ModelQueryConformance
     end.map(&:to_s).uniq.sort
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
-      exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
+      exists: [true, false], negated: complement.model.name, scope:,
       singular:, through:, nested_attributes: nested_observation,
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),

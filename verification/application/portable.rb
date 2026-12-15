@@ -20,8 +20,6 @@ require_relative "portable_library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../queries/typed_id_queries"
 require_relative "../queries/money_queries"
-require_relative "../models/portable_association_extensions"
-require_relative "../models/portable_association_blocks"
 require_relative "../models/portable_singular_associations"
 require_relative "../models/portable_through_associations"
 require_relative "../dependencies/dependency_composition"
@@ -318,7 +316,7 @@ module Portable
   # The places before the schema render, each after the stage it is named
   # for. A contract there says what a reader of a model gives
   # (models/portable_scanned_model.rb).
-  SCAN_PLACES = %w[scanned temporal association_extensions singular_associations through_associations].freeze
+  SCAN_PLACES = %w[scanned temporal singular_associations through_associations].freeze
 
   # The signatures of the models' readers. The stages from the scan to
   # the render each type readers that the scan left: they change the rows
@@ -337,12 +335,10 @@ module Portable
     models = PortableScannedModel.all(rows, files, schema)
     declared = yield("scanned", +"", models)
     report[:temporal] = PortableTemporal.enrich(root, rows, observation, cache, "#{output}/temporal_postgres_observations.json")
+    # The association extensions (contracts/gems/activerecord/association_extensions)
+    # run at this place, after the column stages: a block reads the codec
+    # of a column.
     declared = yield("temporal", declared + PortableTemporal.signatures(report.fetch(:temporal)), models)
-    report[:association_extensions] = PortableAssociationExtensions.enrich(files, rows, schema, observation)
-    report[:association_blocks] = PortableAssociationBlocks.enrich(files, rows, schema, observation)
-    # The named extensions and the blocks are one stage: one writer.
-    extensions = report.values_at(:association_extensions, :association_blocks).flatten
-    declared = yield("association_extensions", declared + PortableAssociationExtensions.signatures(extensions), models)
     report[:singular_associations] = PortableSingularAssociations.enrich(files, rows, schema, observation)
     declared = yield("singular_associations", declared, models)
     report[:through_associations] = PortableThroughAssociations.enrich(files, rows, observation)
@@ -392,7 +388,6 @@ module Portable
       fresh = Marshal.load(Marshal.dump(scanned))
       contracts.without(name, readers(fresh, **typed) { |place, declared, models| contracts.replay(place, declared, models, name) }, text.dup)
     end
-    extensions = report.values_at(:association_extensions, :association_blocks).flatten
     models = report.fetch(:models)
     report[:summary][:columns] = models.sum { _1.fetch(:columns).count { |column| column[:type] } }
     report[:summary][:associations] = models.sum { _1.fetch(:associations).count { |edge| edge[:type] } }
@@ -459,10 +454,12 @@ module Portable
     # The place where the sheets of the models are written and no stage
     # read them yet: for a contract that writes interfaces of its own
     # from the ones a model got, as the two stages below do.
+    # The relations of an extended collection keep its module
+    # (contracts/gems/activerecord/extended_collections), which writes its
+    # interfaces again here and says which collections it wrote.
     queries, _, response_files = contracts.stage("model_sheets", queries, nil, checked: response_files) { nil }
-    queries = PortableAssociationExtensions.specialize(queries, extensions, report[:model_queries].fetch(:models, []))
+    extensions = report.dig(:contracts, :extended_collections, :refined) || []
     queries = PortableThroughAssociations.specialize(queries, report.fetch(:through_associations), report[:model_queries].fetch(:models, []))
-    response_files = PortableAssociationBlocks.annotate(response_files, report.fetch(:association_blocks))
     # The three stages below read what the model queries wrote, and two of
     # them put notes in the checked files. Each has a place before it, so
     # that each can move into a folder alone and model_queries.rbs keeps
@@ -563,8 +560,6 @@ module Portable
       model_enums: PortableModelQueries.probe_enum(queries, report[:model_queries]),
       typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),
       money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
-      association_extensions: PortableAssociationExtensions.probe(queries, report.fetch(:association_extensions), report[:model_queries].fetch(:models, [])),
-      association_blocks: PortableAssociationExtensions.probe(queries, report.fetch(:association_blocks), report[:model_queries].fetch(:models, [])),
       singular_associations: PortableSingularAssociations.probe(queries, report.fetch(:singular_associations)),
       through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),

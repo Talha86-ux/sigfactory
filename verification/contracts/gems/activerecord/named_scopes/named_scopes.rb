@@ -16,7 +16,7 @@ require "digest"
 require "prism"
 require_relative "../../../contract"
 require_relative "../../../../models/portable_schema"
-require_relative "../../../../models/portable_association_extensions"
+require_relative "../../../../signatures/replaced_returns"
 require_relative "../../../../queries/portable_model_queries"
 # The Prism helpers that the concern and singular association stages share.
 require_relative "../../../../queries/portable_named_scopes"
@@ -86,8 +86,8 @@ module Contracts
           commands[-1] += " -> void"
           readers << "  def self.#{name}: () -> #{query}\n"
           replacements = { "#{target}::_Query" => query, "#{target}::_WhereChain" => chain }
-          ordinary = PortableAssociationExtensions.members(declarations.fetch("#{target}::_Query"), replacements, %i[where order limit includes])
-          negation = PortableAssociationExtensions.members(declarations.fetch("#{target}::_WhereChain"), replacements, [:not])
+          ordinary = ReplacedReturns.members(declarations.fetch("#{target}::_Query"), replacements, %i[where order limit includes])
+          negation = ReplacedReturns.members(declarations.fetch("#{target}::_WhereChain"), replacements, [:not])
           extension = methods.map { "  def #{_1.fetch(:name)}: () -> #{query}\n" }.join
           added << "interface #{query}\n#{ordinary}#{extension}end\ninterface #{chain}\n#{negation}end\n"
         end

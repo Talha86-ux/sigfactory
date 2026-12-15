@@ -202,21 +202,13 @@ the nullable extremes, and addition on integer-cent amounts. The query probe of 
 creation input and the aggregate signatures. Grouped
 aggregate results and block-form sums are outside this rule.
 
-### Named association extensions
+### Association extensions
 
-The association rule recognizes a local module used as a literal
-`extend:` option on an ordinary `has_many`. The module must add
-zero-argument methods that return simple literals. Names already used
-by the Active Record relation or collection proxy are excluded.
-
-The generated collection type keeps the target model's existing
-methods and the extension's methods. In ordinary relation dispatch,
-`where`, `where.not`, `order`, `limit` and `includes` keep the
-extension on the returned relation. The conformance checks those steps and
-also checks an independent model query and array conversion.
-[AssociationExtension.lean](../lean/AssociationExtension.lean) models attachment
-and retention. The certificate verifies the specialized RBS results
-and checks that creation and projection retain their original types.
+A `has_many` that a module extends, by `extend:` or by a block, is two
+contracts of their own: the reader and the module in
+[contracts/gems/activerecord/association_extensions](../contracts/gems/activerecord/association_extensions/README.md),
+and the relations that keep the module in
+[contracts/gems/activerecord/extended_collections](../contracts/gems/activerecord/extended_collections/README.md).
 
 Literal `through:` and `as:` declarations can be checked as macro calls
 while their readers remain unresolved. The macro overloads are a contract

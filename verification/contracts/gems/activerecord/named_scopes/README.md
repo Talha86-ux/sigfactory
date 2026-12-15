@@ -22,7 +22,7 @@ The rest is not its own. The scope facts, `scope` and `reserved_relation_methods
 
 [NamedScopes.lean](NamedScopes.lean) models the relation a scope gives: the body's relation, or the original one for a nil body, with the extension attached. `certify` checks the written readers, `where`, `not`, and the block's methods against each row, holds the scope facts to what the conformance saw, and states for each scope that its relation is of the model, and for a scope with a block that the query keeps the block's methods.
 
-The model has its own copy of the relation, `attach`, `ordinaryQuery`, and one lemma from [AssociationExtension.lean](../../../../lean/AssociationExtension.lean), because a folder model imports no file outside the folders. The copy goes when the association extensions move into a folder: this contract then says `certifies_with` that contract.
+The model has its own copy of the relation, `attach`, `ordinaryQuery`, and one lemma from [AssociationExtensions.lean](../association_extensions/AssociationExtensions.lean), the model of the association extension contract, because a folder model imports only the files of its own folder. The two must stay the same.
 
 `examples` shows that a scope's ordering method keeps the narrowed query and that the plain query has no such method.
 

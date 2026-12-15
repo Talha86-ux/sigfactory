@@ -6,10 +6,10 @@ original one when the body gives nil, with the scope's extension module
 attached when the scope has a block.
 
 The relation and its extensions are the ones of the association extension
-model (lean/AssociationExtension.lean). A folder model imports only Std
-and the models of other contracts, and that model is not a contract yet,
-so the three definitions and the one lemma this file needs are written
-here again. They must stay the same as there.
+contract's model (../association_extensions/AssociationExtensions.lean).
+A folder model imports only Std and the files of its own folder, so the
+three definitions and the one lemma this file needs are written here
+again. They must stay the same as there.
 -/
 
 namespace Sigfactory.NamedScopes

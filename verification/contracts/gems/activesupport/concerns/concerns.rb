@@ -17,7 +17,7 @@
 require_relative "../../../contract"
 # The small readers of a scope body, which the named scope stage shares.
 require_relative "../../../../queries/portable_named_scopes"
-require_relative "../../../../models/portable_association_extensions"
+require_relative "../../../../signatures/replaced_returns"
 require_relative "../../../../application/portable_includers"
 require_relative "../../activerecord/named_scopes/named_scopes"
 
@@ -346,9 +346,9 @@ module Contracts
       parent_query = "::#{root}::_Query"
       parent_chain = "::#{root}::_WhereChain"
       replacements = { parent_query => query, parent_chain => chain, "::#{root}" => "::#{owner}" }
-      query_methods = PortableAssociationExtensions.members(interfaces.fetch(parent_query), replacements,
+      query_methods = ReplacedReturns.members(interfaces.fetch(parent_query), replacements,
         %i[where order limit includes first!])
-      chain_methods = PortableAssociationExtensions.members(interfaces.fetch(parent_chain), replacements, [:not])
+      chain_methods = ReplacedReturns.members(interfaces.fetch(parent_chain), replacements, [:not])
       "interface #{query}\n#{query_methods}end\ninterface #{chain}\n#{chain_methods}end\n"
     end
 

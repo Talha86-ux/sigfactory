@@ -98,6 +98,7 @@ class QueryConditionsCertificateTest < Minitest::Test
     assert_certificate(
       "the wrong table's record" => ["shelves: ::Shelf::query_attributes", "shelves: ::Parcel::query_attributes"],
       "an unknown table" => ["shelves: ::Shelf", "items: ::Shelf"],
+      "a scope that loses the model" => ["def none: () -> ::Parcel::_Query", "def none: () -> untyped"],
       "a missing copy" => ["  def dup: () -> self\n", ""],
       "a copy that loses the receiver" => ["def dup: () -> self", "def dup: () -> untyped"]
     ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }

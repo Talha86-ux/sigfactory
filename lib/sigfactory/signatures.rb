@@ -4145,6 +4145,7 @@ module Sigfactory
           associations = @model.associations.map { Signatures.symbol(_1.name) }
           ["(*(#{associations.empty? ? "bot" : associations.join(" | ")})) -> #{returns}"]
         when :finder then Registry.finder_types(@name)
+        when :no_arguments then ["() -> #{returns}"]
         when :signed_id then ["(untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{returns}"]
         when :required_finder then ["() -> #{returns}"]
         when :relation then ["(#{@relation}) -> #{returns}"]

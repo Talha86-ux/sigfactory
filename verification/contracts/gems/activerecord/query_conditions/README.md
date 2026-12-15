@@ -1,5 +1,7 @@
 # Query conditions
 
+On a model, relation or collection, `none` takes no arguments and gives an empty query for the same model. A model that defines its own `none` keeps it.
+
 A model gets two record types. `create_attributes` holds each key a record is created with, and `query_attributes` each key a condition names, with the values Active Record reads for it: the key's type or a list of it; for a type of one class or nil, also a `Set` of it and a range of the class with either end open; for an integer id, also a record, which stands for its id; and for a datetime, a range of times. A belongs_to takes its record, a list of them, or a `Set`. A column with no type and a belongs_to with no target are keys whose value stays untyped. A hash under the model's own table name holds the same keys again.
 
 `where` on the class, the relation, the collection, and the relation after a left join takes the query record, a SQL fragment with its binds, or a hash of other tables' conditions, and with no argument gives the where chain, whose `not` takes the query record, a fragment, or a condition under one associated table name. `create!` on the class and the collection takes one create record and gives the record, or an Array of them and gives an Array. The relation answers `dup` with a copy of its own type, `exists?` with a bool, `count` with an Integer, `limit` with the relation, `destroy_all` with an Array of records, `first!` with a record, `first` with a record or nil, or with an Array of records when it is given a count, and `find_signed` with a record or nil.

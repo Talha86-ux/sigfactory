@@ -71,6 +71,9 @@ module Sigfactory
       # An empty receiver can return a copy of the other relation.
       entry("or", :relation, :relation, common: true),
 
+      # none empties a new scope and keeps the model for later calls.
+      entry("none", :no_arguments, :relation, common: true),
+
       # A condition names a column, a belongs_to association by its record, or
       # an association or table for nested conditions.
       # where() starts a chain, an Object that answers not, missing, and

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Calling `none` on a model, relation or collection keeps the model's relation type, so later calls still check column names.
+
 - A class or module that a test names and that answers only once a test helper requires a gem file, such as `Capybara::DSL` after `require "capybara/rails"`, now has its methods in the signatures, untyped, in a Minitest test too. So `visit`, `page`, and `click_on` in such a test are no longer reported. The facts format is 52, so the first run of this version reads the app once.
 - A spec helper that chooses `config.mock_with :rspec` now brings the adapter's mock methods into example groups when it loads RSpec Core or Rails. The checker leaves a choice it cannot read alone.
 

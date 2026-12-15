@@ -28,7 +28,7 @@ require "readers/schema"
 
 module Contracts
   class QueryConditions < Contract
-    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, or, first!, last!, take!, first, which gives a record or nil, or an Array of records for a count, and find_signed, which gives a record or nil."
+    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; none gives an empty query for the same model, and the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, or, first!, last!, take!, first, which gives a record or nil, or an Array of records for a count, and find_signed, which gives a record or nil."
     # It reads the keys of `write` and `where`, which stand whole on each
     # sheet when the members come.
     after "model_members"
@@ -36,8 +36,9 @@ module Contracts
     # The class's where and create! are its relation's (the delegation of
     # querying.rb), a line the model query stage stands on.
     stands_on "activerecord",
-      "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"],
+      "lib/active_record/relation/query_methods.rb" => ["ActiveRecord::QueryMethods#none: spawn.none!", "ActiveRecord::QueryMethods#none!: self", "def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"],
         "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)", "other.spawn", "spawn.or!(other)", "self.where_clause = where_clause.or(other.where_clause)"],
+      "lib/active_record/relation/spawn_methods.rb" => ["already_in_scope?(model.scope_registry) ? model.all : clone"],
       "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }"],
       "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!",
         "last || raise_record_not_found_exception!", "take || raise_record_not_found_exception!",
@@ -67,19 +68,19 @@ module Contracts
     at_run_time "registered handlers of the predicate builder",
       assumed: "the predicate builder reads a Range and a Set with the handlers its constructor registers: the conformance runs a range, an endless range, a set, a record, and an association's record and set through where"
     at_run_time "@none",
-      free: "exists? gives a boolean on either branch, and the members type it bool"
+      free: "none! returns the same relation whether it was empty or not, and exists? gives a boolean on either branch, and the members type it bool"
     at_run_time "@offsets",
       free: "find_nth keeps the first record of a limit of one, or nil, which first gives back as it is"
     at_run_time "loaded?",
       free: "a loaded relation and one that queries both give an Array of the model's records, and first takes the first of it"
     # It runs where and create! on tables of its own in memory.
     observed_by "query_conditions_conformance"
-    assumes "Ordinary Active Record conditions and creation, with no custom where, create!, or predicate handler",
-      "A model that defines where or create! on its class keeps its own"
+    assumes "Ordinary Active Record conditions and creation, with no custom none, where, create!, or predicate handler",
+      "A model that defines none, where or create! on its class keeps its own"
 
     # What the conformance must have seen for the members to stand.
     SEEN = %i[range outside endless set empty_set association association_set other_association nil_association cast_range
-      time_range record_id table negated_table negated_join duplicate].to_h { [_1, true] }.freeze
+      time_range record_id table negated_table negated_join empty_scope duplicate].to_h { [_1, true] }.freeze
 
     # The value a datetime column takes in the stage's tables of keys.
     TIME_INPUT = "::Time | ::ActiveSupport::TimeWithZone | ::String | nil"
@@ -170,6 +171,10 @@ module Contracts
         "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{target}::_Query\n"
       create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
         "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
+      empty = "  def none: () -> #{target}::_Query\n"
+      class_none = !sheet.overridden.include?(:none)
+      sheet.member(:none, on_class(empty), on: %i[model]) if class_none
+      sheet.member(:none, empty, on: %i[collection relation])
       class_where = !sheet.overridden.include?(:where)
       class_create = !sheet.overridden.include?(:create!)
       sheet.member(:where, on_class(query), on: %i[model]) if class_where
@@ -198,10 +203,10 @@ module Contracts
         "  def first!: () -> #{target}\n" \
         "  def first: #{Sigfactory::Registry.finder_types(target).join("\n           | ")}\n" \
         "  def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{target}?\n", on: %i[relation])
-      sheet.found(class_where:, class_create:)
+      sheet.found(class_none:, class_where:, class_create:)
       keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type:, strings: !!(strings && key == "id") } } +
         loose_keys.map { { name: _1, kind: :loose, type: "untyped", strings: false } }
-      { name: sheet.name, fields: sheet.write, keys:, joined:, table_key:, relation:, class_where:, class_create:, collection: sheet.facts.fetch(:collection) }
+      { name: sheet.name, fields: sheet.write, keys:, joined:, table_key:, relation:, class_none:, class_where:, class_create:, collection: sheet.facts.fetch(:collection) }
     end
 
     # The uses of one model whose class takes create! and where with an
@@ -245,6 +250,7 @@ module Contracts
     # The overloads of each method the contract writes, by the tag the
     # Lean model gives it, as RBS prints them for a model named N.
     FORMS = {
+      "emptyRelation" => "() -> ::N::_Query",
       "copy" => "() -> self",
       "query" => "(::N::query_attributes) -> ::N::_Query",
       "chain" => "() -> ::N::_WhereChain",
@@ -281,6 +287,8 @@ module Contracts
         lean.decide "createWritten", lean.list(expected), created, required.to_s,
           about: "#{owner}::create_attributes holds each key of the model's writes, none required"
         declarations = [[owner, :singleton, "where", model.fetch("class_where")], [owner, :singleton, "create!", model.fetch("class_create")],
+          [owner, :singleton, "none", model.fetch("class_none")], ["#{owner}::_Query", :instance, "none", true],
+          ["#{owner}::_Rows", :instance, "none", model.fetch("collection")],
           ["#{owner}::_Query", :instance, "where", true], ["#{owner}::_WhereChain", :instance, "not", true],
           ["#{owner}::_Query", :instance, "or", true], ["#{owner}::_Query", :instance, "last!", true],
           ["#{owner}::_Query", :instance, "take!", true], ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "first", true],
@@ -306,7 +314,7 @@ module Contracts
       end
     end
 
-    METHODS = { "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "or" => :combine,
+    METHODS = { "none" => :emptyScope, "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "or" => :combine,
       "first!" => :required_finder, "last!" => :required_finder, "take!" => :required_finder, "first" => :first, "find_signed" => :findSigned, "destroy_all" => :destroy_all }.freeze
 
     class << self

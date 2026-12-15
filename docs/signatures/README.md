@@ -219,6 +219,7 @@ Each row is one family of Rails features: what sigfactory writes for it, and wha
 | `alias_attribute` | the column's methods under the alias, and the alias in every condition, assignment, and column literal | exact |
 | Query conditions (`where`, `find_by`, `exists?`, `rewhere`, `destroy_by`, `where.not`) | a keyword for each column and alias, with the types it takes | exact. Raw SQL, a nested condition, and a string key are untyped |
 | `first`, `last`, `take` | on a model, a relation or a collection proxy | a record or nil without a count, an array of records with an integer count |
+| `none` | on a model, a relation or a collection proxy | an empty relation of the same model |
 | `find_signed` | on a model, a relation or a collection proxy | a record or nil. The signed id stays untyped |
 | `first!`, `last!`, `take!` | without a count | one record or a raised error |
 | `or` | another relation of the same model | a relation of that model |

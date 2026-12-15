@@ -33,6 +33,7 @@ Contracts::Conformance.run("query_conditions", database: :memory, plan: :require
       [parcel.method(:create!), "lib/active_record/persistence.rb"]].all? { |method, path| method.source_location&.first == File.join(root, path) }
   end
 
+  shelf.has_many :parcels, class_name: "SigfactoryQueryConditions::Parcel", foreign_key: :shelf_id
   holder = shelf.create!(name: "front")
   other_shelf = shelf.create!(name: "back")
   single = parcel.create!(shelf: holder, label: "nested")
@@ -68,6 +69,10 @@ Contracts::Conformance.run("query_conditions", database: :memory, plan: :require
       # A hash under the model's own table name holds that table's columns.
       table: parcel.where(sigfactory_condition_parcels: { label: "nested" }).ids == parcel.where(label: "nested").ids,
       negated_join: parcel.joins(:shelf).where.not(sigfactory_condition_shelves: { name: "back" }).ids.sort == parcel.where(shelf: holder).ids.sort,
+      empty_scope: [parcel, parcel.where(label: "first"), holder.parcels].all? do |source|
+        rows = source.none.none.where(id: single.id)
+        rows.is_a?(ActiveRecord::Relation) && rows.model == parcel && rows.to_a.empty? && source.exists?
+      end,
       duplicate: parcel.where(label: "first").then { |rows| rows.dup.then { |copy| !copy.equal?(rows) && copy.model == parcel && copy.ids == [batch.first.id] } },
       negated_table: parcel.where.not(sigfactory_condition_parcels: { label: "nested" }).ids.sort == parcel.where.not(label: "nested").ids.sort
     }

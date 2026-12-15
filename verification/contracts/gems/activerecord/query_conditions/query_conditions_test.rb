@@ -44,6 +44,8 @@ class QueryConditionsTest < Minitest::Test
       "?seen_at: #{TIME} | ::Array[#{TIME}] | #{Contracts::QueryConditions::TIME_RANGE}, " \
       "?shelf: ::Shelf? | ::Array[::Shelf?] | ::Set[::Shelf?], ?weight: untyped, ?stamp: untyped"
     assert_includes model, "  type query_attributes = { #{fields}, ?parcels: { #{fields} } }\n"
+    assert_includes model, "  def self.none: () -> ::Parcel::_Query\n"
+    %i[relation collection].each { assert_includes parcel.members(_1), "  def none: () -> ::Parcel::_Query\n" }
     assert_includes model, "  def self.where: (::Parcel::query_attributes) -> ::Parcel::_Query\n"
     assert_includes model, "  def self.create!: (?::Parcel::create_attributes) -> ::Parcel\n"
     assert_includes parcel.members(:relation), "  def where: (::Parcel::query_attributes) -> ::Parcel::_Query\n"
@@ -80,8 +82,9 @@ class QueryConditionsTest < Minitest::Test
 
   # A class that defines where or create! on itself keeps its own.
   def test_a_class_keeps_its_own_where_and_create
-    parcel = sheet("def self.where(*) = super\ndef self.create!(*) = super")
+    parcel = sheet("def self.none = super\ndef self.where(*) = super\ndef self.create!(*) = super")
     written("query_conditions", models: [parcel], sources: {}, seen: SEEN)
+    refute_includes parcel.members(:model), "def self.none:"
     refute_includes parcel.members(:model), "def self.where:"
     refute_includes parcel.members(:model), "def self.create!:"
     assert_equal({ class_where: false, class_create: false }, parcel.facts.slice(:class_where, :class_create))

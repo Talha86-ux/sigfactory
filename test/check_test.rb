@@ -47,6 +47,27 @@ class CheckTest < Minitest::Test
     end
   end
 
+  # An empty relation still checks columns, even after another none.
+  def test_none_keeps_the_model_for_later_queries
+    code = <<~RUBY
+      class Probe
+        def run(customer, order)
+          Order.none.select(:id).where(status: "paid")
+          Order.placed.none.none.select(:id)
+          customer.orders.none.where(id: 1)
+          Order.none.select(:idd)
+          Order.placed.none.where(idd: 1)
+          customer.orders.none.select(:idd)
+          Order.none(1)
+        end
+      end
+    RUBY
+    [false, true].each do |collection|
+      found = Probe.check(code, rbs: PROBE_RBS, collection: collection)
+      assert_equal [6, 7, 8, 9], found.map(&:line).sort, found.map(&:to_s).join("\n")
+    end
+  end
+
   # find_signed gives the model's record or nil on the model, a relation,
   # and an association, and takes a signed id with its purpose.
   def test_find_signed_gives_a_record_or_nil_on_each_query_receiver

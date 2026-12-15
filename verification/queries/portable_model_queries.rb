@@ -16,7 +16,6 @@ module PortableModelQueries
       "def has_many(name, scope = nil, **options, &extension)", "def belongs_to(name, scope = nil, **options)",
       "Reflection.add_reflection(self, name, reflection)"
     ],
-    "lib/active_record/enum.rb" => PortableEnum::MARKERS,
     "lib/active_record/relation/calculations.rb" => ["value.to_i"],
     "lib/active_record/scoping/named.rb" => [["extension = Module.new(&block) if block", "extension = Module.new(&block).freeze if block"],
       ["scope = all._exec_scope(*args, &body)", "scope = all._exec_scope(*args, **kwargs, &scope_body)"], "scope = scope.extending(extension) if extension"],
@@ -30,7 +29,6 @@ module PortableModelQueries
       "extend(*extending_values) if extending_values.any?"],
     "lib/active_record/relation.rb" => ["_scoping(nil, registry) { instance_exec(...) || self }"],
   }, "activemodel" => {
-    "lib/active_model/type/integer.rb" => PortableEnum::INTEGER_MARKERS,
     "lib/active_model/type/helpers/time_value.rb" => ["if value.acts_like?(:time)"]
   }, "activesupport" => {
     "lib/active_support/time_with_zone.rb" => ["def acts_like_time?"]
@@ -160,45 +158,6 @@ module PortableModelQueries
     text.sub!(boundary, boundary + methods) or raise "Missing generated declaration #{name}"
   end
 
-  def self.probe_enum(signature, report)
-    candidates = report.fetch(:models, []).select { _1[:class_create] && _1[:class_where] }.flat_map do |model|
-      model.fetch(:enums).map { [model, _1] }
-    end
-    selected = candidates.uniq { |_, enum| enum.fetch(:storage) }
-    results = selected.map { |model, enum| probe_enum_storage(signature, model, enum) }
-    { accepted: results.sum { _1.fetch(:accepted) }, rejected: results.sum { _1.fetch(:rejected) } }
-  end
-
-  def self.probe_enum_storage(signature, model, enum)
-    owner = "::#{model.fetch(:name)}"
-    field = enum.fetch(:name)
-    label = enum.fetch(:mapping).keys.first.to_sym.inspect
-    storage = enum.fetch(:mapping).values
-    unknown = if enum.fetch(:storage) == :integer
-                (0..storage.size).find { !storage.include?(_1) }.to_s
-              else
-                '"not a registered value"'
-              end
-    ruby = <<~RUBY
-      class SigfactoryEnumProbe
-        def from_label = #{owner}.create!(#{field}: #{label})
-        def raw_filter = #{owner}.where(#{field}: #{unknown}).pluck(:#{field})
-        def wrong_assignment = #{owner}.create!(#{field}: #{unknown})
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryEnumProbe
-        def from_label: () -> #{owner}
-        def raw_filter: () -> ::Array[#{enum.fetch(:read)}]
-        def wrong_assignment: () -> #{owner}
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/enum_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    expected = [[4, "Ruby::UnresolvedOverloading"]]
-    raise "Unexpected enum diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 2, rejected: expected.size }
-  end
-
   def self.observation(path, lock, cache)
     return { "unresolved" => "missing query conformance" } unless File.file?(path)
     result = JSON.parse(File.read(path))
@@ -252,7 +211,7 @@ module PortableModelQueries
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[nested_members enum_members aggregates].freeze
+  MEMBERS = %i[nested_members aggregates].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -385,14 +344,6 @@ module PortableModelQueries
 
   def self.nested_members(sheet, _survey)
     sheet.member(:nested_attributes, PortableNestedAttributes.members(sheet.facts.fetch(:nested_attributes)), on: %i[model])
-  end
-
-  def self.enum_members(sheet, _survey)
-    enum_members = sheet.facts.fetch(:enums).flat_map { PortableEnum.members(_1) }
-    macro_overloads = enum_members.grep(/def self\.enum:/).map { _1.delete_prefix("  def self.enum: ") }
-    enum_members.reject! { _1.include?("def self.enum:") }
-    enum_members << "  def self.enum: #{macro_overloads.join("\n    | ")}" unless macro_overloads.empty?
-    sheet.member(:enums, enum_members.join("\n") + "\n", on: %i[model]) if enum_members.any?
   end
 
   # The aggregates of a money column (contracts/gems/activerecord/money),

@@ -110,8 +110,6 @@ module ModelQueryConformance
     belongs_to :keeper, class_name: "ModelQueryConformance::Keeper"
     has_many :tags, class_name: "ModelQueryConformance::Tag", foreign_key: :parcel_id
     enum :phase, { ready: "r", packed: "p" }, default: "ready"
-    enum :stage, %i[queued dispatched], default: :queued
-    enum :delivery, { first_stop: 20, final_stop: 20, recalled: -4 }
     attribute :amount, Money::Type.new
     # For `[]` by the name of an alias; the alias contract observes the alias itself.
     alias_attribute :remarks, :description
@@ -169,65 +167,6 @@ module ModelQueryConformance
     actual
   end
 
-  def self.integer_enums(nested, single, shelf)
-    raise "Unexpected integer enum default" unless nested.stage == "queued"
-    nested.update!(stage: :dispatched)
-    encoded = nested.read_attribute_before_type_cast("stage")
-    raise "Unexpected integer enum query" unless encoded == 1 && nested.reload.stage == "dispatched" &&
-      Parcel.where(id: nested.id, stage: [0, :dispatched]).pluck(:stage) == ["dispatched"]
-
-    Parcel.where(id: single.id).update_all(stage: 99)
-    unknown = Parcel.where(id: single.id, stage: 99).pluck(:stage)
-    raise "Unexpected legacy integer decode" unless unknown == [nil] && single.reload.stage.nil?
-
-    nested.delivery = :final_stop
-    assigned = nested.delivery
-    nested.save!
-    stored = nested.read_attribute_before_type_cast("delivery")
-    reloaded = nested.reload.delivery
-    selected = Parcel.where(id: nested.id, delivery: :final_stop).pluck(:delivery)
-    raise "Unexpected shared code result" unless assigned == "final_stop" && stored == 20 &&
-      reloaded == "first_stop" && selected == ["first_stop"]
-
-    loaded = shelf.parcels.reload
-    member = loaded.to_a.find { _1.id == nested.id }
-    member.delivery = :final_stop
-    raise "Loaded enum pluck did not retain the assigned label" unless loaded.pluck(:delivery).include?("final_stop")
-    nested.update!(delivery: :recalled)
-    negative = nested.read_attribute_before_type_cast("delivery")
-    raise "Unexpected negative integer code" unless negative == -4 && nested.reload.delivery == "recalled"
-    # A label string, its symbol, and the stored code are different inputs
-    # and the same label on the way out. Nil clears a nullable enum. A
-    # symbol or a decimal string that is not a label is refused.
-    nested.phase = "packed"
-    nested.save!
-    label_string = nested.reload.phase == "packed" && nested.read_attribute_before_type_cast("phase") == "p"
-    nested.phase = :ready
-    nested.save!
-    label_symbol = nested.reload.phase == "ready" && nested.read_attribute_before_type_cast("phase") == "r"
-    nested.phase = "r"
-    nested.save!
-    stored_code = nested.reload.phase == "ready" && nested.read_attribute_before_type_cast("phase") == "r"
-    nested.delivery = nil
-    nested.save!
-    cleared = nested.reload.delivery.nil?
-    refused_symbol = begin
-      nested.phase = :missing_label
-      false
-    rescue ArgumentError
-      true
-    end
-    refused_code = begin
-      nested.stage = "1"
-      false
-    rescue ArgumentError
-      true
-    end
-    forms = { label_string:, label_symbol:, stored_code:, cleared:, refused_symbol:, refused_code: }
-    raise "Enum forms were not distinct #{forms}" unless forms.values.all?
-    { encoded:, unknown:, assigned:, stored:, reloaded:, selected:, loaded_label: member.delivery, negative:, forms: }
-  end
-
   def self.run(singular_sources:, through_sources:,
     nested_sources:, datetime_sources:)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
@@ -249,8 +188,6 @@ module ModelQueryConformance
         table.string :label, null: false
         table.text :description
         table.string :phase, null: false, default: "r"
-        table.integer :stage, null: false, default: 0
-        table.integer :delivery
         table.integer :amount
         table.datetime :seen_at
       end
@@ -339,17 +276,12 @@ module ModelQueryConformance
       complement.to_a.size == 1 && !shelf.parcels.where.not(label: "nested").where(label: "nested").exists?
     raise "Wrong predicate result" unless scoped.exists? == true && base_query.where(label: "missing").exists? == false
 
-    ready = nested.reload.phase
+    # The enums moved to contracts/gems/activerecord/enum_members. A query
+    # by an enum's labels is still a query here.
     nested.update!(phase: :packed)
-    encoded = nested.read_attribute_before_type_cast("phase")
     selected = shelf.parcels.where(phase: ["packed", :ready]).includes(:keeper)
     raise "Unexpected pluck or included model" unless selected.model == Parcel && selected.where(label: "nested").first! == nested &&
       selected.where(label: "nested").pluck(:phase) == ["packed"] && selected.where(label: "missing").pluck(:phase) == []
-    raise "Unexpected enum round trip" unless ready == "ready" && encoded == "p" && nested.reload.phase == "packed"
-    Parcel.where(id: single.id).update_all(phase: "legacy")
-    legacy = Parcel.where(phase: :legacy).pluck(:phase)
-    raise "Unexpected legacy decode" unless legacy == [nil] && single.reload.phase.nil?
-    integer = integer_enums(nested, single, shelf)
     collection = shelf.parcels.load
     collection.build
     missing_label = collection.pluck(:label).include?(nil)
@@ -379,8 +311,7 @@ module ModelQueryConformance
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
-      rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,
-      enum: { ready:, encoded:, legacy:, missing_label:, integer: } }
+      rollback_class: rollback.class.name, rollback_persisted: rollback.persisted? }
   end
 end
 

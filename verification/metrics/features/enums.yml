@@ -1,4 +1,4 @@
 feature: Enums
 calls: [enum]
-lean: [Enum]
+lean: [Enum, EnumMembers]
 checked_on: [codetriage]

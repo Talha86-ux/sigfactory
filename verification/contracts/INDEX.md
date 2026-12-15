@@ -533,17 +533,6 @@ A model's has_many, has_one, belongs_to, and has_and_belongs_to_many take each t
 - Takes for true: A class body declares its associations with literal names
 - Lean model: [AssociationMacros.lean](gems/activerecord/association_macros/AssociationMacros.lean)
 
-### column_predicates
-
-Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared.
-
-- Folder: [gems/activerecord/column_predicates](gems/activerecord/column_predicates/)
-- Reads the signatures after: `model_members`
-- Conformance: runs on the gems that the conformances share
-- Takes for true: Ordinary Active Record query and dirty attribute predicates
-- Takes for true: No custom predicate override unless defined directly in the model's class body
-- Lean model: [ColumnPredicates.lean](gems/activerecord/column_predicates/ColumnPredicates.lean)
-
 ### construction
 
 Model.new takes one create_attributes hash and yields the new record when the model keeps its constructor and its writers are known.
@@ -555,6 +544,18 @@ Model.new takes one create_attributes hash and yields the new record when the mo
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary model construction without later overrides or custom dispatch
 - Lean model: [Construction.lean](gems/activerecord/construction/Construction.lean)
+
+### enum_members
+
+An enum over a string or integer column reads one of its labels or nil, and takes a label, its symbol, a stored code, or nil.
+
+- Folder: [gems/activerecord/enum_members](gems/activerecord/enum_members/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 6 lines of 1 file
+- Stands on activemodel: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record enum declarations with no custom attribute type on the column
+- Lean model: [EnumMembers.lean](gems/activerecord/enum_members/EnumMembers.lean)
 
 ### joined_relations
 
@@ -686,6 +687,17 @@ pluck of one column gives an Array of the column's type, of two columns an Array
 - Takes for true: Ordinary Active Record pluck, with no custom pluck on the relation
 - Takes for true: A model that defines pluck on its class keeps its own
 - Lean model: [ColumnPlucks.lean](gems/activerecord/column_plucks/ColumnPlucks.lean)
+
+### column_predicates
+
+Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared.
+
+- Folder: [gems/activerecord/column_predicates](gems/activerecord/column_predicates/)
+- Reads the signatures after: `enum_members`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record query and dirty attribute predicates
+- Takes for true: No custom predicate override unless defined directly in the model's class body
+- Lean model: [ColumnPredicates.lean](gems/activerecord/column_predicates/ColumnPredicates.lean)
 
 ### column_writers
 

@@ -3,15 +3,6 @@
 require_relative "portable_schema"
 
 module PortableEnum
-  # The model query plan looks up its markers.
-  OBSERVED_BY = %w[model_query_conformance].freeze
-  MARKERS = [
-    "def enum(name, values = nil, **options)", "enum_values[label] = value",
-    "mapping.key(subtype.deserialize(value))", "subtype.serialize(mapping.fetch(value, value))",
-    "pairs = values.respond_to?(:each_pair) ? values.each_pair : values.each_with_index",
-    "unless value.blank? || mapping.has_key?(value) || mapping.has_value?(value)"
-  ].freeze
-  INTEGER_MARKERS = ["def serialize(value)", "int = value.to_i", "return if non_numeric_string?(value)"].freeze
   CODE = /\A[a-zA-Z0-9_-]+\z/
   CONFIGURATIONS = %i[attribute enum serialize store normalizes encrypts attr_reader attr_accessor alias_attribute].freeze
 

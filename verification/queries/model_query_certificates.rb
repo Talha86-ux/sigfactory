@@ -4,7 +4,6 @@ require "json"
 require "rbs"
 require_relative "portable_temporal"
 require_relative "portable_model_queries"
-require_relative "../models/model_certificates"
 
 module ModelQueryCertificates
   def self.members(declarations, owner)
@@ -17,52 +16,6 @@ module ModelQueryCertificates
     methods.first.overloads.map(&:method_type)
   end
 
-  def self.verify_enum_macros(members, enums)
-    return if enums.empty?
-    actual = definition(members, :enum, :singleton).map(&:to_s).sort
-    expected = enums.map do |row|
-      options = row["default"] ? ", default: #{row.fetch('default')}" : ""
-      RBS::Parser.parse_method_type("(:#{row.fetch('name')}, #{row.fetch('definition')}#{options}) -> void").to_s
-    end.sort
-    raise "Changed enum declaration contract" unless actual == expected
-  end
-
-  def self.verify_enums(row, members, relation, index)
-    enums = row.fetch("enums", [])
-    verify_enum_macros(members, enums)
-    enums.each_with_index.flat_map do |enum, enum_index|
-      field = enum.fetch("name")
-      raise "Invalid enum field" unless field.match?(/\A[a-z_][a-z_0-9]*\z/)
-      read = definition(members, field.to_sym, :instance)
-      raise "Ambiguous enum reader" unless read.one?
-      labels = ModelCertificates.labels(read.first.type.return_type)
-      mapping = enum.fetch("mapping")
-      raise "Changed enum labels" unless mapping.keys.sort == labels.sort
-      setter = definition(members, :"#{field}=", :instance).map(&:to_s)
-      expected = RBS::Parser.parse_method_type("(#{enum.fetch('write')}) -> void").to_s
-      raise "Changed enum writer" unless setter == [expected]
-      pluck = definition(relation, :pluck, :instance).map(&:to_s)
-      result = RBS::Parser.parse_method_type("(:#{field}) -> ::Array[#{enum.fetch('read')}]").to_s
-      raise "Changed enum pluck result" unless pluck.include?(result)
-      storage = enum.fetch("storage")
-      values = mapping.values
-      type = case storage
-             when "integer" then "Int" if values.all?(Integer)
-             when "string" then "String" if values.all? { _1.is_a?(String) && _1.match?(/\A[a-zA-Z0-9_-]+\z/) }
-             end
-      raise "Unserializable enum literals" unless type && mapping.keys.all? { _1.match?(/\A[a-z_][a-z_0-9]*\z/) }
-      pairs = mapping.map { |label, code| "(#{label.dump}, #{code.inspect})" }.join(", ")
-      canonical = mapping.to_a.uniq(&:last).map { |label, code| "(#{label.dump}, #{code.inspect})" }.join(", ")
-      typed = "([#{pairs}] : Sigfactory.Enum.MappingOf #{type})"
-      ["theorem enum_read_#{index}_#{enum_index} (value : #{type}) : " \
-        "Sigfactory.Enum.read value #{typed} = none ∨ ∃ k ∈ #{labels.inspect}, " \
-        "Sigfactory.Enum.read value #{typed} = some k := Sigfactory.Enum.covered _ _ (by decide) value",
-        "theorem enum_canonical_#{index}_#{enum_index} : " \
-        "([#{canonical}] : Sigfactory.Enum.MappingOf #{type}).all " \
-        "(fun p => Sigfactory.Enum.read p.2 #{typed} == some p.1) = true := by decide"]
-    end
-  end
-
   def self.render(report, signature)
     declarations = RBS::Parser.parse_signature(signature).last
     source = report.fetch("observation")
@@ -70,22 +23,7 @@ module ModelQueryCertificates
     arrays = [source.fetch("array"), source.fetch("association_array")]
     raise "Changed checked model" unless source.values_at("association_single", "rollback_class", "model", "negated") == [nominal] * 4 &&
       arrays.all? { _1 == [nominal, nominal] } && source.values_at("exists", "destroyed", "rollback_persisted") == [[true, false], [true, false], false]
-    enum_conformance = source.fetch("enum")
-    raise "Changed string enum conformance" unless enum_conformance.slice("ready", "encoded", "legacy", "missing_label") ==
-      { "ready" => "ready", "encoded" => "p", "legacy" => [nil], "missing_label" => true }
-    integer = enum_conformance.fetch("integer")
-    raise "Changed integer enum conformance" unless integer == { "encoded" => 1, "unknown" => [nil],
-      "assigned" => "final_stop", "stored" => 20, "reloaded" => "first_stop", "selected" => ["first_stop"],
-      "loaded_label" => "final_stop", "negative" => -4,
-      "forms" => { "label_string" => true, "label_symbol" => true, "stored_code" => true,
-        "cleared" => true, "refused_symbol" => true, "refused_code" => true } }
     observations = [
-      "theorem observed_enum_encode : Sigfactory.Enum.queryValue \"packed\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = \"p\" := by decide",
-      "theorem observed_enum_legacy : Sigfactory.Enum.read \"legacy\" [(\"ready\", \"r\"), (\"packed\", \"p\")] = none := by decide",
-      'theorem observed_integer_unknown : Sigfactory.Enum.read (99 : Int) [("queued", 0), ("dispatched", 1)] = none := by decide',
-      'theorem observed_integer_assigned : Sigfactory.Enum.assignedLabel "final_stop" ([("first_stop", 20), ("final_stop", 20)] : Sigfactory.Enum.MappingOf Int) = some "final_stop" := by decide',
-      'theorem observed_integer_reloaded : Sigfactory.Enum.read (20 : Int) [("first_stop", 20), ("final_stop", 20)] = some "first_stop" := by decide',
-      'theorem observed_stored_code : Sigfactory.Enum.read "r" [("ready", "r"), ("packed", "p")] = some "ready" := by decide',
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]
@@ -112,17 +50,15 @@ module ModelQueryCertificates
       name = row.fetch("name")
       raise "Invalid model name" unless name.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
       model = members(declarations, "::#{name}")
-      relation = members(declarations, "::#{name}::_Query")
       raise "Changed symbol create fields" unless
         row.fetch("fields").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol_write")
       raise "Changed symbol query types" unless
         (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
-      enum_proofs = verify_enums(row, model, relation, index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{row.fetch("fields").keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
-        enum_proofs + singular_proofs + nested_proofs
+        singular_proofs + nested_proofs
     end
   end
 
@@ -219,7 +155,7 @@ if $PROGRAM_NAME == __FILE__
   portable = JSON.parse(File.read(File.join(output, "portable.json")))
   report = portable.fetch("model_queries")
   signature = File.read(File.join(output, "model_queries.rbs"))
-  lines = ["import ModelQuery", "import Enum", "open Sigfactory.ModelQuery"]
+  lines = ["import ModelQuery", "open Sigfactory.ModelQuery"]
   lines.concat(ModelQueryCertificates.render(report, signature)) if report["observation"]
   lines.concat(ModelQueryCertificates.verify_through(portable, signature))
   File.write(File.join(output, "ModelQueryChecks.lean"), lines.join("\n") + "\n")

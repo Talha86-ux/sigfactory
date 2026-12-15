@@ -23,8 +23,8 @@ module Contracts
   class ColumnPredicates < Contract
     about "Each column's query predicate (`name?`) and four dirty predicates (`name_changed?`, `name_previously_changed?`, `saved_change_to_name?`, `will_save_change_to_name?`) return bool unless already declared."
     # It reads the columns and checks sheet.declares? against families
-    # before :predicates and :dirty when the members come.
-    after "model_members"
+    # before :predicates and :dirty, the enum members among them.
+    after "enum_members"
 
     # It runs query and dirty predicates on tables of its own in memory.
     observed_by "column_predicates_conformance"

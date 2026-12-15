@@ -449,6 +449,8 @@ module Portable
     application, report[:library_references] = PortableLibrarySurface.declare(application, output)
     gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
+    # A contract can also verify a base outside the constants loaded at boot.
+    gem_classes += report.fetch(:contracts).values.flat_map { |entry| entry[:written] ? entry.fetch(:verified_bases, []) : [] }
     application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
     associations = PortableLibrarySurface.associations({ has_many: extensions, through: },
       report[:model_queries].dig(:observation, "association_surfaces"))

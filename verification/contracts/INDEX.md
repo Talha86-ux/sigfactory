@@ -873,6 +873,18 @@ Rails.application, its string configuration options, its route set and URL helpe
 - Takes for true: Literal configuration assignments are not replaced later
 - Lean model: [ApplicationSurface.lean](gems/railties/application_surface/ApplicationSurface.lean)
 
+### cop_base
+
+A custom cop inherits add_offense from the locked RuboCop base.
+
+- Folder: [gems/rubocop/cop_base](gems/rubocop/cop_base/)
+- Reads the signatures after: `model_queries`
+- Stands on rubocop: 0 lines of 1 file
+- Reads from the locked code on each run: the public method owner and parameters from a fresh subclass of the locked base
+- Conformance: runs on the target's own bundle
+- Takes for true: the application leaves the RuboCop namespace and base methods in place
+- Lean model: [CopBase.lean](gems/rubocop/cop_base/CopBase.lean)
+
 ### duration
 
 Integer durations: 1.minute to 2.days give a Duration, and ago, since, and from_now give a Time or a TimeWithZone.

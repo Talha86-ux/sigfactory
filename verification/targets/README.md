@@ -157,7 +157,7 @@ To repeat the join on the same settled copy and rename answers, run `bundle exec
 Last, the shipped-on job runs the body rounds again on the same copy, once with Steep and once with scarp built at the commit the workflow pins (`SCARP_COMMIT`, or the `scarp_commit` input), with `compare_rounds.sh`.
 The seven-day `rounds-<target>` artifact holds the decisions of each (`steep.json`, `scarp.json`), each run's log, `diff.txt` with every method, instance variable, and parameter whose decision differs or that one side alone decided (`results_diff.rb`), and `summary.json` with the counts and the seconds of each run.
 Steep is the specification, so each line of `diff.txt` is a finding against scarp or sigfactory.
-The rounds of the job still run on Steep; they move to scarp when `diff.txt` is empty on all three targets.
+Only the shipped-on body rounds use the pinned scarp binary. The checks before and after inference and all other modes keep their usual checker.
 
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).

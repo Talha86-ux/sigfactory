@@ -25,6 +25,9 @@ if [[ $mode != shipped-off ]]; then
     for command in facts rbs; do
       if [[ $mode == bare-* ]]; then
         bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' "$command"
+      elif [[ $mode == shipped-on && $command == rbs ]]; then
+        # Only the body rounds use the pinned binary. Keep diagnostics on their usual checker.
+        SIGFACTORY_CHECKER=scarp SCARP_EXECUTABLE=${5:?pinned scarp} bundle exec sigfactory "$command"
       else
         bundle exec sigfactory "$command"
       fi

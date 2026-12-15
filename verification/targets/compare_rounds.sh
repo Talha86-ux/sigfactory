@@ -5,8 +5,7 @@
 # The folder gets steep.json and scarp.json (each run's
 # .sigfactory/results.json), each run's log, diff.txt (results_diff.rb), and
 # summary.json with the counts and the seconds of each run. The run rewrites
-# the app's signatures, so it comes last on the copy. The rounds run on
-# Steep until the two agree on every target; then the Targets run switches.
+# the app's signatures, so it comes last on the copy.
 set -euo pipefail
 app=${1:?app from gem_app.sh with types from bodies on}
 out=${2:?new folder}

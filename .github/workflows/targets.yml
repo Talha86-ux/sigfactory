@@ -91,11 +91,8 @@ jobs:
           echo "$REF is $sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-  # A compare run also runs the rounds of types from bodies with scarp, at
-  # a pinned commit and not a release, beside Steep's (compare_rounds.sh):
-  # the rounds take a fifth of the time with scarp, and they switch to it
-  # once its decisions are Steep's on every target. A pinned commit, like
-  # tydy's, keeps a change in the numbers from coming from scarp. One job
+  # The shipped-on rounds use the pinned scarp build. We still compare
+  # each decision with Steep to catch changes in either checker. One job
   # builds it, and the binary is kept by the commit, so a run with the
   # same pin builds nothing.
   scarp:
@@ -292,7 +289,7 @@ jobs:
               if [[ $MODE == shipped-off ]]; then
                 ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
               fi
-              ( bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" &&
+              ( bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" "$RUNNER_TEMP/scarp-bin/scarp" &&
                 ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
                 > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
               tail -n 3 "$RUNNER_TEMP/renamable.log" || true

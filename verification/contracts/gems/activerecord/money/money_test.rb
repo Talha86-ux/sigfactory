@@ -50,7 +50,7 @@ class MoneyTest < Minitest::Test
     assert_equal [["Ticket", "fare", "::Money?", "(::Money | ::Integer)?"]], report.fetch(:fields).map { _1.values_at(:owner, :field, :read, :input) }
     fare = ticket.column("fare")
     assert_equal ["::Money?", "(::Money | ::Integer)?", :money], [fare.type, fare[:input_type], fare[:codec]]
-    assert_equal PortableCustomAttributes.signatures + Contracts::Money::SIGNATURES, text
+    assert_equal Contracts::TypedIds::ATTRIBUTE + Contracts::Money::SIGNATURES, text
   end
 
   def test_the_typed_ids_wrote_the_attribute_declaration_first

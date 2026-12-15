@@ -3,7 +3,7 @@
 require "digest"
 require_relative "../../../contract"
 require_relative "../../../../models/portable_schema"
-require_relative "../../../../models/portable_custom_attributes"
+require_relative "../typed_ids/typed_ids"
 
 # The contract of a money column: a model that says
 # `attribute :amount, Money::Type.new` on an integer column reads that
@@ -65,9 +65,9 @@ module Contracts
         model = models.find { _1.name == field.fetch(:owner) }
         model.column(field.fetch(:field)).gives(field.fetch(:read), input_type: field.fetch(:input), codec: :money)
       end
-      # The typed ids read the same declaration of `attribute`; the stage
-      # that comes first writes it.
-      page.add((page.wrote("typed_ids") ? "" : PortableCustomAttributes.signatures) + SIGNATURES)
+      # The typed ids declare `attribute` too; the one that writes first
+      # writes it.
+      page.add((page.wrote("typed_ids") ? "" : TypedIds::ATTRIBUTE) + SIGNATURES)
       page.note(fields:)
     end
 

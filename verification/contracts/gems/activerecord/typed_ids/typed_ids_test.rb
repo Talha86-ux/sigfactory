@@ -56,7 +56,7 @@ class TypedIdsTest < Minitest::Test
     assert_equal [["parcel_ids", "::Array[::Parcel::Id?]"]], report.fetch(:readers).map { _1.values_at(:method, :type) }
     assert_includes text, "class ::Bin::Id < ::TypedId[::Integer]\n"
     assert_includes text, "class ::Bin\n  def parcel_ids: () -> ::Array[::Parcel::Id?]\nend\n"
-    assert text.start_with?(PortableCustomAttributes.signatures)
+    assert text.start_with?(Contracts::TypedIds::ATTRIBUTE)
   end
 
   def test_a_column_the_class_body_names_again_is_left_as_the_scan_read_it

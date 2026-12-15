@@ -3,7 +3,6 @@
 require "digest"
 require_relative "../../../contract"
 require_relative "../../../../queries/portable_model_queries"
-require_relative "../../../../models/portable_custom_attributes"
 
 # The contract of an identifier class per table: a model that says
 # `Id = Class.new(TypedId)` and `attribute :id, Id.type`, and a model
@@ -70,7 +69,7 @@ module Contracts
       readers = collection_readers(page.files, rows, fields)
       # Money reads the same declaration of `attribute`; the stage that
       # comes first writes it.
-      page.add(PortableCustomAttributes.signatures + signatures(classes, readers))
+      page.add(ATTRIBUTE + signatures(classes, readers))
       page.note(fields:, classes:, readers:)
     end
 
@@ -104,6 +103,20 @@ module Contracts
       lean.state "([some #{i}, none] : List (Option Int)).map (deserialize #{a}) = [some ⟨#{a}, #{i}⟩, none]", by: Lean::DECIDED,
         about: "A loaded list of ids keeps the nil of a record that is not saved."
     end
+
+    # The declaration of `attribute` on a model's class. The money
+    # contract reads it too, and writes it only when this one did not.
+    ATTRIBUTE = <<~RBS
+      module ::ActiveModel
+        module Type
+          class Value
+          end
+        end
+      end
+      class ::ActiveRecord::Base
+        def self.attribute: (::Symbol, ?(::Symbol | ::ActiveModel::Type::Value)?) -> void
+      end
+    RBS
 
     class << self
       def subclass?(node)

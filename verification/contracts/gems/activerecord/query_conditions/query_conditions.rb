@@ -28,7 +28,7 @@ require "readers/schema"
 
 module Contracts
   class QueryConditions < Contract
-    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, first!, first, which gives a record or nil, or an Array of records for a count, and find_signed, which gives a record or nil."
+    about "A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers dup with a copy of its own type and answers exists?, count, limit, destroy_all, or, first!, last!, take!, first, which gives a record or nil, or an Array of records for a count, and find_signed, which gives a record or nil."
     # It reads the keys of `write` and `where`, which stand whole on each
     # sheet when the members come.
     after "model_members"
@@ -37,9 +37,10 @@ module Contracts
     # querying.rb), a line the model query stage stands on.
     stands_on "activerecord",
       "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"],
-        "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)"],
+        "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)", "other.spawn", "spawn.or!(other)", "self.where_clause = where_clause.or(other.where_clause)"],
       "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }"],
       "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!",
+        "last || raise_record_not_found_exception!", "take || raise_record_not_found_exception!",
         "def first(limit = nil)", "find_nth_with_limit(0, limit)", "find_nth 0", "@offsets[index] ||= find_nth_with_limit(index, 1).first",
         "records[index, limit] || []", "relation.limit(limit).to_a",
         'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1'],
@@ -106,6 +107,9 @@ module Contracts
     end
 
     def self.on_class(members) = members.gsub(/^  def /, "  def self.")
+
+    at_run_time "the empty relation flag and the query clauses",
+      free: "or copies one of two relations of the same model, or raises if the clauses cannot be combined"
 
     def self.write(page)
       sheets = page.models
@@ -188,6 +192,9 @@ module Contracts
         "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
         "  def limit: (::Integer?) -> #{target}::_Query\n" \
         "  def destroy_all: () -> ::Array[#{target}]\n" \
+        "  def or: (#{target}::_Query) -> #{target}::_Query\n" \
+        "  def last!: () -> #{target}\n" \
+        "  def take!: () -> #{target}\n" \
         "  def first!: () -> #{target}\n" \
         "  def first: #{Sigfactory::Registry.finder_types(target).join("\n           | ")}\n" \
         "  def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{target}?\n", on: %i[relation])
@@ -212,6 +219,8 @@ module Contracts
       probe.accepts "#{owner}.where(id: 1).dup.count", as: "::Integer"
       probe.accepts "#{owner}.where(id: 1).exists?", as: "bool"
       probe.accepts "#{owner}.where(id: 1).destroy_all", as: "::Array[#{owner}]"
+      probe.accepts "#{owner}.where(id: 1).or(#{owner}.where(id: 2)).last!", as: owner
+      probe.accepts "#{owner}.where(id: 1).take!", as: owner
       probe.accepts "#{owner}.where(id: 1).first", as: "#{owner}?"
       probe.accepts "#{owner}.where(id: 1).first(2)", as: "::Array[#{owner}]"
       probe.refuses "#{owner}.where(id: 1).first", as: owner
@@ -243,6 +252,7 @@ module Contracts
       "tables" => "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> ::N::_Query",
       "createOne" => "(?::N::create_attributes) -> ::N",
       "createMany" => "(::Array[::N::create_attributes]) -> ::Array[::N]",
+      "relation" => "(::N::_Query) -> ::N::_Query",
       "record" => "() -> ::N",
       "records" => "() -> ::Array[::N]",
       "optional" => "() -> ::N?",
@@ -272,7 +282,8 @@ module Contracts
           about: "#{owner}::create_attributes holds each key of the model's writes, none required"
         declarations = [[owner, :singleton, "where", model.fetch("class_where")], [owner, :singleton, "create!", model.fetch("class_create")],
           ["#{owner}::_Query", :instance, "where", true], ["#{owner}::_WhereChain", :instance, "not", true],
-          ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "first", true],
+          ["#{owner}::_Query", :instance, "or", true], ["#{owner}::_Query", :instance, "last!", true],
+          ["#{owner}::_Query", :instance, "take!", true], ["#{owner}::_Query", :instance, "first!", true], ["#{owner}::_Query", :instance, "first", true],
           ["#{owner}::_Query", :instance, "find_signed", true],
           ["#{owner}::_Query", :instance, "destroy_all", true], ["#{owner}::_Query", :instance, "dup", true],
           ["#{owner}::_Rows", :instance, "where", model.fetch("collection")], ["#{owner}::_Rows", :instance, "create!", model.fetch("collection")]]
@@ -295,7 +306,8 @@ module Contracts
       end
     end
 
-    METHODS = { "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "first!" => :first_bang, "first" => :first, "find_signed" => :findSigned, "destroy_all" => :destroy_all }.freeze
+    METHODS = { "dup" => :duplicate, "where" => :where, "create!" => :create, "not" => :negation, "or" => :combine,
+      "first!" => :required_finder, "last!" => :required_finder, "take!" => :required_finder, "first" => :first, "find_signed" => :findSigned, "destroy_all" => :destroy_all }.freeze
 
     class << self
       private

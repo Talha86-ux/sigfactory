@@ -143,6 +143,10 @@ class ::Coupon < ::ApplicationRecord
   def self.take: () -> ::Coupon?
                | (::Integer) -> ::Array[::Coupon]
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
+  def self.first!: () -> ::Coupon
+  def self.last!: () -> ::Coupon
+  def self.take!: () -> ::Coupon
+  def self.or: (::Coupon::ActiveRecord_Relation) -> ::Coupon::ActiveRecord_Relation
   def self.where: () -> (::Object & ::Coupon::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::Coupon::ActiveRecord_Relation
                 | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped } conditions) -> ::Coupon::ActiveRecord_Relation
@@ -255,6 +259,10 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def take: () -> ::Coupon?
           | (::Integer) -> ::Array[::Coupon]
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
+  def first!: () -> ::Coupon
+  def last!: () -> ::Coupon
+  def take!: () -> ::Coupon
+  def or: (::Coupon::ActiveRecord_Relation) -> ::Coupon::ActiveRecord_Relation
   def where: () -> (::Object & ::Coupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::Coupon::ActiveRecord_Relation
            | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped } conditions) -> ::Coupon::ActiveRecord_Relation
@@ -379,6 +387,10 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
   def take: () -> ::Coupon?
           | (::Integer) -> ::Array[::Coupon]
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
+  def first!: () -> ::Coupon
+  def last!: () -> ::Coupon
+  def take!: () -> ::Coupon
+  def or: (::Coupon::ActiveRecord_Relation) -> ::Coupon::ActiveRecord_Relation
   def where: () -> (::Object & ::Coupon::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped) -> ::Coupon::ActiveRecord_Relation
            | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?code: untyped, ?percent: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?expires_on: ::Date? | ::Array[::Date? | ::Range[::Date?]] | ::Set[::Date? | ::Range[::Date?]] | ::Range[::Date?] | ::ActiveRecord::Relation, ?type: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?orders: untyped, ?coupons: untyped } conditions) -> ::Coupon::ActiveRecord_Relation

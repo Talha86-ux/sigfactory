@@ -65,6 +65,11 @@ module Sigfactory
       # it gives nil when the signature, the purpose, or the row does not
       # hold. The id is a String from the outside, so it stays untyped.
       entry("find_signed", :signed_id, :record_or_nil),
+      entry("first!", :required_finder, :record, common: true),
+      entry("last!", :required_finder, :record, common: true),
+      entry("take!", :required_finder, :record, common: true),
+      # An empty receiver can return a copy of the other relation.
+      entry("or", :relation, :relation, common: true),
 
       # A condition names a column, a belongs_to association by its record, or
       # an association or table for nested conditions.

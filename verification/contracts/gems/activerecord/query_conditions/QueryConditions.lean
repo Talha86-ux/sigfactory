@@ -83,7 +83,8 @@ inductive Method where
   | create
   | negation (tables : List (String × String))
   | duplicate
-  | firstBang
+  | combine
+  | requiredFinder
   | first
   | findSigned
   | destroyAll
@@ -99,6 +100,7 @@ inductive Overload where
   | copy
   | createOne
   | createMany
+  | relation
   | record
   | records
   | optional
@@ -112,7 +114,8 @@ def overloads : Method → List Overload
   | .create => [.createOne, .createMany]
   | .negation tables => [.query, .fragment] ++ tables.map Overload.joined
   | .duplicate => [.copy]
-  | .firstBang => [.record]
+  | .combine => [.relation]
+  | .requiredFinder => [.record]
   | .first => [.optional, .limited]
   | .findSigned => [.signed]
   | .destroyAll => [.records]

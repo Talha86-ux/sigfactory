@@ -112,6 +112,10 @@ class ::Tracking::Shipment < ::Tracking::Record
   def self.take: () -> ::Tracking::Shipment?
                | (::Integer) -> ::Array[::Tracking::Shipment]
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
+  def self.first!: () -> ::Tracking::Shipment
+  def self.last!: () -> ::Tracking::Shipment
+  def self.take!: () -> ::Tracking::Shipment
+  def self.or: (::Tracking::Shipment::ActiveRecord_Relation) -> ::Tracking::Shipment::ActiveRecord_Relation
   def self.where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
                 | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_Relation
                 | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> ::Tracking::Shipment::ActiveRecord_Relation
@@ -213,6 +217,10 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def take: () -> ::Tracking::Shipment?
           | (::Integer) -> ::Array[::Tracking::Shipment]
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
+  def first!: () -> ::Tracking::Shipment
+  def last!: () -> ::Tracking::Shipment
+  def take!: () -> ::Tracking::Shipment
+  def or: (::Tracking::Shipment::ActiveRecord_Relation) -> ::Tracking::Shipment::ActiveRecord_Relation
   def where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_Relation
            | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> ::Tracking::Shipment::ActiveRecord_Relation
@@ -325,6 +333,10 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def take: () -> ::Tracking::Shipment?
           | (::Integer) -> ::Array[::Tracking::Shipment]
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
+  def first!: () -> ::Tracking::Shipment
+  def last!: () -> ::Tracking::Shipment
+  def take!: () -> ::Tracking::Shipment
+  def or: (::Tracking::Shipment::ActiveRecord_Relation) -> ::Tracking::Shipment::ActiveRecord_Relation
   def where: () -> (::Object & ::Tracking::Shipment::_WhereChain)
            | (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> ::Tracking::Shipment::ActiveRecord_Relation
            | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> ::Tracking::Shipment::ActiveRecord_Relation

@@ -97,6 +97,29 @@ Contracts::Conformance.run("query_conditions", database: :memory, plan: :require
       parcel.find_signed(token, purpose: :other).nil? && parcel.find_signed("not a signed id").nil? && parcel.find_signed(token).nil?
   end
 
+  check.holds("a required finder takes no count and raises on an empty relation") do
+    %i[first! last! take!].all? do |name|
+      found = parcel.where(id: batch.first.id)
+      empty = parcel.where(id: [])
+      found.method(name).arity.zero? && found.public_send(name) == batch.first &&
+        begin
+          empty.public_send(name)
+          false
+        rescue ActiveRecord::RecordNotFound
+          true
+        end
+    end
+  end
+
+  check.holds("or keeps the model, even when it copies the other relation") do
+    left = parcel.where(id: batch.first.id)
+    right = parcel.where(id: batch.last.id)
+    both = left.or(right)
+    copy = parcel.none.or(right)
+    both.class == left.class && both.order(:id).to_a == batch &&
+      copy.class == left.class && copy.to_a == [batch.last] && !copy.equal?(right)
+  end
+
   check.holds("the relation answers exists?, count, limit, first!, and destroy_all as the members say") do
     found = parcel.where(label: "first")
     found.exists? == true && parcel.where(label: "missing").exists? == false && found.count == 1 &&

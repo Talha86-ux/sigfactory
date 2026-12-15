@@ -142,6 +142,8 @@
 - With `Sigfactory.types_from_bodies = true`, a model's class method called on its relation or on a collection proxy, such as `Customer.where(active: true).greeting`, has the type that the round gave the class method itself. It was untyped. A class method written in a concern's `class_methods do ... end` block now gets a type from its body too, on the concern's `ClassMethods` module.
 - With types from bodies on, a controller can use a variable set by an included module before every action. A missing write or an uncertain callback keeps it untyped.
 
+- `first!`, `last!` and `take!` return one record or raise. `or` keeps the model of the two relations.
+
 - With `Sigfactory.types_from_bodies = true` and a scarp that says where a type holds for part of a value (`chosen_by_untyped` and `untyped_branch` in its `--results`), the rounds run on scarp, not Steep. The first scarp with `--results` lacks them, and the rounds still use Steep with it.
 
 - With `Sigfactory.types_from_bodies = true`, a value is untyped when an untyped keyword argument chose one of several overloads, as `Integer(text, exception: flag)` with an untyped `flag`. It was the first overload's type.

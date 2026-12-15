@@ -30,12 +30,20 @@ class CheckTest < Minitest::Test
           Order.take(1).note
           Order.placed.first(2).note
           customer.orders.last(3).note
+          Order.first!.note
+          Order.placed.last!.note
+          customer.orders.take!.note
+          Order.where(note: nil).or(Order.placed).order(:id).first!.note
+          Order.first!(2)
+          Order.placed.last!(1)
+          customer.orders.take!(3)
+          Order.placed.or(Customer.where(id: 1))
         end
       end
     RUBY
     [false, true].each do |collection|
       found = Probe.check(code, rbs: PROBE_RBS, collection: collection)
-      assert_equal (9..14).to_a, found.map(&:line).sort, found.map(&:to_s).join("\n")
+      assert_equal (9..14).to_a + (19..22).to_a, found.map(&:line).sort, found.map(&:to_s).join("\n")
     end
   end
 

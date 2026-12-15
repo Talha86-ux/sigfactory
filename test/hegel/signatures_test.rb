@@ -285,6 +285,9 @@ class SignaturesPropertyTest < Minitest::Test
         [owner, "#{owner}::ActiveRecord_Relation", "#{owner}::ActiveRecord_Associations_CollectionProxy"].each do |receiver|
           body = text[/^class #{Regexp.escape(receiver)}(?: |$).*?^end$/m]
           prefix = receiver == owner ? "self." : ""
+          assert_includes body, "  def #{prefix}#{name}!: () -> #{owner}\n" unless model.scopes.include?("#{name}!")
+          relation = "#{owner}::ActiveRecord_Relation"
+          assert_includes body, "  def #{prefix}or: (#{relation}) -> #{relation}\n" unless model.scopes.include?("or")
           assert_match(/^  def #{Regexp.escape(prefix + name)}: \(\) -> #{owner}\?\n +\| \(::Integer\) -> ::Array\[#{owner}\]$/, body)
         end
       end

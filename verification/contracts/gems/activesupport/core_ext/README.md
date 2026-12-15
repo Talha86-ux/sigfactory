@@ -27,8 +27,8 @@ A method that the signatures already declare keeps its declaration.
 
 ## Why it is right
 
-`CoreExt.lean` has the checker `checkTable`: it accepts a table of values and what `blank?` gave only when each row is what the model says. `present_negates` shows that `present?` follows from `blank?`.
-The model also shows why a `blank?` guard does not make a Postgres datetime one type: the guard drops nil and keeps the float that infinity becomes (`guard_keeps_float`).
+`CoreExt.lean` has the checker `checkTable`: it accepts a table of values and what `blank?` gave only when each row is what the model says.
+A `blank?` guard does not make a Postgres datetime one type: the guard drops nil and keeps the float that infinity becomes.
 
 `certify` in `core_ext.rb` hands the checker what the conformance saw.
 `core_ext_certificate_test.rb` shows that Lean refuses a table with a row that differs from the model.

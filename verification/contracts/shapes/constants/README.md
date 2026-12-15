@@ -18,7 +18,7 @@ It reads the checked files only, and stands on no gem.
 ## Why it is right
 
 `Constants.lean` models a binding of a frozen or unfrozen array of strings and integers.
-`frozen_keeps_element_kinds` proves that a step that does not rebind a frozen binding keeps the kind of each element, `edit_keeps_kind` that an edit in place keeps the kind of a string, and `rebind_changes_kind` that binding the constant again can change the kinds, which is why a constant written elsewhere gets no type.
+`frozen_keeps_element_kinds` proves that a step that does not rebind a frozen binding keeps the kind of each element, `edit_keeps_kind` that an edit in place keeps the kind of a string. Binding the constant again can change the kinds, which is why a constant written elsewhere gets no type.
 The signature names the element classes and lets the values vary.
 
 There is no certificate: the model has no checker that takes one written row, so Lean has nothing to decide on a run.

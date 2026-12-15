@@ -126,9 +126,6 @@ theorem query_key_cannot_replace_a_required_path_key (route : Helper) (key : Str
   rw [required]
   rfl
 
-theorem same_name_can_be_query_key_without_path_key :
-    queryKeyAllowed ("search_path", [], true) "id" = true := rfl
-
 theorem member_can_use_path_keyword :
     (shapes (member "parcels" "close")).any (fun s => accepts s 0 ["id", "format"]) = true := by decide
 

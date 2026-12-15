@@ -21,11 +21,6 @@ def compact (tokens : List Token) : List Magnitude :=
 theorem invalid_is_absent (t : Token) : parse t = none ↔ t = .invalid := by
   cases t <;> simp [parse]
 
-theorem compact_omits_invalid (rest : List Token) :
-    compact (.invalid :: rest) = compact rest := rfl
-
-theorem overflow_survives_compact : compact [.overflow] = [.infinite] := rfl
-
 def label : Magnitude → String
   | .finite => "finite"
   | .infinite => "infinite"

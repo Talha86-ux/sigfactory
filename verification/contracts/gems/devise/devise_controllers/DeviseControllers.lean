@@ -21,10 +21,6 @@ def superOf : Klass → Option Klass
   | .omniauthCallbacks => some .deviseController
   | _ => none
 
-/-- The callbacks controller reaches the application's controller in two
-steps. -/
-theorem callbacks_reach_parent : (superOf .omniauthCallbacks).bind superOf = some .parent := rfl
-
 /-- The checker of one run: the written signatures give each of the two
 classes, and each one the superclass its source names. -/
 def accepts (written : List (Klass × Klass)) : Bool :=

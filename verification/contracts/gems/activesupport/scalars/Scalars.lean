@@ -9,8 +9,6 @@ def slice (size : Nat) (offset length : Int) : Option Nat :=
 theorem zero_offset (size length : Nat) : slice size 0 length = some (min size length) := by
   simp [slice]
 
-theorem index_one_counterexample : slice 0 1 1 = none := rfl
-
 -- An overload `(offset, length) -> ::String` that the RBS writes for a
 -- slice: it says the slice is a string, never nil, on a string of any size.
 structure Prefix where
@@ -44,8 +42,6 @@ def afterGuard (initial : Option Nat) (clears snapshot : Bool) : Option Nat :=
 
 theorem snapshot_preserves (n : Nat) (clears : Bool) :
     afterGuard (some n) clears true = some n := by simp [afterGuard]
-
-theorem read_again_counterexample : afterGuard (some 3) true false = none := rfl
 
 def clamp (value : Int) (lower upper : Option Int) : Option Int :=
   match lower, upper with

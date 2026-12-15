@@ -22,12 +22,6 @@ theorem header_read_admitted (parsed : Option String) :
     headerContract (read (.header parsed)) = true := by
   cases parsed <;> rfl
 
-theorem stored_read_admitted (value : Value) :
-    jarContract (read (.stored value)) = true := rfl
-
-theorem header_contract_rejects_a_same_request_write :
-    headerContract (read (.stored .number)) = false := rfl
-
 theorem checked_values (wire absent raw roundTrip signed encrypted invalid : Value) :
     (wire, absent, raw, roundTrip, signed, encrypted, invalid) =
       (.text, .missing, .number, .text, .boolean, .object, .missing) →

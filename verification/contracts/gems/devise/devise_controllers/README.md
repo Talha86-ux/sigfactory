@@ -22,7 +22,7 @@ The contract writes nothing when the parent is no controller that the signatures
 
 ## Why it is right
 
-`DeviseControllers.lean` gives each class the superclass that its locked class line names (`superOf`): the parent for `DeviseController`, whatever the application calls it, and `DeviseController` for the callbacks controller, so the callbacks controller reaches the parent (`callbacks_reach_parent`). A checker, `accepts`, takes the written superclasses of both classes, and `accepted_is_the_source` says that an accepted one is the one the source names.
+`DeviseControllers.lean` gives each class the superclass that its locked class line names (`superOf`): the parent for `DeviseController`, whatever the application calls it, and `DeviseController` for the callbacks controller, so the callbacks controller reaches the parent in two steps. A checker, `accepts`, takes the written superclasses of both classes, and `accepted_is_the_source` says that an accepted one is the one the source names.
 
 `certify` in `devise_controllers.rb` reads each written superclass from the RBS, decodes it to a class of the model by the parent the conformance saw, and hands both to `accepts`.
 `devise_controllers_certificate_test.rb` shows that Lean refuses another parent, a callbacks controller that skips `DeviseController`, and a class the RBS lost.

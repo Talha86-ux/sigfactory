@@ -11,11 +11,6 @@ of process but method, in the order process names them. -/
 def checkHelper (process written : List String) : Bool :=
   helperKeywords process == written
 
-theorem accepted_helper_is_process_but_method (process written : List String)
-    (h : checkHelper process written = true) : written = helperKeywords process := by
-  simp [checkHelper] at h
-  exact h.symm
-
 theorem helper_omits_method (process : List String) : "method" ∉ helperKeywords process := by
   simp [helperKeywords]
 

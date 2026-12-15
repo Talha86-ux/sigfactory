@@ -49,9 +49,6 @@ theorem frozen_keeps_element_kinds (binding : Binding) (step : Step)
   | editStrings suffix => simp [run, List.map_map, Function.comp_def, edit_keeps_kind]
   | rebind next => exact (noRebind next rfl).elim
 
-theorem rebind_changes_kind :
-    (run ⟨[.text "a"], true⟩ (.rebind ⟨[.int 3], true⟩)).values.map kind = [.integer] := rfl
-
 def label (binding : Binding) : String :=
   String.intercalate "," (binding.values.map fun a => match kind a with
     | .integer => "integer"

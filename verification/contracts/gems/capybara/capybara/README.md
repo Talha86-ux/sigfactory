@@ -22,7 +22,7 @@ Only where `test/test_helper.rb` includes `Capybara::DSL` directly in the body o
 
 ## Why it is right
 
-`Capybara.lean` gives each method the kind of its normal return (`result`), and a checker, `returns`, that accepts a written return only when it is that kind (`returns_is_result`). `answers` says that a class that did not include the DSL answers none of these names (`plain_answers_nothing`), and that a name the conformance did not list is not answered.
+`Capybara.lean` gives each method the kind of its normal return (`result`), and a checker, `returns`, that accepts a written return only when it is that kind. `answers` says that a class that did not include the DSL answers none of these names, and that a name the conformance did not list is not answered.
 
 `certify` in `capybara.rb` decodes the return of each typed DSL method from the written RBS and hands it to `returns`, and states that this run's DSL answers `visit` and not `visitt`.
 `capybara_certificate_test.rb` shows that Lean refuses a return the RBS changed, and one the generator turned untyped.

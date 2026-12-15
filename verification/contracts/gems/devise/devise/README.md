@@ -17,7 +17,7 @@ The helpers that a literal `devise_for` defines on controllers, and the test hel
 
 ## Why it is right
 
-`Devise.lean` gives each helper the kind that its locked body returns (`runtime`) and the kind that the signature writes (`emitted`), and the same kinds by what each helper is (`Helper`, `kind`), so that Lean decides a written return on a constructor and not on a name (`user_helpers_are_emitted` ties the two for one scope). A checker, `writes`, accepts a written return only when it is the helper's kind (`writes_is_kind`).
+`Devise.lean` gives each helper the kind that its locked body returns (`runtime`) and the kind that the signature writes (`emitted`), and the same kinds by what each helper is (`Helper`, `kind`), so that Lean decides a written return on a constructor and not on a name (`user_helpers_are_emitted` ties the two for one scope). A checker, `writes`, accepts a written return only when it is the helper's kind.
 
 `certify` in `devise.rb` decodes the return of each helper of this run's mappings, and of `sign_in` and `login_as`, from the written RBS and hands it to `writes` with the helper it built the name from.
 `devise_certificate_test.rb` shows that Lean refuses a return the RBS changed, and that a helper the RBS lost stops the certificate.

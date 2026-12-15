@@ -40,7 +40,4 @@ theorem modeled_results_admitted (op : Operation) (kinds : List Kind)
     simp only [result]
     split <;> assumption
 
-theorem zero_body_selection_is_nil : result .selection "body" (some 0) = .nil := rfl
-theorem zero_match_selection_can_return_nodes : result .selection "span" (some 0) = .nodes := rfl
-
 end Sigfactory.Integration

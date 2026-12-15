@@ -17,12 +17,11 @@ def delegateMissing (existing targetPresent targetPublic allowNil : Bool) : Dele
     if targetPublic then .forwarded else .missingMethod
   else if allowNil then .absentNil else .absentError
 
-theorem delegation_preserves_existing (present visible allowNil : Bool) :
-    delegateMissing true present visible allowNil = .existing := rfl
-
+-- This restates the definition of delegateMissing; missing_delegation.rb invokes it by name.
 theorem delegation_forwards_public (allowNil : Bool) :
     delegateMissing false true true allowNil = .forwarded := rfl
 
+-- This restates the definition of delegateMissing; missing_delegation.rb invokes it by name.
 theorem delegation_preserves_nil_policy (allowNil : Bool) :
     delegateMissing false false false allowNil = if allowNil then .absentNil else .absentError := rfl
 

@@ -17,7 +17,7 @@ The request helpers of `ActionController::TestCase`: `get`, `post`, `patch`, `pu
 ## Why it is right
 
 `ControllerTests.lean` says what a helper takes: `helperKeywords` is the keywords of `process` but `method`, and three theorems say that it leaves out `method`, keeps every other keyword, and adds none.
-`checkHelper` accepts the keywords written for a helper only when they are those keywords, and `accepted_helper_is_process_but_method` proves that for every list.
+`checkHelper` accepts the keywords written for a helper only when they are those keywords.
 
 `certify` in `controller_tests.rb` hands Lean the keywords of `process` from the report and the keywords of each helper decoded from the written RBS.
 `controller_tests_certificate_test.rb` shows that Lean refuses a helper that lost a keyword, one that takes `method`, and a `process` with another keyword.

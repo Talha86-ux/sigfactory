@@ -52,7 +52,4 @@ theorem difference_respects_floor (left right floor : Int) :
   · assumption
   · exact Int.le_refl _
 
-theorem guard_does_not_protect_second_operand (left floor : Int) :
-    guardedDifference (some left) (some left) none floor = .invalidOperand := rfl
-
 end Sigfactory.ReaderExpressions

@@ -21,7 +21,7 @@ Only for an application that boots the conventional way: `config/environment.rb`
 
 ## Why it is right
 
-`ApplicationSurface.lean` says that `Rails.application` is the cached instance or the registered one, that a class's own helper wins over an included one, that a constructor that assigns its argument stores it, and that a forwarder gives what its target gives. Its checker, `accepts`, takes the two sides of one run: what the report says each method must be, and what the written RBS declares, and the theorems `accepted_*` say what an accepted pair holds.
+`ApplicationSurface.lean` says that a constructor that assigns its argument stores it, and that a forwarder gives what its target gives. Its checker, `accepts`, takes the two sides of one run: what the report says each method must be, and what the written RBS declares, and the theorems `accepted_*` say what an accepted pair holds.
 
 `certify` in `application_surface.rb` builds the expected side from the report (the routes' overloads, the options' types, the included helpers, and the forwarders) and reads the written side from the RBS, and Lean decides `accepts` on the two.
 `application_surface_certificate_test.rb` shows that Lean refuses a type taken out of both the report and the RBS, a type changed in the RBS alone, and another return of `Rails.application`.

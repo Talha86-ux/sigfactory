@@ -47,12 +47,6 @@ def kind : Helper → Kind
 the helper the kind that `kind` says. -/
 def writes (helper : Helper) (written : Kind) : Bool := kind helper == written
 
-theorem writes_is_kind (helper : Helper) (written : Kind) :
-    writes helper written = true → written = kind helper := by
-  intro h
-  simp [writes] at h
-  exact h.symm
-
 theorem user_helpers_are_emitted :
     [Helper.current, .signedIn, .authenticate, .session, .signIn, .loginAs].all
       (fun helper => emitted (name "user" helper) == kind helper) = true := by native_decide

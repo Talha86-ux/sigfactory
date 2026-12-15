@@ -57,6 +57,13 @@ class EnumMembersCertificateTest < Minitest::Test
     end
   end
 
+  def test_only_nil_and_string_labels_are_read
+    assert_equal %w[a b], Contracts::EnumMembers.labels(RBS::Parser.parse_type('("a" | "b")?'))
+    ['"a" | "b"', '("a" | :b)?', "String?", "untyped"].each do |type|
+      assert_raises(RuntimeError) { Contracts::EnumMembers.labels(RBS::Parser.parse_type(type)) }
+    end
+  end
+
   # An enum of 60 labels: one mapping in one theorem.
   def test_an_enum_of_many_labels_is_accepted
     many = (1..60).to_h { ["label_#{_1}", "code_#{_1}"] }

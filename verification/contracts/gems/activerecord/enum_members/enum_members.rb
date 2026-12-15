@@ -18,7 +18,6 @@
 require "rbs"
 require_relative "../../../contract"
 require_relative "../../../../models/portable_enum"
-require_relative "../../../../models/model_certificates"
 
 module Contracts
   class EnumMembers < Contract
@@ -101,7 +100,7 @@ module Contracts
       raise "Invalid enum field" unless field.match?(/\A[a-z_][a-z_0-9]*\z/)
       read = signatures.overloads(owner, field, kind: :instance)
       raise "Ambiguous enum reader" unless read.one?
-      labels = ModelCertificates.labels(RBS::Parser.parse_method_type(read.first).type.return_type)
+      labels = self.labels(RBS::Parser.parse_method_type(read.first).type.return_type)
       mapping = enum.fetch("mapping")
       raise "Changed enum labels" unless mapping.keys.sort == labels.sort
       writer = RBS::Parser.parse_method_type("(#{enum.fetch('write')}) -> void").to_s
@@ -122,6 +121,17 @@ module Contracts
       lean.state "∀ (value : #{type}), read value #{typed} = none ∨ ∃ k ∈ #{names}, read value #{typed} = some k",
         by: "fun value => covered _ _ (#{Contracts::Lean::DECIDED}) value", about: "#{owner}##{field} reads one of its labels or nil"
       lean.decide "readsBack", "(#{first} : MappingOf #{type})", typed, about: "#{owner}##{field} reads each code as its first label"
+    end
+
+    # The labels of a reader's type: nil and string literals only, so a
+    # reader that lost its nil or reads another type fails the certificate.
+    def self.labels(type)
+      raise "Missing nil" unless type.is_a?(RBS::Types::Optional)
+      alternatives = type.type.is_a?(RBS::Types::Union) ? type.type.types : [type.type]
+      alternatives.map do |item|
+        raise "Expected string" unless item.is_a?(RBS::Types::Literal) && item.literal.is_a?(String)
+        item.literal
+      end
     end
   end
 end

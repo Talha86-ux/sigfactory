@@ -7,12 +7,15 @@
 # because a record from `new` gives nil. The contract says what a saved
 # record gives (`page.when_saved`), and the pipeline writes the saved
 # world from that and lists apart the errors that only the kept nil
-# gives.
+# gives. SavedColumnReaders.lean is the record across its phases, and
+# Lean decides that each column the contract named is one of which it
+# proves a value once the record is saved.
 #
 # Boundary: this file reads the schema facts of each model. It loads no
 # gem; saved_column_readers_conformance.rb saves and loads a record on
 # the bundle's own Active Record.
 
+require "rbs"
 require_relative "../../../contract"
 
 module Contracts
@@ -60,9 +63,25 @@ module Contracts
         next unless kinds.include?(kind)
         written, gives = KINDS.fetch(kind)
         page.when_saved(model.fetch(:owner), column.fetch(:name), written:, gives:, because: "#{model.fetch(:table)}.#{column.fetch(:name)} is NOT NULL")
-        { model: model.fetch(:owner), column: column.fetch(:name), kind: }
+        { model: model.fetch(:owner), column: column.fetch(:name), kind:, required: column.fetch(:required), plain: plain?(column) }
       end
       page.note(columns: rows, kinds:)
+    end
+
+    # Each named column is NOT NULL, plain, and of a kind the conformance
+    # saw, and the signatures still write its reader with nil, as the
+    # phases before a save need.
+    def self.certify(lean, report, signatures)
+      kinds = report.fetch("kinds")
+      columns = report.fetch("columns").map do |row|
+        kind = row.fetch("kind")
+        written = RBS::Parser.parse_method_type("() -> #{KINDS.fetch(kind.to_sym).first}").to_s
+        unless signatures.overloads("::#{row.fetch('model')}", row.fetch("column"), kind: :instance).include?(written)
+          raise "Changed reader of #{row.fetch('model')}##{row.fetch('column')}"
+        end
+        lean.record(kind: lean.tag(kind), required: row.fetch("required").to_s, plain: row.fetch("plain").to_s)
+      end
+      lean.decide "allNamed", lean.tags(kinds), lean.list(columns), about: "each named column gives a value once its record is saved"
     end
 
     class << self

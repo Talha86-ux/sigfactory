@@ -27,7 +27,11 @@ Its report, `columns` and `kinds`, lists each column it named and the kinds that
 
 ## Why it is right
 
-A NOT NULL column holds no NULL in a row of the database, and the lines above give a value for every stored value that the column's own type writes. No Lean model is about this rule: the contract has no `certify`. The test of [the saved world](../../../saved_world_test.rb) holds, for drawn signatures and readers, that only a named reader changes.
+A NOT NULL column holds no NULL in a row of the database, and the lines above give a value for every stored value that the column's own type writes. The test of [the saved world](../../../saved_world_test.rb) holds, for drawn signatures and readers, that only a named reader changes.
+
+[SavedColumnReaders.lean](SavedColumnReaders.lean) is one record across build, assignment, a refused save, a successful save, reload, and destroy. The id is absent until a save succeeds, and destroy keeps it, so one reader type for every phase is the optional one. A column is absent until it is assigned, which can be before the row exists. A missing required owner is a validation that writes no row; a row with NULL in a NOT NULL column is a different refusal, from the database. `named_gives_a_value_once_saved` proves that a NOT NULL, plain column of a seen kind gives a value in every phase after a save.
+
+The conformance runs those phases on a record with a required owner, on tables of its own. `certify` holds each named column to the rule in Lean (`allNamed`), and checks that the signatures still write its reader with nil.
 
 ## What it assumes
 

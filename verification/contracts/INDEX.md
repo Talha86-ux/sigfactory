@@ -977,7 +977,7 @@ The reader of a NOT NULL integer, string, text, boolean, or datetime column give
 - Takes for true: Each stored value is one that the column's own type wrote: a row that other SQL wrote can hold a value that the type reads as nil, such as an empty string in a boolean column or a zero date
 - Takes for true: The code does not assign nil to the attribute of a saved record
 - Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
-- Lean model: none
+- Lean model: [SavedColumnReaders.lean](gems/activerecord/saved_column_readers/SavedColumnReaders.lean)
 
 ### unsaved_callbacks
 

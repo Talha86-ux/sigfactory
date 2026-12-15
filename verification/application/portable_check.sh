@@ -242,7 +242,7 @@ if [[ -f "$output/GemConstantChecks.lean" ]]; then
   )
 fi
 build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/Enum.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
+trap 'rm -f "$build/DependencyCoverage.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
   lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
   LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
@@ -278,7 +278,6 @@ lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
 LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"
 bundle exec ruby verification/queries/model_query_certificates.rb "$output"
 lean -o "$build/ModelQuery.olean" verification/lean/ModelQuery.lean
-lean -o "$build/Enum.olean" verification/lean/Enum.lean
 LEAN_PATH="$build" lean "$output/ModelQueryChecks.lean"
 # The generators after the conformances read the archives again. A question one
 # of them added gets its answer here.

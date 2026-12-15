@@ -31,20 +31,7 @@ an order.
 
 ## Record state
 
-[RecordState.lean](../lean/RecordState.lean) is one reader across build,
-assignment, a refused save, a successful save, reload, and destroy. `id`
-is absent until a save succeeds, and destroy leaves it. `customer_id` is
-absent until it is assigned, which can be before the row exists. `status`
-is the enum default, so it is present in every one of those phases. That
-is not what NOT NULL says.
-
-A refused save is the validation `Customer must exist`. No row is written.
-Inserting a null `customer_id` is a different refusal, from the database.
-[record_state_conformance.rb](record_state_conformance.rb) runs both on the shop.
-`::Order::Id` accepts the id from a saved order and refuses nil.
-`::Order::Id?` accepts nil. One return type for every phase is the
-optional one. `::Order::Id` describes only the phases after a successful
-save, destroy included.
+The record across build, assignment, a refused save, a successful save, reload, and destroy is the Lean model of the saved column readers: [contracts/gems/activerecord/saved_column_readers](../contracts/gems/activerecord/saved_column_readers/README.md).
 
 ## GlobalID for records
 

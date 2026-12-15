@@ -160,7 +160,7 @@ Two reviewed methods changed: `ActionDispatch::Cookies::CookieJar#[]=` and `Acti
 To check the target on the new lock, run `portable_check.sh` on `OUT/app` and `OUT/cache`, with `SIGFACTORY_TARGET_GEMFILE=OUT/app/Gemfile`.
 The conformances that boot the shop load the shop's own Rails, so move the shop too and name its bundle: `neighbour_lock.rb test/fixture/shop rails VERSION SHOP_OUT`, then `SIGFACTORY_CONFORMANCE_GEMFILE=SHOP_OUT/app/Gemfile`. With both named, the route conformance still boots the target's copy.
 The cable conformance installs the locked Action Cable from `OUT/cache` when the Ruby that runs it does not have that version.
-Then `measure.rb --bump PINNED_LOG,PINNED_OUT,MOVED_LOG,MOVED_OUT` adds the `bump` field to the line.
+Then `measure.rb --bump PINNED_OUT,MOVED_OUT` adds the `bump` field to the line.
 On 2026-12-14, at `531c021` with the route change, CodeTriage on Rails 8.1.4 gave the same 94 errors and 1,335 untyped calls as on 8.1.4.1: every call stayed typed. The two changed cookie methods stood on the cookie conformance alone (2 questions, 2 observed), with no stop.
 
 ## Closures compared without a run

@@ -12,6 +12,7 @@ require "time"
 require_relative "premises"
 require_relative "../dependencies/evidence_check"
 require_relative "../contracts/contracts"
+require_relative "../targets/last_stage"
 
 module Metrics
   VERIFICATION = File.expand_path("..", __dir__)
@@ -192,14 +193,13 @@ module Metrics
       reached: observed.flat_map(&:methods).uniq.size, run_by_conformance: ran.size }
   end
 
-  # The last stage line that portable_check.sh prints, such as
-  # `with_application {distinct: {"warning" => 1387, "error" => 94}, distinct_untyped: 1335, ...}`.
-  STAGE_LINE = /^\w+ \{distinct: \{"warning" => \d+, "error" => (\d+)\}, distinct_untyped: (\d+)/
-
-  # One lock's portable check: its log and its output folder.
-  def self.portable_run(log, folder)
-    last = File.foreach(log).grep(STAGE_LINE).last or raise "no stage line in #{log}"
-    errors, untyped = last.match(STAGE_LINE).captures.map(&:to_i)
+  # One lock's portable check, from its output folder: the errors and the
+  # untyped calls of the last stage of its portable.json, each diagnostic
+  # once.
+  def self.portable_run(folder)
+    last = LastStage.read(folder)
+    errors = last.distinct_errors
+    untyped = last.untyped
     gems = JSON.parse(File.read(File.join(folder, "gems.json"))).to_s[/"railties-([^"]+)"/, 1]
     summary = EvidenceCheck.of(File.join(folder, "evidence"))
     questions = File.join(folder, "evidence", EvidenceCheck::QUESTIONS)
@@ -238,7 +238,7 @@ module Metrics
       types: stats && types(stats),
       # With the lock and cache of the run, each contract's grade beside the sums.
       evidence: evidence && evidence(evidence).merge(contracts ? self.contracts(*contracts, evidence) : {})
-    }.merge(bump ? { bump: bump(portable_run(*bump.fetch(0)), portable_run(*bump.fetch(1))) } : {})
+    }.merge(bump ? { bump: bump(portable_run(bump.fetch(0)), portable_run(bump.fetch(1))) } : {})
   end
 
   def self.git_head(dir)
@@ -251,7 +251,7 @@ if $PROGRAM_NAME == __FILE__
   require "optparse"
   options = { versions: {} }
   parser = OptionParser.new do |o|
-    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR [--contracts LOCKFILE,CACHE]] [--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR] [--detail]"
+    o.banner = "Usage: ruby verification/metrics/measure.rb --target NAME DIR [--stats CSV] [--commit SHA] [--version KEY=VALUE]... [--lean-build pass|fail] [--evidence DIR [--contracts LOCKFILE,CACHE]] [--bump PINNED_DIR,MOVED_DIR] [--detail]"
     o.on("--target NAME") { options[:target_name] = _1 }
     o.on("--stats CSV") { options[:stats] = _1 }
     o.on("--commit SHA") { options[:commit] = _1 }
@@ -262,9 +262,9 @@ if $PROGRAM_NAME == __FILE__
       abort "--contracts takes the lockfile and the cache of the run" unless list.size == 2
       options[:contracts] = list
     end
-    o.on("--bump PINNED_LOG,PINNED_DIR,MOVED_LOG,MOVED_DIR", Array) do |list|
-      abort "--bump takes four paths" unless list.size == 4
-      options[:bump] = list.each_slice(2).to_a
+    o.on("--bump PINNED_DIR,MOVED_DIR", Array) do |list|
+      abort "--bump takes two output folders" unless list.size == 2
+      options[:bump] = list
     end
     o.on("--detail") { options[:detail] = true }
   end

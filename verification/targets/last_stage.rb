@@ -16,9 +16,10 @@ module LastStage
     def order = [path.to_s, line.to_i, column.to_i, id.to_s, message.to_s]
   end
 
-  # The stage's name, its errors, and its count of untyped calls (nil
-  # when the stage does not hold one).
-  Stage = Data.define(:name, :errors, :untyped)
+  # The stage's name, its errors, its count of untyped calls (nil when
+  # the stage does not hold one), and its count of errors with each
+  # diagnostic once, as the stage counts them (`distinct`).
+  Stage = Data.define(:name, :errors, :untyped, :distinct_errors)
 
   def self.read(folder)
     file = File.join(folder, "portable.json")
@@ -28,6 +29,6 @@ module LastStage
     errors = stage.fetch("diagnostics").select { _1["severity"] == "error" }.map do |row|
       Diagnostic.new(*row.values_at("path", "line", "column", "id", "message"))
     end
-    Stage.new(name:, errors:, untyped: stage["distinct_untyped"])
+    Stage.new(name:, errors:, untyped: stage["distinct_untyped"], distinct_errors: stage.fetch("distinct", {}).fetch("error", 0))
   end
 end

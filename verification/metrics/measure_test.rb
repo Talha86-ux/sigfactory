@@ -114,10 +114,14 @@ class MeasureTest < Minitest::Test
     FileUtils.mkdir_p(File.join(folder, "evidence"))
     File.write(File.join(folder, "gems.json"), JSON.generate(gems: [{ id: "railties-#{rails}" }]))
     File.write(File.join(folder, "evidence", "questions.jsonl"), questions.join) unless questions.empty?
-    File.write(File.join(dir, "#{name}.log"),
-      "routed {distinct: {\"warning\" => 9, \"error\" => 99}, distinct_untyped: 999}\n" \
-      "with_application {distinct: {\"warning\" => 1, \"error\" => #{errors}}, distinct_untyped: #{untyped}, codes: {}}\n")
-    [File.join(dir, "#{name}.log"), folder]
+    # The last stage is read, and its errors each once: the diagnostics
+    # repeat one error, which `distinct` counts once.
+    error = { path: "app/a.rb", line: 1, column: 0, id: "E", message: "m", severity: "error" }
+    File.write(File.join(folder, "portable.json"), JSON.generate(
+      generated: { distinct: { warning: 9, error: 99 }, distinct_untyped: 999, diagnostics: [] },
+      with_application: { distinct: { warning: 1, error: errors }, distinct_untyped: untyped, diagnostics: [error, error] },
+      summary: { files: 1 }))
+    folder
   end
 
   def test_a_bump_compares_the_last_stage_of_the_two_locks
@@ -125,9 +129,9 @@ class MeasureTest < Minitest::Test
       pinned = portable_run(dir, "pinned", rails: "7.0.1", errors: 10, untyped: 40)
       same = portable_run(dir, "same", rails: "7.0.0", errors: 10, untyped: 40, questions: ["{\"key\":\"a\",\"digest\":\"d\",\"observers\":{}}\n"] * 2)
       worse = portable_run(dir, "worse", rails: "7.0.0", errors: 12, untyped: 43)
-      kept = Metrics.bump(Metrics.portable_run(*pinned), Metrics.portable_run(*same))
+      kept = Metrics.bump(Metrics.portable_run(pinned), Metrics.portable_run(same))
       assert_equal ["7.0.1", "7.0.0", 0, 0, 1.0, 1], kept.values_at(:from, :to, :untyped_added, :errors_added, :stayed_typed).push(kept.dig(:moved, :questions))
-      lost = Metrics.bump(Metrics.portable_run(*pinned), Metrics.portable_run(*worse))
+      lost = Metrics.bump(Metrics.portable_run(pinned), Metrics.portable_run(worse))
       assert_equal [3, 2, nil], lost.values_at(:untyped_added, :errors_added, :stayed_typed)
     end
   end

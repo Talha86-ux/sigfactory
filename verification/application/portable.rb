@@ -544,7 +544,6 @@ module Portable
     File.write("#{output}/portable.json", JSON.pretty_generate(report))
     keep_checked(response_files, hinted, "#{output}/checked", loaded)
     puts report[:summary].merge(files: files.size).inspect
-    %i[core generated testing propagated updated linked dispatched commands refined declared constructed parsed parameterized routed with_controller_responses with_model_queries with_application with_standard_libraries].each { |k| puts "#{k} #{report[k].except(:diagnostics)}" if report[k] }
     puts "with_candidates #{report[:with_candidates].except(:diagnostics)}" if report[:candidates][:records]
     puts "saved_world #{report[:saved_world].transform_values { _1.is_a?(Array) ? _1.size : _1 }}" if report[:saved_world]
     puts "with_dependencies #{report[:with_dependencies].except(:diagnostics)}" if dependency_bundle

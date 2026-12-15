@@ -33,11 +33,11 @@ class ValidationsCertificateTest < Minitest::Test
     ) { |signatures: SIGNATURES, rows: ROWS| accepted(signatures, rows) }
   end
 
-  # Lean names the validated statement that refuses an overload of another
+  # Lean names the keyed statement that refuses an overload of another
   # column or option, so these changes are held to that statement.
   def test_an_overload_of_another_column_or_option_is_refused
     changes = ["(:label, presence: true, length: { maximum: ::String })", "(:weight, uniqueness: true)", "(:code, uniqueness: false)"]
-    assert_certificate(refused: /validated .*is false/m, **changes.to_h { [_1, [SIGNATURES.sub("(:code, uniqueness: true)", _1)]] }) do |signatures = SIGNATURES|
+    assert_certificate(refused: /validatedKey\b.*is false/m, **changes.to_h { [_1, [SIGNATURES.sub("(:code, uniqueness: true)", _1)]] }) do |signatures = SIGNATURES|
       accepted(signatures)
     end
   end

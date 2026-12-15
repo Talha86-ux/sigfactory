@@ -51,7 +51,7 @@ theorem map_key_inj : ∀ {l₁ l₂ : List String}, l₁.map key = l₂.map key
     rw [key_inj h.1, map_key_inj h.2]
 
 /-- `contains` decides the same on the images of a one to one map. -/
-theorem contains_map_inj [DecidableEq α] [DecidableEq β] {f : α → β}
+theorem contains_map_inj [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {f : α → β}
     (inj : ∀ a b, f a = f b → a = b) (names : List α) (name : α) :
     (names.map f).contains (f name) = names.contains name := by
   induction names with

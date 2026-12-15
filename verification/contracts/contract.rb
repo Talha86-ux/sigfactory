@@ -649,10 +649,15 @@ module Contracts
     # that too.
     DECIDED = "by decide +kernel"
 
-    # `checker arguments = true`, for Lean to decide.
-    def decide(checker, *arguments, about: nil)
+    # `checker arguments = true`, for Lean to decide. `via` names a lemma
+    # of the model that the checker decides the same as another one over
+    # the same values, such as one that compares names as numbers
+    # (shared/Names.lean): the kernel decides that one, and the statement
+    # stays the checker's.
+    def decide(checker, *arguments, about: nil, via: nil)
       @lines << "/-- #{about} -/" if about
-      @lines << "theorem emitted_#{@count} : #{checker} #{arguments.join(' ')} = true := #{DECIDED}"
+      proof = via ? "by rw [← #{via}]; decide +kernel" : DECIDED
+      @lines << "theorem emitted_#{@count} : #{checker} #{arguments.join(' ')} = true := #{proof}"
       @count += 1
     end
 

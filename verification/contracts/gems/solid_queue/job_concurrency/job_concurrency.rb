@@ -51,7 +51,14 @@ module Contracts
       seen = page.observed
       page.stop("the job hook did not install the class method") unless seen["installed"] == true
       page.observed(required: ["key"], optional: %w[to group duration on_conflict], settings: true)
-      page.add("class ::ActiveJob::Base\n  def self.limits_concurrency: #{TYPE}\nend\n")
+      # The job hook can run even when no earlier contract declared the namespace.
+      page.add(<<~RBS)
+        module ::ActiveJob
+          class Base
+            def self.limits_concurrency: #{TYPE}
+          end
+        end
+      RBS
     end
 
     def self.examples(probe, _report)

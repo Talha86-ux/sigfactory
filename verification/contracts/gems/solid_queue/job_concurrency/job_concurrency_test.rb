@@ -5,6 +5,7 @@
 
 require "minitest/autorun"
 require "hegel"
+require_relative "../../../../application/portable"
 require_relative "../../../contract_case"
 require_relative "job_concurrency"
 
@@ -44,6 +45,11 @@ class JobConcurrencyTest < Minitest::Test
 
   def test_each_setting_must_reach_the_job
     assert_raises(RuntimeError) { written("job_concurrency", sources: SOURCES, seen: SEEN.merge(settings: false)) }
+  end
+
+  def test_the_examples_need_no_earlier_job_declaration
+    text, report = written("job_concurrency", sources: SOURCES, seen: SEEN)
+    assert_equal 1, Contracts::JobConcurrency.probe(text, report)
   end
 
   def test_the_certificate_holds_only_for_the_observed_method

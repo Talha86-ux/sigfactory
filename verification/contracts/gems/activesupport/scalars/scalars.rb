@@ -94,7 +94,7 @@ module Contracts
 
     # A clamp with a nil bound gives an Integer and one with a Float bound
     # does not; a prefix gives a String and a slice past the start may not;
-    # blank? gives a bool and no String.
+    # blank? gives a bool and no String, where it was written.
     def self.examples(probe, report)
       probe.accepts "5.clamp(0, s)", s: "::Integer?", as: "::Integer"
       probe.refuses "5.clamp(0, s)", s: "::Float", as: "::Integer"
@@ -102,6 +102,9 @@ module Contracts
         probe.accepts "s[0, #{length}]", s: "::String", as: "::String"
         probe.refuses "s[1, #{length}]", s: "::String", as: "::String"
       end
+      # A lock where the lines of blank? do not stand gets no blank?.
+      return unless report.fetch("parts").include?("blank")
+
       probe.accepts "s.blank?", s: "::String", as: "bool"
       probe.refuses "s.blank?", s: "::String", as: "::String"
     end

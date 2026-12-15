@@ -3,11 +3,14 @@
 # What the contract writes on a made-up parcel file: blank? and the
 # prefixes in one String block, then clamp, as the stage before the move
 # wrote them; the slices and clamp alone where the lines of blank? do not
-# stand; and nothing when no conformance ran or when it found other
-# files loaded than the ones the contract stands on.
+# stand, where the examples ask for no blank?; and nothing when no
+# conformance ran or when it found other files loaded than the ones the
+# contract stands on.
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
+# The probe measures the uses with the checker of the pipeline.
+require_relative "../../../../application/portable"
 
 class ScalarsTest < Minitest::Test
   include Contracts::ContractCase
@@ -64,6 +67,11 @@ class ScalarsTest < Minitest::Test
     RBS
     assert_equal [], report.fetch(:parts)
   end
+
+def test_without_the_blank_lines_the_examples_hold_on_what_was_written
+  text, report = written("scalars", text: BEFORE, files: { "app/models/parcel.rb" => PARCEL }, sources: {}, seen: {})
+  assert_equal 3, Contracts::Scalars.probe(text, report.merge(written: true))
+end
 
   def test_with_neither_blank_nor_a_prefix_only_clamp_is_written
     text, = written("scalars", text: BEFORE, files: { "app/models/parcel.rb" => "class Parcel\nend\n" }, sources: {}, seen: {})

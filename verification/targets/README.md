@@ -65,3 +65,21 @@ It runs `scarp check --format=json --calls` once in the `checked` folder, then `
 Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left; `--summary-only` reads them again.
 `summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks.
 One `tydy refs` takes several seconds on a real app, so a target with a thousand methods takes about half an hour.
+
+## Count what the checker's own result types would change
+
+`own_results.rb` asks what would change if the gem wrote, for each method of the app's own classes, the result type the checker gives its body, and for each instance variable the types the code assigns to it:
+
+```sh
+ruby verification/targets/own_results.rb <app> /tmp/own-results/codetriage
+```
+
+The app is a copy where `sigfactory init` ran, with sigfactory and scarp in its bundle and the database the app's config names.
+`scarp` must be on the PATH (`SCARP_RBS_DIR` as above).
+The script works on a copy in the output folder, and never changes the app.
+Each round declares every untyped result and every undeclared instance variable as a class of its own, reads the type from each refusal, writes the types it found to `sig/own_results/`, and runs `sigfactory rbs`. It stops when a round finds nothing new.
+A variable not written in `initialize` gets `nil` in its type.
+`summary.json` holds the rounds, the counts typed, and the untyped calls and the lines of `sigfactory check --no-baseline` before and after.
+`report.json` holds the lines that came and went by kind with five lines each, the top ten reasons a result stayed untyped, and, for each controller variable whose type holds nil, each read and whether it runs after a `before_action` that writes the variable on every path that goes on.
+`--report <output folder>` writes `report.json` again from a finished run.
+A run takes about a minute on a target with 800 methods.

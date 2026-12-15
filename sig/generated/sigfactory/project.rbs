@@ -214,7 +214,7 @@ module Sigfactory
     def reread: () -> void
 
     # Reads the files as the other project does: the same Steepfile's text
-    # with the libraries it added, and the same notes.
+    # with the libraries it added, the same notes, and the same templates.
     # @rbs other: Project
     # : (Project) -> self
     def read_as: (Project) -> self

@@ -822,6 +822,13 @@ module Sigfactory
       # : () -> String?
       def view_classes: () -> String?
 
+      # A view of what every one of the views answers: the helpers, the
+      # helper methods, and the route helpers all of them include.
+      # @rbs name: String
+      # @rbs views: Array[Facts::View]
+      # : (String, Array[Facts::View]) -> String
+      def common_view: (String, Array[Facts::View]) -> String
+
       # The route helper interfaces the owner of a view includes: a
       # controller has the path and url helpers, a mailer the url ones.
       # @rbs view: Facts::View

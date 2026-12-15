@@ -41,12 +41,16 @@ module Sigfactory
       def members: () -> [ :path, :checked, :text, :lines ]
     end
 
-    # The view class a template of the owner runs in. An owner that the
-    # facts give no view runs in the view of no one owner.
-    # @rbs owner: String?
+    # The namespace of the views a partial of several owners runs in.
+    SHARED: String
+
+    # The view class a template of the owners runs in: the owner's view for
+    # one, a view of what all of them answer for several, and the view of
+    # no one owner for none or for an owner the facts give no view.
+    # @rbs owners: Array[String]
     # @rbs views: Array[Facts::View]
-    # : (String?, Array[Facts::View]) -> String
-    def self.view_class: (String?, Array[Facts::View]) -> String
+    # : (Array[String], Array[Facts::View]) -> String
+    def self.view_class: (Array[String], Array[Facts::View]) -> String
 
     # Every template the app compiled, as the checker reads it. The checker
     # reads a Ruby file only, so the path it reads a template at ends with

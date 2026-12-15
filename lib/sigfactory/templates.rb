@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest"
+
 module Sigfactory
   # The app's templates as the checker reads them. Each template the booted
   # app compiled is a method body in the view class of its controller or
@@ -32,13 +34,20 @@ module Sigfactory
       :lines #: Integer
     )
 
-    # The view class a template of the owner runs in. An owner that the
-    # facts give no view runs in the view of no one owner.
-    # @rbs owner: String?
+    # The namespace of the views a partial of several owners runs in.
+    SHARED = "::Sigfactory::Shared" #: String
+
+    # The view class a template of the owners runs in: the owner's view for
+    # one, a view of what all of them answer for several, and the view of
+    # no one owner for none or for an owner the facts give no view.
+    # @rbs owners: Array[String]
     # @rbs views: Array[Facts::View]
-    #: (String?, Array[Facts::View]) -> String
-    def self.view_class(owner, views)
-      owner && views.any? { _1.owner == owner } ? "#{VIEWS}#{owner}" : ANY
+    #: (Array[String], Array[Facts::View]) -> String
+    def self.view_class(owners, views)
+      return ANY if owners.empty? || !owners.all? { |owner| views.any? { _1.owner == owner } }
+      return "#{VIEWS}#{owners.first}" if owners.size == 1
+
+      "#{SHARED}::View#{Digest::SHA256.hexdigest(owners.sort.join(" "))[0, 12]}"
     end
 
     # Every template the app compiled, as the checker reads it. The checker
@@ -50,7 +59,7 @@ module Sigfactory
     def self.read(facts)
       facts.templates.filter_map do |template|
         code = template.code or next
-        header = "class #{view_class(template.owner, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); #{undeclared(template.undeclared_locals)}"
+        header = "class #{view_class(template.owners, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); #{undeclared(template.undeclared_locals)}"
         Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max)
       end
     end

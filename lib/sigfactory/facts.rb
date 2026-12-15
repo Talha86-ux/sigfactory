@@ -36,7 +36,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 34 #: Integer
+    FORMAT = 35 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -432,7 +432,10 @@ module Sigfactory
 
     # A template of the app, as its handler compiled it in the booted app:
     # its path under the root, its handler and format, the controller or
-    # mailer whose views it is (nil when none is), the text of its strict
+    # mailer whose views its folder makes it (nil when none is), the owners
+    # whose views it runs in (none: the view of no one owner), and for a
+    # partial whose owners come from what renders it, each template path or
+    # owner that renders it, the text of its strict
     # locals comment, for a partial with none the bare names it reads that
     # its view does not answer, which are its locals and so untyped, and
     # either the Ruby the handler wrote, with the template's lines, or why
@@ -442,6 +445,8 @@ module Sigfactory
       :handler, #: String
       :format, #: String?
       :owner, #: String?
+      :owners, #: Array[String]
+      :rendered_by, #: Array[String]?
       :locals, #: String?
       :undeclared_locals, #: Array[String]?
       :code, #: String?
@@ -763,8 +768,8 @@ module Sigfactory
         raise Invalid, "#{@at}: a template has code or a reason it is unread, and this has #{code ? "both" : "neither"}" unless code.nil? ^ unread.nil?
 
         Template.new(path: fetch("path", String), handler: fetch("handler", String), format: optional("format", String),
-                     owner: optional("owner", String), locals: optional("locals", String),
-                     undeclared_locals: optional("undeclared_locals", Array)&.map { _1.is_a?(String) ? _1 : raise(Invalid, "#{@at}.undeclared_locals: expected names, got #{_1.inspect}") },
+                     owner: optional("owner", String), owners: names("owners"), rendered_by: optional("rendered_by", Array) && names("rendered_by"), locals: optional("locals", String),
+                     undeclared_locals: optional("undeclared_locals", Array) && names("undeclared_locals"),
                      code:, unread:)
       end
 
@@ -855,6 +860,14 @@ module Sigfactory
       #: (String, singleton(Array)) -> Array[untyped]
       #: (String, Class) -> untyped
       def fetch(key, klass) = self[key].as(klass)
+
+      # A list of names.
+      # @rbs key: String
+      #: (String) -> Array[String]
+      def names(key)
+        list = fetch(key, Array) #: Array[untyped]
+        list.map { _1.is_a?(String) ? _1 : raise(Invalid, "#{@at}.#{key}: expected names, got #{_1.inspect}") }
+      end
 
       # A key that may be absent or null.
       #: (String, singleton(String)) -> String?

@@ -213,6 +213,55 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  RENDERED = {
+    "app/controllers/orders_controller.rb" => <<~RUBY,
+      class OrdersController < ActionController::Base
+        helper_method :badge
+        def show = nil
+        def badge(count) = count.to_s
+      end
+    RUBY
+    "app/controllers/carts_controller.rb" => <<~RUBY,
+      class CartsController < ActionController::Base
+        helper_method :badge
+        def show = nil
+        def badge(count) = count.to_s
+      end
+    RUBY
+    "app/views/orders/show.html.erb" => "<%= render \"shared/links\" %>\n<%= render partial: \"shared/mailed\" %>\n",
+    "app/views/carts/show.html.erb" => "<%= render(partial: \"shared/links\") %>\n",
+    "app/views/receipt_mailer/receipt.html.erb" => "<%= render \"shared/mailed\" %>\n",
+    "app/views/shared/_links.html.erb" => "<%= badge(1) %>\n",
+    "app/views/shared/_mailed.html.erb" => "<%= badge(2) %>\n"
+  }.freeze
+
+  # A partial in a folder no one owns runs in the view of the owners whose
+  # templates render it, and answers what all of them answer.
+  def test_a_shared_partial_runs_in_the_view_of_the_owners_that_render_it
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      RENDERED.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      links = templates.fetch("app/views/shared/_links.html.erb")
+      assert_equal [nil, %w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
+                   [links.owner, links.owners, links.rendered_by]
+      assert_equal %w[::OrdersController ::ReceiptMailer], templates.fetch("app/views/shared/_mailed.html.erb").owners
+
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      project.templating(Sigfactory::Templates.read(facts))
+      found = project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
+      assert_equal [["app/views/shared/_mailed.html.erb", 1]], found.map { [_1.path, _1.line] }, found.map(&:message).inspect
+      assert_includes found.first.message, "badge"
+    end
+  end
+
   # The check prints what the checker finds in a template only where
   # config/sigfactory.rb turns templates on, and untyped names a template
   # no handler compiled.

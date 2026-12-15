@@ -333,15 +333,63 @@ module Sigfactory
     # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.templates: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
 
+    # Who renders each partial by a name written as a literal, by the
+    # partial's virtual path: the path of each template that renders it,
+    # the controller or mailer that does in its own file, or nil where a
+    # helper does, since a helper runs in any view that mixes it in.
+    # Action View finds a name with no folder in the prefix of the code
+    # that renders it, and then in application/. A name built at run time
+    # is not seen.
+    # @rbs root: String
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs places: Hash[String, untyped]
+    # @rbs owners: Hash[String, String]
+    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String]) -> Hash[String, Array[String?]]
+    def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String]) -> Hash[String, Array[String?]]
+
+    # The owners a partial runs in, from what renders it: each owner that
+    # renders it, and the owners of each template that does. nil where
+    # nothing renders it, a helper does, or a renderer's owners are not
+    # known, so it keeps the view of its folder's owner.
+    # @rbs path: String
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs places: Hash[String, untyped]
+    # @rbs rendered: Hash[String, Array[String?]]
+    # @rbs seen: Array[String]
+    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Array[String]) -> Array[String]?
+    def self.rendered_owners: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Array[String]) -> Array[String]?
+
+    # The partial names a Ripper tree renders as literals: the name of a
+    # `partial:` option, and in a template the first argument when it is a
+    # string, which a template renders as a partial.
+    # @rbs node: untyped
+    # @rbs bare: bool
+    # @rbs found: Array[String]
+    # : (untyped, bare: bool, ?found: Array[String]) -> Array[String]
+    def self.partial_names: (untyped, bare: bool, ?found: Array[String]) -> Array[String]
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def self.render_name?: (untyped) -> bool
+
+    # The text of a string literal with no interpolation, else nil.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def self.string_literal: (untyped) -> String?
+
+    # The name of a hash key written as `name:` or `:name =>`.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def self.option_name: (untyped) -> String?
+
     # One template's fact. Reflect asks the handler only for its Ruby.
     # @rbs file: String
     # @rbs path: String
     # @rbs parsed: untyped
     # @rbs handler_name: Symbol
     # @rbs owners: Hash[String, String]
-    # @rbs contexts: Hash[String, untyped]
-    # : (String, String, untyped, Symbol, Hash[String, String], Hash[String, untyped]) -> Hash[Symbol, untyped]
-    def self.template_fact: (String, String, untyped, Symbol, Hash[String, String], Hash[String, untyped]) -> Hash[Symbol, untyped]
+    # : (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
+    def self.template_fact: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
 
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
@@ -349,10 +397,10 @@ module Sigfactory
     # not a call. The view of a partial no one owns is any owner's. Where
     # no view is known, every bare name stays a call.
     # @rbs code: String
-    # @rbs owner: String?
+    # @rbs owners: Array[String]
     # @rbs contexts: Hash[String, untyped]
-    # : (String, String?, Hash[String, untyped]) -> Array[String]
-    def self.undeclared_locals: (String, String?, Hash[String, untyped]) -> Array[String]
+    # : (String, Array[String], Hash[String, untyped]) -> Array[String]
+    def self.undeclared_locals: (String, Array[String], Hash[String, untyped]) -> Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A

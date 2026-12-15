@@ -1477,11 +1477,12 @@ module Sigfactory
         return nil if @facts.templates.none?(&:code) || !(@declared.declared?(VIEW) || outside?(VIEW))
 
         views = @facts.views
-        common = @facts.views.map(&:helpers).reduce { _1 & _2 } || [] #: Array[String]
-        shared = @facts.views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&) || Set.new
-        given = @facts.views.first&.helper_methods&.select { shared.include?(_1.name) } || []
-        routes = views.map { route_helpers_of(_1) }.reduce { _1 & _2 } || [] #: Array[String]
-        any = view_class(Templates::ANY, common, given, routes)
+        any = common_view(Templates::ANY, views)
+        sets = @facts.templates.filter_map { _1.owners if _1.code && _1.owners.size > 1 }.uniq
+        shared = sets.filter_map do |owners|
+          name = Templates.view_class(owners, views)
+          common_view(name, views.select { owners.include?(_1.owner) }) if name.start_with?(Templates::SHARED)
+        end
         owned = views.map do |view|
           view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, route_helpers_of(view))
         end
@@ -1489,7 +1490,21 @@ module Sigfactory
           parts = view.owner.delete_prefix("::").split("::")
           (1...parts.size).map { "module #{Templates::VIEWS}::#{parts.take(_1).join("::")}\nend\n" }
         end
-        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned].join("\n")
+        shared_module = shared.empty? ? [] : ["module #{Templates::SHARED}\nend\n", *shared] #: Array[String]
+        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned, *shared_module].join("\n")
+      end
+
+      # A view of what every one of the views answers: the helpers, the
+      # helper methods, and the route helpers all of them include.
+      # @rbs name: String
+      # @rbs views: Array[Facts::View]
+      #: (String, Array[Facts::View]) -> String
+      def common_view(name, views)
+        common = views.map(&:helpers).reduce { _1 & _2 } || [] #: Array[String]
+        shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&) || Set.new
+        given = views.first&.helper_methods&.select { shared.include?(_1.name) } || []
+        routes = views.map { route_helpers_of(_1) }.reduce { _1 & _2 } || [] #: Array[String]
+        view_class(name, common, given, routes)
       end
 
       # The route helper interfaces the owner of a view includes: a

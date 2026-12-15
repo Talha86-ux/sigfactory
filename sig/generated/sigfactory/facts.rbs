@@ -729,7 +729,10 @@ module Sigfactory
 
     # A template of the app, as its handler compiled it in the booted app:
     # its path under the root, its handler and format, the controller or
-    # mailer whose views it is (nil when none is), the text of its strict
+    # mailer whose views its folder makes it (nil when none is), the owners
+    # whose views it runs in (none: the view of no one owner), and for a
+    # partial whose owners come from what renders it, each template path or
+    # owner that renders it, the text of its strict
     # locals comment, for a partial with none the bare names it reads that
     # its view does not answer, which are its locals and so untyped, and
     # either the Ruby the handler wrote, with the template's lines, or why
@@ -743,6 +746,10 @@ module Sigfactory
 
       attr_reader owner(): String?
 
+      attr_reader owners(): Array[String]
+
+      attr_reader rendered_by(): Array[String]?
+
       attr_reader locals(): String?
 
       attr_reader undeclared_locals(): Array[String]?
@@ -751,12 +758,12 @@ module Sigfactory
 
       attr_reader unread(): String?
 
-      def self.new: (String path, String handler, String? format, String? owner, String? locals, Array[String]? undeclared_locals, String? code, String? unread) -> instance
-                  | (path: String, handler: String, format: String?, owner: String?, locals: String?, undeclared_locals: Array[String]?, code: String?, unread: String?) -> instance
+      def self.new: (String path, String handler, String? format, String? owner, Array[String] owners, Array[String]? rendered_by, String? locals, Array[String]? undeclared_locals, String? code, String? unread) -> instance
+                  | (path: String, handler: String, format: String?, owner: String?, owners: Array[String], rendered_by: Array[String]?, locals: String?, undeclared_locals: Array[String]?, code: String?, unread: String?) -> instance
 
-      def self.members: () -> [ :path, :handler, :format, :owner, :locals, :undeclared_locals, :code, :unread ]
+      def self.members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :code, :unread ]
 
-      def members: () -> [ :path, :handler, :format, :owner, :locals, :undeclared_locals, :code, :unread ]
+      def members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :code, :unread ]
     end
 
     # One model. accessors are methods it answers with no declared type, such
@@ -935,6 +942,11 @@ module Sigfactory
                | (String, singleton(Hash)) -> Hash[untyped, untyped]
                | (String, singleton(Array)) -> Array[untyped]
                | (String, Class) -> untyped
+
+      # A list of names.
+      # @rbs key: String
+      # : (String) -> Array[String]
+      def names: (String) -> Array[String]
 
       # A key that may be absent or null.
       # : (String, singleton(String)) -> String?

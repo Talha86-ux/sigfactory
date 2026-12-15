@@ -248,7 +248,7 @@ module Sigfactory
       # and only then does a class a template alone names need a skeleton.
       named_in_templates = Sigfactory.check_templates ? compiled.flat_map { constant_paths(Ripper.sexp(_1[:code].to_s)) }.uniq : [] #: Array[String]
       facts = {
-        sigfactory: 34,
+        sigfactory: 35,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -666,16 +666,167 @@ module Sigfactory
       parser = ActionView::Resolver::PathParser.new
       owners = owners_by_path(root)
       contexts = view_contexts(owners)
-      dirs.flat_map do |dir|
+      places = {} #: Hash[String, untyped]
+      facts = dirs.flat_map do |dir|
         Dir.glob("**/*", base: File.join(root, dir)).sort.filter_map do |inside|
           file = File.join(root, dir, inside)
           next unless File.file?(file)
 
           parsed = parser.parse(inside)
           handler_name = parsed.details.handler or next
-          template_fact(file, "#{dir}/#{inside}", parsed, handler_name, owners, contexts)
+          places["#{dir}/#{inside}"] = parsed.path
+          template_fact(file, "#{dir}/#{inside}", parsed, handler_name, owners)
         end
       end
+      rendered = renderers(root, facts, places, owners)
+      facts.each do |fact|
+        place = places.fetch(fact[:path])
+        partial = place.respond_to?(:partial?) && place.partial?
+        given = rendered_owners(fact[:path], facts, places, rendered, [])
+        fact[:rendered_by] = partial && given ? rendered.fetch(place.virtual, []).compact.uniq.sort : nil
+        fact[:owners] = given || [fact[:owner]].compact
+        fact[:undeclared_locals] = undeclared_locals(fact[:code], fact[:owners], contexts) if fact[:code] && partial && fact[:locals].nil?
+      end
+      facts
+    end
+
+    # Who renders each partial by a name written as a literal, by the
+    # partial's virtual path: the path of each template that renders it,
+    # the controller or mailer that does in its own file, or nil where a
+    # helper does, since a helper runs in any view that mixes it in.
+    # Action View finds a name with no folder in the prefix of the code
+    # that renders it, and then in application/. A name built at run time
+    # is not seen.
+    # @rbs root: String
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs places: Hash[String, untyped]
+    # @rbs owners: Hash[String, String]
+    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String]) -> Hash[String, Array[String?]]
+    def self.renderers(root, facts, places, owners)
+      partials = places.values.select { _1.respond_to?(:partial?) && _1.partial? }.to_set(&:virtual)
+      found = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String?]]
+      resolve = lambda do |name, prefix|
+        folder, base = name.include?("/") ? File.split(name) : [prefix, name]
+        [folder, "application"].uniq.map { "#{_1}/_#{base}".delete_prefix("/") }.find { partials.include?(_1) }
+      end
+      facts.each do |fact|
+        code = fact[:code] or next
+        prefix = places.fetch(fact[:path]).prefix.to_s
+        partial_names(Ripper.sexp(code), bare: true).each { (virtual = resolve.(_1, prefix)) && found[virtual] << fact[:path] }
+      end
+      { "app/controllers" => "_controller", "app/mailers" => "", "app/helpers" => nil }.each do |dir, suffix|
+        Dir.glob("**/*.rb", base: File.join(root, dir)).sort.each do |inside|
+          text = File.read(File.join(root, dir, inside), encoding: "UTF-8")
+          prefix = suffix && inside.delete_suffix(".rb").delete_suffix(suffix)
+          renderer = prefix && owners[prefix]
+          partial_names(Ripper.sexp(text), bare: false).each { (virtual = resolve.(_1, prefix.to_s)) && found[virtual] << renderer }
+        rescue StandardError
+          next
+        end
+      end
+      found
+    end
+
+    # The owners a partial runs in, from what renders it: each owner that
+    # renders it, and the owners of each template that does. nil where
+    # nothing renders it, a helper does, or a renderer's owners are not
+    # known, so it keeps the view of its folder's owner.
+    # @rbs path: String
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs places: Hash[String, untyped]
+    # @rbs rendered: Hash[String, Array[String?]]
+    # @rbs seen: Array[String]
+    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Array[String]) -> Array[String]?
+    def self.rendered_owners(path, facts, places, rendered, seen)
+      place = places.fetch(path)
+      fact = facts.find { _1[:path] == path } or return nil
+      own = [fact[:owner]].compact
+      return (own.empty? ? nil : own) unless place.respond_to?(:partial?) && place.partial?
+
+      by = rendered.fetch(place.virtual, [])
+      return nil if by.empty?
+
+      owners = [] #: Array[String]
+      by.each do |renderer|
+        return nil if renderer.nil?
+
+        if renderer.start_with?("::")
+          owners << renderer
+        elsif !seen.include?(renderer) && renderer != path
+          (found = rendered_owners(renderer, facts, places, rendered, [*seen, path])) or return nil
+          owners.concat(found)
+        end
+      end
+      owners = owners.uniq.sort
+      owners.empty? ? nil : owners
+    end
+
+    # The partial names a Ripper tree renders as literals: the name of a
+    # `partial:` option, and in a template the first argument when it is a
+    # string, which a template renders as a partial.
+    # @rbs node: untyped
+    # @rbs bare: bool
+    # @rbs found: Array[String]
+    #: (untyped, bare: bool, ?found: Array[String]) -> Array[String]
+    def self.partial_names(node, bare:, found: [])
+      return found unless node.is_a?(Array)
+
+      args = nil #: untyped
+      if node[0] == :command && render_name?(node[1])
+        args = node[2]
+      elsif node[0] == :method_add_arg && node[1].is_a?(Array) && node[1][0] == :fcall && render_name?(node[1][1]) && node[2].is_a?(Array) && node[2][0] == :arg_paren
+        args = node[2][1]
+      end
+      if args
+        list = args.is_a?(Array) && args[0] == :args_add_block ? args[1] : args
+        if list.is_a?(Array)
+          first = list.first
+          name = string_literal(first)
+          found << name if bare && name
+          list.each do |item|
+            next unless item.is_a?(Array) && %i[bare_assoc_hash hash].include?(item[0])
+
+            pairs = item[0] == :hash ? item[1]&.[](1) : item[1]
+            entries = pairs.is_a?(Array) ? pairs : [] #: Array[untyped]
+            entries.each do |pair|
+              next unless pair.is_a?(Array) && pair[0] == :assoc_new && option_name(pair[1]) == "partial"
+
+              (value = string_literal(pair[2])) && found << value
+            end
+          end
+        end
+      end
+      node.each { partial_names(_1, bare:, found:) }
+      found
+    end
+
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def self.render_name?(node) = node.is_a?(Array) && node[0] == :@ident && node[1] == "render"
+
+    # The text of a string literal with no interpolation, else nil.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def self.string_literal(node)
+      return nil unless node.is_a?(Array) && node[0] == :string_literal
+
+      content = node[1]
+      return nil unless content.is_a?(Array) && content[0] == :string_content && content.size == 2
+
+      part = content[1]
+      part.is_a?(Array) && part[0] == :@tstring_content ? part[1] : nil
+    end
+
+    # The name of a hash key written as `name:` or `:name =>`.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def self.option_name(node)
+      return nil unless node.is_a?(Array)
+      return node[1].delete_suffix(":") if node[0] == :@label
+      return nil unless node[0] == :symbol_literal && node[1].is_a?(Array) && node[1][0] == :symbol
+
+      ident = node[1][1]
+      ident.is_a?(Array) ? ident[1] : nil
     end
 
     # One template's fact. Reflect asks the handler only for its Ruby.
@@ -684,12 +835,11 @@ module Sigfactory
     # @rbs parsed: untyped
     # @rbs handler_name: Symbol
     # @rbs owners: Hash[String, String]
-    # @rbs contexts: Hash[String, untyped]
-    #: (String, String, untyped, Symbol, Hash[String, String], Hash[String, untyped]) -> Hash[Symbol, untyped]
-    def self.template_fact(file, path, parsed, handler_name, owners, contexts)
+    #: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
+    def self.template_fact(file, path, parsed, handler_name, owners)
       prefix = parsed.path.prefix
       owner = prefix == "layouts" ? owners[parsed.path.name] : owners[prefix]
-      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, locals: nil, undeclared_locals: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
+      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
       source = File.binread(file).force_encoding(Encoding::UTF_8)
       return fact.merge(unread: "it is not UTF-8") unless source.valid_encoding?
 
@@ -697,9 +847,7 @@ module Sigfactory
       begin
         handler = ActionView::Template.handler_for_extension(handler_name)
         template = ActionView::Template.new(source.dup, file, handler, locals: [], format: parsed.details.format, variant: parsed.details.variant, virtual_path: parsed.path.virtual)
-        code = handler.call(template, source.dup).to_s
-        partial = parsed.path.respond_to?(:partial?) && parsed.path.partial?
-        fact.merge(code:, undeclared_locals: partial && fact[:locals].nil? ? undeclared_locals(code, owner, contexts) : nil)
+        fact.merge(code: handler.call(template, source.dup).to_s)
       rescue StandardError, ScriptError => e
         fact.merge(unread: "its handler (#{handler_name}) raised #{e.class}: #{e.message.lines.first.to_s.strip}")
       end
@@ -711,14 +859,14 @@ module Sigfactory
     # not a call. The view of a partial no one owns is any owner's. Where
     # no view is known, every bare name stays a call.
     # @rbs code: String
-    # @rbs owner: String?
+    # @rbs owners: Array[String]
     # @rbs contexts: Hash[String, untyped]
-    #: (String, String?, Hash[String, untyped]) -> Array[String]
-    def self.undeclared_locals(code, owner, contexts)
-      views = owner ? [contexts[owner]].compact : contexts.values
+    #: (String, Array[String], Hash[String, untyped]) -> Array[String]
+    def self.undeclared_locals(code, owners, contexts)
+      views = owners.empty? ? contexts.values : owners.filter_map { contexts[_1] }
       return [] if views.empty?
 
-      bare_names(Ripper.sexp(code)).uniq.reject { |name| views.any? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
+      bare_names(Ripper.sexp(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
     end
 
     # Whether the class or module of the name answers a call it does not

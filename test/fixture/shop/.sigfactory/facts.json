@@ -1,5 +1,5 @@
 {
-  "sigfactory": 34,
+  "sigfactory": 35,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -74245,6 +74245,17 @@
             ]
           },
           {
+            "name": "option_name",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ]
+            ]
+          },
+          {
             "name": "optional?",
             "singleton": true,
             "visibility": "public",
@@ -74301,6 +74312,25 @@
             ]
           },
           {
+            "name": "partial_names",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ],
+              [
+                "keyreq",
+                "bare"
+              ],
+              [
+                "key",
+                "found"
+              ]
+            ]
+          },
+          {
             "name": "place",
             "singleton": true,
             "visibility": "public",
@@ -74334,6 +74364,67 @@
               [
                 "req",
                 "path"
+              ]
+            ]
+          },
+          {
+            "name": "render_name?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ]
+            ]
+          },
+          {
+            "name": "rendered_owners",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "path"
+              ],
+              [
+                "req",
+                "facts"
+              ],
+              [
+                "req",
+                "places"
+              ],
+              [
+                "req",
+                "rendered"
+              ],
+              [
+                "req",
+                "seen"
+              ]
+            ]
+          },
+          {
+            "name": "renderers",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "root"
+              ],
+              [
+                "req",
+                "facts"
+              ],
+              [
+                "req",
+                "places"
+              ],
+              [
+                "req",
+                "owners"
               ]
             ]
           },
@@ -74396,6 +74487,17 @@
             ]
           },
           {
+            "name": "string_literal",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "node"
+              ]
+            ]
+          },
+          {
             "name": "superclass_of",
             "singleton": true,
             "visibility": "public",
@@ -74453,10 +74555,6 @@
               [
                 "req",
                 "owners"
-              ],
-              [
-                "req",
-                "contexts"
               ]
             ]
           },
@@ -74501,7 +74599,7 @@
               ],
               [
                 "req",
-                "owner"
+                "owners"
               ],
               [
                 "req",

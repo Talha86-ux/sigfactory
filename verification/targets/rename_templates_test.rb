@@ -11,10 +11,10 @@ require_relative "renamable"
 class RenameTemplatesTest < Minitest::Test
   include Hegel::Syntax::Methods
   Facts = Data.define(:templates, :views, :check_templates)
-  Template = Data.define(:path, :owner, :code, :locals, :undeclared_locals)
+  Template = Data.define(:path, :owner, :owners, :code, :locals, :undeclared_locals)
 
   def facts(paths)
-    Facts.new(paths.map { Template.new(_1, nil, "order.total", nil, nil) }, [], true)
+    Facts.new(paths.map { Template.new(_1, nil, [], "order.total", nil, nil) }, [], true)
   end
 
   def test_compilation_keeps_the_same_methods_and_the_original_files

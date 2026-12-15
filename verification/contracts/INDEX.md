@@ -669,6 +669,20 @@ A model's create! takes its create record or an Array of them, and where and whe
 - Takes for true: A model that defines where or create! on its class keeps its own
 - Lean model: [QueryConditions.lean](gems/activerecord/query_conditions/QueryConditions.lean)
 
+### record_callbacks
+
+A record runs its own after_create and after_destroy blocks.
+
+- Folder: [gems/activerecord/record_callbacks](gems/activerecord/record_callbacks/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 0 lines of 1 file
+- Stands on activemodel: 0 lines of 1 file
+- Stands on activesupport: 0 lines of 1 file
+- Reads from the locked code on each run: the receiver of each block from the identity of a fresh record on save and destroy
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the model keeps the Active Record registration methods and the Active Support callback runner
+- Lean model: [RecordCallbacks.lean](gems/activerecord/record_callbacks/RecordCallbacks.lean)
+
 ### relation_class_methods
 
 A model's public class methods called on its relation, run scoped to that relation: untyped members on the relation unless the relation answers the name first.

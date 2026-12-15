@@ -4,7 +4,7 @@ require "minitest/autorun"
 require "pathname"
 require "tmpdir"
 require_relative "portable_standard_libraries"
-require_relative "class_surface"
+require_relative "../pipeline/class_surface"
 
 # An invented library: a tray of stationery.
 module Stationery

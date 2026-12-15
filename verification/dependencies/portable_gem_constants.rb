@@ -10,7 +10,7 @@ require_relative "../contracts/contract"
 require "digest"
 require_relative "../../lib/sigfactory/outline"
 require_relative "../web/portable_application"
-require_relative "../application/portable_library_surface"
+require_relative "../pipeline/library_surface"
 
 module PortableGemConstants
   # Gems whose require starts a server, or the whole framework surface,
@@ -82,9 +82,9 @@ module PortableGemConstants
       # Record's order, takes the methods that contract leaves out.
       if declared.include?(full)
         decls ||= RBS::Parser.parse_signature(signature).last
-        have = PortableLibrarySurface.answered(decls, full)
+        have = LibrarySurface.answered(decls, full)
         body = PortableApplication.untyped(row.fetch("instance"), have.fetch(:instance, [])) +
-          PortableLibrarySurface.private_untyped(row.fetch("private_instance", []), have.fetch(:instance, []) + row.fetch("instance")) +
+          LibrarySurface.private_untyped(row.fetch("private_instance", []), have.fetch(:instance, []) + row.fetch("instance")) +
           PortableApplication.untyped(row.fetch("singleton"), have.fetch(:singleton, []), "self.")
         text << "#{kinds.fetch(full, 'module')} #{full}\n#{body}end\n" unless body.empty?
         next
@@ -98,7 +98,7 @@ module PortableGemConstants
       end
       kind = row.fetch("kind") == "class" ? "class" : "module"
       body = PortableApplication.untyped(row.fetch("instance"), []) +
-        PortableLibrarySurface.private_untyped(row.fetch("private_instance", []), row.fetch("instance")) +
+        LibrarySurface.private_untyped(row.fetch("private_instance", []), row.fetch("instance")) +
         PortableApplication.untyped(row.fetch("singleton"), [], "self.")
       text << "#{kind} #{full}\n#{body}end\n"
       declared << full

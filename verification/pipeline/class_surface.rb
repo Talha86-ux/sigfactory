@@ -2,7 +2,7 @@
 
 # What a loaded class or module answers, as lists of names: the shape a
 # generator declares it from when no signature does
-# (PortableLibrarySurface.referenced).
+# (LibrarySurface.referenced).
 # It requires nothing, so a conformance can load it after its frameworks without
 # a change to what the process has loaded.
 module ClassSurface

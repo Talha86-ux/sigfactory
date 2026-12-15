@@ -6,7 +6,7 @@ A model's generated column writer (`column=`) takes the type of its `create_attr
 
 - `activemodel`: `ActiveModel::AttributeAssignment#assign_attributes` dispatches each key of a hash through `public_send(:"#{k}=", v)`.
 - `column_writers_conformance.rb` calls generated writers with `public_send`, as `assign_attributes` does, on an in-memory Active Record table. For each case of `ColumnWriters.lean` it compares what the writer returned, what the column holds after it (with `inspect`, so nil is not the empty string, and nil over a filled column clears it), and whether the record matches one built through `Model.new` with the key in the hash. `column_writer_calls.rb` holds the cases and the call, and its test holds them to the model on made-up writers. An assignment expression would observe nothing here: Ruby gives the assigned value whatever the writer returns.
-- `models/writer_conformance.rb` (shared with the schema reader `readers/schema.rb`, `PortableLibrarySurface`, `saved_belongs_to_readers`, and `unsaved_callbacks`) supplies the booted list of writers defined above Active Record when `Model.new` is not typed.
+- `models/writer_conformance.rb` (shared with the schema reader `readers/schema.rb`, `LibrarySurface`, `saved_belongs_to_readers`, and `unsaved_callbacks`) supplies the booted list of writers defined above Active Record when `Model.new` is not typed.
 
 ## Boundary
 

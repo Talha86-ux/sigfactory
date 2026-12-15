@@ -19,7 +19,7 @@
 #   bundle exec ruby verification/signatures/candidate_conformance.rb candidate_plan.json [Gemfile.lock [library_surface_observations.json]]
 require "json"
 require "tmpdir"
-require_relative "../application/class_surface"
+require_relative "../pipeline/class_surface"
 
 module CandidateConformance
   # Receivers made for one candidate, and calls on each. The second call on

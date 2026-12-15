@@ -16,7 +16,7 @@ require_relative "../pipeline/impact"
 require_relative "../contracts/unsaved_code"
 require_relative "../pipeline/skeletons"
 require_relative "../pipeline/includers"
-require_relative "portable_library_surface"
+require_relative "../pipeline/library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../queries/typed_id_queries"
 require_relative "../queries/money_queries"
@@ -435,16 +435,16 @@ module Portable
     File.write("#{output}/model_queries.rbs", queries)
     report[:with_model_queries] = queries == responses ? report[:with_controller_responses] : measure(response_files, queries)
     application, = contracts.stage("model_queries", queries, nil) { nil }
-    application, report[:library_references] = PortableLibrarySurface.declare(application, output)
+    application, report[:library_references] = LibrarySurface.declare(application, output)
     gem_observations = File.file?("#{output}/gem_constant_observations.json") ? JSON.parse(File.binread("#{output}/gem_constant_observations.json")) : {}
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
     # A contract can also verify a base outside the constants loaded at boot.
     gem_classes += report.fetch(:contracts).values.flat_map { |entry| entry[:written] ? entry.fetch(:verified_bases, []) : [] }
     application, report[:skeletons] = Skeletons.render(files, application, gem_classes)
-    associations = PortableLibrarySurface.associations({ has_many: extensions, through: },
+    associations = LibrarySurface.associations({ has_many: extensions, through: },
       report[:model_queries].dig(:observation, "association_surfaces"))
-    application, report[:library_surface] = PortableLibrarySurface.render(application, output, associations)
-    application, report[:model_surface] = PortableLibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files), associations)
+    application, report[:library_surface] = LibrarySurface.render(application, output, associations)
+    application, report[:model_surface] = LibrarySurface.models(application, files, report.fetch(:models), booted_models(output, files), associations)
     # A skeleton above may name a superclass of a gem, which the gem
     # constants declare only below. So the signatures after a contract of
     # this place are not validated alone: application_surface.rbs holds
@@ -526,7 +526,7 @@ module Portable
       typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),
       money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-      association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + through),
+      association_surface: LibrarySurface.probe(surfaced, queries, associations, extensions + through),
       effects: Probes.effects(report, effects),
       writes: Probes.writes(report, effects),
       tests: Probes.test_bodies(response_files, queries), readers: Probes.readers(report, effects)

@@ -5,14 +5,14 @@ require "rbs"
 require_relative "../web/portable_application"
 require_relative "../readers/schema"
 require_relative "../models/portable_model_writers"
-require_relative "../pipeline/skeletons"
+require_relative "skeletons"
 
 # The contracts declare Rails classes, and model relations as interfaces,
 # with only the methods they type. Those declarations are closed, so every
 # other method the class answers would be refused. This adds each method the
 # conformance saw on the locked Rails, untyped, to each of those declarations that
 # does not declare it. It adds no class the signature does not declare.
-module PortableLibrarySurface
+module LibrarySurface
   INTERFACES = { "_Query" => "query", "_Rows" => "rows" }.freeze
 
   # new passes its arguments to initialize; where the class has its own,

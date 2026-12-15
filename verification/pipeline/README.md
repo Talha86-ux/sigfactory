@@ -120,10 +120,10 @@ is left as it is.
 The contracts declare some Rails classes (`ActiveRecord::Base`, `ActionController::Parameters`,
 `ActionController::Base`, the test cases) and each model's relation and
 association proxy (`_Query`, `_Rows`) with only the methods they type, so
-every other method would be refused. [The surface conformance](../application/library_surface_conformance.rb)
+every other method would be refused. [The surface conformance](library_surface_conformance.rb)
 loads the locked Rails frameworks, without the app, and lists the public
 and private instance methods and the public class methods of each, and
-[the surface](../application/portable_library_surface.rb) declares, untyped, each one
+[the surface](library_surface.rb) declares, untyped, each one
 that the class, its superclasses and the modules they mix in do not
 already declare. An interface takes them in its one declaration. A
 method a gem or the app adds at boot is not listed and stays refused.

@@ -3,7 +3,7 @@
 require "digest"
 require "json"
 require "rbs"
-require_relative "../application/portable_library_surface"
+require_relative "../pipeline/library_surface"
 
 # A candidate is one method type that sigfactory did not make: a line of a
 # gem's own signature files, of an RBS collection, or of a file a person
@@ -178,7 +178,7 @@ module Candidates
     bodies = bodies(File.join(output, "evidence", "candidate_conformance.closure"))
     records.each { |record| record["bodies"] = bodies.fetch("#{record["defined_in"]}##{record["name"]}", []) if record["result"] == "observed" }
     text, surfaces = place(signature, records, observations.to_h { [_1.fetch("id"), _1] })
-    decls = PortableLibrarySurface.flatten(RBS::Parser.parse_signature(text).last)
+    decls = LibrarySurface.flatten(RBS::Parser.parse_signature(text).last)
     shipped = shipped(libraries)
     declared = decls.to_set { _1.name.to_s.delete_prefix("::") } | shipped
     returned = records.filter_map { _1["returns"] if _1["written"]&.any? }.uniq
@@ -186,7 +186,7 @@ module Candidates
     # out; an outer name is declared only where nothing declares it.
     wanted = surfaces.select { |name, _| returned.include?(name) ? !shipped.include?(name) : !declared.include?(name) }
     counts = {}
-    text += PortableLibrarySurface.referenced(decls, wanted, counts)
+    text += LibrarySurface.referenced(decls, wanted, counts)
     RBS::Parser.parse_signature(text)
     [text, { sources: plan.fetch("sources"), records: records, declared: counts, versions: observation["versions"],
              summary: records.map { _1["result"] == "observed" ? "observed" : _1.fetch("reason") }.tally.sort.to_h,
@@ -195,7 +195,7 @@ module Candidates
 
   def self.place(signature, records, observations)
     top = RBS::Parser.parse_signature(signature).last
-    decls = PortableLibrarySurface.flatten(top)
+    decls = LibrarySurface.flatten(top)
     classes = decls.grep(RBS::AST::Declarations::Class).group_by { _1.name.to_s.delete_prefix("::") }
     untyped = RBS::Parser.parse_method_type(PortableApplication::UNTYPED).to_s
     edits = []
@@ -212,7 +212,7 @@ module Candidates
         next record["kept"][host] = "no signature declares the class" unless classes.key?(host)
         defs = own.(host)
         if defs.empty?
-          next record["kept"][host] = "an ancestor's declaration answers it" if PortableLibrarySurface.answered(decls, "::#{host}").fetch(:instance, []).include?(name)
+          next record["kept"][host] = "an ancestor's declaration answers it" if LibrarySurface.answered(decls, "::#{host}").fetch(:instance, []).include?(name)
           added << "class ::#{host}\n  def #{name}: #{record.fetch("type")}\nend\n"
         elsif defs.one? && defs.first.overloads.one? && !defs.first.overloading? && defs.first.overloads.first.method_type.to_s == untyped
           edits << [defs.first.location, "def #{name}: #{record.fetch("type")}"]

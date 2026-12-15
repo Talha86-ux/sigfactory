@@ -348,7 +348,7 @@ library_surface_observed() {
   bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
   (
     target_bundle
-    conformance "$root"/verification/application/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
+    conformance "$root"/verification/pipeline/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
   ) > "$output/library_surface_observations.json"
 }
 job "conformance library surface" library_surface_observed

@@ -401,7 +401,7 @@ class SignaturesTest < Minitest::Test
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::StubQuote\nend\n", files.fetch("stub_quote.rbs")
     assert_equal [["StubQuote", Sigfactory::Facts::Untyped.new(
       subject: "superclass Unknown::Quote", reason: "the signatures the app reads do not declare Unknown::Quote, so sigfactory leaves it out",
-      fix: "add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/"
+      fix: "declare it in a signature file under sig/", library: nil
     )]], Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Sigfactory::Outline.of("class StubQuote < Unknown::Quote\nend\n"))
       .select { _1.first == "StubQuote" }
   end
@@ -418,7 +418,7 @@ class SignaturesTest < Minitest::Test
       assert_equal [["StubQuote", Sigfactory::Facts::Untyped.new(
         subject: "superclass Unknown::Quote",
         reason: "a signature the app reads declares Unknown::Quote as a module, and a class cannot inherit from a module in RBS, so sigfactory leaves it out",
-        fix: nil
+        fix: nil, library: nil
       )]], Sigfactory::Signatures.untyped(Shop.facts, declared, outlines).select { _1.first == "StubQuote" }
     end
   end

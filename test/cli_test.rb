@@ -123,15 +123,33 @@ class CLITest < Minitest::Test
     end
   end
 
-  # With no collection, no signature declares a class of Rails, so each
-  # one the shop leans on is in the list, around the entries of the shop's
-  # own models.
-  def test_untyped_lists_the_shops_own_entries_among_the_classes_no_signature_declares
+  # With no collection, no signature declares a class of Rails. The shop's
+  # own entries come first, and the classes of each gem are counted after
+  # them, unless --all asks for each.
+  def test_untyped_lists_the_shops_own_entries_and_counts_the_classes_no_signature_declares
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 520, out.lines.count { !_1.start_with?("  fix: ") }
-      assert_includes out, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
+      assert_equal 112, out.lines.count { !_1.start_with?("  ") }
+      refute_includes out, "ActiveRecord::Base methods:"
+      assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
+      assert out.end_with?(<<~TEXT), out
+        activesupport: 51 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rack: 6 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rails-html-sanitizer: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        railties: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        sqlite3: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+          sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
+      TEXT
+
+      status, all, = Shop.sigfactory(dir, "untyped", "--all")
+      assert_equal 0, status
+      assert_equal 520, all.lines.count { !_1.start_with?("  ") }
+      assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
+      refute_includes all, "sigfactory untyped --all lists each"
       assert_includes out, "ReceiptMailer what its actions return: the signatures the app reads do not declare ActionMailer::MessageDelivery, so it is untyped\n"
       assert_includes out, <<~TEXT
         Comment association commentable: a polymorphic association can hold a record of any model
@@ -164,12 +182,10 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActionMailer::Base library methods: the library defines 87 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActionMailer::Base::HelperMethods methods: the signatures the app reads do not declare ActionMailer::Base::HelperMethods, so sigfactory writes its methods untyped, as the booted app reports them (it comes from actionpack)
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         ActionMailer::TrackedDelivery::ClassMethods methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery::ClassMethods, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActiveModel::Errors method count_text: the app defines it on a library class, and sigfactory writes what the app defines untyped
@@ -199,10 +215,6 @@ class CLITest < Minitest::Test
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
         Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
-        SQLite3::ForkSafety methods: the signatures the app reads do not declare SQLite3::ForkSafety, so sigfactory writes its methods untyped, as the booted app reports them (it comes from sqlite3)
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
-        SQLite3::ForkSafety::CoreExt methods: the signatures the app reads do not declare SQLite3::ForkSafety::CoreExt, so sigfactory writes its methods untyped, as the booted app reports them (it comes from sqlite3)
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
         String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
@@ -210,21 +222,24 @@ class CLITest < Minitest::Test
         Time added methods: libraries add methods to Ruby's class, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::LinkHelper methods: the signatures the app reads do not declare Tracking::LinkHelper, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::Lookup methods: the signatures the app reads do not declare Tracking::Lookup, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::Page methods: the signatures the app reads do not declare Tracking::Page, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::Record methods: the signatures the app reads do not declare Tracking::Record, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::Scan methods: the signatures the app reads do not declare Tracking::Scan, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::Shipment methods: the signatures the app reads do not declare Tracking::Shipment, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
         Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
-          fix: add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/
+          fix: declare it in a signature file under sig/
+        actionpack: 1 class or module that no signature the app reads declares, written untyped as the booted app reports them
+        sqlite3: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+          sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
       TEXT
     end
   end
@@ -234,7 +249,10 @@ class CLITest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "untyped", "--json")
       entries = out.lines.map { JSON.parse(_1) }
       assert_includes entries, { "owner" => "Comment", "subject" => "association commentable",
-                                 "reason" => "a polymorphic association can hold a record of any model", "fix" => nil }
+                                 "reason" => "a polymorphic association can hold a record of any model", "fix" => nil, "library" => nil }
+      assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
+                                 "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
+                                 "fix" => nil, "library" => "activerecord" }
       assert_equal 520, entries.size
     end
   end

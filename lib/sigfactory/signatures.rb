@@ -116,7 +116,7 @@ module Sigfactory
     CONFIGURATION = "Rails::Application::Configuration" #: String
     CONFIGURATIONS = [CONFIGURATION, "Rails::Engine::Configuration", "Rails::Railtie::Configuration"].freeze #: Array[String]
 
-    UNDECLARED_FIX = "add a signature for it: a gem's from gem_rbs_collection, or the app's own under sig/" #: String
+    UNDECLARED_FIX = "declare it in a signature file under sig/" #: String
 
     # The standard libraries RBS ships signatures for, by the names a
     # Steepfile's library takes.
@@ -690,8 +690,10 @@ module Sigfactory
           # A library's model has its columns and associations typed from
           # its table, so only the methods the library wrote are untyped.
           methods = merged.model(name) ? "the methods its library defines untyped, around its columns and associations" : "its methods untyped"
+          # A gem's class is untyped because sigfactory has no type of its
+          # own for it yet: there is nothing for the app to do.
           leave(name, "methods", "the signatures the app reads do not declare #{name}, so sigfactory writes #{methods}, as the booted app reports them#{from}",
-                UNDECLARED_FIX)
+                found.library ? nil : UNDECLARED_FIX, library: found.library)
         end
         @standard.group_by(&:library).each do |library, found|
           next unless library
@@ -1280,9 +1282,10 @@ module Sigfactory
       # @rbs subject: String
       # @rbs reason: String
       # @rbs fix: String?
-      #: (String, String, String, ?String?) -> nil
-      def leave(owner, subject, reason, fix = nil)
-        @untyped << [owner, Facts::Untyped.new(subject: subject, reason: reason, fix: fix)]
+      # @rbs library: String?
+      #: (String, String, String, ?String?, ?library: String?) -> nil
+      def leave(owner, subject, reason, fix = nil, library: nil)
+        @untyped << [owner, Facts::Untyped.new(subject: subject, reason: reason, fix: fix, library: library)]
         nil
       end
 

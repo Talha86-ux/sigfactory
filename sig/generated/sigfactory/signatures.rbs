@@ -768,8 +768,9 @@ module Sigfactory
       # @rbs subject: String
       # @rbs reason: String
       # @rbs fix: String?
-      # : (String, String, String, ?String?) -> nil
-      def leave: (String, String, String, ?String?) -> nil
+      # @rbs library: String?
+      # : (String, String, String, ?String?, ?library: String?) -> nil
+      def leave: (String, String, String, ?String?, ?library: String?) -> nil
 
       # The name of the module that stands for an anonymous concern, by the
       # path and the line of its included block, where the booted app

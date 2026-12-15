@@ -399,11 +399,16 @@ module Sigfactory
       :helper_methods #: Array[Method]
     )
 
-    # Something sigfactory leaves untyped, why, and what the app can do about it.
+    # Something sigfactory leaves untyped, why, and what the app can do about
+    # it. A class or module of a library that no signature the app reads
+    # declares names the library, so a reader can group them: there are
+    # hundreds where the app reads no RBS collection, and none is the app's
+    # to do.
     Untyped = Data.define(
       :subject, #: String
       :reason, #: String
-      :fix #: String?
+      :fix, #: String?
+      :library #: String?
     )
 
     # A callback of a model that runs before its row is written: its chain
@@ -558,7 +563,7 @@ module Sigfactory
             proxy_methods: model.proxy_methods.map(&:to_json_value),
             generated_methods: model.generated_methods.map(&:to_json_value),
             unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h) },
-            untyped: model.untyped.map(&:to_h)
+            untyped: model.untyped.map { _1.to_h.except(:library) }
           )
         end,
         tableless: tableless.map(&:to_h),
@@ -787,7 +792,7 @@ module Sigfactory
           generated_methods: each("generated_methods") { _1.defined_method },
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
-          untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String)) }
+          untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) }
         )
       end
 

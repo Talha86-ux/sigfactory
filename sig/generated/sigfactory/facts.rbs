@@ -651,7 +651,11 @@ module Sigfactory
       def members: () -> [ :owner, :helpers, :helper_methods ]
     end
 
-    # Something sigfactory leaves untyped, why, and what the app can do about it.
+    # Something sigfactory leaves untyped, why, and what the app can do about
+    # it. A class or module of a library that no signature the app reads
+    # declares names the library, so a reader can group them: there are
+    # hundreds where the app reads no RBS collection, and none is the app's
+    # to do.
     class Untyped < Data
       attr_reader subject(): String
 
@@ -659,12 +663,14 @@ module Sigfactory
 
       attr_reader fix(): String?
 
-      def self.new: (String subject, String reason, String? fix) -> instance
-                  | (subject: String, reason: String, fix: String?) -> instance
+      attr_reader library(): String?
 
-      def self.members: () -> [ :subject, :reason, :fix ]
+      def self.new: (String subject, String reason, String? fix, String? library) -> instance
+                  | (subject: String, reason: String, fix: String?, library: String?) -> instance
 
-      def members: () -> [ :subject, :reason, :fix ]
+      def self.members: () -> [ :subject, :reason, :fix, :library ]
+
+      def members: () -> [ :subject, :reason, :fix, :library ]
     end
 
     # A callback of a model that runs before its row is written: its chain

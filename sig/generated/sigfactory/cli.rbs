@@ -304,9 +304,13 @@ module Sigfactory
     def frozen_facts: (FalseSignatures::Claims) -> Facts?
 
     # What the facts leave untyped and what the signatures leave out, by
-    # the class or module each belongs to.
+    # the class or module each belongs to. A library's class or module that
+    # no signature the app reads declares is counted by its library, after
+    # the rest, unless all asks for each: an app with no RBS collection has
+    # hundreds, and they would hide what the app can do something about.
     # @rbs json: bool
-    # : (json: bool) -> Integer
-    def untyped: (json: bool) -> Integer
+    # @rbs all: bool
+    # : (json: bool, ?all: bool) -> Integer
+    def untyped: (json: bool, ?all: bool) -> Integer
   end
 end

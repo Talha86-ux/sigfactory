@@ -70,7 +70,7 @@ class SignaturesPropertyTest < Minitest::Test
       generated_methods: tc.draw(arrays(sampled_from(METHOD_NAMES + names.map { "#{_1}=" }), max_size: 3, unique: true)).map { defined_method(tc, _1, false) },
       proxy_methods: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 2, unique: true)).map { defined_method(tc, _1, false) },
       accessors: tc.draw(arrays(odd_name, max_size: 2, unique: true)), unsaved: Sigfactory::Facts::Unsaved.new(callbacks: [], defined: {}),
-      untyped: attributes.select(&:untyped).map { Sigfactory::Facts::Untyped.new(subject: "attribute #{_1.name}", reason: _1.untyped.to_s, fix: nil) }
+      untyped: attributes.select(&:untyped).map { Sigfactory::Facts::Untyped.new(subject: "attribute #{_1.name}", reason: _1.untyped.to_s, fix: nil, library: nil) }
     )
   end
 

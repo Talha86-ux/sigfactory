@@ -22,7 +22,7 @@ module Sigfactory
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json]
+             sigfactory untyped [--json] [--all]
              sigfactory assumed [--json] [PATH ...]
     TEXT
 
@@ -47,10 +47,11 @@ module Sigfactory
     #: (Array[String]) -> Integer
     def run(argv)
       command, *args = argv
-      options = { json: false, frozen: false, baseline: true } #: Hash[Symbol, bool]
+      options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed].include?(command)
+      parser.on("--all") { options[:all] = true } if command == "untyped"
       if command == "check"
         parser.on("--frozen") { options[:frozen] = true }
         parser.on("--no-baseline") { options[:baseline] = false }
@@ -65,7 +66,7 @@ module Sigfactory
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
-      when "untyped" then untyped(json: options.fetch(:json))
+      when "untyped" then untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
       else usage
       end
@@ -753,10 +754,14 @@ module Sigfactory
     end
 
     # What the facts leave untyped and what the signatures leave out, by
-    # the class or module each belongs to.
+    # the class or module each belongs to. A library's class or module that
+    # no signature the app reads declares is counted by its library, after
+    # the rest, unless all asks for each: an app with no RBS collection has
+    # hundreds, and they would hide what the app can do something about.
     # @rbs json: bool
-    #: (json: bool) -> Integer
-    def untyped(json:)
+    # @rbs all: bool
+    #: (json: bool, ?all: bool) -> Integer
+    def untyped(json:, all: false)
       project = Project.open(@workspace.root)
       declared, facts = declared_facts(project)
       sources = outlines(project, facts)
@@ -765,17 +770,24 @@ module Sigfactory
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
       unread = facts.templates.filter_map do |template|
         reason = template.unread or next
-        [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil)]
+        [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
       entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
-      entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.each do |(owner, entry), _|
-        if json
-          @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix })
-        else
-          @out.puts "#{owner} #{entry.subject}: #{entry.reason}"
-          @out.puts "  fix: #{entry.fix}" if entry.fix
-        end
+      sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
+      if json
+        sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }
+        return 0
       end
+
+      counted, listed = all ? [[], sorted] : sorted.partition { |_, entry| entry.library }
+      listed.each do |owner, entry|
+        @out.puts "#{owner} #{entry.subject}: #{entry.reason}"
+        @out.puts "  fix: #{entry.fix}" if entry.fix
+      end
+      counted.group_by { |_, entry| entry.library.to_s }.sort.each do |library, found|
+        @out.puts "#{library}: #{found.size} #{found.size == 1 ? "class or module" : "classes and modules"} that no signature the app reads declares, written untyped as the booted app reports them"
+      end
+      @out.puts "  sigfactory has no type of its own for them yet; sigfactory untyped --all lists each" unless counted.empty?
       0
     end
   end

@@ -337,6 +337,19 @@ Devise's controllers with the superclass the application sets, and sign_in_and_r
 - Takes for true: Devise.parent_controller does not change after the application boots
 - Lean model: [DeviseControllers.lean](gems/devise/devise_controllers/DeviseControllers.lean)
 
+### page_caching
+
+The page cache adds a directory reader to controllers and a class method to cache a page.
+
+- Folder: [gems/actionpack-page_caching/page_caching](gems/actionpack-page_caching/page_caching/)
+- Reads the signatures after: `strong_parameters`
+- Stands on actionpack: 0 lines of 1 file
+- Stands on actionpack-page_caching: 0 lines of 2 files
+- Reads from the locked code on each run: the public class and instance methods and their positional parameters from the locked controller after loading the page cache
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the application loads the page cache extension on ActionController::Base and does not replace its methods
+- Lean model: [PageCaching.lean](gems/actionpack-page_caching/page_caching/PageCaching.lean)
+
 ### routes
 
 Named route helpers: each _path helper of the application's routes, with its path keys, its format, and its query keys.

@@ -7,7 +7,7 @@ require "test_helper"
 class DiagnosisTest < Minitest::Test
   STEEP = Sigfactory::Diagnostic.new(
     path: "app/x.rb", line: 3, column: 4, severity: "error", id: "Ruby::UnresolvedOverloading",
-    message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil
+    message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil
   )
 
   def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])

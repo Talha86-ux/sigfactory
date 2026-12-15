@@ -19,7 +19,7 @@ module Sigfactory
       usage: sigfactory init
              sigfactory facts [--json]
              sigfactory rbs
-             sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]
+             sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json]
@@ -49,6 +49,7 @@ module Sigfactory
       command, *args = argv
       options = { json: false, frozen: false, baseline: true } #: Hash[Symbol, bool]
       parser = OptionParser.new
+      parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed].include?(command)
       if command == "check"
         parser.on("--frozen") { options[:frozen] = true }
@@ -270,9 +271,10 @@ module Sigfactory
       end
       wanted = paths.map { @workspace.relative(_1) }
       checked = project.diagnostics(wanted, untyped: !shelf.nil?)
-      found = explained(checked, facts, denied, unsaved, wanted)
+      reads = NilReads.new(explained(checked, facts, denied, unsaved, wanted))
+      found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
-      report(result, json: json, shelf: !shelf.nil?)
+      report(result, json: json, shelf: !shelf.nil?, reads: reads)
       unless json
         taken = taken_as_saved(project, facts, unsaved, wanted, checked.map(&:first)).size
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
@@ -307,7 +309,7 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [bool, Baseline::Result]
     def shelve(project, facts, denied, unsaved)
-      found = diagnose(project, facts, denied, unsaved, [], untyped: true)
+      found = NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts
       shelf = Baseline.of(found)
       [@workspace.write_baseline(shelf), shelf.apply(found)]
     end
@@ -317,9 +319,14 @@ module Sigfactory
     # @rbs result: Baseline::Result
     # @rbs json: bool
     # @rbs shelf: bool
-    #: (Baseline::Result, json: bool, shelf: bool) -> void
-    def report(result, json:, shelf:)
-      result.printed.each { @out.puts(json ? JSON.generate(_1.to_h) : _1.to_s) }
+    # @rbs reads: NilReads?
+    #: (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
+    def report(result, json:, shelf:, reads: nil)
+      if json && reads
+        reads.entries(result.printed).each { @out.puts JSON.generate(_1) }
+      else
+        result.printed.each { @out.puts(reads ? reads.line(_1) : _1.to_s) }
+      end
       # Written out first, so where both go to one place the count follows
       # the diagnostics it counts.
       @out.flush
@@ -405,7 +412,7 @@ module Sigfactory
         @out.puts "skipped #{Workspace::BASELINE}: #{blocked}; once that is fixed, run sigfactory baseline"
       elsif (shelf = @workspace.baseline)
         @out.puts "#{Workspace::BASELINE} is already there"
-        report(shelf.apply(diagnose(project, facts, denied, unsaved, [], untyped: true)), json: false, shelf: true)
+        report(shelf.apply(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts), json: false, shelf: true)
       else
         _, result = shelve(project, facts, denied, unsaved)
         @out.puts "wrote #{Workspace::BASELINE}"
@@ -634,7 +641,7 @@ module Sigfactory
       FalseSignatures.of(claims, facts.answers, sources.map(&:name)).map do |finding|
         at = finding.at
         Diagnostic.new(path: at.path, line: at.line, column: at.column, severity: "error", id: FalseSignatures::ID,
-                       message: finding.message, model: nil, kind: nil, name: nil, suggestion: nil)
+                       message: finding.message, model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
       end
     end
 

@@ -21,13 +21,27 @@ class BaselinePropertyTest < Minitest::Test
     Sigfactory::Diagnostic.new(
       path: tc.draw(sampled_from(PATHS)), line: tc.draw(integers(min_value: 1, max_value: 40)),
       column: tc.draw(integers(min_value: 0, max_value: 9)), severity: "error", id: tc.draw(sampled_from(IDS)),
-      message: tc.draw(sampled_from(MESSAGES)), model: kind && "Order", kind: kind, name: nil, suggestion: nil
+      message: tc.draw(sampled_from(MESSAGES)), model: kind && "Order", kind: kind, name: nil, suggestion: nil, nil_read: nil
     )
   end
 
   def diagnostics(tc, max_size: 12) = Array.new(tc.draw(integers(min_value: 0, max_value: max_size))) { diagnostic(tc) }
 
   def keys(diagnostics) = diagnostics.reject(&:kind).map { Sigfactory::Baseline.key(_1) }.tally
+
+  def test_grouping_keeps_each_place_and_shelves_each_group_once
+    Hegel.test(**SETTINGS) do |tc|
+      rows = diagnostics(tc).each_with_index.map do |row, index|
+        row.with(line: index + 1, kind: nil, id: "Ruby::NoMethod", nil_read: tc.draw(optional(sampled_from(%w[a b]))))
+      end
+      reads = Sigfactory::NilReads.new(rows)
+      entries = reads.entries(reads.firsts)
+      assert_equal rows.map(&:to_h), entries.map { _1.except(:finding_id, :folded_into) }
+      expected = rows.uniq { _1.nil_read ? [_1.path, _1.nil_read] : _1.line }
+      assert_equal expected, reads.firsts
+      assert_equal expected.size, Sigfactory::Baseline.of(reads.firsts).size
+    end
+  end
 
   def test_a_shelf_hides_the_run_it_was_written_from
     Hegel.test(**SETTINGS) do |tc|

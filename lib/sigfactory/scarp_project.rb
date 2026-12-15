@@ -376,7 +376,7 @@ module Sigfactory
     #: (Hash[String, untyped], Hash[String, untyped], String) -> Diagnostic
     def diagnostic(file, found, severity)
       Diagnostic.new(path: file.fetch("path"), line: found.dig("start", "line"), column: found.dig("start", "column"), severity: severity,
-                     id: found.fetch("code"), message: found.fetch("header"), model: nil, kind: nil, name: nil, suggestion: nil)
+                     id: found.fetch("code"), message: found.fetch("header"), model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
     end
 
     # @rbs file: Hash[String, untyped]
@@ -394,8 +394,11 @@ module Sigfactory
       file.fetch("diagnostics").each do |reported|
         next unless SEVERITIES.value?(reported["severity"]) && reported["code"] != UNEXPECTED
 
-        found << [diagnostic(file, reported, reported.fetch("severity")),
-                  call_under(file, reported, root, parents) || read_under(file, reported, root, parents)]
+        row = diagnostic(file, reported, reported.fetch("severity"))
+        if row.id == NO_METHOD
+          row = row.with(nil_read: NilReads.key(node_of(reported, root, parents), reported.dig("call", "receiver_type"), parents))
+        end
+        found << [row, call_under(file, reported, root, parents) || read_under(file, reported, root, parents)]
       end
       found.concat(untyped_calls(file, root, parents).map { [_1, nil] }) if untyped
       found
@@ -555,7 +558,7 @@ module Sigfactory
         line, column = at ? [at.line, at.column] : [entry.dig("start", "line"), entry.dig("start", "column")]
         Diagnostic.new(path: file.fetch("path"), line: line, column: column, severity: "warning", id: UNTYPED_CALL,
                        message: "Steep cannot check the call to `#{entry["method_name"]}`: its receiver is untyped",
-                       model: nil, kind: nil, name: nil, suggestion: nil)
+                       model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
       end
       found.sort_by { [_1.line, _1.column] }
     end

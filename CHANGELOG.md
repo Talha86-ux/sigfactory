@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `sigfactory check` prints repeated calls on the same local or instance variable that may be nil once per method until a write, with the later line numbers. The baseline counts them once. `--json` and `--format json` keep every call and link later calls to the first with `folded_into` and `finding_id`.
+
 - With `Sigfactory.check_templates = true`, a class or module that only a template names, such as a gem's that no Ruby file of the app names, gets an untyped skeleton as one a Ruby file names does, so its calls are no longer reported as an unknown constant. One that answers any call through its own method_missing, as a Builder does, gets none and stays unknown.
 
 - With `Sigfactory.types_from_bodies = true`, an instance variable is no longer read as nil where a guard shows it holds a value. The checker reads an instance variable as its declared type everywhere, so `@user.name` after `return unless @user`, or in an action whose before_action renders and returns when `@user` is nil, was flagged as a call on nil. `sigfactory check` now tells the checker the type without nil in each method whose reads of the variable are all guarded, by a test of it in the method or by the before_actions of an action, with nothing since that can write it. A write used as the test, as in `return unless (@user = find_user)`, is a guard too. The signature keeps the type with nil, and a method with one unguarded read keeps it too.

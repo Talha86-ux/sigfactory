@@ -20,6 +20,7 @@ module Sigfactory
     :model, #: String?
     :kind, #: String?
     :name, #: String?
+    :nil_read, #: String?
     :suggestion #: String?
   )
 
@@ -28,7 +29,7 @@ module Sigfactory
     def to_s = "#{path}:#{line}:#{column}: [#{severity}] #{message}"
 
     #: () -> Hash[Symbol, untyped]
-    def to_h = super.compact
+    def to_h = super.except(:nil_read).compact
   end
 
   # A call to a registry method that Steep refused, as Steep typed it.

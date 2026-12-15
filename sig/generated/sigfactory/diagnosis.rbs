@@ -22,14 +22,16 @@ module Sigfactory
 
     attr_reader name(): String?
 
+    attr_reader nil_read(): String?
+
     attr_reader suggestion(): String?
 
-    def self.new: (String path, Integer line, Integer column, String severity, String id, String message, String? model, String? kind, String? name, String? suggestion) -> instance
-                | (path: String, line: Integer, column: Integer, severity: String, id: String, message: String, model: String?, kind: String?, name: String?, suggestion: String?) -> instance
+    def self.new: (String path, Integer line, Integer column, String severity, String id, String message, String? model, String? kind, String? name, String? nil_read, String? suggestion) -> instance
+                | (path: String, line: Integer, column: Integer, severity: String, id: String, message: String, model: String?, kind: String?, name: String?, nil_read: String?, suggestion: String?) -> instance
 
-    def self.members: () -> [ :path, :line, :column, :severity, :id, :message, :model, :kind, :name, :suggestion ]
+    def self.members: () -> [ :path, :line, :column, :severity, :id, :message, :model, :kind, :name, :nil_read, :suggestion ]
 
-    def members: () -> [ :path, :line, :column, :severity, :id, :message, :model, :kind, :name, :suggestion ]
+    def members: () -> [ :path, :line, :column, :severity, :id, :message, :model, :kind, :name, :nil_read, :suggestion ]
   end
 
   class Diagnostic

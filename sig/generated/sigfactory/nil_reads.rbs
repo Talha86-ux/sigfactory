@@ -1,0 +1,38 @@
+# Generated from lib/sigfactory/nil_reads.rb with RBS::Inline
+
+module Sigfactory
+  # One line per variable that may be nil. The checker still reports every
+  # call, so JSON can keep their positions even when text and the shelf agree.
+  class NilReads
+    # A block argument can hide a local. Treat its binding as a boundary
+    # too, so a read outside the block never stands for a read inside it.
+    # @rbs node: untyped
+    # @rbs type: String?
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, String?, Hash[untyped, untyped]) -> String?
+    def self.key: (untyped, String?, Hash[untyped, untyped]) -> String?
+
+    @rows: Array[Diagnostic]
+
+    @groups: Hash[[ String, String ], Array[Diagnostic]]
+
+    # @rbs rows: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> void
+    def initialize: (Array[Diagnostic]) -> void
+
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> Array[Diagnostic]
+    def group: (Diagnostic) -> Array[Diagnostic]
+
+    # : () -> Array[Diagnostic]
+    def firsts: () -> Array[Diagnostic]
+
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> String
+    def line: (Diagnostic) -> String
+
+    # @rbs printed: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
+    def entries: (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
+  end
+end

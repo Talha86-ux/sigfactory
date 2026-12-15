@@ -8,6 +8,7 @@ require_relative "parameters"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
+require_relative "nil_reads"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
@@ -1087,7 +1088,11 @@ module Sigfactory
     
         severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?
-        [build(path, line, column, severity, diagnostic), call_of(diagnostic, typing, parents, self_type) || read_of(diagnostic, typing)]
+        row = build(path, line, column, severity, diagnostic)
+        if row.id == NO_METHOD
+          row = row.with(nil_read: NilReads.key(diagnostic.node, diagnostic.type.to_s, parents))
+        end
+        [row, call_of(diagnostic, typing, parents, self_type) || read_of(diagnostic, typing)]
       end
       found.concat(untyped_calls(path, typing).map { [_1, nil] }) if untyped
       found
@@ -1116,7 +1121,7 @@ module Sigfactory
     def not_checked(path, line, column, message)
       Diagnostic.new(
         path: path.to_s, line: line, column: column, severity: "error", id: NOT_CHECKED, message: message,
-        model: nil, kind: "not_checked", name: nil, suggestion: nil
+        model: nil, kind: "not_checked", name: nil, suggestion: nil, nil_read: nil
       )
     end
     
@@ -1137,7 +1142,7 @@ module Sigfactory
         Diagnostic.new(
           path: path.to_s, line: at.line, column: at.column, severity: "warning", id: UNTYPED_CALL,
           message: "Steep cannot check the call to `#{call.method_name}`: its receiver is untyped",
-          model: nil, kind: nil, name: nil, suggestion: nil
+          model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil
         )
       end.sort_by { [_1.line, _1.column] }
     end
@@ -1158,7 +1163,7 @@ module Sigfactory
       Diagnostic.new(
         path: path.to_s, line: line, column: column, severity: severity,
         id: diagnostic.diagnostic_code, message: diagnostic.header_line,
-        model: nil, kind: nil, name: nil, suggestion: nil
+        model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil
       )
     end
 

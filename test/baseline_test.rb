@@ -8,7 +8,7 @@ require "sigfactory/baseline"
 class BaselineTest < Minitest::Test
   def diagnostic(path, line, message, id: "Ruby::NoMethod", kind: nil)
     Sigfactory::Diagnostic.new(path: path, line: line, column: 4, severity: "error", id: id, message: message,
-                             model: kind && "Order", kind: kind, name: nil, suggestion: nil)
+                             model: kind && "Order", kind: kind, name: nil, suggestion: nil, nil_read: nil)
   end
 
   def entry(path, message, count, id: "Ruby::NoMethod")

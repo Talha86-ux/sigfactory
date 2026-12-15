@@ -127,8 +127,9 @@ module Sigfactory
     # @rbs result: Baseline::Result
     # @rbs json: bool
     # @rbs shelf: bool
-    # : (Baseline::Result, json: bool, shelf: bool) -> void
-    def report: (Baseline::Result, json: bool, shelf: bool) -> void
+    # @rbs reads: NilReads?
+    # : (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
+    def report: (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
 
     # Takes an app from nothing to its first check. Each step looks at what
     # is there and does only what is missing, so a second run writes

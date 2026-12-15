@@ -344,8 +344,8 @@ class ContractsTest < Minitest::Test
     # A contract that adds nothing is not measured again.
     assert_equal ["class ::Start\nend\nclass ::First\nend\n", text], measures
     assert_equal 2, measured
-    # The chain can ask for the measure after a contract in the middle.
-    assert_equal [1, 2, nil], %w[run_first run_second run_silent].map { pipeline.measured(_1) }
+    # The counts after each contract that wrote, by its name.
+    assert_equal({ run_first: 1, run_second: 2 }, report[:measures])
     assert_equal ["class ::Start\nend\n", :before], pipeline.stage("formatted", "class ::Start\nend\n", :before) { flunk }
     refute File.exist?(File.join(output, "contracts/run_first/open"))
     # A place whose signatures a later stage closes says so in each folder.
@@ -357,11 +357,37 @@ class ContractsTest < Minitest::Test
     # Each contract sees the reports of those before it, and leaves its
     # signatures and its report in a folder of its own. The report says
     # whether the contract wrote.
-    wrote = { seen: %i[summary contracts], written: true }
+    wrote = { seen: %i[summary contracts measures], written: true }
     assert_equal({ run_first: wrote, run_second: wrote, run_silent: {} }, report[:contracts])
     assert_equal "class ::Start\nend\nclass ::First\nend\n", File.read(File.join(output, "contracts/run_first/signature.rbs"))
-    assert_equal({ "seen" => %w[summary contracts], "written" => true }, JSON.parse(File.read(File.join(output, "contracts/run_second/report.json"))))
-    assert_equal({ run_first: 6, run_second: 0, run_silent: 0 }, pipeline.probes)
+    assert_equal({ "seen" => %w[summary contracts measures], "written" => true }, JSON.parse(File.read(File.join(output, "contracts/run_second/report.json"))))
+    assert_equal({ run_first: 7, run_second: 0, run_silent: 0 }, pipeline.probes)
+  end
+
+  # The next place gets the counts after the last contract that changed
+  # something: a contract that adds nothing after a note, and one the lock
+  # leaves out at the end of the place, move no count.
+  def test_a_place_hands_on_the_measure_of_its_last_contract_that_changed_something
+    note = "    after \"testing\"\n    def self.write(page)\n      page.annotate(\"app/stamp.rb\", 1, \"#: ::Integer\")\n    end"
+    dir = root("gems/parcel_post/hand_note" => note,
+               "gems/parcel_post/hand_quiet" => idle("    after \"hand_note\""),
+               "gems/wax_seal/hand_unlocked" => "    after \"hand_quiet\"\n" + format(WRITE, "Unlocked"))
+    chosen = Contracts.for(LOCK, dir)
+    assert_equal %w[hand_note hand_quiet], chosen.map(&:name)
+    Dir.mktmpdir do |output|
+      report = {}
+      pipeline = Contracts::Pipeline.new(chosen, root: "/app", files: {}, lock: LOCK, cache: "/cache", output:, report:, among: Contracts.all(dir))
+      counts = 0
+      text, measured, checked = pipeline.stage("testing", "class ::Start\nend\n", :before, checked: { "app/stamp.rb" => "size\n" }) do |_, files|
+        { errors: counts += 1, read: files.fetch("app/stamp.rb") }
+      end
+      first = { errors: 1, read: "size #: ::Integer\n" }
+      assert_equal ["class ::Start\nend\n", first, { "app/stamp.rb" => "size #: ::Integer\n" }], [text, measured, checked]
+      # Only the contract that changed something has counts by its name.
+      assert_equal({ hand_note: first }, report[:measures])
+      assert_equal %i[hand_note hand_quiet], report[:contracts].keys
+      assert_equal [text, first], pipeline.stage("formatted", text, measured) { flunk }
+    end
   end
 
   def test_a_contract_can_change_what_the_stages_before_wrote
@@ -409,7 +435,7 @@ class ContractsTest < Minitest::Test
       assert_equal({ written: true, annotations: [{ path: "app/stamp.rb", line: 2, note: "#: ::Integer" }] }, report[:contracts][:note_first])
       assert_equal({ read: "size = size.to_i #: ::Integer\r\n", written: true }, report[:contracts][:note_reader])
       assert_equal({ unresolved: "nothing to say" }, report[:contracts][:note_stop])
-      assert_equal 1, pipeline.measured("note_first")
+      assert_equal 1, report[:measures][:note_first]
       # The files after a contract in the middle of the place, by its name.
       assert_equal [noted, noted, "#{noted} #: ::String"], %w[note_first note_stop note_wide].map { pipeline.checked(_1).fetch("app/stamp.rb") }
       assert_nil pipeline.checked("note_code")

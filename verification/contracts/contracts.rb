@@ -213,7 +213,7 @@ module Contracts
       @report = report
       @report[:contracts] = {}
       @signatures = {}
-      @measures = {}
+      @report[:measures] = {}
       @checked = {}
       @staged = []
       @sheeted = []
@@ -232,9 +232,15 @@ module Contracts
     attr_reader :impact
 
     # Runs the contracts of one place on the signatures of that stage.
-    # Gives the signatures after the last of them and the measure of
-    # those: the block measures a text, and is not asked when no contract
-    # changed the text, as the stages of the chain do.
+    # Gives the signatures after the last of them and the measure after
+    # the last that changed something, or the measure handed in when none
+    # did: the block measures a text, and is not asked when a contract
+    # changed neither the text nor a checked file. The stage after the
+    # place takes that measure as it is, so a contract that adds nothing,
+    # or one the lock leaves out, moves no count. Each measure is also in
+    # the report under its contract's name (`report[:measures]`), apart
+    # from the contract's own report, for a reader of the counts between
+    # stages.
     #
     # `open:` says why the signatures at this place do not stand by
     # themselves, such as a superclass that a later stage declares. The
@@ -277,7 +283,7 @@ module Contracts
         notes = report[:annotations]
         checked = Contracts.annotated(checked, notes) if notes
         @checked[contract.name] = checked if handed
-        measured = @measures[contract.name] = yield(written, checked) unless written == text && !notes
+        measured = @report[:measures][contract.name.to_sym] = yield(written, checked) unless written == text && !notes
         @impact[contract.name] = { place:, before: under + text, after: under + written, files_before: before, files_after: checked } if Pipeline.impact?
         text = written
       end
@@ -330,7 +336,7 @@ module Contracts
     # nil where the contract added nothing. A place gives the measure
     # after its last contract; the chain asks here for one in the middle,
     # so a stage that moves into a folder keeps the measure it had.
-    def measured(name) = @measures[name]
+    def measured(name) = @report[:measures][name.to_sym]
 
     # The signatures as they stood after one contract, or nil where the
     # contract did not run: for a stage of the chain that reads them in

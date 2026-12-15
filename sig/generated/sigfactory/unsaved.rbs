@@ -1,0 +1,181 @@
+# Generated from lib/sigfactory/unsaved.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the code that can run on a record whose row is not written yet:
+  # the callbacks Rails runs before the row is written, each writer that
+  # the model's own code defines, and initialize, with every method of the
+  # model that they reach through calls on self. A column that is never
+  # nil once the row is saved can still be nil there.
+  #
+  # The callbacks and the place of each method come from the facts, since
+  # a concern, a parent class, or a gem can add a callback that the model's
+  # own text does not show. A call whose name has no place in the app's
+  # code, such as a gem's method or a column reader, ends the walk there.
+  #
+  # It is pure: the app's Ruby texts and the facts in, the reached code
+  # and the lines where a note can say what self is out. It knows Prism
+  # and the facts, and nothing of Steep or files.
+  module Unsaved
+    # A def or a block that the code before the write reaches, with the
+    # names that lead to it from a root, such as
+    # `validate > check_name > label`.
+    class Reached < Data
+      attr_reader owner(): String
+
+      attr_reader path(): String
+
+      attr_reader first(): Integer
+
+      attr_reader last(): Integer
+
+      attr_reader through(): String
+
+      def self.new: (String owner, String path, Integer first, Integer last, String through) -> instance
+                  | (owner: String, path: String, first: Integer, last: Integer, through: String) -> instance
+
+      def self.members: () -> [ :owner, :path, :first, :last, :through ]
+
+      def members: () -> [ :owner, :path, :first, :last, :through ]
+    end
+
+    # A line where a note can say what self is in a reached def or block,
+    # with the absolute name of the class that the code is written in.
+    class Note < Data
+      attr_reader owner(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader through(): String
+
+      def self.new: (String owner, String path, Integer line, String through) -> instance
+                  | (owner: String, path: String, line: Integer, through: String) -> instance
+
+      def self.members: () -> [ :owner, :path, :line, :through ]
+
+      def members: () -> [ :owner, :path, :line, :through ]
+    end
+
+    # Reached code that can take no note, and why.
+    class Left < Data
+      attr_reader reached(): Reached
+
+      attr_reader reason(): String
+
+      def self.new: (Reached reached, String reason) -> instance
+                  | (reached: Reached, reason: String) -> instance
+
+      def self.members: () -> [ :reached, :reason ]
+
+      def members: () -> [ :reached, :reason ]
+    end
+
+    type node = Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
+
+    # The breadth of the walk gives each def the shortest chain of names
+    # from a root, which is the one a person reads first.
+    # @rbs files: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # : (Hash[String, String], Array[Facts::Model]) -> Array[Reached]
+    def self.reached: (Hash[String, String], Array[Facts::Model]) -> Array[Reached]
+
+    # The names that lead to the narrowest reached code around a line, or
+    # nil where no reached code holds it.
+    # : (String, Integer, Array[Reached]) -> String?
+    def self.through: (String, Integer, Array[Reached]) -> String?
+
+    # The lines that can take a note about self, one for each reached def
+    # or block, and the reached code that can take none, with the reason.
+    #
+    # A def or a block takes the note only where it is written in the body
+    # of the model's own class: in a concern or in a class above the model,
+    # self is every class that has the method, and a row names one. The
+    # note goes at the end of the line that the parameters end on, or the
+    # opening `do`, so the code needs a line of its own after that, and the
+    # line must end there: a comment at its end can be a note already.
+    # : (Hash[String, String], Array[Reached]) -> [Array[Note], Array[Left]]
+    def self.notes: (Hash[String, String], Array[Reached]) -> [ Array[Note], Array[Left] ]
+
+    # : (Trees, Facts::Model) -> Array[Reached]
+    def self.walk: (Trees, Facts::Model) -> Array[Reached]
+
+    # Each callback's method or block, each writer the model's own code
+    # defines, and initialize, as the node it runs, its file, and its name
+    # in a sentence.
+    # : (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[node, String, String]]
+    def self.roots: (Trees, Array[Facts::Callback], Hash[String, Facts::Place]) -> Array[[ node, String, String ]]
+
+    # : (Facts::Callback) -> String
+    def self.label: (Facts::Callback) -> String
+
+    # The names a def or a block calls on self: with no receiver, or with
+    # `self`. A def inside it defines another method, which runs only when
+    # something calls it.
+    # : (node) -> Array[String]
+    def self.calls: (node) -> Array[String]
+
+    # The parsed files, each parsed once, with the defs and blocks by the
+    # line they start on, and the class each is written in.
+    class Trees
+      type index = { defs: Hash[Integer, Array[Prism::DefNode]], blocks: Hash[Integer, Array[Prism::BlockNode | Prism::LambdaNode]], classes: Hash[node, String?] }
+
+      type nesting = Array[[ bool, String? ]]
+
+      @files: Hash[String, String]
+
+      @index: Hash[String, index]
+
+      # : (Hash[String, String]) -> void
+      def initialize: (Hash[String, String]) -> void
+
+      # The def of this name that starts on the line, where
+      # `source_location` puts a method.
+      # : (String, Integer, String) -> Prism::DefNode?
+      def def_at: (String, Integer, String) -> Prism::DefNode?
+
+      # The block or lambda that starts on the line, where
+      # `source_location` puts a proc. Of several, the outermost.
+      # : (String, Integer) -> node?
+      def block_at: (String, Integer) -> node?
+
+      # The def, block, or lambda that starts and ends on these lines.
+      # : (String, Integer, Integer) -> node?
+      def spanning: (String, Integer, Integer) -> node?
+
+      # The absolute name of the class whose body holds the def or block,
+      # or nil where a module or a singleton class is around it, or where
+      # it sits in another def: its self is not an instance of a class
+      # that the text names.
+      # : (String, node) -> String?
+      def written_in: (String, node) -> String?
+
+      # The line that can take a note about the self of the def or block:
+      # the one its parameters end on, or its name or opening without
+      # them. nil where the code ends on that line too, as a one-line
+      # block and an endless def do, or where the line goes on.
+      # : (String, node) -> Integer?
+      def note_line: (String, node) -> Integer?
+
+      private
+
+      # : (String) -> index
+      def index: (String) -> index
+
+      # : (String?) -> index
+      def build: (String?) -> index
+
+      # `nesting` holds the class and module bodies around a node, each as
+      # whether it is a class and the name as written, or nil for a
+      # singleton class. `inside` is true in a def.
+      # : (Prism::Node, nesting, bool, Hash[Integer, Array[Prism::DefNode]], Hash[Integer, Array[Prism::BlockNode | Prism::LambdaNode]], Hash[node, String?]) -> void
+      def visit: (Prism::Node, nesting, bool, Hash[Integer, Array[Prism::DefNode]], Hash[Integer, Array[Prism::BlockNode | Prism::LambdaNode]], Hash[node, String?]) -> void
+
+      # The absolute name of the innermost body, where it is a class and
+      # every body around it has a name. A name written with a leading
+      # `::` starts from the top.
+      # : (nesting) -> String?
+      def class_of: (nesting) -> String?
+    end
+  end
+end

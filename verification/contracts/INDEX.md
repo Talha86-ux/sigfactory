@@ -909,7 +909,7 @@ Rails.application, its string configuration options, its route set and URL helpe
 
 - Folder: [gems/railties/application_surface](gems/railties/application_surface/)
 - Reads the signatures after: `model_queries`
-- Stands on railties: 8 lines of 4 files
+- Stands on railties: 9 lines of 4 files
 - Stands on actionpack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Configuration and application boot run before app code

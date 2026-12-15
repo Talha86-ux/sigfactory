@@ -38,12 +38,20 @@ class SubqueriesCertificateTest < Minitest::Test
     assert_equal [true, ""], accepted(signatures(keys))
   end
 
-  def test_a_key_without_the_arm_or_a_relation_without_the_marker_is_refused
-    text = signatures({ "id" => INTEGER, "label" => "::String?" })
-    passed, printed = accepted(text.sub("?label: ::String? | #{ARM}", "?label: ::String?"))
-    refute passed
-    assert_match(/certified .*is false/m, printed)
-    refute accepted(signatures({ "id" => INTEGER }, marker: false)).first
+  def test_a_relation_without_the_marker_is_refused
+    assert_certificate(
+      "a relation without the marker" => [signatures({ "id" => INTEGER }, marker: false)]
+    ) { |text = signatures({ "id" => INTEGER, "label" => "::String?" })| accepted(text) }
     assert accepted(signatures({ "id" => INTEGER }, marker: false), subquery: false).first
+  end
+
+  # The old test held this change to the certified statement, so its
+  # refusal names that statement.
+  def test_a_key_without_the_arm_is_refused_by_the_certified_statement
+    text = signatures({ "id" => INTEGER, "label" => "::String?" })
+    assert_certificate(
+      refused: /certified .*is false/m,
+      "a key without the arm" => [text.sub("?label: ::String? | #{ARM}", "?label: ::String?")]
+    ) { |changed = text| accepted(changed) }
   end
 end

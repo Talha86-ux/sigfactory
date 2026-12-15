@@ -1,0 +1,6 @@
+# The shop needs the target's versions, but engines in its default group
+# can require parts of Rails the shop does not load. Keep those gems
+# available to require without starting them when the shop boots.
+group :target do
+  eval_gemfile "target.rb"
+end

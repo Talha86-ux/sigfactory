@@ -126,7 +126,9 @@ rails_of() { sed -n 's/^    railties (\(.*\))$/\1/p' "$1"; }
 if [[ ! -f $shop/.prepared && $(rails_of "$static/Gemfile.lock") != "$(rails_of "$root/test/fixture/shop/Gemfile.lock")" ]]; then
   rm -rf "$shop"
   mkdir -p "$shop"
-  cp "$booted/Gemfile" "$booted/Gemfile.lock" "$booted/.ruby-version" "$shop/"
+  cp "$booted/Gemfile.lock" "$booted/.ruby-version" "$shop/"
+  cp "$booted/Gemfile" "$shop/target.rb"
+  cp "$here/shop.gemfile" "$shop/Gemfile"
   (
     cd "$shop"
     unset BUNDLE_GEMFILE

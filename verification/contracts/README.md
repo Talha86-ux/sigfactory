@@ -348,7 +348,7 @@ page.when_saved("Stamp", "ink", written: "::String?", gives: "::String", because
 `written:` is the type the stages before give the reader, and `because:` is the fact of this application that makes the sentence true, for the person who reads an error.
 The contract stands on its premises as one that adds a line does, and its report holds the readers as `saved`.
 
-At the end of the chain the pipeline writes a second text from the last signatures, [the saved world](saved_world.rb). It reads the class of a model as its saved record, and gives the record that may not be saved yet a type of its own:
+At the end of the chain the pipeline writes a second text from the last signatures, [the saved world](../pipeline/saved_world.rb). It reads the class of a model as its saved record, and gives the record that may not be saved yet a type of its own:
 
 - The class holds each reader that a contract named with the type of `gives:`. A reader is changed only where the last signatures declare it once, with no parameter, and with the type of `written:`; any other is left as it is, with the reason in the report.
 - Each model with such a reader gets an interface, `_Unsaved`, that holds those readers with the type of `written:`. A class below the model takes the interface too.
@@ -391,7 +391,7 @@ The counts of every stage are those of the signatures as written, as before. `<o
 
 ## What a contract changes
 
-With `SIGFACTORY_CONTRACT_IMPACT` set, a pipeline run measures each contract on its own ([impact.rb](impact.rb)).
+With `SIGFACTORY_CONTRACT_IMPACT` set, a pipeline run measures each contract on its own ([impact.rb](../pipeline/impact.rb)).
 It checks the files with the signatures before the contract and after it, at the contract's place, and writes `impact.json` in the contract's folder and `impact` in `portable.json`: the lines of signatures it added, the calls it typed or lost (`untyped`), and the errors that went away or appeared (`errors`, each with its place and code).
 A contract of the model queries is measured on the sheets written without it and with it, since the families after it read what it put there.
 A contract that names saved readers is also measured on the `second` group of the saved world, with its readers and without them.

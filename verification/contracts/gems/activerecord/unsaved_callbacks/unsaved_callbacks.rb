@@ -9,7 +9,7 @@
 # defines, and initialize, with what they reach through calls on self
 # (contracts/unsaved_code.rb). The pipeline then makes the checker read
 # self in that code as a record that may not be saved yet, where a kept
-# nil is real (contracts/saved_world.rb).
+# nil is real (pipeline/saved_world.rb).
 #
 # Boundary: this file reads the rows of a booted copy on the models and
 # the application's files. It loads no gem;

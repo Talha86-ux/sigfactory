@@ -526,7 +526,7 @@ module Contracts
     #
     # The contract adds no signature by this, and the signatures keep
     # the nil. The pipeline writes a second text from them, the saved
-    # world (saved_world.rb): the class holds the reader as a saved
+    # world (pipeline/saved_world.rb): the class holds the reader as a saved
     # record gives it, and a record that may not be saved yet has a
     # type of its own that keeps the nil. It checks the application
     # against both texts, and an error that passes in the second is

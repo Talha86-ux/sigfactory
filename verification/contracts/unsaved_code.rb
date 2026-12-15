@@ -8,7 +8,7 @@
 # A reader that is nil only until its record is saved is nil there for
 # real. So the errors that only a kept nil gives are of two kinds: the
 # ones in this code, which are to fix, and the ones elsewhere, which pass
-# where a record reads as saved (saved_world.rb).
+# where a record reads as saved (pipeline/saved_world.rb).
 #
 # Which callbacks there are, and where each method is defined, comes from
 # a booted copy of the application (models/writer_conformance.rb): a
@@ -18,7 +18,7 @@
 # walk there.
 #
 # The checker reads self in that code as a record that may not be saved
-# yet where a note at the end of a line says so (saved_world.rb has the
+# yet where a note at the end of a line says so (pipeline/saved_world.rb has the
 # type). `places` gives the lines that can take the note.
 #
 # Boundary: this file reads the application's Ruby text with Prism and

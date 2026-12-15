@@ -11,8 +11,8 @@ require_relative "portable_models"
 require_relative "../models/portable_scanned_model"
 require_relative "portable_probes"
 require_relative "../contracts/contracts"
-require_relative "../contracts/saved_world"
-require_relative "../contracts/impact"
+require_relative "../pipeline/saved_world"
+require_relative "../pipeline/impact"
 require_relative "../contracts/unsaved_code"
 require_relative "portable_skeletons"
 require_relative "portable_includers"
@@ -371,7 +371,7 @@ module Portable
     text = readers(report, **typed) { |place, declared, models| contracts.stage(place, declared, nil, models:) { nil }.first }
     contracts.sheets_written(text)
     # Each contract of those places again, left out, for the measure of
-    # what it does (contracts/impact.rb): a reader that it typed is in the
+    # what it does (pipeline/impact.rb): a reader that it typed is in the
     # render, and the stages after it read what it said.
     (scanned ? SCAN_PLACES.flat_map { contracts.at(_1) } : []).each do |name|
       fresh = Marshal.load(Marshal.dump(scanned))
@@ -480,7 +480,7 @@ module Portable
     # is written reads self as it, by a note in the checked files. The
     # signatures above keep every nil, so the counts above are theirs.
     # Two more checks here, of the classes alone and of the whole second
-    # text, tell the errors apart (contracts/saved_world.rb).
+    # text, tell the errors apart (pipeline/saved_world.rb).
     world = Contracts::SavedWorld.of(hinted, contracts.saved_readers)
     unless world.written.empty?
       unsaved = Contracts::SavedWorld.unsaved(world)
@@ -505,7 +505,7 @@ module Portable
       keep_checked(noted, unsaved.text, "#{output}/saved_world", loaded)
     end
     # What each contract changes in the checker's answer, only when the
-    # run asks for it (contracts/impact.rb).
+    # run asks for it (pipeline/impact.rb).
     if Contracts::Pipeline.impact?
       saved = { text: hinted, readers: contracts.saved_readers, diagnostics: report[:with_candidates].fetch(:diagnostics) }
       report[:impact] = Contracts::Impact.measure(contracts, output, saved:) { |text, checked| measure(checked || response_files, text, loaded) }

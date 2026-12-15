@@ -266,11 +266,11 @@ module Contracts
 
     # With SIGFACTORY_CONTRACT_IMPACT set, the pipeline keeps, for each
     # contract, the signatures and the checked files before it and after
-    # it, and measures each pair at its end (impact.rb). Off, it keeps
+    # it, and measures each pair at its end (pipeline/impact.rb). Off, it keeps
     # nothing and no output changes.
     def self.impact? = !ENV.fetch("SIGFACTORY_CONTRACT_IMPACT", "").empty?
 
-    # The texts kept for each contract, by its name: what impact.rb
+    # The texts kept for each contract, by its name: what pipeline/impact.rb
     # measures.
     attr_reader :impact
 
@@ -306,7 +306,7 @@ module Contracts
     #
     # `under:` is the text the checker reads below the signatures of this
     # place, where the place starts from none: the measure of what a
-    # contract does reads it too (impact.rb).
+    # contract does reads it too (pipeline/impact.rb).
     def stage(place, text, measured, open: nil, checked: nil, models: nil, under: "")
       @staged << place
       handed = !checked.nil?
@@ -355,7 +355,7 @@ module Contracts
     # handed in, and nothing is written to its folder or the report. The
     # members a contract puts on the sheets reach the signatures only
     # when the chain writes them, so the chain gives back the text without
-    # the contract (`without`) for impact.rb to measure.
+    # the contract (`without`) for pipeline/impact.rb to measure.
     def replay(place, text, models, skip)
       @order.fetch(place).each do |contract|
         next if contract.name == skip
@@ -369,14 +369,14 @@ module Contracts
     def at(place) = @order.fetch(place).map(&:name)
 
     # The chain's signatures without one contract of a place with sheets,
-    # and with it: the texts impact.rb measures for that contract.
+    # and with it: the texts pipeline/impact.rb measures for that contract.
     def without(name, text, full)
       @impact.fetch(name).merge!(before: text, after: full, files_before: nil, files_after: nil)
     end
 
     # What each reader gives once its record is saved, as the contracts
     # of this run said it (`page.when_saved`), each with its contract's
-    # name: what the saved world is written from (saved_world.rb).
+    # name: what the saved world is written from (pipeline/saved_world.rb).
     def saved_readers = @saved
 
     # The signatures as they stood after one contract, or nil where the

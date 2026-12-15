@@ -240,7 +240,7 @@ module PortableModelQueries
     rbs = written(text, added, sheets)
     contracts.sheets_written(rbs)
     # Each contract of the two places again, left out, for the measure of
-    # what it does (contracts/impact.rb): what it put on the sheets
+    # what it does (pipeline/impact.rb): what it put on the sheets
     # changes what the families after it put there too.
     if Contracts::Pipeline.impact?
       (contracts.at("model_keys") + contracts.at("model_members")).each do |name|

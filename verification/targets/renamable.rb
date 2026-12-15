@@ -20,6 +20,7 @@ require "open3"
 require "optparse"
 require "prism"
 require_relative "../metrics/call_gap"
+require_relative "refusals"
 
 module Renamable
   UNDER = %w[app lib].freeze
@@ -269,6 +270,17 @@ module Renamable
                "renamable" => renamable.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } },
                "renamable_with_other_assumptions" => renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
                "refused" => refused.size, "tydy_failed" => answers.size - done.size }
+    counts.merge!(Refusals.count(refused, renamable))
+    # The comparison needs examples of an interface replacing an untyped
+    # receiver. Keep locations in the job artifact, out of the public table.
+    File.open("#{output}/blockers.jsonl", "w") do |file|
+      refused.each do |answer|
+        answer.blockers.each do |row|
+          next unless row["reason"].start_with?("the receiver is untyped", "the call goes through the interface")
+          file.puts JSON.generate([answer.target, row["path"], row["line"], row["reason"]])
+        end
+      end
+    end
     lines = ["# tydy refs on #{File.basename(run_folder)}", ""]
     table(lines, %w[verdict methods], [
       ["asked", counts["asked"]],
@@ -301,8 +313,11 @@ module Renamable
       alone = answer.causes.values.uniq
       sources[alone.first][:unlocks] += 1 if alone.size == 1 && untyped.any?
     end
+    counts["sources"] = sources.sort_by { |source, row| [-row[:unlocks], -row[:blocks].size, source] }.first(top).to_h do |source, row|
+      [source, { "unlocks" => row[:unlocks], "blocks" => row[:blocks].size, "sites" => row[:sites] }]
+    end
     table(lines, ["source", "unlocks", "methods it blocks", "call sites"],
-          sources.sort_by { |source, row| [-row[:unlocks], -row[:blocks].size, source] }.first(top).map { [_1, _2[:unlocks], _2[:blocks].size, _2[:sites]] })
+          counts["sources"].map { |source, row| [source, *row.values] })
     lines += ["", "All sources: #{sources.size}, blocking #{sources.values.map { _1[:blocks] }.reduce(Set.new, :|).size} methods.", "",
               "## The same sources by kind", ""]
     kinds = Hash.new { |h, k| h[k] = { blocks: Set.new, unlocks: 0 } }

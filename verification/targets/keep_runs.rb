@@ -46,7 +46,7 @@ module KeepRuns
       row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
       gem = document["gem"]
       row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
-      row["renamable"] = document["renamable"].except("refused_by_reason", "log") if document["renamable"]
+      row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
       [document.fetch("target"), row]
     end
     sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")
@@ -57,7 +57,9 @@ module KeepRuns
     targets = index.flat_map { _1.fetch("targets").keys }.uniq.sort
     lines = ["# The numbers of the targets", "",
              "The last #{KEPT} scheduled runs of `verification/targets/run.sh`, newest first.",
-             "Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write; then the methods tydy can rename with the run's signatures.",
+             "Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write; then the methods tydy can rename.",
+             "Rows with a free-name share use the gem in a clone. Tydy searches checked files, Ruby files and templates listed by Git, including untracked files that Git does not ignore.",
+             "The first share includes every method asked about. The second excludes names fixed by a route or another external use. Earlier rows searched only the portable check folder.",
              "`runs/<run>/<target>.json` lists each error and each check line.", "",
              "| Run | sigfactory | #{targets.join(' | ')} |",
              "| --- | --- |#{' --- |' * targets.size}"]
@@ -79,7 +81,12 @@ module KeepRuns
     return cell unless renamable
     return "#{cell}; renamable failed (exit #{renamable.fetch('status')})" unless renamable.fetch("status").zero?
 
-    "#{cell}; renamable #{renamable.fetch('renamable') + renamable.fetch('renamable_with_other_assumptions')}/#{renamable.fetch('asked')}"
+    total = renamable.fetch("renamable") + renamable.fetch("renamable_with_other_assumptions")
+    asked = renamable.fetch("asked")
+    cell = "#{cell}; renamable #{total}/#{asked}"
+    return cell unless renamable.key?("fixed_names")
+
+    "#{cell}; free names #{renamable.fetch('free_renamable')}/#{asked - renamable.fetch('fixed_names')}; template refusals #{renamable.fetch('template_lines')}"
   end
 
   def self.gem_cell(gem)

@@ -80,25 +80,6 @@ module ModelQueryConformance
 
   class Keeper < ActiveRecord::Base
     self.table_name = "conformance_keepers"
-    has_one :latest_parcel, -> { order(seen_at: :desc) }, class_name: "ModelQueryConformance::Parcel"
-  end
-
-  def self.singular_association(shelf)
-    keeper = Keeper.create!
-    other = Keeper.create!
-    empty = keeper.latest_parcel
-    best = Parcel.create!(keeper:, shelf:, label: "best", seen_at: Time.utc(2025, 1, 2))
-    older = Parcel.create!(keeper:, shelf:, label: "older", seen_at: Time.utc(2025, 1, 1))
-    other_best = Parcel.create!(keeper: other, shelf:, label: "other", seen_at: Time.utc(2025, 1, 3))
-    result = {
-      absent: empty.nil?,
-      selected: keeper.reload.latest_parcel == best,
-      owner_filter: other.latest_parcel == other_best && keeper.latest_parcel.keeper_id == keeper.id,
-      singular: keeper.latest_parcel.instance_of?(Parcel),
-      not_last_inserted: keeper.latest_parcel.id < older.id
-    }
-    raise "Unexpected has_one reader results" unless result.values.all?
-    result
   end
 
   class SpecialShelf < Shelf
@@ -167,7 +148,7 @@ module ModelQueryConformance
     actual
   end
 
-  def self.run(singular_sources:, through_sources:,
+  def self.run(through_sources:,
     nested_sources:, datetime_sources:)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
@@ -297,7 +278,13 @@ module ModelQueryConformance
     rollback = shelf.parcels.create!(keeper:, label: "rollback")
     raise "Expected unpersisted record after rollback" unless rollback.instance_of?(Parcel) && !rollback.persisted? &&
       !Parcel.where(label: "rollback").exists?
-    singular = singular_association(shelf) if singular_sources
+    # The has_one readers moved to contracts/gems/activerecord/singular_associations.
+    # The rows they made stay, so the rows the later checks read keep their ids.
+    [Keeper.create!, Keeper.create!].then do |first, second|
+      Parcel.create!(keeper: first, shelf:, label: "best", seen_at: Time.utc(2025, 1, 2))
+      Parcel.create!(keeper: first, shelf:, label: "older", seen_at: Time.utc(2025, 1, 1))
+      Parcel.create!(keeper: second, shelf:, label: "other", seen_at: Time.utc(2025, 1, 3))
+    end
     through = through_association(shelf, keeper) if through_sources
     nested_observation = nested_attributes(keeper) if nested_sources
     association_surfaces = { "has_many" => association_surface(shelf.parcels, Parcel), "through" => association_surface(shelf.tags, Tag) }
@@ -307,7 +294,7 @@ module ModelQueryConformance
     { single: single.class.name, array: batch.map { _1.class.name }, association_single: nested.class.name,
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, scope:,
-      singular:, through:, nested_attributes: nested_observation,
+      through:, nested_attributes: nested_observation,
       association_surfaces:, reserved_relation_methods:, keyed_queries: keyed,
       datetime_observation: (datetime if datetime_sources),
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
@@ -324,11 +311,10 @@ if $PROGRAM_NAME == __FILE__
       gem = Gem.loaded_specs.values.find { _1.full_name == row.fetch("gem") }
       gem && Digest::SHA256.file(File.join(gem.full_gem_path, path)).hexdigest == row.fetch("sha256")
     end
-    singular_sources = plan.fetch("sources").key?("lib/active_record/associations/singular_association.rb")
     through_sources = plan.fetch("sources").key?("lib/active_record/associations/through_association.rb")
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
-               ModelQueryConformance.run(singular_sources:, through_sources:,
+               ModelQueryConformance.run(through_sources:,
                  nested_sources:, datetime_sources: plan["datetime"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }

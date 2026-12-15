@@ -51,6 +51,19 @@ A has_many collection that a module extends, by `extend:` or by a block, gives t
 - Takes for true: The application's money type sums to itself, and to 0 on a relation that holds no row (the money stage)
 - Lean model: [AssociationExtensions.lean](gems/activerecord/association_extensions/AssociationExtensions.lean)
 
+### singular_associations
+
+A has_one with no options but a literal class name, and no scope but an order by literal columns, reads the first record of the other model that holds the owner's key, or nil.
+
+- Folder: [gems/activerecord/singular_associations](gems/activerecord/singular_associations/)
+- Reads the signatures after: `association_extensions`
+- Stands on activerecord: 6 lines of 4 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Conventional constant resolution and foreign keys
+- Takes for true: Standard association dispatch
+- Takes for true: Database scope ordering with no additional order for ties
+- Lean model: [SingularAssociations.lean](gems/activerecord/singular_associations/SingularAssociations.lean)
+
 ## After the stage `through_associations`
 
 ### polymorphic_associations

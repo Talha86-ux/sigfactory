@@ -65,23 +65,6 @@ def destroyModel (accepted : Bool) (record : StoredRecord) : StoredRecord :=
 theorem rejected_destroy_returns_a_persisted_record (model : String) :
     (destroyModel false ⟨model, true⟩).persisted = true := rfl
 
-structure AssociationRow where
-  owner : String
-  model : String
-
-def firstRelated (owner : String) (ordered : List AssociationRow) : Option AssociationRow :=
-  ordered.find? (fun row => row.owner == owner)
-
-theorem first_related_empty (owner : String) : firstRelated owner [] = none := rfl
-
-theorem first_related_preserves_owner_and_model (owner target : String) (ordered : List AssociationRow)
-    (typed : ∀ row ∈ ordered, row.model = target) (row : AssociationRow)
-    (found : firstRelated owner ordered = some row) : row.owner = owner ∧ row.model = target := by
-  unfold firstRelated at found
-  have ownership : (row.owner == owner) = true :=
-    List.find?_some (p := fun (candidate : AssociationRow) => candidate.owner == owner) found
-  exact ⟨beq_iff_eq.mp ownership, typed row (List.mem_of_find?_eq_some found)⟩
-
 structure BridgeRow where
   id : Nat
   owner : Nat

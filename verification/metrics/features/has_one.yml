@@ -1,4 +1,4 @@
 feature: has_one associations
 calls: [has_one]
-lean: []
+lean: [SingularAssociations]
 checked_on: []

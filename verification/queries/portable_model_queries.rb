@@ -40,13 +40,6 @@ module PortableModelQueries
       ["unless subclass == self || descendants.include?(subclass)", "unless subclass <= self"]],
     "lib/active_record/persistence.rb" => ["klass = discriminate_class_for_record(attributes)"]
   } }.freeze
-  SINGULAR_ASSOCIATION_MARKERS = { "activerecord" => {
-    "lib/active_record/associations.rb" => ["def has_one(name, scope = nil, **options)"],
-    "lib/active_record/reflection.rb" => ["class HasOneReflection < AssociationReflection # :nodoc:",
-      "Associations::HasOneAssociation"],
-    "lib/active_record/associations/singular_association.rb" => ["def reader", "super.then(&:first)"],
-    "lib/active_record/associations/has_one_association.rb" => ["class HasOneAssociation < SingularAssociation # :nodoc:"]
-  } }.freeze
   THROUGH_ASSOCIATION_MARKERS = { "activerecord" => {
     "lib/active_record/reflection.rb" => ["active_record._reflect_on_association(options[:through])",
       "through_reflection.klass._reflect_on_association(source_reflection_name)",
@@ -72,7 +65,7 @@ module PortableModelQueries
   def self.plan(lock, cache)
     sources = LockedFiles.evidence(lock, cache, files: MARKERS)
     return { unresolved: "missing matching Active Record query sources" } unless sources
-    optional_markers = [STI_MARKERS, SINGULAR_ASSOCIATION_MARKERS,
+    optional_markers = [STI_MARKERS,
       THROUGH_ASSOCIATION_MARKERS, NESTED_ATTRIBUTE_MARKERS]
     optional_markers.each do |markers|
       sources.merge!(LockedFiles.evidence(lock, cache, files: markers) || {})

@@ -54,11 +54,10 @@ module ModelQueryCertificates
         row.fetch("fields").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol_write")
       raise "Changed symbol query types" unless
         (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
-      singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
       ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{row.fetch("fields").keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
-        singular_proofs + nested_proofs
+        nested_proofs
     end
   end
 
@@ -82,22 +81,6 @@ module ModelQueryCertificates
       "theorem nested_edit_#{model_index}_#{index} (owner id : Nat) (children : List NestedChild) (child : NestedChild) " \
         "(found : findNestedChild owner id children = some child) : child.owner = owner ∧ child.id = id := " \
         "nested_edit_retains_owner _ _ _ _ found"
-    end
-  end
-
-  def self.verify_singular(members, macros, evidence, model_index)
-    macros.select { _1.fetch("kind") == "has_one" }.each_with_index.flat_map do |row, index|
-      expected = %w[absent selected owner_filter singular not_last_inserted].to_h { [_1, true] }
-      raise "Changed singular association conformance" unless evidence == expected
-      target = row.fetch("target")
-      type = definition(members, row.fetch("name").to_sym, :instance).map(&:to_s)
-      raise "Changed singular association result" unless type == ["() -> ::#{target}?"]
-      suffix = "#{model_index}_#{index}"
-      ["theorem absent_association_#{suffix} (owner : String) : firstRelated owner [] = none := first_related_empty owner",
-        "theorem typed_association_#{suffix} (owner : String) (ordered : List AssociationRow) " \
-          "(typed : ∀ row ∈ ordered, row.model = #{target.dump}) (row : AssociationRow) " \
-          "(found : firstRelated owner ordered = some row) : row.owner = owner ∧ row.model = #{target.dump} := " \
-          "first_related_preserves_owner_and_model _ _ _ typed _ found"]
     end
   end
 

@@ -20,7 +20,6 @@ require_relative "portable_library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../queries/typed_id_queries"
 require_relative "../queries/money_queries"
-require_relative "../models/portable_singular_associations"
 require_relative "../models/portable_through_associations"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
@@ -316,7 +315,7 @@ module Portable
   # The places before the schema render, each after the stage it is named
   # for. A contract there says what a reader of a model gives
   # (models/portable_scanned_model.rb).
-  SCAN_PLACES = %w[scanned temporal singular_associations through_associations].freeze
+  SCAN_PLACES = %w[scanned temporal through_associations].freeze
 
   # The signatures of the models' readers. The stages from the scan to
   # the render each type readers that the scan left: they change the rows
@@ -337,10 +336,10 @@ module Portable
     report[:temporal] = PortableTemporal.enrich(root, rows, observation, cache, "#{output}/temporal_postgres_observations.json")
     # The association extensions (contracts/gems/activerecord/association_extensions)
     # run at this place, after the column stages: a block reads the codec
-    # of a column.
+    # of a column. The has_one readers
+    # (contracts/gems/activerecord/singular_associations) come after them,
+    # and the through associations read those readers.
     declared = yield("temporal", declared + PortableTemporal.signatures(report.fetch(:temporal)), models)
-    report[:singular_associations] = PortableSingularAssociations.enrich(files, rows, schema, observation)
-    declared = yield("singular_associations", declared, models)
     report[:through_associations] = PortableThroughAssociations.enrich(files, rows, observation)
     declared = yield("through_associations", declared + report.fetch(:through_associations).map { PortableThroughAssociations.initial(_1) }.join, models)
     text = PortableSchema.render(report) + declared
@@ -559,7 +558,6 @@ module Portable
       temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
       typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),
       money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
-      singular_associations: PortableSingularAssociations.probe(queries, report.fetch(:singular_associations)),
       through_associations: PortableThroughAssociations.probe(queries, report.fetch(:through_associations)),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + report.fetch(:through_associations)),

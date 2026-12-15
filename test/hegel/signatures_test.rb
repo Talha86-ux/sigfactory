@@ -32,8 +32,12 @@ class SignaturesPropertyTest < Minitest::Test
   def association(tc, association_name, models)
     macro = tc.draw(sampled_from(%w[belongs_to has_one has_many has_and_belongs_to_many]))
     collection = %w[has_many has_and_belongs_to_many].include?(macro)
-    Sigfactory::Facts::Association.new(name: association_name, macro: macro, model: tc.draw(optional(sampled_from(models))),
-                                    foreign_key: "#{association_name}_id", optional: tc.draw(booleans), scoped: tc.draw(booleans), defaulted: false,
+    model = tc.draw(optional(sampled_from(models)))
+    scoped = tc.draw(booleans)
+    # The booted app says held only of a belongs_to it can name with no scope.
+    held = macro == "belongs_to" && !model.nil? && !scoped && tc.draw(booleans)
+    Sigfactory::Facts::Association.new(name: association_name, macro: macro, model: model,
+                                    foreign_key: "#{association_name}_id", optional: tc.draw(booleans), scoped: scoped, defaulted: false, held: held,
                                     collection: collection, ids: collection ? "#{association_name}_ids" : nil,
                                     extensions: collection ? tc.draw(arrays(sampled_from(["Quote", "Pricing::Rule", "Unknown::Ext"]), max_size: 2, unique: true)) : [])
   end
@@ -283,14 +287,17 @@ class SignaturesPropertyTest < Minitest::Test
 
   # A singular reader is nilable whether or not Rails marks the association
   # required. The flag says the foreign key may be null, not that the
-  # target row is there.
-  def test_a_singular_association_reader_is_nilable
+  # target row is there. Only where the database holds the record to its
+  # target does a saved record read no nil, and then the record that may
+  # not be saved keeps it.
+  def test_a_singular_association_reader_is_nilable_unless_the_database_holds_it
     Hegel.test(**SETTINGS) do |tc|
       optional = tc.draw(booleans)
       macro = tc.draw(sampled_from(%w[belongs_to has_one]))
+      held = macro == "belongs_to" && tc.draw(booleans)
       association = Sigfactory::Facts::Association.new(name: "customer", macro: macro, model: "Customer", foreign_key: "customer_id",
-                                                    optional: optional, scoped: tc.draw(booleans), defaulted: false, collection: false,
-                                                    ids: nil, extensions: [])
+                                                    optional: optional, scoped: !held && tc.draw(booleans), defaulted: false, held: held,
+                                                    collection: false, ids: nil, extensions: [])
       attribute = Sigfactory::Facts::Attribute.new(name: "id", null: false, reads: "::Integer", writes: "::Integer", type: "integer", untyped: nil)
       model = Sigfactory::Facts::Model.new(name: "Order", superclass: "ApplicationRecord", table: "orders", primary_key: "id",
                                         path: "app/models/order.rb", attributes: [attribute], virtual_attributes: [], aliases: {},
@@ -307,9 +314,12 @@ class SignaturesPropertyTest < Minitest::Test
                                  route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
                                  referenced: [], libraries: nil, views: [], config_options: [], load_hooks: [], patches: [], answers: [])
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
-      decl = RBS::Parser.parse_signature(text)[2].find { _1.is_a?(RBS::AST::Declarations::Interface) && _1.name.to_s == "::Order::_Record" }
-      member = decl.members.find { _1.is_a?(RBS::AST::Members::MethodDefinition) && _1.name == :customer }
-      assert_equal "() -> ::Customer?", member.overloads.fetch(0).method_type.to_s
+      record, unsaved = %w[_Record _Unsaved].map do |name|
+        RBS::Parser.parse_signature(text)[2].find { _1.is_a?(RBS::AST::Declarations::Interface) && _1.name.to_s == "::Order::#{name}" }
+      end
+      assert_equal held ? "::Customer" : "::Customer?", readers(record).fetch(:customer).to_s
+      assert_equal held ? ["::Customer?"] : [], [readers(unsaved)[:customer]].compact.map(&:to_s)
+      assert_equal held ? %w[id customer] : %w[id], Sigfactory::Signatures.unsaved_readers(model)
     end
   end
 
@@ -325,7 +335,8 @@ class SignaturesPropertyTest < Minitest::Test
   # reader gains nil: every reader of the _Unsaved interface is a reader of
   # the model with the same type and no nil. So a saved record goes
   # wherever the other is asked for, and the reverse. Only a column that
-  # the database holds to a value is in it.
+  # the database holds to a value, and a belongs_to that it holds to a
+  # row, is in it.
   def test_a_record_that_may_not_be_saved_differs_from_a_saved_one_by_nil_alone
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
@@ -339,7 +350,8 @@ class SignaturesPropertyTest < Minitest::Test
           assert_equal saved.fetch(name), type.type, "#{model.name}##{name}"
         end
         columns = model.attributes.reject { _1.null || _1.reads.nil? }.map { _1.name.to_sym }
-        assert_empty readers(unsaved).keys - columns - model.aliases.keys.map(&:to_sym), model.name
+        held = model.associations.select(&:held).map { _1.name.to_sym }
+        assert_empty readers(unsaved).keys - columns - model.aliases.keys.map(&:to_sym) - held, model.name
       end
     end
   end

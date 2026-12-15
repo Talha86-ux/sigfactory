@@ -1886,13 +1886,16 @@ module Sigfactory
     # nil, as a request with a null value does. A column whose type is not
     # known reads untyped in both states, and no row holds a virtual
     # attribute, which reads the same before and after. An alias that
-    # shares an attribute's name is that attribute.
+    # shares an attribute's name is that attribute. A belongs_to that the
+    # database holds to a row of its target is one too: its key is such a
+    # column, and the target is read through it.
     # @rbs model: Facts::Model
     #: (Facts::Model) -> Array[String]
     def self.unsaved_readers(model)
       held = model.attributes.reject { _1.null || (_1.reads || "untyped") == "untyped" }.map(&:name)
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
-      held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys
+      held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys +
+        model.associations.select { _1.held && _1.model }.map(&:name)
     end
 
     # The tables a query on the model can name: its own, and those of the
@@ -2267,12 +2270,18 @@ module Sigfactory
           return methods.map { |pattern, _| define(format(pattern, association.name), [untyped_method(pattern)]) }
         end
 
-        # optional: says whether the foreign key may be null. The reader is
-        # nil either way: a saved record can point at a row that is gone, a
-        # scope can hide the target, and assigning nil returns nil before
-        # the record is saved.
-        reads = "#{target}?"
-        methods.map { |pattern, type| define(format(pattern, association.name), [format(type, reads: reads, target: target)]) }
+        # The reader can be nil unless the database holds the record to its
+        # target: a saved record can point at a row that is gone, and a
+        # scope can hide the target. optional: does not say, because it is a
+        # validation and the row may be older than it. Where the database
+        # does hold it, the reader is nil only until the row is written,
+        # which is the state the unsaved interface speaks of.
+        reads = association.held ? target : "#{target}?"
+        methods.map do |pattern, type|
+          written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
+          @unsaved[association.name] = "#{target}?" if written && pattern == SINGULAR_METHODS.first.first && association.held
+          written
+        end
       end
 
       # @rbs association: Facts::Association

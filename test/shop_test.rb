@@ -266,6 +266,75 @@ class ShopTest < Minitest::Test
     end
   end
 
+  # The booted app says a belongs_to is held only where its database
+  # refuses a row without the target and nothing narrows the read. Each
+  # association of the refund that is not held differs from a held one in
+  # one way. optional: changes nothing, because it is a validation, and
+  # the base class of a table that subclasses share reads every row.
+  def test_a_belongs_to_is_held_where_the_database_refuses_a_row_without_its_target
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      schema = File.join(dir, "db/schema.rb")
+      File.write(schema, File.read(schema).sub(/^end\n\z/, <<~RUBY))
+          create_table "depots", force: :cascade do |t|
+            t.boolean "open", null: false, default: true
+          end
+
+          create_table "refunds", force: :cascade do |t|
+            t.integer "order_id", null: false
+            t.integer "first_order_id", null: false
+            t.integer "coupon_id", null: false
+            t.integer "approved_order_id"
+            t.integer "customer_id", null: false
+            t.integer "payer_id", null: false
+            t.integer "late_order_id", null: false
+            t.integer "line_item_id", null: false
+            t.integer "gift_coupon_id", null: false
+            t.integer "depot_id", null: false
+          end
+
+          add_foreign_key "refunds", "orders"
+          add_foreign_key "refunds", "orders", column: "first_order_id"
+          add_foreign_key "refunds", "coupons"
+          add_foreign_key "refunds", "orders", column: "approved_order_id"
+          add_foreign_key "refunds", "orders", column: "payer_id"
+          add_foreign_key "refunds", "orders", column: "late_order_id", deferrable: :deferred
+          add_foreign_key "refunds", "line_items"
+          add_foreign_key "refunds", "coupons", column: "gift_coupon_id"
+          add_foreign_key "refunds", "depots"
+        end
+      RUBY
+      File.write(File.join(dir, "app/models/depot.rb"), "class Depot < ApplicationRecord\n  default_scope { where(open: true) }\nend\n")
+      File.write(File.join(dir, "app/models/refund.rb"), <<~RUBY)
+        class Refund < ApplicationRecord
+          belongs_to :order
+          belongs_to :first_order, class_name: "Order", optional: true
+          belongs_to :coupon
+          # The key can be NULL.
+          belongs_to :approved_order, class_name: "Order"
+          # No foreign key.
+          belongs_to :customer
+          # A foreign key to another table than the target's.
+          belongs_to :payer, class_name: "Customer"
+          # The database checks the key at the end of the transaction.
+          belongs_to :late_order, class_name: "Order"
+          # The scope can hide the row.
+          belongs_to :line_item, -> { where(quantity: 1) }
+          # A subclass reads only the rows of its type.
+          belongs_to :gift_coupon
+          # The default scope can hide the row.
+          belongs_to :depot
+        end
+      RUBY
+      output, status = Open3.capture2e(Shop::UNBUNDLED, RbConfig.ruby, "bin/rails", "db:schema:load", chdir: dir, unsetenv_others: true)
+      assert status.success?, output
+      status, out, err = Shop.sigfactory(dir, "facts", "--json")
+      assert_equal [0, ""], [status, err]
+      refund = JSON.parse(out).fetch("models").find { _1.fetch("name") == "Refund" }
+      assert_equal %w[order first_order coupon], refund.fetch("associations").select { _1.fetch("held") }.map { _1.fetch("name") }
+    end
+  end
+
   # An entry that no longer occurs is stale: check says so and passes,
   # and --frozen fails, so a shelf cannot outlive what it holds. A check
   # of some files judges only their entries.

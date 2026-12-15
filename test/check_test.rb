@@ -562,7 +562,33 @@ class CheckTest < Minitest::Test
     assert_match(/\Aapp\/probe\.rb:3:\d+: \[error\] Cannot pass a value of type `\(::Integer \| nil\)` as an argument of type/, found.fetch(0))
   end
 
-  # A required belongs_to still returns nil when the target row is gone.
+  # The shop's database holds a line item to its order: the key is NOT
+  # NULL and has a foreign key to the orders. So a saved line item always
+  # reads an order, and the reader is nil only on a record with no row
+  # yet and in code that runs before the write.
+  def test_a_belongs_to_the_database_holds_reads_nil_only_before_the_row_is_written
+    facts = line_item_run_before_the_write({ "validate" => 2 }, "summary" => 6)
+    rbs = "class LineItem\n  def summary: () -> ::String\nend\n"
+    found = Probe.check(<<~RUBY, rbs:, facts:).map(&:to_s)
+      class LineItem
+        validate do
+          errors.add(:order, "has a note") if order.note
+        end
+
+        def summary
+          order.note.to_s + LineItem.find(1).order.note.to_s + LineItem.new.order.note.to_s
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:3:46: [error] LineItem#order can be nil here. This validate block runs before the record is saved. nil has no method note.",
+      "app/probe.rb:7:76: [error] LineItem#order can be nil on a record from LineItem.new until it is saved. nil has no method note."
+    ], found
+  end
+
+  # A required belongs_to still returns nil when the target row is gone,
+  # and nothing keeps it there: the orders have no foreign key to the
+  # customers, though the key is NOT NULL.
   def test_a_required_belongs_to_reader_may_be_nil
     found = Probe.check(<<~RUBY, rbs: PROBE_RBS).map(&:to_s)
       class Probe

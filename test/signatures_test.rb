@@ -221,6 +221,18 @@ class SignaturesTest < Minitest::Test
     assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
   end
 
+  # The database refuses a line item whose order_id is NULL or names no
+  # order, so a saved line item reads an order, and the record that may
+  # not be saved reads one or nil. Assigning still takes nil. The orders
+  # have no foreign key to the customers, so that reader keeps its nil.
+  def test_a_belongs_to_the_database_holds_reads_its_record_once_saved
+    item = written.fetch("line_item.rbs")
+    assert_includes item, "  def order: () -> ::Order\n  def order=: (::Order?) -> ::Order?\n"
+    assert_match(/^interface ::LineItem::_Unsaved\n(  def .*\n)*  def order: \(\) -> ::Order\?\n/, item)
+    assert_includes order, "  def customer: () -> ::Customer?\n"
+    refute_match(/^interface ::Order::_Unsaved\n(  def .*\n)*  def customer:/, order)
+  end
+
   # create saves, and its block still runs before the row is written.
   def test_a_block_takes_the_record_before_its_row_is_written
     assert_match(/^  def self\.create!: .*\n +\| \(::Hash\[::String, untyped\] attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order$/, order)

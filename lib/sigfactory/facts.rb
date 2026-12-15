@@ -30,7 +30,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 22 #: Integer
+    FORMAT = 23 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -121,6 +121,9 @@ module Sigfactory
     # untyped list says why. ids is the ids reader of a collection.
     # extensions are the modules its proxy extends, by name. defaulted says
     # a belongs_to takes a lambda as its default, which Rails runs on the record.
+    # held says a saved record always reads a record through a belongs_to:
+    # the database refuses a row without the target, and nothing narrows
+    # the read.
     Association = Data.define(
       :name, #: String
       :macro, #: String
@@ -129,6 +132,7 @@ module Sigfactory
       :optional, #: bool
       :scoped, #: bool
       :defaulted, #: bool
+      :held, #: bool
       :collection, #: bool
       :ids, #: String?
       :extensions #: Array[String]
@@ -658,6 +662,7 @@ module Sigfactory
           optional: boolean("optional"),
           scoped: boolean("scoped"),
           defaulted: boolean("defaulted"),
+          held: boolean("held"),
           collection: boolean("collection"),
           ids: optional("ids", String),
           extensions: each("extensions") { _1.as(String) }

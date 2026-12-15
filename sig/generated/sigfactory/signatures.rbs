@@ -1044,7 +1044,9 @@ module Sigfactory
     # nil, as a request with a null value does. A column whose type is not
     # known reads untyped in both states, and no row holds a virtual
     # attribute, which reads the same before and after. An alias that
-    # shares an attribute's name is that attribute.
+    # shares an attribute's name is that attribute. A belongs_to that the
+    # database holds to a row of its target is one too: its key is such a
+    # column, and the target is read through it.
     # @rbs model: Facts::Model
     # : (Facts::Model) -> Array[String]
     def self.unsaved_readers: (Facts::Model) -> Array[String]

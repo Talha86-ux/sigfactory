@@ -19,8 +19,8 @@ app/services/checkout.rb:22:38: [error] LineItem.order_id takes Order::Id, Integ
 
 ## レコードを保存する前の読み取り
 
-`NOT NULL` カラムと主キーは、保存済みのレコードでは `nil` にならないものとして、まだ保存されていないかもしれないレコードでは「その型または `nil`」として型付けされます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
-こうした読み取りが `nil` になり得るために Steep がその先の呼び出しをエラーにした場合、`sigfactory check` はカラム名と、レコードが保存されていないかもしれない理由を表示します。
+`NOT NULL` カラムと主キー、データベースが関連先の行を必ず持たせている `belongs_to` は、保存済みのレコードでは `nil` にならないものとして、まだ保存されていないかもしれないレコードでは「その型または `nil`」として型付けされます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
+こうした読み取りが `nil` になり得るために Steep がその先の呼び出しをエラーにした場合、`sigfactory check` はカラム名または関連名と、レコードが保存されていないかもしれない理由を表示します。
 
 ```
 app/models/story.rb:12:41: [error] Story#title can be nil here. This validate block runs before the record is saved. nil has no method starts_with?.

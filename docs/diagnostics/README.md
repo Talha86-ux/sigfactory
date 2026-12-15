@@ -15,7 +15,7 @@ The first names a column or an association the model does not have, with the clo
 
 ## A read before the record is saved
 
-A `NOT NULL` column and the primary key read as non-nil on a saved record, and as their type or `nil` on a record that may not be saved (see [Saved records](../rules/README.md#saved-records)). When Steep refuses a call on such a read because it can be `nil`, `sigfactory check` names the column and says why the record may not be saved:
+A `NOT NULL` column, the primary key, and a `belongs_to` that the database holds to its record read as non-nil on a saved record, and as their type or `nil` on a record that may not be saved (see [Saved records](../rules/README.md#saved-records)). When Steep refuses a call on such a read because it can be `nil`, `sigfactory check` names the column or the association and says why the record may not be saved:
 
 ```
 app/models/story.rb:12:41: [error] Story#title can be nil here. This validate block runs before the record is saved. nil has no method starts_with?.

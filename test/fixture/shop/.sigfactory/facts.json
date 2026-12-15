@@ -1,9 +1,9 @@
 {
-  "sigfactory": 22,
+  "sigfactory": 23,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "f7ee06be004ea6c18bdc3569a6204445d724c7981d9573e63c9ea4d4fb5136ec",
+    "digest": "7aba2fe230acf6ea1d2b72bbcdfccce263451862157bb699459292ab725ef9cc",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -70,7 +70,7 @@
       "config/application.rb": "128d1c93d0c5568a4c4eb0fd321f1b7bed34ed2247c28330416d953ed06bba99",
       "config/routes.rb": "e683c705530196e7522de90c1e9a04ec8802be050562172a9e14a41aa2887d1e",
       "config/sigfactory.rb": "f134a0ac28244c46678bc142d992d5c0ca2da796c7c11185e318c84ca87d22c7",
-      "db/schema.rb": "6fe4ce8b2d2d8818f97e2fe628a9602883533151cabe26b545447f9e6c6bb292",
+      "db/schema.rb": "a9cc99870e59c22e6a6ede8477c27b4d14c33a2c67d4eef1b40b6ec3b1136c8c",
       "sig/checkout.rbs": "ca8526cff14916e4bd4ab214ec982d99c09cb8cb5506701b9484b108db25afa0",
       "sig/order.rbs": "440f5648405e9cea4db8fc6758de75065c77161bea6970925ec9079d7b7f2648",
       "sig/shipping_quote.rbs": "10f524e677c9fd62a7172873867722e3f60822736947db4b32caf164990b036c",
@@ -1832,6 +1832,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -1971,6 +1972,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "order_ids",
           "extensions": [
@@ -2253,6 +2255,7 @@
           "optional": false,
           "scoped": true,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "order_ids",
           "extensions": [
@@ -2267,6 +2270,7 @@
           "optional": true,
           "scoped": true,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -2279,6 +2283,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "line_item_ids",
           "extensions": []
@@ -2291,6 +2296,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "comment_ids",
           "extensions": []
@@ -2544,6 +2550,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "order_ids",
           "extensions": [
@@ -2761,6 +2768,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": true,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -4488,6 +4496,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -4500,6 +4509,7 @@
           "optional": true,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -4512,6 +4522,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "line_item_ids",
           "extensions": []
@@ -5099,6 +5110,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -5173,6 +5185,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "scan_ids",
           "extensions": []
@@ -59508,6 +59521,29 @@
               [
                 "req",
                 "untyped"
+              ],
+              [
+                "req",
+                "checked"
+              ]
+            ]
+          },
+          {
+            "name": "associations",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "models"
+              ],
+              [
+                "req",
+                "untyped"
               ]
             ]
           },
@@ -59603,10 +59639,32 @@
             ]
           },
           {
+            "name": "checked_references",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ]
+            ]
+          },
+          {
             "name": "config_options",
             "singleton": true,
             "visibility": "public",
             "parameters": []
+          },
+          {
+            "name": "default_scoped?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ]
+            ]
           },
           {
             "name": "defined",
@@ -59718,6 +59776,29 @@
               [
                 "req",
                 "dirs"
+              ]
+            ]
+          },
+          {
+            "name": "held?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "reflection"
+              ],
+              [
+                "req",
+                "target"
+              ],
+              [
+                "req",
+                "checked"
               ]
             ]
           },

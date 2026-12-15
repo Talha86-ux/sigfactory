@@ -194,7 +194,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 22,
+        sigfactory: 23,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -432,7 +432,7 @@ module Sigfactory
         attributes: klass.columns.map { attribute(klass, _1, keys, untyped) },
         virtual_attributes: virtual.map { attribute(klass, _1, keys, untyped) },
         aliases: klass.attribute_aliases.sort.to_h,
-        associations: klass.reflect_on_all_associations.map { association(klass, _1, models, untyped) },
+        associations: associations(klass, models, untyped),
         enums: enums,
         scopes: scopes(klass, enums),
         scope_extensions: scope_extensions(klass),
@@ -803,11 +803,90 @@ module Sigfactory
     end
 
     # @rbs klass: untyped
+    # @rbs models: Array[untyped]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.associations(klass, models, untyped)
+      reflections = klass.reflect_on_all_associations
+      # One read of the table's foreign keys serves each belongs_to of the
+      # model, and a model with none asks the database nothing.
+      checked = [] #: Array[[String, String, String]]
+      checked = checked_references(klass) if reflections.any? { _1.macro == :belongs_to }
+      reflections.map { association(klass, _1, models, untyped, checked) }
+    end
+
+    # The foreign keys of the model's table that the database checks for
+    # every row, each as the column, the table it names, and the key
+    # there. One that was added with no validation, or that waits for the
+    # end of the transaction, can stand beside a row that names no target,
+    # and one of several columns is no single key, so those are left out.
+    # A database with no foreign keys, or one that cannot list them, gives
+    # none.
+    # @rbs klass: untyped
+    #: (untyped) -> Array[[String, String, String]]
+    def self.checked_references(klass)
+      keys = klass.connection_pool.with_connection do |connection|
+        connection.foreign_keys(klass.table_name) if connection.supports_foreign_keys?
+      end #: Array[untyped]?
+      (keys || []).filter_map do |key|
+        next unless key.column.is_a?(String) && key.primary_key.is_a?(String)
+        next unless key.validated? && !key.deferrable
+
+        [key.column, key.to_table.to_s, key.primary_key]
+      end
+    rescue NotImplementedError
+      []
+    end
+
+    # Whether a saved record of the model always reads a record through a
+    # belongs_to. The database refuses a row whose key is NULL or names no
+    # row of the target's table, so the row is there, and the reader finds
+    # it when nothing narrows the read: no scope on the association, no
+    # default scope on the target, and no type condition, which a subclass
+    # that shares its parent's table adds. optional: is not asked, because
+    # the database refuses the row either way. A record whose row is not
+    # written yet reads nil, and Signatures gives that state its own type.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs target: String?
+    # @rbs checked: Array[[String, String, String]]
+    #: (untyped, untyped, String?, Array[[String, String, String]]) -> bool
+    def self.held?(klass, reflection, target, checked)
+      return false unless reflection.macro == :belongs_to && target && reflection.scope.nil?
+
+      key = reflection.foreign_key
+      return false unless key.is_a?(String)
+
+      column = klass.columns_hash[key] #: untyped
+      return false if column.nil? || column.null
+
+      other = reflection.klass
+      return false if other.finder_needs_type_condition? || default_scoped?(other)
+      # A table of another database can share the name of one here.
+      return false unless other.connection_specification_name == klass.connection_specification_name
+
+      # The key the reader looks the target up by. association_primary_key
+      # gives the same, and raises where the target has no key.
+      read = (reflection.options[:primary_key] || other.primary_key).to_s
+      checked.include?([key, other.table_name, read])
+    end
+
+    # What Active Record's build_default_scope asks: a scope that a macro,
+    # a concern, a parent class, or a gem added, or a default_scope class
+    # method that is not Active Record's own.
+    # @rbs klass: untyped
+    #: (untyped) -> bool
+    def self.default_scoped?(klass)
+      klass.default_scopes.any? || !ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
+    end
+
+    # @rbs klass: untyped
     # @rbs reflection: untyped
     # @rbs models: Array[untyped]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    #: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.association(klass, reflection, models, untyped)
+    # @rbs checked: Array[[String, String, String]]
+    #: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]], Array[[String, String, String]]) -> Hash[Symbol, untyped]
+    def self.association(klass, reflection, models, untyped, checked)
       name = reflection.name.to_s
       broken = broken_through(klass, reflection)
       untyped << { subject: "association #{name}", reason: broken, fix: "name an association of #{klass.name} in through:" } if broken
@@ -823,6 +902,7 @@ module Sigfactory
         optional: optional?(klass, reflection),
         scoped: !reflection.scope.nil?,
         defaulted: reflection.options[:default].is_a?(Proc),
+        held: held?(klass, reflection, target, checked),
         collection: collection,
         ids: collection ? "#{name.singularize}_ids" : nil,
         extensions: extensions(reflection, untyped)

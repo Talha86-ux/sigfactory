@@ -197,6 +197,9 @@ module Sigfactory
     # untyped list says why. ids is the ids reader of a collection.
     # extensions are the modules its proxy extends, by name. defaulted says
     # a belongs_to takes a lambda as its default, which Rails runs on the record.
+    # held says a saved record always reads a record through a belongs_to:
+    # the database refuses a row without the target, and nothing narrows
+    # the read.
     class Association < Data
       attr_reader name(): String
 
@@ -212,18 +215,20 @@ module Sigfactory
 
       attr_reader defaulted(): bool
 
+      attr_reader held(): bool
+
       attr_reader collection(): bool
 
       attr_reader ids(): String?
 
       attr_reader extensions(): Array[String]
 
-      def self.new: (String name, String macro, String? model, String | Array[String] foreign_key, bool optional, bool scoped, bool defaulted, bool collection, String? ids, Array[String] extensions) -> instance
-                  | (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, collection: bool, ids: String?, extensions: Array[String]) -> instance
+      def self.new: (String name, String macro, String? model, String | Array[String] foreign_key, bool optional, bool scoped, bool defaulted, bool held, bool collection, String? ids, Array[String] extensions) -> instance
+                  | (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, held: bool, collection: bool, ids: String?, extensions: Array[String]) -> instance
 
-      def self.members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :collection, :ids, :extensions ]
+      def self.members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :held, :collection, :ids, :extensions ]
 
-      def members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :collection, :ids, :extensions ]
+      def members: () -> [ :name, :macro, :model, :foreign_key, :optional, :scoped, :defaulted, :held, :collection, :ids, :extensions ]
     end
 
     # plural is the class method that returns the mapping.

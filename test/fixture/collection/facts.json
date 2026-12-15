@@ -1,9 +1,9 @@
 {
-  "sigfactory": 22,
+  "sigfactory": 23,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "4aaf74df05f21c3aaed154f259a429dadb5ed9b9af3b4ce3ea2415112bc8cc8c",
+    "digest": "ad69743f88e74300ce8f3d31e9c9e59f732e72b90570e9eb187cf87d6fb9327c",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -70,7 +70,7 @@
       "config/application.rb": "128d1c93d0c5568a4c4eb0fd321f1b7bed34ed2247c28330416d953ed06bba99",
       "config/routes.rb": "e683c705530196e7522de90c1e9a04ec8802be050562172a9e14a41aa2887d1e",
       "config/sigfactory.rb": "f134a0ac28244c46678bc142d992d5c0ca2da796c7c11185e318c84ca87d22c7",
-      "db/schema.rb": "6fe4ce8b2d2d8818f97e2fe628a9602883533151cabe26b545447f9e6c6bb292",
+      "db/schema.rb": "a9cc99870e59c22e6a6ede8477c27b4d14c33a2c67d4eef1b40b6ec3b1136c8c",
       "rbs_collection.lock.yaml": "9fc6fa3d13e763ad3079b68a4adcab417c423179a4da48788fffed04ff8cf130",
       "sig/checkout.rbs": "ca8526cff14916e4bd4ab214ec982d99c09cb8cb5506701b9484b108db25afa0",
       "sig/order.rbs": "440f5648405e9cea4db8fc6758de75065c77161bea6970925ec9079d7b7f2648",
@@ -1833,6 +1833,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -1972,6 +1973,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "order_ids",
           "extensions": [
@@ -2254,6 +2256,7 @@
           "optional": false,
           "scoped": true,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "order_ids",
           "extensions": [
@@ -2268,6 +2271,7 @@
           "optional": true,
           "scoped": true,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -2280,6 +2284,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "line_item_ids",
           "extensions": []
@@ -2292,6 +2297,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "comment_ids",
           "extensions": []
@@ -2545,6 +2551,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "order_ids",
           "extensions": [
@@ -2762,6 +2769,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": true,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -4489,6 +4497,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -4501,6 +4510,7 @@
           "optional": true,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -4513,6 +4523,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "line_item_ids",
           "extensions": []
@@ -5100,6 +5111,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": false,
           "ids": null,
           "extensions": []
@@ -5174,6 +5186,7 @@
           "optional": false,
           "scoped": false,
           "defaulted": false,
+          "held": false,
           "collection": true,
           "ids": "scan_ids",
           "extensions": []

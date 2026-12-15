@@ -13,9 +13,9 @@ An attribute has two types: what a read returns, and what an assignment or a que
 
 ## Saved records
 
-Readers assume a saved record: the primary key reads as present, and a `NOT NULL` column reads as non-nil.
+Readers assume a saved record: the primary key reads as present, a `NOT NULL` column reads as non-nil, and a `belongs_to` that the database holds to its record reads that record.
 
-A record from `new`, `build`, or `find_or_initialize_by` may not be saved, and no database has held it to those columns. It is the model with the interface `Model::_Unsaved`, where the primary key and each `NOT NULL` column read as their type or `nil`:
+A record from `new`, `build`, or `find_or_initialize_by` may not be saved, and no database has held it to those columns. It is the model with the interface `Model::_Unsaved`, where the primary key, each `NOT NULL` column, and each such `belongs_to` read as their type or `nil`:
 
 ```ruby
 item = LineItem.new(order: order)
@@ -50,7 +50,21 @@ end
 
 `sigfactory check` says which column can be `nil` and what makes the code run before the write: see [A read before the record is saved](../diagnostics/README.md#a-read-before-the-record-is-saved).
 
-A `belongs_to` association reads as its record or `nil`, whether required or not: the foreign key can point at a deleted row, a scope can hide the target, and assigning `nil` returns `nil` before the record is saved. `optional:` specifies whether the foreign key may be null, not whether the reader can return `nil`.
+A `belongs_to` association reads as its record or `nil`, whether required or not, unless the database holds the record to it: the key can point at a deleted row, a scope can hide the target, and `optional:` is a validation, which says nothing of a row that is older than it. On a saved record the reader has no `nil` only when all of these hold:
+
+- the key is one column, and it is `NOT NULL`;
+- the database has a foreign key from that column to the target's table and to the key the association reads, and it checks every row against it (one that was added with `validate: false`, and one that is deferred, do not count);
+- nothing narrows the read: the association has no scope, the target has no default scope, and the target is not a subclass that shares its parent's table.
+
+```ruby
+# line_items.order_id is NOT NULL and has a foreign key to orders.
+LineItem.find(1).order.note  # an Order
+LineItem.new.order.note      # refused: order can be nil until a row holds it
+```
+
+- The booted app answers these from its database and its classes, so the foreign key counts however the app wrote it.
+- The writer still takes `nil`, and the checker does not follow an assignment: after `item.order = nil`, `item.order` is still an `Order` to it.
+- The database holds rows, not the records in memory. A record whose row was deleted with its target after it was loaded reads `nil`, and the checker does not see that.
 
 ## Custom types
 

@@ -15,13 +15,16 @@ module ::Sigfactory::Reflect
   ZONED: untyped
   def self.accessors: (untyped klass, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.affix: (untyped option, untyped name) ?{ (untyped) -> untyped } -> untyped
-  def self.association: (untyped klass, untyped reflection, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.association: (untyped klass, untyped reflection, untyped models, untyped untyped, untyped checked) ?{ (untyped) -> untyped } -> untyped
+  def self.associations: (untyped klass, untyped models, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.attribute: (untyped klass, untyped column, untyped keys, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.autoload_roots: (untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.broken_through: (untyped klass, untyped reflection) ?{ (untyped) -> untyped } -> untyped
   def self.callback: (untyped chain, untyped kind, untyped filter, untyped root, untyped condition) ?{ (untyped) -> untyped } -> untyped
   def self.callbacks: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped
+  def self.checked_references: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.config_options: () ?{ (untyped) -> untyped } -> untyped
+  def self.default_scoped?: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.defined: (untyped klass, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.delegated: (untyped klass, untyped dirs, untyped relation) ?{ (untyped) -> untyped } -> untyped
   def self.eager_load: (untyped root, untyped roots) ?{ (untyped) -> untyped } -> untyped
@@ -29,6 +32,7 @@ module ::Sigfactory::Reflect
   def self.extensions: (untyped reflection, untyped untyped) ?{ (untyped) -> untyped } -> untyped
   def self.generated: (untyped klass, untyped dirs) ?{ (untyped) -> untyped } -> untyped
   def self.generated_class_methods: (untyped klass, untyped dirs) ?{ (untyped) -> untyped } -> untyped
+  def self.held?: (untyped klass, untyped reflection, untyped target, untyped checked) ?{ (untyped) -> untyped } -> untyped
   def self.libraries: (untyped request) ?{ (untyped) -> untyped } -> untyped
   def self.library_model?: (untyped klass, untyped root, untyped declared) ?{ (untyped) -> untyped } -> untyped
   def self.load_hooks: () ?{ (untyped) -> untyped } -> untyped

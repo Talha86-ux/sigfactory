@@ -156,7 +156,8 @@ class ReflectTest < Minitest::Test
     def reflection.foreign_key = raise(NoMethodError, "undefined method 'klass' for nil")
     def reflection.klass = raise(NoMethodError, "undefined method 'klass' for nil")
     left = []
-    field = Sigfactory::Reflect.association(Product, reflection, [Product], left)
+    field = Sigfactory::Reflect.association(Product, reflection, [Product], left, [])
+    refute field[:held]
     assert_nil field[:model]
     assert_equal [], field[:foreign_key]
     assert_equal ["it goes through tagings, which ReflectTest::Product does not define, so Rails raises when it is read"],

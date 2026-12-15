@@ -52,4 +52,6 @@ ActiveRecord::Schema[8.1].define(version: 1) do
     t.string "place", null: false
     t.datetime "scanned_at"
   end
+
+  add_foreign_key "line_items", "orders"
 end

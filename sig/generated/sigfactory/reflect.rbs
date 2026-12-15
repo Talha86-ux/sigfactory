@@ -381,11 +381,51 @@ module Sigfactory
     def self.spell: (untyped) -> String
 
     # @rbs klass: untyped
+    # @rbs models: Array[untyped]
+    # @rbs untyped: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.associations: (untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
+    # The foreign keys of the model's table that the database checks for
+    # every row, each as the column, the table it names, and the key
+    # there. One that was added with no validation, or that waits for the
+    # end of the transaction, can stand beside a row that names no target,
+    # and one of several columns is no single key, so those are left out.
+    # A database with no foreign keys, or one that cannot list them, gives
+    # none.
+    # @rbs klass: untyped
+    # : (untyped) -> Array[[String, String, String]]
+    def self.checked_references: (untyped) -> Array[[ String, String, String ]]
+
+    # Whether a saved record of the model always reads a record through a
+    # belongs_to. The database refuses a row whose key is NULL or names no
+    # row of the target's table, so the row is there, and the reader finds
+    # it when nothing narrows the read: no scope on the association, no
+    # default scope on the target, and no type condition, which a subclass
+    # that shares its parent's table adds. optional: is not asked, because
+    # the database refuses the row either way. A record whose row is not
+    # written yet reads nil, and Signatures gives that state its own type.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs target: String?
+    # @rbs checked: Array[[String, String, String]]
+    # : (untyped, untyped, String?, Array[[String, String, String]]) -> bool
+    def self.held?: (untyped, untyped, String?, Array[[ String, String, String ]]) -> bool
+
+    # What Active Record's build_default_scope asks: a scope that a macro,
+    # a concern, a parent class, or a gem added, or a default_scope class
+    # method that is not Active Record's own.
+    # @rbs klass: untyped
+    # : (untyped) -> bool
+    def self.default_scoped?: (untyped) -> bool
+
+    # @rbs klass: untyped
     # @rbs reflection: untyped
     # @rbs models: Array[untyped]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    # : (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.association: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    # @rbs checked: Array[[String, String, String]]
+    # : (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]], Array[[String, String, String]]) -> Hash[Symbol, untyped]
+    def self.association: (untyped, untyped, Array[untyped], Array[Hash[Symbol, untyped]], Array[[ String, String, String ]]) -> Hash[Symbol, untyped]
 
     # Why a through association cannot load, or nil. Rails defines its reader
     # even when through: names no association of the model, and the reader

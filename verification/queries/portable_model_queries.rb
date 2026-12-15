@@ -6,7 +6,6 @@ require_relative "../models/portable_money"
 require_relative "../models/portable_nested_attributes"
 require_relative "../models/portable_model_writers"
 require_relative "portable_temporal"
-require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 require_relative "portable_model_sheet"
@@ -643,7 +642,7 @@ module PortableModelQueries
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
   MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks iteration construction
-    column_writers index predicates orders factories string_builders class_methods].freeze
+    column_writers index predicates orders string_builders class_methods].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -737,8 +736,11 @@ module PortableModelQueries
     sheet.write.replace(fields)
     sheet.where.replace(query_types)
     sheet.pluck.replace(pluck_types)
-    # A model has no alias or validation until the contracts of those find one.
-    sheet.found(enums: enumerations, aliases: [], validations: [], collection: survey.safe_collections.key?(name))
+    child_fields = survey.contracts.fetch(name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
+      .to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
+    # A model has no alias, validation, or factory until the contracts of those find one.
+    sheet.found(enums: enumerations, aliases: [], validations: [], factories: [],
+      collection: survey.safe_collections.key?(name), factory_children: child_fields)
     sheet
   end
 
@@ -1041,17 +1043,6 @@ module PortableModelQueries
     sheet.member(:order, order, on: ordered_finders ? %i[collection relation] : %i[relation])
     sheet.member(:last, last, on: %i[collection relation])
     sheet.facts.merge!(order_columns: columns, class_order:, class_last:)
-  end
-
-  def self.factories(sheet, survey)
-    factories = []
-    if survey.observation["factory_observation"] == PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
-      collections = survey.contracts.fetch(sheet.name).select { _1.fetch(:kind) == :has_many && survey.safe_collections.key?(_1[:target]) }
-      child_fields = collections.to_h { [_1.fetch(:name), survey.attributes.fetch(_1.fetch(:target)).keys] }
-      factories = PortableRecordFactories.scan(sheet.klass, sheet.name, sheet.write.keys, child_fields)
-      factories.each { |factory| sheet.member(:factories, "  def self.#{factory.fetch(:name)}: () -> #{sheet.target}\n", on: %i[model]) }
-    end
-    sheet.facts[:factories] = factories
   end
 
   def self.string_builders(sheet, survey)

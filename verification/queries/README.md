@@ -116,10 +116,9 @@ Literal `validates` declarations on known string columns are a contract
 of their own, in
 [contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md).
 
-A zero-argument class factory can return the local bound to its
-model's `create!` call after creating a known child association. The
-contract covers its normal return. An association write that raises
-can still leave a partially persisted record.
+A zero-argument class factory that binds `Model.create!` to a local and
+writes known child associations is a contract of its own, in
+[contracts/shapes/record_factories](../contracts/shapes/record_factories/README.md).
 
 Nested maps over literal integer ranges can build a string from sampled
 letters and joins. Sampling requires a known nonempty source array.

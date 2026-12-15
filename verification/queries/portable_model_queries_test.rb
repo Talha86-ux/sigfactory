@@ -90,23 +90,6 @@ class PortableModelQueriesTest < Minitest::Test
     assert_nil PortableModelQueries.association_declaration(dynamic)
   end
 
-  def test_factory_requires_the_same_local_record_and_a_known_child_collection
-    source = <<~RUBY
-      class Room < ApplicationRecord
-        def self.open
-          room = Room.create!(slug: next_slug)
-          room.rounds.create!(number: 1)
-          room
-        end
-      end
-    RUBY
-    scan = ->(ruby, children) { PortableRecordFactories.scan(PortableSchema.parse(ruby).first, "Room", ["slug"], children) }
-    child = { "rounds" => ["number"] }
-    assert_equal ["open"], scan.call(source, child).map { _1.fetch(:name) }
-    assert_empty scan.call(source.sub("    room\n", "    room.rounds\n"), child)
-    assert_empty scan.call(source, {})
-  end
-
   def test_string_builder_rejects_sampling_an_empty_range
     source = <<~RUBY
       class Room < ApplicationRecord

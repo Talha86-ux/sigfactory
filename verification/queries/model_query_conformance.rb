@@ -223,33 +223,6 @@ module ModelQueryConformance
     has_many :priced_parcels, class_name: "ModelQueryConformance::Parcel", foreign_key: :shelf_id do
       def packed_total = where(phase: "packed").sum(:amount)
     end
-
-    def self.create_factory_sample
-      shelf = Shelf.create!
-      shelf.parcels.create!(keeper_id: 1, label: "factory")
-      shelf
-    end
-
-    def self.create_invalid_factory_sample
-      shelf = Shelf.create!
-      shelf.parcels.create!(keeper_id: 1, label: nil)
-      shelf
-    end
-  end
-
-  def self.factory
-    record = Shelf.create_factory_sample
-    child = record.parcels.first!
-    rejected = begin
-      Shelf.create_invalid_factory_sample
-      false
-    rescue ActiveRecord::NotNullViolation
-      true
-    end
-    evidence = { record_kept: record.instance_of?(Shelf), association_created: child.instance_of?(Parcel) && child.shelf_id == record.id,
-      failure_raises: rejected }
-    raise "Unexpected model factory behavior" unless evidence.values.all?
-    evidence
   end
 
   def self.nested_attributes(keeper)
@@ -732,7 +705,7 @@ module ModelQueryConformance
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
       collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
-      construction_observation: construction, factory_observation: factory,
+      construction_observation: construction,
       string_builder_observation: string_builder,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
       rollback_class: rollback.class.name, rollback_persisted: rollback.persisted?,

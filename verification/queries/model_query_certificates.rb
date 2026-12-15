@@ -3,7 +3,6 @@
 require "json"
 require "rbs"
 require_relative "portable_temporal"
-require_relative "portable_record_factories"
 require_relative "portable_string_builders"
 require_relative "portable_ordered_finders"
 require_relative "portable_model_queries"
@@ -221,12 +220,6 @@ module ModelQueryCertificates
       observations << "theorem observed_writer_takes_the_field (write : Nat → String → String → Nat) (r : Nat) (k v : String) : assign write r [(k, v)] = write r k v := assign_one write r k v"
       observations << "theorem observed_build_refuses_batches (model : String) (size : Nat) : build model (.many size) = none := build_refuses_batches model size"
     end
-    if report.fetch("models").any? { _1.fetch("factories", []).any? }
-      expected = PortableRecordFactories::OBSERVATIONS.to_h { [_1, true] }
-      raise "Changed record factory conformance" unless source.fetch("factory_observation") == expected
-      observations << 'theorem observed_factory_result (record : String) : factoryResult (some record) true = some record := factory_keeps_created_record record'
-      observations << 'theorem observed_factory_failure (record : String) : factoryResult (some record) false = none := failed_association_has_no_factory_result record'
-    end
     if report.fetch("models").any? { _1.fetch("string_builders", []).any? }
       expected = PortableStringBuilders::OBSERVATIONS.to_h { [_1, true] }
       raise "Changed string builder conformance" unless source.fetch("string_builder_observation") == expected
@@ -269,10 +262,6 @@ module ModelQueryCertificates
         readers = row.fetch("pluck_types").map { |field, type| RBS::Parser.parse_method_type("(:#{field}) -> (#{type})").to_s }
         raise "Changed attribute index" unless source.dig("keyed_queries", "index") && indexed.last == "(::Symbol | ::String) -> untyped" &&
           (readers - indexed).empty?
-      end
-      row.fetch("factories", []).each do |factory|
-        type = definition(model, factory.fetch("name").to_sym, :singleton).map(&:to_s)
-        raise "Changed record factory return" unless type == ["() -> ::#{name}"]
       end
       builders = row.fetch("string_builders", []).each_with_index.map do |builder, builder_index|
         type = definition(model, builder.fetch("name").to_sym, :singleton).map(&:to_s)

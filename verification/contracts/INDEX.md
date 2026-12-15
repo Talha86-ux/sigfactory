@@ -378,6 +378,18 @@ A model's alias_attribute of a string or text column: the alias is a key of crea
 
 ## After the stage `model_members`
 
+### record_factories
+
+A model's zero-argument class method that binds Model.create! to a local, writes only known child associations on it, and returns that local: returns the model.
+
+- Folder: [shapes/record_factories](shapes/record_factories/), a rule about the shape of any application's code
+- Reads the signatures after: `model_members`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record create! and has_many collection create!
+- Takes for true: No later override of the factory method, create!, or new
+- Takes for true: The returned record does not establish that no outer transaction rolled back
+- Lean model: [RecordFactories.lean](shapes/record_factories/RecordFactories.lean)
+
 ### validations
 
 A model's validates of a nullable string column with presence, uniqueness, a literal maximum length, or a literal format: one overload of validates for that column and those options.

@@ -216,15 +216,6 @@ theorem postgres_infinity_is_float (zoned : Bool) :
 theorem postgres_negative_infinity_is_float (zoned : Bool) :
     decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := rfl
 
-def factoryResult {α : Type} (created : Option α) (associationCompleted : Bool) : Option α :=
-  if associationCompleted then created else none
-
-theorem factory_keeps_created_record {α : Type} (record : α) :
-    factoryResult (some record) true = some record := rfl
-
-theorem failed_association_has_no_factory_result {α : Type} (record : α) :
-    factoryResult (some record) false = none := rfl
-
 inductive StringBuild where
   | literal
   | alphabet (count : Nat)

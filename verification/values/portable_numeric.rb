@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../models/portable_schema"
-require_relative "portable_objects"
+require_relative "../contracts/shapes/objects/portable_objects"
 require_relative "portable_tally"
 
 # The shared part of the numeric contracts (contracts/shapes/numeric_parsers

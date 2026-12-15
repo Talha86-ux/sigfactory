@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
-# The one parameter of a method, which the object contract and the stages
-# after it (tally, numeric, format) each ask of a method they read. The
-# object contract itself is a folder now: contracts/shapes/objects. This
-# reader stays here because those stages call it by this name.
+# Read the single parameter that the object and collection contracts share.
 
 require "prism"
 

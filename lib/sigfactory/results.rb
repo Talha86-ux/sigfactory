@@ -357,7 +357,13 @@ module Sigfactory
         end
         reason = callbacks.find { _1.reason }&.reason
         reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
-        type, why = reason ? [nil, reason] : variable(writes, false, true)
+        # Keep the location of an untyped write even when a filter
+        # would also prevent us from relying on the callback.
+        type, why = writes.empty? ? [nil, reason] : variable(writes, false, true)
+        if reason
+          type = nil
+          why ||= reason
+        end
         rows[[owner, name]] = Variable.new(owner:, name:, type:, reason: why)
       end
       rows.values.sort_by { [_1.owner, _1.name] }

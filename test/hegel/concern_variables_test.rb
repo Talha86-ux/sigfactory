@@ -91,5 +91,7 @@ class ConcernVariablesTest < Minitest::Test
     assert_equal %w[::Bag ::Box ::Crate], answer.type.split(" | ").sort
     assert_match(/untyped/, answers([controller], writes + [write("::Shop", "untyped")]).first.reason)
     assert_match(/no write/, answers([controller], []).first.reason)
+    filtered = controller(callbacks: [callback(conditional: true)])
+    assert_match(/value written at/, answers([filtered], [write("::Packing", "untyped")]).first.reason)
   end
 end

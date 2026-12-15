@@ -412,13 +412,9 @@ module Portable
     report[:linked] = contracts.measured("predicates") || report[:updated]
     report[:dispatched] = contracts.measured("actions") || report[:linked]
     report[:commands] = contracts.measured("effects") || report[:dispatched]
-    report[:refined] = contracts.measured("scalars") || report[:commands]
-    report[:declared] = contracts.measured("constants") || report[:refined]
-    report[:constructed] = contracts.measured("objects") || report[:declared]
     # The effect probe at the end reads the signatures as they stood after
     # the effect contract.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")
-    report[:parsed] = contracts.measured("numeric_parsers") || report[:constructed]
     # From here to the application's surface, each stage reads the
     # signatures and the measure of whatever ran before it under one name
     # (`web`, `measured`), and each stage that is a contract has a place

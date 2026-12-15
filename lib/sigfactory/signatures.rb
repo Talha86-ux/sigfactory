@@ -268,8 +268,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Hash[String, String]
-    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE) = Writer.new(facts, declared, outlines, contracts, decisions).files
+    # @rbs written: Hash[String, String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Hash[String, String]
+    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}) = Writer.new(facts, declared, outlines, contracts, decisions, written:).files
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -279,8 +280,24 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Array[[String, Facts::Untyped]]
-    def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE) = Writer.new(facts, declared, outlines, contracts, decisions).untyped
+    # @rbs written: Hash[String, String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Array[[String, Facts::Untyped]]
+    def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}) = Writer.new(facts, declared, outlines, contracts, decisions, written:).untyped
+
+    # What the contracts take for granted where the app gets their types:
+    # each sentence of a contract with a member that is written, with the
+    # member as `Owner#name`.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[[String, String]]
+    def self.assumed(facts, declared, outlines, contracts, written: {})
+      return [] if contracts.all? { _1.assumed.empty? }
+
+      Writer.new(facts, declared, outlines, contracts, written:).assumed
+    end
 
     # The standard libraries of RBS's that declare a class or module the
     # app leans on and the signatures it reads do not declare: what the
@@ -590,12 +607,16 @@ module Sigfactory
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
+      # @rbs @written: Hash[String, String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
+      # What the contracts of the written members take for granted, each
+      # with the method as `Owner#name`.
+      attr_reader :assumed #: Array[[String, String]]
       attr_reader :declared #: Declarations
 
       # Whether the app names an RBS collection that is not there yet. The
@@ -610,7 +631,7 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE) #: void
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}) #: void
         merged = Signatures.merge(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
@@ -645,6 +666,8 @@ module Sigfactory
                 "the app leans on #{tops.join(", ")}, which RBS's #{library} library declares, and the Steepfile does not read it",
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
         end
+        @written = written
+        @assumed = []
         @contracted = contracted(Contracts.standing(contracts, merged.bodies), merged.typed_methods)
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
@@ -1155,7 +1178,9 @@ module Sigfactory
             method = namespace_of(member.owner).defined_methods.find { !_1.singleton && _1.name == member.name && _1.visibility == "public" } or next
             reason, fix = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
             if reason then leave(member.owner, "method #{member.name}", reason, fix)
-            else types[[member.owner, member.name]] = member.type
+            else
+              types[[member.owner, member.name]] = member.type
+              stood.contract.assumed.each { @assumed << ["#{member.owner}##{member.name}", _1] }
             end
           end
         end
@@ -1183,6 +1208,11 @@ module Sigfactory
                   "update sigfactory; until it has checked this #{premise.gem}, the method stays untyped"]
         end
 
+        if member.reads && (path = @written[member.reads])
+          return ["sigfactory has a type for it as a reader of #{member.reads}, and a file of the app writes #{member.reads} (#{path}), so it stays untyped",
+                  "leave #{member.reads} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        end
+
         here = held(member, method, answer) or return nil
         ["sigfactory has a type for it, and here #{here}, so it stays untyped",
          "declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
@@ -1205,13 +1235,22 @@ module Sigfactory
         return "the app has not answered for it" unless answer
         return "#{member.owner} does not define it itself" unless answer.state == "defined"
 
-        unless answer.gem == member.gem && answer.path == member.path
+        # Ruby's own reader is made by a line it shares with every other,
+        # as attr_internal's is: what it reads is the answer, not where.
+        unless member.reads || (answer.gem == member.gem && answer.path == member.path)
           place = [answer.gem, answer.path].compact.join("/")
           return "it is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not in #{member.gem}/#{member.path}"
         end
-        # A type of a method that a line such as `delegate` defines is for
-        # what that line makes, and a type of a def is for a def.
-        if member.defined_by
+        # A type of Ruby's own reader of a variable is for a reader of that
+        # variable and no other method; a type of a method that a line such
+        # as `delegate` defines is for what that line makes, and a type of
+        # a def is for a def.
+        if member.reads
+          return "it is no attribute reader of #{member.reads}, which the type is for" unless answer.reads
+          return "it reads #{answer.reads}, not #{member.reads}" unless answer.reads == member.reads
+        elsif answer.reads
+          return "it is an attribute reader of #{answer.reads}, not the method sigfactory checked"
+        elsif member.defined_by
           return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless answer.defined_as == "statement" && answer.defined_by == member.defined_by
         else
           return "it is defined by a line of #{member.gem}/#{member.path} that is no def of it" unless answer.defined_as == "def"

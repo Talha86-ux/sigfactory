@@ -178,6 +178,13 @@ module Sigfactory
     # : (Facts, Array[String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String]) -> Array[Outline::Namespace]
 
+    # The instance variables that a contract's reader reads and a checked
+    # file writes, each with the first such file, from the root. Read on
+    # every run, as the outlines are.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def written_variables: (Array[String]) -> Hash[String, String]
+
     # The tag builder as the checked code calls it: an element method for
     # each name, which the skeleton leaves out where a signature declares
     # it. Rails answers each with tag_string(name, content, **options).
@@ -197,8 +204,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> Array[String]
-    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> Array[String]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> Array[String]
+    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> Array[String]
 
     # The first signature file that differs from what the facts and the
     # outlines give, that is missing, or that they no longer give.
@@ -206,8 +214,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> String?
-    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> String?
+    # @rbs written: Hash[String, String]
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> String?
+    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> String?
 
     # The most rounds of writing and checking before sigfactory stops
     # looking for types that no longer change.

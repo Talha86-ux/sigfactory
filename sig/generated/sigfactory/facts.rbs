@@ -442,7 +442,9 @@ module Sigfactory
     # location: "def" for a def of the name, "statement" for another
     # statement, such as a `delegate` call, whose digest is defined_by,
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name.
+    # does not define the name. reads is the instance variable the method
+    # reads when it is Ruby's own attribute reader, as attr_reader and
+    # attr_internal make one, and nil for any other method.
     class TypedMethod < Data
       attr_reader owner(): String
 
@@ -458,14 +460,16 @@ module Sigfactory
 
       attr_reader defined_by(): String?
 
+      attr_reader reads(): String?
+
       attr_reader ahead(): Array[Facts::Ahead]
 
-      def self.new: (String owner, String name, String state, String? gem, String? path, String defined_as, String? defined_by, Array[Facts::Ahead] ahead) -> instance
-                  | (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, ahead: Array[Facts::Ahead]) -> instance
+      def self.new: (String owner, String name, String state, String? gem, String? path, String defined_as, String? defined_by, String? reads, Array[Facts::Ahead] ahead) -> instance
+                  | (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, reads: String?, ahead: Array[Facts::Ahead]) -> instance
 
-      def self.members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :ahead ]
+      def self.members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :reads, :ahead ]
 
-      def members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :ahead ]
+      def members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :reads, :ahead ]
     end
 
     TYPED_STATES: Array[String]

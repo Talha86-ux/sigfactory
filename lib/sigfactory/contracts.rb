@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 2 #: Integer
+    FORMAT = 3 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -51,7 +51,11 @@ module Sigfactory
     # a method that a call in a class body defines, as `delegate` does, it
     # is the digest of the statement on the line Ruby names as the
     # method's source location, and statement is that statement's text,
-    # kept for a reader: nothing is decided by the text.
+    # kept for a reader: nothing is decided by the text. reads is the
+    # instance variable of a method that is Ruby's own attribute reader,
+    # such as one `attr_internal` makes: the type is the type of what was
+    # written to it, so it holds while the variable is the one the reader
+    # reads and the writers are the ones the contract checked.
     Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -60,13 +64,18 @@ module Sigfactory
       :shape, #: String
       :type, #: String
       :defined_by, #: String?
-      :statement #: String?
+      :statement, #: String?
+      :reads #: String?
     )
 
+    # assumed holds what the type takes for granted and cannot show, each
+    # as one sentence that `sigfactory assumed` prints for an app where a
+    # member is written.
     Contract = Data.define(
       :name, #: String
       :premises, #: Array[Premise]
-      :typed #: Array[Member]
+      :typed, #: Array[Member]
+      :assumed #: Array[String]
     )
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -184,7 +193,7 @@ module Sigfactory
     #: (Array[Contract]) -> String
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
-        { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h) }
+        { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), assumed: contract.assumed }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -219,7 +228,8 @@ module Sigfactory
             entry = Member.new(owner: string(member["owner"], "#{typed_at}.owner"), name: string(member["name"], "#{typed_at}.name"),
                                gem: string(member["gem"], "#{typed_at}.gem"), path: string(member["path"], "#{typed_at}.path"),
                                shape: string(member["shape"], "#{typed_at}.shape"), type: string(member["type"], "#{typed_at}.type"),
-                               defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at))
+                               defined_by: optional(member, "defined_by", typed_at), statement: optional(member, "statement", typed_at),
+                               reads: optional(member, "reads", typed_at))
             # Two types for one method would make the one an app gets
             # depend on the order of the file.
             other = typed[[entry.owner, entry.name]]
@@ -227,7 +237,8 @@ module Sigfactory
 
             typed[[entry.owner, entry.name]] = typed_at
             entry
-          end
+          end,
+          assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") }
         )
       end
     rescue JSON::ParserError => e

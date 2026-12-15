@@ -91,6 +91,17 @@ module Sigfactory
     # : (String) -> Array[Integer]
     def self.block_defs: (String) -> Array[Integer]
 
+    # Which of the instance variables named the text writes, on any
+    # object: an assignment of any kind, one target of several, or
+    # `instance_variable_set` with the name as a literal. A write with a
+    # computed name is not seen. A type of a library's reader of a variable
+    # is the type of what the library writes there, so a write of the
+    # app's own takes it away.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def self.writes: (String, Array[String]) -> Array[String]
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       @nesting: Array[String]

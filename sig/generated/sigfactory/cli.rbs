@@ -88,6 +88,12 @@ module Sigfactory
     # : (Project, Facts) -> Array[Outline::Namespace]
     def outlines: (Project, Facts) -> Array[Outline::Namespace]
 
+    # The variables that a contract's reader reads and the checked code
+    # writes, each with a file that writes it.
+    # @rbs project: Project
+    # : (Project) -> Hash[String, String]
+    def written: (Project) -> Hash[String, String]
+
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
     # whether an entry of another file still occurs. After the count, it
@@ -158,10 +164,12 @@ module Sigfactory
     def unchecked: (Array[String], json: bool) -> Integer
 
     # What a check let pass on something it took for granted and cannot
-    # show, each as the check would print it without that. Today that is
-    # one thing: a read in a method of a model that the check took to run
-    # on a saved record. Nothing fails on these: any method can be called
-    # on a record from `new`, and most never are.
+    # show. First what the contracts sigfactory ships take for granted,
+    # each with a method whose type the app gets from one, such as that a
+    # controller runs inside a request. Then each read in a method of a
+    # model that the check took to run on a saved record, as the check
+    # would print it without that. Nothing fails on these: any method can
+    # be called on a record from `new`, and most never are.
     # @rbs paths: Array[String]
     # @rbs json: bool
     # : (Array[String], json: bool) -> Integer
@@ -175,8 +183,8 @@ module Sigfactory
     # app's, with the signatures brought up to date. nil when frozen and
     # the committed files are stale.
     # @rbs frozen: bool
-    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note]]?
-    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note] ]?
+    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
+    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace] ]?
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project

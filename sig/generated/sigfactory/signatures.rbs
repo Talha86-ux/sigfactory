@@ -209,8 +209,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Hash[String, String]
-    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Hash[String, String]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Hash[String, String]
+    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Hash[String, String]
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -220,8 +221,20 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
     # @rbs decisions: Results::Decisions
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Array[[String, Facts::Untyped]]
-    def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Array[[ String, Facts::Untyped ]]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Array[[String, Facts::Untyped]]
+    def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String]) -> Array[[ String, Facts::Untyped ]]
+
+    # What the contracts take for granted where the app gets their types:
+    # each sentence of a contract with a member that is written, with the
+    # member as `Owner#name`.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[[String, String]]
+    def self.assumed: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[[ String, String ]]
 
     # The standard libraries of RBS's that declare a class or module the
     # app leans on and the signatures it reads do not declare: what the
@@ -354,6 +367,8 @@ module Sigfactory
 
       @results: Hash[[ String, bool, String ], Results::Decision]
 
+      @written: Hash[String, String]
+
       @contracted: Hash[[ String, String ], String]
 
       @before_enumerable: Hash[String, Array[[ String, String ]]]
@@ -376,6 +391,10 @@ module Sigfactory
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
 
+      # What the contracts of the written members take for granted, each
+      # with the method as `Owner#name`.
+      attr_reader assumed: Array[[ String, String ]]
+
       attr_reader declared: Declarations
 
       # Whether the app names an RBS collection that is not there yet. The
@@ -390,7 +409,7 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions) -> void
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.

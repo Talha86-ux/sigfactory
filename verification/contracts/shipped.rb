@@ -66,8 +66,8 @@ module Contracts
           typed = members&.fetch(method) do
             raise Refused, "the committed file has no member of #{method}: run `#{COMMAND}`"
           end&.with(type: row.fetch(:type))
-          typed ||= member(folder, row, sources ||= locked(folder, lock, cache))
-          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed])
+          typed ||= member(folder, row, sources ||= locked(folder, lock, cache), lock, cache)
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], assumed: assumed(folder))
         end
       end
       Sigfactory::Contracts.dump(contracts)
@@ -146,7 +146,8 @@ module Contracts
     # The member that `gives` names: the def of the method in a file the
     # contract stands on, with its parameters as an untyped skeleton
     # writes them.
-    def self.member(folder, row, sources)
+    def self.member(folder, row, sources, lock, cache)
+      return reader(folder, row, sources, lock, cache) if row[:reads]
       return defined_by(folder, row, sources) if row[:defined_by]
 
       method = row.fetch(:method)
@@ -163,15 +164,15 @@ module Contracts
       gem, path, written, body = found.first
       # A reader that attr_reader or attr_internal makes has no body to
       # compare, so what an app holds of it cannot be checked yet.
-      raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def: name the statement that defines it with defined_by: and shape:" unless body
+      raise Refused, "#{folder.name} gives #{method}, which #{path} defines with no def: name the statement that defines it with defined_by: and shape:, or the variable an attribute reader reads with reads:" unless body
 
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil)
+                                        defined_by: nil, statement: nil, reads: nil)
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
-    # Active Support, which does not say which variable a reader reads: a
-    # type of one needs the naming format as a premise of run time.
+    # Active Support, which does not say which variable a reader reads:
+    # the booted app says that, so a type of one names it with reads:.
     SHARED_LINES = %w[attr_internal attr_internal_reader attr_internal_accessor attr_internal_writer].freeze
 
     # The member of a method that a statement in a class body defines: the
@@ -191,10 +192,101 @@ module Contracts
       gem, path, node, encoding = found.first
       if node.is_a?(Prism::CallNode) && SHARED_LINES.include?(node.name.to_s)
         raise Refused, "#{folder.name} gives #{method}, a reader that #{node.name} makes: Ruby names one shared line of Active Support for every such reader, " \
-                       "which does not say which variable it reads, so its type needs Module.attr_internal_naming_format as a premise of run time and cannot be shipped yet"
+                       "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text)
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil)
+    end
+
+    # The calls that make Ruby's own attribute readers.
+    READERS = %w[attr_reader attr_accessor attr attr_internal attr_internal_reader attr_internal_accessor].freeze
+
+    # The member of Ruby's own reader of a variable. The reader is named
+    # once by a call in a file the contract stands on; which variable it
+    # reads is the app's to answer, so the text of the call decides
+    # nothing. The type is the type of what was written to the variable,
+    # so every def of the contract's gems that writes it is in `by:`,
+    # where each is a reviewed body with a claim.
+    def self.reader(folder, row, sources, lock, cache)
+      method = row.fetch(:method)
+      owner, name = method.split("#", 2)
+      found = sources.flat_map do |(gem, path), source|
+        statements(Prism.parse(source).value).select do |node|
+          node.is_a?(Prism::CallNode) && node.receiver.nil? && READERS.include?(node.name.to_s) &&
+            node.arguments&.arguments&.any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == name }
+        end.map { [gem, path, _1] }
+      end
+      raise Refused, "#{folder.name} gives #{method} as a reader of #{row[:reads]}, and no file it stands on in the shop's lock names #{name} in a call of #{READERS.join(', ')}" if found.empty?
+      raise Refused, "#{folder.name} gives #{method} as a reader, which #{found.map { "#{_1}/#{_2}:#{_3.location.start_line}" }.join(" and ")} name: stand on one" if found.size > 1
+
+      gem, path, = found.first
+      writers = writers(folder, row.fetch(:reads), lock, cache)
+      missing = writers.reject { row.fetch(:by).include?(_1) }
+      unless missing.empty?
+        raise Refused, "#{folder.name} gives #{method} as a reader of #{row[:reads]}, which #{missing.join(', ')} also #{missing.size == 1 ? "writes" : "write"}: " \
+                       "put each in by:, after reading its body, so the type holds what every writer writes"
+      end
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: "()", type: row.fetch(:type), defined_by: nil, statement: nil, reads: row.fetch(:reads))
+    end
+
+    # Each def of the contract's gems in the shop's lock that writes the
+    # variable, as `Owner#name`: an assignment of any kind, one target of
+    # several, or `instance_variable_set` with the name as a literal. A
+    # write outside a def is refused, since no body of it can be read.
+    def self.writers(folder, variable, lock, cache)
+      gems = stood(folder).map(&:first).uniq
+      gems.flat_map do |name|
+        found = []
+        mentioning(lock, cache, name, variable).each do |path, source|
+          lines = written_lines(Prism.parse(source).value, variable)
+          next if lines.empty?
+
+          defs = Sigfactory::Bodies.of(source)
+          lines.each do |line|
+            inner = defs.select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
+            raise Refused, "#{folder.name}: #{name} #{path}:#{line} writes #{variable} outside a def, which no reviewed body can hold" unless inner
+
+            found << inner.key.sub(/@\d+\z/, "")
+          end
+        end
+        found
+      end.uniq.sort
+    end
+
+    # The Ruby files of a gem of the shop's lock that name the variable,
+    # by path.
+    def self.mentioning(lock, cache, name, variable)
+      gem = Inventory.packages(lock, cache).find { _1[:name] == name } or raise Refused, "the shop's lock holds no #{name}"
+      found = {}
+      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
+        next unless path.end_with?(".rb")
+
+        source = entry.read
+        found[path] = source if source.include?(variable)
+      end
+      found
+    end
+
+    # The lines of the tree that write the variable.
+    def self.written_lines(node, variable)
+      own = case node
+            when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+                 Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+              node.name.to_s == variable ? [node.location.start_line] : []
+            when Prism::CallNode
+              first = node.arguments&.arguments&.first
+              literal = node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == variable
+              literal ? [node.location.start_line] : []
+            else []
+            end
+      own + node.compact_child_nodes.flat_map { written_lines(_1, variable) }
+    end
+
+    # What the contract takes for granted at run time and cannot show,
+    # each as the sentence it gives: `sigfactory assumed` prints them for
+    # an app that gets the type.
+    def self.assumed(folder)
+      folder.implementation.run_time_values.values.filter_map { _1.delete_prefix("assumed: ") if _1.start_with?("assumed: ") }
     end
 
     # Every statement of every list in the tree.

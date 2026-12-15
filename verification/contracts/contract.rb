@@ -116,8 +116,11 @@ module Contracts
       # does, `defined_by:` is the text of that statement in a file the
       # contract stands on, and `shape:` the parameters as the untyped
       # skeleton writes them, since no def gives them. With no arguments it
-      # gives the list.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil)
+      # gives the list. For Ruby's own reader of an instance variable, as
+      # `attr_internal` makes one, `reads:` names the variable, and `by:`
+      # holds every def of the contract's gems that writes it: the type of
+      # the reader is the type of what they write.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
@@ -129,7 +132,10 @@ module Contracts
         raise ArgumentError, "gives #{method}: defined_by: and shape: go together" unless defined_by.nil? == shape.nil?
         raise ArgumentError, "gives #{method}: defined_by: is the text of one statement" unless defined_by.nil? || (defined_by.is_a?(String) && !defined_by.strip.empty?)
 
-        @gives << { method:, type:, by:, defined_by:, shape: }
+        raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
+        raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
+
+        @gives << { method:, type:, by:, defined_by:, shape:, reads: }
       end
 
       # A value that the reviewed methods read while they run, and how the

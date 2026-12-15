@@ -34,7 +34,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 29 #: Integer
+    FORMAT = 30 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -271,7 +271,9 @@ module Sigfactory
     # location: "def" for a def of the name, "statement" for another
     # statement, such as a `delegate` call, whose digest is defined_by,
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name.
+    # does not define the name. reads is the instance variable the method
+    # reads when it is Ruby's own attribute reader, as attr_reader and
+    # attr_internal make one, and nil for any other method.
     TypedMethod = Data.define(
       :owner, #: String
       :name, #: String
@@ -280,6 +282,7 @@ module Sigfactory
       :path, #: String?
       :defined_as, #: String
       :defined_by, #: String?
+      :reads, #: String?
       :ahead #: Array[Facts::Ahead]
     )
 
@@ -579,7 +582,7 @@ module Sigfactory
                                                                            digest: _1.optional("digest", String), state: _1.one_of("state", BODY_STATES), detail: _1.optional("detail", String)) },
           typed_methods: self["typed_methods"].value.nil? ? nil : each("typed_methods") { TypedMethod.new(owner: _1.fetch("owner", String), name: _1.fetch("name", String), state: _1.one_of("state", TYPED_STATES),
                                                                                                           gem: _1.optional("gem", String), path: _1.optional("path", String),
-                                                                                                          defined_as: _1.one_of("defined_as", DEFINITIONS), defined_by: _1.optional("defined_by", String),
+                                                                                                          defined_as: _1.one_of("defined_as", DEFINITIONS), defined_by: _1.optional("defined_by", String), reads: _1.optional("reads", String),
                                                                                                           ahead: _1.each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) }) },
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
                                          library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },

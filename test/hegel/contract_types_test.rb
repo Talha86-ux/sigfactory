@@ -20,8 +20,8 @@ class ContractTypesPropertyTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa bb])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil)
-  PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER])
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil)
+  PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], assumed: [])
   FILE = "abstract_controller/base.rbs"
   UNTYPED = "  def controller_path: () ?{ (untyped) -> untyped } -> untyped\n"
   TYPED = "  def controller_path: () -> ::String\n"
@@ -44,19 +44,32 @@ class ContractTypesPropertyTest < Minitest::Test
       gem, path = tc.draw(sampled_from([["actionpack", PATH], ["actionpack", PATH], ["actionpack", PATH], ["actionpack", "lib/abstract_controller.rb"], [nil, PATH], [nil, nil]]))
       ahead = tc.draw(subsequences(AHEAD))
       defined_as, defined_by = tc.draw(sampled_from([["def", nil], ["def", nil], ["statement", "dd"], ["statement", "ee"], ["unread", nil], ["none", nil]]))
-      held = (F::TypedMethod.new(owner: OWNER, name: "controller_path", state: defined, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, ahead: ahead.map(&:first)) if tc.draw(integers(min_value: 0, max_value: 9)) > 0)
-      line = tc.draw(booleans)
-      contract = line ? PATHS.with(typed: [MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :class")]) : PATHS
+      reads = tc.draw(sampled_from([nil, nil, "@_controller_path", "@controller_path"]))
+      held = (F::TypedMethod.new(owner: OWNER, name: "controller_path", state: defined, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: reads, ahead: ahead.map(&:first)) if tc.draw(integers(min_value: 0, max_value: 9)) > 0)
+      kind = tc.draw(sampled_from(%i[def line reader]))
+      member = case kind
+               when :line then MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :class")
+               when :reader then MEMBER.with(reads: "@_controller_path")
+               else MEMBER
+               end
+      contract = PATHS.with(typed: [member], assumed: ["a request is under way"])
+      app_writes = tc.draw(booleans) ? { "@_controller_path" => "app/models/order.rb" } : {}
       facts = Shop.facts.with(bodies: body ? [body] : nil, typed_methods: held ? [held] : nil)
 
-      checked = !body.nil? && state == "active" && %w[aa bb].include?(digest) && !held.nil? && defined == "defined" && [gem, path] == ["actionpack", PATH] && ahead.all?(&:last) &&
-                (line ? [defined_as, defined_by] == ["statement", "dd"] : defined_as == "def")
-      writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, [contract])
+      defines = case kind
+                when :reader then reads == "@_controller_path" && app_writes.empty?
+                when :line then reads.nil? && [gem, path] == ["actionpack", PATH] && [defined_as, defined_by] == ["statement", "dd"]
+                else reads.nil? && [gem, path] == ["actionpack", PATH] && defined_as == "def"
+                end
+      checked = !body.nil? && state == "active" && %w[aa bb].include?(digest) && !held.nil? && defined == "defined" && ahead.all?(&:last) && defines
+      writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, [contract], written: app_writes)
       written = writer.files
       assert_equal plain.except(FILE), written.except(FILE)
       assert_equal plain.fetch(FILE).sub(UNTYPED, checked ? TYPED : UNTYPED), written.fetch(FILE)
       reasons = writer.untyped.select { |owner, entry| owner == OWNER && entry.subject == "method controller_path" }
       assert_equal checked ? 0 : 1, reasons.size
+      # What the type takes for granted is printed where it is written.
+      assert_equal(checked ? [["#{OWNER}#controller_path", "a request is under way"]] : [], writer.assumed)
     end
   end
 end

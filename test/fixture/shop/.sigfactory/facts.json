@@ -1,5 +1,5 @@
 {
-  "sigfactory": 29,
+  "sigfactory": 30,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -62716,6 +62716,7 @@
       "path": "lib/action_controller/metal/strong_parameters.rb",
       "defined_as": "def",
       "defined_by": null,
+      "reads": null,
       "ahead": [
         {
           "name": "ActionView::TestCase::TestController",

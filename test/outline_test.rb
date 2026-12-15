@@ -406,4 +406,27 @@ class OutlineTest < Minitest::Test
   def test_a_text_that_does_not_parse_defines_nothing
     assert_equal({}, outline("class Shop\n  def broken(\nend\n"))
   end
+  # A write of a variable is any assignment of it, a target of several, or
+  # instance_variable_set with its name as a literal, on any object. A
+  # read, another variable, and a computed name are no write of it.
+  def test_writes_are_the_named_variables_the_text_assigns
+    text = <<~RUBY
+      class Stamp
+        def press(other, name)
+          @_seal = :wax
+          @_ink ||= :red
+          @_count += 1
+          @_left, @_right = 1, 2
+          other.instance_variable_set(:@_page, 3)
+          instance_variable_set("@_sheet", 4)
+          instance_variable_set(name, 5)
+          @_read
+        end
+      end
+    RUBY
+    names = %w[@_seal @_ink @_count @_left @_right @_page @_sheet @_read @_gone]
+    assert_equal %w[@_seal @_ink @_count @_left @_right @_page @_sheet], Sigfactory::Outline.writes(text, names)
+    assert_empty Sigfactory::Outline.writes(text, %w[@_read])
+    assert_empty Sigfactory::Outline.writes("@_seal = (", %w[@_seal])
+  end
 end

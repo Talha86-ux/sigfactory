@@ -301,6 +301,22 @@ module Sigfactory
       tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
     end
 
+    # The instance variables that a contract's reader reads and a checked
+    # file writes, each with the first such file, from the root. Read on
+    # every run, as the outlines are.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def written_variables(checked)
+      names = @contracts.flat_map(&:typed).filter_map(&:reads).uniq
+      return {} if names.empty?
+
+      found = {} #: Hash[String, String]
+      checked.sort.each do |path|
+        Outline.writes(File.read(File.join(@root, path), encoding: "UTF-8"), names).each { found[_1] ||= path }
+      end
+      found
+    end
+
     # The tag builder as the checked code calls it: an element method for
     # each name, which the skeleton leaves out where a signature declares
     # it. Rails answers each with tag_string(name, content, **options).
@@ -327,9 +343,10 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> Array[String]
-    def write_signatures(facts, declared, outlines = [], decisions = Results::NONE)
-      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions).transform_keys { File.join(SIGNATURES, _1) }
+    # @rbs written: Hash[String, String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> Array[String]
+    def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {})
+      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:).transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
         full = File.join(@root, path)
@@ -353,9 +370,10 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions) -> String?
-    def stale_signature(facts, declared, outlines = [], decisions = Results::NONE)
-      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions).transform_keys { File.join(SIGNATURES, _1) }
+    # @rbs written: Hash[String, String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String]) -> String?
+    def stale_signature(facts, declared, outlines = [], decisions = Results::NONE, written: {})
+      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:).transform_keys { File.join(SIGNATURES, _1) }
       (wanted.keys | written_signatures).sort.find do |path|
         full = File.join(@root, path)
         !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]
@@ -392,11 +410,12 @@ module Sigfactory
     def settle(project, facts, declared, outlines, settled: [])
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = results_key(facts, checked)
+      writes = written_variables(project.checked_files)
       if (kept = decisions(key))
-        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept), bounded: false)
+        return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes), bounded: false)
       end
 
-      writer = Signatures::Writer.new(facts, declared, outlines, @contracts)
+      writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes)
       methods = writer.own_methods
       modules = writer.own_modules
       related = writer.related_classes
@@ -406,7 +425,7 @@ module Sigfactory
       rounds = 0
       bounded = false
       loop do
-        touched |= write_signatures(facts, declared, outlines, decisions)
+        touched |= write_signatures(facts, declared, outlines, decisions, written: writes)
         project.reread
         results = project.results(checked)
         assignments = project.assignments(checked)
@@ -423,7 +442,7 @@ module Sigfactory
           # The types that still moved are not ones the checker accepted
           # the code at, so only the ones two rounds agree on stand.
           decisions = unsettled(decisions, found)
-          touched |= write_signatures(facts, declared, outlines, decisions)
+          touched |= write_signatures(facts, declared, outlines, decisions, written: writes)
           bounded = true
           break
         end

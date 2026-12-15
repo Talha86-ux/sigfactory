@@ -111,6 +111,40 @@ module Sigfactory
       found.sort
     end
 
+    # Which of the instance variables named the text writes, on any
+    # object: an assignment of any kind, one target of several, or
+    # `instance_variable_set` with the name as a literal. A write with a
+    # computed name is not seen. A type of a library's reader of a variable
+    # is the type of what the library writes there, so a write of the
+    # app's own takes it away.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.writes(text, names)
+      wanted = names.select { text.include?(_1) }
+      return [] if wanted.empty?
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+          found << node.name.to_s
+        when Prism::CallNode
+          first = node.arguments&.arguments&.first
+          if node.name == :instance_variable_set && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+            found << first.unescaped
+          end
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      wanted & found
+    end
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       # @rbs @nesting: Array[String]

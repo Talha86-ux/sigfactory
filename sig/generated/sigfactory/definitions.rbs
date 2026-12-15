@@ -58,6 +58,16 @@ module Sigfactory
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
 
+    # The instance variable a method reads when it is Ruby's own attribute
+    # reader, nil for any other. Ruby says so, not the text: such a reader
+    # has no instruction sequence, takes no argument, and has a source
+    # location, where a method written in C has none; its original name is
+    # the attribute's, also under an alias, as attr_internal leaves it. A
+    # def, a define_method, and a method of a Struct each fail one test.
+    # @rbs method: UnboundMethod
+    # : (UnboundMethod) -> String?
+    def self.reads: (UnboundMethod) -> String?
+
     # What stands on the line Ruby names as a method's source location:
     # a def of the name, or another statement, such as a `delegate` call,
     # with its digest. The innermost statement that starts on the line is

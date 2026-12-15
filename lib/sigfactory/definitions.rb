@@ -119,9 +119,25 @@ module Sigfactory
         file, line = own&.source_location
         gem, path = own ? written(file, root) : [nil, nil]
         defined_as, defined_by = own ? definition(file, line, name) : ["none", nil]
-        { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by,
+        { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
           ahead: own ? ahead(holder, name.to_sym) : [] }
       end
+    end
+
+    # The instance variable a method reads when it is Ruby's own attribute
+    # reader, nil for any other. Ruby says so, not the text: such a reader
+    # has no instruction sequence, takes no argument, and has a source
+    # location, where a method written in C has none; its original name is
+    # the attribute's, also under an alias, as attr_internal leaves it. A
+    # def, a define_method, and a method of a Struct each fail one test.
+    # @rbs method: UnboundMethod
+    #: (UnboundMethod) -> String?
+    def self.reads(method)
+      return nil unless method.source_location && method.arity.zero? && method.parameters.empty?
+      return nil if RubyVM::InstructionSequence.of(method)
+
+      name = method.original_name.to_s
+      "@#{name}" if name.match?(/\A[a-z_]\w*\z/)
     end
 
     # What stands on the line Ruby names as a method's source location:

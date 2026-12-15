@@ -29,7 +29,7 @@ class BootedContractsTest < Minitest::Test
 
   def premise(gem, path, key, bodies = ["0" * 64]) = C::Premise.new(gem: gem, path: path, key: key, bodies: bodies)
 
-  def contract(name, *premises) = C::Contract.new(name: name, premises: premises, typed: [])
+  def contract(name, *premises) = C::Contract.new(name: name, premises: premises, typed: [], assumed: [])
 
   # A file of a gem of the shop's bundle, which is not this process's.
   def shop_file(dir, gem, path)
@@ -103,9 +103,10 @@ class BootedContractsTest < Minitest::Test
     C::Contract.new(
       name: "mailers",
       premises: [premise("actionpack", PATHS, path, [digest.("actionpack", PATHS, path)]), premise("actionmailer", MAILER, mail, [digest.("actionmailer", MAILER, mail)])],
-      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil),
+      typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil),
               C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
-                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil)]
+                            type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil)],
+      assumed: []
     )
   end
 
@@ -257,7 +258,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     C::Contract.new(name: "headers", premises: [premise("actionpack", PATHS, path, [body])],
                     typed: [C::Member.new(owner: "ActionController::Metal", name: "headers", gem: "actionpack", path: METAL, shape: shape, type: "#{shape} -> ::Hash[untyped, untyped]",
-                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS)])
+                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil)], assumed: [])
   end
 
   def test_a_method_a_delegate_line_defines_is_typed_while_that_line_defines_it
@@ -290,6 +291,63 @@ class BootedContractsTest < Minitest::Test
       assert_match(/^  def headers: .* -> untyped$/, File.read(metal))
       _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
       assert_includes out, "ActionController::Metal method headers: sigfactory has a type for it, and here it is defined in config/initializers/headers.rb, not in actionpack/#{METAL}, so it stays untyped\n"
+    end
+  end
+  # A contract on Ruby's own reader of a variable, as attr_internal makes
+  # AbstractController::Base#action_name: the booted shop says which
+  # variable the reader reads, and the type stands while the method is
+  # that reader and no file of the app writes the variable.
+  def action_names(dir)
+    path = "AbstractController::Base#controller_path@0"
+    body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
+    [C::Contract.new(name: "action names", premises: [premise("actionpack", PATHS, path, [body])],
+                     typed: [C::Member.new(owner: "AbstractController::Base", name: "action_name", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String",
+                                           defined_by: nil, statement: nil, reads: "@_action_name")],
+                     assumed: ["the controller runs inside a request that dispatch set"])]
+  end
+
+  def test_a_reader_is_typed_while_it_reads_the_variable_that_only_the_library_writes
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      contracts = action_names(dir)
+      base = File.join(dir, "sig/sigfactory/abstract_controller/base.rbs")
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      held = Sigfactory::Workspace.new(dir).facts.typed_methods.find { _1.name == "action_name" }
+      assert_equal ["defined", "@_action_name"], [held.state, held.reads]
+      assert_includes File.read(base), "  def action_name: () -> ::String\n"
+      code, out, = Shop.sigfactory(dir, "assumed", contracts: contracts)
+      assert_equal 0, code
+      assert_includes out, "AbstractController::Base#action_name: the controller runs inside a request that dispatch set\n"
+
+      # A file of the app writes the variable too.
+      Probe.write(dir, "app/services/renamer.rb", <<~RUBY)
+        class Renamer
+          def rename(controller) = controller.instance_variable_set(:@_action_name, :index)
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      assert_match(/^  def action_name: \(\) .* -> untyped$/, File.read(base))
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "AbstractController::Base method action_name: sigfactory has a type for it as a reader of @_action_name, " \
+                           "and a file of the app writes @_action_name (app/services/renamer.rb), so it stays untyped\n"
+      _, out, = Shop.sigfactory(dir, "assumed", contracts: contracts)
+      refute_includes out, "action_name"
+      File.delete(File.join(dir, "app/services/renamer.rb"))
+
+      # The app makes the name a def.
+      Probe.write(dir, "config/initializers/action_name.rb", <<~RUBY)
+        ActiveSupport.on_load(:action_controller) do
+          AbstractController::Base.class_eval { def action_name = @_action_name.to_s }
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      assert_nil Sigfactory::Workspace.new(dir).facts.typed_methods.find { _1.name == "action_name" }.reads
+      assert_match(/^  def action_name: \(\) .* -> untyped$/, File.read(base))
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "AbstractController::Base method action_name: sigfactory has a type for it, and here it is no attribute reader of @_action_name, which the type is for, so it stays untyped\n"
     end
   end
 end

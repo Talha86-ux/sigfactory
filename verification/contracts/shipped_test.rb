@@ -7,7 +7,7 @@
 # root, one method given twice, a method with no def, a method no file
 # defines, a member with no locked gems to read, a contract that stands
 # on no gem, and a statement that defines a method that no file or two
-# files hold, or that attr_internal is.
+# files hold, and a reader of a variable with a writer that by: leaves out.
 
 require "minitest/autorun"
 require "tmpdir"
@@ -73,14 +73,14 @@ end
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
-    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil)
-    expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])])
+    member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil)
+    expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.
     stand_in = { "ParcelPost::Stamp#code" => member.with(type: "() -> ::Integer") }
     assert_equal expected, text(dir, cache: nil, members: stand_in)
     assert_match(/the committed file has no member of ParcelPost::Stamp#code/, refusal(dir, cache: nil, members: {}))
-    assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])], C.read(expected)
+    assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])], C.read(expected)
   end
 
   def test_a_method_the_reviewed_list_does_not_hold_is_refused
@@ -126,7 +126,9 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil }], contract.gives
+    assert_match(/reads: names an instance variable/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "seal") }.message)
+    assert_match(/reads: goes without defined_by: and shape:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#seal", "() -> ::String", by: "ParcelPost::Stamp#code", reads: "@_seal", defined_by: "attr_internal :seal", shape: "()") }.message)
     assert_match(/defined_by: and shape: go together/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#tag", "() -> ::String", by: "ParcelPost::Stamp#code", defined_by: "delegate :tag, to: :label") }.message)
   end
 
@@ -152,6 +154,49 @@ end
     message = locked({ STAMP => LINES, SHEET => TWICE }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message }
     assert_match(/which parcel_post\/#{STAMP}:3 and parcel_post\/#{SHEET}:3 hold: stand on one/, message)
     dir = root("gems/parcel_post/stamp_seals" => HEAD + by_line("ParcelPost::Stamp#seal", "attr_internal :seal"))
-    assert_match(/a reader that attr_internal makes: .*Module\.attr_internal_naming_format as a premise of run time/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
+    assert_match(/a reader that attr_internal makes: .*name the variable with reads:/, locked({ STAMP => LINES }) { assert_raises(Contracts::Shipped::Refused) { text(dir) }.message })
+  end
+  SEALS = "module ParcelPost\n  class Stamp\n    attr_internal :seal\n    def code(size = 1) = @code\n    def press(seal) = @_seal = seal\n  end\nend\n"
+  PRESS = "parcel_post #{STAMP} ParcelPost::Stamp#press@0"
+
+  def by_reader(by) = %(    gives "ParcelPost::Stamp#seal", "() -> ::String", by: #{by.inspect}, reads: "@_seal"\n    at_run_time "the stamp", assumed: "a stamp is pressed before it is read"\n)
+
+  # The gem's files the scan of writers reads, in place of the archives of
+  # a cache.
+  def sealed(dir, **options)
+    sources = { STAMP => SEALS }
+    locked(sources) { assert_raises(Contracts::Shipped::Refused) { text(dir, **options) }.message }
+  end
+
+  def mentioning(files)
+    original = Contracts::Shipped.method(:mentioning)
+    Contracts::Shipped.define_singleton_method(:mentioning) { |_lock, _cache, _name, variable| files.select { _2.include?(variable) } }
+    yield
+  ensure
+    Contracts::Shipped.define_singleton_method(:mentioning, original)
+  end
+
+  # Ruby's own reader of a variable is named by its variable, and every
+  # def of the gem that writes the variable stands in by:, so the type is
+  # what those write; what the contract assumes ships with it.
+  def test_a_reader_ships_with_its_variable_and_every_writer_stands_by_it
+    reviewed = REVIEWED.merge(PRESS => { "claim" => "press writes the seal it is given.", "reviewed" => { "cc" => "parcel_post-1.2.0" } })
+    dir = root("gems/parcel_post/stamp_sealed" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"]))
+    shipped = mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(dir, reviewed:) } }
+    contract = C.read(shipped).first
+    assert_equal [STAMP, "()", "@_seal", nil], contract.typed.first.then { [_1.path, _1.shape, _1.reads, _1.defined_by] }
+    assert_equal ["a stamp is pressed before it is read"], contract.assumed
+
+    dir = root("gems/parcel_post/stamp_unpressed" => HEAD + by_reader(["ParcelPost::Stamp#code"]))
+    message = mentioning({ STAMP => SEALS }) { sealed(dir, reviewed:) }
+    assert_match(/as a reader of @_seal, which ParcelPost::Stamp#press also writes: put each in by:/, message)
+    other = { "lib/parcel_post/press.rb" => "module ParcelPost\n  class Press\n    def stamp(it) = it.instance_variable_set(:@_seal, :wax)\n  end\nend\n" }
+    message = mentioning({ STAMP => SEALS }.merge(other)) { sealed(root("gems/parcel_post/stamp_waxed" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"])), reviewed:) }
+    assert_match(/which ParcelPost::Press#stamp also writes/, message)
+    loose = { STAMP => SEALS, "lib/parcel_post/boot.rb" => "ParcelPost::Stamp.new.instance_variable_set(\"@_seal\", :wax)\n" }
+    message = mentioning(loose) { sealed(root("gems/parcel_post/stamp_loose" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"])), reviewed:) }
+    assert_match(%r{parcel_post lib/parcel_post/boot\.rb:1 writes @_seal outside a def}, message)
+    message = mentioning({ STAMP => SEALS }) { sealed(root("gems/parcel_post/stamp_inks" => HEAD + by_reader(["ParcelPost::Stamp#code"]).sub("#seal", "#ink")), reviewed:) }
+    assert_match(/no file it stands on in the shop's lock names ink in a call of attr_reader/, message)
   end
 end

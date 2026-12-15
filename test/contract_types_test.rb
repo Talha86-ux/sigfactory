@@ -14,8 +14,8 @@ class ContractTypesTest < Minitest::Test
   OWNER = "AbstractController::Base"
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa])
-  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil)
-  PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER])
+  MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil)
+  PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], assumed: [])
 
   FILE = "abstract_controller/base.rbs"
   UNTYPED = "  def controller_path: () ?{ (untyped) -> untyped } -> untyped\n"
@@ -31,7 +31,7 @@ class ContractTypesTest < Minitest::Test
   # the ones under which it stands.
   def facts(body: {}, held: {}, base: Shop.facts)
     answer = { gem: "actionpack", version: "8.1.0", path: PATH, key: PREMISE.key, digest: "aa", state: "active", detail: nil }.merge(body)
-    typed = { owner: OWNER, name: "controller_path", state: "defined", gem: "actionpack", path: PATH, defined_as: "def", defined_by: nil, ahead: [] }.merge(held)
+    typed = { owner: OWNER, name: "controller_path", state: "defined", gem: "actionpack", path: PATH, defined_as: "def", defined_by: nil, reads: nil, ahead: [] }.merge(held)
     base.with(bodies: [F::Body.new(**answer)], typed_methods: [F::TypedMethod.new(**typed)])
   end
 
@@ -107,9 +107,9 @@ class ContractTypesTest < Minitest::Test
     assert_equal ["declare controller_path on the app's class in the app's own signature files if you know its type there"],
                  fixes(facts(held: { ahead: [ahead("LoudPath", "module")] }))
 
-    takes = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(shape: "(untyped format)", type: "(::Symbol format) -> ::String")])
+    takes = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(shape: "(untyped format)", type: "(::Symbol format) -> ::String")], assumed: [])
     assert_equal frame.("it takes (), not (untyped format)"), reasons(facts, [takes])
-    names = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(type: "() -> ::AbstractController::Path")])
+    names = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(type: "() -> ::AbstractController::Path")], assumed: [])
     assert_equal frame.("its type names AbstractController::Path, which no signature the app reads declares"), reasons(facts, [names])
     assert_equal plain, written(facts, [names]).fetch(FILE)
   end
@@ -131,7 +131,7 @@ class ContractTypesTest < Minitest::Test
   # the skeleton does not write has nothing to type.
   def test_a_contract_adds_nothing_to_what_the_skeleton_does_not_write
     elsewhere = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(owner: "AbstractController::Paths"), MEMBER.with(name: "controller_route"),
-                                                                             MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")])
+                                                                             MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")], assumed: [])
     assert_equal written(Shop.facts, []), written(facts, [elsewhere])
     assert_equal Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines), Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [elsewhere])
   end
@@ -141,7 +141,7 @@ class ContractTypesTest < Minitest::Test
   # the app answers a def.
   def test_the_line_that_defines_the_method_is_the_one_that_was_checked
     frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
-    line = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :class")])
+    line = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(defined_by: "dd", statement: "delegate :controller_path, to: :class")], assumed: [])
     statement = { defined_as: "statement", defined_by: "dd" }
     assert_equal plain.sub(UNTYPED, TYPED), written(facts(held: statement), [line]).fetch(FILE)
     assert_empty reasons(facts(held: statement), [line])
@@ -155,5 +155,28 @@ class ContractTypesTest < Minitest::Test
       assert_equal plain, written(facts(held: held)).fetch(FILE), held.inspect
       assert_equal frame.(no_def), reasons(facts(held: held))
     end
+  end
+  # A type of Ruby's own reader of a variable is written where the app's
+  # method reads that variable, wherever the line that made it is, and
+  # nowhere a file of the app writes the variable too.
+  def test_a_reader_is_typed_where_it_reads_the_variable_and_only_the_library_writes_it
+    frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
+    reader = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(reads: "@_controller_path")], assumed: ["a request is under way"])
+    held = { gem: "activesupport", path: "lib/active_support/core_ext/module/attr_internal.rb", defined_as: "statement", defined_by: "ff", reads: "@_controller_path" }
+    assert_equal plain.sub(UNTYPED, TYPED), written(facts(held: held), [reader]).fetch(FILE)
+    assert_empty reasons(facts(held: held), [reader])
+    assert_equal [["#{OWNER}#controller_path", "a request is under way"]], Sigfactory::Signatures.assumed(facts(held: held), Shop.declarations, Shop.outlines, [reader])
+    assert_equal frame.("it is no attribute reader of @_controller_path, which the type is for"), reasons(facts(held: held.merge(reads: nil)), [reader])
+    assert_equal frame.("it reads @controller_path, not @_controller_path"), reasons(facts(held: held.merge(reads: "@controller_path")), [reader])
+    assert_empty Sigfactory::Signatures.assumed(facts(held: held.merge(reads: nil)), Shop.declarations, Shop.outlines, [reader])
+    # A method of the same name that reads a variable is no def.
+    assert_equal frame.("it is an attribute reader of @controller_path, not the method sigfactory checked"), reasons(facts(held: { reads: "@controller_path" }))
+
+    app = { "@_controller_path" => "app/controllers/orders_controller.rb" }
+    untyped = Sigfactory::Signatures.untyped(facts(held: held), Shop.declarations, Shop.outlines, [reader], written: app).select { |owner, entry| owner == OWNER && entry.subject == "method controller_path" }
+    assert_equal [["sigfactory has a type for it as a reader of @_controller_path, and a file of the app writes @_controller_path (app/controllers/orders_controller.rb), so it stays untyped",
+                   "leave @_controller_path to actionpack, or declare controller_path on the app's class in the app's own signature files if you know its type there"]],
+                 untyped.map { [_2.reason, _2.fix] }
+    assert_equal plain, Sigfactory::Signatures.of(facts(held: held), Shop.declarations, Shop.outlines, [reader], written: app).fetch(FILE)
   end
 end

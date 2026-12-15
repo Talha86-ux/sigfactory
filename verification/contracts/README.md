@@ -87,7 +87,7 @@ The head says what the contract stands on, in words that every tool reads from t
 | `observed_by` | The conformances that run the methods the contract reads |
 | `assumes` | What the contract takes for true of an application without a check |
 | `certifies_with` | The contracts whose Lean models the certificate uses beside the contract's own, where a checker that another model proves decides on lines this contract wrote. `certify` names such a checker as `lean.of("routes", "sameCases")` |
-| `gives` | A type the gem ships for one method of a library, as `gives "Owner#name", TYPE, by: ["Owner#name"]`. See "What the gem ships" |
+| `gives` | A type the gem ships for one method of a library, as `gives "Owner#name", TYPE, by: ["Owner#name"]`, with `defined_by:` and `shape:` for a method a statement defines, or `reads:` for Ruby's own reader of a variable. See "What the gem ships" |
 
 The three methods:
 
@@ -134,7 +134,17 @@ gives "ActionController::Metal#headers", HEADERS, by: ["ActionDispatch::Response
 
 The builder finds the statement once in the files the contract stands on and keeps its digest. The type then stands in an application only while the line Ruby names as the method's source location holds a statement with that digest, and a type of a def only while that line is a def. `shape:` is what the untyped skeleton writes for the method, since no def gives it.
 
-The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a reader that `attr_internal` makes (Ruby names one shared line of Active Support for each, so its type needs the naming format as a premise of run time), and a contract under `shapes/`.
+Ruby's own reader of an instance variable, such as one that `attr_internal` makes, has no def and shares its line with every other reader of that call. Name the variable it reads:
+
+```ruby
+gives "ActionController::Metal#request", REQUEST, by: ["ActionController::Metal#dispatch", ...], reads: "@_request"
+```
+
+The application answers which variable each asked method reads, from the method object: a method with no instruction sequence, no parameter, and a source location is Ruby's reader of the variable its original name names. The type stands only where the answer is that variable, and a type of any other method never stands where the answer is a reader. The type of a reader is the type of what was written to its variable, so the builder scans every Ruby file of the contract's gems in the shop's lock for writes of it (an assignment of any kind, or `instance_variable_set` with the name as a literal) and refuses a def that writes it and is not in `by:`, and a write outside a def. In an application, a file of the checked code that writes the variable the same ways keeps the method untyped. A write with a computed name is seen by neither: the contract says so with `at_run_time ..., assumed:`.
+
+Each `at_run_time ..., assumed:` sentence ships with the contract, and `sigfactory assumed` prints it for an application where a member of the contract is written.
+
+The builder refuses a `by:` method that the list does not hold or holds with no claim, a type that is no RBS method type or names a class not from the root, one method that two contracts give, a method with no def and no `defined_by:`, a statement that no file or two files hold, a reader that `attr_internal` makes named by `defined_by:` (Ruby names one shared line of Active Support for each: name its variable with `reads:`), a reader that no call names once in the files the contract stands on, a writer of its variable that `by:` leaves out, and a contract under `shapes/`.
 It never adds a body to the list: read the body with `dependencies/method_review.rb` first.
 
 ## The conformance

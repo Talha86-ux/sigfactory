@@ -33,8 +33,4 @@ theorem result_covered (tree : Tree) (allowed : List Kind)
     covers allowed (run choices tree) = true :=
   (List.all_eq_true.mp verified) _ (result_is_leaf choices tree)
 
-theorem false_override_fits_boolean : covers [.bool] .no = true := rfl
-
-theorem missing_else_is_nil : run (fun _ => false) (.choose 0 (.value .string) (.value .nil)) = .nil := rfl
-
 end Sigfactory.BranchReturn

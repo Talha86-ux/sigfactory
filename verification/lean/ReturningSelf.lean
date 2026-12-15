@@ -12,6 +12,7 @@ def run {Receiver : Type} (body : Body Receiver) (receiver : Receiver) : Receive
 def Preserves {Receiver : Type} (body : Body Receiver) : Prop :=
   ∀ receiver : Receiver, run body receiver = receiver
 
+-- This restates the definition of run; returning_self_certificates.rb invokes it by name.
 theorem identity {Receiver : Type} : Preserves (Body.identity : Body Receiver) :=
   fun _ => rfl
 

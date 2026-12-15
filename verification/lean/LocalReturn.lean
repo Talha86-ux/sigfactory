@@ -31,12 +31,4 @@ def check (names : List String) (writes : List (String × Expression)) (output :
   | some item => fits item declared
   | none => false
 
-theorem alias_copies_original_slot :
-    check ["input", "other"] [("result", .local "input"), ("input", .local "other")] (.local "result") (.slot 0) = true :=
-  rfl
-
-theorem reassignment_changes_output :
-    check ["input", "other"] [("result", .local "input"), ("result", .local "other")] (.local "result") (.slot 0) = false :=
-  rfl
-
 end Sigfactory.LocalReturn

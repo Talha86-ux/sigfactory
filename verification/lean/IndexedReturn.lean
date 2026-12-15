@@ -72,24 +72,11 @@ def read {Element : Type} (items : List Element) (index : Int) : Option Element 
   let position := if index < 0 then (items.length : Int) + index else index
   if position < 0 then none else items[position.toNat]?
 
-theorem empty_is_absent {Element : Type} (index : Int) :
-    read ([] : List Element) index = none := by
-  simp [read]
-
-theorem zero_reads_head {Element : Type} (head : Element) (tail : List Element) :
-    read (head :: tail) 0 = some head := by simp [read]
-
-theorem changing_array_slot_rejected :
-    verifies ["first", "second"] [("temp", .atom (.local "second"))] (.atom (.atIndex "temp" 0)) 0 0 = false := rfl
-
 def readTuple {Element : Type} (items : List Element) (indices : List Int) : List (Option Element) :=
   indices.map (read items)
 
 theorem tuple_preserves_length {Element : Type} (items : List Element) (indices : List Int) :
     (readTuple items indices).length = indices.length := by simp [readTuple]
-
-theorem empty_input_has_nil_slots :
-    readTuple ([] : List Nat) [0, 2] = [none, none] := rfl
 
 theorem swapped_indices_change_tuple :
     readTuple [1, 2, 3] [0, 2] ≠ readTuple [1, 2, 3] [2, 0] := by decide

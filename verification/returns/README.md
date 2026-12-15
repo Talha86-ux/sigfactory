@@ -335,9 +335,8 @@ The shop conformance checks the installed method, varies one argument at
 a time and checks identity for the projected values. It also checks
 array length and that repeated calls return distinct arrays. The
 Steep probes use the declared tuple and reject a wrong result type.
-[DependencyTuple.lean](../lean/DependencyTuple.lean) proves that the model
-preserves the tuple when the recorded slots and literal classes
-match the generated RBS. A swapped slot supplies a counterexample.
+[DependencyTuple.lean](../lean/DependencyTuple.lean) checks that the
+recorded slots and literal classes match the generated RBS. A swapped slot supplies a counterexample.
 
 ## Returning hashes with fixed keys
 

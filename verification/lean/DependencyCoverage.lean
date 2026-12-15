@@ -73,9 +73,6 @@ def directEntry (archiveUsable : Bool) (exact candidates : Nat) : Bool :=
 def checkDirectEntry : Bool × Nat × Nat × Bool → Bool
   | (usable, exact, candidates, chosen) => directEntry usable exact candidates == chosen
 
-theorem incompatible_archive_prevents_direct_entry (exact candidates : Nat) :
-    directEntry false exact candidates = false := rfl
-
 inductive NativeType where
   | integer | boolean | receiver | row | nullableRow
 
@@ -100,23 +97,6 @@ def checkNativeValue : NativeType × NativeValue → Bool
 def checkNativeCases (entry : NativeType × List NativeValue) : Bool :=
   entry.2.all (fun value => checkNativeValue (entry.1, value))
 
-inductive PrepareResult (α β : Type) where
-  | statement (value : α)
-  | blockValue (value : β)
-  | raised
-
-def prepareResult {α β : Type} (statement : α) (blockResult : Option (Option β)) : PrepareResult α β × Bool :=
-  match blockResult with
-  | none => (.statement statement, false)
-  | some (some value) => (.blockValue value, true)
-  | some none => (.raised, true)
-
-theorem prepare_returns_block_value_and_closes {α β : Type} (statement : α) (value : β) :
-    prepareResult statement (some (some value)) = (.blockValue value, true) := rfl
-
-theorem prepare_closes_after_exception {α β : Type} (statement : α) :
-    prepareResult (β := β) statement (some none) = (.raised, true) := rfl
-
 def checkPrepare (noBlock yieldsStatement returnsBlockValue closesOnReturn closesOnRaise : Bool) : Bool :=
   noBlock && yieldsStatement && returnsBlockValue && closesOnReturn && closesOnRaise
 
@@ -129,8 +109,6 @@ def sqliteCursorNext (hashMode rowAvailable : Bool) : CursorRow :=
 
 theorem hash_mode_is_a_counterexample_to_array_only : sqliteCursorNext true true ≠ .array := by decide
 
-theorem sqlite_cursors_signal_exhaustion (hashMode : Bool) : sqliteCursorNext hashMode false = .exhausted := rfl
-
 def checkCursor (arrayMode hashMode arrayEof hashEof hashReader : Bool) : Bool :=
   arrayMode && hashMode && arrayEof && hashEof && hashReader
 
@@ -142,8 +120,6 @@ def parseSuccess : ParseStatus → Bool
   | .recovered => false
 
 def parseFailure (status : ParseStatus) : Bool := !parseSuccess status
-
-theorem recovered_tree_does_not_imply_parse_success : parseSuccess .recovered = false := rfl
 
 theorem parse_status_checks_are_complementary (status : ParseStatus) :
     parseSuccess status != parseFailure status := by

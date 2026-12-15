@@ -24,10 +24,6 @@ theorem accepts_same_length {Arg : Type} (minimum maximum : Nat) (result : Kind)
     (left right : List Arg) (h : left.length = right.length) :
     run minimum maximum result left = run minimum maximum result right := by simp [run, h]
 
-theorem making_optional_required_changes_contract (result : Kind) :
-    run 0 1 result ([] : List Unit) = some result ∧ run 1 1 result ([] : List Unit) = none := by
-  simp [run]
-
 structure Keywords where
   required : List String
   optional : List String

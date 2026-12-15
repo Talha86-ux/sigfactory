@@ -359,6 +359,25 @@ module Renamable
         end
       end
     end
+    # Every method's verdict, so two runs compare method by method, and the
+    # template lines that spell a renamable method's name, so a person can
+    # read whether a rename that a template does not block is right. Both
+    # stay in the job artifact, out of the public table.
+    File.open("#{output}/verdicts.jsonl", "w") do |file|
+      done.each { file.puts JSON.generate([_1.target, _1.renamable, _1.blockers.map { |row| shape(row["reason"]) }.uniq.sort]) }
+    end
+    root = File.expand_path("checked", run_folder)
+    views = Dir.glob("app/views/**/*", base: root).select { File.file?(File.join(root, _1)) && !_1.end_with?(".rb") }
+    texts = views.to_h { [_1, File.read(File.join(root, _1), encoding: "UTF-8").scrub.lines] }
+    File.open("#{output}/template_spellings.jsonl", "w") do |file|
+      renamable.each do |answer|
+        bare = answer.target[/[#.](.+)\z/, 1].to_s.delete_suffix("=")
+        word = /(?<![\w@$])#{Regexp.escape(bare)}(?![\w])/
+        texts.each do |path, list|
+          list.each_with_index { |text, i| file.puts JSON.generate([answer.target, path, i + 1, text.strip[0, 200]]) if text.match?(word) }
+        end
+      end
+    end
     lines = ["# tydy refs on #{File.basename(run_folder)}", ""]
     table(lines, %w[verdict methods], [
       ["asked", counts["asked"]],

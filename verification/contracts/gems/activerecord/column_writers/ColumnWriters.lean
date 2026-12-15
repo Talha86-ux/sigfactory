@@ -1,3 +1,5 @@
+import Names
+
 -- The model of a record's column writers: Active Model assigns each key
 -- of a hash by calling its writer (`public_send("#{key}=", value)`), so
 -- a column writer takes and returns the type of its `create_attributes`
@@ -5,6 +7,8 @@
 -- the application confirms no custom writer above Active Record.
 
 namespace Sigfactory.ColumnWriters
+
+open Sigfactory.Names
 
 /-- Active Model assigns a hash by calling each key's writer in turn
 (`public_send("#{key}=", value)`), so a writer takes what the hash field
@@ -42,6 +46,25 @@ theorem verified_writer_present (guarded : Bool) (actual expected : List (String
     writerMatches actual pair.1 pair.2 = true := by
   simp [writersVerified] at ok
   exact ok.2 pair.1 pair.2 mem
+
+/-! The checker over 60 columns looks each expected writer up among the
+written ones: thousands of string comparisons, which the kernel makes byte
+by byte. A certificate proves `writersVerified` by deciding
+`writersVerifiedKey`, the same checker over the numbers of the column
+names, which decides the same (`writersVerified_keyed`). -/
+
+/-- `writerMatches` over the numbers of the column names. -/
+def writerMatchesKey (actual : List (Nat × String)) (column : Nat) (type : String) : Bool :=
+  actual.any (fun pair => pair.1 == column && pair.2 == type)
+
+/-- `writersVerified` over the numbers of the column names. -/
+def writersVerifiedKey (guarded : Bool) (actual : List (Nat × String)) (expected : List (Nat × String)) : Bool :=
+  (expected.isEmpty || guarded) && expected.all (fun pair => writerMatchesKey actual pair.1 pair.2)
+
+theorem writersVerified_keyed (guarded : Bool) (actual expected : List (String × String)) :
+    writersVerifiedKey guarded (keyed actual) (keyed expected) = writersVerified guarded actual expected := by
+  simp only [writersVerifiedKey, writersVerified, writerMatchesKey, writerMatches, keyed, List.any_map,
+    List.all_map, Function.comp_def, key_beq, List.isEmpty_map]
 
 /-- A value as the conformance prints it with Ruby's `inspect`: nil is
 not the empty string. -/

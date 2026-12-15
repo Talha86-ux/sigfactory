@@ -101,7 +101,7 @@ module Contracts
         end
         pairs = ->(list) { lean.list(list.map { |key, type| lean.tuple(lean.word(key), lean.string(type)) }) }
         lean.decide "writersVerified", guarded ? "true" : "false", pairs.(actual), pairs.(expected),
-          about: "#{model.fetch('name')}: every column writer matches its create_attributes field under a guard"
+          about: "#{model.fetch('name')}: every column writer matches its create_attributes field under a guard", via: "writersVerified_keyed"
       end
     end
 

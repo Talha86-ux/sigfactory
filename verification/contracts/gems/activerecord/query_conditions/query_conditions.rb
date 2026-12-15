@@ -132,8 +132,13 @@ module Contracts
       # besides its own, such as a relation, which Active Record reads as a
       # subquery on any key (contracts/gems/activerecord/subqueries).
       relation = sheet.facts[:where_relation]
+      # A contract before this one may say that the primary key also takes
+      # a String, which Active Record reads through the key's type
+      # (contracts/gems/activerecord/integer_keys).
+      strings = sheet.facts[:key_strings]
       query_fields = query_types.map { |key, type|
-        "?#{key}: #{associations.include?(key) ? where_association(type) : where_column(type)}#{" | #{relation}" if relation}"
+        text = " | #{strings} | ::Array[#{strings}]" if strings && key == "id"
+        "?#{key}: #{associations.include?(key) ? where_association(type) : where_column(type)}#{text}#{" | #{relation}" if relation}"
       }.join(", ")
       # A column no type is read for, such as a float, and a belongs_to the
       # contract did not resolve still name a condition Active Record reads:
@@ -187,8 +192,8 @@ module Contracts
         "  def first: #{Sigfactory::Registry.finder_types(target).join("\n           | ")}\n" \
         "  def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{target}?\n", on: %i[relation])
       sheet.found(class_where:, class_create:)
-      keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type: } } +
-        loose_keys.map { { name: _1, kind: :loose, type: "untyped" } }
+      keys = query_types.map { |key, type| { name: key, kind: associations.include?(key) ? :association : :column, type:, strings: !!(strings && key == "id") } } +
+        loose_keys.map { { name: _1, kind: :loose, type: "untyped", strings: false } }
       { name: sheet.name, fields: sheet.write, keys:, joined:, table_key:, relation:, class_where:, class_create:, collection: sheet.facts.fetch(:collection) }
     end
 
@@ -218,6 +223,14 @@ module Contracts
       probe.refuses "#{owner}.create!([{ id: 1 }])", as: owner
       # A string range is not a range of the integer column.
       probe.refuses "#{owner}.where(id: \"a\"..\"z\")", because: "Ruby::UnresolvedOverloading"
+      # Where a contract before this one said that the id takes a String
+      # (contracts/gems/activerecord/integer_keys): a String and a list of
+      # them, and a Symbol, which the key still refuses.
+      row = report.fetch("models").find { |model| model.fetch("class_where") && model.fetch("keys").any? { _1.fetch("strings") } } or return
+      owner = "::#{row.fetch('name')}"
+      probe.accepts "#{owner}.where(id: \"1\").exists?", as: "bool"
+      probe.accepts "#{owner}.where(id: [\"1\", \"2\"]).exists?", as: "bool"
+      probe.refuses "#{owner}.where(id: :one)", because: "Ruby::UnresolvedOverloading"
     end
 
     # The overloads of each method the contract writes, by the tag the
@@ -290,7 +303,7 @@ module Contracts
       def key(lean, row)
         type = row.fetch("type")
         "{ name := #{lean.word(row.fetch('name'))}, kind := #{lean.tag(row.fetch('kind').to_sym)}, simple := #{simple_optional?(type)}, " \
-          "integer := #{type == '::Integer?'}, time := #{type == TIME_INPUT} }"
+          "integer := #{type == '::Integer?'}, time := #{type == TIME_INPUT}, strings := #{row.fetch('strings', false)} }"
       end
 
       # The written query record, in the words of the model: each field
@@ -325,7 +338,8 @@ module Contracts
         listed = RBS::Parser.parse_type("::Array[#{type}]")
         return [".other"] unless given.first(own.size) == own && given[own.size] == listed
         inner = type.delete_suffix("?")
-        forms = { ".set" => "::Set[#{type}]", ".range" => "::Range[(#{inner} | nil)]", ".record" => "::ActiveRecord::Base", ".timeRange" => TIME_RANGE, ".subquery" => relation }.compact
+        forms = { ".set" => "::Set[#{type}]", ".range" => "::Range[(#{inner} | nil)]", ".record" => "::ActiveRecord::Base", ".string" => "::String", ".strings" => "::Array[::String]",
+          ".timeRange" => TIME_RANGE, ".subquery" => relation }.compact
           .transform_values { RBS::Parser.parse_type(_1) }
         [".listed"] + given.drop(own.size + 1).map { |arm| forms.key(arm) || ".other" }
       end

@@ -23,20 +23,20 @@ class QueryConditionsCertificateTest < Minitest::Test
 
   COLUMNS = { "id" => "::Integer?", "label" => "::String?", "seen_at" => TIME }.freeze
 
-  def sheet(columns, relation: nil)
+  def sheet(columns, relation: nil, strings: nil)
     klass = Schema.parse("class Parcel < ApplicationRecord\nend").first
     model = { table: "parcels", blocked: [], columns: columns.map { |name, type| { name:, type: } } + [{ name: "weight" }],
       associations: [{ kind: :belongs_to, name: "shelf", type: "::Shelf?" }] }
     PortableModelSheet.new("Parcel", model, klass).tap do |sheet|
       columns.merge("shelf" => "::Shelf?").each { |key, type| sheet.key(key, write: type, where: type, pluck: type) }
-      sheet.found(collection: true, where_relation: relation)
+      sheet.found(collection: true, where_relation: relation, key_strings: strings)
     end
   end
 
   # What the contract writes for the columns, as the stage writes it, and
   # the report it notes.
-  def output(columns = COLUMNS, relation: nil, joined: false)
-    parcel = sheet(columns, relation:)
+  def output(columns = COLUMNS, relation: nil, joined: false, strings: nil)
+    parcel = sheet(columns, relation:, strings:)
     models = [parcel]
     if joined
       shelf = PortableModelSheet.new("Shelf", { table: "shelves", stem: "shelf", columns: [], associations: [] }, parcel.klass)
@@ -71,6 +71,22 @@ class QueryConditionsCertificateTest < Minitest::Test
       "an overload changed: destroy_all that gives untyped" => ["  def destroy_all: () -> ::Array[::Parcel]\n", "  def destroy_all: () -> untyped\n"],
       "an overload changed: where.not that takes untyped" => ["  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n", "  def not: (untyped) -> ::Parcel::_Query\n"]
     ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
+  end
+
+  # An id that the integer keys contract says takes a String has the
+  # String and a list of them after the record, and no other key has them.
+  def test_an_id_that_takes_a_string_has_both_arms_and_only_there
+    text, report = output(strings: "::String")
+    assert_includes text, "?id: ::Integer? | ::Array[::Integer?] | ::Set[::Integer?] | ::Range[(::Integer | nil)] | ::ActiveRecord::Base | ::String | ::Array[::String],"
+    assert_certificate(
+      "a String left out of the id" => [" | ::ActiveRecord::Base | ::String | ::Array[::String], ?label", " | ::ActiveRecord::Base | ::Array[::String], ?label"],
+      "a list of Strings left out of the id" => [" | ::ActiveRecord::Base | ::String | ::Array[::String], ?label", " | ::ActiveRecord::Base | ::String, ?label"],
+      "a String added to another key" => ["?label: ::String? | ::Array[::String?] | ::Set[::String?] | ::Range[(::String | nil)],",
+        "?label: ::String? | ::Array[::String?] | ::Set[::String?] | ::Range[(::String | nil)] | ::String | ::Array[::String],"]
+    ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
+    plain, plain_report = output
+    taken, = certify(plain.sub(" | ::ActiveRecord::Base, ?label", " | ::ActiveRecord::Base | ::String | ::Array[::String], ?label"), plain_report)
+    refute taken
   end
 
   def test_a_negated_table_requires_its_own_record_and_a_copy_keeps_the_receiver

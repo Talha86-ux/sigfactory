@@ -94,6 +94,17 @@ class QueryConditionsTest < Minitest::Test
     assert_equal "::String | ::Integer | nil | ::Array[::String | ::Integer | nil]", rule.where_column("::String | ::Integer | nil")
   end
 
+  # The integer keys contract says that the id key takes a String too;
+  # no other key does.
+  def test_an_id_key_that_takes_a_string_takes_one_and_a_list
+    parcel = sheet("")
+    parcel.found(key_strings: "::String")
+    written("query_conditions", models: [parcel], sources: {}, seen: SEEN)
+    where = parcel.members(:model)[/type query_attributes = .*$/]
+    assert_includes where, "?id: ::Integer? | ::Array[::Integer?] | ::Set[::Integer?] | ::Range[(::Integer | nil)] | ::ActiveRecord::Base | ::String | ::Array[::String],"
+    assert_includes where, "?label: ::String? | ::Array[::String?] | ::Set[::String?] | ::Range[(::String | nil)],"
+  end
+
   def test_the_members_stand_only_on_what_the_conformance_saw
     assert_raises(RuntimeError) { written("query_conditions", models: [sheet("")], sources: {}, seen: SEEN.merge("record_id" => false)) }
   end

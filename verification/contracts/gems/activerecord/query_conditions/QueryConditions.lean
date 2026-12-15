@@ -2,7 +2,8 @@
 -- query record is a typed column, a typed belongs_to, or a loose key whose
 -- value stays untyped, and the rule gives each the values Active Record
 -- reads for it: the type and a list of it, then a Set and a range for one
--- class or nil, a record for an integer id, and a range of times for a
+-- class or nil, a record for an integer id, a String and a list of them
+-- for an id that a contract says takes one, and a range of times for a
 -- datetime. The table's own key holds the same record again. The create
 -- record holds each key of the model's writes, none required. The
 -- checkers hold the written records and overloads to the rule.
@@ -15,13 +16,15 @@ inductive Kind where
   deriving DecidableEq
 
 /-- One key of the query record, with what its type says: one class or
-nil (`simple`), the integer id (`integer`), or a datetime (`time`). -/
+nil (`simple`), the integer id (`integer`), or a datetime (`time`); and
+whether a contract said that the key takes a String too (`strings`). -/
 structure Key where
   name : String
   kind : Kind
   simple : Bool
   integer : Bool
   time : Bool
+  strings : Bool
   deriving DecidableEq
 
 /-- One alternative of a written value. -/
@@ -30,6 +33,8 @@ inductive Arm where
   | set
   | range
   | record
+  | string
+  | strings
   | timeRange
   | subquery
   | untyped
@@ -43,7 +48,8 @@ def arms (key : Key) : List Arm :=
   | .association => if key.simple then [.listed, .set] else [.listed]
   | .column =>
     if key.time then [.listed, .timeRange]
-    else if key.simple then [.listed, .set, .range] ++ (if key.integer then [.record] else [])
+    else if key.simple then
+      [.listed, .set, .range] ++ (if key.integer then [.record] else []) ++ (if key.strings then [.string, .strings] else [])
     else [.listed]
 
 /-- The values of a key, with the relation every typed key takes where a

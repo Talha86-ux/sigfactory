@@ -606,6 +606,18 @@ A relation is a value of any where key, column or belongs_to, and is read as a s
 - Takes for true: A model whose table has the implicit id column does not set another primary key outside its class body
 - Lean model: [Subqueries.lean](gems/activerecord/subqueries/Subqueries.lean)
 
+### integer_keys
+
+The implicit integer id of a model takes a String where it takes an Integer: Active Record serializes it through the key's type, a numeric String to its to_i and any other String to no row, so the result is the record an Integer gives, or none.
+
+- Folder: [gems/activerecord/integer_keys](gems/activerecord/integer_keys/)
+- Reads the signatures after: `subqueries`
+- Stands on activemodel: 3 lines of 2 files
+- Stands on activerecord: 20 lines of 9 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: A model with the implicit id column does not set another primary key or another type for id outside its class body
+- Lean model: none
+
 ## After the stage `model_members`
 
 ### association_macros

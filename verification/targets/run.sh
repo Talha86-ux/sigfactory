@@ -21,6 +21,8 @@
 #
 # The run's output goes to the output folder, and its log to
 # <output folder>.log, whose last line gives the exit code and the commits.
+# The wall time of each step, the preparing here and each step of the
+# portable check, is in stages.tsv in the output folder.
 set -euo pipefail
 target=${1:?target: codetriage, lobsters, writebook or campfire}
 output=${2:?new output folder}
@@ -48,6 +50,18 @@ booted=$work/booted-$commit
 shop=$work/shop-$commit
 cache=$work/cache
 ruby_version=$(ruby -e 'print RUBY_VERSION')
+# The preparing steps' times wait beside the output folder, which the
+# portable check makes, and go in front of its own steps at the end.
+stage_name= stage_start=
+stage() {
+  local now
+  now=$(date +%s%N)
+  if [[ -n $stage_name ]]; then
+    printf '%s\t%d.%03d\n' "$stage_name" $(((now - stage_start) / 1000000000)) $(((now - stage_start) / 1000000 % 1000)) >> "$output.stages.tsv"
+  fi
+  stage_name=${1:-} stage_start=$now
+}
+stage "prepare static copy"
 bundler_version=$(bundle --version | awk '{print $NF}')
 
 # The lock as the running Ruby and Bundler install it: the targets pin a
@@ -72,7 +86,9 @@ if [[ ! -d $static ]]; then
   mv "$static.partial" "$static"
 fi
 
+stage "prepare archives"
 ruby "$root/verification/dependencies/cache_shop.rb" "$cache" "$static/Gemfile.lock"
+stage "prepare booted copy"
 
 if [[ ! -f $booted/.prepared ]]; then
   rm -rf "$booted"
@@ -119,6 +135,7 @@ fi
 if [[ ${3:-} == --prepare-only ]]; then
   exit 0
 fi
+stage "prepare shop bundle"
 
 # A conformance that boots the shop's gems reads the bodies of the Rails
 # that the target locks. Where the target locks another Rails than the
@@ -164,6 +181,7 @@ if [[ ! -f $shop/.prepared ]]; then
   touch "$shop/.prepared"
 fi
 
+stage
 status=0
 (
   cd "$root"
@@ -182,5 +200,10 @@ status=0
   export GEM_PATH
   bash verification/application/portable_check.sh "$static" "$cache" "$output"
 ) > "$log" 2>&1 || status=$?
+if [[ -d $output ]]; then
+  cat "$output.stages.tsv" "$output/stages.tsv" 2> /dev/null > "$output.stages.all" || true
+  mv "$output.stages.all" "$output/stages.tsv"
+  rm -f "$output.stages.tsv"
+fi
 echo "exit $status: sigfactory $(git -C "$root" rev-parse --short HEAD), $target ${commit:0:8}" | tee -a "$log"
 exit "$status"

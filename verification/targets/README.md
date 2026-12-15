@@ -60,6 +60,9 @@ For a method call at that position, `gem.untyped_roots.sends` counts downstream 
 These counts exclude other failures in `gem.untyped_calls` and do not trace a variable back to its assignment.
 It also runs `renamable.rb` on a clone with the gem’s signatures, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
+Every document also holds `stages`, the seconds of each step of the run in order (`stages.tsv` in the output folder: the preparing in `run.sh`, then each step of `portable_check.sh`, a conformance and a certificate each its own step), and `conformances_reused`, how many conformances gave back a kept result in place of running.
+The job keeps the conformance results (`dependencies/conformance_cache.rb`) in a folder that each run restores and saves with `actions/cache`, and removes the ones no run gave back in seven days.
+The first scheduled run of the day also runs `run.sh` on each target with no kept result, in a job beside the usual one, and the keep job fails when the two disagree on any number of the pipeline (`numbers.rb same`): the status, the last stage, its errors with their places, and the untyped calls.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
 
 Read them instead of running a target to get a baseline:

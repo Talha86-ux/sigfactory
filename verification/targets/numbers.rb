@@ -19,6 +19,12 @@
 # run: how many of the app's methods tydy can rename with the signatures
 # of the run, and why it refuses the others.
 #
+# Each run also says how long each step took (stages.tsv, which run.sh
+# writes) and how many conformances gave back a kept result in place of
+# running (conformance_cache.rb). Neither is a number of the app: two
+# runs of one commit, one with kept results and one with none, agree on
+# every other number the pipeline gives (Numbers.same_pipeline).
+#
 # A run that failed has no numbers. The document still says which commits
 # it ran, with its exit status and the last lines of its log, so a missing
 # number is never read as zero.
@@ -29,12 +35,16 @@ require_relative "last_stage"
 module Numbers
   # How many lines of a failed run's log the document keeps.
   LOG_LINES = 20
+  # What run.sh's pipeline gives, as against how it ran (stages, reused)
+  # and what later steps of the job add (gem, renamable).
+  PIPELINE = %w[target sigfactory target_commit status stage errors errors_by_id untyped_calls lines].freeze
 
   # target: the folder name under verification/targets.
   # status: run.sh's exit status.
   def self.of(target:, output:, status:, sigfactory:, started: nil, gem: nil, renamable: nil)
     document = { "target" => target, "sigfactory" => sigfactory, "target_commit" => target_commit(target),
-                 "started" => started, "status" => status }
+                 "started" => started, "status" => status,
+                 "stages" => stages(output), "conformances_reused" => reused(output) }
     document["gem"] = gem_numbers(**gem) if gem
     document["renamable"] = renamable_numbers(**renamable) if renamable
     return document.merge("log" => log_tail(output)) unless status.zero?
@@ -84,17 +94,55 @@ module Numbers
     out[/\A160000 commit (\h{40})\t/, 1]
   end
 
+  # Each step's name and seconds, in the order they ran.
+  def self.stages(output)
+    file = File.join(output, "stages.tsv")
+    return [] unless File.file?(file)
+
+    File.readlines(file, chomp: true).map do |line|
+      name, seconds = line.split("\t")
+      [name, Float(seconds)]
+    end
+  end
+
+  # How many conformances printed a kept result (its evidence says where
+  # from) in place of running.
+  def self.reused(output)
+    Dir[File.join(output, "evidence", "*.json")].count do |file|
+      JSON.parse(File.read(file)).then { _1.is_a?(Hash) && _1.key?("reused_from") }
+    end
+  end
+
+  # The differences between two documents in what the pipeline gives,
+  # as lines; none when they agree.
+  def self.same_pipeline(one, other)
+    PIPELINE.filter_map do |key|
+      next if one[key] == other[key]
+
+      "#{key}: #{JSON.generate(one[key])[0, 200]} and #{JSON.generate(other[key])[0, 200]}"
+    end
+  end
+
   def self.log_tail(output)
     log = "#{output}.log"
     File.exist?(log) ? File.readlines(log, chomp: true).last(LOG_LINES) : []
   end
 end
 
-if $PROGRAM_NAME == __FILE__
+if $PROGRAM_NAME == __FILE__ && ARGV.first == "same"
+  # numbers.rb same <document> <document>: exits 1 and names each
+  # difference when the two runs' pipelines disagree.
+  abort "usage: numbers.rb same <document> <document>" unless ARGV.size == 3
+  one, other = ARGV.drop(1).map { JSON.parse(File.read(_1)) }
+  differences = Numbers.same_pipeline(one, other)
+  differences.each { warn _1 }
+  exit(differences.empty? ? 0 : 1)
+elsif $PROGRAM_NAME == __FILE__
   args = ARGV.dup
   at = args.index("--started")
   started = at && args.slice!(at, 2).last
-  usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS] [--renamable FOLDER STATUS]"
+  usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS] [--renamable FOLDER STATUS]" \
+          " | numbers.rb same <document> <document>"
   gem, renamable = %w[--gem --renamable].map do |option|
     at = args.index(option)
     next unless at

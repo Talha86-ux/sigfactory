@@ -7,6 +7,7 @@
 #
 #   ruby conformance_cache.rb fetch CACHE KEY_FILE CONFORMANCE [ARGUMENT...]
 #   ruby conformance_cache.rb store CACHE KEY_FILE STDOUT_FILE STDERR_FILE
+#   ruby conformance_cache.rb prune CACHE DAYS
 #
 # Both read SIGFACTORY_RUN_EVIDENCE (the evidence folder of this run) and
 # SIGFACTORY_INVENTORY (inventory.rb of this run's lock), as the conformance does.
@@ -16,12 +17,17 @@
 # to KEY_FILE, and NOT_KEPT, with the reason on stderr, for a conformance that
 # is run every time. store keeps a run that exited 0 under the key that
 # fetch wrote before the run, so a file that changed while the conformance ran
-# does not name what it ran on.
+# does not name what it ran on. prune removes the entries no fetch gave
+# back in the last DAYS days, so a folder kept from run to run does not grow
+# without end.
 #
 # The key has two parts. The fixed part: the SHA-256 of the conformance, of
 # run_evidence.rb, and of every file they require_relative in this
 # repository, walked with Prism; of every file of an application whose
-# config/environment.rb is required that way; RUBY_DESCRIPTION; each
+# config/environment.rb is required that way; RUBY_DESCRIPTION; the Lean
+# toolchain this repository names, since a conformance takes the cases a Lean
+# model prints (those are an argument file, so in the key by their content
+# too); each
 # argument, a file by its content and anything else as text; and the
 # environment the conformance reads. The gems: an entry holds the gems the
 # conformance loaded (run_evidence.rb, "loaded"), and it is a hit only while
@@ -45,6 +51,8 @@ module ConformanceCache
   ROOT = File.expand_path("../..", __dir__)
   HARNESS = File.expand_path("run_evidence.rb", __dir__)
   EVIDENCE = "SIGFACTORY_RUN_EVIDENCE"
+  TOOLCHAIN = File.join(ROOT, "verification", "lean", "lean-toolchain")
+  LEAN = File.file?(TOOLCHAIN) ? File.read(TOOLCHAIN).strip : nil
   INVENTORY = "SIGFACTORY_INVENTORY"
 
   # Conformances run every time in this version, with the reason.
@@ -61,6 +69,10 @@ module ConformanceCache
   UNKEYED = {
     EVIDENCE => "the folder the evidence goes to",
     INVENTORY => "each loaded gem is checked against it",
+    # Each folder in it is named after the archives it installs and the
+    # Ruby (installed_archives.rb), which the loaded gems and the Ruby of the
+    # key already name.
+    "SIGFACTORY_INSTALL_CACHE" => "the root of the folders installed from archives",
     VARIABLE => "the folder kept results go to"
   }.freeze
   # Variables Ruby, Bundler or Rails read in the conformance's process, which no
@@ -156,7 +168,7 @@ module ConformanceCache
   end
 
   # The fixed part of the key, or Unkept with the reason.
-  def key(conformance, arguments, env: ENV, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION)
+  def key(conformance, arguments, env: ENV, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION, lean: LEAN)
     name = File.basename(conformance, ".rb")
     raise Unkept, "#{name}: #{UNKEPT.fetch(name)}" if UNKEPT.key?(name)
     if (variable, reason = UNKEPT_WITH[name]) && !env[variable].to_s.empty?
@@ -169,6 +181,7 @@ module ConformanceCache
     parts = {
       "conformance" => name,
       "ruby" => ruby,
+      "lean" => lean,
       # The digests of the stored evidence are in this form.
       "digest_form" => TreeDigest.form_name,
       "files" => files.to_h { [relative(_1, root), digest(_1)] },
@@ -205,14 +218,16 @@ module ConformanceCache
     end
   end
 
-  def fetch(cache, key_file, conformance, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION)
-    name, fixed, parts = key(conformance, arguments, env:, root:, harness:, ruby:)
+  def fetch(cache, key_file, conformance, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION, lean: LEAN)
+    name, fixed, parts = key(conformance, arguments, env:, root:, harness:, ruby:, lean:)
     entry = find(cache, name, fixed, inventory(env, ruby:))
     unless entry
       File.write(key_file, JSON.generate("name" => name, "fixed" => fixed, "parts" => parts))
       return MISS
     end
     kept = JSON.parse(File.read(File.join(entry, "entry.json")))
+    # The time of the last use, which prune reads.
+    FileUtils.touch(File.join(entry, "entry.json"))
     folder = env.fetch(EVIDENCE)
     FileUtils.mkdir_p(folder)
     facts = JSON.parse(File.read(File.join(entry, "evidence.json")))
@@ -256,6 +271,21 @@ module ConformanceCache
     nil
   end
 
+  # Removes each entry whose last use, or its keeping when none followed,
+  # is before the time, and the folders that hold no entry after it.
+  # Returns how many entries went.
+  def prune(cache, before:)
+    gone = Dir[File.join(cache, "*", "*", "*", "entry.json")].count do |file|
+      next false unless File.mtime(file) < before
+
+      FileUtils.rm_r(File.dirname(file))
+      true
+    end
+    Dir[File.join(cache, "*", "*")].each { Dir.rmdir(_1) if Dir.empty?(_1) }
+    Dir[File.join(cache, "*")].each { Dir.rmdir(_1) if File.directory?(_1) && Dir.empty?(_1) }
+    gone
+  end
+
   def commit(root)
     head = IO.popen(["git", "-C", root, "rev-parse", "HEAD"], err: File::NULL, &:read).strip
     head.empty? ? nil : head
@@ -275,7 +305,11 @@ if $PROGRAM_NAME == __FILE__
   when "store"
     reason = ConformanceCache.store(cache, key_file, *rest.first(2))
     warn "conformance cache: not kept: #{reason}" if reason
+  when "prune"
+    days = Integer(key_file)
+    gone = ConformanceCache.prune(cache, before: Time.now - (days * 86_400))
+    puts "conformance cache: removed #{gone} entries no run used in #{days} days"
   else
-    abort "usage: conformance_cache.rb fetch CACHE KEY_FILE CONFORMANCE [ARGUMENT...] | store CACHE KEY_FILE STDOUT_FILE STDERR_FILE"
+    abort "usage: conformance_cache.rb fetch CACHE KEY_FILE CONFORMANCE [ARGUMENT...] | store CACHE KEY_FILE STDOUT_FILE STDERR_FILE | prune CACHE DAYS"
   end
 end

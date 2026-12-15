@@ -61,12 +61,12 @@ class ConformanceCacheTest < Minitest::Test
 
   # What portable_check.sh's conformance function does: fetch, and on a miss
   # run the conformance and keep it when it exited 0.
-  def run_conformance(extra = {}, ruby: "ruby 9.9.9")
+  def run_conformance(extra = {}, ruby: "ruby 9.9.9", lean: "leanprover/lean4:v9.9.9")
     FileUtils.rm_rf(@evidence)
     FileUtils.mkdir_p(@evidence)
     key = File.join(@dir, "key.json")
     out = StringIO.new
-    status = ConformanceCache.fetch(@cache, key, @conformance, [@plan], env: env(extra), out:, root: @root, harness: @harness, ruby:)
+    status = ConformanceCache.fetch(@cache, key, @conformance, [@plan], env: env(extra), out:, root: @root, harness: @harness, ruby:, lean:)
     return [:reused, out.string] if status.zero?
     assert_equal ConformanceCache::MISS, status
     stdout, stderr, ran = Open3.capture3(env(extra), RbConfig.ruby, @conformance, @plan)
@@ -109,6 +109,35 @@ class ConformanceCacheTest < Minitest::Test
     end
     run_conformance
     assert_equal :ran, run_conformance(ruby: "ruby 9.9.10").first, "another Ruby"
+    run_conformance
+    assert_equal :ran, run_conformance(lean: "leanprover/lean4:v9.9.10").first, "another Lean"
+  end
+
+  # A folder kept from run to run loses the entries no run gave back for a
+  # while; an entry given back stays, as a fetch marks its use.
+  def test_prune_removes_the_entries_no_run_used
+    run_conformance
+    entry = Dir[File.join(@cache, "*", "*", "*", "entry.json")].fetch(0)
+    File.utime(Time.now - 10 * 86_400, Time.now - 10 * 86_400, entry)
+    assert_equal 0, ConformanceCache.prune(@cache, before: Time.now - 20 * 86_400)
+    assert_equal :reused, run_conformance.first
+    assert_equal 0, ConformanceCache.prune(@cache, before: Time.now - 86_400), "the fetch marked its use"
+    File.utime(Time.now - 10 * 86_400, Time.now - 10 * 86_400, entry)
+    assert_equal 1, ConformanceCache.prune(@cache, before: Time.now - 86_400)
+    assert_empty Dir.children(@cache)
+    assert_equal :ran, run_conformance.first
+  end
+
+  # The root of the installed archives is a folder, and the folders in it
+  # are named by what they install, so the root is no part of the key.
+  def test_the_root_of_the_installed_archives_is_not_in_the_key
+    File.write(@conformance, CONFORMANCE.sub("require \"json\"\n", "require \"json\"\nENV[\"SIGFACTORY_INSTALL_CACHE\"]\n"))
+    installed = File.join(@dir, "installed")
+    FileUtils.mkdir_p(installed)
+    assert_equal :ran, run_conformance({ "SIGFACTORY_INSTALL_CACHE" => installed }).first
+    assert_nil @reason
+    FileUtils.mkdir_p(other = File.join(@dir, "elsewhere"))
+    assert_equal :reused, run_conformance({ "SIGFACTORY_INSTALL_CACHE" => other }).first
   end
 
   def test_a_change_to_a_gem_the_conformance_did_not_load_is_still_reused

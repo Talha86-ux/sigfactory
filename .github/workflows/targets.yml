@@ -11,9 +11,17 @@ name: Targets
 # targets branch, which holds the last twenty runs (keep_runs.rb). Nothing
 # of a target is committed to main: the targets are submodules at pinned
 # commits. verification/targets/README.md says how to read the branch.
+#
+# A conformance whose inputs did not change gives back its kept result
+# (conformance_cache.rb), from a folder each run restores and saves. The
+# first scheduled run of the day also runs each target with no kept
+# result, beside the usual job, and fails when the pipeline's numbers of
+# the two differ (numbers.rb same): a kept result that hid a change would
+# show there.
 on:
   schedule:
-    - cron: "37 1,9,17 * * *"
+    - cron: "37 1 * * *"
+    - cron: "37 9,17 * * *"
   workflow_dispatch:
     inputs:
       compare:
@@ -41,6 +49,7 @@ jobs:
       matrix:
         mode: ${{ fromJSON(inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]') }}
         target: [codetriage, lobsters, writebook]
+        results: ${{ fromJSON(github.event.schedule == '37 1 * * *' && '["kept","none"]' || '["kept"]') }}
     # CodeTriage's datetime conformance makes and drops a table of its own
     # in Postgres. The user and password are this service's, which lives
     # only as long as the job.
@@ -59,6 +68,7 @@ jobs:
       TYDY_COMMIT: 8d835d5c0ee4de733add949fd2914490e04cdd42
       SIGFACTORY_TARGET_WORK: /home/runner/sigfactory-targets
       SIGFACTORY_POSTGRES_URL: postgres://postgres:password@localhost:5432/postgres
+      CONFORMANCE_RESULTS: /home/runner/sigfactory-conformances/${{ matrix.target }}
       LANG: C.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,12 +86,14 @@ jobs:
         if: matrix.target == 'lobsters' || matrix.target == 'writebook'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.results == 'kept'
         with:
           repository: meganemura/tydy
           ref: ${{ env.TYDY_COMMIT }}
           path: tydy
           persist-credentials: false
       - name: Install tydy's bundle
+        if: matrix.results == 'kept'
         run: BUNDLE_GEMFILE="$PWD/tydy/Gemfile" bundle install --quiet
       - name: Install Lean
         run: |
@@ -97,18 +109,52 @@ jobs:
           path: ${{ env.SIGFACTORY_TARGET_WORK }}/${{ matrix.target }}
           key: targets-${{ matrix.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', matrix.target), 'test/fixture/shop/Gemfile.lock') }}
           restore-keys: targets-${{ matrix.target }}-ruby3.4-
+      # The conformance results of the last run that had the same inputs,
+      # or of the last run at all; conformance_cache.rb keys each result
+      # itself, so a restored folder only saves the runs. Each run saves
+      # a new entry, so the time of each result's last use moves on.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.results == 'kept' && matrix.mode == 'shipped-off'
+        with:
+          path: ${{ env.CONFORMANCE_RESULTS }}
+          key: conformances-${{ matrix.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', matrix.target), 'test/fixture/shop/Gemfile.lock', 'verification/lean/lean-toolchain', 'verification/**/*.rb', 'verification/**/*.sh', 'verification/**/*.lean') }}-${{ github.run_id }}
+          restore-keys: |
+            conformances-${{ matrix.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', matrix.target), 'test/fixture/shop/Gemfile.lock', 'verification/lean/lean-toolchain', 'verification/**/*.rb', 'verification/**/*.sh', 'verification/**/*.lean') }}-
+            conformances-${{ matrix.target }}-ruby3.4-
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
       - name: Run the target
         env:
           MODE: ${{ matrix.mode }}
           TARGET: ${{ matrix.target }}
+          RESULTS: ${{ matrix.results }}
         run: |
           started=$(date -u +%FT%TZ)
           status=0
+          # With no kept results, the run is the pipeline alone, which
+          # the keep job holds to the usual job's numbers.
+          if [[ $RESULTS == none ]]; then
+            bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" || status=$?
+            tail -n 3 "$RUNNER_TEMP/out.log" || true
+            mkdir -p "$RUNNER_TEMP/fresh"
+            ruby verification/targets/numbers.rb "$TARGET" "$RUNNER_TEMP/out" "$status" --started "$started" \
+              > "$RUNNER_TEMP/fresh/$TARGET.json"
+            exit 0
+          fi
+          if [[ $MODE == shipped-off ]]; then
+            ruby verification/dependencies/conformance_cache.rb prune "$CONFORMANCE_RESULTS" 7 || true
+            export SIGFACTORY_CONFORMANCE_CACHE=$CONFORMANCE_RESULTS
+          fi
           options=()
           if [[ $MODE != shipped-off ]]; then options+=(--prepare-only); fi
           bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" "${options[@]}" || status=$?
+          # The slowest steps of the run, for the run's page.
+          if [[ -f $RUNNER_TEMP/out/stages.tsv ]]; then
+            {
+              echo "### $TARGET: slowest steps (seconds)"
+              sort -t $'\t' -k 2 -g -r "$RUNNER_TEMP/out/stages.tsv" | head -n 15 | sed 's/^/    /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           # A failed run shows more of its log here, where the runner masks
           # secrets; the log is not uploaded, since it can name the database.
           if [[ $status == 0 ]]; then
@@ -152,7 +198,7 @@ jobs:
           ruby verification/targets/numbers.rb "${{ matrix.target }}" "$RUNNER_TEMP/out" "$status" --started "$started" "${extra[@]}" \
             > "$RUNNER_TEMP/numbers/${{ matrix.target }}.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.compare
+        if: inputs.compare && matrix.results == 'kept'
         with:
           name: comparison-${{ matrix.target }}-${{ matrix.mode }}
           path: |
@@ -162,10 +208,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.mode == 'shipped-off'
+        if: always() && matrix.mode == 'shipped-off' && matrix.results == 'kept'
         with:
           name: numbers-${{ matrix.target }}
           path: ${{ runner.temp }}/numbers/${{ matrix.target }}.json
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.results == 'none'
+        with:
+          name: fresh-${{ matrix.target }}
+          path: ${{ runner.temp }}/fresh/${{ matrix.target }}.json
           retention-days: 30
 
   keep:
@@ -210,3 +262,26 @@ jobs:
           git -C "$RUNNER_TEMP/kept" commit -qm "Keep the targets' numbers of $run"
           git -C "$RUNNER_TEMP/kept" push origin HEAD:targets
           cat "$RUNNER_TEMP/kept/README.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event.schedule == '37 1 * * *'
+        with:
+          pattern: fresh-*
+          path: ${{ runner.temp }}/fresh
+          merge-multiple: true
+      # After the run is kept, so a difference does not lose the numbers.
+      - name: Hold kept conformance results to a run with none
+        if: github.event.schedule == '37 1 * * *'
+        run: |
+          shopt -s nullglob
+          status=0
+          fresh=("$RUNNER_TEMP"/fresh/*.json)
+          if [[ ${#fresh[@]} == 0 ]]; then
+            echo "no run with no kept results left its numbers" >&2
+            exit 1
+          fi
+          for file in "${fresh[@]}"; do
+            target=$(basename "$file" .json)
+            echo "$target"
+            ruby verification/targets/numbers.rb same "$RUNNER_TEMP/numbers/$target.json" "$file" || status=1
+          done
+          exit "$status"

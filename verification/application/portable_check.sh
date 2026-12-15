@@ -105,6 +105,41 @@ conformance() {
   rm -f "$key" "$out" "$err"
   return "$status"
 }
+# Each step's wall time goes to stages.tsv in the output, one line per
+# step: its name and seconds. A step ends where the next one starts, so
+# the lines add up to the run. numbers.rb reads them.
+stage_name= stage_start=
+stage() {
+  local now
+  now=$(date +%s%N)
+  if [[ -n $stage_name ]]; then
+    printf '%s\t%d.%03d\n' "$stage_name" $(((now - stage_start) / 1000000000)) $(((now - stage_start) / 1000000 % 1000)) >> "$output/stages.tsv"
+  fi
+  stage_name=${1:-} stage_start=$now
+}
+# Each Lean model is compiled once a run, into one folder, and every
+# check of the run reads it there. The model's source digest is kept
+# beside its .olean, and a second model with the same module name and
+# another source stops the run, as Lean would read one in place of the
+# other. Each model's imports are compiled first: the models a
+# certificate needs come in order (contracts/certify.rb).
+lean_build=$(mktemp -d)
+trap 'rm -f "$lean_build"/*.olean "$lean_build"/*.ilean "$lean_build"/*.sha256 && rmdir "$lean_build"' EXIT
+compiled_model() {
+  local model=$1 name digest
+  name=$(basename "$model" .lean)
+  digest=$(sha256sum "$model" | cut -d' ' -f1)
+  if [[ -f $lean_build/$name.sha256 ]]; then
+    if [[ $(cat "$lean_build/$name.sha256") != "$digest" ]]; then
+      echo "two Lean models are named $name: $model and one compiled before it" >&2
+      return 1
+    fi
+    return 0
+  fi
+  LEAN_PATH="$lean_build" lean -o "$lean_build/$name.olean" "$model"
+  echo "$digest" > "$lean_build/$name.sha256"
+}
+stage "reached and inventory"
 # A lookup that meets a body nobody read asks here whether a conformance will
 # observe it (dependencies/method_digests.rb), in place of stopping the
 # contract. evidence_check.rb answers each question from the evidence.
@@ -123,6 +158,7 @@ bundle exec ruby verification/dependencies/inventory.rb "$app/Gemfile.lock" "$ca
 # the locked archives to install gems from.
 bundle exec ruby verification/contracts/list.rb "$app/Gemfile.lock" > "$output/contracts.txt"
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
+  stage "conformance $contract"
   mkdir -p "$output/contracts/$contract"
   if [[ -f $folder/${contract}_conformance.rb ]]; then
     given=()
@@ -171,6 +207,7 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
     fi
   fi
 done 3< "$output/contracts.txt"
+stage "conformance model queries"
 bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
 (
   conformance_bundle
@@ -179,6 +216,7 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
 # The writers a model's own class and mixins define above Active Record, read
 # from a booted copy of the target; without one, no column writer is typed
 # on a model whose Model.new is not.
+stage "conformance writers"
 (
   if [[ -n $target_gemfile ]]; then
     target_bundle
@@ -188,30 +226,36 @@ bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lo
     echo '{"unresolved": "no booted copy of the target"}'
   fi
 ) > "$output/writer_observations.json"
+stage "conformance gem constants"
 bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
 (
   target_bundle
   conformance "$root"/verification/dependencies/gem_constant_conformance.rb "$output/gem_constant_plan.json"
 ) > "$output/gem_constant_observations.json"
+stage "conformance library surface"
 bundle exec ruby verification/application/portable_standard_libraries.rb > "$output/standard_library_plan.json"
 (
   target_bundle
   conformance "$root"/verification/application/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
 ) > "$output/library_surface_observations.json"
 if [[ ${#candidate_paths[@]} -gt 0 ]]; then
+  stage "conformance candidates"
   bundle exec ruby verification/signatures/candidates.rb plan "${candidate_paths[@]}" > "$output/candidate_plan.json"
   (
     target_bundle
     conformance "$root"/verification/signatures/candidate_conformance.rb "$output/candidate_plan.json" "$app/Gemfile.lock" "$output/library_surface_observations.json"
   ) > "$output/candidate_observations.json"
 fi
+stage "evidence check"
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence"
+stage "signatures"
 if [[ -n $dependency_bundle ]]; then
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache" "$dependency_bundle"
   bundle exec rbs --no-collection -I "$output/combined.rbs" validate
 else
   bundle exec ruby verification/application/portable.rb "$app" "$output" "$cache"
 fi
+stage "validate"
 bundle exec rbs --no-collection -I "$output/application_surface.rbs" validate
 # The last stages read the standard libraries too, and a candidate may
 # return a class of one, so their signatures are validated with them.
@@ -229,19 +273,16 @@ if [[ -f "$output/contracts/assertions/signature.rbs" ]]; then
 fi
 bundle exec rbs -I "$output/portable.rbs" "${tests[@]}" validate
 if [[ -f "$output/GemConstantChecks.lean" ]]; then
-  gem_constant_build=$(mktemp -d)
-  (
-    trap 'rm -f "$gem_constant_build/GemConstant.olean"; rmdir "$gem_constant_build"' EXIT
-    lean -o "$gem_constant_build/GemConstant.olean" verification/lean/GemConstant.lean
-    LEAN_PATH="$gem_constant_build" lean "$output/GemConstantChecks.lean"
-  )
+  stage "lean gem constants"
+  compiled_model verification/lean/GemConstant.lean
+  LEAN_PATH="$lean_build" lean "$output/GemConstantChecks.lean"
 fi
-build=$(mktemp -d)
-trap 'rm -f "$build/DependencyCoverage.olean" "$build/ModelQuery.olean" "$build/ControllerResponse.olean" "$build/Skeleton.olean" && rmdir "$build"' EXIT
 if [[ -n $dependency_bundle ]]; then
-  lean -o "$build/DependencyCoverage.olean" verification/lean/DependencyCoverage.lean
-  LEAN_PATH="$build" lean "$output/CompositionChecks.lean"
+  stage "lean composition"
+  compiled_model verification/lean/DependencyCoverage.lean
+  LEAN_PATH="$lean_build" lean "$output/CompositionChecks.lean"
 fi
+stage "validate contracts"
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   # A contract at a place the chain calls open wrote signatures that name
   # what a later stage declares; application_surface.rbs, validated
@@ -254,26 +295,27 @@ bundle exec rbs -I "$output/model_queries.rbs" validate
 # The certificate of each folder contract: its writer reads the contract's
 # folder of this run, and Lean checks what it wrote against the model.
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
+  stage "certificate $contract"
   # The writer prints the models that the certificate needs: the
   # contract's own, after those of the contracts it certifies with.
   bundle exec ruby verification/contracts/certify.rb "$contract" "$output/contracts/$contract" > "$output/contracts/$contract/models.txt"
   if [[ -f $output/contracts/$contract/Checks.lean ]]; then
-    contract_build=$(mktemp -d)
-    (
-      trap 'rm -f "$contract_build"/*.olean; rmdir "$contract_build"' EXIT
-      while read -r needed; do
-        LEAN_PATH="$contract_build" lean -o "$contract_build/$(basename "$needed" .lean).olean" "$needed"
-      done < "$output/contracts/$contract/models.txt"
-      LEAN_PATH="$contract_build" lean "$output/contracts/$contract/Checks.lean"
-    )
+    while read -r needed; do
+      compiled_model "$needed"
+    done < "$output/contracts/$contract/models.txt"
+    LEAN_PATH="$lean_build" lean "$output/contracts/$contract/Checks.lean"
   fi
 done 3< "$output/contracts.txt"
+stage "certificate skeleton"
 bundle exec ruby verification/application/skeleton_certificates.rb "$output"
-lean -o "$build/Skeleton.olean" verification/lean/Skeleton.lean
-LEAN_PATH="$build" lean "$output/SkeletonChecks.lean"
+compiled_model verification/lean/Skeleton.lean
+LEAN_PATH="$lean_build" lean "$output/SkeletonChecks.lean"
+stage "certificate model queries"
 bundle exec ruby verification/queries/model_query_certificates.rb "$output"
-lean -o "$build/ModelQuery.olean" verification/lean/ModelQuery.lean
-LEAN_PATH="$build" lean "$output/ModelQueryChecks.lean"
+compiled_model verification/lean/ModelQuery.lean
+LEAN_PATH="$lean_build" lean "$output/ModelQueryChecks.lean"
 # The generators after the conformances read the archives again. A question one
 # of them added gets its answer here.
+stage "evidence check again"
 bundle exec ruby verification/dependencies/evidence_check.rb "$output/evidence" > /dev/null
+stage

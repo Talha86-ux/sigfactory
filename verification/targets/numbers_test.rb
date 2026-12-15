@@ -104,6 +104,40 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # How the run went is said beside the numbers, and two runs of one
+  # commit, one with kept conformance results and one with none, are held
+  # to the same numbers on everything else the pipeline gives.
+  def test_the_steps_and_the_kept_conformances_are_said_apart_from_the_numbers
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      File.write("#{output}/stages.tsv", "prepare archives\t1.250\nconformance strong_parameters\t42.007\n")
+      FileUtils.mkdir_p("#{output}/evidence")
+      File.write("#{output}/evidence/strong_parameters_conformance.json", JSON.generate("loaded" => {}, "reused_from" => { "commit" => "b" * 40 }))
+      File.write("#{output}/evidence/routes_conformance.json", JSON.generate("loaded" => {}))
+      File.write("#{output}/evidence/questions.jsonl", "")
+      kept = numbers(output)
+      assert_equal [["prepare archives", 1.25], ["conformance strong_parameters", 42.007]], kept["stages"]
+      assert_equal 1, kept["conformances_reused"]
+  
+      fresh = numbers(RunFolder.write("#{dir}/fresh", last: [FIRST], untyped: 12)).merge("started" => "2026-12-16T01:37:00Z")
+      assert_equal [], fresh["stages"]
+      assert_equal 0, fresh["conformances_reused"]
+      assert_empty Numbers.same_pipeline(kept.merge("gem" => { "status" => 0 }), fresh)
+  
+      other = numbers(RunFolder.write("#{dir}/other", last: [FIRST, SECOND], untyped: 12))
+      differences = Numbers.same_pipeline(kept, other)
+      assert_equal %w[errors errors_by_id lines], differences.map { _1.split(":").first }
+      File.write("#{dir}/kept.json", JSON.generate(kept))
+      File.write("#{dir}/fresh.json", JSON.generate(fresh))
+      File.write("#{dir}/other.json", JSON.generate(other))
+      _, status = Open3.capture2e("ruby", File.join(__dir__, "numbers.rb"), "same", "#{dir}/kept.json", "#{dir}/fresh.json")
+      assert status.success?
+      printed, status = Open3.capture2e("ruby", File.join(__dir__, "numbers.rb"), "same", "#{dir}/kept.json", "#{dir}/other.json")
+      refute status.success?
+      assert_includes printed, "errors: 1 and 2"
+    end
+  end
+  
   def test_the_folder_keeps_the_last_runs_and_lists_them_newest_first
     Dir.mktmpdir do |dir|
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)

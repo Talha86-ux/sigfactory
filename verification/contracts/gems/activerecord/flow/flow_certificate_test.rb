@@ -40,44 +40,43 @@ class FlowCertificateTest < Minitest::Test
     })
   end
 
-  def test_the_written_finders_and_accessors_are_accepted
-    assert_equal [true, ""], certify(%w[id label], signatures(%w[id label]))
+  # Each change of a written line names the line it takes away, so the
+  # test fails when the line is no longer written.
+  def changed(text, written, change)
+    text.sub(written, change).tap { refute_equal text, _1, written }
   end
 
-  def test_a_changed_finder_is_refused
+  def test_the_written_finders_and_accessors_are_accepted_and_each_change_is_refused
     text = signatures(%w[id label])
-    ["(id: ::String?) -> ::Parcel?", "(id: ::String?) -> ::Parcel\n"].zip(["(id: ::String?) -> ::Stamp?", "(id: ::String?) -> ::Parcel?\n"]).each do |written, changed|
-      changed_text = text.sub(written, changed)
-      refute_equal text, changed_text, written
-      refute certify(%w[id label], changed_text).first, changed
-    end
-  end
-
-  def test_a_column_too_many_or_too_few_is_refused
-    refute certify(%w[id], signatures(%w[id label])).first
-    refute certify(%w[id label], signatures(%w[id])).first
+    assert_certificate(
+      "a changed finder: a finder of another class" => { text: changed(text, "(id: ::String?) -> ::Parcel?", "(id: ::String?) -> ::Stamp?") },
+      "a changed finder: a nil where find_by! raises" => { text: changed(text, "(id: ::String?) -> ::Parcel\n", "(id: ::String?) -> ::Parcel?\n") },
+      "a column too many" => { columns: %w[id] },
+      "a column too few" => { text: signatures(%w[id]) }
+    ) { |columns: %w[id label], text: signatures(%w[id label])| certify(columns, text) }
   end
 
   def test_the_finders_of_rows_are_checked_only_where_the_report_says
     text = signatures(%w[id]).sub(/interface ::Parcel::_Rows\n.*?end\n/m, "")
-    assert_equal [true, ""], certify(%w[id], text, rows: false)
-    refute certify(%w[id], text).first
+    assert_certificate(
+      "the finders of rows left out where the report says that it has rows" => { rows: true }
+    ) { |rows: false| certify(%w[id], text, rows:) }
   end
 
-  def test_a_changed_accessor_is_refused
+  def test_the_written_accessor_is_accepted_and_each_change_is_refused
     text = signatures(%w[id], %w[small large])
-    ["-> ::Array[::Parcel]\n    | (", " | ::String)"].zip(["-> ::Parcel\n    | (", ")"]).each do |written, changed|
-      changed_text = text.sub(written, changed)
-      refute_equal text, changed_text, written
-      refute certify(%w[id], changed_text, labels: %w[small large]).first, changed
-    end
-    refute certify(%w[id], text, labels: %w[small]).first
+    assert_certificate(
+      "a changed accessor: one record where it gives many" => { text: changed(text, "-> ::Array[::Parcel]\n    | (", "-> ::Parcel\n    | (") },
+      "a changed accessor: a label that is no String" => { text: changed(text, " | ::String)", ")") },
+      "a changed accessor: a fixture set with a label less" => { labels: %w[small] }
+    ) { |text: signatures(%w[id], %w[small large]), labels: %w[small large]| certify(%w[id], text, labels:) }
   end
 
   def test_a_wide_model_and_a_long_fixture_set_are_decided
     columns = (1..MANY).map { "column_#{_1}" }
     labels = (1..MANY).map { "label_#{_1}" }
-    assert_equal [true, ""], certify(columns, signatures(columns, labels), labels:)
-    refute certify(columns, signatures(columns.drop(1), labels), labels:).first
+    assert_certificate(
+      "a column too few among many" => { text: signatures(columns.drop(1), labels) }
+    ) { |text: signatures(columns, labels)| certify(columns, text, labels:) }
   end
 end

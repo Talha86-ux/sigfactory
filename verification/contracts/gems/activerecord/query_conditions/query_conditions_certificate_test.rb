@@ -47,37 +47,32 @@ class QueryConditionsCertificateTest < Minitest::Test
 
   def certify(text, report) = certified("query_conditions", report:, signatures: text)
 
-  def test_the_written_records_and_overloads_are_accepted
-    assert_equal [true, ""], certify(*output)
-  end
-
-  def test_a_value_narrowed_or_widened_is_refused
+  def test_the_written_records_and_overloads_are_accepted_and_each_change_is_refused
     text, report = output
-    refute certify(text.sub(" | ::ActiveRecord::Base, ?label", ", ?label"), report).first
-    refute certify(text.sub("?shelf: ::Shelf? | ::Array[::Shelf?] | ::Set[::Shelf?],", "?shelf: ::Shelf? | ::Array[::Shelf?] | ::Set[::Shelf?] | ::ActiveRecord::Base,"), report).first
-    refute certify(text.sub("?weight: untyped, ", ""), report).first
-    refute certify(text.sub(", ?parcels: {", ", parcels: {"), report).first
-    refute certify(text.sub("?label: ::String?, ", ""), report).first
-  end
-
-  def test_an_overload_left_out_or_changed_is_refused
-    text, report = output
-    refute certify(text.sub("           | () -> ::Parcel::_WhereChain\n", ""), report).first
-    refute certify(text.sub("(::Array[::Parcel::create_attributes]) -> ::Array[::Parcel]", "(::Array[::Parcel::create_attributes]) -> ::Parcel"), report).first
-    refute certify(text.sub("  def first!: () -> ::Parcel\n", "  def first!: () -> ::Parcel?\n"), report).first
-    refute certify(text.sub("  def first: () -> ::Parcel?\n", "  def first: () -> ::Parcel\n"), report).first
-    refute certify(text.sub("           | (::Integer) -> ::Array[::Parcel]\n", ""), report).first
-    refute certify(text.sub("  def destroy_all: () -> ::Array[::Parcel]\n", "  def destroy_all: () -> untyped\n"), report).first
-    refute certify(text.sub("  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n", "  def not: (untyped) -> ::Parcel::_Query\n"), report).first
+    assert_certificate(
+      "a value narrowed: the record taken out of the table's key" => [" | ::ActiveRecord::Base, ?label", ", ?label"],
+      "a value widened: a record added to an association's key" => ["?shelf: ::Shelf? | ::Array[::Shelf?] | ::Set[::Shelf?],", "?shelf: ::Shelf? | ::Array[::Shelf?] | ::Set[::Shelf?] | ::ActiveRecord::Base,"],
+      "a key left out: a loose column" => ["?weight: untyped, ", ""],
+      "a key required: the table's key" => [", ?parcels: {", ", parcels: {"],
+      "a key left out: a typed column" => ["?label: ::String?, ", ""],
+      "an overload left out: where with no argument" => ["           | () -> ::Parcel::_WhereChain\n", ""],
+      "an overload changed: create! of an Array" => ["(::Array[::Parcel::create_attributes]) -> ::Array[::Parcel]", "(::Array[::Parcel::create_attributes]) -> ::Parcel"],
+      "an overload changed: first! that gives nil" => ["  def first!: () -> ::Parcel\n", "  def first!: () -> ::Parcel?\n"],
+      "an overload changed: first that never gives nil" => ["  def first: () -> ::Parcel?\n", "  def first: () -> ::Parcel\n"],
+      "an overload left out: first of a count" => ["           | (::Integer) -> ::Array[::Parcel]\n", ""],
+      "an overload changed: destroy_all that gives untyped" => ["  def destroy_all: () -> ::Array[::Parcel]\n", "  def destroy_all: () -> untyped\n"],
+      "an overload changed: where.not that takes untyped" => ["  def not: (::Parcel::query_attributes) -> ::Parcel::_Query\n", "  def not: (untyped) -> ::Parcel::_Query\n"]
+    ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
   end
 
   # A relation that a contract before names is the last value of every
   # typed key, and of no loose one.
   def test_the_relation_of_each_typed_key_is_accepted_and_not_left_out
     text, report = output(relation: "::ActiveRecord::_Subquery")
-    assert_equal [true, ""], certify(text, report)
-    refute certify(text.sub(" | ::ActiveRecord::_Subquery, ?label", ", ?label"), report).first
-    refute certify(text.sub("?weight: untyped", "?weight: untyped | ::ActiveRecord::_Subquery"), report).first
+    assert_certificate(
+      "the relation left out of a typed key" => [" | ::ActiveRecord::_Subquery, ?label", ", ?label"],
+      "the relation added to a loose key" => ["?weight: untyped", "?weight: untyped | ::ActiveRecord::_Subquery"]
+    ) { |*change| certify(change.empty? ? text : text.sub(*change), report) }
   end
 
   # A model with many columns: one theorem holds its whole record.

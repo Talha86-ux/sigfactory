@@ -23,20 +23,21 @@ class SelectedColumnsCertificateTest < Minitest::Test
   def accepted(signatures, columns: %w[id label]) =
     certified("selected_columns", report: { models: [{ name: "Parcel", columns:, class: true, collection: true }] }, signatures:)
 
-  def test_the_written_members_are_accepted
-    assert_equal [true, ""], accepted(SIGNATURES)
+  def test_the_written_members_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "another column: a column the rbs does not take" => { columns: %w[id label weight] },
+      "another column: a rest argument of one column" => [SIGNATURES.sub("(:id | :label), *(:id | :label)) -> ::Parcel::_Query\n  ", "(:id | :label), *:id) -> ::Parcel::_Query\n  ")],
+      "a missing arm: select with a block" => [SIGNATURES.sub("    | () { (::Parcel) -> boolish } -> ::Array[::Parcel]\n", "")],
+      "a missing arm: select of the rows" => [SIGNATURES.sub(/^interface ::Parcel::_Rows\n.*?end\n/m, "")]
+    ) { |signatures = SIGNATURES, columns: %w[id label]| accepted(signatures, columns:) }
   end
 
-  def test_another_return_or_column_is_refused
-    passed, printed = accepted(SIGNATURES.sub("-> ::Parcel::_Query", "-> untyped"))
-    refute passed
-    assert_match(/selects .*is false/m, printed)
-    refute accepted(SIGNATURES, columns: %w[id label weight]).first
-    refute accepted(SIGNATURES.sub("(:id | :label), *(:id | :label)) -> ::Parcel::_Query\n  ", "(:id | :label), *:id) -> ::Parcel::_Query\n  ")).first
-  end
-
-  def test_a_missing_arm_is_refused
-    refute accepted(SIGNATURES.sub("    | () { (::Parcel) -> boolish } -> ::Array[::Parcel]\n", "")).first
-    refute accepted(SIGNATURES.sub(/^interface ::Parcel::_Rows\n.*?end\n/m, "")).first
+  # The old test held this change to the statement of select's return, so
+  # its refusal names that statement.
+  def test_another_return_is_refused_by_the_statement_of_select
+    assert_certificate(
+      refused: /selects .*is false/m,
+      "another return" => [SIGNATURES.sub("-> ::Parcel::_Query", "-> untyped")]
+    ) { |signatures = SIGNATURES| accepted(signatures) }
   end
 end

@@ -31,21 +31,17 @@ class MoneyCertificateTest < Minitest::Test
     text
   end
 
-  def test_lean_holds_the_sums_to_what_the_conformance_saw
-    held, printed = certified("money", report: report, signatures: signatures)
-    assert held, printed
+  def test_lean_holds_the_sums_to_what_the_conformance_saw_and_each_change_is_refused
+    zero = { "kind" => "money", "cents" => 1 }
+    assert_certificate(
+      "an empty sum of another amount" => { empty_sql_sum: zero, contradiction_sum: zero }
+    ) { |**changed| certified("money", report: report(**changed), signatures: signatures) }
   end
 
   def test_many_money_columns_certify
     fields = (1..MANY).map { ["Ticket", "fare_#{_1}"] }
     held, printed = certified("money", report: report(fields), signatures: signatures(fields))
     assert held, printed
-  end
-
-  def test_an_empty_sum_of_another_amount_is_not_held
-    zero = { "kind" => "money", "cents" => 1 }
-    held, = certified("money", report: report(empty_sql_sum: zero, contradiction_sum: zero), signatures: signatures)
-    refute held
   end
 
   def test_another_kind_of_value_stops_the_writer

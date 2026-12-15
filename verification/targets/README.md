@@ -5,12 +5,13 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 ## Run the static portable check on a target
 
-`run.sh` prepares CodeTriage, Lobsters, or Writebook and runs `application/portable_check.sh` on it:
+`run.sh` prepares any of the four targets and runs `application/portable_check.sh` on it:
 
 ```sh
 bash verification/targets/run.sh codetriage /tmp/runs/codetriage-1
 bash verification/targets/run.sh lobsters /tmp/runs/lobsters-1
 bash verification/targets/run.sh writebook /tmp/runs/writebook-1
+bash verification/targets/run.sh campfire /tmp/runs/campfire-1
 ```
 
 The output folder must not exist yet.
@@ -19,7 +20,7 @@ The last stage of the pipeline is `with_candidates` in `<output folder>/portable
 
 The script needs:
 
-- Ruby and Bundler on the PATH, with `LANG=C.UTF-8`. Both targets pin another Ruby and Bundler; the script writes the running ones into its own copy, never into the submodule.
+- Ruby and Bundler on the PATH, with `LANG=C.UTF-8`. The script writes the running versions into its own copy and leaves the submodule unchanged.
 - The network, the first time, to fetch the gems.
 - For CodeTriage, a Postgres server and an empty database, named in `SIGFACTORY_POSTGRES_URL`, such as `postgres://<user>:<password>@localhost/<database>`. The conformance of its datetime columns makes and drops a table of its own there. Set the variable in your shell: the script holds no password.
   Lobsters needs no server: its booted copy loads its schema into SQLite.
@@ -72,16 +73,17 @@ The run before a change is the baseline; the new errors of the change itself are
 Writebook's lock has no checksums, and it locks Rails from git.
 `run.sh` handles both:
 
-- The pipeline reads a copy of the lock that `dependencies/anchor_lock.rb` writes, with the digests that RubyGems publishes and the archives of the git gems built at their commits ([the archive notes](../dependencies/README.md#anchoring-a-lock-without-checksums)). The booted copy installs from it. Bundler adds the checksums of the other platforms and moves `RUBY VERSION`; the script holds every other line.
-- The shop's bundle has another Rails, so the conformances that boot the shop would run other bodies than the ones the pipeline reads. A target that locks another Rails than the shop lends its own Gemfile and bundle to them, in a copy under `shop-<commit>`.
+- The pipeline reads a copy of the lock that `dependencies/anchor_lock.rb` writes, with the digests that RubyGems publishes and the archives of the git gems built at their commits ([the archive notes](../dependencies/README.md#anchoring-a-lock-without-checksums)). The booted copy adds the checksums RubyGems publishes for the other platforms. It installs the bundle in frozen mode so a new resolution cannot drop a source package.
+- The shop's bundle has another Rails, so the conformances that boot the shop would run other bodies than the ones the pipeline reads. A target that locks another Rails than the shop lends its own Gemfile and bundle to them, in a copy under `shop-<commit>`. The copy puts the default gems in a separate group so the shop can load Rails without starting the target's engines.
 - The booted copy loads its schema into SQLite, as Lobsters does.
 
 The Rails of Writebook is a newer one than the shop's, so some method bodies that the contracts stand on differ from the reviewed ones. `dependencies/method_review.rb diff <static>/Gemfile.lock <work>/cache <shop cache>` prints each with its diff, and a body goes on the list only after its diff is read against the claim.
 
 ## Campfire
 
-`run.sh` does not prepare it yet: its lock has no checksums either.
-The skill's "Set up a target application" section has the steps by hand.
+The test environment loads libvips during boot, so install the shared library before the first run.
+The script checks the lock and uses the pinned Rails checkout as it does for Writebook.
+It loads the schema into SQLite in the test copy. The schema load needs no Redis server.
 
 ## Count what tydy can rename
 

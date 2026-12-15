@@ -61,6 +61,10 @@ module Sigfactory
       entry("first", :finder, :record_or_nil, common: true),
       entry("last", :finder, :record_or_nil, common: true),
       entry("take", :finder, :record_or_nil, common: true),
+      # find_signed reads a signed id and finds the record with find_by, so
+      # it gives nil when the signature, the purpose, or the row does not
+      # hold. The id is a String from the outside, so it stays untyped.
+      entry("find_signed", :signed_id, :record_or_nil),
 
       # A condition names a column, a belongs_to association by its record, or
       # an association or table for nested conditions.

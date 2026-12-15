@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- On a model, its relations and its collection proxies, `find_signed` returns a record or nil, and takes a signed id with `purpose:` and `on_rotation:`. It was untyped.
+
 - With `Sigfactory.types_from_bodies = true`, a variable that a method writes from itself, as `@rows = @rows.where(kept: true)` or `@count += 1`, gets the union of all its writes. The first round leaves such a write out, since the checker cannot type its value before the variable is declared, and the next rounds count it as any other write. Before, that write kept the variable untyped. If the write is still untyped once the variable is declared, the variable stays untyped.
 
 - With `Sigfactory.types_from_bodies = true`, a method result or an instance variable whose value is a hash the code builds with its keys written out (a literal, a merge of one, or `@x ||= { ... }`) stays untyped where the checker gives it `Hash[Symbol, X]`, and `sigfactory untyped` says why. That type is true, but a check refused the right calls that pass such a hash to a model, as `User.create(attributes.merge(password: secret))`.

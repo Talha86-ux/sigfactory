@@ -307,6 +307,8 @@ Rails の機能系統ごとに、sigfactory が生成する内容と、厳密に
 | カラムのない属性（`attribute`） | 上記と同じメソッドと、`new`・`update`・`assign_attributes` のキーワード引数 | 正確。クエリ条件には含めない |
 | `alias_attribute` | エイリアス名のメソッドと、各種クエリ条件・代入・カラムリテラルでのエイリアス | 正確 |
 | クエリ条件（`where`、`find_by`、`exists?`、`rewhere`、`destroy_by`、`where.not`） | カラムおよびエイリアスごとの型付きキーワード引数 | 正確。生 SQL、ネストした条件、文字列キーは `untyped` |
+| `first`、`last`、`take` | モデル、リレーション、コレクションプロキシ上のメソッド | 件数なしではレコードか nil、整数の件数ありではレコードの配列 |
+| `find_signed` | モデル、リレーション、コレクションプロキシ上のメソッド | レコードか nil。署名付き ID は untyped のまま |
 | カラム名指定（`order`、`pluck`、`pick`、`select`、`group`、`calculate`、`maximum`） | カラムおよびエイリアスごとのシンボル | 正確。文字列は検査しない |
 | ライターを経由しない更新（`update_columns`、`update_column`、`increment!`、`toggle!`） | カラムごとのキーワード引数またはシンボル（`increment` と `toggle` は任意の属性を受け取る） | カラムは正確。未リリース版では Rails 8.1 以降の `update_column`・`update_columns` で `touch:`（`untyped`）にも対応 |
 | `in_batches`（未リリース版） | モデル、リレーション、関連プロキシ上のメソッド | ブロックなしでは `BatchEnumerator` を返し、ブロックありではバッチごとにモデルのリレーションを渡す |

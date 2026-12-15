@@ -39,6 +39,26 @@ class CheckTest < Minitest::Test
     end
   end
 
+  # find_signed gives the model's record or nil on the model, a relation,
+  # and an association, and takes a signed id with its purpose.
+  def test_find_signed_gives_a_record_or_nil_on_each_query_receiver
+    code = <<~RUBY
+      class Probe
+        def run(customer, token)
+          Order.find_signed(token)&.note
+          Order.placed.find_signed(token, purpose: :share)&.note
+          customer.orders.find_signed(token)&.note
+          Order.find_signed(token).note
+          Order.placed.find_signed(token, purpose: :share).nte
+        end
+      end
+    RUBY
+    [false, true].each do |collection|
+      found = Probe.check(code, rbs: PROBE_RBS, collection: collection)
+      assert_equal [6, 7], found.map(&:line).sort, found.map(&:to_s).join("\n")
+    end
+  end
+
   # An attribute with no column reads and assigns as its type says, but a
   # query that names it fails in the database, so no condition takes it.
   def test_an_attribute_with_no_column_is_read_and_assigned_but_never_queried

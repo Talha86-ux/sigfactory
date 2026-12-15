@@ -12,7 +12,7 @@ The request helpers of `ActionController::TestCase`: `get`, `post`, `patch`, `pu
 
 - The marker lines of `stands_on` in the locked Action Pack: `TestCase` includes `Behavior`, the line of `process` with its keywords, and each helper calling `process` with its own HTTP method and the rest of its keywords.
 - The keywords are read from the marker line of `process`, so a lock whose `process` takes other keywords does not stand.
-- No conformance runs these helpers yet.
+- The conformance sends each request to its own controller and checks its HTTP method and request values.
 
 ## Why it is right
 

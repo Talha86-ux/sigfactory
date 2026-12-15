@@ -126,7 +126,7 @@ class FlowTest < Minitest::Test
       FileUtils.mkdir_p("#{root}/test/fixtures")
       File.write("#{root}/test/fixtures/parcels.yml", "small:\n  code: a\nbig:\n  code: b\n")
       report = { models: [PARCEL], contracts: { assertions: { classes: [{ name: "ParcelTest", path: "test/models/parcel_test.rb", line: 1 }] } } }
-      text, written = written("flow", text: BEFORE, files: FILES, report:, root:, sources: {})
+      text, written = written("flow", text: BEFORE, files: FILES, report:, root:, sources: {}, seen: {})
       assert_equal WRITTEN, text
       assert_equal({ :@parcel => { via: "fixture", table: "parcels", key: "small", owner: "Parcel", optional: false, line: 3 } },
         written[:bindings]["ParcelTest"])
@@ -139,7 +139,7 @@ class FlowTest < Minitest::Test
     files = FILES.merge("app/models/parcel.rb" => "class Parcel < ApplicationRecord\n  def self.find_by(*) = nil\nend\n")
     Dir.mktmpdir do |root|
       report = { models: [PARCEL], contracts: { assertions: { classes: [] } } }
-      error = assert_raises(RuntimeError) { written("flow", text: BEFORE, files:, report:, root:, sources: {}) }
+      error = assert_raises(RuntimeError) { written("flow", text: BEFORE, files:, report:, root:, sources: {}, seen: {}) }
       assert_equal "Overridden finder", error.message
     end
   end

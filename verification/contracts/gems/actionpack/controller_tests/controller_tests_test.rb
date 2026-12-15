@@ -34,10 +34,10 @@ class ControllerTestsTest < Minitest::Test
   SOURCES = { "lib/action_controller/test_case.rb" => { gem: "actionpack-0.0.0", sha256: "0" * 64, lines: [1] } }.freeze
 
   def test_one_controller_test_gives_the_helpers
-    text, report = written("controller_tests", text: BEFORE, report: { contracts: { assertions: { classes: CLASSES } } }, sources: SOURCES)
+    text, report = written("controller_tests", text: BEFORE, report: { contracts: { assertions: { classes: CLASSES } } }, sources: SOURCES, seen: {})
     assert_equal WRITTEN, text
     assert_equal({ classes: 1, process: %w[method params session body flash format xhr as], written: true, sources: SOURCES,
-      assumptions: ["standard Rails controller test case", "normal returns for standard request values"] }, report)
+      observations: {}, assumptions: ["standard Rails controller test case", "normal returns for standard request values"] }, report)
   end
 
   def test_no_controller_test_leaves_the_signatures_as_they_are

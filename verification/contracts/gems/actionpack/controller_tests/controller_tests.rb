@@ -38,6 +38,7 @@ module Contracts
       "ActionController::TestCase::Behavior#head: def head(action, **args)",
       "ActionController::TestCase::Behavior#head: process(action, method: \"HEAD\", **args)"
     ]
+    observed_by "controller_tests_conformance"
     assumes "standard Rails controller test case", "normal returns for standard request values"
 
     # The value each keyword takes, a hypothesis from the arguments tests
@@ -58,6 +59,7 @@ module Contracts
     def self.write(page)
       classes = (page.report.dig(:contracts, :assertions, :classes) || []).select { _1[:parent] == "ActionController::TestCase" }
       page.stop("no controller test subclasses") if classes.empty?
+      page.observed
       keywords = process_keywords - ["method"]
       raise "Unexpected process keywords #{keywords}" unless keywords == KEYWORDS.keys
       arguments = KEYWORDS.map { "?#{_1}: #{_2}" }.join(", ")

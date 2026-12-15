@@ -51,6 +51,7 @@ module Contracts
         "where(arg, *args).take",
         "where(arg, *args).take!"
       ]
+    observed_by "flow_conformance"
     assumes "Standard Rails finders and fixture naming", "Inline ERB values preserve YAML structure",
       "Test body follows successful setup with no intervening writes"
 
@@ -148,6 +149,7 @@ module Contracts
     end
 
     def self.write(page)
+      page.observed
       files = page.files
       models = page.report.fetch(:models).to_h { [_1[:owner], _1] }
       asked = all_fixtures?(files.fetch("test/test_helper.rb", "")) ? page.asked.fetch(FIXTURES) : {}

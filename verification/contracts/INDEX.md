@@ -199,7 +199,7 @@ Single-key finders and literal fixture access in tests: find_by gives the model 
 - Folder: [gems/activerecord/flow](gems/activerecord/flow/)
 - Reads the signatures after: `testing`
 - Stands on activerecord: 9 lines of 4 files
-- Conformance: none
+- Conformance: runs on the gems that the conformances share
 - Asks the application: `test/fixtures/**/*.yml`
 - Takes for true: Standard Rails finders and fixture naming
 - Takes for true: Inline ERB values preserve YAML structure
@@ -401,7 +401,7 @@ The request helpers of ActionController::TestCase: get, post, patch, put, delete
 - Folder: [gems/actionpack/controller_tests](gems/actionpack/controller_tests/)
 - Reads the signatures after: `integration`
 - Stands on actionpack: 16 lines of 1 file
-- Conformance: none
+- Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails controller test case
 - Takes for true: normal returns for standard request values
 - Lean model: [ControllerTests.lean](gems/actionpack/controller_tests/ControllerTests.lean)

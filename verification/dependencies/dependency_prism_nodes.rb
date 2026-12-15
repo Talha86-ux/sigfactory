@@ -6,6 +6,8 @@ require "yaml"
 
 # Reading generated node fields requires both the schema and its locked implementation.
 module DependencyPrismNodes
+  OBSERVED_BY = %w[dependency_prism_nodes_conformance].freeze
+
   RUN_TIME_VALUES = {
     "Prism node classes and field readers" => "guarded: each class, reader owner, source file and parameter list must match the locked schema",
     "Prism::Reflection.fields_for" => "guarded: the loaded field names and kinds must match the schema for every node"
@@ -36,7 +38,11 @@ module DependencyPrismNodes
   def self.scan(sources)
     hashes = sources.slice(*SOURCES.keys).transform_values { Digest::SHA256.hexdigest(_1) }
     return unless hashes == SOURCES
-    nodes = YAML.safe_load(sources.fetch("config.yml")).fetch("nodes").to_h do |definition|
+    { sources: hashes, nodes: fields(sources.fetch("config.yml")) }
+  end
+
+  def self.fields(config)
+    YAML.safe_load(config).fetch("nodes").to_h do |definition|
       name = definition.fetch("name")
       raise "Invalid Prism node name" unless name.match?(/\A[A-Z]\w*Node\z/)
       fields = definition.fetch("fields", []).to_h do |field|
@@ -47,7 +53,6 @@ module DependencyPrismNodes
       end
       [name, fields]
     end
-    { sources: hashes, nodes: }
   end
 
   def self.observe(root, plan)
@@ -59,7 +64,10 @@ module DependencyPrismNodes
     end
     return { unresolved: "Prism node reflection is unavailable" } unless defined?(Prism::Reflection) &&
       Prism::Reflection.method(:fields_for).source_location&.first == reflection_file
-    nodes = plan.fetch("nodes")
+    check_readers(plan.fetch("nodes"), node_file)
+  end
+
+  def self.check_readers(nodes, node_file)
     nodes.each do |name, fields|
       klass = Prism.const_get(name, false)
       raise "Different Prism node class #{name}" unless klass.superclass == Prism::Node

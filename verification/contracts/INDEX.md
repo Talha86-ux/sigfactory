@@ -374,6 +374,19 @@ redirect_to in a controller: a string, a named route, or URL options, a status, 
 - Takes for true: only the flash types Rails adds
 - Lean model: [Redirects.lean](gems/actionpack/redirects/Redirects.lean)
 
+### request_and_response
+
+The request and the response of a controller inside a request: env is the Rack env hash, xhr? a bool, path and fullpath Strings, user_agent and each header untyped, and the response's headers a Rack::Headers.
+
+- Folder: [gems/actionpack/request_and_response](gems/actionpack/request_and_response/)
+- Reads the signatures after: `flash_and_session`
+- Stands on actionpack: 6 lines of 3 files
+- Stands on rack: 8 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: standard Rails request dispatch: the controller runs inside a request
+- Takes for true: the response's headers are Rack's Headers, as on Rack 3
+- Lean model: none
+
 ### redirect_assertions
 
 assert_redirected_to in an integration test: a string or a pattern and a status, returning true.

@@ -209,11 +209,16 @@ module ParameterCallers
       chain
     end
 
-    def ancestors(name)
+    # A module that extends itself (`extend self`) names itself, so the
+    # walk keeps the names it has seen.
+    def ancestors(name, seen = Set[name])
       namespace = @namespaces[name] or return []
       mixins = (namespace["includes"] + namespace["prepends"] + namespace["extends"]).select { app?(_1) }
       parents = [namespace["superclass"]].compact.select { app?(_1) }
-      (mixins + parents).flat_map { [_1] + ancestors(_1) }.uniq
+      (mixins + parents).reject { seen.include?(_1) }.uniq.flat_map do |parent|
+        seen << parent
+        [parent] + ancestors(parent, seen)
+      end.uniq
     end
 
     def descendants(name)
@@ -592,7 +597,7 @@ module ParameterCallers
 
       seen = calls_of(method)
       unseen = unseen_causes(method, literals, in_template)
-      if seen.empty? && unseen.empty?
+      if seen.empty? && unseen.keys.all? { BROAD.match?(_1) }
         return base.merge(group: 3, kind: "helper called from a template only", calls: []) if helper_module?(method) && in_template
 
         return base.merge(group: 5, kind: "never called by name")

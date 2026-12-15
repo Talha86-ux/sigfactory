@@ -17,26 +17,12 @@ module ModelQueryCertificates
     methods.first.overloads.map(&:method_type)
   end
 
-  def self.verify_create(members, name, kind)
-    methods = definition(members, :create!, kind).map(&:to_s).sort
-    attrs = "::#{name}::create_attributes"
-    expected = ["(?#{attrs}) -> ::#{name}", "(::Array[#{attrs}]) -> ::Array[::#{name}]"].sort
-    raise "Changed create! contract" unless methods == expected
-  end
-
   def self.verify_construct(members, name, parameters)
     methods = definition(members, :initialize, :instance).map(&:to_s)
     block = "?{ (::#{name}) -> void }"
     expected = ["(?::#{name}::create_attributes) #{block} -> void"]
     expected << "(::ActionController::Parameters) #{block} -> void" if parameters
     raise "Changed new contract" unless methods == expected
-  end
-
-  def self.verify_where(members, name, kind)
-    methods = definition(members, :where, kind).map(&:to_s)
-    expected = ["(::#{name}::query_attributes) -> ::#{name}::_Query", "() -> ::#{name}::_WhereChain",
-      "(::String, *untyped) -> ::#{name}::_Query", "(::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> ::#{name}::_Query"]
-    raise "Changed where contract" unless methods.sort == expected.sort
   end
 
   def self.verify_pluck(members, types, kind)
@@ -148,42 +134,13 @@ module ModelQueryCertificates
       raise "Invalid model name" unless name.match?(/\A[A-Z]\w*(::[A-Z]\w*)*\z/)
       model = members(declarations, "::#{name}")
       relation = members(declarations, "::#{name}::_Query")
-      aliases = model.grep(RBS::AST::Declarations::TypeAlias).select { _1.name.to_s == "create_attributes" }
-      raise "Changed query record model" unless aliases.one? && aliases.first.type.is_a?(RBS::Types::Record)
-      record = aliases.first.type
-      actual = record.optional_fields.transform_keys(&:to_s).transform_values(&:to_s)
-      raise "Changed create fields" unless record.fields.empty? && actual == row.fetch("fields")
-      query_aliases = model.grep(RBS::AST::Declarations::TypeAlias).select { _1.name.to_s == "query_attributes" }
-      values = source["where_values"]
-      # The subqueries contract names the type of a relation, which it
-      # certifies on its own; here it is only one more arm on every key.
-      subquery = row["where_relation"]
-      raise "Invalid where relation" unless subquery.nil? || subquery.match?(/\A(::[A-Z_]\w*)+\z/)
-      expected_query = row.fetch("query_types").map { |key, type|
-        arms = row.fetch("where_associations").include?(key) ? PortableModelQueries.where_association(type, values) : PortableModelQueries.where_column(type, values)
-        "?#{key}: #{arms}#{" | #{subquery}" if subquery}"
-      }.join(", ")
-      # A column with no type, or a belongs_to with no target, names a
-      # condition whose value stays untyped.
-      loose = row.fetch("loose_query_keys", [])
-      raise "Changed loose query keys" if loose.any? { row.fetch("query_types").key?(_1) || !_1.match?(/\A[a-z_]\w*\z/) }
-      expected_query = [expected_query, *loose.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
       raise "Changed symbol create fields" unless
         row.fetch("fields").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol_write")
       raise "Changed symbol query types" unless
         (row.fetch("query_types").none? { _2 == "::String? | ::Symbol" } || source.dig("keyed_queries", "symbol"))
-      if (table = row["table_key"])
-        raise "Changed table key query" unless source.dig("keyed_queries", "table") && source.dig("keyed_queries", "negated_table") && !row.fetch("query_types").key?(table)
-        expected_query += ", ?#{table}: { #{expected_query} }"
-      end
-      expected_type = RBS::Parser.parse_type("{ #{expected_query} }")
-      raise "Changed query fields" unless query_aliases.one? && query_aliases.first.type == expected_type
       singular_proofs = verify_singular(model, row.fetch("macros"), source["singular"], index)
       nested_proofs = verify_nested_attributes(row, model, source["nested_attributes"], index)
-      verify_where(model, name, :singleton) if row.fetch("class_where")
-      verify_create(model, name, :singleton) if row.fetch("class_create")
       verify_construct(model, name, row.fetch("construct_parameters")) if row["class_construct"]
-      verify_where(relation, name, :instance)
       # A column no type is read for plucks untyped values.
       untyped_columns = row.fetch("pluck_untyped", [])
       raise "Changed untyped pluck columns" if untyped_columns.any? { row.fetch("pluck_types").key?(_1) || !_1.match?(/\A[a-z_]\w*\z/) }
@@ -194,8 +151,6 @@ module ModelQueryCertificates
       raise "Changed stored pluck columns" unless (row.fetch("stored_types").keys - row.fetch("pluck_types").keys).empty?
       verify_pluck(relation, rows, :instance)
       verify_pluck(model, rows, :singleton) if row.fetch("class_pluck")
-      first = definition(relation, :first!, :instance).map(&:to_s)
-      raise "Changed first! result" unless first == ["() -> ::#{name}"]
       includes = row.fetch("includes")
       if includes.any?
         typed = definition(relation, :includes, :instance).map(&:to_s)
@@ -206,19 +161,12 @@ module ModelQueryCertificates
         raise "Changed include contract" unless typed.size == 2 && typed.first == expected &&
           several.end_with?(" -> ::#{name}::_Query") && includes.all? { several.include?(_1) }
       end
-      chain = members(declarations, "::#{name}::_WhereChain")
-      negation = definition(chain, :not, :instance).map(&:to_s)
-      raise "Changed where.not contract" unless negation == ["(::#{name}::query_attributes) -> ::#{name}::_Query", "(::String, *untyped) -> ::#{name}::_Query"]
       if row.fetch("collection")
         collection = members(declarations, "::#{name}::_Rows")
-        verify_where(collection, name, :instance)
-        verify_create(collection, name, :instance)
         verify_pluck(collection, pluck, :instance)
       end
-      returned = definition(relation, :destroy_all, :instance).map { _1.type.return_type.to_s }
-      raise "Changed query destruction result" unless returned == ["::Array[::#{name}]"]
       enum_proofs = verify_enums(row, model, relation, index)
-      ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{actual.keys.to_s}).model = #{name.dump} := rfl",
+      ["theorem query_model_#{index} : (whereFields ⟨#{name.dump}, []⟩ #{row.fetch("fields").keys.to_s}).model = #{name.dump} := rfl",
        "theorem query_text_#{index} (sql : String) : (whereText ⟨#{name.dump}, []⟩ sql).model = #{name.dump} := rfl"] +
         enum_proofs + singular_proofs + nested_proofs +
         (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])

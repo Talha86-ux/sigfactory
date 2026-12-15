@@ -507,6 +507,18 @@ order takes the model's columns as Symbols, a hash of columns to a direction, an
 - Takes for true: A model that defines order or last on its class keeps its own
 - Lean model: [OrderColumns.lean](gems/activerecord/order_columns/OrderColumns.lean)
 
+### query_conditions
+
+A model's create! takes its create record or an Array of them, and where and where.not take its query record, whose keys take the values Active Record reads for each column and belongs_to, a SQL fragment, or other tables' conditions; the relation answers exists?, count, limit, destroy_all, and first!.
+
+- Folder: [gems/activerecord/query_conditions](gems/activerecord/query_conditions/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 33 lines of 10 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record conditions and creation, with no custom where, create!, or predicate handler
+- Takes for true: A model that defines where or create! on its class keeps its own
+- Lean model: [QueryConditions.lean](gems/activerecord/query_conditions/QueryConditions.lean)
+
 ### record_factories
 
 A model's zero-argument class method that binds Model.create! to a local, writes only known child associations on it, and returns that local: returns the model.

@@ -36,37 +36,12 @@ module PortableModelQueries
     "lib/active_record/reflection.rb" => [["Array(options[:extend])", "@extensions = options[:extend] ? Array(options[:extend]) : FROZEN_EMPTY_ARRAY"]],
     "lib/active_record/associations/association_scope.rb" => [["scope.extending! reflection.extensions", "scope.extending!(extensions) unless extensions.empty?"]],
     "lib/active_record/querying.rb" => ["delegate(*QUERYING_METHODS, to: :all)"],
-    "lib/active_record/associations/collection_proxy.rb" => ["def create!(attributes = {}, &block)", "@association.create!(attributes, &block)", "delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
-    "lib/active_record/associations/collection_association.rb" => [
-      "record = build_record(attributes, &block)", "attributes.collect { |attr| _create_record(attr, raise, &block) }",
-      # merge_target_lists has a line that is only `record` before this one.
-      "ActiveRecord::Associations::CollectionAssociation#_create_record: record"
-    ],
-    "lib/active_record/associations/has_many_association.rb" => ["update_counter_if_success(super, 1)", "saved_successfully"],
-    "lib/active_record/persistence.rb" => ["def create!(attributes = nil, &block)", "attributes.collect { |attr| create!(attr, &block) }", "object.save!", "object"],
-    "lib/active_record/relation/query_methods.rb" => ["def where(*args)", "WhereChain.new(spawn)", ["spawn.where!(*args)", "spawn._where!(args.shift, args)"], ["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"],
-      "def not(opts, *rest)", "@scope.where_clause += where_clause.invert", "when String", "parts = [Arel.sql(opts)]", "spawn.limit!(value)", ["spawn.includes!(*args)", "spawn._includes!(args)"],
+    "lib/active_record/associations/collection_proxy.rb" => ["delegate(*delegate_methods, to: :scope)", "extend(*extensions) if extensions.any?"],
+    "lib/active_record/relation/query_methods.rb" => [["spawn.order!(*args)", "spawn._order!(preprocess_order_args(args))"], ["spawn.includes!(*args)", "spawn._includes!(args)"],
       "extend(*extending_values) if extending_values.any?",
       "def joins(*args)", "def left_outer_joins(*args)", "alias :left_joins :left_outer_joins",
       "def distinct(value = true)"],
-    "lib/active_record/relation.rb" => ["def destroy_all", "records.each(&:destroy).tap { reset }", "_scoping(nil, registry) { instance_exec(...) || self }"],
-    "lib/active_record/relation/finder_methods.rb" => ["def exists?(conditions = :none)", "return false if @none", "first || raise_record_not_found_exception!", 'c.select_rows(relation.arel, "#{model.name} Exists?").size == 1'],
-    "lib/active_record/relation/predicate_builder.rb" => [
-      "register_handler(Range, RangeHandler.new(self))",
-      "register_handler(Set, ArrayHandler.new(self))",
-      "# Post.where(author: author)"
-    ],
-    "lib/active_record/relation/predicate_builder/range_handler.rb" => [
-      "def call(attribute, value)",
-      ["begin_bind = predicate_builder.build_bind_attribute(attribute.name, value.begin)",
-        "begin_bind = predicate_builder.build_bind_attribute(attribute, value.begin)"],
-      "attribute.between(RangeWithBinds.new(begin_bind, end_bind, value.exclude_end?))"
-    ],
-    "lib/active_record/relation/predicate_builder/array_handler.rb" => [
-      ["values = value.map { |x| x.is_a?(Base) ? x.id : x }",
-        "values = value.map { |x| x.respond_to?(:id) ? x.id : x }"],
-      "return attribute.in([]) if value.empty?"
-    ]
+    "lib/active_record/relation.rb" => ["_scoping(nil, registry) { instance_exec(...) || self }"],
   }, "activemodel" => {
     "lib/active_model/type/integer.rb" => PortableEnum::INTEGER_MARKERS,
     "lib/active_model/type/helpers/time_value.rb" => ["if value.acts_like?(:time)"]
@@ -209,27 +184,6 @@ module PortableModelQueries
     }.join
   end
 
-  def self.simple_optional?(type) = type.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)*\?\z/)
-
-  def self.where_column(type, values)
-    listed = "#{type} | ::Array[#{type}]"
-    if type == TIME_INPUT && values.is_a?(Hash) && values["time_range"]
-      return "#{listed} | ::Range[(::Time | ::ActiveSupport::TimeWithZone | nil)]"
-    end
-    return listed unless values && simple_optional?(type)
-    inner = type.delete_suffix("?")
-    # A record stands for its id (PredicateBuilder#build calls id on any
-    # value that answers it).
-    record = inner == "::Integer" && values.is_a?(Hash) && values["record_id"] ? " | ::ActiveRecord::Base" : ""
-    "#{listed} | ::Set[#{type}] | ::Range[(#{inner} | nil)]#{record}"
-  end
-
-  def self.where_association(type, values)
-    listed = "#{type} | ::Array[#{type}]"
-    return listed unless values && simple_optional?(type)
-    "#{listed} | ::Set[#{type}]"
-  end
-
   def self.attributes(model)
     columns = model.fetch(:columns).filter_map do |column|
       type = column.fetch(:input_type, column[:type])
@@ -298,45 +252,12 @@ module PortableModelQueries
     text.sub!(boundary, boundary + methods) or raise "Missing generated declaration #{name}"
   end
 
+  # The uses of where and create! are the query condition contract's
+  # (contracts/gems/activerecord/query_conditions); these are of new.
   def self.probe(signature, report)
-    model = report.fetch(:models, []).find { _1[:class_where] && _1[:class_create] && _1.fetch(:fields)["id"] == "::Integer?" }
-    return { accepted: 0, rejected: 0 } unless model
-    owner = "::#{model.fetch(:name)}"
-    ruby = <<~RUBY
-      class SigfactoryModelQueryProbe
-        def single = #{owner}.create!(id: 1)
-        def batch = #{owner}.create!([{ id: 2 }, { id: 3 }])
-        def boolean = #{owner}.where(id: 1).exists?
-        def removed = #{owner}.where(id: 1).destroy_all
-        def bad_field = #{owner}.where(unknown_sigfactory_field: 1)
-        def bad_return = #{owner}.create!([{ id: 1 }])
-        def fragment = #{owner}.where("id = ?", 1).where.not("id = 2")
-        def span = #{owner}.where(id: 1..2)
-        def bad_span = #{owner}.where(id: "a".."z")
-      end
-    RUBY
-    rbs = <<~RBS
-      class SigfactoryModelQueryProbe
-        def single: () -> #{owner}
-        def batch: () -> ::Array[#{owner}]
-        def boolean: () -> bool
-        def removed: () -> ::Array[#{owner}]
-        def bad_field: () -> #{owner}::_Query
-        def bad_return: () -> #{owner}
-        def fragment: () -> #{owner}::_Query
-        def span: () -> #{owner}::_Query
-        def bad_span: () -> #{owner}::_Query
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/model_query_probe.rb" => ruby }, signature + rbs)[:diagnostics]
-    # With the SQL fragment overload, an unknown key no longer matches any overload.
-    # A string range is not a range of the integer column.
-    expected = [[6, "Ruby::UnresolvedOverloading"], [7, "Ruby::MethodBodyTypeMismatch"],
-      [10, "Ruby::UnresolvedOverloading"]]
-    raise "Unexpected query diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
     built = report.fetch(:models, []).find { _1[:class_construct] && _1.fetch(:fields)["id"] == "::Integer?" }
     extra = probe_extra(signature, report)
-    return { accepted: 6 + extra[:accepted], rejected: expected.size + extra[:rejected] } unless built
+    return extra unless built
     owner = "::#{built.fetch(:name)}"
     ruby = <<~RUBY
       class SigfactoryModelConstructionProbe
@@ -359,7 +280,7 @@ module PortableModelQueries
     diagnostics = Portable.measure({ "app/model_construction_probe.rb" => ruby }, signature + rbs)[:diagnostics]
     built_expected = [[4, "Ruby::UnresolvedOverloading"], [5, "Ruby::UnresolvedOverloading"], [6, "Ruby::MethodBodyTypeMismatch"]]
     raise "Unexpected construction diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == built_expected
-    { accepted: 7 + extra[:accepted], rejected: expected.size + built_expected.size + extra[:rejected] }
+    { accepted: 2 + extra[:accepted], rejected: built_expected.size + extra[:rejected] }
   end
 
   def self.probe_extra(signature, report)
@@ -567,11 +488,6 @@ module PortableModelQueries
   # Stops the run where the conformance read the lines of where, joins, or
   # pluck and did not see all of what the signatures below say of them.
   def self.held(observation)
-    where_values = observation["where_values"]
-    if observation["sources"]&.key?("lib/active_record/relation/predicate_builder.rb")
-      expected = %w[range outside endless set empty_set association association_set other_association nil_association cast_range record_id]
-      raise "Unexpected where values #{where_values}" unless where_values&.slice(*expected) == expected.to_h { [_1, true] }
-    end
     if observation["sources"]&.key?("lib/active_record/relation/query_methods.rb") && observation.key?("joins")
       expected = %w[inner left outer alias_method distinct orphan_pluck cached fresh string_join]
       raise "Unexpected joins #{observation["joins"]}" unless observation["joins"]&.slice(*expected) == expected.to_h { [_1, true] }
@@ -586,7 +502,7 @@ module PortableModelQueries
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[conditions nested_members enum_members aggregates joins plucks construction].freeze
+  MEMBERS = %i[nested_members enum_members aggregates joins plucks construction].freeze
 
   # The stage in two steps. It first collects a sheet a model
   # (portable_model_sheet.rb): the families fill the sheet's three tables
@@ -721,65 +637,6 @@ module PortableModelQueries
     sheet.member(:nested_attributes, PortableNestedAttributes.members(sheet.facts.fetch(:nested_attributes)), on: %i[model])
   end
 
-  # create_attributes and query_attributes, and the methods that take
-  # them: where and its chain, create!, and the finders of a relation.
-  def self.conditions(sheet, survey)
-    model, target, keyed = sheet.model, sheet.target, survey.keyed
-    query_types = sheet.where
-    fields_type = sheet.write.map { |key, type| "?#{key}: #{type}" }.join(", ")
-    values = survey.observation["where_values"]
-    associations = model.fetch(:associations).filter_map { _1[:name] if _1[:kind] == :belongs_to && _1[:type] }
-    # A contract may name a type that every key takes besides its own, such
-    # as a relation, which Active Record reads as a subquery on any key.
-    relation = sheet.facts[:where_relation]
-    query_fields = query_types.map { |key, type|
-      arms = associations.include?(key) ? where_association(type, values) : where_column(type, values)
-      "?#{key}: #{arms}#{" | #{relation}" if relation}"
-    }.join(", ")
-    # A column no type is read for, such as a float, and a belongs_to the
-    # contract did not resolve still name a condition Active Record reads:
-    # the key stays checked, the value untyped.
-    loose_keys = model.fetch(:columns).filter_map { _1.fetch(:name).to_s unless _1[:type] } +
-      model.fetch(:associations).filter_map { _1[:name].to_s if _1[:kind] == :belongs_to && !_1[:type] }
-    loose_keys = loose_keys.uniq.select { _1.match?(PortableSchema::IDENT) && !query_types.key?(_1) }
-    query_fields = [query_fields, *loose_keys.map { "?#{_1}: untyped" }].reject(&:empty?).join(", ")
-    # A hash under the model's own table name holds that table's columns.
-    table_key = model[:table] if keyed["table"] && keyed["negated_table"] && model[:table].to_s.match?(PortableSchema::IDENT) &&
-      !query_types.key?(model[:table]) && model.fetch(:associations).none? { _1[:name] == model[:table] }
-    query_fields += ", ?#{table_key}: { #{query_fields} }" if table_key && !query_fields.empty?
-    sheet.member(:types, "  type create_attributes = { #{fields_type} }\n  type query_attributes = { #{query_fields} }\n", on: %i[model])
-    # A String is a SQL fragment, with its binds after it; the rows it
-    # selects are not typed, only that the result is the model's query.
-    # A Hash under a key is a joined table's conditions (Rails reads any
-    # Hash value as a table), so a key that names another table passes
-    # with its conditions untyped. The own table's key goes there too.
-    # A String key names a column, or a table's column after a dot, and
-    # its value stays untyped.
-    query = "  def where: (#{target}::query_attributes) -> #{target}::_Query\n" \
-      "           | () -> #{target}::_WhereChain\n" \
-      "           | (::String, *untyped) -> #{target}::_Query\n" \
-      "           | (::Hash[::Symbol, ::Hash[::Symbol, untyped]] | ::Hash[::String, untyped]) -> #{target}::_Query\n"
-    create = "  def create!: (?#{target}::create_attributes) -> #{target}\n" \
-      "             | (::Array[#{target}::create_attributes]) -> ::Array[#{target}]\n"
-    class_where = !sheet.overridden.include?(:where)
-    class_create = !sheet.overridden.include?(:create!)
-    sheet.member(:where, on_class(query), on: %i[model]) if class_where
-    sheet.member(:where, query, on: %i[collection relation left])
-    sheet.member(:create, on_class(create), on: %i[model]) if class_create
-    sheet.member(:create, create, on: %i[collection])
-    # missing and associated take association names and give the relation
-    # back joined on them; the names stay unchecked.
-    sheet.member(:where, "  def not: (#{target}::query_attributes) -> #{target}::_Query\n" \
-      "         | (::String, *untyped) -> #{target}::_Query\n" \
-      "  def missing: (*untyped) -> #{target}::_Query\n  def associated: (*untyped) -> #{target}::_Query\n", on: %i[chain])
-    sheet.member(:finders, "  def exists?: () -> bool\n             | (untyped) -> bool\n" \
-      "  def count: () -> ::Integer\n           | (::Symbol | ::String) -> ::Integer\n" \
-      "  def limit: (::Integer?) -> #{target}::_Query\n" \
-      "  def destroy_all: () -> ::Array[#{target}]\n" \
-      "  def first!: () -> #{target}\n", on: %i[relation])
-    sheet.facts.merge!(where_associations: associations, loose_query_keys: loose_keys, table_key:, class_where:, class_create:)
-  end
-
   def self.enum_members(sheet, _survey)
     enum_members = sheet.facts.fetch(:enums).flat_map { PortableEnum.members(_1) }
     macro_overloads = enum_members.grep(/def self\.enum:/).map { _1.delete_prefix("  def self.enum: ") }
@@ -891,7 +748,7 @@ module PortableModelQueries
   def self.row(survey, sheet)
     found = ->(*names) { names.to_h { [_1, sheet.facts.fetch(_1)] } }
     { name: sheet.name, fields: sheet.write, query_types: sheet.where,
-      **found.(:where_associations, :loose_query_keys, :pluck_untyped, :table_key), where_relation: sheet.facts[:where_relation],
+      **found.(:pluck_untyped),
       pluck_types: sheet.pluck, stored_types: sheet.stored.slice(*sheet.pluck.keys), **found.(:enums), macros: survey.contracts.fetch(sheet.name),
       **found.(:collection, :class_pluck, :includes, :collection_joins, :collection_untyped, :class_where, :class_create, :class_construct, :construct_parameters,
         :writers, :writers_booted, :order_columns, :money_fields, :class_aggregates,

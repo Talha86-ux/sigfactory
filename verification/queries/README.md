@@ -7,6 +7,10 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 The model query stage derives a record of accepted field names from the
 schema-backed columns and recognized `belongs_to` declarations. It uses
 that record to type ordinary hash-form `where` and `create!` calls.
+The records, `where`, `where.not`, `create!`, and the finders of the
+relation are written by
+[contracts/gems/activerecord/query_conditions](../contracts/gems/activerecord/query_conditions/README.md),
+which holds their conformance and their certificate.
 A `belongs_to` may also take `counter_cache:` and `touch:`, as `true` or a
 symbol: they write the parent when the record changes, and the conformance
 checks that the reader still returns the parent. A declaration that no
@@ -282,7 +286,7 @@ It also holds the members of each declaration the model gets, by the family that
 A family reads the sheet's tables, adds its keys or its members, and says what it found, which becomes the model's row of the report.
 Then the stage writes each sheet.
 
-A family is one method of the stage (`conditions`, `aggregates`, `joins`, `plucks`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
+A family is one method of the stage (`aggregates`, `joins`, `plucks`, and the rest) or a contract in a folder of its own ([contracts/README.md](../contracts/README.md), "A contract of the model queries").
 The first that moved is the attribute alias contract, [contracts/gems/activerecord/attribute_aliases](../contracts/gems/activerecord/attribute_aliases/README.md), and the validation contract, [contracts/gems/activemodel/validations](../contracts/gems/activemodel/validations/README.md), followed it.
 The stage runs the families by turn, each over every sheet, in this order:
 

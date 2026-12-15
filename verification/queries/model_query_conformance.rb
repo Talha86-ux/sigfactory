@@ -425,12 +425,9 @@ module ModelQueryConformance
       scoped: true, filtered: true, method_owner_anonymous: true, independent: false, fallback: true, chained: true, class_method: true
     }
     scoped = shelf.parcels.where(keeper:, label: "nested")
-    # A Symbol is the string of its name for a string column, and a hash
-    # under the model's own table name holds that table's columns.
+    # A Symbol is the string of its name for a string column.
     keyed = {
       symbol: Parcel.where(label: :nested).ids == Parcel.where(label: "nested").ids && Parcel.where(label: :nested).exists?,
-      table: Parcel.where(conformance_parcels: { label: "nested" }).ids == Parcel.where(label: "nested").ids,
-      negated_table: Parcel.where.not(conformance_parcels: { label: "nested" }).ids.sort == Parcel.where.not(label: "nested").ids.sort,
       # A String key names a column, or a table's column after a dot.
       string_key: Parcel.where("label" => "nested").ids == Parcel.where(label: "nested").ids &&
         Parcel.where("conformance_parcels.label" => "nested").ids == Parcel.where(label: "nested").ids
@@ -442,33 +439,10 @@ module ModelQueryConformance
     keyed[:symbol_write] = Parcel.new(label: :written).label == "written" &&
       Parcel.new.tap { _1.label = :assigned }.label == "assigned"
     raise "Unexpected keyed query results" unless keyed.values.all?
-    # A finite range binds its ends, an endless range leaves one end nil,
-    # and a set is the array handler. where(shelf: shelf) is the parent's
-    # id. A string range on an integer column is cast, so it is not the text.
-    other_shelf = ModelQueryConformance::Shelf.create!
-    timed = Parcel.create!(keeper: nested.keeper, shelf: nested.shelf, label: "timed", seen_at: Time.utc(2025, 2, 1))
-    where_values = {
-      range: Parcel.where(id: nested.id..nested.id).ids == [nested.id],
-      outside: Parcel.where(id: (Parcel.maximum(:id) + 1)..(Parcel.maximum(:id) + 1)).none?,
-      endless: Parcel.where(id: nested.id..).ids.include?(nested.id),
-      set: Parcel.where(id: Set[nested.id]).ids == [nested.id],
-      empty_set: Parcel.where(id: Set.new).none?,
-      association: Parcel.where(shelf: shelf).ids.sort == Parcel.where(shelf_id: shelf.id).ids.sort,
-      association_set: Parcel.where(shelf: Set[shelf]).ids.sort == Parcel.where(shelf_id: shelf.id).ids.sort,
-      other_association: !Parcel.where(shelf: other_shelf).ids.include?(nested.id),
-      nil_association: Parcel.where(shelf: nil).none?,
-      cast_range: !Parcel.where(id: "a".."z").ids.include?(nested.id),
-      # A range of times on a datetime column binds its ends the same way,
-      # with either end left open.
-      time_range: Parcel.where(seen_at: Time.utc(2025, 1, 31)..Time.utc(2025, 2, 2)).ids.include?(timed.id) &&
-        !Parcel.where(seen_at: ...Time.utc(2025, 2, 1)).ids.include?(timed.id) &&
-        Parcel.where(seen_at: Time.utc(2025, 1, 31)..).ids.include?(timed.id) &&
-        Parcel.where(seen_at: ..Time.utc(2025, 2, 1).in_time_zone("Tokyo")).ids.include?(timed.id),
-      # Any value that answers id is replaced by its id first, so a record
-      # matches its own id in an integer column.
-      record_id: Parcel.where(id: nested).ids == [nested.id] && Parcel.where(shelf_id: nested.shelf).ids.include?(nested.id)
-    }
-    raise "Unexpected where values #{where_values}" unless where_values.values.all?
+    # The rows the observations below read stay as they were when the
+    # values of where were observed here.
+    ModelQueryConformance::Shelf.create!
+    Parcel.create!(keeper: nested.keeper, shelf: nested.shelf, label: "timed", seen_at: Time.utc(2025, 2, 1))
     # An inner join drops a row whose parent is gone. A left join keeps
     # the row and the parent's id is NULL. A loaded association can still
     # answer the deleted parent; a fresh read cannot.
@@ -573,7 +547,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
-      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:,
+      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, joins:, pluck_rows:,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],

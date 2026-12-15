@@ -36,11 +36,36 @@ module Inventory
 
       id = candidates.first
       file = File.join(cache, "#{id}.gem")
-      digest = Digest::SHA256.file(file).hexdigest
+      digest = archive_digest(file)
       next row.merge(error: "missing or mismatched checksum") unless hashes[id] == digest
 
       row.merge(id:, sha256: digest)
     end
+  end
+
+  # The SHA-256 of an archive, kept for the life of the process. Each
+  # contract of a chain asks for the packages of the whole lock, so the
+  # chain hashed every archive more than a hundred times.
+  def self.archive_digest(file)
+    (@archive_digests ||= {})[archive_key(file)] ||= Digest::SHA256.file(file).hexdigest
+  end
+
+  # The text of each Ruby file of an archive, in the archive's order, kept
+  # for the life of the process. The contracts of a chain read the same few
+  # archives again and again, and each read unpacked the whole archive.
+  def self.ruby_texts(file)
+    (@ruby_texts ||= {})[archive_key(file)] ||= begin
+      texts = {}
+      sources(file) { |path, entry| texts[path] = entry.read.freeze if path.end_with?(".rb") }
+      texts.freeze
+    end
+  end
+
+  # What the kept values of an archive are keyed by: the file's identity,
+  # size, and change times, so an archive written again is read again.
+  def self.archive_key(file)
+    stat = File.stat(file)
+    [File.expand_path(file), stat.dev, stat.ino, stat.size, stat.mtime.to_r, stat.ctime.to_r]
   end
 
   def self.sources(file)

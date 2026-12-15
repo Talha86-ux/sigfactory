@@ -161,6 +161,19 @@ class InventoryTest < Minitest::Test
     end
   end
 
+  def test_an_archive_written_again_is_hashed_again
+    Dir.mktmpdir do |cache|
+      file = File.join(cache, "sample-1.0.0.gem")
+      File.write(file, "first bytes")
+      assert_equal Digest::SHA256.hexdigest("first bytes"), Inventory.archive_digest(file)
+      File.write(file, "other bytes")
+      assert_equal Digest::SHA256.hexdigest("other bytes"), Inventory.archive_digest(file)
+      File.rename(file, "#{file}.old")
+      File.write(file, "first bytes")
+      assert_equal Digest::SHA256.hexdigest("first bytes"), Inventory.archive_digest(file)
+    end
+  end
+
   def test_sqlite_prepare_evidence_requires_exception_safe_cleanup
     source = <<~RUBY
       module SQLite3

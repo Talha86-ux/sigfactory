@@ -27,14 +27,23 @@ module LockedFiles
     files.each do |name, paths|
       gem = packages.find { _1[:name] == name }
       return unless gem && gem[:sha256]
-      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
+      each_source(File.join(cache, "#{gem.fetch(:id)}.gem"), paths.keys) do |path, source|
         markers = paths[path] or next
-        source = entry.read
         evidence[path] = file_evidence(path, source, markers, gem[:id], part: partial.include?(path), &extra)
       end
       return unless paths.keys.all? { evidence[_1] }
     end
     evidence
+  end
+
+  # Each file of the archive with its text, in the archive's order. Ruby
+  # files come from the texts the process keeps (Inventory.ruby_texts).
+  def self.each_source(archive, wanted)
+    if wanted.all? { _1.end_with?(".rb") }
+      Inventory.ruby_texts(archive).each { |path, source| yield path, source.dup }
+    else
+      Inventory.sources(archive) { |path, entry| yield path, entry.read }
+    end
   end
 
   def self.file_evidence(path, source, markers, gem, part: false)

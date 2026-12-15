@@ -1,9 +1,9 @@
 {
-  "sigfactory": 25,
+  "sigfactory": 26,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "ad69743f88e74300ce8f3d31e9c9e59f732e72b90570e9eb187cf87d6fb9327c",
+    "digest": "1b5adfc2a82777de5eca779bbfc58442751add9b6f1eee44bc87f55727cc1fe9",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -12,6 +12,10 @@
       "db/*_structure.sql",
       "config/sigfactory.rb",
       "config/application.rb",
+      "config/boot.rb",
+      "config/environment.rb",
+      "config/environments/*.rb",
+      "config/initializers/**/*.rb",
       "config/routes.rb",
       "config/routes/**/*.rb",
       "app/channels/**/*.rb",
@@ -68,6 +72,9 @@
       "app/services/shipping_quote.rb": "c9f4dfdcdb567d8fe3e844772ae61539bc519ae8c28af3263895fbe557d9e89c",
       "app/services/tracking/route.rb": "311122d148775bf1b050f0c89f6acab51d1c4582ca98269b1bae4d79b7d28ae2",
       "config/application.rb": "128d1c93d0c5568a4c4eb0fd321f1b7bed34ed2247c28330416d953ed06bba99",
+      "config/boot.rb": "85b97aad0f95b8696ac54ad611452bba24c27f1234a0dec60e6e434b247a2178",
+      "config/environment.rb": "d2be0b23cd27f3572b81f2bdbde8b88b3bf119d03d5ebc9bbc3b11a389e9e2c9",
+      "config/initializers/errors_count.rb": "9787377292004c1c42bf8cbba2b19ecbbe372e8080dca503cfecd7e8d38c8676",
       "config/routes.rb": "e683c705530196e7522de90c1e9a04ec8802be050562172a9e14a41aa2887d1e",
       "config/sigfactory.rb": "f134a0ac28244c46678bc142d992d5c0ca2da796c7c11185e318c84ca87d22c7",
       "db/schema.rb": "a9cc99870e59c22e6a6ede8477c27b4d14c33a2c67d4eef1b40b6ec3b1136c8c",

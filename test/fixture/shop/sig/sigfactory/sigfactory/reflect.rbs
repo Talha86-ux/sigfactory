@@ -49,6 +49,7 @@ module ::Sigfactory::Reflect
   def self.place: (untyped location, untyped root) ?{ (untyped) -> untyped } -> untyped
   def self.public_constant?: (untyped mod) ?{ (untyped) -> untyped } -> untyped
   def self.real: (untyped path) ?{ (untyped) -> untyped } -> untyped
+  def self.required: (untyped root, untyped patterns) ?{ (untyped) -> untyped } -> untyped
   def self.route_helpers: () ?{ (untyped) -> untyped } -> untyped
   def self.scope_extensions: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def self.scopes: (untyped klass, untyped enums) ?{ (untyped) -> untyped } -> untyped

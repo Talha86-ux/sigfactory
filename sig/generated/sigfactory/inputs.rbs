@@ -21,9 +21,13 @@ module Sigfactory
   end
 
   class Inputs
-    # The schema, the type declarations, the gems, the file that sets the
-    # autoload paths, and the routes. Reflect adds a pattern for each directory the app
-    # autoloads from, so every file a class or a method can come from is one.
+    # The schema, the type declarations, the gems, the files the boot runs,
+    # and the routes. Reflect adds a pattern for each directory the app
+    # autoloads from, so every file a class or a method can come from is one,
+    # and the path of each other file of the app that the boot required.
+    # Rails loads an initializer with `load`, so no list of required files
+    # names it, and a new one runs on the next boot with no other file
+    # changed: the initializers and the environments need a pattern.
     FACTS: Array[String]
 
     # What the signatures read besides the facts: the app's own signature
@@ -61,7 +65,8 @@ module Sigfactory
 
     # Whether the file, by its path from the app root, lies in a directory
     # the app autoloads from: Reflect added a pattern for each, and the
-    # rest of the patterns are fixed.
+    # rest of the patterns are fixed. A file the boot required is named by
+    # its path, with no wildcard, and is no directory.
     # @rbs path: String
     # : (String) -> bool
     def autoloaded?: (String) -> bool

@@ -120,15 +120,50 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
-  # Every file the autoloaders load is an input, and so is each of the
-  # app's own signature files; sigfactory's own output is not.
-  def test_the_inputs_are_the_autoloaded_files_and_the_apps_signatures
+  # Every file the autoloaders load is an input, and so is each file the
+  # boot runs and each of the app's own signature files; sigfactory's own
+  # output is not. An initializer is no autoloaded file.
+  def test_the_inputs_are_the_autoloaded_files_the_boot_and_the_apps_signatures
     files = Shop.facts.inputs.files.keys
     assert_includes files, "app/services/payments/declined.rb"
     assert_includes files, "app/models/concerns/labelled.rb"
     assert_includes files, "sig/shipping_quote.rbs"
+    assert_includes files, "config/initializers/errors_count.rb"
+    assert_includes files, "config/environment.rb"
     assert_equal [], files.grep(%r{\Asig/sigfactory/})
-    assert_equal [], files.grep(%r{\Aconfig/initializers/})
+    refute Shop.facts.inputs.autoloaded?("config/initializers/errors_count.rb")
+    assert Shop.facts.inputs.autoloaded?("app/services/payments/declined.rb")
+  end
+
+  # A file the boot required is named by its path, so it is an input but
+  # lies in no directory the app autoloads from.
+  def test_a_required_file_is_an_input_and_not_autoloaded
+    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {})
+    refute inputs.autoloaded?("lib/loud.rb")
+    assert inputs.autoloaded?("app/models/order.rb")
+  end
+
+  # Rails loads an initializer on every boot, so a new one changes the
+  # facts: sigfactory rbs reads the app again and sees what it does.
+  def test_a_new_initializer_reads_the_app_again
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      workspace = Sigfactory::Workspace.new(dir)
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib/loud.rb"), "module Loud\n  def load(&block) = super\nend\n")
+      File.write(File.join(dir, "config/initializers/loud.rb"), <<~RUBY2)
+        require Rails.root.join("lib/loud").to_s
+        ActiveSupport.on_load(:active_record) { ActiveRecord::Relation.prepend(Loud) }
+      RUBY2
+      assert_equal "config/initializers/loud.rb", workspace.changed_input(Shop.facts)
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      facts = workspace.facts or flunk("no facts")
+      assert_equal ["Loud"], facts.outside&.find { _1.namespace.name == "ActiveRecord::Relation" }&.namespace&.prepends
+      assert_includes facts.inputs.files.keys, "lib/loud.rb"
+      File.write(File.join(dir, "lib/loud.rb"), "\n", mode: "a")
+      assert_equal "lib/loud.rb", workspace.changed_input(facts)
+    end
   end
 
   # A change to one of the app's signature files changes what sigfactory

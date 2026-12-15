@@ -152,7 +152,8 @@ module Sigfactory
     def self.write(path, request)
       root = File.realpath(Rails.root.to_s)
       roots = autoload_roots(root)
-      inputs = Inputs.read(root, Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + Inputs::SIGNATURES)
+      patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + Inputs::SIGNATURES
+      inputs = Inputs.read(root, patterns + required(root, patterns))
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
       Module.prepend(MissingRecorder)
@@ -196,7 +197,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 25,
+        sigfactory: 26,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -316,6 +317,26 @@ module Sigfactory
       Rails.autoloaders.each do |loader|
         loader.dirs.filter_map { real(_1) }.select { dirs.include?(_1) }.each { loader.eager_load_dir(_1) }
       end
+    end
+
+    # The files of the app that the boot required and no pattern covers,
+    # such as a file under lib/ that an initializer requires: a change to
+    # one can change what the boot defines. A file of a gem is not the
+    # app's, even when the bundle sits under the root.
+    # @rbs root: String
+    # @rbs patterns: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.required(root, patterns)
+      gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+      $LOADED_FEATURES.filter_map do |feature|
+        path = real(feature)
+        next unless path&.start_with?("#{root}/") && gems.none? { path.start_with?("#{_1}/") }
+
+        relative = path.delete_prefix("#{root}/")
+        next if relative.start_with?("vendor/") || patterns.any? { File.fnmatch?(_1, relative, File::FNM_PATHNAME | File::FNM_EXTGLOB) }
+
+        relative
+      end.uniq.sort
     end
 
     # The directories, relative to the root, that the app's autoloaders load

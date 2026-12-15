@@ -15,13 +15,18 @@ module Sigfactory
   )
 
   class Inputs
-    # The schema, the type declarations, the gems, the file that sets the
-    # autoload paths, and the routes. Reflect adds a pattern for each directory the app
-    # autoloads from, so every file a class or a method can come from is one.
+    # The schema, the type declarations, the gems, the files the boot runs,
+    # and the routes. Reflect adds a pattern for each directory the app
+    # autoloads from, so every file a class or a method can come from is one,
+    # and the path of each other file of the app that the boot required.
+    # Rails loads an initializer with `load`, so no list of required files
+    # names it, and a new one runs on the next boot with no other file
+    # changed: the initializers and the environments need a pattern.
     FACTS = [
       "Gemfile.lock",
       "db/schema.rb", "db/*_schema.rb", "db/structure.sql", "db/*_structure.sql",
       "config/sigfactory.rb", "config/application.rb",
+      "config/boot.rb", "config/environment.rb", "config/environments/*.rb", "config/initializers/**/*.rb",
       "config/routes.rb", "config/routes/**/*.rb"
     ].freeze #: Array[String]
 
@@ -68,10 +73,11 @@ module Sigfactory
 
     # Whether the file, by its path from the app root, lies in a directory
     # the app autoloads from: Reflect added a pattern for each, and the
-    # rest of the patterns are fixed.
+    # rest of the patterns are fixed. A file the boot required is named by
+    # its path, with no wildcard, and is no directory.
     # @rbs path: String
     #: (String) -> bool
-    def autoloaded?(path) = (patterns - FACTS - SIGNATURES).any? { File.fnmatch?(_1, path, File::FNM_PATHNAME) }
+    def autoloaded?(path) = (patterns - FACTS - SIGNATURES).any? { _1.include?("*") && File.fnmatch?(_1, path, File::FNM_PATHNAME) }
 
     # The same patterns, read again from the app root.
     # @rbs root: String

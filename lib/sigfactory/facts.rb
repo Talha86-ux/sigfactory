@@ -32,7 +32,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 25 #: Integer
+    FORMAT = 26 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end

@@ -168,6 +168,15 @@ module Sigfactory
     # : (String, Array[String]) -> void
     def self.eager_load: (String, Array[String]) -> void
 
+    # The files of the app that the boot required and no pattern covers,
+    # such as a file under lib/ that an initializer requires: a change to
+    # one can change what the boot defines. A file of a gem is not the
+    # app's, even when the bundle sits under the root.
+    # @rbs root: String
+    # @rbs patterns: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def self.required: (String, Array[String]) -> Array[String]
+
     # The directories, relative to the root, that the app's autoloaders load
     # the app's own code from: those inside the root, except vendor/ and the
     # directories gems are installed in, so a vendored or bundled gem's app/

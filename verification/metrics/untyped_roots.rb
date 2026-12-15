@@ -373,7 +373,7 @@ module UntypedRoots
     return UNTYPED if type.nil? || type == UNTYPED
     return "a relation or rows (_Query, _Rows, Relation)" if type.match?(/::_(Query|Rows|Left)\b|Relation\b|CollectionProxy\b/)
 
-    "a type (#{type.split(/[\[(|]/).first.strip.delete_suffix("?")})"
+    "a type (#{type.delete("()").split(/[\[|]/).first.strip.delete_suffix("?")})"
   end
 
   def self.calls_of(run)

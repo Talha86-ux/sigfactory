@@ -114,3 +114,5 @@ For each milestone, report the checked Ruby file set, locked packages and verifi
 A small proof or a working fixture is an intermediate result. The project reaches its goal when this workflow can build and check an application's full type environment, recover the APIs of its locked dependencies, and support a checked refactoring with evidence a second person or agent can reproduce. Keep Lean in the research and verification workflow so gem users can run sigfactory with its existing runtime dependencies.
 
 The [verification plan](../verification/PLAN.md) records the current priority and its exit test. The [experiment notes](../verification/README.md) hold reproduction commands and findings. The [repository skill](../.agents/skills/sigfactory-lean-verification/SKILL.md) gives the procedure for repeating and extending the work.
+
+[Related work](related-work.md) gives the full reference of each work that this design takes an idea from, and says where sigfactory differs.

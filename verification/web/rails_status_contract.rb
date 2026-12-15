@@ -4,6 +4,7 @@
 # ActionDispatch::Response.rack_status_code and ActionController::Head#head,
 # and those signatures back into a Lean certificate. `certify` parses the
 # written RBS again, as status_code_contract.rb does for Rack.
+require_relative "../contracts/contract"
 require "digest"
 require "json"
 require "rbs"
@@ -114,18 +115,18 @@ module RailsStatusContract
       def observedStatus : List (Arg × Outcome) := [#{observed.call('rack_status_code')}]
       def observedHead : List (Arg × Outcome) := [#{observed.call('head')}]
 
-      theorem status_literals : statusLiterals = #{StatusCodeContract.lean_string(ALIAS)} :: keys := by decide
-      theorem head_literals : headLiterals = statusLiterals := by decide
+      theorem status_literals : statusLiterals = #{StatusCodeContract.lean_string(ALIAS)} :: keys := #{Contracts::Lean::DECIDED}
+      theorem head_literals : headLiterals = statusLiterals := #{Contracts::Lean::DECIDED}
       theorem covered : ∀ name ∈ keys, name ∈ table.map Prod.fst := fun _ h => h
-      theorem target : #{StatusCodeContract.lean_string(TARGET)} ∈ keys := by decide
-      theorem ok : "ok" ∈ keys := by decide
+      theorem target : #{StatusCodeContract.lean_string(TARGET)} ∈ keys := #{Contracts::Lean::DECIDED}
+      theorem ok : "ok" ∈ keys := #{Contracts::Lean::DECIDED}
       theorem status_typed : ∀ arg, Declared statusLiterals arg → ∃ n, railsRun table obsolete arg = .value n := by
         rw [status_literals]; exact rails_sound covered target
       theorem head_typed : ∀ arg, Declared headLiterals arg → ∃ n, headRun table obsolete arg = .value n := by
         rw [head_literals, status_literals]; exact head_sound covered target ok
-      theorem status_conformanceed : observedStatus.all (fun (arg, outcome) => railsRun table obsolete arg == outcome) = true := by decide
-      theorem head_conformanceed : observedHead.all (fun (arg, outcome) => headRun table obsolete arg == outcome) = true := by decide
-      #{WITNESSES.map { "theorem head_raises_#{_1} : headRun table obsolete (.sym #{StatusCodeContract.lean_string(_1)}) = .argumentError := by decide" }.join("\n")}
+      theorem status_conformanceed : observedStatus.all (fun (arg, outcome) => railsRun table obsolete arg == outcome) = true := #{Contracts::Lean::DECIDED}
+      theorem head_conformanceed : observedHead.all (fun (arg, outcome) => headRun table obsolete arg == outcome) = true := #{Contracts::Lean::DECIDED}
+      #{WITNESSES.map { "theorem head_raises_#{_1} : headRun table obsolete (.sym #{StatusCodeContract.lean_string(_1)}) = .argumentError := #{Contracts::Lean::DECIDED}" }.join("\n")}
     LEAN
   end
 end

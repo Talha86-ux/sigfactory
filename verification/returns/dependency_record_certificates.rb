@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Compare a record in a dependency signature with its observed fields.
+# The tuple checker supplies the rules for arguments and values.
+
+require_relative "../contracts/contract"
 require_relative "dependency_tuple_certificates"
 
 module DependencyRecordCertificates
@@ -44,7 +48,7 @@ module DependencyRecordCertificates
       arity, fields = extract(member.overloads.first.method_type)
       source = shape(observed.fetch("arity"), observed.fetch("fields"))
       declaration = shape(arity, fields)
-      lean << "theorem record_#{lean.size} : check #{source} #{declaration} = true := by decide"
+      lean << "theorem record_#{lean.size} : check #{source} #{declaration} = true := #{Contracts::Lean::DECIDED}"
     end
     lean.join("\n") + "\n"
   end

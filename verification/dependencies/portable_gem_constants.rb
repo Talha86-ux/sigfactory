@@ -6,6 +6,7 @@
 # not claimed. Modules a test includes, such as Devise's helpers, are
 # declared here and not mixed into the test class, so that contract stays
 # with the helper types.
+require_relative "../contracts/contract"
 require "digest"
 require_relative "../../lib/sigfactory/outline"
 require_relative "../web/portable_application"
@@ -146,7 +147,7 @@ module PortableGemConstants
     <<~LEAN
       import GemConstant
       open Sigfactory.GemConstant
-      example : checkCounts [#{rows.join(", ")}] = true := by decide
+      example : checkCounts [#{rows.join(", ")}] = true := #{Contracts::Lean::DECIDED}
       example : refuses "use_cassete" ["use_cassette"] = true := by decide
     LEAN
   end

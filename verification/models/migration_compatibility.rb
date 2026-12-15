@@ -5,6 +5,7 @@
 # versions, runs the configured checker on the same caller files, returns the
 # newly broken calls with their locations, and emits a Lean certificate against
 # verification/lean/Migration.lean.
+require_relative "../contracts/contract"
 require "digest"
 require "json"
 require "open3"
@@ -265,7 +266,7 @@ module MigrationCompatibility
       "def newSchema : Schema := #{lean_schema(new_report, reference_report: old_report)}"
     ]
     checks.each_with_index do |check, index|
-      lines << "example : checkCompatibility oldSchema newSchema (#{lean_operation(check.fetch(:op))}) = #{lean_breakage(check.fetch(:expected))} := by decide -- check #{index + 1}"
+      lines << "example : checkCompatibility oldSchema newSchema (#{lean_operation(check.fetch(:op))}) = #{lean_breakage(check.fetch(:expected))} := #{Contracts::Lean::DECIDED} -- check #{index + 1}"
     end
     lines.join("\n") + "\n"
   end

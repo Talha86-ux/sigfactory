@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Count the outcomes of dependency checks and certify their totals.
+# The writers supply the evidence and the signatures.
+
+require_relative "../contracts/contract"
 require "digest"
 require "json"
 require "rbs"
@@ -260,8 +264,8 @@ module DependencyCoverage
     numbers = [total.fetch(:public_source_candidates), *CANDIDATE_COUNTS.map { total.fetch(:outcomes).fetch(_1) }]
     proof = ["import DependencyCoverage", "open Sigfactory.DependencyCoverage", "", "def covered : List Counts := [",
       rows.join(",\n"), "]",
-      "theorem each_package_accounts : covered.all accounts = true := by decide",
-      "theorem aggregate_matches : aggregate covered = ⟨#{numbers.join(', ')}⟩ := by decide"]
+      "theorem each_package_accounts : covered.all accounts = true := #{Contracts::Lean::DECIDED}",
+      "theorem aggregate_matches : aggregate covered = ⟨#{numbers.join(', ')}⟩ := #{Contracts::Lean::DECIDED}"]
     if total.key?(:explicit_packages)
       proof << "theorem selected_packages_accounted_for : #{total.fetch(:explicit_packages)} + #{total.fetch(:transitively_observed_packages)} = #{total.fetch(:selected_packages)} := by decide"
     end
@@ -270,9 +274,9 @@ module DependencyCoverage
       native = total.fetch(:native_sqlite_members, 0) + total.fetch(:native_prism_members, 0) + total.fetch(:prism_node_members, 0)
       sqlite_wrappers = total.fetch(:sqlite_prepare_members, 0) + total.fetch(:sqlite_cursor_members, 0)
       proof.concat(["def storedCovered : List StorageCounts := [", rows.join(",\n"), "]",
-        "theorem stored_candidates_accounted_for : storedCovered.all accountsStorage = true := by decide",
-        "theorem stored_aggregate_matches : aggregateStorage storedCovered = ⟨#{package_counts(total.fetch(:stored))}⟩ := by decide",
-        "theorem generated_members_match : (aggregate covered).emitted + (aggregateStorage storedCovered).constructorEntries + (aggregateStorage storedCovered).readerEntries + #{native} + #{sqlite_wrappers} = #{total.fetch(:total_rbs_members)} := by decide"])
+        "theorem stored_candidates_accounted_for : storedCovered.all accountsStorage = true := #{Contracts::Lean::DECIDED}",
+        "theorem stored_aggregate_matches : aggregateStorage storedCovered = ⟨#{package_counts(total.fetch(:stored))}⟩ := #{Contracts::Lean::DECIDED}",
+        "theorem generated_members_match : (aggregate covered).emitted + (aggregateStorage storedCovered).constructorEntries + (aggregateStorage storedCovered).readerEntries + #{native} + #{sqlite_wrappers} = #{total.fetch(:total_rbs_members)} := #{Contracts::Lean::DECIDED}"])
     end
     if (native_cases = report[:native_sqlite])
       row_type = RBS::Parser.parse_type(DependencyNativeSQLite::TYPES.fetch("row")).to_s
@@ -281,8 +285,8 @@ module DependencyCoverage
         "(#{expected}, [#{cases.map { native_value(_1) }.join(', ')}])"
       end
       proof.concat(["def nativeSQLiteCalls : List (NativeType × List NativeValue) := [#{rows.join(', ')}]",
-        "theorem native_sqlite_contracts_match : nativeSQLiteCalls.all checkNativeCases = true := by decide",
-        "theorem native_sqlite_count_matches : nativeSQLiteCalls.length = #{total.fetch(:native_sqlite_members)} := by decide"])
+        "theorem native_sqlite_contracts_match : nativeSQLiteCalls.all checkNativeCases = true := #{Contracts::Lean::DECIDED}",
+        "theorem native_sqlite_count_matches : nativeSQLiteCalls.length = #{total.fetch(:native_sqlite_members)} := #{Contracts::Lean::DECIDED}"])
     end
     if (prepare = report[:sqlite_prepare])
       proof << "theorem sqlite_prepare_observed : checkPrepare #{prepare.fetch('no_block')} #{prepare.fetch('yielded_statement')} #{prepare.fetch('returns_block_value')} #{prepare.fetch('closes_after_block')} #{prepare.fetch('closes_after_exception')} = true := by decide"
@@ -301,10 +305,8 @@ module DependencyCoverage
       shapes["::Integer"] = "integer"
       rows = fields.map { |kind, type| "(.#{cases.fetch(kind)}, .#{shapes.fetch(type)})" }
       proof.concat(["def prismNodeFields : List (PrismField × PrismField) := [", rows.join(",\n"), "]",
-        "set_option maxRecDepth 2048 in",
-        "theorem prism_node_types_match : prismNodeFields.all checkPrismField = true := by decide",
-        "set_option maxRecDepth 2048 in",
-        "theorem prism_node_count_matches : prismNodeFields.length = #{total.fetch(:prism_node_members)} := by decide"])
+        "theorem prism_node_types_match : prismNodeFields.all checkPrismField = true := #{Contracts::Lean::DECIDED}",
+        "theorem prism_node_count_matches : prismNodeFields.length = #{total.fetch(:prism_node_members)} := #{Contracts::Lean::DECIDED}"])
     end
     proof.join("\n") + "\n"
   end

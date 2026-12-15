@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Check that the declared return covers every branch in the evidence.
+# The evidence supplies the tree and the observed calls.
+
+require_relative "../contracts/contract"
 require "json"
 require "rbs"
 
@@ -38,7 +42,7 @@ module BranchCertificates
       raise "Changed branch arguments" unless function.required_positionals.map { _1.type.to_s } == Array.new(arity, "top")
       allowed = "[#{kinds.join(', ')}]"
       lean << "theorem branch_#{lean.size} (choices : Nat → Bool) : covers #{allowed} (run choices #{formula}) = true :="
-      lean << "  result_covered #{formula} #{allowed} (by decide) choices"
+      lean << "  result_covered #{formula} #{allowed} (#{Contracts::Lean::DECIDED}) choices"
     end
     lean.join("\n") + "\n"
   end

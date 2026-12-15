@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Check whether the locked archives meet the known requirements.
+# A ready entry can still fail when loaded.
+
+require_relative "../contracts/contract"
 require "pathname"
 require "rbconfig"
 require "prism"
@@ -213,9 +217,9 @@ module DependencyPreflight
     end
     ["import DependencyCoverage", "open Sigfactory.DependencyCoverage",
       "def preflightEntries : List (List Bool × Bool) := [", declarations.join(",\n"), "]",
-      "theorem preflight_ready_matches_requirements : preflightEntries.all checkPreflight = true := by decide",
+      "theorem preflight_ready_matches_requirements : preflightEntries.all checkPreflight = true := #{Contracts::Lean::DECIDED}",
       "def directEntries : List (Bool × Nat × Nat × Bool) := [", initial.join(",\n"), "]",
-      "theorem direct_entries_match_archives : directEntries.all checkDirectEntry = true := by decide"].join("\n") + "\n"
+      "theorem direct_entries_match_archives : directEntries.all checkDirectEntry = true := #{Contracts::Lean::DECIDED}"].join("\n") + "\n"
   end
 end
 

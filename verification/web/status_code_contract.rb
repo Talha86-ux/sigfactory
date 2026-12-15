@@ -5,6 +5,7 @@
 # `certify` parses the written RBS again, so the certificate holds what the
 # file says, not what `write` meant to say. Only strings and integers enter
 # the Lean source.
+require_relative "../contracts/contract"
 require "digest"
 require "json"
 require "rbs"
@@ -112,13 +113,13 @@ module StatusCodeContract
       def literals : List String := [#{literals.map { lean_string(_1) }.join(', ')}]
       def observed : List (Arg × Outcome) := [#{observed.join(', ')}]
 
-      theorem literals_are_keys : literals = table.map Prod.fst := by decide
+      theorem literals_are_keys : literals = table.map Prod.fst := #{Contracts::Lean::DECIDED}
       theorem typed : ∀ arg, Declared literals arg → ∃ n, run table obsolete arg = .value n :=
         sound (fun _ h => literals_are_keys ▸ h)
       theorem every_name : ∀ name ∈ table.map Prod.fst, Declared literals (.sym name) :=
         complete literals_are_keys
-      theorem checked : observed.all (fun (arg, outcome) => run table obsolete arg == outcome) = true := by decide
-      #{WITNESSES.map { "theorem raises_#{_1} : run table obsolete (.sym #{lean_string(_1)}) = .argumentError := by decide" }.join("\n")}
+      theorem checked : observed.all (fun (arg, outcome) => run table obsolete arg == outcome) = true := #{Contracts::Lean::DECIDED}
+      #{WITNESSES.map { "theorem raises_#{_1} : run table obsolete (.sym #{lean_string(_1)}) = .argumentError := #{Contracts::Lean::DECIDED}" }.join("\n")}
     LEAN
   end
 end

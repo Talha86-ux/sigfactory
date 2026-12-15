@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Check an array lookup against the declared array argument and result.
+# The evidence supplies the writes and the chosen indices.
+
+require_relative "../contracts/contract"
 require_relative "local_return_certificates"
 
 module IndexedCertificates
@@ -60,11 +64,11 @@ module IndexedCertificates
       if width
         indices = source.fetch("indices").map { Integer(_1) }.join(", ")
         lines << "theorem lookup_#{lines.size} : verifiesTuple [#{names}] [#{writes.join(', ')}]"
-        lines << "    (#{term(source.fetch('output'))}) #{slot} [#{indices}] #{width} = true := by decide"
+        lines << "    (#{term(source.fetch('output'))}) #{slot} [#{indices}] #{width} = true := #{Contracts::Lean::DECIDED}"
       else
         index = Integer(source.fetch("index"))
         lines << "theorem lookup_#{lines.size} : verifies [#{names}] [#{writes.join(', ')}]"
-        lines << "    (#{term(source.fetch('output'))}) #{slot} (#{index}) = true := by decide"
+        lines << "    (#{term(source.fetch('output'))}) #{slot} (#{index}) = true := #{Contracts::Lean::DECIDED}"
       end
     end
     lines.join("\n") + "\n"

@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Compare a tuple in a dependency signature with its observed items.
+# Only a literal or a named argument can explain an item.
+
+require_relative "../contracts/contract"
 require "json"
 require "rbs"
 require_relative "branch_certificates"
@@ -66,7 +70,7 @@ module DependencyTupleCertificates
       arity, items = extract(member.overloads.first.method_type)
       source = shape(observed.fetch("arity"), observed.fetch("items"))
       declaration = shape(arity, items)
-      lean << "theorem tuple_#{lean.size} : check #{source} #{declaration} = true := by decide"
+      lean << "theorem tuple_#{lean.size} : check #{source} #{declaration} = true := #{Contracts::Lean::DECIDED}"
     end
     lean.join("\n") + "\n"
   end

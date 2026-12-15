@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Check a return through local variables against its signature.
+# Only the writes and the final expression in the evidence are checked.
+
+require_relative "../contracts/contract"
 require_relative "branch_certificates"
 require_relative "projection_certificates"
 
@@ -44,7 +48,7 @@ module LocalReturnCertificates
                    ".constant #{BranchCertificates::KINDS.fetch(fn.return_type.to_s)}"
                  end
       lines << "theorem binding_#{lines.size} :"
-      lines << "    check [#{formals.map { string(_1) }.join(', ')}] [#{writes.join(', ')}] (#{output}) (#{declared}) = true := by decide"
+      lines << "    check [#{formals.map { string(_1) }.join(', ')}] [#{writes.join(', ')}] (#{output}) (#{declared}) = true := #{Contracts::Lean::DECIDED}"
     end
     lines.join("\n") + "\n"
   end

@@ -401,17 +401,13 @@ module Portable
     # the flow contract (contracts/gems/activerecord/flow) runs there.
     report[:testing] = measure(files, text + test_rbs)
     # The flow, update, predicate, action, effect, and value contracts
-    # follow one another at this place; the chain keeps the measure after
-    # each under its old name. The action contract puts notes in the
-    # checked files, and from there the measure reads the files with them
-    # (`checked`). The numeric contract puts notes in them too, and the
-    # stages after this place read them as `summarized`.
+    # follow one another at this place, and the stage hands on the measure
+    # after the last of them that changed something; the counts after each
+    # are in `report[:measures]` by its name. The action contract puts
+    # notes in the checked files, and from there the measure reads the
+    # files with them (`checked`). The numeric contract puts notes in them
+    # too, and the stages after this place read them as `summarized`.
     formatted, measured, summarized = contracts.stage("testing", text + test_rbs, report[:testing], checked: files) { measure(_2, _1) }
-    report[:propagated] = contracts.measured("flow") || report[:testing]
-    report[:updated] = contracts.measured("updates") || report[:propagated]
-    report[:linked] = contracts.measured("predicates") || report[:updated]
-    report[:dispatched] = contracts.measured("actions") || report[:linked]
-    report[:commands] = contracts.measured("effects") || report[:dispatched]
     # The effect probe at the end reads the signatures as they stood after
     # the effect contract.
     effects = contracts.signatures("effects") || contracts.signatures("predicates")

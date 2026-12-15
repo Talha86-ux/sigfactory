@@ -332,12 +332,6 @@ module Contracts
     # name: what the saved world is written from (saved_world.rb).
     def saved_readers = @saved
 
-    # The measure of the signatures as they stood after one contract, or
-    # nil where the contract added nothing. A place gives the measure
-    # after its last contract; the chain asks here for one in the middle,
-    # so a stage that moves into a folder keeps the measure it had.
-    def measured(name) = @report[:measures][name.to_sym]
-
     # The signatures as they stood after one contract, or nil where the
     # contract did not run: for a stage of the chain that reads them in
     # the middle of a place.

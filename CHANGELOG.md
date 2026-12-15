@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With types from bodies on, a guard at the start of a chain of `&&` tests also covers later operands and the true branch until a write can change the variable.
+
 - A class whose superclass is a constant called with one number, as a migration's `ActiveRecord::Migration[8.1]`, now stands on the class the booted app gives for it, so its inherited methods, such as `create_table` and `say`, are found. The facts format is now 51.
 - A partial that no render sigfactory reads names, in a folder that is no controller's or mailer's, is no longer checked in the view of no one owner. Whatever renders it, such as a render with a name built at run time or a broadcast, runs it in a view sigfactory does not know, so that view refused helpers the real one has. `sigfactory untyped` now lists the template with the reason. A partial that a helper renders by a name is still checked.
 - `Sigfactory.check_db = true` in `config/sigfactory.rb` has the checker read `db/` too, the migrations and the schema files, in the target of the Steepfile that checks `app/`, as `check_tests` does for the tests. The Steepfile on disk stays as it is, and `sigfactory untyped` says why when no single target checks `app/`. Off by default: the schema statements a migration calls through `method_missing` are not declared yet, so each one is a check line. The facts format is now 50.

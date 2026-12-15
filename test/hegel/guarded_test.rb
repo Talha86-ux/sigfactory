@@ -48,6 +48,20 @@ class GuardedPropertyTest < Minitest::Test
     "count += 1" => nil
   }.freeze
 
+  def test_a_chain_keeps_a_guard_only_on_paths_that_reach_it
+    Hegel.test(test_cases: 100, seed: 14) do |tc|
+      n = tc.draw(integers(min_value: 1, max_value: 6))
+      prefix = tc.draw(sampled_from(["@box", "(@box && ready?)", "!@box.nil?", "(ready? || @box)"]))
+      middle = tc.draw(sampled_from(["ready?", "clear", "((@box = nil) || ready?)", "yield"]))
+      parts = [prefix, *Array.new(n, middle), "@box.full?"]
+      body = "if #{parts.join(' && ')}\n      @box.size\n    end"
+      expected = prefix != "(ready? || @box)" && middle == "ready?"
+      text = "class Shelf\n  def count\n    #{body}\n  end\n  def clear = @box = nil\nend\n"
+      notes = Sigfactory::Guarded.notes({ "shelf.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]])
+      assert_equal expected, notes.any? { _1.line == 2 }, text
+    end
+  end
+
   def expected(rows)
     guarded = false
     reads = [] #: Array[bool]

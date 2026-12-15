@@ -265,7 +265,11 @@ module Sigfactory
       # : (Prism::Node?, state) -> state
       def tested: (Prism::Node?, state) -> state
 
-      # Steps a condition, then the two branches with what it says.
+      # The next operand of && runs only on the true path. Joining
+      # earlier would lose the guard in a chain of three operands.
+      # : (Prism::Node, state) -> [state, state]
+      def paths: (Prism::Node, state) -> [ state, state ]
+
       # : (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
       def branch: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
 

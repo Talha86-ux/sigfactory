@@ -92,6 +92,17 @@ class GuardedTest < Minitest::Test
     Sigfactory::Guarded.notes(FILES, controllers, VARIABLES, **options).map { [_1.path, _1.line, _1.name, _1.type] }
   end
 
+  def test_a_chain_does_not_guard_the_skipped_path_or_a_later_read
+    body = "if @box && !@box.empty? && @box.ready?\n      @box.size\n    end"
+    [body, "#{body}\n    @box.size", "return unless @box\n    if (@box = find_box)\n      return\n    end\n    @box.size",
+     "if !@box\n      render :empty and return\n    end\n    @box.size",
+     "if enabled?\n      return unless @box\n    end\n    @box.size if enabled?"].each_with_index do |code, index|
+      text = "class Shelf\n  def pack\n    #{code}\n  end\nend\n"
+      notes = Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]])
+      assert_equal index.zero?, notes.any?, text
+    end
+  end
+
   def test_the_guarded_defs_take_the_type_without_nil
     assert_equal [
       ["courier.rb", 2, "@folder", "::String"],

@@ -459,14 +459,37 @@ module Sigfactory
         found.is_a?(Prism::InstanceVariableWriteNode) ? step(found.value, state) : state
       end
 
-      # Steps a condition, then the two branches with what it says.
+      # The next operand of && runs only on the true path. Joining
+      # earlier would lose the guard in a chain of three operands.
+      #: (Prism::Node, state) -> [state, state]
+      def paths(node, state)
+        return [:gone, :gone] if state == :gone
+
+        part = inner(node)
+        case part
+        when Prism::AndNode
+          held, skipped = paths(part.left, state)
+          yes, no = paths(part.right, held)
+          [yes, meet(skipped, no)]
+        when Prism::OrNode
+          skipped, empty = paths(part.left, state)
+          yes, no = paths(part.right, empty)
+          [meet(skipped, yes), no]
+        else
+          said = test(node)
+          at = said ? tested(node, state) : step(node, state)
+          return [:gone, :gone] if at == :gone
+
+          # Testing an assignment replaces even a previously held value.
+          at = false if negated(part).is_a?(Prism::InstanceVariableWriteNode) && said
+          [at || said == :held, at || said == :empty]
+        end
+      end
+
       #: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
       def branch(predicate, state, yes, no)
-        said = test(predicate)
-        at = said ? tested(predicate, state) : step(predicate, state)
-        return at if at == :gone
-
-        meet(step(yes, at || said == :held), no ? step(no, at || said == :empty) : (at || said == :empty))
+        truthy, falsey = paths(predicate, state)
+        meet(step(yes, truthy), step(no, falsey))
       end
 
       #: (Prism::Node?, state) -> state
@@ -511,18 +534,9 @@ module Sigfactory
         when Prism::WhileNode, Prism::UntilNode
           at = step(node.predicate, state)
           maybe(node.statements, at)
-        when Prism::AndNode
-          at = test(node.left) ? tested(node.left, state) : step(node.left, state)
-          return at if at == :gone
-
-          right = step(node.right, at || test(node.left) == :held)
-          meet(at || test(node.left) == :empty, right)
-        when Prism::OrNode
-          at = test(node.left) ? tested(node.left, state) : step(node.left, state)
-          return at if at == :gone
-
-          right = step(node.right, at || test(node.left) == :empty)
-          meet(at || test(node.left) == :held, right)
+        when Prism::AndNode, Prism::OrNode
+          truthy, falsey = paths(node, state)
+          meet(truthy, falsey)
         when Prism::ReturnNode, Prism::BreakNode, Prism::NextNode
           step(node.arguments, state)
           :gone

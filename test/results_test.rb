@@ -164,6 +164,19 @@ class ResultsTest < Minitest::Test
                  variables.reject(&:type).map { [_1.owner, _1.name, _1.reason] }
   end
 
+  # `@rows = @rows.where(...)`: the first round leaves the write that
+  # reads the variable out, and the next counts it as any other write.
+  def test_a_write_that_reads_the_variable_waits_for_its_first_decision
+    writes = [write("@rows", "::Parcel::_Query", line: 4), write("@rows", "untyped", line: 6)]
+    itself = [["app/models/parcel.rb", 6, "@rows"]]
+    first = R.variables(writes, itself: itself)
+    assert_equal [["@rows", "::Parcel::_Query | nil", nil]], first.map { [_1.name, _1.type, _1.reason] }
+    assert_equal [nil], R.variables(writes, itself: itself, before: first).map(&:type)
+    typed = [writes.fetch(0), write("@rows", "::Parcel::_Query", line: 6)]
+    assert_equal first, R.variables(typed, itself: itself, before: first)
+    assert_equal [nil], R.variables([writes.fetch(1)], itself: itself).map(&:type)
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why")

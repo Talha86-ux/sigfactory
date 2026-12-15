@@ -235,19 +235,28 @@ module Sigfactory
     # classes it inherits from and the ones that inherit from it. A
     # variable that one of those writes too is one variable of two
     # classes, and is left out.
+    # itself gives the writes whose value reads the same variable, by path,
+    # line, and name, and before the variables the last round decided.
+    # Such a write is left out while the variable has no decision yet:
+    # the checker can only type its value once the variable is declared.
+    # From the next round on it counts as any other write, so the rounds
+    # stop at the fixpoint, and an untyped one keeps the variable untyped.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
     # @rbs settled: Array[[String, String]]
     # @rbs related: Hash[String, Array[String]]
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]]) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]]) -> Array[Variable]
+    # @rbs itself: Array[[String, Integer, String]]
+    # @rbs before: Array[Variable]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable]) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?itself: Array[[ String, Integer, String ]], ?before: Array[Variable]) -> Array[Variable]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
     # @rbs settled: bool
-    # : (Array[Assignment], bool, bool) -> [String?, String?]
-    def self.variable: (Array[Assignment], bool, bool) -> [ String?, String? ]
+    # @rbs later: Array[Assignment]
+    # : (Array[Assignment], bool, bool, ?later: Array[Assignment]) -> [String?, String?]
+    def self.variable: (Array[Assignment], bool, bool, ?later: Array[Assignment]) -> [ String?, String? ]
 
     # Whether a round changed nothing: the same decisions, variables, and
     # parameters, in any order.

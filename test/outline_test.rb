@@ -406,6 +406,25 @@ class OutlineTest < Minitest::Test
   def test_a_text_that_does_not_parse_defines_nothing
     assert_equal({}, outline("class Shop\n  def broken(\nend\n"))
   end
+  # A write whose value reads the same variable on the same self, and an
+  # operator write. A read of another variable, a read in a def of the
+  # value, and `||=` are none.
+  def test_self_writes_are_the_writes_whose_value_reads_the_variable
+    text = <<~RUBY
+      class Shelf
+        def sort(other)
+          @rows = @rows.where(kept: true)
+          @rows = other.rows
+          @count += 1
+          @mark ||= :new
+          @box = Class.new { def box = @box }
+          @tags = [@tags, @rows].compact
+        end
+      end
+    RUBY
+    assert_equal [[3, "@rows"], [5, "@count"], [8, "@tags"]], Sigfactory::Outline.self_writes(text)
+  end
+
   # A write of a variable is any assignment of it, a target of several, or
   # instance_variable_set with its name as a literal. A read, another
   # variable, and a computed name are no write of it. A write on self in a

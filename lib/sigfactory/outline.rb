@@ -301,6 +301,51 @@ module Sigfactory
       found
     end
 
+    # The lines where the text writes an instance variable with a value
+    # that reads the same variable, such as `@rows = @rows.where(...)` or
+    # `@count += 1`, each with the variable's name. The checker types
+    # such a value from the variable's own declaration, so a round that
+    # has not declared the variable yet sees it untyped. A read inside a
+    # def, a class, or a module in the value runs on another self, so it
+    # does not count.
+    # @rbs text: String
+    #: (String) -> Array[[Integer, String]]
+    def self.self_writes(text)
+      return [] unless text.include?("@")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[[Integer, String]]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        case node
+        when Prism::InstanceVariableOperatorWriteNode
+          found << [node.location.start_line, node.name.to_s]
+        when Prism::InstanceVariableWriteNode
+          found << [node.location.start_line, node.name.to_s] if reads_variable?(node.value, node.name)
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq.sort
+    end
+
+    # Whether the value reads the variable on the same self.
+    # @rbs value: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.reads_variable?(value, name)
+      queue = [value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        case node
+        when Prism::InstanceVariableReadNode then return true if node.name == name
+        when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then next
+        end
+        queue.concat(node.compact_child_nodes)
+      end
+      false
+    end
+
     # The self that a node's children run on, as writes_on reads it, and
     # the names of the classes and modules around them.
     # @rbs node: Prism::Node

@@ -213,16 +213,26 @@ module Sigfactory
     # classes it inherits from and the ones that inherit from it. A
     # variable that one of those writes too is one variable of two
     # classes, and is left out.
+    # itself gives the writes whose value reads the same variable, by path,
+    # line, and name, and before the variables the last round decided.
+    # Such a write is left out while the variable has no decision yet:
+    # the checker can only type its value once the variable is declared.
+    # From the next round on it counts as any other write, so the rounds
+    # stop at the fixpoint, and an untyped one keeps the variable untyped.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
     # @rbs settled: Array[[String, String]]
     # @rbs related: Hash[String, Array[String]]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {})
+    # @rbs itself: Array[[String, Integer, String]]
+    # @rbs before: Array[Variable]
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, itself: [], before: [])
       known = declared.to_set
       within = modules.to_set
       first = settled.to_set
+      reading = itself.to_set
+      decided = before.to_set { [_1.owner, _1.name] }
       writers = assignments.group_by(&:name).transform_values { |writes| writes.map { _1.owner.to_s }.to_set }
       assignments.group_by { [_1.owner.to_s, _1.name] }.filter_map do |_key, writes|
         owner = writes.fetch(0).owner.to_s
@@ -233,7 +243,8 @@ module Sigfactory
         type, reason = if shared
                          [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
                        else
-                         variable(writes, within.include?(owner), first.include?([owner, name]))
+                         later = decided.include?([owner, name]) ? [] : writes.select { reading.include?([_1.path, _1.line, name]) } #: Array[Assignment]
+                         variable(writes, within.include?(owner), first.include?([owner, name]), later: later)
                        end
         Variable.new(owner: owner, name: name, type: type, reason: reason)
       end.sort_by { [_1.owner, _1.name] }
@@ -242,8 +253,9 @@ module Sigfactory
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
     # @rbs settled: bool
-    #: (Array[Assignment], bool, bool) -> [String?, String?]
-    def self.variable(writes, in_module, settled)
+    # @rbs later: Array[Assignment]
+    #: (Array[Assignment], bool, bool, ?later: Array[Assignment]) -> [String?, String?]
+    def self.variable(writes, in_module, settled, later: [])
       left = "so sigfactory leaves it untyped"
       return [nil, "a module writes it, and each class that includes the module holds its own, #{left}"] if in_module
 
@@ -251,6 +263,8 @@ module Sigfactory
       outside = writes.find { _1.within.nil? || _1.singleton }
       return [nil, "it is written outside an instance method at #{outside.path}:#{outside.line}, #{left}"] if outside
 
+      # A variable that only reads itself has nothing to start from.
+      writes -= later if later.size < writes.size
       writes.each do |write|
         refusal = unwritten(write.type) or next
         return [nil, "the value written at #{write.path}:#{write.line} is #{refusal}, #{left}"]

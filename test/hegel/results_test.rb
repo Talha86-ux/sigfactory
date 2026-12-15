@@ -84,6 +84,42 @@ end
     end
   end
 
+  # A checker that types a write whose value reads the variable from the
+  # variable's declaration: untyped while it has none, else the declared
+  # type kept, widened, or lost. The rounds settle within four, and the
+  # variable gets the union of all its writes, or stays untyped when one
+  # of them is.
+  def test_writes_that_read_the_variable_settle_at_the_union_of_all_writes
+    Hegel.test(**SETTINGS) do |tc|
+      others = tc.draw(arrays(sampled_from(["::Integer", "::String", "untyped"]), min_size: 1, max_size: 3))
+      selves = tc.draw(arrays(sampled_from([:keep, :widen, :lose]), min_size: 1, max_size: 2))
+      itself = selves.each_index.map { ["app/models/crate.rb", 10 + _1, "@lid"] }
+      before = [] #: Array[Sigfactory::Results::Variable]
+      rounds = 0
+      loop do
+        declared = before.fetch(0, nil)&.type
+        writes = others.each_with_index.map { |type, line| R::Assignment.new(path: "app/models/crate.rb", line: line, owner: "::Crate", name: "@lid", type: type, within: "ship", singleton: false) }
+        writes += selves.each_with_index.map do |self_write, at|
+          type = if declared.nil? || self_write == :lose then "untyped"
+                 elsif self_write == :widen then R.union([declared, "::Symbol"])
+                 else declared
+                 end
+          R::Assignment.new(path: "app/models/crate.rb", line: 10 + at, owner: "::Crate", name: "@lid", type: type, within: "ship", singleton: false)
+        end
+        found = R.variables(writes, itself: itself, before: before)
+        rounds += 1
+        assert_operator rounds, :<=, 4, [others, selves].inspect
+        break if found == before
+
+        before = found
+      end
+      expected = if others.include?("untyped") || selves.include?(:lose) then nil
+                 else R.union(others + (selves.include?(:widen) ? ["::Symbol"] : []) + ["nil"])
+                 end
+      assert_equal [expected], before.map(&:type), [others, selves].inspect
+    end
+  end
+
   def plain = @plain ||= Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
 
   # Each case writes the shop's signatures once, which takes half a second.

@@ -200,7 +200,7 @@ module Contracts
       model = lean.list(MODELED.map { |format, kind| lean.tuple(lean.word(format), kind) })
       seen.fetch("formats").each do |format, row|
         kind = { Integer => "ReturnKind.integer", TrueClass => "ReturnKind.affirmative" }.fetch(row.fetch("result").class)
-        lean.state "choose #{lean.word(row.fetch('selected'))} #{model} = some #{kind}", by: "by decide",
+        lean.state "choose #{lean.word(row.fetch('selected'))} #{model} = some #{kind}", by: Lean::DECIDED,
           about: "The #{format} arm that the conformance ran gives the kind the model chooses."
       end
       if report["controller"]
@@ -215,7 +215,7 @@ module Contracts
         type = definition.overloads.first.method_type.type.return_type
         written = lean.list((type.is_a?(RBS::Types::Union) ? type.types : [type]).map { RETURN_KINDS.fetch(_1.to_s) })
         about = "#{row.fetch('owner')}##{row.fetch('method')}"
-        lean.state "#{lean.word(row.fetch('visibility'))} = #{lean.word((definition.visibility || :public).to_s)}", by: "by decide", about:
+        lean.state "#{lean.word(row.fetch('visibility'))} = #{lean.word((definition.visibility || :public).to_s)}", by: Lean::DECIDED, about:
         if row["arms"]
           arms = lean.list(row.fetch("arms").map { lean.tuple(lean.word(_1.fetch("format")), RETURN_KINDS.fetch(_1.fetch("kind"))) })
           lean.decide "covers", arms, written, about:

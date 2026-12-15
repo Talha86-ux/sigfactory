@@ -178,7 +178,7 @@ module Contracts
           name = lean.word(entry.fetch("name"))
           required = { owner => true, "#{owner}?" => false }.fetch(entry.fetch("type"))
           lean.state "applies #{name} #{filter} = #{entry.fetch('runs')} ∧ (applies #{name} #{filter} && #{bang}) = #{required}",
-            by: "by decide", about: "#{controller.fetch('owner')}##{entry.fetch('name')}"
+            by: Lean::DECIDED, about: "#{controller.fetch('owner')}##{entry.fetch('name')}"
         end
       end
     end

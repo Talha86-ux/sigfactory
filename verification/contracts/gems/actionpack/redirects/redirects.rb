@@ -192,9 +192,9 @@ module Contracts
     def self.certify(lean, report, signatures)
       flash_types = report.fetch("sources").fetch(FLASH).fetch("flash_types")
       types = lean.words(flash_types)
-      lean.state "responseKeys #{types} #{lean.words(%w[notice alert flash status])} = #{lean.words(%w[status])}", by: "by decide",
+      lean.state "responseKeys #{types} #{lean.words(%w[notice alert flash status])} = #{lean.words(%w[status])}", by: Lean::DECIDED,
         about: "The flash takes its types and flash, and the response gets the status."
-      lean.state "responseKeys #{types} #{lean.words(%w[message])} = #{lean.words(%w[message])}", by: "by decide",
+      lean.state "responseKeys #{types} #{lean.words(%w[message])} = #{lean.words(%w[message])}", by: Lean::DECIDED,
         about: "A key Rails does not know stays with the response, which drops it."
       members = signatures.members("ActionController::Base")
       aliases = members.grep(RBS::AST::Declarations::TypeAlias).to_h { [_1.name.to_s, _1.type] }

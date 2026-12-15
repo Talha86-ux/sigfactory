@@ -283,7 +283,7 @@ module Contracts
       end
       listed = lean.words(dsl)
       lean.decide "answers", "true", listed, lean.word("visit"), about: "A test class that includes the DSL answers visit."
-      lean.state "answers true #{listed} #{lean.word('visitt')} = false", by: "by decide", about: "It does not answer a misspelling."
+      lean.state "answers true #{listed} #{lean.word('visitt')} = false", by: Lean::DECIDED, about: "It does not answer a misspelling."
     end
   end
 end

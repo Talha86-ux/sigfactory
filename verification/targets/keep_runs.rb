@@ -5,7 +5,9 @@
 #   ruby verification/targets/keep_runs.rb <folder> <run> [--ref REF] <numbers.json ...>
 # The run is a name that sorts by time, such as 2026-12-15T1337Z-6511ab9.
 # Each run is a folder runs/<run>/ with one document per target, as
-# numbers.rb writes it. Only the last KEPT runs stay, so the branch does
+# numbers.rb writes it. The workflow keeps a run one target at a time, as
+# each target's measure ends, so each call adds its documents to the ones
+# the run's folder holds and lists them all. Only the last KEPT runs stay, so the branch does
 # not grow. index.json lists them, newest first, and README.md is the same
 # list as a table that GitHub shows on the branch's page, so a reader sees
 # which runs to compare without fetching anything.
@@ -73,18 +75,23 @@ module KeepRuns
   def self.summary(folder, run)
     targets = Dir[File.join(folder, "runs", run, "*.json")].sort.to_h do |path|
       document = JSON.parse(File.read(path))
-      row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
-      gem = document["gem"]
-      row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
-      row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
-      if (views = document.dig("comparison", "templates"))
-        row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
-      end
-      row["kpi"] = document["kpi"] if document["kpi"]
-      [document.fetch("target"), row]
+      [document.fetch("target"), row(document)]
     end
     sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")
     { "run" => run, "sigfactory" => sigfactory, "targets" => targets }
+  end
+
+  # One target's cell of the index, which wait_numbers.rb prints too.
+  def self.row(document)
+    row = document.slice("target_commit", "status", "stage", "errors", "untyped_calls")
+    gem = document["gem"]
+    row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
+    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
+    if (views = document.dig("comparison", "templates"))
+      row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
+    end
+    row["kpi"] = document["kpi"] if document["kpi"]
+    row
   end
 
   def self.table(index)

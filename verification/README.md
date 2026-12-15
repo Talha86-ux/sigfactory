@@ -45,7 +45,7 @@ Push your branch and dispatch the Targets workflow on it, with the targets you n
 gh workflow run targets.yml --ref <branch> -f targets='["lobsters"]'
 ```
 
-The run keeps its documents under `branches/<branch>/` on the `targets` branch, and its page compares them with the last run of main.
+The run keeps each target's document under `branches/<branch>/` on the `targets` branch as soon as that target's measure ends, and its page compares them with the last run of main.
 `targets/compare.rb` prints the same comparison from two kept runs ([the targets README](targets/README.md#measure-a-branch)).
 
 ## What a contract stands on

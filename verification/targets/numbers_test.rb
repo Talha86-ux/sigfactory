@@ -161,6 +161,20 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # Each target's measure keeps its own document when it ends, so the
+  # folder must end the same as when the run kept them all at once.
+  def test_a_run_kept_one_target_at_a_time_is_the_run_kept_at_once
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      documents = [numbers(output), numbers(output, status: 1).merge("target" => "crates")]
+      KeepRuns.keep("#{dir}/once", "2026-12-15T0300Z-abcdef0", documents)
+      documents.reverse_each { KeepRuns.keep("#{dir}/apart", "2026-12-15T0300Z-abcdef0", [_1]) }
+      files = ->(root) { Dir.glob("**/*", base: root).sort.to_h { [_1, File.file?("#{root}/#{_1}") && File.read("#{root}/#{_1}")] } }
+      assert_equal files.("#{dir}/once"), files.("#{dir}/apart")
+      assert_equal KeepRuns.row(documents.first), JSON.parse(File.read("#{dir}/apart/index.json")).first["targets"]["parcels"]
+    end
+  end
+
   # A run of a branch sits beside the main runs, names its ref, and leaves
   # the main runs, the index, and the table as they were.
   def test_a_branch_run_never_takes_the_place_of_a_main_run

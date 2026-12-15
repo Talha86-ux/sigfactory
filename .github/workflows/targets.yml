@@ -7,8 +7,10 @@ name: Targets
 # and own_results.rb), and what tydy can rename with the signatures of the
 # gem in a clone (renamable.rb). A ticket then names two runs and compares them, instead of
 # running a target again in its own container, where one run takes 10 to
-# 20 minutes. The documents are an artifact of the run and stay on the
-# targets branch, which holds the last twenty runs (keep_runs.rb). Nothing
+# 20 minutes. Each target runs in a call of target.yml, which keeps its
+# documents on the targets branch as soon as that target's measure ends
+# (keep.sh), so a ticket waits for its own target alone
+# (wait_numbers.rb); the branch holds the last twenty runs (keep_runs.rb). Nothing
 # of a target is committed to main: the targets are submodules at pinned
 # commits. verification/targets/README.md says how to read the branch.
 #
@@ -73,6 +75,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
+      run: ${{ steps.commit.outputs.run }}
     steps:
       - name: Resolve the ref to a commit
         id: commit
@@ -80,16 +83,18 @@ jobs:
           REF: ${{ inputs.ref }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ -z $REF ]]; then
-            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            exit 0
+          sha=$GITHUB_SHA
+          if [[ -n $REF ]]; then
+            if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha 2> /dev/null); then
+              echo "::error::The ref input '$REF' names no branch, tag, or commit on GitHub; pass a branch name or a pushed commit."
+              exit 1
+            fi
+            echo "$REF is $sha"
           fi
-          if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha 2> /dev/null); then
-            echo "::error::The ref input '$REF' names no branch, tag, or commit on GitHub; pass a branch name or a pushed commit."
-            exit 1
-          fi
-          echo "$REF is $sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # The folder of the run on the targets branch, named once, as the
+          # run starts, since each target keeps its numbers in it on its own.
+          echo "run=$(date -u +%Y-%m-%dT%H%MZ)-${sha::7}" >> "$GITHUB_OUTPUT"
 
   # The shipped-on rounds use the pinned scarp build. We still compare
   # each decision with Steep to catch changes in either checker. One job
@@ -131,333 +136,92 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The measuring job runs the targets' own gems as they boot, so it holds
-  # no token that can write: the credentials do not stay in the checkout,
-  # and only the keep job, which runs none of their code, pushes.
+  # Each target is a call of target.yml: its measure jobs and then its
+  # publish job, which keeps its numbers as soon as its own measure ends.
+  # The publish job alone writes, so the call may hand it a token that
+  # can; target.yml gives the measure jobs a token that only reads.
   measure:
     needs: [resolve, scarp]
     # A run that does not compare skips the scarp job and still measures.
     if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.scarp.result != 'failure' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON(inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]') }}
         target: ${{ fromJSON(inputs.targets || '["codetriage","lobsters","writebook"]') }}
-        results: ${{ fromJSON(github.event.schedule == '37 1 * * *' && '["kept","none"]' || '["kept"]') }}
-    # CodeTriage's datetime conformance makes and drops a table of its own
-    # in Postgres. The user and password are this service's, which lives
-    # only as long as the job.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      # renamable.rb asks tydy at a pinned commit, so a change in the
-      # numbers comes from sigfactory or the target, not from tydy.
-      TYDY_COMMIT: c0f20d2abe986e00285e0ef0574bb50e565a15ac
-      SIGFACTORY_TARGET_WORK: /home/runner/sigfactory-targets
-      SIGFACTORY_POSTGRES_URL: postgres://postgres:password@localhost:5432/postgres
-      CONFORMANCE_RESULTS: /home/runner/sigfactory-conformances/${{ matrix.target }}
-      LANG: C.UTF-8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.resolve.outputs.sha }}
-          persist-credentials: false
-      - name: Check out the target at its pinned commit
-        run: git submodule update --init --depth 1 "verification/targets/${{ matrix.target }}"
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
-        with:
-          ruby-version: "3.4"
-          bundler-cache: true
-      # Lobsters and Writebook load ruby-vips when they boot, and ruby-vips
-      # needs libvips.
-      - name: Install libvips
-        if: matrix.target == 'lobsters' || matrix.target == 'writebook'
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.results == 'kept'
-        with:
-          repository: meganemura/tydy
-          ref: ${{ env.TYDY_COMMIT }}
-          path: tydy
-          persist-credentials: false
-      - name: Install tydy's bundle
-        if: matrix.results == 'kept'
-        run: BUNDLE_GEMFILE="$PWD/tydy/Gemfile" bundle install --quiet
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: matrix.mode == 'shipped-on' && matrix.results == 'kept'
-        with:
-          name: scarp-binary
-          path: ${{ runner.temp }}/scarp-bin
-      - name: Make the scarp binary executable
-        if: matrix.mode == 'shipped-on' && matrix.results == 'kept'
-        run: chmod +x "$RUNNER_TEMP/scarp-bin/scarp"
-      - name: Install Lean
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
-            sh -s -- -y --default-toolchain "$(cat verification/lean/lean-toolchain)"
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      # run.sh keeps the target's static copy, its booted copy with the
-      # bundle installed, and the gem archives here, and makes them again
-      # only when the pinned commit moves. So a run is the measuring and
-      # not the installing.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.SIGFACTORY_TARGET_WORK }}/${{ matrix.target }}
-          key: targets-${{ matrix.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', matrix.target), 'test/fixture/shop/Gemfile.lock') }}
-          restore-keys: targets-${{ matrix.target }}-ruby3.4-
-      # The conformance results of the last run that had the same inputs,
-      # or of the last run at all; conformance_cache.rb keys each result
-      # itself, so a restored folder only saves the runs. Each run saves
-      # a new entry, so the time of each result's last use moves on.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.results == 'kept' && matrix.mode == 'shipped-off'
-        with:
-          path: ${{ env.CONFORMANCE_RESULTS }}
-          key: conformances-${{ matrix.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', matrix.target), 'test/fixture/shop/Gemfile.lock', 'verification/lean/lean-toolchain', 'verification/**/*.rb', 'verification/**/*.sh', 'verification/**/*.lean') }}-${{ github.run_id }}
-          restore-keys: |
-            conformances-${{ matrix.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', matrix.target), 'test/fixture/shop/Gemfile.lock', 'verification/lean/lean-toolchain', 'verification/**/*.rb', 'verification/**/*.sh', 'verification/**/*.lean') }}-
-            conformances-${{ matrix.target }}-ruby3.4-
-      # A failed run is a document too: it says so and keeps the end of its
-      # log, so a missing number is never read as zero.
-      - name: Run the target
-        env:
-          MODE: ${{ matrix.mode }}
-          TARGET: ${{ matrix.target }}
-          RESULTS: ${{ matrix.results }}
-        run: |
-          started=$(date -u +%FT%TZ)
-          status=0
-          # With no kept results, the run is the pipeline alone, which
-          # the keep job holds to the usual job's numbers.
-          if [[ $RESULTS == none ]]; then
-            bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" || status=$?
-            tail -n 3 "$RUNNER_TEMP/out.log" || true
-            mkdir -p "$RUNNER_TEMP/fresh"
-            ruby verification/targets/numbers.rb "$TARGET" "$RUNNER_TEMP/out" "$status" --started "$started" \
-              > "$RUNNER_TEMP/fresh/$TARGET.json"
-            exit 0
-          fi
-          if [[ $MODE == shipped-off ]]; then
-            ruby verification/dependencies/conformance_cache.rb prune "$CONFORMANCE_RESULTS" 7 || true
-            export SIGFACTORY_CONFORMANCE_CACHE=$CONFORMANCE_RESULTS
-          fi
-          options=()
-          if [[ $MODE != shipped-off ]]; then options+=(--prepare-only); fi
-          bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" "${options[@]}" || status=$?
-          # Which conformances ran in place of a kept result, and why.
-          grep -h '^conformance cache:' "$RUNNER_TEMP/out.log" | sort | uniq -c || true
-          # The slowest steps of the run, for the run's page.
-          if [[ -f $RUNNER_TEMP/out/stages.tsv ]]; then
-            {
-              echo "### $TARGET: slowest steps (seconds)"
-              sort -t $'\t' -k 2 -g -r "$RUNNER_TEMP/out/stages.tsv" | head -n 15 | sed 's/^/    /'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          # A failed run shows more of its log here, where the runner masks
-          # secrets; the log is not uploaded, since it can name the database.
-          if [[ $status == 0 ]]; then
-            tail -n 3 "$RUNNER_TEMP/out.log" || true
-          else
-            grep -v '^Building native extensions' "$RUNNER_TEMP/out.log" | tail -n 80 || true
-          fi
-          # The gem itself on a copy of the target, as an app runs it after
-          # `sigfactory init`. It starts from the booted copy run.sh made.
-          extra=()
-          if [[ $status == 0 ]]; then
-            app="$RUNNER_TEMP/app"
-            gemstatus=0
-            bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
-            renamablestatus=$gemstatus
-            if [[ $gemstatus == 0 ]]; then
-              . "$app.env"
-              if [[ $MODE == shipped-on ]]; then
-                # The copy still has the default signatures until rename_app turns on body inference.
-                check_copy() {
-                  (cd "$app" && { bundle exec sigfactory check --json --no-baseline || test "$?" = 1; }) > "$1"
-                }
-                check_copy "$RUNNER_TEMP/before.jsonl"
-              fi
-              if [[ $MODE == shipped-off ]]; then
-                ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
-              fi
-              ( bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" "$RUNNER_TEMP/scarp-bin/scarp" &&
-                ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
-                > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
-              tail -n 3 "$RUNNER_TEMP/renamable.log" || true
-              # The refused methods by the whole set of their reasons. A
-              # failure here leaves the measure as it is.
-              if [[ $renamablestatus == 0 ]]; then
-                ruby verification/targets/refusal_sets.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" > /dev/null 2>> "$RUNNER_TEMP/renamable.log" ||
-                  echo "refusal_sets.rb failed; see renamable.log"
-                # The calls neither checker resolved, scarp's beside
-                # Steep's, so a ticket sorts them by cause from the run.
-                if [[ $MODE == shipped-off ]]; then
-                  ruby verification/targets/unresolved_calls.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" 2>> "$RUNNER_TEMP/renamable.log" ||
-                    echo "unresolved_calls.rb failed; see renamable.log"
-                fi
-              fi
-            fi
-            tail -n 3 "$RUNNER_TEMP/own.log" || true
-            extra=(--gem "$RUNNER_TEMP/own" "$gemstatus" --renamable "$RUNNER_TEMP/renamable" "$renamablestatus")
-          fi
-          if [[ $MODE != shipped-off ]]; then
-            test "$status" = 0 && test "$renamablestatus" = 0 || exit 1
-            if [[ $MODE == templates ]]; then
-              revision=$(git -C "verification/targets/$TARGET" rev-parse HEAD)
-              ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json"
-            fi
-            if [[ $MODE == shipped-on ]]; then
-              check_copy "$RUNNER_TEMP/after.jsonl"
-              ruby verification/targets/check_counts.rb "$RUNNER_TEMP/renamable" \
-                "$RUNNER_TEMP/before.jsonl" "$RUNNER_TEMP/after.jsonl" "$app/.sigfactory/results.json"
-              bundle exec ruby verification/targets/controller_variables.rb "$app" "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" \
-                > "$RUNNER_TEMP/renamable/controller_variables.json"
-              # Last, since it writes the copy's signatures again. A
-              # difference is a finding to read, not a failed run.
-              bash verification/targets/compare_rounds.sh "$app" "$RUNNER_TEMP/rounds" "$RUNNER_TEMP/scarp-bin/scarp" || true
-            fi
-            exit 0
-          fi
-          mkdir -p "$RUNNER_TEMP/numbers"
-          ruby verification/targets/numbers.rb "${{ matrix.target }}" "$RUNNER_TEMP/out" "$status" --started "$started" "${extra[@]}" \
-            > "$RUNNER_TEMP/numbers/${{ matrix.target }}.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.compare && matrix.results == 'kept'
-        with:
-          name: comparison-${{ matrix.target }}-${{ matrix.mode }}
-          path: |
-            ${{ runner.temp }}/renamable/summary.json
-            ${{ runner.temp }}/renamable/blockers.jsonl
-            ${{ runner.temp }}/renamable/verdicts.jsonl
-            ${{ runner.temp }}/renamable/template_spellings.jsonl
-            ${{ runner.temp }}/renamable/refusal_sets.json
-            ${{ runner.temp }}/renamable/controller_variables.json
-            ${{ runner.temp }}/renamable/changes.json
-            ${{ runner.temp }}/renamable/full_check.json
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.mode == 'shipped-on' && matrix.results == 'kept'
-        with:
-          name: rounds-${{ matrix.target }}
-          path: |
-            ${{ runner.temp }}/rounds/summary.json
-            ${{ runner.temp }}/rounds/diff.txt
-            ${{ runner.temp }}/rounds/steep.json
-            ${{ runner.temp }}/rounds/scarp.json
-            ${{ runner.temp }}/rounds/steep.log
-            ${{ runner.temp }}/rounds/scarp.log
-          if-no-files-found: warn
-          retention-days: 7
-      # Each refused method with its reasons, which the documents count but
-      # do not list, so a ticket that sizes one kind of refusal reads the
-      # run instead of renaming on a target of its own. The comparison
-      # artifact above holds the same file when compare is on.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !inputs.compare && matrix.mode == 'shipped-off' && matrix.results == 'kept' }}
-        with:
-          name: blockers-${{ matrix.target }}
-          path: |
-            ${{ runner.temp }}/renamable/summary.json
-            ${{ runner.temp }}/renamable/blockers.jsonl
-            ${{ runner.temp }}/renamable/verdicts.jsonl
-            ${{ runner.temp }}/renamable/template_spellings.jsonl
-            ${{ runner.temp }}/renamable/refusal_sets.json
-            ${{ runner.temp }}/renamable/unresolved.json
-          if-no-files-found: warn
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.mode == 'shipped-off' && matrix.results == 'kept'
-        with:
-          name: numbers-${{ matrix.target }}
-          path: ${{ runner.temp }}/numbers/${{ matrix.target }}.json
-          retention-days: 30
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.results == 'none'
-        with:
-          name: fresh-${{ matrix.target }}
-          path: ${{ runner.temp }}/fresh/${{ matrix.target }}.json
-          retention-days: 30
+    uses: ./.github/workflows/target.yml
+    with:
+      target: ${{ matrix.target }}
+      sha: ${{ needs.resolve.outputs.sha }}
+      run: ${{ needs.resolve.outputs.run }}
+      # A run of main has no ref; any other is kept apart.
+      ref: ${{ inputs.ref || (github.ref != 'refs/heads/main' && github.ref_name || '') }}
+      modes: ${{ inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]' }}
+      results: kept
+      compare: ${{ inputs.compare || false }}
 
+  # The first scheduled run of the day runs each target again with no kept
+  # result. It is a call of its own, so it never holds a target's numbers
+  # back; the keep job holds the two to each other.
+  fresh:
+    needs: resolve
+    if: ${{ github.event.schedule == '37 1 * * *' && needs.resolve.result == 'success' }}
+    # GitHub checks what each job of target.yml asks for even when it is
+    # skipped, as publish is here; the measure jobs still only read.
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets || '["codetriage","lobsters","writebook"]') }}
+    uses: ./.github/workflows/target.yml
+    with:
+      target: ${{ matrix.target }}
+      sha: ${{ needs.resolve.outputs.sha }}
+      run: ${{ needs.resolve.outputs.run }}
+      results: none
+
+  # What needs every target of the run: the table of the run's page, the
+  # branch run against main, and the kept results against the run with
+  # none. Each target's numbers are on the targets branch already.
   keep:
-    needs: [resolve, measure]
-    # A ref that names nothing leaves no numbers to keep.
+    needs: [resolve, measure, fresh]
+    # A ref that names nothing leaves no numbers to show.
     if: ${{ !cancelled() && needs.resolve.result == 'success' }}
     runs-on: ubuntu-latest
-    permissions:
-      # Commits to the targets branch.
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
         with:
           ruby-version: "3.4"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: numbers-*
-          path: ${{ runner.temp }}/numbers
-          merge-multiple: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.compare
-        with:
-          pattern: comparison-*
-          path: ${{ runner.temp }}/comparisons
-      - name: Match calls across settings
-        if: inputs.compare
-        run: ruby verification/targets/comparisons.rb "$RUNNER_TEMP/comparisons" "$RUNNER_TEMP"/numbers/*.json
-      # A run of main and a run of a branch can end at the same time, so a
-      # push that is refused takes the new tip and keeps the run again.
-      - name: Keep the run on the targets branch
+      - name: Show the run against the targets branch
         env:
-          # A run of main has no ref; any other is kept apart.
           REF: ${{ inputs.ref || (github.ref != 'refs/heads/main' && github.ref_name || '') }}
+          RUN: ${{ needs.resolve.outputs.run }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The commit that was measured, which numbers.rb wrote.
-          sha=$(jq -rs ".[0].sigfactory" "$RUNNER_TEMP"/numbers/*.json)
-          run="$(date -u +%Y-%m-%dT%H%MZ)-${sha::7}"
-          options=()
-          if [[ -n $REF ]]; then options=(--ref "$REF"); fi
-          for attempt in 1 2 3 4 5; do
-            rm -rf "$RUNNER_TEMP/kept"
-            git worktree prune
-            if git fetch origin targets; then
-              git worktree add --detach "$RUNNER_TEMP/kept" FETCH_HEAD
-            else
-              git worktree add --detach "$RUNNER_TEMP/kept"
-              git -C "$RUNNER_TEMP/kept" checkout --orphan targets
-              git -C "$RUNNER_TEMP/kept" rm -rfq .
-            fi
-            place=$(ruby verification/targets/keep_runs.rb "$RUNNER_TEMP/kept" "$run" "${options[@]}" "$RUNNER_TEMP"/numbers/*.json)
-            git -C "$RUNNER_TEMP/kept" add -A
-            git -C "$RUNNER_TEMP/kept" commit -qm "Keep the targets' numbers of ${REF:+$REF }$run"
-            if git -C "$RUNNER_TEMP/kept" push origin HEAD:targets; then break; fi
-            if [[ $attempt == 5 ]]; then exit 1; fi
-            sleep $((attempt * 10))
-          done
+          git fetch origin targets
+          git worktree add --detach "$RUNNER_TEMP/kept" FETCH_HEAD
           if [[ -z $REF ]]; then
             cat "$RUNNER_TEMP/kept/README.md" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           # A branch run against the last main run.
+          place="$RUNNER_TEMP/kept/branches/${REF//\//-}/$RUN"
           main=$(jq -r '.[0].run // empty' "$RUNNER_TEMP/kept/index.json")
           {
-            echo "### $REF ($run) against main ($main)"
+            echo "### $REF ($RUN) against main ($main)"
             echo
             echo '```'
             ruby verification/targets/compare.rb "$place" "$RUNNER_TEMP/kept/runs/$main" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event.schedule == '37 1 * * *'
+        with:
+          pattern: numbers-*
+          path: ${{ runner.temp }}/numbers
+          merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: github.event.schedule == '37 1 * * *'
         with:

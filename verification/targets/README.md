@@ -67,6 +67,10 @@ It also holds `kpi`, the numbers [docs/metrics.md](../../docs/metrics.md) define
 The job keeps the conformance results (`dependencies/conformance_cache.rb`) in a folder that each run restores and saves with `actions/cache`, and removes the ones no run gave back in seven days.
 The first scheduled run of the day also runs `run.sh` on each target with no kept result, in a job beside the usual one, and the keep job fails when the two disagree on any number of the pipeline (`numbers.rb same`): the status, the last stage, its errors with their places, and the untyped calls.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
+Each target is a call of `.github/workflows/target.yml`, whose publish job keeps that target's document and its line of the index as soon as the target's own measure ends (`keep.sh`), so CodeTriage's numbers do not wait for Lobsters'.
+A push that the branch refuses takes the new tip and keeps the document again, up to ten times, and is never forced.
+The run's name, such as `2026-12-15T1337Z-6511ab9`, is the time the run started and the measured commit.
+The keep job runs last and does what needs every target: the table on the run's page, the branch run against main, and `numbers.rb same`.
 
 Read them instead of running a target to get a baseline:
 

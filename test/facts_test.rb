@@ -263,8 +263,19 @@ class FactsTest < Minitest::Test
                  price.is_a?(Sigfactory::Facts::Method) ? [price.visibility, price.parameters.map { [_1.kind, _1.name] }] : flunk
   end
 
+# The code that runs before a row is written: what each callback calls,
+# a block by its place, and the model's own methods with theirs.
+def test_a_model_names_what_runs_before_its_row_is_written
+  item = Shop.facts.models.find { _1.name == "LineItem" } or flunk
+  callbacks = item.unsaved.callbacks.map { [_1.chain, _1.kind, _1.method || "#{_1.path}:#{_1.line}"] }
+  assert_includes callbacks, ["validation", "before", "app/models/line_item.rb:14"]
+  assert_includes callbacks, ["save", "before", "upcase_sku"]
+  assert_equal({ "quantity_text=" => "app/models/line_item.rb:19", "upcase_sku" => "app/models/line_item.rb:23" },
+               item.unsaved.defined.transform_values { "#{_1.path}:#{_1.line}" })
+end
+
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 21", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 22", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),
@@ -278,6 +289,10 @@ class FactsTest < Minitest::Test
                  refusal { _1["answers"][0]["kind"] = "gone" }
     assert_equal %(facts.answers[0].instance_methods["place"].visibility: expected one of public, protected, private, got "hidden"),
                  refusal { _1["answers"][0]["instance_methods"]["place"]["visibility"] = "hidden" }
+    assert_equal "facts.models[4].unsaved.callbacks[2]: expected a method or a path and a line",
+                 refusal { _1["models"][4]["unsaved"]["callbacks"][2]["method"] = "strip_sku" }
+    assert_equal %(facts.models[4].unsaved.callbacks[0].condition: expected if or unless, got "when"),
+                 refusal { _1["models"][4]["unsaved"]["callbacks"][0]["condition"] = "when" }
     assert_match(/\Afacts: not JSON/, assert_raises(Sigfactory::Facts::Invalid) { Sigfactory::Facts.parse("{") }.message)
   end
 end

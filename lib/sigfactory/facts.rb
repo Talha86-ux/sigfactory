@@ -30,7 +30,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 21 #: Integer
+    FORMAT = 22 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -304,6 +304,33 @@ module Sigfactory
       :fix #: String?
     )
 
+    # A callback of a model that runs before its row is written: its chain
+    # and kind (`validate`, `before`), the condition it is when it is one
+    # (`if` or `unless`), and either the method of the record it names or
+    # the place of its block in the app's code.
+    Callback = Data.define(
+      :chain, #: String
+      :kind, #: String
+      :condition, #: String?
+      :method, #: String?
+      :path, #: String?
+      :line #: Integer?
+    )
+
+    # Where a method is written: a path under the app's root, and a line.
+    Place = Data.define(
+      :path, #: String
+      :line #: Integer
+    )
+
+    # What runs on a model's record before its row is written: the
+    # callbacks the booted class holds, and where the app's code defines
+    # each instance method, so a call on self in that code finds its def.
+    Unsaved = Data.define(
+      :callbacks, #: Array[Callback]
+      :defined #: Hash[String, Place]
+    )
+
     # One model. accessors are methods it answers with no declared type, such
     # as the keys of a store; untyped says why each is so. attributes are
     # the columns; virtual_attributes are the attributes with no column,
@@ -312,6 +339,7 @@ module Sigfactory
     # that its relation and its association proxy answer by calling them.
     # generated_methods are the instance methods Rails generates for it, such
     # as has_secure_password's, by their shape.
+    # unsaved is what runs on its record before the row is written.
     Model = Data.define(
       :name, #: String
       :superclass, #: String
@@ -329,6 +357,7 @@ module Sigfactory
       :proxy_methods, #: Array[Method]
       :generated_methods, #: Array[Method]
       :accessors, #: Array[String]
+      :unsaved, #: Unsaved
       :untyped #: Array[Untyped]
     )
 
@@ -382,6 +411,7 @@ module Sigfactory
             relation_methods: model.relation_methods.map(&:to_json_value),
             proxy_methods: model.proxy_methods.map(&:to_json_value),
             generated_methods: model.generated_methods.map(&:to_json_value),
+            unsaved: { callbacks: model.unsaved.callbacks.map { _1.to_h.compact }, defined: model.unsaved.defined.transform_values(&:to_h) },
             untyped: model.untyped.map(&:to_h)
           )
         end,
@@ -571,8 +601,39 @@ module Sigfactory
           proxy_methods: each("proxy_methods") { _1.defined_method },
           generated_methods: each("generated_methods") { _1.defined_method },
           accessors: each("accessors") { _1.as(String) },
+          unsaved: self["unsaved"].unsaved,
           untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String)) }
         )
+      end
+
+      #: () -> Unsaved
+      def unsaved
+        Unsaved.new(
+          callbacks: each("callbacks") { _1.callback },
+          defined: fetch("defined", Hash).to_h do |name, place|
+            reader = Reader.new(place, "#{@at}.defined.#{name}")
+            [name, Place.new(path: reader.fetch("path", String), line: reader.fetch("line", Integer))]
+          end
+        )
+      end
+
+      # A callback names a method or a block's place, never both.
+      #: () -> Callback
+      def callback
+        method = optional("method", String)
+        path = optional("path", String)
+        line = optional("line", Integer)
+        raise Invalid, "#{@at}: expected a method or a path and a line" unless method ? path.nil? && line.nil? : path && line
+
+        Callback.new(chain: fetch("chain", String), kind: fetch("kind", String), condition: condition, method: method, path: path, line: line)
+      end
+
+      #: () -> String?
+      def condition
+        value = optional("condition", String)
+        raise Invalid, "#{@at}.condition: expected if or unless, got #{value.inspect}" unless value.nil? || %w[if unless].include?(value)
+
+        value
       end
 
       #: () -> Attribute

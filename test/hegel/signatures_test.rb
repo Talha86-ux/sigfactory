@@ -65,7 +65,7 @@ class SignaturesPropertyTest < Minitest::Test
       relation_methods: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 2, unique: true)).map { defined_method(tc, _1, false) },
       generated_methods: tc.draw(arrays(sampled_from(METHOD_NAMES + names.map { "#{_1}=" }), max_size: 3, unique: true)).map { defined_method(tc, _1, false) },
       proxy_methods: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 2, unique: true)).map { defined_method(tc, _1, false) },
-      accessors: tc.draw(arrays(odd_name, max_size: 2, unique: true)),
+      accessors: tc.draw(arrays(odd_name, max_size: 2, unique: true)), unsaved: Sigfactory::Facts::Unsaved.new(callbacks: [], defined: {}),
       untyped: attributes.select(&:untyped).map { Sigfactory::Facts::Untyped.new(subject: "attribute #{_1.name}", reason: _1.untyped.to_s, fix: nil) }
     )
   end
@@ -295,7 +295,8 @@ class SignaturesPropertyTest < Minitest::Test
       model = Sigfactory::Facts::Model.new(name: "Order", superclass: "ApplicationRecord", table: "orders", primary_key: "id",
                                         path: "app/models/order.rb", attributes: [attribute], virtual_attributes: [], aliases: {},
                                         associations: [association], enums: [], scopes: [], scope_extensions: [], relation_methods: [],
-                                        proxy_methods: [], generated_methods: [], accessors: [], untyped: [])
+                                        proxy_methods: [], generated_methods: [], accessors: [], untyped: [],
+                                        unsaved: Sigfactory::Facts::Unsaved.new(callbacks: [], defined: {}))
       empty = { includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], record: nil, url_helpers: nil,
                 generated_methods: [], mailer_actions: [], prepends: [] }
       namespaces = [

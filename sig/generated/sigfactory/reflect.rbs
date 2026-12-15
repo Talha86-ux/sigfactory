@@ -215,6 +215,50 @@ module Sigfactory
     # : (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
     def self.model: (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
 
+    # The chains whose callbacks can run while the row does not exist
+    # yet, or holds other values than the record, and the kinds of each
+    # that run before the row is written: every kind of validate, before
+    # and after validation, before and around save, create, and update,
+    # and after initialize. A record from `new` is in this state too.
+    CHAINS: Hash[Symbol, Array[Symbol]]
+
+    # The callbacks of CHAINS that the model holds, from its own class
+    # body, its concerns, its superclasses, and gems alike: the booted
+    # class is the one place that has them all. A callback that is a
+    # method of the record names it; one that is a block of the app's
+    # code names where it is written. Another object, such as a
+    # validator, runs its own code with the record as an argument, which
+    # a walk of calls on self does not follow, so it is left out, as is a
+    # block outside the app's code. The `if` and `unless` conditions run
+    # at the same time, so each is a callback of its own.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # : (untyped, String) -> Array[Hash[Symbol, untyped]]
+    def self.callbacks: (untyped, String) -> Array[Hash[Symbol, untyped]]
+
+    # @rbs chain: Symbol
+    # @rbs kind: Symbol
+    # @rbs filter: untyped
+    # @rbs root: String
+    # @rbs condition: String?
+    # : (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
+    def self.callback: (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
+
+    # Where each instance method of the model is defined, for a method
+    # whose definition is in the app's code: a call on self finds its def
+    # through this, across the concerns and superclasses that hold it.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # : (untyped, String) -> Hash[String, Hash[Symbol, untyped]]
+    def self.defined: (untyped, String) -> Hash[String, Hash[Symbol, untyped]]
+
+    # A source location under the app's root and outside vendor/, as a
+    # path under the root and a line.
+    # @rbs location: Array[untyped]?
+    # @rbs root: String
+    # : (Array[untyped]?, String) -> Hash[Symbol, untyped]?
+    def self.place: (Array[untyped]?, String) -> Hash[Symbol, untyped]?
+
     # The public class methods the app's own files give the model, its
     # superclasses, and the modules it extends, that a relation of the given
     # class answers by calling the model's: Active Record hands a relation

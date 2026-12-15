@@ -1,9 +1,9 @@
 {
-  "sigfactory": 21,
+  "sigfactory": 22,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "d1fbee4f7771ea4502a554dbb6e1dbf17ac51d53cfffacb1043ee98f9447f28c",
+    "digest": "f7ee06be004ea6c18bdc3569a6204445d724c7981d9573e63c9ea4d4fb5136ec",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -43,7 +43,7 @@
       "app/models/customer.rb": "0e14a3dcbe1632e8010d111e908435ed0535b6b8062efd7baf33713cc4019b98",
       "app/models/dimensions.rb": "c15530447886d68a449eab54918ad263eecb9e3cf1f8405c9293bbb959157a0c",
       "app/models/gift_coupon.rb": "68182905bb04d294a500c56d1a5f56b5420e93778bf374172ef488ddd9b51941",
-      "app/models/line_item.rb": "e6af4ad2075304e09074fcd9982f9e9f469b18803a358358620f492ce53b42b7",
+      "app/models/line_item.rb": "f85b3bab1a9ac5242f50501d43fbec5f854b4ba1b5b6a0b4cc2a91d9970bfefe",
       "app/models/money.rb": "3a4b439ce3bfeee20211dc22ccc8883eb9131eaf921a314e14a1d7319808de99",
       "app/models/order.rb": "37871c1f59c79592a3b2b0e80c1ba2c5b55b41be05c3794e7a7acf49b9cadb03",
       "app/models/order/printable.rb": "ce36a10ce0a458ce599e7685941eff5803be217f76bc03dd25c7fff947011897",
@@ -578,7 +578,25 @@
       "extends": [],
       "self_type": null,
       "constants": [],
-      "defined_methods": [],
+      "defined_methods": [
+        {
+          "name": "quantity_text=",
+          "singleton": false,
+          "visibility": "private",
+          "parameters": [
+            [
+              "req",
+              "text"
+            ]
+          ]
+        },
+        {
+          "name": "upcase_sku",
+          "singleton": false,
+          "visibility": "private",
+          "parameters": []
+        }
+      ],
       "record": null,
       "url_helpers": null,
       "generated_methods": [],
@@ -1865,6 +1883,26 @@
         }
       ],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "before",
+            "method": "autosave_associated_records_for_commentable"
+          }
+        ],
+        "defined": {}
+      },
       "untyped": [
         {
           "subject": "association commentable",
@@ -2095,6 +2133,41 @@
         }
       ],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_orders"
+          },
+          {
+            "chain": "validation",
+            "kind": "after",
+            "method": "_ensure_no_duplicate_errors"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "around",
+            "method": "around_save_collection_association"
+          }
+        ],
+        "defined": {
+          "label": {
+            "path": "app/models/concerns/labelled.rb",
+            "line": 15
+          }
+        }
+      },
       "untyped": [
         {
           "subject": "attribute code",
@@ -2353,6 +2426,51 @@
       "accessors": [
         "theme"
       ],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_orders"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_line_items"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_comments"
+          },
+          {
+            "chain": "validation",
+            "kind": "after",
+            "method": "_ensure_no_duplicate_errors"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "around",
+            "method": "around_save_collection_association"
+          }
+        ],
+        "defined": {
+          "label": {
+            "path": "app/models/concerns/labelled.rb",
+            "line": 15
+          }
+        }
+      },
       "untyped": [
         {
           "subject": "attribute preferences",
@@ -2532,6 +2650,41 @@
       ],
       "generated_methods": [],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_orders"
+          },
+          {
+            "chain": "validation",
+            "kind": "after",
+            "method": "_ensure_no_duplicate_errors"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "around",
+            "method": "around_save_collection_association"
+          }
+        ],
+        "defined": {
+          "label": {
+            "path": "app/models/concerns/labelled.rb",
+            "line": 15
+          }
+        }
+      },
       "untyped": [
         {
           "subject": "attribute code",
@@ -4201,6 +4354,46 @@
         }
       ],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "path": "app/models/line_item.rb",
+            "line": 14
+          },
+          {
+            "chain": "save",
+            "kind": "before",
+            "method": "autosave_associated_records_for_order"
+          },
+          {
+            "chain": "save",
+            "kind": "before",
+            "method": "upcase_sku"
+          }
+        ],
+        "defined": {
+          "quantity_text=": {
+            "path": "app/models/line_item.rb",
+            "line": 19
+          },
+          "upcase_sku": {
+            "path": "app/models/line_item.rb",
+            "line": 23
+          }
+        }
+      },
       "untyped": []
     },
     {
@@ -4800,6 +4993,63 @@
         }
       ],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_line_items"
+          },
+          {
+            "chain": "validation",
+            "kind": "after",
+            "method": "_ensure_no_duplicate_errors"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "before",
+            "method": "autosave_associated_records_for_customer"
+          },
+          {
+            "chain": "save",
+            "kind": "before",
+            "method": "autosave_associated_records_for_coupon"
+          },
+          {
+            "chain": "save",
+            "kind": "around",
+            "method": "around_save_collection_association"
+          }
+        ],
+        "defined": {
+          "annotate": {
+            "path": "app/models/order.rb",
+            "line": 26
+          },
+          "heading": {
+            "path": "app/models/order/printable.rb",
+            "line": 20
+          },
+          "summary": {
+            "path": "app/models/order.rb",
+            "line": 24
+          },
+          "tally": {
+            "path": "app/models/order/printable.rb",
+            "line": 22
+          }
+        }
+      },
       "untyped": []
     },
     {
@@ -4861,6 +5111,26 @@
       "proxy_methods": [],
       "generated_methods": [],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "before",
+            "method": "autosave_associated_records_for_shipment"
+          }
+        ],
+        "defined": {}
+      },
       "untyped": []
     },
     {
@@ -4922,6 +5192,36 @@
         }
       ],
       "accessors": [],
+      "unsaved": {
+        "callbacks": [
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "cant_modify_encrypted_attributes_when_frozen"
+          },
+          {
+            "chain": "validate",
+            "kind": "before",
+            "method": "validate_associated_records_for_scans"
+          },
+          {
+            "chain": "validation",
+            "kind": "after",
+            "method": "_ensure_no_duplicate_errors"
+          },
+          {
+            "chain": "validation",
+            "kind": "before",
+            "method": "normalize_changed_in_place_attributes"
+          },
+          {
+            "chain": "save",
+            "kind": "around",
+            "method": "around_save_collection_association"
+          }
+        ],
+        "defined": {}
+      },
       "untyped": []
     }
   ],
@@ -59144,6 +59444,7 @@
         "self_type": null,
         "constants": [
           "BUILT_IN",
+          "CHAINS",
           "DECLARED",
           "ENUM_OPTIONS",
           "ENUM_TYPE",
@@ -59260,10 +59561,67 @@
             ]
           },
           {
+            "name": "callback",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "chain"
+              ],
+              [
+                "req",
+                "kind"
+              ],
+              [
+                "req",
+                "filter"
+              ],
+              [
+                "req",
+                "root"
+              ],
+              [
+                "req",
+                "condition"
+              ]
+            ]
+          },
+          {
+            "name": "callbacks",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "root"
+              ]
+            ]
+          },
+          {
             "name": "config_options",
             "singleton": true,
             "visibility": "public",
             "parameters": []
+          },
+          {
+            "name": "defined",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "root"
+              ]
+            ]
           },
           {
             "name": "delegated",
@@ -59551,6 +59909,21 @@
               [
                 "req",
                 "klass"
+              ],
+              [
+                "req",
+                "root"
+              ]
+            ]
+          },
+          {
+            "name": "place",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "location"
               ],
               [
                 "req",

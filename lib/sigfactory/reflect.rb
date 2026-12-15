@@ -194,7 +194,7 @@ module Sigfactory
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       views = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       facts = {
-        sigfactory: 21,
+        sigfactory: 22,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -440,8 +440,88 @@ module Sigfactory
         proxy_methods: delegated(klass, dirs, ActiveRecord::Associations::CollectionProxy),
         generated_methods: model_generated(klass, dirs),
         accessors: accessors(klass, untyped),
+        unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root) },
         untyped: untyped
       }
+    end
+
+    # The chains whose callbacks can run while the row does not exist
+    # yet, or holds other values than the record, and the kinds of each
+    # that run before the row is written: every kind of validate, before
+    # and after validation, before and around save, create, and update,
+    # and after initialize. A record from `new` is in this state too.
+    CHAINS = { validate: %i[before after around], validation: %i[before after], save: %i[before around],
+               create: %i[before around], update: %i[before around], initialize: %i[after] }.freeze #: Hash[Symbol, Array[Symbol]]
+
+    # The callbacks of CHAINS that the model holds, from its own class
+    # body, its concerns, its superclasses, and gems alike: the booted
+    # class is the one place that has them all. A callback that is a
+    # method of the record names it; one that is a block of the app's
+    # code names where it is written. Another object, such as a
+    # validator, runs its own code with the record as an argument, which
+    # a walk of calls on self does not follow, so it is left out, as is a
+    # block outside the app's code. The `if` and `unless` conditions run
+    # at the same time, so each is a callback of its own.
+    # @rbs klass: untyped
+    # @rbs root: String
+    #: (untyped, String) -> Array[Hash[Symbol, untyped]]
+    def self.callbacks(klass, root)
+      CHAINS.flat_map do |chain, kinds|
+        chain_of = klass.__callbacks[chain] or next []
+        chain_of.flat_map do |callback|
+          next [] unless kinds.include?(callback.kind)
+
+          # Active Support keeps the conditions in these two variables and
+          # gives no reader for them.
+          conditions = { "if" => callback.instance_variable_get(:@if), "unless" => callback.instance_variable_get(:@unless) }
+          [callback(chain, callback.kind, callback.filter, root, nil),
+           *conditions.flat_map { |side, list| Array(list).map { callback(chain, callback.kind, _1, root, side) } }].compact
+        end
+      end.uniq
+    end
+
+    # @rbs chain: Symbol
+    # @rbs kind: Symbol
+    # @rbs filter: untyped
+    # @rbs root: String
+    # @rbs condition: String?
+    #: (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
+    def self.callback(chain, kind, filter, root, condition)
+      row = { chain: chain.to_s, kind: kind.to_s } #: Hash[Symbol, untyped]
+      row[:condition] = condition if condition
+      case filter
+      when Symbol, String then row.merge(method: filter.to_s)
+      when Proc
+        place = place(filter.source_location, root)
+        row.merge(place) if place
+      end
+    end
+
+    # Where each instance method of the model is defined, for a method
+    # whose definition is in the app's code: a call on self finds its def
+    # through this, across the concerns and superclasses that hold it.
+    # @rbs klass: untyped
+    # @rbs root: String
+    #: (untyped, String) -> Hash[String, Hash[Symbol, untyped]]
+    def self.defined(klass, root)
+      names = klass.public_instance_methods + klass.private_instance_methods + klass.protected_instance_methods
+      names.uniq.sort.filter_map do |name|
+        place = place(klass.instance_method(name).source_location, root)
+        [name.to_s, place] if place
+      end.to_h
+    end
+
+    # A source location under the app's root and outside vendor/, as a
+    # path under the root and a line.
+    # @rbs location: Array[untyped]?
+    # @rbs root: String
+    #: (Array[untyped]?, String) -> Hash[Symbol, untyped]?
+    def self.place(location, root)
+      path, line = location
+      real = path && real(path)
+      return unless real&.start_with?("#{root}/") && !real.start_with?(File.join(root, "vendor/"))
+
+      { path: real.delete_prefix("#{root}/"), line: line }
     end
 
     # The public class methods the app's own files give the model, its

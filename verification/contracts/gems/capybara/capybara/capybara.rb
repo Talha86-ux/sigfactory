@@ -27,6 +27,15 @@ module Contracts
     # The place before the old stage, after the surface of the models.
     after "model_surface"
 
+    at_run_time "Capybara.current_driver, session_name, app and specified_session", assumed: "The supplied session or the session pool entry for this driver, name and app is a Capybara session."
+    at_run_time "Capybara.threadsafe and config.default_max_wait_time", free: "The setting selects where the wait time is saved and restored. It does not change the value returned by the block."
+    at_run_time "session_options.default_max_wait_time and predicates_wait", free: "Timing affects whether a match is found. The predicates still return true or false."
+    at_run_time "session_options.automatic_label_click and default_set_options", free: "The settings choose how to set a field or try a label. The contract does not promise that the action succeeds."
+    at_run_time "session_options.ignore_hidden_elements and visible_text_only", free: "They choose the text to read. Both driver text readers return strings."
+    at_run_time "session_options.w3c_click_offset and CAPYBARA_THOROUGH", free: "Click offsets and the read-only check can change a driver call or raise. Successful clicks and sets still return the element."
+    at_run_time "config.app_host, server_url and driver", free: "The host and driver choose where to visit. The result of visit stays untyped."
+    at_run_time "session scopes and current_scope", assumed: "The session keeps the scope it pushes for within until the block exits and then restores the previous one."
+
     # The forwarding of the DSL and of the session, and the aliases, are
     # written in class bodies, where no marker can name a method, so the
     # blocks read them. A file without its forwarding does not stand.

@@ -20,6 +20,9 @@ module Contracts
     about "SecureRandom.hex gives a String, and the signed cookies a controller fills with it."
     after "cookies"
 
+    at_run_time "Random::Formatter on SecureRandom", guarded: "The contract stops if the conformance cannot observe hex from the expected formatter file."
+    at_run_time "SecureRandom.gen_random", free: "The random bytes change the characters. Packing them as hexadecimal still gives a string."
+
     # Ruby's own file is in no gem archive, so its evidence rides on the
     # evidence of securerandom's file, which hands hex over to it.
     FORMATTER = "random/formatter.rb"

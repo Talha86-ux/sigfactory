@@ -35,6 +35,12 @@ module Contracts
     # measure there.
     after "model_queries"
 
+    at_run_time "Rails.app_class and Rails @application", assumed: "The application installed at boot stays the instance of the class found in the application file."
+    at_run_time "self.class.called_from and @config", assumed: "The application root and the cached configuration belong to that same application."
+    at_run_time "ActiveSupport before_configuration hooks and @@options", assumed: "Boot and later code leave the literal configuration values used by the contract in place."
+    at_run_time "config.route_set_class and @routes", assumed: "The application keeps its configured route set with the helpers seen at boot."
+    at_run_time "@url_helpers_with_paths and @url_helpers_without_paths", assumed: "Each cached module still provides the helpers for the corresponding route set."
+
     stands_on "railties",
       "lib/rails.rb" => ["def application", "@application ||= (app_class.instance if app_class)"],
       "lib/rails/application.rb" => ["Rails.app_class = base", "def config # :nodoc:"],

@@ -18,6 +18,10 @@ module Contracts
     # Beside the application's surface, where the chain declared it.
     after "application_surface"
 
+    at_run_time "Time.zone and Time.current", free: "The default clock gives a Time or a TimeWithZone. The signatures allow both when the caller supplies no time."
+    at_run_time "Duration @parts and value", assumed: "The stored units and their numeric counts agree with the duration built by the constructor."
+    at_run_time "Duration::Scalar and numeric coercion", assumed: "Coercion compares the stored values and keeps the usual numeric comparison rules."
+
     # The singular names of the weeks, months, and years are aliases in the
     # class body, which no marker can name, so the blocks read them.
     stands_on "activesupport",

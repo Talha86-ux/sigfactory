@@ -19,6 +19,9 @@ module Contracts
     # writes them.
     after "assertions"
 
+    at_run_time "Regexp.last_match", assumed: "After a successful match the last match in this method is the MatchData for that comparison."
+    at_run_time "empty? and include? on the tested value", free: "The answers decide whether the assertion passes. A failed assertion raises."
+
     stands_on "minitest", "lib/minitest/assertions.rb" => ["def assert_match matcher, obj, msg = nil",
       "matcher = Regexp.new Regexp.escape matcher if String === matcher",
       "assert matcher =~ obj, msg", "Regexp.last_match",

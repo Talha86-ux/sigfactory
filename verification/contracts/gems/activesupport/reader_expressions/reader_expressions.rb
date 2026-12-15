@@ -23,6 +23,8 @@ module Contracts
     # before the surface of the libraries.
     after "global_id"
 
+    at_run_time "blank? and empty? on the returned value", assumed: "The classes selected for present? keep their usual predicates. A different receiver may replace them."
+
     stands_on "activesupport", "lib/active_support/core_ext/object/blank.rb" => [
       "def present?", "!blank?", "alias_method :blank?, :empty?"
     ]

@@ -29,6 +29,12 @@ module Contracts
     about "A model method ending in true after false exits returns bool, and one ending in a Turbo broadcast of self returns the subscribers or nil where the test adapter is Action Cable's."
     after "actions"
 
+    at_run_time "ActionCable.server.pubsub", guarded: "The contract requires the test adapter in the test section of the cable configuration before it types a broadcast."
+    at_run_time "suppressed_turbo_broadcasts? and broadcast_target_default", free: "Suppression or an empty stream list can give nil. The contract includes that case."
+    at_run_time "ActiveSupport::JSON and the broadcaster coder", free: "Encoding changes the payload. The result on a normal return comes from the subscriber map."
+    at_run_time "server.logger and ActiveSupport::Notifications", assumed: "The logger and instrumentation let the broadcast run and instrumentation returns its block result."
+    at_run_time "subscriber_map @sync and @subscribers", free: "A missing channel returns nil. A present channel gives the copy of its subscriber list after iteration."
+
     stands_on "turbo-rails", {
       "app/models/concerns/turbo/broadcastable.rb" => [
         "Turbo::StreamsChannel.broadcast_replace_to(", "Turbo::StreamsChannel.broadcast_append_to("

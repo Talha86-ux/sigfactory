@@ -26,6 +26,12 @@ module Contracts
     about "Devise's helpers for each literal devise_for in the routes, and the test helpers sign_in and login_as where a test class includes their module."
     after "capybara"
 
+    at_run_time "Devise @@mappings and @@default_scope", assumed: "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set."
+    at_run_time "Devise @@helpers and ActiveSupport.on_load", assumed: "The registered helpers define each mapping and the controller and view hooks include them at boot."
+    at_run_time "I18n.locale and devise_controller?", free: "Locale and the controller can change the authentication path. The contract does not promise that authentication succeeds."
+    at_run_time "Warden @users, session_serializer and the cached current user", assumed: "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session."
+    at_run_time "Warden.on_next_request", assumed: "The test proxy applies the queued login or logout to the next request."
+
     stands_on "devise",
       "lib/devise.rb" => [
         "def self.add_mapping(resource, options)",

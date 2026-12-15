@@ -27,6 +27,12 @@ module Contracts
     about "Single-key finders and literal fixture access in tests: find_by gives the model or nil, find_by! and a fixture label the model, and a setup that assigns one of them once types its instance variable."
     after "testing"
 
+    at_run_time "scope_attributes?, attribute_aliases and columns_hash", assumed: "The normal finder and its fallback use the model whose columns and aliases the query describes."
+    at_run_time "aggregation and association reflections", free: "Reflections and join keys change how the lookup is made. A hit still belongs to the queried model."
+    at_run_time "StatementCache.unsupported_value?", free: "The cache can turn a lookup over to the relation finder without changing the record class."
+    at_run_time "connection_pool, current scope and stored rows", free: "They affect which row is found. A successful reload still returns the receiver."
+    at_run_time "@loaded_fixtures and @fixture_cache", assumed: "The loaded fixture sets and cached records match the fixture names and models read from the files."
+
     stands_on "activerecord",
       "lib/active_record/test_fixtures.rb" => [
         "return_single_record = fixture_names.size == 1",

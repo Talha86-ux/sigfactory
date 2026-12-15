@@ -23,6 +23,15 @@ module Contracts
     # After the routes contract, whose helpers it gives the test.
     after "routes"
 
+    at_run_time "ActionDispatch::Integration::Runner::APP_SESSIONS", assumed: "The cached session class belongs to this application and includes the helpers of its route set."
+    at_run_time "RequestEncoder.encoder(as) and Mime", free: "The encoder and MIME registry change request data and headers. The normal result of process is the response status."
+    at_run_time "Rack::Request::DEFAULT_PORTS", free: "The scheme and port change the request host without changing the type of its status."
+    at_run_time "host, https?, remote_addr and accept", free: "The session supplies request defaults. The contract does not predict which status the server sends."
+    at_run_time "@app, @after_request and the cookie jar", assumed: "The test session calls a Rack application and its hooks keep the response and cookie protocol."
+    at_run_time "@response and RESPONSE_PREDICATES", assumed: "The response is the one copied from the session and each named predicate tests that response."
+    at_run_time "@selected, @root, @selector, @values and @tests", assumed: "Nested assertions search the selected nodes of the current document with the tests built from the selector arguments."
+    at_run_time "HTMLSelector::NO_STRIP", free: "The list controls whitespace matching. It does not change the class of the selected nodes."
+
     # get and post forward their keywords to Session#process, so the
     # helpers take the keywords the locked process takes, whatever the
     # version. The block reads them from the locked file: each keyword

@@ -17,6 +17,12 @@ module Contracts
       "and permanent, signed, and encrypted give their jars."
     after "controller_tests"
 
+    at_run_time "Rack::HTTP_COOKIE, Rack::RACK_REQUEST_COOKIE_HASH and Rack::RACK_REQUEST_COOKIE_STRING", assumed: "Rack keeps the parsed cookie cache and its source header under these keys. Middleware does not replace the cache."
+    at_run_time "@_request and action_dispatch.cookies", assumed: "The controller uses the current request and the request caches its own cookie jar."
+    at_run_time "@cookies, @upgraded_cookies, @set_cookies and @delete_cookies", assumed: "The jar keeps string keys from the header and converts each written name to a string."
+    at_run_time "@permanent, @signed and @encrypted", assumed: "Each cached jar is the wrapper built by the corresponding accessor."
+    at_run_time "serializer", free: "The configured serializer may return any value or fail to load it. The signature leaves the value open."
+
     stands_on "actionpack",
       "lib/action_controller/base.rb" => ["include Cookies"],
       "lib/action_controller/metal.rb" => ["attr_internal :request", "def set_request!(request) # :nodoc:"],

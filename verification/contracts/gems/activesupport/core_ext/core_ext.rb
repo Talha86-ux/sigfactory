@@ -24,6 +24,14 @@ module Contracts
     # Where the chain declared it, after the durations.
     after "duration"
 
+    at_run_time "I18n support.array connectors", free: "Locale changes the separators in a sentence. The result is still a string."
+    at_run_time "ActiveSupport::Inflector rules and locale", free: "Inflections and transliteration change the text returned by pluralize and parameterize."
+    at_run_time "Numeric::MEGABYTE", assumed: "The byte multiplier stays an integer so integer multiplication keeps its type."
+    at_run_time "ActiveSupport::IsolatedExecutionState[:time_zone] and Time.zone_default", assumed: "Each supplies a time zone or nil. A configured zone keeps the usual time zone protocol."
+    at_run_time "time_zone, period, utc_offset and zone", free: "Offsets and local periods affect the instant. The wrapper still wraps a time and each time endpoint of a range."
+    at_run_time "empty?, blank? and respond_to?", assumed: "The receiver keeps the usual truth tests and reports the public methods that try can call."
+    at_run_time "ActiveSupport::Delegation and caller_locations", free: "The caller location affects the generated method source. The declaration does not predict that location."
+
     stands_on "activesupport",
       "lib/active_support/all.rb" => ['require "active_support/core_ext"'],
       "lib/active_support/rails.rb" => ['require "active_support/core_ext/object/blank"'],

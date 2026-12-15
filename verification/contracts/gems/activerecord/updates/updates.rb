@@ -22,6 +22,10 @@ module Contracts
     # before the association predicates.
     after "flow"
 
+    at_run_time "ActiveRecord.default_transaction_isolation_level", free: "Isolation can change whether the transaction succeeds. The wrapper still returns its status on a normal return."
+    at_run_time "connection.transaction_open? and transactional callbacks", assumed: "The save runs without an enclosing transaction and callbacks follow the usual rollback rules."
+    at_run_time "Time.zone", free: "With a zone current returns a zoned time. Without one it returns a Time. Both are in the result."
+
     stands_on "activerecord",
       "lib/active_record/persistence.rb" => ["def update(attributes)", "def update!(attributes)", "assign_attributes(attributes)"],
       "lib/active_record/transactions.rb" => ["status = nil", "status = yield", "raise ActiveRecord::Rollback unless status"]

@@ -29,6 +29,13 @@ module Contracts
     # the members come.
     after "model_members"
 
+    at_run_time "_validates_default_keys and validator constants", assumed: "The model resolves each supported validator name to the built-in validator and keeps the standard option keys."
+    at_run_time "validator options", assumed: "The validators use the declared options without custom conditions or messages."
+    at_run_time "LengthValidator::CHECKS", assumed: "Each length option still names the comparison for its bound."
+    at_run_time "LengthValidator::RESERVED_OPTIONS and LengthValidator::MESSAGES", free: "These choose the error details. The contract does not type the message text."
+    at_run_time "record.errors, persisted? and id_in_database", assumed: "Validation adds errors to this record and uniqueness excludes its own stored row when it has one."
+    at_run_time "finder_class.primary_key, scope and existing rows", free: "They can change whether another row matches. A declaration does not guarantee a unique value."
+
     stands_on "activemodel",
       "lib/active_model/validations/validates.rb" => ["def validates(*attributes)",
         # Rails 8.2 merges conditions instead of replacing them; the

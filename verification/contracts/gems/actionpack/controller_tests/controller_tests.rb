@@ -17,6 +17,9 @@ module Contracts
     about "The request helpers of ActionController::TestCase: get, post, patch, put, delete, and head take the keywords of process but method."
     after "integration"
 
+    at_run_time "Mime[as]", free: "The registry chooses the request content type. It does not change the keywords accepted by process."
+    at_run_time "@controller, @request and @response_klass", free: "Test setup chooses the controller, session, cookies and response class. The helpers only type the arguments and leave the result untyped."
+
     VERBS = %w[get post patch put delete head].freeze
 
     stands_on "actionpack", "lib/action_controller/test_case.rb" => [

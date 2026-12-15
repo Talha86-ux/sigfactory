@@ -23,6 +23,12 @@ module Contracts
     about "A controller's head gives true, and a private wrapper whose respond_to arms each end in head or a redirect to a plain path gives the union of what its arms give."
     after "routed"
 
+    at_run_time "Mime::Type registry", assumed: "The registered formats keep the names that the collector uses to look up each MIME type."
+    at_run_time "Mime::ALL", assumed: "Negotiation and the response table use the same wildcard for the fallback block."
+    at_run_time "request.formats and request.variant", free: "They choose a response from the declared alternatives. An unknown format can raise."
+    at_run_time "Collector @responses and @variant", assumed: "The collector keeps the blocks and variants supplied by the controller for this request."
+    at_run_time "response_body, media_type and response_code", free: "They can prevent a second render or change headers. A normal return from head is still true."
+
     stands_on "actionpack",
       "lib/action_controller/base.rb" => ["include ConditionalGet", "include MimeResponds"],
       "lib/action_controller/metal/conditional_get.rb" => ["include Head"],

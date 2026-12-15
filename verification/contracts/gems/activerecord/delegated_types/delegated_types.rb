@@ -7,7 +7,7 @@
 #
 # Boundary: this file reads what the conformance saw on the shop and the
 # lists the application holds, as the gem reads them
-# (application/app_facts.rb), and writes signatures. It loads no gem of
+# (pipeline/app_facts.rb), and writes signatures. It loads no gem of
 # the application; delegated_types_conformance.rb loads the shop's.
 
 require_relative "../../../contract"

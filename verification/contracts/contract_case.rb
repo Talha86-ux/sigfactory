@@ -64,7 +64,7 @@ module Contracts
     # annotations)` the files with them.
     # `models` is the sheets of the models at a place of the model
     # queries; the contract puts its keys and members on them.
-    # `app_facts` is what application/app_facts.rb read in the booted
+    # `app_facts` is what pipeline/app_facts.rb read in the booted
     # application, as JSON holds it (`page.app_facts`).
     def written(name, text: "", files: {}, report: {}, root: nil, sources: nil, parts: [], seen: nil, observations: nil, checked: nil, models: nil, app_facts: nil)
       contract = contract(name).implementation

@@ -283,7 +283,7 @@ observed() {
 }
 stage
 # What only the booted application holds, read once by the gem's own
-# reader (application/app_facts.rb) for any contract that writes for it
+# reader (pipeline/app_facts.rb) for any contract that writes for it
 # (`page.app_facts`). It boots the application of the run, as a
 # conformance on the application does, with no database of its own.
 app_facts_read() {
@@ -301,7 +301,7 @@ app_facts_read() {
       export DATABASE_URL=sqlite3::memory:
     fi
     export RAILS_ENV=test
-    bundle exec ruby "$root/verification/application/app_facts.rb"
+    bundle exec ruby "$root/verification/pipeline/app_facts.rb"
   ) > "$output/app_facts.json"
 }
 job "application facts" app_facts_read

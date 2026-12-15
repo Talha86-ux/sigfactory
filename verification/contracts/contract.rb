@@ -419,7 +419,7 @@ module Contracts
     end
 
     # The values of one expansion the gem reads in the booted application
-    # (Sigfactory::Reflect::EXPANSIONS), as application/app_facts.rb read
+    # (Sigfactory::Reflect::EXPANSIONS), as pipeline/app_facts.rb read
     # them once for the run: the one place the pipeline learns what only
     # the application holds, such as the classes each delegated_type
     # lists. The run stops here when the application could not be read.

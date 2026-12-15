@@ -103,6 +103,8 @@ The checker sees those Ruby files, but their wrapper methods do not count as met
 The table gives the checked and compiled file counts, the rename share and the number of template refusal lines.
 The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
 
+The shipped-on comparison also records `check`. Its `places` count includes every JSON entry before a baseline, `lines` counts the printed lines after folding, and `groups` counts first reads with at least one later read.
+
 The shipped-on comparison includes `controller_variables` for up to 15 controller variables that block the most distinct methods.
 Each entry lists the methods, the decision from the body rounds, the writes with their types and the first read that may come before a write.
 A missing decision or write is a gap in the evidence.

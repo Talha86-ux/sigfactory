@@ -5,8 +5,16 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "comparisons"
+require_relative "check_counts"
 
 class ComparisonsTest < Minitest::Test
+  def test_the_check_counts_places_and_lines_from_one_run
+    first = { "finding_id" => "shop.rb:2:4" }
+    later = { "folded_into" => "shop.rb:2:4" }
+    assert_equal({ "places" => 4, "lines" => 2, "groups" => 1 }, CheckCounts.count([first, {}, later, later]))
+    assert_raises(RuntimeError) { CheckCounts.count([later]) }
+  end
+
   def test_only_the_same_method_at_the_same_place_matches
     Dir.mktmpdir do |root|
       %w[off on].each do |setting|

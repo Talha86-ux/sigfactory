@@ -140,6 +140,9 @@ jobs:
           if [[ $MODE != shipped-off ]]; then
             test "$status" = 0 && test "$renamablestatus" = 0 || exit 1
             if [[ $MODE == shipped-on ]]; then
+              (cd "$app" && { bundle exec sigfactory check --json --no-baseline || test "$?" = 1; }) \
+                > "$RUNNER_TEMP/check.jsonl"
+              ruby verification/targets/check_counts.rb "$RUNNER_TEMP/renamable/summary.json" < "$RUNNER_TEMP/check.jsonl"
               bundle exec ruby verification/targets/controller_variables.rb "$app" "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" \
                 > "$RUNNER_TEMP/renamable/controller_variables.json"
             fi

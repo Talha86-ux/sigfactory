@@ -48,6 +48,22 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 - `compare.rb` prints the errors that only the first run has, the errors that only the second has, the count of each, and the untyped calls of each run. Two errors are the same when their path, line, column, id, and message are the same.
 - `groups.rb` puts the errors in groups, largest first: the id and the message with each quoted type or name replaced by `` `_` ``. It prints the count of each group and its first three places.
 
+## The scheduled runs
+
+`.github/workflows/targets.yml` runs `run.sh` on CodeTriage and Lobsters three times a day, and by hand, on the commit of main it starts on.
+`numbers.rb` writes one JSON document per target: the commits, `run.sh`'s exit status, the errors of the last stage by id, the untyped calls, and every error with its path, line, column, id, and message.
+A failed run has no counts, only its status and the end of its log.
+The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
+
+Read them instead of running a target to get a baseline:
+
+```sh
+gh api 'repos/{owner}/{repo}/contents/index.json?ref=targets' --jq .content | base64 -d
+gh api 'repos/{owner}/{repo}/contents/runs/<run>/lobsters.json?ref=targets' --jq .content | base64 -d
+```
+
+The run before a change is the baseline; the new errors of the change itself are still read from its own run.
+
 ## Writebook
 
 Writebook's lock has no checksums, and it locks Rails from git.

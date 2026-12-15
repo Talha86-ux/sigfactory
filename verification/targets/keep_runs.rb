@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+# Keeps the documents of one scheduled run of the targets in a folder that
+# holds the last runs, the checkout of the targets branch:
+#   ruby verification/targets/keep_runs.rb <folder> <run> <numbers.json ...>
+# The run is a name that sorts by time, such as 2026-12-15T1337Z-6511ab9.
+# Each run is a folder runs/<run>/ with one document per target, as
+# numbers.rb writes it. Only the last KEPT runs stay, so the branch does
+# not grow. index.json lists them, newest first, and README.md is the same
+# list as a table that GitHub shows on the branch's page, so a reader sees
+# which runs to compare without fetching anything.
+#
+# It writes only into the folder and never commits: the workflow does.
+
+require "json"
+require "fileutils"
+
+module KeepRuns
+  KEPT = 20
+  RUN = /\A\d{4}-\d{2}-\d{2}T\d{4}Z-\h{7,40}\z/
+
+  def self.keep(folder, run, documents)
+    raise ArgumentError, "a run is named like 2026-12-15T1337Z-6511ab9, not #{run}" unless run.match?(RUN)
+
+    place = File.join(folder, "runs", run)
+    FileUtils.mkdir_p(place)
+    documents.each do |document|
+      target = document.fetch("target")
+      raise ArgumentError, "no target is named #{target}" unless target.match?(/\A[a-z0-9_-]+\z/)
+
+      File.write(File.join(place, "#{target}.json"), "#{JSON.pretty_generate(document)}\n")
+    end
+    runs = Dir.children(File.join(folder, "runs")).select { _1.match?(RUN) }.sort.reverse
+    runs.drop(KEPT).each { FileUtils.rm_r(File.join(folder, "runs", _1)) }
+    index = runs.first(KEPT).map { summary(folder, _1) }
+    File.write(File.join(folder, "index.json"), "#{JSON.pretty_generate(index)}\n")
+    File.write(File.join(folder, "README.md"), table(index))
+    index
+  end
+
+  # One run in the index: what each target's document says, without the
+  # lines.
+  def self.summary(folder, run)
+    targets = Dir[File.join(folder, "runs", run, "*.json")].sort.to_h do |path|
+      document = JSON.parse(File.read(path))
+      [document.fetch("target"), document.slice("target_commit", "status", "stage", "errors", "untyped_calls")]
+    end
+    sigfactory = targets.empty? ? nil : JSON.parse(File.read(Dir[File.join(folder, "runs", run, "*.json")].min)).fetch("sigfactory")
+    { "run" => run, "sigfactory" => sigfactory, "targets" => targets }
+  end
+
+  def self.table(index)
+    targets = index.flat_map { _1.fetch("targets").keys }.uniq.sort
+    lines = ["# The numbers of the targets", "",
+             "The last #{KEPT} scheduled runs of `verification/targets/run.sh`, newest first.",
+             "Each cell is the errors of the last stage and the untyped calls; `runs/<run>/<target>.json` lists each error.", "",
+             "| Run | sigfactory | #{targets.join(' | ')} |",
+             "| --- | --- |#{' --- |' * targets.size}"]
+    index.each do |row|
+      cells = targets.map { cell(row.fetch("targets")[_1]) }
+      lines << "| #{row.fetch('run')} | #{row.fetch('sigfactory').to_s[0, 7]} | #{cells.join(' | ')} |"
+    end
+    "#{lines.join("\n")}\n"
+  end
+
+  def self.cell(numbers)
+    return "" unless numbers
+    return "failed (exit #{numbers.fetch('status')})" unless numbers.fetch("status").zero?
+
+    "#{numbers.fetch('errors')} errors, #{numbers.fetch('untyped_calls') || '?'} untyped"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  folder, run, *files = ARGV
+  abort "usage: keep_runs.rb <folder> <run> <numbers.json ...>" unless folder && run && !files.empty?
+  KeepRuns.keep(folder, run, files.map { JSON.parse(File.read(_1)) })
+end

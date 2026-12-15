@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [codetriage, lobsters]
+        target: [codetriage, lobsters, writebook]
     # CodeTriage's datetime conformance makes and drops a table of its own
     # in Postgres. The user and password are this service's, which lives
     # only as long as the job.
@@ -64,9 +64,10 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      # Lobsters loads ruby-vips when it boots, and ruby-vips needs libvips.
+      # Lobsters and Writebook load ruby-vips when they boot, and ruby-vips
+      # needs libvips.
       - name: Install libvips
-        if: matrix.target == 'lobsters'
+        if: matrix.target == 'lobsters' || matrix.target == 'writebook'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

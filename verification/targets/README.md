@@ -51,7 +51,7 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 
 ## The scheduled runs
 
-`.github/workflows/targets.yml` runs `run.sh` on CodeTriage and Lobsters three times a day, and by hand, on the commit of main it starts on.
+`.github/workflows/targets.yml` runs `run.sh` on CodeTriage, Lobsters, and Writebook three times a day, and by hand, on the commit of main it starts on.
 `numbers.rb` writes one JSON document per target: the commits, `run.sh`'s exit status, the errors of the last stage by id, the untyped calls, and every error with its path, line, column, id, and message.
 When `run.sh` passes, the job also runs the gem itself on a copy of the target that `gem_app.sh` makes, as an app runs it after `sigfactory init`, and `own_results.rb` on that copy.
 The document then holds `gem`: each line of `sigfactory check --no-baseline`, the untyped calls, and how many of the app's methods and instance variables would get a type, with what that changes.

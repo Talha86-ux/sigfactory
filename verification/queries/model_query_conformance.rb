@@ -101,30 +101,6 @@ module ModelQueryConformance
     end
   end
 
-  def self.iterates_records?(relation)
-    records = relation.records
-    yielded = []
-    result = relation.each { |record| yielded << record; :ignored }
-    enumerator = relation.each
-    result.equal?(records) && yielded == records && yielded.all? { _1.is_a?(relation.model) } &&
-      enumerator.is_a?(Enumerator) && enumerator.to_a == records && enumerator.each { :ignored }.equal?(records)
-  end
-
-  def self.iteration(relation, collection)
-    empty = relation.where(label: "missing")
-    rejected = begin
-      relation.each(:extra)
-      false
-    rescue ArgumentError
-      true
-    end
-    evidence = { relation: relation.records.any? && iterates_records?(relation),
-      collection: collection.records.any? && iterates_records?(collection),
-      empty: empty.records.empty? && iterates_records?(empty), extra_argument_rejected: rejected }
-    raise "Unexpected Active Record iteration" unless evidence.values.all?
-    evidence
-  end
-
   def self.ordered_finders(records, collection)
     model = records.first.class
     ids = records.map(&:id).sort
@@ -444,7 +420,7 @@ module ModelQueryConformance
   end
 
   def self.run(singular_sources:, through_sources:, polymorphic_sources:,
-    nested_sources:, iteration_sources:, ordered_sources:, datetime_sources:,
+    nested_sources:, ordered_sources:, datetime_sources:,
     construction_sources: false)
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Schema.verbose = false
@@ -619,7 +595,6 @@ module ModelQueryConformance
       chained: "Shelf parcels", proxy: "Shelf parcels", filtered: "Shelf parcels", negated: "Shelf parcels", independent: false, array: false
     }
     base_query = Parcel.where(shelf_id: shelf.id, keeper_id: keeper.id)
-    iteration = iteration(base_query, shelf.parcels) if iteration_sources
     ordered = ordered_finders([single, nested, *batch], shelf.parcels) if ordered_sources
     unfiltered = shelf.parcels.where({})
     raise "Wrong relation result" unless [scoped, base_query, unfiltered].all? { _1.is_a?(ActiveRecord::Relation) && _1.model == Parcel }
@@ -688,7 +663,7 @@ module ModelQueryConformance
       association_array: nested_batch.map { _1.class.name }, model: scoped.model.name,
       exists: [true, false], negated: complement.model.name, extension:, block_extension:, scope:,
       singular:, through:, polymorphic:, nested_attributes: nested_observation,
-      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, relation_iteration_observation: iteration, ordered_finder_observation: ordered,
+      collection_queries:, association_surfaces:, reserved_relation_methods:, keyed_queries: keyed, where_values:, joins:, pluck_rows:, ordered_finder_observation: ordered,
       datetime_observation: (datetime if datetime_sources),
       construction_observation: construction,
       destroyed: [destroyed.first.destroyed?, retained.first.destroyed?],
@@ -712,8 +687,7 @@ if $PROGRAM_NAME == __FILE__
     nested_sources = plan.fetch("sources").key?("lib/active_record/nested_attributes.rb")
     result = if matched
                ModelQueryConformance.run(singular_sources:, through_sources:, polymorphic_sources:,
-                 nested_sources:, iteration_sources: plan["relation_iteration"],
-                 ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
+                 nested_sources:, ordered_sources: plan["ordered_finders"], datetime_sources: plan["datetime"],
                  construction_sources: plan["construction"]).merge(plan)
              else
                { unresolved: "Active Record query conformance source mismatch" }

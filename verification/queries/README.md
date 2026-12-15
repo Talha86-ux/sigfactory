@@ -89,11 +89,8 @@ They make no persistence claim.
 `primary_abstract_class` is a contract of its own:
 [contracts/gems/activerecord/primary_abstract_class](../contracts/gems/activerecord/primary_abstract_class/README.md).
 
-For the locked `Relation#each` delegation, iteration yields the relation's
-record type. On normal block completion it returns the records array.
-Without a block it returns an enumerator with the same element and result
-types. The conformance checks a relation, an association collection, an empty
-relation, and rejection of an extra positional argument.
+Iteration with `each` is a contract of its own:
+[contracts/gems/activerecord/relation_iteration](../contracts/gems/activerecord/relation_iteration/README.md).
 
 For conventional SQLite datetime columns, readers preserve `Time`,
 `ActiveSupport::TimeWithZone`, and `nil` as possible results. The conformance checks

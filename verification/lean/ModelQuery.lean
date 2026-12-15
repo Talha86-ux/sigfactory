@@ -162,19 +162,6 @@ theorem nested_edit_retains_owner (owner id : Nat) (children : List NestedChild)
     List.find?_some (p := fun (candidate : NestedChild) => candidate.owner == owner && candidate.id == id) found
   simpa using linked
 
-inductive RowIteration (α : Type) where
-  | block (yielded returned : List α)
-  | enumerator (records : List α)
-
-def iterateRows {α : Type} (records : List α) (withBlock : Bool) : RowIteration α :=
-  if withBlock then .block records records else .enumerator records
-
-theorem row_iteration_yields_and_returns_records {α : Type} (records : List α) :
-    iterateRows records true = .block records records := rfl
-
-theorem deferred_iteration_retains_records {α : Type} (records : List α) :
-    iterateRows records false = .enumerator records := rfl
-
 inductive DecodedDateTime where
   | plain (epoch : Int)
   | zoned (epoch : Int)

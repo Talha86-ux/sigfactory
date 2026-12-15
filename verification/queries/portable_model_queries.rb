@@ -94,12 +94,6 @@ module PortableModelQueries
       ["unless subclass == self || descendants.include?(subclass)", "unless subclass <= self"]],
     "lib/active_record/persistence.rb" => ["klass = discriminate_class_for_record(attributes)"]
   } }.freeze
-  ITERATION_MARKERS = { "activerecord" => {
-    "lib/active_record/relation/delegation.rb" => ["delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,",
-      ":shuffle, :split, :slice, :index, :rindex, to: :records"],
-    "lib/active_record/relation.rb" => ["def records # :nodoc:", "@records"],
-    "lib/active_record/associations/collection_proxy.rb" => ["class CollectionProxy < Relation", "def records # :nodoc:", "load_target"]
-  } }.freeze
   SINGULAR_ASSOCIATION_MARKERS = { "activerecord" => {
     "lib/active_record/associations.rb" => ["def has_one(name, scope = nil, **options)"],
     "lib/active_record/reflection.rb" => ["class HasOneReflection < AssociationReflection # :nodoc:",
@@ -146,17 +140,16 @@ module PortableModelQueries
     optional_markers.each do |markers|
       sources.merge!(PortableParameters.sources(lock, cache, files: markers) || {})
     end
-    iteration_sources = PortableParameters.sources(lock, cache, files: ITERATION_MARKERS)
     ordered_sources = PortableParameters.sources(lock, cache, files: PortableOrderedFinders::MARKERS)
     temporal_sources = PortableParameters.sources(lock, cache, files: PortableTemporal::MARKERS)
     construction_sources = PortableParameters.sources(lock, cache, files: CONSTRUCTION_MARKERS)
-    [iteration_sources, ordered_sources, temporal_sources, construction_sources].compact.each do |extra|
+    [ordered_sources, temporal_sources, construction_sources].compact.each do |extra|
       sources.merge!(extra) do |_path, original, added|
         original.merge(lines: (original.fetch(:lines) | added.fetch(:lines)).sort)
       end
     end
     { lock: Digest::SHA256.hexdigest(lock), sources:,
-      relation_iteration: !!iteration_sources, ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
+      ordered_finders: !!ordered_sources, datetime: !!temporal_sources,
       construction: !!construction_sources }
   end
 
@@ -564,7 +557,7 @@ module PortableModelQueries
     result = JSON.parse(File.read(path))
     return result if result["unresolved"]
     expected = JSON.parse(JSON.generate(plan(lock, cache)))
-    flags = %w[lock sources relation_iteration ordered_finders datetime construction]
+    flags = %w[lock sources ordered_finders datetime construction]
     raise "Different Active Record sources" unless result.slice(*flags) == expected
     result
   end
@@ -573,7 +566,7 @@ module PortableModelQueries
   # observation and what it stands for, the models and their class bodies,
   # and what the models say of one another.
   Survey = Struct.new(:observation, :keyed, :files, :models, :groups, :attributes, :contracts, :enums,
-    :safe_collections, :queried, :booted_writers, :iteration, :ordered_finders,
+    :safe_collections, :queried, :booted_writers, :ordered_finders,
     :construction, :parameters, :quiet_base, keyword_init: true)
 
   def self.survey(text, files, report, observation, conformance_path)
@@ -606,15 +599,13 @@ module PortableModelQueries
     end
     # The models that get a query interface.
     queried = models.keys.select { attributes.fetch(_1).any? || enums.fetch(_1).any? }
-    iteration = observation["relation_iteration"] && observation["relation_iteration_observation"] ==
-      { "relation" => true, "collection" => true, "empty" => true, "extra_argument_rejected" => true }
     ordered_finders = observation["ordered_finders"] && observation["ordered_finder_observation"] ==
       PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
     construction = observation["construction"] &&
       observation["construction_observation"] == CONSTRUCTION_OBSERVATIONS.to_h { [_1.to_s, true] }
     held(observation) if queried.any?
     Survey.new(observation:, keyed: observation.fetch("keyed_queries", {}), files:, models:, groups:, attributes:, contracts:, enums:,
-      safe_collections:, queried:, booted_writers:, iteration:, ordered_finders:, construction:,
+      safe_collections:, queried:, booted_writers:, ordered_finders:, construction:,
       parameters: !!report.dig(:contracts, :strong_parameters, :sources), quiet_base: PortableModelWriters.quiet_base?(files))
   end
 
@@ -640,7 +631,7 @@ module PortableModelQueries
   # The ones of KEYS fill a sheet's three tables; the ones of MEMBERS read
   # the whole tables and add members to the model's declarations.
   KEYS = %i[own_keys].freeze
-  MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks iteration construction
+  MEMBERS = %i[conditions macros nested_members enum_members aggregates joins plucks construction
     column_writers index predicates orders].freeze
 
   # The stage in two steps. It first collects a sheet a model
@@ -690,7 +681,7 @@ module PortableModelQueries
     end
     contracts.sheets_written(rbs)
     [rbs, { observation:, models: sheets.map { row(survey, _1) }, construction: survey.construction,
-      iteration: survey.iteration, ordered_finders: survey.ordered_finders,
+      ordered_finders: survey.ordered_finders,
       temporal: report[:temporal],
       assumptions: ["ordinary schema decoding, association scopes and model construction",
         "no custom method dispatch or later overrides", "returned records do not establish successful persistence or destruction"] }]
@@ -939,13 +930,6 @@ module PortableModelQueries
     sheet.facts.merge!(pluck_untyped:, class_pluck:)
   end
 
-  def self.iteration(sheet, survey)
-    return unless survey.iteration
-    target = sheet.target
-    sheet.member(:each, "  def each: () { (#{target}) -> void } -> ::Array[#{target}]\n" \
-      "          | () -> ::Enumerator[#{target}, ::Array[#{target}]]\n", on: %i[collection relation])
-  end
-
   # Model.new takes what create! takes where the model keeps Active
   # Record's new and initialize and every writer of its own is read.
   def self.construction(sheet, survey)
@@ -1070,35 +1054,6 @@ module PortableModelQueries
         :aliases, :nested_attributes, :validations, :factories, :string_builders),
       sti_column: sheet.model.fetch(:columns).any? { _1.values_at(:name, :kind, :type) == ["type", :string, "::String?"] },
       joins: sheet.facts.fetch(:left_arms).map { |assoc, arm| { "name" => assoc, "pluck" => arm } } }
-  end
-
-  def self.probe_iteration(signature, report)
-    return { accepted: 0, rejected: 0 } unless report[:iteration]
-    model = report.fetch(:models).find { _1.fetch(:collection) } || report.fetch(:models).first
-    target = "::#{model.fetch(:name)}"
-    rows = "#{target}::#{model.fetch(:collection) ? '_Rows' : '_Query'}"
-    source = <<~RUBY
-      class SigfactoryIterationProbe
-        def materialized(rows) = rows.each { |row| record(row) }
-        def deferred(rows) = rows.each
-        def wrong_element(rows) = rows.each { |row| integer(row) }
-        def record(value) = nil
-        def integer(value) = nil
-      end
-    RUBY
-    types = <<~RBS
-      class ::SigfactoryIterationProbe
-        def materialized: (#{rows}) -> ::Array[#{target}]
-        def deferred: (#{rows}) -> ::Enumerator[#{target}, ::Array[#{target}]]
-        def wrong_element: (#{rows}) -> void
-        def record: (#{target}) -> void
-        def integer: (::Integer) -> void
-      end
-    RBS
-    diagnostics = Portable.measure({ "app/iteration_probe.rb" => source }, signature + types).fetch(:diagnostics)
-    expected = [[4, "Ruby::ArgumentTypeMismatch"]]
-    raise "Unexpected Active Record iteration diagnostics #{diagnostics}" unless diagnostics.map { _1.values_at(:line, :id) }.sort == expected
-    { accepted: 2, rejected: expected.size }
   end
 end
 

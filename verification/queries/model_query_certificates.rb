@@ -180,12 +180,6 @@ module ModelQueryCertificates
       "theorem observed_constructor : constructed \"Parcel\" .one = .record \"Parcel\" := by decide",
       "theorem observed_batch : constructed \"Parcel\" (.many 2) = .array [\"Parcel\", \"Parcel\"] := by decide"
     ]
-    if report["iteration"]
-      expected = %w[relation collection empty extra_argument_rejected].to_h { [_1, true] }
-      raise "Changed Active Record iteration conformance" unless source.fetch("relation_iteration") && source.fetch("relation_iteration_observation") == expected
-      observations << 'theorem observed_iteration (records : List String) : iterateRows records true = .block records records := row_iteration_yields_and_returns_records records'
-      observations << 'theorem observed_deferred_iteration (records : List String) : iterateRows records false = .enumerator records := deferred_iteration_retains_records records'
-    end
     if report["ordered_finders"]
       expected = PortableOrderedFinders::OBSERVATIONS.to_h { [_1, true] }
       raise "Changed ordered finder conformance" unless source.fetch("ordered_finders") && source.fetch("ordered_finder_observation") == expected
@@ -272,7 +266,6 @@ module ModelQueryCertificates
       verify_pluck(model, pluck, :singleton) if row.fetch("class_pluck")
       first = definition(relation, :first!, :instance).map(&:to_s)
       raise "Changed first! result" unless first == ["() -> ::#{name}"]
-      verify_iteration(relation, name) if report["iteration"]
       if report["ordered_finders"]
         verify_ordered_finders(model, row, :singleton, order: row.fetch("class_order"), last: row.fetch("class_last"))
         verify_ordered_finders(relation, row, :instance, order: true, last: true)
@@ -295,7 +288,6 @@ module ModelQueryCertificates
         verify_where(collection, name, :instance)
         verify_create(collection, name, :instance)
         verify_pluck(collection, pluck, :instance)
-        verify_iteration(collection, name) if report["iteration"]
         verify_ordered_finders(collection, row, :instance, order: true, last: true) if report["ordered_finders"]
       end
       returned = definition(relation, :destroy_all, :instance).map { _1.type.return_type.to_s }
@@ -306,14 +298,6 @@ module ModelQueryCertificates
         enum_proofs + singular_proofs + nested_proofs +
         (row["class_construct"] ? ["theorem built_model_#{index} : build #{name.dump} .one = some (.record #{name.dump}) := rfl"] : [])
     end
-  end
-
-  def self.verify_iteration(members, name)
-    model = "::#{name}"
-    array = "::Array[#{model}]"
-    expected = ["() { (#{model}) -> void } -> #{array}", "() -> ::Enumerator[#{model}, #{array}]"]
-    actual = definition(members, :each, :instance).map(&:to_s)
-    raise "Changed relation iteration result" unless actual == expected
   end
 
   def self.verify_nested_attributes(row, members, evidence, model_index)

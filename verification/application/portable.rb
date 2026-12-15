@@ -485,7 +485,6 @@ module Portable
       contracts: contracts.probes,
       model_queries: PortableModelQueries.probe(queries, report[:model_queries]),
       ordered_finders: PortableOrderedFinders.probe(queries, report[:model_queries]),
-      relation_iteration: PortableModelQueries.probe_iteration(queries, report[:model_queries]),
       temporal: PortableTemporal.probe(queries, report.fetch(:temporal)),
       model_enums: PortableModelQueries.probe_enum(queries, report[:model_queries]),
       typed_ids: PortableTypedIds.probe(queries, report[:typed_ids]),

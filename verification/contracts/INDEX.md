@@ -417,6 +417,17 @@ A model's public class methods called on its relation, run scoped to that relati
 - Takes for true: Public class methods declared in the model's own class body
 - Lean model: none
 
+### relation_iteration
+
+each on a model's relation and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
+
+- Folder: [gems/activerecord/relation_iteration](gems/activerecord/relation_iteration/)
+- Reads the signatures after: `model_members`
+- Stands on activerecord: 7 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ordinary Active Record relation delegation and record loading
+- Lean model: [RelationIteration.lean](gems/activerecord/relation_iteration/RelationIteration.lean)
+
 ### string_builders
 
 A model's zero-argument class method that builds a string from bounded character/integer ranges, sample on nonempty arrays, and join: returns String.

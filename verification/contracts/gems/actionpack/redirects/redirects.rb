@@ -162,17 +162,17 @@ module Contracts
     def self.examples(probe, report)
       probe.inherits "::ActionController::Base"
       destinations = report.fetch("destinations")
-      # A symbol overload makes a value that matches none of them
-      # unresolved, where a string-only method reports an argument mismatch.
-      mismatch = destinations.empty? ? "Ruby::ArgumentTypeMismatch" : NONE
+      # The URL options overloads are written with or without a symbol
+      # destination, so a value that matches none of the overloads is
+      # unresolved either way.
       probe.accepts 'redirect_to("/records")', as: "::Integer"
       probe.accepts 'redirect_to("/records", status: :see_other)', as: "::Integer"
       probe.accepts 'redirect_to("/records", { status: 307 })', as: "::Integer"
       probe.refuses 'redirect_to("/records")', as: "::String"
-      probe.refuses "redirect_to(1)", as: "::Integer", because: mismatch
+      probe.refuses "redirect_to(1)", as: "::Integer", because: NONE
       probe.accepts 'redirect_to("/records", notice: "Saved", alert: nil, flash: { id: 1 }, allow_other_host: true)', as: "::Integer"
       probe.accepts 'redirect_to("/records", { notice: "Saved", status: :see_other })', as: "::Integer"
-      probe.refuses 'redirect_to("/records", message: "Saved")', as: "::Integer", because: mismatch
+      probe.refuses 'redirect_to("/records", message: "Saved")', as: "::Integer", because: NONE
       probe.refuses 'redirect_to("/records", flash: "Saved")', as: "::Integer", because: NONE
       probe.accepts 'redirect_to(action: :show, id: 1)', as: "::Integer"
       probe.accepts 'redirect_to({ action: :show, id: 1 }, notice: "Saved")', as: "::Integer"

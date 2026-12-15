@@ -203,7 +203,13 @@ module Contracts
         archives = stood.map { File.join(cache, "#{_1}.gem") } | ArchiveDependency.closure_archives(lock, cache, dependencies_of)
         printed, status = InstalledArchives.within(archives) do |root|
           Bundler.with_unbundled_env do
-            command = [{ "GEM_PATH" => ([root] + Gem.path).uniq.join(File::PATH_SEPARATOR), GEMS => JSON.generate(gems) },
+            # The gems the child takes as installed come from the bundles
+            # that the caller named in GEM_PATH, such as the target's own,
+            # which run.sh names. Gem.path here is sigfactory's bundle, and
+            # holds them only where that bundle shares a folder with the
+            # system's gems.
+            outside = ENV.fetch("GEM_PATH", "").split(File::PATH_SEPARATOR).reject(&:empty?)
+            command = [{ "GEM_PATH" => ([root] + Gem.path + outside).uniq.join(File::PATH_SEPARATOR), GEMS => JSON.generate(gems) },
               RbConfig.ruby, File.expand_path($PROGRAM_NAME), *files.slice("--cases", "--plan").flat_map { [_1, File.expand_path(_2)] }]
             # The methods the child runs count for this conformance (run_evidence.rb).
             command = RunEvidence.child(*command) if defined?(RunEvidence)

@@ -183,3 +183,18 @@ A variable not written in `initialize` gets `nil` in its type.
 `report.json` holds the lines that came and went by kind with five lines each, the top ten reasons a result stayed untyped, and, for each controller variable whose type holds nil, each read and whether it runs after a `before_action` that writes the variable on every path that goes on.
 `--report <output folder>` writes `report.json` again from a finished run.
 A run takes about a minute on a target with 800 methods.
+
+## Hold a plain gem's types from bodies to its hand-written types
+
+`plain_answers.rb` reads what the rounds decided on a gem with no Rails app (its `.sigfactory/results.json`, written with `Sigfactory.types_from_bodies = true`) against the types its authors wrote, which are the answer key:
+
+```sh
+ruby verification/targets/plain_answers.rb <copy>/.sigfactory/results.json <copy> <checkout>/sig <checkout>/sig-deps
+```
+
+The copy is the gem without its generated signatures, and the folders after it are the gem's own signature folders, which hold the key.
+Per method result, instance variable, and parameter it prints the count of each verdict: the same type, a wider one, untyped, a narrower one, one with an alias it cannot expand (such as `Prism::node`), a different one, and the key's own `untyped`, `void`, or no key at all.
+Each narrower and each different line is printed in full: one of the two types is wrong.
+Wider and narrower are read from the members of the two unions, with `untyped` inside a type holding anything, a class holding its literals, and `Array[X]` holding a tuple of X; a subclass against its class prints as different.
+It then counts the ten most common reasons for untyped, with the code and places taken out, and the fields of the records the gem defines with literal members, with how many of them every call of `new` fills.
+A parameter that the key writes with no name, as a `#:` comment does, has no key.

@@ -51,3 +51,17 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 
 `run.sh` does not prepare them yet: their locks have no checksums, so the pipeline needs an anchored lock first.
 The skill's "Set up a target application" section has the steps by hand.
+
+## Count what tydy can rename
+
+`renamable.rb` asks tydy, for every def under `app/` and `lib/` of a run's `checked` folder, whether it can rename the method with the signatures of that run alone:
+
+```sh
+ruby verification/targets/renamable.rb /tmp/runs/codetriage-1 /tmp/renamable/codetriage-1 --tydy <tydy checkout> --jobs 4
+```
+
+It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
+`scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).
+Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left; `--summary-only` reads them again.
+`summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks.
+One `tydy refs` takes several seconds on a real app, so a target with a thousand methods takes about half an hour.

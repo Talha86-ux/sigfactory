@@ -1,0 +1,284 @@
+# frozen_string_literal: true
+
+# Counts how many of an app's own methods tydy can rename with the
+# signatures of one pipeline run and nothing else, and what stops the
+# others. The count of untyped calls says how much is untyped; this says
+# how far an app is from a refactoring tool that needs every call typed.
+#
+#   ruby verification/targets/renamable.rb <run folder> <output folder> \
+#     --tydy <tydy checkout> [--jobs 4] [--top 10]
+#
+# The run folder is the output of targets/run.sh. Its checked folder
+# holds the app's files and the signatures the last stage type checked.
+# The script runs scarp once there for the calls, then `tydy refs` for
+# every def under app/ and lib/, which reads those calls and writes
+# nothing. scarp must be on PATH. Each answer stays in the output folder
+# (refs/), and summary.md holds the two tables.
+require "fileutils"
+require "json"
+require "open3"
+require "optparse"
+require "prism"
+require_relative "../metrics/call_gap"
+
+module Renamable
+  UNDER = %w[app lib].freeze
+
+  # One def of the app: the RBS name tydy takes, and where it is.
+  Method = Data.define(:target, :path, :line)
+
+  # The defs of one Ruby text with the owner RBS gives each. A def in the
+  # body of `class << self` or a `def self.` is a singleton method; a def
+  # in a `class_methods do` block of a concern is one too. A def inside
+  # another def, or in a block whose self the text does not settle, has no
+  # owner tydy can name, and is left out.
+  class Defs < Prism::Visitor
+    attr_reader :found
+
+    def initialize(path)
+      super()
+      @path = path
+      @nesting = []
+      @singleton = false
+      @found = []
+      @blocks = 0
+    end
+
+    def visit_class_node(node) = within(node.constant_path) { super }
+
+    def visit_module_node(node) = within(node.constant_path) { super }
+
+    def visit_singleton_class_node(node)
+      return unless node.expression.is_a?(Prism::SelfNode)
+
+      before = @singleton
+      @singleton = true
+      super
+      @singleton = before
+    end
+
+    def visit_call_node(node)
+      if node.name == :class_methods && node.block.is_a?(Prism::BlockNode) && @blocks.zero?
+        before = @singleton
+        @singleton = true
+        node.block.body&.then { visit(_1) }
+        @singleton = before
+      elsif node.block.is_a?(Prism::BlockNode)
+        node.receiver&.then { visit(_1) }
+        node.arguments&.then { visit(_1) }
+        @blocks += 1
+        visit(node.block)
+        @blocks -= 1
+      else
+        super
+      end
+    end
+
+    def visit_def_node(node)
+      return unless @blocks.zero? && !@nesting.empty?
+
+      singleton = @singleton || node.receiver.is_a?(Prism::SelfNode)
+      return if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+
+      owner = "::#{@nesting.join("::")}"
+      @found << Method.new(target: "#{owner}#{singleton ? "." : "#"}#{node.name}", path: @path, line: node.location.start_line)
+    end
+
+    private
+
+    def within(path)
+      name = path.slice.delete_prefix("::")
+      return yield if name.empty?
+
+      before = [@nesting, @singleton]
+      @nesting = path.slice.start_with?("::") ? [name] : @nesting + [name]
+      @singleton = false
+      yield
+      @nesting, @singleton = before
+    end
+  end
+
+  def self.defs(root)
+    UNDER.flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.sort.flat_map do |path|
+      visitor = Defs.new(path)
+      Prism.parse(File.read(File.join(root, path))).value.accept(visitor)
+      visitor.found
+    end.uniq(&:target)
+  end
+
+  # The words of a reason with the names in it taken out, so one kind of
+  # reason at many methods is one group: each RBS name, each method or
+  # local name the reason quotes, and each line number.
+  def self.shape(reason)
+    reason.gsub(/::[\w:]+(?:[#.][^\s,;:]+)?/, "_")
+          .gsub(/\b(parameter|reach|reaches|hides) [^\s,;:]+/) { "#{_1.split.first} _" }
+          .gsub(/^[^\s]+ names a method/, "_ names a method")
+          .gsub(/line \d+/, "line _")
+          .gsub(/\(\w+\) on .+\z/, "(_) on _")
+          .gsub(/a literal "[^"]*"/, %q(a literal "_"))
+          .gsub(/the gem \S+ looks up \S+ by name/, "the gem _ looks up _ by name")
+          .gsub(/\A[\w?!]+\(:[^)]*\)/, "_(:_)")
+          .gsub(/\A&:\S+/, "&:_")
+          .gsub(/\Aattr_\w+ :\S+ declares more than \S+/, "attr_ :_ declares more than _")
+  end
+
+  # A file of the calls document with its sends by range, as CallGap reads
+  # one side, and the file's text for following a local back.
+  def self.places(calls, root)
+    calls.to_h do |path, file|
+      sends = (file["calls"] || []).to_h { [CallGap.range(_1), _1] }
+      text = File.exist?(File.join(root, path)) ? File.read(File.join(root, path)) : nil
+      [path, CallGap::Place.new({}, sends, text)]
+    end
+  end
+
+  # The root of a call whose receiver is untyped. CallGap names the
+  # declaration of the call that lost the type on its other side; here
+  # there is one side, so a call that lost the type with a typed receiver
+  # is named by the declaration it reached itself.
+  def self.lost_at(call, place, depth = 0)
+    first = (call["receiver_chain"] || []).reverse.find { _1["type"] == CallGap::UNTYPED }
+    return "self" unless first
+
+    at = CallGap.range(first)
+    context = first["context"] || {}
+    where = [context["class_name"], context["method_name"]].compact.join("#")
+    text = place.text ? CallGap::Locals.slice(place.text, at) : "?"
+    case first["node"]
+    when "send", "csend" then from_call(place.lost[at], place, depth)
+    when "lvar"
+      return "local variable in #{where}" unless place.locals
+
+      kind, from = place.locals.source(at)
+      case kind
+      when :call then from_call(place.lost[from], place, depth)
+      when :block then "block parameter of #{from_call(place.lost[from], place, depth, block: true)}"
+      when :parameter then "parameter #{text} of #{where}"
+      else "local variable in #{where}"
+      end
+    when "ivar" then "instance variable #{text} of #{context["class_name"]}"
+    when "const" then "constant #{text}"
+    else first["node"].to_s
+    end
+  end
+
+  # The declaration a call reached, or what it was called on, when the call
+  # itself typed its receiver and gave untyped back.
+  def self.from_call(call, place, depth, block: false)
+    return "a call" unless call
+    return lost_at(call, place, depth + 1) if call["kind"] == CallGap::UNTYPED && depth < 20 && !block
+
+    call["method_decls"]&.first || "#{call["receiver_type"]}##{call["method_name"]}"
+  end
+
+  # A declaration that gave untyped back, with whose code it is: the app's
+  # (a class or module its files define a method in) or a library's.
+  def self.returning(declaration, owners)
+    "#{owners.include?(declaration[/\A[^#.]+/]) ? "app" : "library"} method #{declaration} returns untyped"
+  end
+
+  def self.run(run_folder, output, tydy:, jobs:)
+    root = File.expand_path("checked", run_folder)
+    abort "#{root} is not there: give the folder that targets/run.sh wrote" unless File.directory?(root)
+    FileUtils.mkdir_p("#{output}/refs")
+    calls = File.expand_path("calls.json", output)
+    unless File.exist?(calls)
+      _, status = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--output=#{calls}", chdir: root)
+      abort "scarp check failed in #{root}" unless File.exist?(calls) && status
+    end
+    methods = defs(root)
+    File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))
+    queue = Queue.new
+    methods.each_with_index { queue << [_2, _1] }
+    started = Time.now
+    Array.new(jobs) do
+      Thread.new do
+        while (item = (queue.pop(true) rescue nil))
+          index, method = item
+          file = format("%s/refs/%05d.jsonl", output, index)
+          next if File.exist?(file)
+
+          command = ["bundle", "exec", "ruby", "-I#{tydy}/lib", "#{tydy}/exe/tydy", "refs", method.target, "--root", root, "--calls", calls]
+          out, err, status = Open3.capture3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command)
+          File.write(file, JSON.generate(method: method.to_h, exit: status.exitstatus, err: err[0, 2000]) + "\n" + out)
+        end
+      end
+    end.each(&:join)
+    File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds with #{jobs} jobs\n")
+  end
+
+  # The answers read back: each method's result line, blockers, and
+  # assumptions.
+  def self.answers(output)
+    Dir.glob("#{output}/refs/*.jsonl").sort.map do |file|
+      head, *lines = File.readlines(file)
+      rows = lines.filter_map { JSON.parse(_1) rescue nil }
+      { method: JSON.parse(head), result: rows.find { _1["result"] }&.fetch("result"),
+        blockers: rows.filter_map { _1["blocker"] }, assumptions: rows.filter_map { _1["assumption"] } }
+    end
+  end
+
+  def self.summary(run_folder, output, top:)
+    root = File.expand_path("checked", run_folder)
+    answers = answers(output)
+    document = JSON.parse(File.read("#{output}/calls.json", encoding: "UTF-8")).fetch("files").to_h { [_1.fetch("path"), _1] }
+    places = places(document, root)
+owners = (UNDER + ["test"]).flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.flat_map do |path|
+  visitor = Defs.new(path)
+  Prism.parse(File.read(File.join(root, path))).value.accept(visitor)
+  visitor.found.map { _1.target[/\A[^#.]+/] }
+end.to_set
+    failed = answers.reject { _1[:result] }
+    done = answers - failed
+    verdicts = {
+      "asked" => answers.size,
+      "renamable, no assumption" => done.count { _1[:result]["complete"] && _1[:assumptions].empty? },
+      "renamable, with assumptions" => done.count { _1[:result]["complete"] && _1[:assumptions].any? },
+      "of those, whose one assumption kind is a name made at run time" =>
+        done.count { _1[:result]["complete"] && _1[:assumptions].any? && _1[:assumptions].all? { |row| row["reason"].end_with?("names a method at run time") } },
+      "refused" => done.count { !_1[:result]["complete"] },
+      "tydy failed" => failed.size
+    }
+    reasons = Hash.new { |h, k| h[k] = Set.new }
+    sources = Hash.new { |h, k| h[k] = Set.new }
+    sites = Hash.new(0)
+    done.each do |answer|
+      target = answer.dig(:method, "method", "target")
+      name = target[/[#.](.+)\z/, 1]
+      (answer[:blockers].map { [_1, "blocker"] } + answer[:assumptions].map { [_1, "assumption"] }).each do |row, kind|
+        reasons["#{kind}: #{shape(row["reason"])}"] << target
+        next unless row["reason"].start_with?("the receiver is untyped")
+
+        place = places[row["path"]]
+        call = place&.lost&.values&.find { _1.dig("start", "line") == row["line"] && _1["method_name"] == name && _1["kind"] == CallGap::UNTYPED }
+        root_name = call ? lost_at(call, place) : "(call not found)"
+        root_name = returning(root_name, owners) if root_name.start_with?("::")
+        sources[root_name] << target
+        sites[root_name] += 1
+      end
+    end
+    lines = ["# tydy refs on #{File.basename(run_folder)}", "", "| verdict | methods |", "| --- | ---: |"]
+    verdicts.each { lines << "| #{_1} | #{_2} |" }
+    lines += ["", "## Reasons, by the methods they stop", "", "| reason | methods |", "| --- | ---: |"]
+    reasons.sort_by { |reason, methods| [-methods.size, reason] }.each { lines << "| #{_1.gsub("|", "\\|")} | #{_2.size} |" }
+    lines += ["", "## Where an untyped receiver lost its type, top #{top}", "", "| source | methods it blocks | call sites |", "| --- | ---: | ---: |"]
+    sources.sort_by { |source, methods| [-methods.size, source] }.first(top).each { lines << "| #{_1} | #{_2.size} | #{sites[_1]} |" }
+    lines += ["", "All sources: #{sources.size}, blocking #{sources.values.reduce(Set.new, :|).size} methods."]
+    File.write("#{output}/summary.md", lines.join("\n") + "\n")
+    puts lines
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = { jobs: 4, top: 10 }
+  OptionParser.new do |o|
+    o.on("--tydy DIR") { options[:tydy] = File.expand_path(_1) }
+    o.on("--jobs N", Integer) { options[:jobs] = _1 }
+    o.on("--top N", Integer) { options[:top] = _1 }
+    o.on("--summary-only") { options[:summary_only] = true }
+  end.parse!
+  abort "usage: renamable.rb <run folder> <output folder> --tydy DIR [--jobs N] [--top N]" unless ARGV.size == 2 && options[:tydy]
+  run_folder, output = ARGV
+  Renamable.run(run_folder, output, tydy: options[:tydy], jobs: options[:jobs]) unless options[:summary_only]
+  Renamable.summary(run_folder, output, top: options[:top])
+end

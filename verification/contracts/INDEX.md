@@ -922,6 +922,18 @@ A model method that is one expression over typed readers: present?, split with a
 - Takes for true: no file of the application redefines present?, blank?, or empty? on the classes a reader returns
 - Lean model: [ReaderExpressions.lean](gems/activesupport/reader_expressions/ReaderExpressions.lean)
 
+### job_concurrency
+
+Solid Queue gives jobs a concurrency limit with a required key and four optional settings.
+
+- Folder: [gems/solid_queue/job_concurrency](gems/solid_queue/job_concurrency/)
+- Reads the signatures after: `reader_expressions`
+- Stands on solid_queue: 5 lines of 2 files
+- Reads from the locked code on each run: the initializer includes ActiveJob::ConcurrencyControls on the active_job load hook
+- Conformance: runs on the application of the run, booted in its test environment
+- Takes for true: the application does not replace the concurrency settings after boot
+- Lean model: [JobConcurrency.lean](gems/solid_queue/job_concurrency/JobConcurrency.lean)
+
 ### perform_all_later
 
 ActiveJob.perform_all_later gives nil.

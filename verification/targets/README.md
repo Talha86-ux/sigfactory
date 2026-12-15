@@ -1,0 +1,40 @@
+# Target applications
+
+Each folder here is a submodule: an open source Rails application at a pinned commit.
+The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.md#target-applications)).
+
+## Run the static portable check on a target
+
+`run.sh` prepares CodeTriage or Lobsters and runs `application/portable_check.sh` on it:
+
+```sh
+bash verification/targets/run.sh codetriage /tmp/runs/codetriage-1
+bash verification/targets/run.sh lobsters /tmp/runs/lobsters-1
+```
+
+The output folder must not exist yet.
+The log goes to `<output folder>.log`, and its last line gives the exit code and the two commits, such as `exit 0: sigfactory 0c9e3d3, lobsters 264d5897`.
+The last stage of the pipeline is `with_candidates` in `<output folder>/portable.json`.
+
+The script needs:
+
+- Ruby and Bundler on the PATH, with `LANG=C.UTF-8`. Both targets pin another Ruby and Bundler; the script writes the running ones into its own copy, never into the submodule.
+- The network, the first time, to fetch the gems.
+- For CodeTriage, a Postgres server and an empty database, named in `SIGFACTORY_POSTGRES_URL`, such as `postgres://<user>:<password>@localhost/<database>`. The conformance of its datetime columns makes and drops a table of its own there. Set the variable in your shell: the script holds no password.
+  Lobsters needs no server: its booted copy loads its schema into SQLite.
+
+The script leaves the submodule unchanged.
+It keeps its folders under `SIGFACTORY_TARGET_WORK` (`/tmp/sigfactory-targets` by default), one set per pinned commit, and makes them again when the pin moves:
+
+- `static-<commit>`: the files at the pinned commit, which the pipeline reads.
+- `booted-<commit>`: a copy with the target's bundle installed, for the conformances that boot the target's own gems (`SIGFACTORY_TARGET_GEMFILE`).
+- `shop-<commit>`: the shop fixture's Gemfile with the globalid that the target locks, for the conformances that boot the shop (`SIGFACTORY_CONFORMANCE_GEMFILE`).
+- `cache`: the gem archives of the target's lock, checked against the lock's checksums.
+
+Measured on a cloud container with 4 CPUs and scarp, with the folders already prepared: CodeTriage about 7.5 minutes, Lobsters about 8.5 minutes.
+The first run adds the bundle installs.
+
+## Writebook and Campfire
+
+`run.sh` does not prepare them yet: their locks have no checksums, so the pipeline needs an anchored lock first.
+The skill's "Set up a target application" section has the steps by hand.

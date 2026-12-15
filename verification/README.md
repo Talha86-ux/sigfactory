@@ -25,7 +25,7 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [shop/](shop) | The booted shop fixture run |
 | [lean/](lean) | The Lean models of the area directories |
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
-| [targets/](targets) | The target applications, as submodules at their pinned commits: Writebook and Campfire |
+| [targets/](targets) | The target applications, as submodules at their pinned commits: CodeTriage, Lobsters, Writebook, and Campfire. `run.sh` prepares CodeTriage or Lobsters and runs the static portable check on it |
 
 Entry points stay here: `check.sh` runs the core Lean models and conformances, and `lean_smoke.sh` runs the shop smoke plan.
 The smoke plan ends with `shop/call_verdicts.rb`, which holds calls on the shop to the verdict each should get from the signatures the pipeline wrote: accepted or refused. A verdict the pipeline does not give yet is a known hole in `shop/call_holes.txt`, and that list may only shrink.

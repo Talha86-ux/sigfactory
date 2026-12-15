@@ -5,7 +5,7 @@ require "rbs"
 require_relative "../web/portable_application"
 require_relative "../readers/schema"
 require_relative "../models/portable_model_writers"
-require_relative "portable_skeletons"
+require_relative "../pipeline/skeletons"
 
 # The contracts declare Rails classes, and model relations as interfaces,
 # with only the methods they type. Those declarations are closed, so every
@@ -232,7 +232,7 @@ def self.referenced(decls, observed, counts)
         # Its own superclass where that is declared, else the nearest one
         # Ruby defines, so an error class keeps Exception's methods.
         superclass = [methods["superclass"], methods["core_superclass"]].compact
-          .find { (kinds[_1] == "class" || PortableSkeletons.core?(_1)) && !generic.include?(_1) }
+          .find { (kinds[_1] == "class" || Skeletons.core?(_1)) && !generic.include?(_1) }
         known = superclass
         kinds[name] = kind
         next added << "#{kind} ::#{name}#{" < ::#{superclass}" if kind == "class" && known}\n#{body}end\n"

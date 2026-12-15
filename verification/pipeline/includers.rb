@@ -13,9 +13,9 @@
 require "prism"
 require "set"
 require_relative "../../lib/sigfactory"
-require_relative "portable_skeletons"
+require_relative "skeletons"
 
-module PortableIncluders
+module Includers
   extend self
 
   # Each app module that exactly one class includes, by that class, when
@@ -25,7 +25,7 @@ module PortableIncluders
     names = outlines.map(&:name).to_set
     includers = {}
     outlines.each do |outline|
-      outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
+      outline.includes.each { (includers[Skeletons.resolve(_1, names)] ||= Set.new) << outline.name }
     end
     includers.reject! { |mod, _| mixed_elsewhere?(elsewhere, mod) }
     sole = includers.filter_map { |mod, owners| [mod, owners.first] if names.include?(mod) && owners.one? && classes.include?(owners.first) }.to_h
@@ -81,7 +81,7 @@ module PortableIncluders
     names = outlines.map(&:name).to_set
     includers = {}
     outlines.each do |outline|
-      outline.includes.each { (includers[PortableSkeletons.resolve(_1, names)] ||= Set.new) << outline.name }
+      outline.includes.each { (includers[Skeletons.resolve(_1, names)] ||= Set.new) << outline.name }
     end
     includers.filter_map do |mod, owners|
       [mod, owners.to_a.sort] if names.include?(mod) && owners.size > 1 && owners.all? { classes.include?(_1) }

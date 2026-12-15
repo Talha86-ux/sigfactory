@@ -21,7 +21,7 @@ require "readers/replaced_returns"
 require_relative "../../../../queries/portable_model_queries"
 # The Prism helpers that the concern and singular association stages share.
 require "readers/body_calls"
-require_relative "../../../../application/portable_includers"
+require_relative "../../../../pipeline/includers"
 
 module Contracts
   class NamedScopes < Contract
@@ -202,7 +202,7 @@ module Contracts
       # run it elsewhere: neither gives its scopes here.
       def concern_scopes(files, models)
         sources = files.select { |path, _| path.end_with?(".rb") }
-        sole = PortableIncluders.sole_includers(sources, models, PortableIncluders.mixed_elsewhere(sources))
+        sole = Includers.sole_includers(sources, models, Includers.mixed_elsewhere(sources))
         found = Hash.new { |hash, key| hash[key] = [] }
         sources.each do |path, text|
           concern_modules(Prism.parse(text).value).each do |name, node|

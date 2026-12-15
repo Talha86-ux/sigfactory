@@ -33,7 +33,7 @@ class CopBaseTest < Minitest::Test
       Object.new.label(nil)
       Object.new.add_offense(nil)
     RUBY
-    full, = PortableSkeletons.render(files, text, report.fetch(:verified_bases))
+    full, = Skeletons.render(files, text, report.fetch(:verified_bases))
     assert_includes full, "class ::Shop::Rule < ::RuboCop::Cop::Base"
     errors = Portable.measure(files, full).fetch(:diagnostics)
     assert_equal [9, 10], errors.map { _1[:line] }.sort, errors.inspect

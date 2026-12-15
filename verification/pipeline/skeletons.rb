@@ -13,7 +13,7 @@ require_relative "../../lib/sigfactory"
 require_relative "../readers/declared_superclasses"
 require_relative "../readers/controllers"
 
-module PortableSkeletons
+module Skeletons
   # Calls a class body may make: each defines methods Outline reads, or
   # only changes visibility, or defines none.
   MACROS = %i[attr_reader attr_writer attr_accessor private public protected module_function

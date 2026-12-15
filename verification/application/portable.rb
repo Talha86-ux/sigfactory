@@ -14,8 +14,8 @@ require_relative "../contracts/contracts"
 require_relative "../pipeline/saved_world"
 require_relative "../pipeline/impact"
 require_relative "../contracts/unsaved_code"
-require_relative "portable_skeletons"
-require_relative "portable_includers"
+require_relative "../pipeline/skeletons"
+require_relative "../pipeline/includers"
 require_relative "portable_library_surface"
 require_relative "../queries/portable_model_queries"
 require_relative "../queries/typed_id_queries"
@@ -27,7 +27,7 @@ require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
 module Portable
-  extend PortableIncluders
+  extend Includers
 
   # The standard libraries the checked files require by name, such as
   # tmpdir for Dir.mktmpdir, whose signatures the rbs gem ships.
@@ -80,7 +80,7 @@ module Portable
     outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
     names = outlines.map(&:name).to_set
     modules = outlines.select { _1.kind == "module" }.to_set(&:name)
-    outlines.select { _1.name == name }.flat_map(&:includes).map { PortableSkeletons.resolve(_1, names) }.uniq.select { modules.include?(_1) }
+    outlines.select { _1.name == name }.flat_map(&:includes).map { Skeletons.resolve(_1, names) }.uniq.select { modules.include?(_1) }
   end
 
   # A module and its ClassMethods with the methods its source defines,
@@ -440,7 +440,7 @@ module Portable
     gem_classes = gem_observations["unresolved"] ? [] : gem_observations.fetch("constants", {}).filter_map { |name, row| name if row["kind"] == "class" }
     # A contract can also verify a base outside the constants loaded at boot.
     gem_classes += report.fetch(:contracts).values.flat_map { |entry| entry[:written] ? entry.fetch(:verified_bases, []) : [] }
-    application, report[:skeletons] = PortableSkeletons.render(files, application, gem_classes)
+    application, report[:skeletons] = Skeletons.render(files, application, gem_classes)
     associations = PortableLibrarySurface.associations({ has_many: extensions, through: },
       report[:model_queries].dig(:observation, "association_surfaces"))
     application, report[:library_surface] = PortableLibrarySurface.render(application, output, associations)

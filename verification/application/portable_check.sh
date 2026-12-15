@@ -443,7 +443,7 @@ done 3< "$output/contracts.txt"
 joined
 staged "${certificates[@]}"
 stage "certificate skeleton"
-bundle exec ruby verification/application/skeleton_certificates.rb "$output"
+bundle exec ruby verification/pipeline/skeleton_certificates.rb "$output"
 compiled_model verification/lean/Skeleton.lean
 LEAN_PATH="$lean_build" lean "$output/SkeletonChecks.lean"
 stage "certificate model queries"

@@ -18,7 +18,7 @@ require_relative "../../../contract"
 # The small readers of a scope body, which the named scope stage shares.
 require "readers/body_calls"
 require "readers/replaced_returns"
-require_relative "../../../../application/portable_includers"
+require_relative "../../../../pipeline/includers"
 require_relative "../../activerecord/named_scopes/named_scopes"
 
 module Contracts
@@ -147,7 +147,7 @@ module Contracts
     def self.class_method_types(files, rbs, model_report, done)
       models = model_report.fetch(:models, []).to_set { _1.fetch(:name) }
       sources = files.select { |path, _| path.start_with?("app/") && path.end_with?(".rb") }
-      sole = PortableIncluders.sole_includers(sources, models, PortableIncluders.mixed_elsewhere(sources))
+      sole = Includers.sole_includers(sources, models, Includers.mixed_elsewhere(sources))
       declarations = RBS::Parser.parse_signature(rbs).last
       found = sources.flat_map do |_, source|
         NamedScopes.concern_modules(Prism.parse(source).value).flat_map do |concern, node|

@@ -33,7 +33,7 @@ class ControllerHelpersTest < Minitest::Test
   end
 
   def test_only_the_controller_and_its_child_answer_label
-    rbs, = PortableSkeletons.render(files, BASE)
+    rbs, = Skeletons.render(files, BASE)
     assert_includes rbs, "class ::OrdersController\n  include ::LabelHelper\nend"
     assert_equal 1, rbs.scan("include ::LabelHelper").size
     assert_includes rbs, "def label: (untyped item) ?{ (?) -> untyped } -> untyped"
@@ -50,12 +50,12 @@ class ControllerHelpersTest < Minitest::Test
 
   def test_a_nearer_class_hides_the_module_unless_the_include_names_the_root
     text = BASE + "class ::OrdersController::LabelHelper\nend\n"
-    rbs, = PortableSkeletons.render(files, text)
+    rbs, = Skeletons.render(files, text)
     refute_includes rbs, "include ::LabelHelper"
     source = files
     path = "app/controllers/orders_controller.rb"
     source[path] = source.fetch(path).sub("include LabelHelper", "include ::LabelHelper")
-    rbs, = PortableSkeletons.render(source, text)
+    rbs, = Skeletons.render(source, text)
     assert_includes rbs, "include ::LabelHelper"
   end
 
@@ -65,8 +65,8 @@ class ControllerHelpersTest < Minitest::Test
       path = "app/controllers/orders_controller.rb"
       count = tc.draw(integers(min_value: 0, max_value: 6))
       source[path] = source.fetch(path).sub("  include LabelHelper\n", "  include LabelHelper\n" * count)
-      rbs, = PortableSkeletons.render(source, BASE)
-      reversed, = PortableSkeletons.render(source.to_a.reverse.to_h, BASE)
+      rbs, = Skeletons.render(source, BASE)
+      reversed, = Skeletons.render(source.to_a.reverse.to_h, BASE)
       assert_equal rbs, reversed
       assert_equal [count, 1].min, rbs.scan("include ::LabelHelper").size
     end

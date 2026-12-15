@@ -97,7 +97,7 @@ gaps. Conditional readers are not certified facts about a running app.
 
 The test helpers are a folder contract: [contracts/gems/activesupport/assertions](../contracts/gems/activesupport/assertions/README.md).
 
-[Skeletons](../application/portable_skeletons.rb) declare the app's own plain Ruby
+[Skeletons](skeletons.rb) declare the app's own plain Ruby
 classes under `app/` and `lib/` that no other contract declares, with the
 methods [Outline](../../lib/sigfactory/outline.rb) reads from their source
 and untyped values. A class is declared only when every body of it holds
@@ -109,7 +109,7 @@ or `ActionMailer::Base`, directly or through the app's own classes, when
 its body calls only that base's macros that define no method (`queue_as`,
 `retry_on`, `default`, `layout`, callbacks) and its blocks hold no def. [Skeleton](../lean/Skeleton.lean) proves
 that the RBS slots accept the same positional counts as the Ruby
-parameters, and [the certificates](../application/skeleton_certificates.rb) carry each
+parameters, and [the certificates](skeleton_certificates.rb) carry each
 method's counts from both sides into that theorem.
 The same step adds the defs that the source under `app/`, `lib/` and
 `test/` writes on a class another contract declares, such as a model's own

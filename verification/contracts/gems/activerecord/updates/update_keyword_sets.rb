@@ -8,7 +8,7 @@
 # Restrict update calls to nonempty keyword sets seen in the source
 # and supported by one model. Never infer an input type from its value.
 require_relative "../../../../readers/schema"
-require_relative "../../../../application/portable_includers"
+require_relative "../../../../pipeline/includers"
 
 module UpdateKeywordSets
   def self.calls(files)
@@ -52,7 +52,7 @@ module UpdateKeywordSets
     path = model[:path]
     klass = files[path] && Prism.parse(files[path]).value.breadth_first_search { _1.is_a?(Prism::ClassNode) }
     return [path] unless klass
-    PortableIncluders.included_paths(files, model[:owner], klass) + [path]
+    Includers.included_paths(files, model[:owner], klass) + [path]
   end
 
   def self.arguments(model, keys, datetime = false)

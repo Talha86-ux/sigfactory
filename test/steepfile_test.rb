@@ -45,6 +45,16 @@ class SteepfileTest < Minitest::Test
     assert_equal looped, Sigfactory::Steepfile.with_libraries(looped, [], { "app" => %w[json] })
   end
 
+  # Each target the text shows reads a marked call with its nil, and the
+  # lines stay where they were.
+  def test_every_target_the_text_shows_gets_the_switch
+    text = Sigfactory::Steepfile.with_implicit_nil(TWO)
+    assert_equal TWO.sub("do # the app", "do implicitly_returns_nil!; # the app").sub("|unused|", "|unused| implicitly_returns_nil!;"), text
+    assert_equal TWO.lines.size, text.lines.size
+    looped = "%i[app lib].each do |name|\n  target(name) { check name.to_s }\nend\n"
+    assert_equal looped, Sigfactory::Steepfile.with_implicit_nil(looped)
+  end
+
   def test_text_before_a_block_that_is_not_ascii_moves_nothing
     text = "# 店\ntarget(:app) { check \"app\" }\n"
     assert_equal "# 店\ntarget(:app) { library(\"json\"); check \"app\" }\n", Sigfactory::Steepfile.with_libraries(text, [], { "app" => %w[json] })

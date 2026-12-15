@@ -36,6 +36,24 @@ module Sigfactory
       bytes.force_encoding(text.encoding)
     end
 
+    # The text with `implicitly_returns_nil!` at the start of the block of
+    # each target the text shows under its name, so a call of a method its
+    # signature marks `%a{implicitly-returns-nil}`, such as `Hash#[]`, has
+    # nil in its type. RBS writes those types without nil so that code
+    # which knows the key reads well, but a type sigfactory writes from
+    # such a value must hold the nil the call can return. The switch goes
+    # on the line the block opens on, so no line of the text moves. A
+    # target made in a loop gets none, and the caller asks Steep which.
+    # @rbs text: String
+    #: (String) -> String
+    def self.with_implicit_nil(text)
+      bytes = text.b
+      blocks(Prism.parse(text).value).sort_by(&:last).reverse_each do |_name, offset|
+        bytes.insert(offset, " implicitly_returns_nil!;".b)
+      end
+      bytes.force_encoding(text.encoding)
+    end
+
     # @rbs names: Array[String]
     #: (Array[String]) -> String
     def self.call(names) = "library(#{names.map(&:inspect).join(", ")})"

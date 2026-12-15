@@ -603,12 +603,16 @@ module Sigfactory
       touched = [] #: Array[String]
       rounds = 0
       bounded = false
+      project.returning_nil(true)
+      # A file whose target the switch did not reach answers nothing, so
+      # its methods stay untyped rather than lose a nil.
+      typed = checked - project.without_nil(checked)
       loop do
         touched |= write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
         project.reread
-        results = project.results(checked)
-        assignments = project.assignments(checked)
-        reached = project.calls(checked)
+        results = project.results(typed)
+        assignments = project.assignments(typed)
+        reached = project.calls(typed)
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -632,6 +636,8 @@ module Sigfactory
       end
       write_decisions(key, decisions)
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
+    ensure
+      project.returning_nil(false)
     end
 
     # The decisions RESULTS holds for the key, nil when it holds none or

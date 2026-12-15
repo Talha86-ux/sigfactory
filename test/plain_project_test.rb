@@ -189,6 +189,49 @@ class PlainProjectTest < Minitest::Test
     assert_equal %w[bigdecimal net-http], Sigfactory::Plain.libraries(texts, lock, %w[bigdecimal json net-http set])
   end
 
+  INDEX = <<~RUBY
+    module Bin
+      class Index
+        def initialize
+          @table = { "a" => 1 }
+          @names = ["x"]
+          @label = @names.first
+        end
+
+        def find(key) = @table[key]
+        def first_name = @names.first
+        def size = @table.size
+      end
+    end
+  RUBY
+
+  # RBS writes `Hash#[]` and `Array#first` without the nil they can return
+  # (`%a{implicitly-returns-nil}`). A type the rounds write from such a
+  # call keeps the nil, and the check reads the app's own Steepfile.
+  def test_the_rounds_keep_the_nil_of_a_call_that_can_return_nil
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      File.write(File.join(root, "bin.gemspec"), GEMSPEC.sub('"crate"', '"bin"'))
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "lib/bin.rb"), INDEX)
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      steepfile = File.read(File.join(root, "Steepfile"))
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+
+      results = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+      types = results.fetch("methods").to_h { [_1.fetch("name"), _1["type"]] }
+      assert_equal "::Integer | nil", types.fetch("find")
+      assert_equal "::String | nil", types.fetch("first_name")
+      assert_equal "::Integer", types.fetch("size")
+      variables = results.fetch("variables").to_h { [_1.fetch("name"), _1["type"]] }
+      assert_equal "::String | nil", variables.fetch("@label")
+      assert_equal steepfile, File.read(File.join(root, "Steepfile"))
+    end
+  end
+
   private
 
   def gem_in(dir)

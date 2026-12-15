@@ -33,6 +33,8 @@ module Sigfactory
   class Project
     @alias_builder: untyped
 
+    @unmarked: String?
+
     @failed: Hash[String, String]
 
     @checked: Set[Pathname]
@@ -124,6 +126,24 @@ module Sigfactory
     # @rbs libraries: Array[String]
     # : (Array[String]) -> void
     def reading: (Array[String]) -> void
+
+    # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
+    # target, or as the app wrote it again. The rounds of types from bodies
+    # read with the switch on: a call of a method whose signature RBS marks
+    # `%a{implicitly-returns-nil}` (`Hash#[]`, `Array#first`, `Module#name`)
+    # can return nil, and a type written from the value must say so. The
+    # check reads the app's own setting, so what it reports is the app's.
+    # @rbs on: bool
+    # : (bool) -> void
+    def returning_nil: (bool) -> void
+
+    # The checked files of the targets that read a call that can return
+    # nil without nil, while the switch is on: a target the Steepfile's
+    # text does not show under its name, as one made in a loop, does not
+    # get it, and the types of its files cannot be written.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Array[String]
+    def without_nil: (Array[String]) -> Array[String]
 
     # Of the libraries named, the ones some target reads the signatures of:
     # the Steepfile names it, reading added it, or the target's RBS

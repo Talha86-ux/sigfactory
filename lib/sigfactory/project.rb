@@ -72,6 +72,9 @@ module Sigfactory
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
     # @rbs @failed: Hash[String, String]
+    # The Steepfile's text as the app wrote it while the rounds read it
+    # with implicitly_returns_nil! on; nil when they do not.
+    # @rbs @unmarked: String?
     # @rbs @alias_builder: untyped
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
@@ -151,6 +154,7 @@ module Sigfactory
       @loaded = false
       @checked = Set.new
       @failed = {}
+      @unmarked = nil
     end
 
     # Reads the signatures of the libraries named too, as if the Steepfile
@@ -178,6 +182,41 @@ module Sigfactory
       @checked.clear
       # A target the text does not show under its name got none.
       @added_libraries = (@steep.targets.flat_map { _1.options.libraries } - plain.targets.flat_map { _1.options.libraries }).uniq.sort
+    end
+
+    # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
+    # target, or as the app wrote it again. The rounds of types from bodies
+    # read with the switch on: a call of a method whose signature RBS marks
+    # `%a{implicitly-returns-nil}` (`Hash#[]`, `Array#first`, `Module#name`)
+    # can return nil, and a type written from the value must say so. The
+    # check reads the app's own setting, so what it reports is the app's.
+    # @rbs on: bool
+    #: (bool) -> void
+    def returning_nil(on)
+      return if on == !@unmarked.nil?
+
+      if on
+        @unmarked = @steepfile
+        @steepfile = Steepfile.with_implicit_nil(@steepfile)
+      else
+        @steepfile = @unmarked || @steepfile
+        @unmarked = nil
+      end
+      @steep = steep_of(@steepfile)
+      @service = nil
+      reread
+    end
+
+    # The checked files of the targets that read a call that can return
+    # nil without nil, while the switch is on: a target the Steepfile's
+    # text does not show under its name, as one made in a loop, does not
+    # get it, and the types of its files cannot be written.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[String]
+    def without_nil(paths)
+      return [] if @unmarked.nil?
+
+      paths.select { |path| (target = @steep.target_for_source_path(Pathname(path))) && !target.implicitly_returns_nil }
     end
 
     # Of the libraries named, the ones some target reads the signatures of:

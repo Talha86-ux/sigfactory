@@ -27,6 +27,7 @@ module Sigfactory
     # @rbs @instance_of: ^(String) -> String?
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
@@ -98,6 +99,7 @@ module Sigfactory
       @instance_of = ->(_) {} #: ^(String) -> String?
       @unsaved_at = {}
       @held_at = {}
+      @guarded_at = {}
       @templates = {}
       @loaded = false
       @checked = Set.new
@@ -179,6 +181,16 @@ module Sigfactory
       @held_at = notes
     end
 
+    # Names the lines of defs that every way in reaches only after a
+    # library's guard, by path, each with the type of self there: the
+    # controller and the guard's interface, whose reader has no nil
+    # (Guards). The checker then reads the reader so in that def.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def guarded_at(notes)
+      @guarded_at = notes
+    end
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -201,6 +213,8 @@ module Sigfactory
 
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
+      guarded = @guarded_at[path]
+      text = Implements.noted(text, guarded) if guarded
       held = @held_at[path]
       text = Implements.held(text, held) if held
       Implements.annotate(text, @known, @self_of, @instance_of, path)
@@ -378,6 +392,7 @@ module Sigfactory
       @known, @self_of, @instance_of = other.implemented
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
+      @guarded_at = other.guarded_notes
       @templates = other.templates
       @service = nil
       reread
@@ -400,6 +415,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, [String, String]]]
     def held_notes = @held_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def guarded_notes = @guarded_at
 
     private
 

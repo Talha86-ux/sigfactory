@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 6,
+  "sigfactory_contracts": 7,
   "digests": "tree-1",
   "contracts": [
     {
@@ -31,6 +31,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
       ]
@@ -96,6 +97,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
       ]
@@ -149,6 +151,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
@@ -213,6 +216,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
@@ -257,6 +261,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
@@ -309,6 +314,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
@@ -365,6 +371,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
@@ -429,6 +436,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
@@ -485,6 +493,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ]
@@ -546,6 +555,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ]
@@ -579,6 +589,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": []
     },
     {
@@ -626,6 +637,7 @@
           "expands": null
         }
       ],
+      "guards": [],
       "assumed": [
         "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces"
       ]
@@ -676,6 +688,7 @@
           "expands": "delegated_types"
         }
       ],
+      "guards": [],
       "assumed": [
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
       ]
@@ -709,6 +722,7 @@
           "expands": "delegated_types"
         }
       ],
+      "guards": [],
       "assumed": [
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
       ]
@@ -742,6 +756,7 @@
           "expands": "devise_mappings"
         }
       ],
+      "guards": [],
       "assumed": [
         "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set.",
         "The registered helpers define each mapping and the controller and view hooks include them at boot.",

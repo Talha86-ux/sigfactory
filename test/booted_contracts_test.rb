@@ -29,7 +29,7 @@ class BootedContractsTest < Minitest::Test
 
   def premise(gem, path, key, bodies = ["0" * 64]) = C::Premise.new(gem: gem, path: path, key: key, bodies: bodies)
 
-  def contract(name, *premises) = C::Contract.new(name: name, premises: premises, typed: [], assumed: [])
+  def contract(name, *premises) = C::Contract.new(name: name, premises: premises, typed: [], guards: [], assumed: [])
 
   # A file of a gem of the shop's bundle, which is not this process's.
   def shop_file(dir, gem, path)
@@ -106,6 +106,7 @@ class BootedContractsTest < Minitest::Test
       typed: [C::Member.new(owner: "AbstractController::Base", name: "controller_path", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil),
               C::Member.new(owner: "ActionMailer::Base", name: "mail", gem: "actionmailer", path: MAILER, shape: "(?untyped headers)",
                             type: "(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)],
+      guards: [],
       assumed: []
     )
   end
@@ -167,7 +168,7 @@ class BootedContractsTest < Minitest::Test
         premises << premise("actionpack", path, key, [digest])
         member = C::Member.new(owner: owner, name: "redirect_to", gem: "actionpack", path: path, shape: shape,
                                type: type, defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
-        C::Contract.new(name: part, premises: premises.dup, typed: [member], assumed: [])
+        C::Contract.new(name: part, premises: premises.dup, typed: [member], guards: [], assumed: [])
       end
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
       assert_equal [0, ""], [status, err]
@@ -517,7 +518,7 @@ class BootedContractsTest < Minitest::Test
     body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionpack", PATHS))).find { _1.key == path }.digest
     C::Contract.new(name: "headers", premises: [premise("actionpack", PATHS, path, [body])],
                     typed: [C::Member.new(owner: "ActionController::Metal", name: "headers", gem: "actionpack", path: METAL, shape: shape, type: "#{shape} -> ::Hash[untyped, untyped]",
-                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], assumed: [])
+                                          defined_by: Sigfactory::TreeDigest.of(node, result.source.encoding), statement: HEADERS, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], guards: [], assumed: [])
   end
 
   def test_a_method_a_delegate_line_defines_is_typed_while_that_line_defines_it
@@ -562,6 +563,7 @@ class BootedContractsTest < Minitest::Test
     [C::Contract.new(name: "action names", premises: [premise("actionpack", PATHS, path, [body])],
                      typed: [C::Member.new(owner: "AbstractController::Base", name: "action_name", gem: "actionpack", path: PATHS, shape: "()", type: "() -> ::String",
                                            defined_by: nil, statement: nil, reads: "@_action_name", reaches: nil, writers: [], generator: nil, expands: nil)],
+                     guards: [],
                      assumed: ["the controller runs inside a request that dispatch set"])]
   end
 
@@ -638,6 +640,7 @@ class BootedContractsTest < Minitest::Test
                      typed: [C::Member.new(owner: ACCESSORS, name: "%{scope}", gem: "actionview", path: LOOKUP, shape: "()", type: "() -> ::%{model}?",
                                            defined_by: nil, statement: 'def #{name}', reads: nil, writers: [], generator: REGISTER, expands: "devise_mappings",
                                            reaches: "@%{scope}_seen")],
+                     guards: [],
                      assumed: ["each mapping keeps its class"])]
   end
 
@@ -753,6 +756,70 @@ class BootedContractsTest < Minitest::Test
                    out.lines.grep(/shipment_label/)
       _, out, = Shop.sigfactory(dir, "assumed")
       assert_includes out, "Shipment#crate:"
+    end
+  end
+
+  # A guard whose callback, reader, and test a reviewed def of a library
+  # makes for each mapping, as Devise's define_helpers makes
+  # authenticate_user!, current_user, and user_signed_in?. Action View's
+  # register_detail stands in for that def, as in the test of made
+  # methods above, so the names are plain. The controller reads the
+  # reader only after the callback, so the checker reads it there as the
+  # mapping's class, and refuses a method that class lacks.
+  GUARD_MAPPINGS = <<~RUBY
+    module Devise
+      Mapping = Struct.new(:name, :class_name)
+
+      def self.mappings = { customer: Mapping.new(:customer, "Customer") }
+    end
+
+    %i[customer customer_signed admit_customer].each { ActionView::LookupContext.register_detail(_1) { [] } }
+  RUBY
+  COUNTERS = <<~RUBY
+    class CountersController < ActionController::Base
+      before_action :admit_customer, except: [:index]
+
+      def show
+        customer.nickame
+      end
+
+      def index
+        customer.nickame
+      end
+    end
+  RUBY
+
+  def guarded(dir)
+    body = Sigfactory::Bodies.of(File.read(shop_file(dir, "actionview", LOOKUP))).find { _1.key == REGISTER }.digest
+    guard = C::Guard.new(owner: "ActionView::LookupContext::Accessors", gem: "actionview", path: LOOKUP, callback: "admit_%{scope}", callback_shape: "()",
+                         reader: "%{scope}", test: "%{scope}_signed", type: "() -> ::%{model}", clears: [], kept: nil, generator: REGISTER, expands: "devise_mappings")
+    [C::Contract.new(name: "admits", premises: [C::Premise.new(gem: "actionview", path: LOOKUP, key: REGISTER, bodies: [body])], typed: [], guards: [guard],
+                     assumed: ["each mapping keeps its class"])]
+  end
+
+  def test_a_def_that_runs_only_after_the_guard_reads_the_reader_without_nil
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/mappings.rb", GUARD_MAPPINGS)
+      Probe.write(dir, "app/controllers/counters_controller.rb", COUNTERS)
+      contracts = guarded(dir)
+      assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
+      assert_includes File.read(File.join(dir, "sig/sigfactory/_guards.rbs")), "    interface _AdmitCustomer\n      def customer: () -> ::Customer\n"
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/counters_controller.rb", contracts: contracts)
+      assert_equal ["app/controllers/counters_controller.rb:5:13: [error] Type `::Customer` does not have method `nickame`\n"], out.lines.grep(/counters_controller.*nickame/)
+
+      # A callback of the app's own guards only with a body of one
+      # statement that stops the request.
+      Probe.write(dir, "app/controllers/counters_controller.rb", COUNTERS.sub("  def index", "  def admit_customer\n    head :forbidden unless customer_signed\n  end\n\n  def index"))
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/counters_controller.rb", contracts: contracts)
+      assert_equal 1, out.lines.grep(/counters_controller.rb:5:13: .*::Customer/).size
+      Probe.write(dir, "app/controllers/counters_controller.rb", COUNTERS.sub("  def index", "  def admit_customer\n    cookies[:seen] = 1\n    head :forbidden unless customer_signed\n  end\n\n  def index"))
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/counters_controller.rb", contracts: contracts)
+      assert_empty out.lines.grep(/::Customer/)
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
+      assert_includes out, "CountersController callback admit_customer (app/controllers/counters_controller.rb:8): admit_customer has 2 statements"
     end
   end
 end

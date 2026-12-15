@@ -21,7 +21,7 @@ class ContractTypesPropertyTest < Minitest::Test
   PATH = "lib/abstract_controller/base.rb"
   PREMISE = C::Premise.new(gem: "actionpack", path: PATH, key: "#{OWNER}#controller_path@0", bodies: %w[aa bb])
   MEMBER = C::Member.new(owner: OWNER, name: "controller_path", gem: "actionpack", path: PATH, shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
-  PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], assumed: [])
+  PATHS = C::Contract.new(name: "actionpack/controller_paths", premises: [PREMISE], typed: [MEMBER], guards: [], assumed: [])
   FILE = "abstract_controller/base.rbs"
   UNTYPED = "  def controller_path: () ?{ (untyped) -> untyped } -> untyped\n"
   TYPED = "  def controller_path: () -> ::String\n"

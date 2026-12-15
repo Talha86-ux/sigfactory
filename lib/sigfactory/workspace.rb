@@ -266,8 +266,10 @@ module Sigfactory
       members = @contracts.flat_map(&:typed)
       # A member made for each value of the app names its owner with a key,
       # such as a model of the app, which the app's own code already names.
-      owners = members.map(&:owner).reject { _1.include?("%{") }
-      typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      # A guard names its owner and the classes its type names.
+      guards = @contracts.flat_map(&:guards)
+      owners = members.map(&:owner) | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten }
+      typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       (written + named + opened + typed).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
@@ -323,12 +325,15 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Array[String], Facts) -> Hash[String, String]
     def written_variables(checked, facts)
-      typed = Contracts.expand(@contracts, facts.expansions).flat_map(&:typed)
+      expanded = Contracts.expand(@contracts, facts.expansions)
+      typed = expanded.flat_map(&:typed)
       readers = {} #: Hash[String, Array[String]]
       typed.each do |member|
         variable = member.reads || member.reaches
         (readers[variable] ||= []) << member.owner if variable
       end
+      # A guard's reader keeps its value in a variable the same way.
+      expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
       writers = typed.flat_map(&:writers).uniq
       return {} if readers.empty? && writers.empty?
 

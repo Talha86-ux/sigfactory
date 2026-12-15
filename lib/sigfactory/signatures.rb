@@ -4,6 +4,7 @@
 require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
+require_relative "guards"
 require_relative "outline"
 require_relative "parameters"
 require_relative "registry"
@@ -256,6 +257,11 @@ module Sigfactory
     # block extends ActiveSupport::Concern: the path and the line of its
     # included block.
     ANONYMOUS_CONCERN = /\A<concern:(.+):(\d+)>\z/ #: Regexp
+
+    # The interfaces a def that runs only after a library's guard reads
+    # self through (Guards).
+    GUARDS_PATH = "_guards.rbs" #: String
+    GUARDS = "Sigfactory::Guards" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -305,6 +311,27 @@ module Sigfactory
     # @rbs calls: Hash[String, Array[String]?]?
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
     def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:).untyped
+
+    # The guards of the contracts that stand in the app, each with the
+    # interface the signatures write for it, for Guards to find the defs
+    # that run after them.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
+    def self.guards(facts, declared, outlines, contracts, written: {})
+      return [] if contracts.all? { _1.guards.empty? }
+
+      Writer.new(facts, declared, outlines, contracts, written:).guards
+    end
+
+    # The interface a guard's reader is read through after the callback:
+    # `authenticate_user!` gives `::Sigfactory::Guards::_AuthenticateUser`.
+    # @rbs callback: String
+    #: (String) -> String
+    def self.guard_interface(callback) = "::#{GUARDS}::_#{callback.delete_suffix("!").delete_suffix("?").split("_").map(&:capitalize).join}"
 
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
@@ -642,6 +669,7 @@ module Sigfactory
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
+      # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
@@ -657,6 +685,8 @@ module Sigfactory
       # with the method as `Owner#name`.
       attr_reader :assumed #: Array[[String, String]]
       attr_reader :declared #: Declarations
+      # The guards that stand in the app (Signatures.guards).
+      attr_reader :guards #: Array[Guards::Guard]
 
       # Whether the app names an RBS collection that is not there yet. The
       # facts then hold no class outside the app, and what the collection
@@ -712,7 +742,11 @@ module Sigfactory
         @assumed = []
         # A template is filled with the values the booted app gave, so a
         # method a library made for each of them is one member of its own.
-        @contracted = contracted(Contracts.standing(Contracts.expand(contracts, merged.expansions), merged.bodies), merged.typed_methods)
+        standing = Contracts.standing(Contracts.expand(contracts, merged.expansions), merged.bodies)
+        @contracted = contracted(standing, merged.typed_methods)
+        @guards = [] #: Array[Guards::Guard]
+        @guard_types = {} #: Hash[String, String]
+        guarded(standing, merged.typed_methods)
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
@@ -1422,6 +1456,72 @@ module Sigfactory
         methods.find { !_1.singleton && _1.name == name && _1.visibility == "public" }
       end
 
+      # The guards of the standing contracts whose reader and test are the
+      # library's methods that the contract checked, and nothing answers
+      # either name ahead of the library's module: the reader's type then
+      # holds once the callback let the request go on. The callback is
+      # the library's where nothing answers it ahead of the module; where
+      # the app's class does, Guards reads that body instead. A guard
+      # that does not stand leaves the reason.
+      # @rbs standing: Array[Contracts::Standing]
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> void
+      def guarded(standing, answers)
+        standing.each do |stood|
+          stood.contract.guards.each do |guard|
+            next unless outside?(guard.owner)
+
+            subject = "guard #{guard.callback}"
+            heads = { guard.reader => ["()", guard.kept], guard.test => ["()", nil], guard.callback => [guard.callback_shape, nil] } #: Hash[String, [String, String?]]
+            found = heads.to_h do |name, (shape, kept)|
+              method = contracted_method(guard.owner, name)
+              answer = answers&.find { _1.owner == guard.owner && _1.name == name }
+              member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
+                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil)
+              reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
+              [name, [reason, answer]]
+            end
+            # The callback's own reason only takes the library's body
+            # away: a body of the app's class can still guard.
+            named, reason = [guard.reader, guard.test].filter_map { |name| (why = found.dig(name, 0)) && [name, why] }.first
+            detail = reason&.sub(/\Asigfactory has a type for it, and /, "")&.sub(/, so it stays untyped\z/, "")
+            ahead = [guard.reader, guard.test].find { (found.dig(_1, 1)&.ahead || []).any? }
+            detail ||= "here something answers #{named = ahead} ahead of #{guard.owner}" if ahead
+            unknown = guard.type.scan(Contracts::NAMED).flatten.find { !known?(_1) }
+            named ||= guard.reader if unknown
+            detail ||= "here its type names #{unknown}, which no signature the app reads declares" if unknown
+            if detail
+              head = "sigfactory reads #{guard.reader} without nil after #{guard.callback}"
+              # A premise that does not hold says what it is itself.
+              said = if (premise = detail.delete_prefix!("sigfactory types it only while ")) then "#{head} only while #{premise}"
+                     else "#{head} only where #{named} is what it checked, and #{detail}"
+                     end
+              leave(guard.owner, subject, "#{said}, so #{guard.reader} keeps nil",
+                    "declare #{guard.reader} on the app's class in the app's own signature files if you know its type there")
+              next
+            end
+
+            interface = Signatures.guard_interface(guard.callback)
+            @guard_types[interface] = "def #{guard.reader}: #{guard.type}"
+            library = (found.dig(guard.callback, 1)&.ahead || []).empty? && found.dig(guard.callback, 0).nil?
+            @guards << Guards::Guard.new(callback: guard.callback, reader: guard.reader, test: guard.test, type: interface, clears: guard.clears,
+                                         kept: guard.kept, library:)
+            stood.contract.assumed.each { @assumed << ["#{guard.owner}##{guard.callback}", _1] }
+          end
+        end
+      end
+
+      # The interfaces of the guards, under Sigfactory::Guards.
+      #: () -> String?
+      def guard_interfaces
+        return nil if @guard_types.empty?
+
+        body = @guard_types.sort.map do |name, method|
+          "    interface #{name.split("::").last}\n      #{method}\n    end"
+        end
+        "module Sigfactory\n  module Guards\n#{body.join("\n\n")}\n  end\nend\n"
+      end
+
       # A class with its own member hides the method in RBS too. A module
       # can be ahead in Ruby alone if a mixin is missing from RBS, so both
       # methods must have the same checked type.
@@ -1551,6 +1651,7 @@ module Sigfactory
         end
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
+        (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         @facts.patches.each do |patch|
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text

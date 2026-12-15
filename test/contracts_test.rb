@@ -12,8 +12,8 @@ class ContractsTest < Minitest::Test
   CREASE = C::Premise.new(gem: "paper", path: "lib/paper/sheet.rb", key: "Paper::Sheet#crease@0", bodies: %w[cc])
   INK = C::Premise.new(gem: "ink", path: "lib/ink.rb", key: "Ink.mix@0", bodies: %w[dd])
   FOLDS = C::Contract.new(name: "paper/folds", premises: [FOLD, CREASE],
-                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], assumed: [])
-  INKS = C::Contract.new(name: "ink/mixes", premises: [INK, FOLD], typed: [], assumed: [])
+                          typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], guards: [], assumed: [])
+  INKS = C::Contract.new(name: "ink/mixes", premises: [INK, FOLD], typed: [], guards: [], assumed: [])
 
   def body(premise, digest: premise.bodies.first, state: "active", detail: nil)
     Sigfactory::Facts::Body.new(gem: premise.gem, version: "1.0.0", path: premise.path, key: premise.key, digest: digest, state: state, detail: detail)
@@ -72,7 +72,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 6", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 7", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -92,7 +92,7 @@ class ContractsTest < Minitest::Test
   CURRENT = C::Member.new(owner: "Paper::Desk", name: "current_%{scope}", gem: "paper", path: "lib/paper/desk.rb", shape: "()", type: "() -> ::%{model}?",
                           defined_by: nil, statement: nil, reads: nil, reaches: "@current_%{scope}", writers: [], generator: "Paper::Desk.define_for@0", expands: "desk_seats")
   SIGNED = CURRENT.with(name: "%{scope}_seated?", type: "() -> bool", reaches: nil)
-  DESKS = C::Contract.new(name: "paper/desks", premises: [FOLD], typed: [CURRENT, SIGNED], assumed: [])
+  DESKS = C::Contract.new(name: "paper/desks", premises: [FOLD], typed: [CURRENT, SIGNED], guards: [], assumed: [])
   SEATS = { "desk_seats" => [{ "scope" => "clerk", "model" => "Clerk" }, { "scope" => "chief", "model" => "Office::Chief" }] }.freeze
 
   def test_a_template_is_filled_once_for_each_value_the_app_gave

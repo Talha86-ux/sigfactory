@@ -25,7 +25,7 @@ class ContractsPropertyTest < Minitest::Test
         C::Premise.new(gem: gem, path: path, key: key, bodies: tc.draw(arrays(sampled_from(DIGESTS), max_size: 3, unique: true)))
       end
       members = tc.draw(arrays(sampled_from(%w[fold cut mix]), max_size: 2, unique: true)).map { C::Member.new(owner: name.capitalize, name: _1, gem: "paper", path: "lib/sheet.rb", shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil) }
-      C::Contract.new(name: name, premises: premises, typed: members, assumed: [])
+      C::Contract.new(name: name, premises: premises, typed: members, guards: [], assumed: [])
     end
   end
 

@@ -6,6 +6,7 @@ require "optparse"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "guarded"
+require_relative "guards"
 require_relative "init"
 require_relative "workspace"
 require_relative "project"
@@ -545,7 +546,8 @@ module Sigfactory
       # reads none of them, and a check prints what it printed before.
       project.templating(Templates.read(facts)) if facts.check_templates
       unsaved = unsaved_code(project, facts)
-      held_code(project, facts, decisions, unsaved)
+      guarded, = guarded_code(project, facts, declared, sources, unsaved)
+      held_code(project, facts, decisions, unsaved, guarded)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources]
     end
 
@@ -558,14 +560,37 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs decisions: Results::Decisions
     # @rbs unsaved: Array[Unsaved::Note]
-    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note]) -> void
-    def held_code(project, facts, decisions, unsaved)
+    # @rbs guarded: Array[Guards::Note]
+    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], ?Array[Guards::Note]) -> void
+    def held_code(project, facts, decisions, unsaved, guarded = [])
       variables = decisions.variables.filter_map { |variable| (type = variable.type) && [variable.owner, variable.name, type] } #: Array[[String, String, String]]
       return if variables.empty?
 
-      taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
+      taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
       notes = Guarded.notes(ruby_texts(project), facts.controllers, variables, taken: taken)
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
+    end
+
+    # The defs of the app's controllers that every way in reaches only
+    # after a library's guard that stands in the app, as Devise's
+    # `authenticate_user!` with `current_user`. The project gets a note
+    # there: self is the controller and the guard's interface, so the
+    # reader has no nil in that def. Also why a callback of the app's own
+    # that a controller runs does not guard.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs unsaved: Array[Unsaved::Note]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note]) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guarded_code(project, facts, declared, sources, unsaved)
+      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      return [[], []] if guards.empty?
+
+      taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
+      notes, refusals = Guards.notes(ruby_texts(project), facts.controllers, guards, taken:)
+      project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      [notes, refusals]
     end
 
     # The defs and blocks of the checked code that run before a model's row
@@ -789,7 +814,13 @@ module Sigfactory
         reason = template.unread or next
         [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
-      entries = owned + unread + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      _, refusals = guarded_code(project, facts, declared, sources, [])
+      guarding = refusals.map do |refusal|
+        [refusal.callback.split("#").first.delete_prefix("::"),
+         Facts::Untyped.new(subject: "callback #{refusal.callback.split("#").last} (#{refusal.path}:#{refusal.line})",
+                            reason: "#{refusal.reason}, so the defs it runs before keep nil", fix: nil, library: nil)]
+      end #: Array[[String, Facts::Untyped]]
+      entries = owned + unread + guarding + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

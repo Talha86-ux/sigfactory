@@ -115,6 +115,49 @@ module Sigfactory
       def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands ]
     end
 
+    # A before callback of a library that stops the request unless a
+    # reader of the library holds a value, as Devise's
+    # `authenticate_user!` does for `current_user`. In a def that every
+    # way in reaches only after the callback (Guards), the reader has
+    # type, a method type with no nil. The three methods are the
+    # library's own, made by generator for each value of expands where
+    # the guard is a template, as a member is; callback_shape is the
+    # callback's parameters as a skeleton writes them, and the reader and
+    # the test take none. clears are the methods that can change the
+    # reader's value, and kept the variable it keeps its value in.
+    class Guard < Data
+      attr_reader owner(): String
+
+      attr_reader gem(): String
+
+      attr_reader path(): String
+
+      attr_reader callback(): String
+
+      attr_reader callback_shape(): String
+
+      attr_reader reader(): String
+
+      attr_reader test(): String
+
+      attr_reader type(): String
+
+      attr_reader clears(): Array[String]
+
+      attr_reader kept(): String?
+
+      attr_reader generator(): String?
+
+      attr_reader expands(): String?
+
+      def self.new: (String owner, String gem, String path, String callback, String callback_shape, String reader, String test, String type, Array[String] clears, String? kept, String? generator, String? expands) -> instance
+                  | (owner: String, gem: String, path: String, callback: String, callback_shape: String, reader: String, test: String, type: String, clears: Array[String], kept: String?, generator: String?, expands: String?) -> instance
+
+      def self.members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :kept, :generator, :expands ]
+
+      def members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :kept, :generator, :expands ]
+    end
+
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
     # member is written.
@@ -125,14 +168,16 @@ module Sigfactory
 
       attr_reader typed(): Array[Member]
 
+      attr_reader guards(): Array[Guard]
+
       attr_reader assumed(): Array[String]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[String] assumed) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], assumed: Array[String]) -> instance
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String]) -> instance
 
-      def self.members: () -> [ :name, :premises, :typed, :assumed ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed ]
 
-      def members: () -> [ :name, :premises, :typed, :assumed ]
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed ]
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -220,6 +265,13 @@ module Sigfactory
     # : (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
     def self.expand: (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
 
+    # The guard once for each value of its expansion, filled with that
+    # value; a guard that is no template, as it is.
+    # @rbs guard: Guard
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Guard, Hash[String, Array[Hash[String, String]]]?) -> Array[Guard]
+    def self.filled_guard: (Guard, Hash[String, Array[Hash[String, String]]]?) -> Array[Guard]
+
     # The member once for each value of its expansion, filled with that
     # value; a member that is no template, as it is. A value that lacks a
     # key the template names fills nothing: no name can be made of it.
@@ -275,6 +327,12 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[Contract]
     def self.read: (String) -> Array[Contract]
+
+    # A guard as dump writes it.
+    # @rbs found: untyped
+    # @rbs at: String
+    # : (untyped, String) -> Guard
+    def self.guard: (untyped, String) -> Guard
 
     # @rbs value: untyped
     # @rbs at: String

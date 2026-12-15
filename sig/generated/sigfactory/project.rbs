@@ -14,6 +14,8 @@ module Sigfactory
 
     @templates: Hash[String, Templates::Read]
 
+    @guarded_at: Hash[String, Hash[Integer, String]]
+
     @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     @unsaved_at: Hash[String, Hash[Integer, String]]
@@ -123,6 +125,14 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # : (Hash[String, Hash[Integer, [String, String]]]) -> void
     def held_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
+
+    # Names the lines of defs that every way in reaches only after a
+    # library's guard, by path, each with the type of self there: the
+    # controller and the guard's interface, whose reader has no nil
+    # (Guards). The checker then reads the reader so in that def.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
@@ -256,6 +266,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, [String, String]]]
     def held_notes: () -> Hash[String, Hash[Integer, [ String, String ]]]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def guarded_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
 

@@ -194,6 +194,12 @@ module Sigfactory
     # included block.
     ANONYMOUS_CONCERN: Regexp
 
+    # The interfaces a def that runs only after a library's guard reads
+    # self through (Guards).
+    GUARDS_PATH: String
+
+    GUARDS: String
+
     POLYMORPHIC_ROUTES: Array[String]
 
     # The module Rails.application.routes.url_helpers returns, as the Rails
@@ -244,6 +250,23 @@ module Sigfactory
     # @rbs calls: Hash[String, Array[String]?]?
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
     def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[ String, Facts::Untyped ]]
+
+    # The guards of the contracts that stand in the app, each with the
+    # interface the signatures write for it, for Guards to find the defs
+    # that run after them.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
+    def self.guards: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
+
+    # The interface a guard's reader is read through after the callback:
+    # `authenticate_user!` gives `::Sigfactory::Guards::_AuthenticateUser`.
+    # @rbs callback: String
+    # : (String) -> String
+    def self.guard_interface: (String) -> String
 
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
@@ -407,6 +430,8 @@ module Sigfactory
 
       @contracted: Hash[[ String, String ], String]
 
+      @guard_types: Hash[String, String]
+
       @written: Hash[String, String]
 
       @module_calls: Hash[String, Array[String]?]?
@@ -432,6 +457,9 @@ module Sigfactory
       attr_reader assumed: Array[[ String, String ]]
 
       attr_reader declared: Declarations
+
+      # The guards that stand in the app (Signatures.guards).
+      attr_reader guards: Array[Guards::Guard]
 
       # Whether the app names an RBS collection that is not there yet. The
       # facts then hold no class outside the app, and what the collection
@@ -835,6 +863,22 @@ module Sigfactory
       # @rbs name: String
       # : (String, String) -> Facts::Method?
       def contracted_method: (String, String) -> Facts::Method?
+
+      # The guards of the standing contracts whose reader and test are the
+      # library's methods that the contract checked, and nothing answers
+      # either name ahead of the library's module: the reader's type then
+      # holds once the callback let the request go on. The callback is
+      # the library's where nothing answers it ahead of the module; where
+      # the app's class does, Guards reads that body instead. A guard
+      # that does not stand leaves the reason.
+      # @rbs standing: Array[Contracts::Standing]
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> void
+      def guarded: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> void
+
+      # The interfaces of the guards, under Sigfactory::Guards.
+      # : () -> String?
+      def guard_interfaces: () -> String?
 
       # A class with its own member hides the method in RBS too. A module
       # can be ahead in Ruby alone if a mixin is missing from RBS, so both

@@ -83,13 +83,13 @@ end
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
     premise = C::Premise.new(gem: "parcel_post", path: STAMP, key: "ParcelPost::Stamp#code@0", bodies: %w[aa bb])
     member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)
-    expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])])
+    expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], guards: [], assumed: [])])
     locked { assert_equal expected, text(dir) }
     # A member that stands in keeps the contract's own type.
     stand_in = { "ParcelPost::Stamp#code" => member.with(type: "() -> ::Integer") }
     assert_equal expected, text(dir, cache: nil, members: stand_in)
     assert_match(/the committed file has no member of ParcelPost::Stamp#code/, refusal(dir, cache: nil, members: {}))
-    assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], assumed: [])], C.read(expected)
+    assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member], guards: [], assumed: [])], C.read(expected)
 
     # A method read through a reader gets the reader's variable and
     # writers, and one read through no reader of another row is refused.

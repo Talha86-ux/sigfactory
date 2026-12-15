@@ -78,7 +78,7 @@ module Contracts
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache), lock, cache)
                     end
-          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], assumed: assumed(folder))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], guards: [], assumed: assumed(folder))
         end
       end
       Sigfactory::Contracts.dump(through(contracts, throughs))

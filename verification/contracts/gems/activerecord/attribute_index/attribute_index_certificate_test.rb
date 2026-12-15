@@ -37,7 +37,7 @@ class AttributeIndexCertificateTest < Minitest::Test
   # columns, so their refusal names that statement.
   def test_wrong_column_type_or_fallback_is_refused_by_the_statement_of_the_index
     assert_certificate(
-      refused: /indexed .*is false/m,
+      refused: /indexedKey\b.*is false/m,
       "a wrong column type" => [SIGNATURES.sub("(:label) -> (::String?)", "(:label) -> (::Integer?)")],
       "a wrong fallback" => [SIGNATURES.sub("(::Symbol | ::String) -> untyped", "(::Symbol) -> untyped")]
     ) { |signatures = SIGNATURES| accepted(signatures) }

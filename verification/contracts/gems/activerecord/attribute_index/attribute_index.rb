@@ -73,7 +73,7 @@ module Contracts
         expected = model.fetch("columns").map { |field, type| [field, RBS::Parser.parse_type(type).to_s] }
         pairs = ->(list) { lean.list(list.map { |key, type| lean.tuple(lean.word(key), lean.string(type)) }) }
         lean.decide "indexed", pairs.(table), lean.string(fallback), pairs.(expected),
-          about: "#{model.fetch('name')}: [] types every column and ends with the untyped fallback"
+          about: "#{model.fetch('name')}: [] types every column and ends with the untyped fallback", via: "indexed_keyed"
       end
     end
   end

@@ -1,7 +1,11 @@
+import Names
+
 -- A record's `[]` reads a column or alias by name with the type `pluck`
 -- gives it (or the stored column type when the model replaces the reader
 -- method), and returns `untyped` for any other Symbol or String key.
 namespace Sigfactory.AttributeIndex
+
+open Sigfactory.Names
 
 inductive AttributeResult where
   | column
@@ -20,12 +24,9 @@ def readAttribute : String → AttributeResult
   | "stored" => .storedValue
   | _ => .unknown
 
-/-- The return type that `[]` gives one literal Symbol key. -/
-def lookup (table : List (String × String)) (key : String) : Option String :=
-  (table.find? (fun entry => entry.1 == key)).map (·.2)
-
 /-- Whether `[]` ends with the untyped fallback overload and types every
-expected column key with its expected return type. -/
+expected column key with its expected return type. `lookup` gives the return type that `[]` gives one
+literal Symbol key. -/
 def indexed (table : List (String × String)) (fallback : String)
     (expected : List (String × String)) : Bool :=
   fallback == "(::Symbol | ::String) -> untyped" &&
@@ -52,6 +53,22 @@ theorem a_missing_column_is_refused (table : List (String × String))
   · simp [indexed] at h
     have found := h.2 key type member
     simp [missing] at found
+
+/-! The checker over 60 columns looks each expected key up among the keys of
+the table: thousands of string comparisons, which the kernel makes byte by
+byte. A certificate proves `indexed` by deciding `indexedKey`, the same
+checker over the numbers of the keys, which decides the same
+(`indexed_keyed`). -/
+
+/-- `indexed` over the numbers of the keys. -/
+def indexedKey (table : List (Nat × String)) (fallback : String) (expected : List (Nat × String)) : Bool :=
+  fallback == "(::Symbol | ::String) -> untyped" &&
+    expected.all (fun entry => lookupKey table entry.1 == some entry.2)
+
+theorem indexed_keyed (table : List (String × String)) (fallback : String) (expected : List (String × String)) :
+    indexedKey (keyed table) fallback (keyed expected) = indexed table fallback expected := by
+  simp only [indexedKey, indexed, show keyed expected = expected.map (fun entry => (key entry.1, entry.2)) from rfl,
+    List.all_map, Function.comp_def, lookupKey_keyed]
 
 end Sigfactory.AttributeIndex
 

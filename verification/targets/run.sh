@@ -87,24 +87,23 @@ if [[ ! -f $booted/.prepared ]]; then
     cd "$booted"
     unset BUNDLE_GEMFILE
     bundle config set --local path "$work/bundle"
-    # Not frozen: where the lock names another Bundler, Bundler adds the
-    # checksum of the one here. The check after it holds every other line.
     cp Gemfile.lock "$work/lock-$commit"
-    bundle install --quiet
     if [[ -d $work/anchored-$commit ]]; then
-      # An anchored lock holds the checksums of this platform only, and
-      # Bundler adds those of the other platforms and moves RUBY VERSION.
-      # Every line of the anchored lock stays, and no other line but a
-      # checksum comes.
-      kept=$(comm -23 <(sort "$work/lock-$commit") <(sort Gemfile.lock) | grep -v -e '^  bundler (' || true)
-      added=$(comm -13 <(sort "$work/lock-$commit") <(sort Gemfile.lock) | grep -v -e '^  bundler (' -e ' sha256=[0-9a-f]*$' -e '^$' || true)
+      # Resolving again can drop the source variants of native gems.
+      ruby "$here/boot_lock.rb" Gemfile.lock
+      BUNDLE_FROZEN=true bundle install --quiet
+      kept=$(comm -23 <(sort "$work/lock-$commit") <(sort Gemfile.lock))
+      added=$(comm -13 <(sort "$work/lock-$commit") <(sort Gemfile.lock) | grep -v ' sha256=[0-9a-f]*$' || true)
       if [[ -n $kept || -n $added ]]; then
         echo "bundle install changed the lock of $target" >&2
         exit 1
       fi
-    elif ! diff <(grep -v '^  bundler (' "$work/lock-$commit") <(grep -v '^  bundler (' Gemfile.lock) > /dev/null; then
-      echo "bundle install changed the lock of $target" >&2
-      exit 1
+    else
+      bundle install --quiet
+      if ! diff <(grep -v '^  bundler (' "$work/lock-$commit") <(grep -v '^  bundler (' Gemfile.lock) > /dev/null; then
+        echo "bundle install changed the lock of $target" >&2
+        exit 1
+      fi
     fi
     # Lobsters' routes name a model constant, so its copy boots with a
     # schema; CodeTriage's runs on Postgres, which the copy never reaches.
@@ -133,7 +132,7 @@ if [[ ! -f $shop/.prepared && $(rails_of "$static/Gemfile.lock") != "$(rails_of 
     cd "$shop"
     unset BUNDLE_GEMFILE
     bundle config set --local path "$work/bundle"
-    bundle install --quiet
+    BUNDLE_FROZEN=true bundle install --quiet
   )
   touch "$shop/.prepared"
 fi

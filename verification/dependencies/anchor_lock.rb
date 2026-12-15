@@ -15,7 +15,7 @@ require "bundler"
 require "digest"
 require "fileutils"
 require "json"
-require "net/http"
+require_relative "published"
 require "tempfile"
 require "tmpdir"
 
@@ -25,18 +25,6 @@ lock = File.read(lock_path)
 abort "The lock already has checksums; use it as it is" if lock.include?("\nCHECKSUMS\n")
 FileUtils.mkdir_p([output, cache])
 parsed = Bundler::LockfileParser.new(lock)
-
-def published(name, version, platform)
-  # Without a platform, RubyGems answers any platform of the version.
-  uri = URI("https://rubygems.org/api/v2/rubygems/#{name}/versions/#{version}.json?platform=#{platform}")
-  response = Net::HTTP.get_response(uri)
-  raise "RubyGems has no #{name} #{version} #{platform}: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
-
-  body = JSON.parse(response.body)
-  raise "RubyGems answered another platform for #{name}" unless body.fetch("platform") == platform
-
-  body.fetch("sha")
-end
 
 def fetch(id, digest, cache)
   target = File.join(cache, "#{id}.gem")
@@ -109,7 +97,7 @@ parsed.specs.group_by(&:name).sort.each do |name, variants|
               "remote" => spec.source.uri, "revision" => spec.source.revision, "sha256" => digest }
   when Bundler::Source::Rubygems
     platform = spec.platform.to_s
-    digest = published(name, spec.version.to_s, platform)
+    digest = Published.digest(name, spec.version.to_s, platform)
     fetch(spec.full_name, digest, cache)
     lock_version = platform == "ruby" ? spec.version.to_s : "#{spec.version}-#{platform}"
     checksums << "  #{name} (#{lock_version}) sha256=#{digest}"
@@ -120,7 +108,7 @@ parsed.specs.group_by(&:name).sort.each do |name, variants|
 end
 # The inventory counts the Bundler that BUNDLED WITH names as a toolchain row.
 if (bundler = parsed.bundler_version)
-  digest = published("bundler", bundler.to_s, "ruby")
+  digest = Published.digest("bundler", bundler.to_s, "ruby")
   fetch("bundler-#{bundler}", digest, cache)
   checksums << "  bundler (#{bundler}) sha256=#{digest}"
   rows << { "name" => "bundler", "version" => bundler.to_s, "anchor" => "rubygems", "sha256" => digest, "toolchain" => true }

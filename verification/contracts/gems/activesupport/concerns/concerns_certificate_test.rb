@@ -24,18 +24,11 @@ class ConcernsCertificateTest < Minitest::Test
 
   def accepted(signatures: SIGNATURES, row: ROW) = certified("concerns", report: { rows: [row] }, signatures:)
 
-  def test_the_shared_reader_and_the_narrowed_query_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_shared_reader_narrowed_in_the_rbs_alone_is_refused
-    taken, printed = accepted(signatures: SIGNATURES.sub("(::Integer? | ::Keeper::Id?)", "::Integer?"))
-    refute taken
-    refute_empty printed
-  end
-
-  def test_a_host_type_left_out_of_the_shared_reader_is_refused
-    refute accepted(row: ROW.merge(model_types: { "Crate" => "::Integer?", "Keeper" => "::String" })).first
+  def test_the_shared_reader_and_the_narrowed_query_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a shared reader narrowed in the rbs alone" => { signatures: SIGNATURES.sub("(::Integer? | ::Keeper::Id?)", "::Integer?") },
+      "a host type left out of the shared reader" => { row: ROW.merge(model_types: { "Crate" => "::Integer?", "Keeper" => "::String" }) }
+    ) { |**change| accepted(**change) }
   end
 
 
@@ -51,11 +44,7 @@ class ConcernsCertificateTest < Minitest::Test
     accepted(signatures: "interface ::Stamped::_Record\n  def id: () -> #{shared}\nend\n", row:)
   end
 
-  def test_a_concern_of_many_hosts_is_accepted
-    assert_equal [true, ""], wide
-  end
-
-  def test_a_shared_reader_narrowed_among_many_hosts_is_refused
-    refute wide(last: "::Integer?").first
+  def test_a_concern_of_many_hosts_is_accepted_and_a_shared_reader_narrowed_among_them_is_refused
+    assert_certificate("a shared reader narrowed among many hosts" => { last: "::Integer?" }) { |**change| wide(**change) }
   end
 end

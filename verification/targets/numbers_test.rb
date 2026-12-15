@@ -48,13 +48,15 @@ class NumbersTest < Minitest::Test
       Dir.mkdir("#{dir}/own")
       line = { "path" => "app/models/crate.rb", "line" => 2, "column" => 4, "severity" => "error", "id" => "Ruby::NoMethod", "message" => "m" }
       File.write("#{dir}/own/check-before.jsonl", [line, line.merge("severity" => "warning", "id" => "Ruby::FallbackAny")].map { JSON.generate(_1) }.join("\n") + "\n")
-      File.write("#{dir}/own/summary.json", JSON.generate("defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
+      roots = { "nodes" => { "send" => 17 }, "sends" => { "::Shop#parcel" => 17 } }
+      File.write("#{dir}/own/summary.json", JSON.generate("untyped_roots" => roots, "defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
                                                           "untyped_calls" => [40, 31], "check_lines" => [2, 5]))
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
       gem = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 })["gem"]
       assert_equal 2, gem["check_lines"]
       assert_equal({ "Ruby::FallbackAny" => 1, "Ruby::NoMethod" => 1 }, gem["check_lines_by_id"])
       assert_equal 40, gem["untyped_calls"]
+      assert_equal roots, gem["untyped_roots"]
       assert_equal line, gem["lines"].first
       assert_equal({ "methods" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1, "untyped_calls" => 31, "check_lines" => 5 }, gem["own_results"])
       document = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 })

@@ -29,6 +29,7 @@ require "prism"
 require "rbs"
 require "set"
 require_relative "renamable"
+require_relative "../metrics/untyped_roots"
 
 module OwnResults
   PROBE = "::SigfactoryProbe"
@@ -168,6 +169,14 @@ module OwnResults
 
   def self.untyped_calls(document) = document["files"].sum { (_1["calls"] || []).count { |call| call["kind"] != "typed" } }
 
+  # The headline also counts failed calls. Only an untyped receiver
+  # has a chain to trace. Keep counts without the local report's examples.
+  def self.untyped_roots(document, app)
+    rows = UntypedRoots.roots(document, app)
+    { nodes: rows.map { _1[:node] }.tally,
+      sends: UntypedRoots.sends(rows, rows.size).transform_values { _1.fetch("count") } }
+  end
+
   def self.check_lines(dir, output)
     out, = sh(dir, "bundle", "exec", "sigfactory", "check", "--no-baseline", "--json")
     File.write(output, out)
@@ -301,7 +310,9 @@ module OwnResults
     FileUtils.rm_rf(copy)
     FileUtils.cp_r(app, copy)
     source = Source.new(copy)
-    before_calls = untyped_calls(scarp(copy, "#{work}/calls-before.json", calls: true))
+    before = scarp(copy, "#{work}/calls-before.json", calls: true)
+    before_calls = untyped_calls(before)
+    roots = untyped_roots(before, copy)
     before_lines = check_lines(copy, "#{work}/check-before.jsonl")
     typed = {}
     ivars = {}
@@ -317,7 +328,7 @@ module OwnResults
     checked = JSON.parse(File.read("#{work}/calls-after.json", encoding: "UTF-8")).fetch("files").to_set { _1.fetch("path") }
     summary = { rounds:, defs: source.defs.size, defs_in_checked_files: source.defs.count { |_, facts| facts != :twice && checked.include?(facts.path) }, methods_typed: typed.size,
                 ivars: source.writes.keys.count { _1[1] == :instance }, ivars_typed: ivars.size,
-                untyped_calls: [before_calls, after_calls], check_lines: [before_lines.size, after_lines.size] }
+                untyped_roots: roots, untyped_calls: [before_calls, after_calls], check_lines: [before_lines.size, after_lines.size] }
     File.write("#{work}/summary.json", JSON.pretty_generate(summary))
     puts JSON.pretty_generate(summary)
     Report.write(work, copy, source, typed, ivars)

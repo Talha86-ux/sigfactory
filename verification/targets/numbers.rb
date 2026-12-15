@@ -61,6 +61,7 @@ module Numbers
       "check_lines" => lines.size,
       "check_lines_by_id" => lines.map { _1["id"] }.tally.sort.to_h,
       "untyped_calls" => own.fetch("untyped_calls").first,
+      "untyped_roots" => own.fetch("untyped_roots"),
       "lines" => lines.map { _1.slice("path", "line", "column", "severity", "id", "message") },
       "own_results" => { "methods" => own.fetch("defs_in_checked_files"), "methods_typed" => own.fetch("methods_typed"),
                          "ivars" => own.fetch("ivars"), "ivars_typed" => own.fetch("ivars_typed"),

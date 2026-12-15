@@ -55,6 +55,9 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 `numbers.rb` writes one JSON document per target: the commits, `run.sh`'s exit status, the errors of the last stage by id, the untyped calls, and every error with its path, line, column, id, and message.
 When `run.sh` passes, the job also runs the gem itself on a copy of the target that `gem_app.sh` makes, as an app runs it after `sigfactory init`, and `own_results.rb` on that copy.
 The document then holds `gem`: each line of `sigfactory check --no-baseline`, the untyped calls, and how many of the app's methods and instance variables would get a type, with what that changes.
+Before the rounds, `gem.untyped_roots.nodes` counts calls with an untyped receiver by the first node in the receiver chain.
+For a method call at that position, `gem.untyped_roots.sends` counts downstream calls by the root method, with no limit on the number of methods.
+These counts exclude other failures in `gem.untyped_calls` and do not trace a variable back to its assignment.
 It also runs `renamable.rb` on the run, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.

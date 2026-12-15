@@ -1,10 +1,31 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "hegel"
 require "tmpdir"
 require_relative "own_results"
 
 class OwnResultsTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
+  def test_each_untyped_receiver_counts_once_and_only_sends_name_a_method
+    Hegel.test(test_cases: 50, seed: 7) do |tc|
+      count = tc.draw(integers(min_value: 0, max_value: 50))
+      site = ->(line) { { "start" => { "line" => line, "column" => 0 }, "end" => { "line" => line, "column" => 6 } } }
+      calls = [site[1].merge("kind" => "typed", "method_decls" => ["::Shop#parcel"]),
+               site[2].merge("kind" => "error"),
+               site[3].merge("kind" => "untyped", "receiver_chain" => [{ "node" => "lvar" }])]
+      count.times do |i|
+        calls << site[i + 4].merge("kind" => "untyped", "receiver_chain" => [site[1].merge("node" => "send")])
+      end
+      document = { "files" => [{ "path" => "shop.rb", "calls" => calls }] }
+      roots = OwnResults.untyped_roots(document, ".")
+      assert_equal count + 2, OwnResults.untyped_calls(document)
+      assert_equal count + 1, roots[:nodes].values.sum
+      assert_equal count.zero? ? {} : { "::Shop#parcel" => count }, roots[:sends]
+    end
+  end
+
   def test_a_union_reads_back_as_rbs_and_untyped_swallows_it
     assert_equal "(::String | nil | (::Parcel & ::Parcel::_Unsaved))", OwnResults.union(["(::String | nil)", "::Parcel & ::Parcel::_Unsaved", "bot"])
     assert_equal "::String", OwnResults.union(["::String", "::String"])

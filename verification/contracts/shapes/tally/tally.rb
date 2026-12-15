@@ -16,7 +16,7 @@ require "prism"
 require_relative "../../contract"
 require_relative "../../../models/portable_schema"
 require_relative "../objects/portable_objects"
-require_relative "../../../values/portable_tally"
+require_relative "portable_tally"
 
 module Contracts
   class Tally < Contract

@@ -2,7 +2,7 @@
 
 require_relative "../models/portable_schema"
 require_relative "../contracts/shapes/objects/portable_objects"
-require_relative "portable_tally"
+require_relative "../contracts/shapes/tally/portable_tally"
 
 # The shared part of the numeric contracts (contracts/shapes/numeric_parsers
 # and contracts/shapes/parsed_collections) and of the formatting contract: where a

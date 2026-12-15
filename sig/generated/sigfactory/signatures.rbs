@@ -205,8 +205,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Hash[String, String]
-    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Hash[String, String]
+    # @rbs decisions: Results::Decisions
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Hash[String, String]
+    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Hash[String, String]
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -215,8 +216,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Array[[String, Facts::Untyped]]
-    def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Array[[ String, Facts::Untyped ]]
+    # @rbs decisions: Results::Decisions
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Array[[String, Facts::Untyped]]
+    def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Array[[ String, Facts::Untyped ]]
 
     # The standard libraries of RBS's that declare a class or module the
     # app leans on and the signatures it reads do not declare: what the
@@ -343,6 +345,10 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
       @contracted: Hash[[ String, String ], String]
 
       @before_enumerable: Hash[String, Array[[ String, String ]]]
@@ -378,7 +384,8 @@ module Sigfactory
       # @rbs declared: Declarations
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts) -> void
+      # @rbs decisions: Results::Decisions
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -475,6 +482,18 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def contract_type: (String, Facts::Method) -> String?
+
+      # The result type the checker's answers give the method of the class
+      # or module named, or nil where it stays untyped.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def result_type: (String, Facts::Method) -> String?
+
+      # The instance variables the checker's answers type in the class named.
+      # @rbs owner: String
+      # : (String) -> Array[Results::Variable]
+      def typed_variables: (String) -> Array[Results::Variable]
 
       # Whether the method is one a library wrote on a class or module
       # outside the app's code, so the checker never reads its body.
@@ -746,6 +765,10 @@ module Sigfactory
 
       # : () -> Array[String]
       def members: () -> Array[String]
+
+      # The instance variables of a class that the checker's answers type.
+      # : () -> Array[String]
+      def variable_lines: () -> Array[String]
 
       # Whether a signature outside sigfactory declares the member of the
       # class or module named.

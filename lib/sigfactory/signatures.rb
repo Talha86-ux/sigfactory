@@ -6,6 +6,7 @@ require_relative "declarations"
 require_relative "facts"
 require_relative "outline"
 require_relative "registry"
+require_relative "results"
 
 module Sigfactory
   # Writes the facts as RBS: one file per class or module the app defines,
@@ -264,8 +265,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Hash[String, String]
-    def self.of(facts, declared, outlines = [], contracts = []) = Writer.new(facts, declared, outlines, contracts).files
+    # @rbs decisions: Results::Decisions
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Hash[String, String]
+    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE) = Writer.new(facts, declared, outlines, contracts, decisions).files
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -274,8 +276,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract]) -> Array[[String, Facts::Untyped]]
-    def self.untyped(facts, declared, outlines = [], contracts = []) = Writer.new(facts, declared, outlines, contracts).untyped
+    # @rbs decisions: Results::Decisions
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions) -> Array[[String, Facts::Untyped]]
+    def self.untyped(facts, declared, outlines = [], contracts = [], decisions = Results::NONE) = Writer.new(facts, declared, outlines, contracts, decisions).untyped
 
     # The standard libraries of RBS's that declare a class or module the
     # app leans on and the signatures it reads do not declare: what the
@@ -585,6 +588,8 @@ module Sigfactory
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
+      # @rbs @results: Hash[[String, bool, String], Results::Decision]
+      # @rbs @variables: Hash[String, Array[Results::Variable]]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -601,7 +606,8 @@ module Sigfactory
       # @rbs declared: Declarations
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
-      def initialize(facts, declared, outlines = [], contracts = []) #: void
+      # @rbs decisions: Results::Decisions
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE) #: void
         merged = Signatures.merge(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
@@ -637,6 +643,16 @@ module Sigfactory
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
         end
         @contracted = contracted(Contracts.standing(contracts, merged.bodies), merged.typed_methods)
+        @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
+        @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
+        decisions.methods.each do |decision|
+          reason = decision.reason or next
+          leave(decision.owner.delete_prefix("::"), "method #{"self." if decision.singleton}#{decision.name}", reason)
+        end
+        decisions.variables.each do |variable|
+          reason = variable.reason or next
+          leave(variable.owner.delete_prefix("::"), "instance variable #{variable.name}", reason)
+        end
         @files = write
       end
 
@@ -767,6 +783,18 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> String?
       def contract_type(owner, method) = method.singleton ? nil : @contracted[[owner, method.name]]
+
+      # The result type the checker's answers give the method of the class
+      # or module named, or nil where it stays untyped.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def result_type(owner, method) = @results[["::#{owner}", method.singleton, method.name]]&.type
+
+      # The instance variables the checker's answers type in the class named.
+      # @rbs owner: String
+      #: (String) -> Array[Results::Variable]
+      def typed_variables(owner) = (@variables.fetch("::#{owner}", nil) || []).select(&:type)
 
       # Whether the method is one a library wrote on a class or module
       # outside the app's code, so the checker never reads its body.
@@ -1361,7 +1389,15 @@ module Sigfactory
       end
 
       #: () -> Array[String]
-      def members = [*constants, *included_hook, *class_of_includers, *test_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions, *model_class_methods]
+      def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions, *model_class_methods]
+
+      # The instance variables of a class that the checker's answers type.
+      #: () -> Array[String]
+      def variable_lines
+        return [] unless @namespace.kind == "class"
+
+        @writer.typed_variables(@name).map { "#{_1.name}: #{_1.type}" }
+      end
 
       # Whether a signature outside sigfactory declares the member of the
       # class or module named.
@@ -1603,7 +1639,8 @@ module Sigfactory
           next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
-          "#{head}#{Signatures.parameters(method.parameters)} #{block} -> #{initialize ? "void" : "untyped"}"
+          result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
+          "#{head}#{Signatures.parameters(method.parameters)} #{block} -> #{result}"
         end
       end
 

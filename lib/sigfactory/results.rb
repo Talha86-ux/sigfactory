@@ -1,0 +1,273 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+module Sigfactory
+  # The result type of each method of the app's own, and the type of each
+  # instance variable, from what the checker gave the bodies and the
+  # written values of one round. It is pure: it knows no checker, no file,
+  # and no Rails. A type it gives is the union of what the checker already
+  # accepted, so the checker accepts the body at that type by construction;
+  # what it cannot give that way stays untyped, with the reason a person
+  # reads in `sigfactory untyped`.
+  #
+  # Nothing is typed from a call site: a result type never depends on who
+  # calls the method.
+  module Results
+    # A def the checker read, with the type it gave the body ("nil" for no
+    # body, "bot" for a body that ends in return) and the type of each
+    # return value that returns from the def, as the text Steep prints.
+    # The owner is absolute ("::Shop::Order"), nil where the def has none.
+    Result = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :owner, #: String?
+      :name, #: String
+      :singleton, #: bool
+      :body, #: String
+      :returns #: Array[String]
+    )
+
+    # A write of an instance variable, with the type of the value. within
+    # is the def the write is in, nil at class level; it is not named
+    # method, which would hide Object#method.
+    Assignment = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :owner, #: String?
+      :name, #: String
+      :type, #: String
+      :within, #: String?
+      :singleton #: bool
+    )
+
+    # A method the skeletons write for a class or module of the app's own.
+    # declared is true when a signature the app reads, or one of the app's
+    # own files, declares it: that declaration stands, and nothing here
+    # writes over it. family holds the other owners of the app's whose
+    # method of the name overrides this one or is overridden by it, and
+    # library the owner of the first such method a library's signature
+    # declares.
+    Method = Data.define(
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :overloaded, #: bool
+      :declared, #: bool
+      :family, #: Array[String]
+      :library #: String?
+    )
+
+    # What the pure step decided for a method: its result type, or nil
+    # with the reason it stays untyped.
+    Decision = Data.define(
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :type, #: String?
+      :reason #: String?
+    )
+
+    # The same for an instance variable of a class.
+    Variable = Data.define(
+      :owner, #: String
+      :name, #: String
+      :type, #: String?
+      :reason #: String?
+    )
+
+    # What Signatures writes from: every decision of a round.
+    Decisions = Data.define(
+      :methods, #: Array[Decision]
+      :variables #: Array[Variable]
+    )
+
+    NONE = Decisions.new(methods: [], variables: []) #: Decisions
+
+    # The types a result or a variable may not be. untyped as a whole would
+    # say nothing; self, instance, and class mean another type in each
+    # class that inherits the method; top, void, and bot are no value a
+    # caller can use.
+    UNWRITTEN = %w[untyped self instance class top void bot].freeze #: Array[String]
+
+    # The decisions for the methods, from the results of one round. refused
+    # holds the methods (owner, name, singleton) whose family the checker
+    # refused at the types of the last round, and in_blocks the places
+    # ("path:line") of the defs written in a block.
+    # @rbs methods: Array[Method]
+    # @rbs results: Array[Result]
+    # @rbs refused: Array[[String, String, bool]]
+    # @rbs in_blocks: Array[String]
+    #: (Array[Method], Array[Result], ?refused: Array[[String, String, bool]], ?in_blocks: Array[String]) -> Array[Decision]
+    def self.decide(methods, results, refused: [], in_blocks: [])
+      read = results.group_by { [_1.owner, _1.name, _1.singleton] }
+      blocks = in_blocks.to_set
+      refusals = refused.to_set
+      methods.filter_map do |method|
+        next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
+
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, refusals)
+        Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason)
+      end
+    end
+
+    # @rbs method: Method
+    # @rbs defs: Array[Result]
+    # @rbs blocks: Set[String]
+    # @rbs refused: Set[[String, String, bool]]
+    #: (Method, Array[Result], Set[String], Set[[String, String, bool]]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, refused)
+      left = "so sigfactory leaves its result untyped"
+      return [nil, "Ruby returns the value given to a writer, whatever its body returns, #{left}"] if writer?(method.name)
+      if method.library
+        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a library's signature declares, #{left}"]
+      end
+
+      family = [method.owner, *method.family].sort
+      if family.any? { refused.include?([_1, method.name, method.singleton]) }
+        return [nil, "the checker refuses the result types of its family (#{family.join(", ")}) together, #{left}"]
+      end
+      return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
+      return [nil, "the app's files define it #{defs.size} times, #{left}"] if defs.size > 1
+
+      found = defs.fetch(0)
+      place = "#{found.path}:#{found.line}"
+      return [nil, "it is defined in a block at #{place}, which Ruby may run more than once or never, #{left}"] if blocks.include?(place)
+
+      ends = found.body == "bot" ? [] : [["the value its body ends with", found.body]] #: Array[[String, String]]
+      values = ends + found.returns.map { ["a value it returns", _1] } #: Array[[String, String]]
+      return [nil, "its body never returns a value (the def at #{place}), #{left}"] if values.empty?
+
+      values.each do |value|
+        refusal = unwritten(value[1]) or next
+        return [nil, "#{value[0]} is #{refusal} (the def at #{place}), #{left}"]
+      end
+      [union(values.map(&:last)), nil]
+    end
+
+    # The variables of the classes, from the writes of one round. declared
+    # holds the variables (owner, name) a signature already declares, and
+    # modules the owners that are modules.
+    # @rbs assignments: Array[Assignment]
+    # @rbs declared: Array[[String, String]]
+    # @rbs modules: Array[String]
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [])
+      known = declared.to_set
+      within = modules.to_set
+      assignments.group_by { [_1.owner.to_s, _1.name] }.filter_map do |_key, writes|
+        owner = writes.fetch(0).owner.to_s
+        name = writes.fetch(0).name
+        next if owner.empty? || known.include?([owner, name])
+
+        type, reason = variable(writes, within.include?(owner))
+        Variable.new(owner: owner, name: name, type: type, reason: reason)
+      end.sort_by { [_1.owner, _1.name] }
+    end
+
+    # @rbs writes: Array[Assignment]
+    # @rbs in_module: bool
+    #: (Array[Assignment], bool) -> [String?, String?]
+    def self.variable(writes, in_module)
+      left = "so sigfactory leaves it untyped"
+      return [nil, "a module writes it, and each class that includes the module holds its own, #{left}"] if in_module
+
+      writes = writes.sort_by { [_1.path, _1.line] }
+      outside = writes.find { _1.within.nil? || _1.singleton }
+      return [nil, "it is written outside an instance method at #{outside.path}:#{outside.line}, #{left}"] if outside
+
+      writes.each do |write|
+        refusal = unwritten(write.type) or next
+        return [nil, "the value written at #{write.path}:#{write.line} is #{refusal}, #{left}"]
+      end
+      types = writes.map(&:type)
+      # A read before any write gives nil, unless the write is in
+      # initialize, which runs before any other method of the instance.
+      types << "nil" unless writes.any? { _1.within == "initialize" }
+      [union(types), nil]
+    end
+
+    # Whether a round changed nothing: the same decisions and variables,
+    # in any order.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.settled?(before, after)
+      before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set
+    end
+
+    # @rbs name: String
+    #: (String) -> bool
+    def self.writer?(name) = name.match?(/\A[A-Za-z_][A-Za-z0-9_]*=\z/) || name == "[]="
+
+    # Why the type may not be written, as the words a reason ends with, or
+    # nil when it may.
+    # @rbs type: String
+    #: (String) -> String?
+    def self.unwritten(type)
+      arms = arms(type)
+      return "untyped" if arms.include?("untyped")
+
+      bad = arms.find { UNWRITTEN.include?(_1) }
+      bad && "#{bad}, which sigfactory does not write as a type"
+    end
+
+    # The union of the types, the same whatever order they come in, with
+    # each arm once and nil last.
+    # @rbs types: Array[String]
+    #: (Array[String]) -> String
+    def self.union(types)
+      arms = types.flat_map { arms(_1) }.uniq
+      nil_arm = arms.delete("nil")
+      arms = arms.sort.map { _1.start_with?("^") ? "(#{_1})" : _1 }
+      arms << "nil" if nil_arm
+      arms.join(" | ")
+    end
+
+    # The arms of a union as Steep prints it, split where a bar stands
+    # outside brackets, braces, parentheses, and string literals. A proc
+    # type is one arm: its own result may be a union.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.arms(type)
+      text = type.strip
+      text = text[1...-1].to_s.strip while wrapped?(text)
+      return [text] if text.start_with?("^")
+
+      arms = [] #: Array[String]
+      depth = 0
+      quote = nil #: String?
+      start = 0
+      text.each_char.with_index do |char, index|
+        if quote
+          quote = nil if char == quote
+        elsif char == '"' || char == "'"
+          quote = char
+        elsif "([{".include?(char)
+          depth += 1
+        elsif ")]}".include?(char)
+          depth -= 1
+        elsif char == "|" && depth.zero?
+          arms << text[start...index].to_s.strip
+          start = index + 1
+        end
+      end
+      arms << text[start..].to_s.strip
+      arms.flat_map { _1 == text ? [_1] : arms(_1) }
+    end
+
+    # Whether one pair of parentheses holds the whole text.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.wrapped?(text)
+      return false unless text.start_with?("(") && text.end_with?(")")
+
+      depth = 0
+      text.each_char.with_index do |char, index|
+        depth += 1 if char == "("
+        depth -= 1 if char == ")"
+        return false if depth.zero? && index < text.size - 1
+      end
+      true
+    end
+  end
+end

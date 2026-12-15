@@ -1,0 +1,151 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/signatures"
+
+# The pure step, one rule at a time, on made-up answers of a checker about
+# a parcel class: which methods get a result type, which variables get a
+# type, the reason for each that stays untyped, and what Signatures writes
+# from the decisions in the shop's skeletons.
+class ResultsTest < Minitest::Test
+  R = Sigfactory::Results
+  OWNER = "::Parcel"
+
+  # @rbs name: String
+  def method_of(name, singleton: false, overloaded: false, declared: false, family: [], library: nil, owner: OWNER)
+    R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library)
+  end
+
+  def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER)
+    R::Result.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, singleton: singleton, body: body, returns: returns)
+  end
+
+  def write(name, type, within: "ship", line: 5, singleton: false, owner: OWNER)
+    R::Assignment.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, type: type, within: within, singleton: singleton)
+  end
+
+  def decide(methods, results, **options) = R.decide(methods, results, **options).map { [_1.name, _1.type, _1.reason] }
+
+  def test_a_method_gets_the_union_of_its_body_and_its_returns
+    assert_equal [["weight", "::Integer", nil], ["label", "::String | ::Symbol | nil", nil], ["lookup", "::Parcel", nil]],
+                 decide([method_of("weight"), method_of("label"), method_of("lookup", singleton: true)],
+                        [result("weight", "::Integer"), result("label", "::Symbol | nil", ["nil", "::String"]),
+                         result("lookup", "::Parcel", singleton: true)])
+  end
+
+  def test_a_body_that_ends_in_return_counts_only_its_returns
+    assert_equal [["route", "::String | nil", nil]], decide([method_of("route")], [result("route", "bot", ["::String", "nil"])])
+    assert_equal [["fail!", nil, "its body never returns a value (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
+                 decide([method_of("fail!")], [result("fail!", "bot")])
+  end
+
+  def test_an_empty_body_is_nil
+    assert_equal [["noop", "nil", nil]], decide([method_of("noop")], [result("noop", "nil")])
+  end
+
+  def test_a_value_that_is_untyped_as_a_whole_leaves_the_method_untyped
+    assert_equal [["sender", nil, "a value it returns is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["receiver", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["items", "::Array[untyped]", nil]],
+                 decide([method_of("sender"), method_of("receiver"), method_of("items")],
+                        [result("sender", "::String", ["untyped"]), result("receiver", "::String | untyped"), result("items", "::Array[untyped]")])
+  end
+
+  def test_a_type_that_means_another_in_each_class_is_not_written
+    %w[self instance class top void].each do |word|
+      assert_equal [["it", nil, "the value its body ends with is #{word}, which sigfactory does not write as a type (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
+                   decide([method_of("it")], [result("it", word)])
+    end
+    assert_equal [["it", "::Array[self]", nil]], decide([method_of("it")], [result("it", "::Array[self]")])
+  end
+
+  def test_a_declared_method_keeps_its_declaration
+    assert_empty decide([method_of("weight", declared: true)], [result("weight", "::Integer")])
+  end
+
+  def test_initialize_and_overloads_stay_as_the_skeleton_writes_them
+    assert_empty decide([method_of("initialize"), method_of("pick", overloaded: true)], [result("initialize", "nil"), result("pick", "::Integer")])
+    assert_equal [["initialize", "::Parcel", nil]], decide([method_of("initialize", singleton: true)], [result("initialize", "::Parcel", singleton: true)])
+  end
+
+  def test_a_writer_a_def_written_twice_a_def_in_a_block_and_a_method_with_no_def_stay_untyped
+    left = "so sigfactory leaves its result untyped"
+    assert_equal [["label=", nil, "Ruby returns the value given to a writer, whatever its body returns, #{left}"],
+                  ["weight", nil, "the app's files define it 2 times, #{left}"],
+                  ["stamp", nil, "it is defined in a block at app/models/parcel.rb:9, which Ruby may run more than once or never, #{left}"],
+                  ["made", nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"]],
+                 decide(%w[label= weight stamp made].map { method_of(_1) },
+                        [result("label=", "::String"), result("weight", "::Integer", line: 3), result("weight", "::Integer", line: 7),
+                         result("stamp", "::String", line: 9)],
+                        in_blocks: ["app/models/parcel.rb:9"])
+  end
+
+  def test_an_override_of_a_library_method_stays_untyped
+    assert_equal [["to_s", nil, "it overrides Object#to_s, which a library's signature declares, so sigfactory leaves its result untyped"]],
+                 decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])
+  end
+
+  def test_a_family_of_the_apps_gets_one_decision
+    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
+    results = [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")]
+    assert_equal [["label", "::String", nil], ["label", "::Symbol", nil]], decide(methods, results)
+    refused = "the checker refuses the result types of its family (::Letter, ::Parcel) together, so sigfactory leaves its result untyped"
+    assert_equal [["label", nil, refused], ["label", nil, refused]], decide(methods, results, refused: [["::Letter", "label", false]])
+  end
+
+  def test_a_variable_gets_the_union_of_its_writes_and_nil_unless_initialize_writes_it
+    variables = R.variables([write("@weight", "::Integer"), write("@weight", "::Float", line: 8),
+                             write("@label", "::String", within: "initialize"), write("@label", "::Symbol", within: "rename")])
+    assert_equal [["@label", "::String | ::Symbol", nil], ["@weight", "::Float | ::Integer | nil", nil]], variables.map { [_1.name, _1.type, _1.reason] }
+  end
+
+  def test_a_variable_stays_untyped_with_the_first_reason
+    left = "so sigfactory leaves it untyped"
+    variables = R.variables([write("@cache", "untyped", line: 4), write("@cache", "::Hash[::String, ::Integer]"),
+                             write("@count", "::Integer", within: nil, line: 2), write("@total", "::Integer", singleton: true),
+                             write("@stamp", "::String", owner: "::Stamped"), write("@known", "::String")],
+                            declared: [[OWNER, "@known"]], modules: ["::Stamped"])
+    assert_equal [[OWNER, "@cache", "the value written at app/models/parcel.rb:4 is untyped, #{left}"],
+                  [OWNER, "@count", "it is written outside an instance method at app/models/parcel.rb:2, #{left}"],
+                  [OWNER, "@total", "it is written outside an instance method at app/models/parcel.rb:5, #{left}"],
+                  ["::Stamped", "@stamp", "a module writes it, and each class that includes the module holds its own, #{left}"]],
+                 variables.reject(&:type).map { [_1.owner, _1.name, _1.reason] }
+  end
+
+  def test_a_round_that_changes_nothing_is_settled
+    one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil)
+    two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why")
+    variable = R::Variable.new(owner: OWNER, name: "@weight", type: "::Integer | nil", reason: nil)
+    assert R.settled?(R::Decisions.new(methods: [one, two], variables: [variable]), R::Decisions.new(methods: [two, one], variables: [variable]))
+    refute R.settled?(R::Decisions.new(methods: [one], variables: [variable]), R::Decisions.new(methods: [one.with(type: "::Float")], variables: [variable]))
+    refute R.settled?(R::Decisions.new(methods: [one], variables: []), R::Decisions.new(methods: [one], variables: [variable]))
+  end
+
+  def test_signatures_write_the_decisions_and_list_what_stays_untyped
+    decisions = R::Decisions.new(
+      methods: [R::Decision.new(owner: "::OrderListing", name: "heading", singleton: false, type: "::String", reason: nil),
+                R::Decision.new(owner: "::OrderChannel", name: "subscribed", singleton: false, type: nil, reason: "the checker read no def of it")],
+      variables: [R::Variable.new(owner: "::OrderChannel", name: "@customer", type: "::Customer | nil", reason: nil),
+                  R::Variable.new(owner: "::OrderListing", name: "@rows", type: "::Array[::Order]", reason: nil),
+                  R::Variable.new(owner: "::OrderChannel", name: "@stream", type: nil, reason: "a module writes it")]
+    )
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [], decisions)
+    assert_equal <<~RBS, writer.files.fetch("order_channel.rbs")
+      # Generated by sigfactory from .sigfactory/facts.json. Do not edit: run `sigfactory rbs`.
+      class ::OrderChannel < ::ApplicationCable::Channel
+        @customer: ::Customer | nil
+        def subscribed: () ?{ (?) -> untyped } -> untyped
+        def current_customer: () ?{ (?) -> untyped } -> untyped
+      end
+    RBS
+    # A module holds no variable of its own: the class that includes it does.
+    assert_equal <<~RBS, writer.files.fetch("order_listing.rbs")
+      # Generated by sigfactory from .sigfactory/facts.json. Do not edit: run `sigfactory rbs`.
+      module ::OrderListing
+        def heading: () ?{ (?) -> untyped } -> ::String
+      end
+    RBS
+    entries = writer.untyped.select { |owner, _| owner == "OrderChannel" }.map { [_2.subject, _2.reason] }
+    assert_equal [["method subscribed", "the checker read no def of it"], ["instance variable @stream", "a module writes it"]], entries
+  end
+end

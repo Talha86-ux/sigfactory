@@ -1,0 +1,226 @@
+# Generated from lib/sigfactory/results.rb with RBS::Inline
+
+module Sigfactory
+  # The result type of each method of the app's own, and the type of each
+  # instance variable, from what the checker gave the bodies and the
+  # written values of one round. It is pure: it knows no checker, no file,
+  # and no Rails. A type it gives is the union of what the checker already
+  # accepted, so the checker accepts the body at that type by construction;
+  # what it cannot give that way stays untyped, with the reason a person
+  # reads in `sigfactory untyped`.
+  #
+  # Nothing is typed from a call site: a result type never depends on who
+  # calls the method.
+  module Results
+    # A def the checker read, with the type it gave the body ("nil" for no
+    # body, "bot" for a body that ends in return) and the type of each
+    # return value that returns from the def, as the text Steep prints.
+    # The owner is absolute ("::Shop::Order"), nil where the def has none.
+    class Result < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String?
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader body(): String
+
+      attr_reader returns(): Array[String]
+
+      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, Array[String] returns) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, returns: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :returns ]
+
+      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :returns ]
+    end
+
+    # A write of an instance variable, with the type of the value. within
+    # is the def the write is in, nil at class level; it is not named
+    # method, which would hide Object#method.
+    class Assignment < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String?
+
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      attr_reader within(): String?
+
+      attr_reader singleton(): bool
+
+      def self.new: (String path, Integer line, String? owner, String name, String type, String? within, bool singleton) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, type: String, within: String?, singleton: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton ]
+
+      def members: () -> [ :path, :line, :owner, :name, :type, :within, :singleton ]
+    end
+
+    # A method the skeletons write for a class or module of the app's own.
+    # declared is true when a signature the app reads, or one of the app's
+    # own files, declares it: that declaration stands, and nothing here
+    # writes over it. family holds the other owners of the app's whose
+    # method of the name overrides this one or is overridden by it, and
+    # library the owner of the first such method a library's signature
+    # declares.
+    class Method < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader overloaded(): bool
+
+      attr_reader declared(): bool
+
+      attr_reader family(): Array[String]
+
+      attr_reader library(): String?
+
+      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library) -> instance
+                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library ]
+
+      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library ]
+    end
+
+    # What the pure step decided for a method: its result type, or nil
+    # with the reason it stays untyped.
+    class Decision < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader type(): String?
+
+      attr_reader reason(): String?
+
+      def self.new: (String owner, String name, bool singleton, String? type, String? reason) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :type, :reason ]
+
+      def members: () -> [ :owner, :name, :singleton, :type, :reason ]
+    end
+
+    # The same for an instance variable of a class.
+    class Variable < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader type(): String?
+
+      attr_reader reason(): String?
+
+      def self.new: (String owner, String name, String? type, String? reason) -> instance
+                  | (owner: String, name: String, type: String?, reason: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :type, :reason ]
+
+      def members: () -> [ :owner, :name, :type, :reason ]
+    end
+
+    # What Signatures writes from: every decision of a round.
+    class Decisions < Data
+      attr_reader methods(): Array[Decision]
+
+      attr_reader variables(): Array[Variable]
+
+      def self.new: (Array[Decision] methods, Array[Variable] variables) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable]) -> instance
+
+      def self.members: () -> [ :methods, :variables ]
+
+      def members: () -> [ :methods, :variables ]
+    end
+
+    NONE: Decisions
+
+    # The types a result or a variable may not be. untyped as a whole would
+    # say nothing; self, instance, and class mean another type in each
+    # class that inherits the method; top, void, and bot are no value a
+    # caller can use.
+    UNWRITTEN: Array[String]
+
+    # The decisions for the methods, from the results of one round. refused
+    # holds the methods (owner, name, singleton) whose family the checker
+    # refused at the types of the last round, and in_blocks the places
+    # ("path:line") of the defs written in a block.
+    # @rbs methods: Array[Method]
+    # @rbs results: Array[Result]
+    # @rbs refused: Array[[String, String, bool]]
+    # @rbs in_blocks: Array[String]
+    # : (Array[Method], Array[Result], ?refused: Array[[String, String, bool]], ?in_blocks: Array[String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?refused: Array[[ String, String, bool ]], ?in_blocks: Array[String]) -> Array[Decision]
+
+    # @rbs method: Method
+    # @rbs defs: Array[Result]
+    # @rbs blocks: Set[String]
+    # @rbs refused: Set[[String, String, bool]]
+    # : (Method, Array[Result], Set[String], Set[[String, String, bool]]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], Set[[ String, String, bool ]]) -> [ String?, String? ]
+
+    # The variables of the classes, from the writes of one round. declared
+    # holds the variables (owner, name) a signature already declares, and
+    # modules the owners that are modules.
+    # @rbs assignments: Array[Assignment]
+    # @rbs declared: Array[[String, String]]
+    # @rbs modules: Array[String]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String]) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String]) -> Array[Variable]
+
+    # @rbs writes: Array[Assignment]
+    # @rbs in_module: bool
+    # : (Array[Assignment], bool) -> [String?, String?]
+    def self.variable: (Array[Assignment], bool) -> [ String?, String? ]
+
+    # Whether a round changed nothing: the same decisions and variables,
+    # in any order.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    # : (Decisions, Decisions) -> bool
+    def self.settled?: (Decisions, Decisions) -> bool
+
+    # @rbs name: String
+    # : (String) -> bool
+    def self.writer?: (String) -> bool
+
+    # Why the type may not be written, as the words a reason ends with, or
+    # nil when it may.
+    # @rbs type: String
+    # : (String) -> String?
+    def self.unwritten: (String) -> String?
+
+    # The union of the types, the same whatever order they come in, with
+    # each arm once and nil last.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String
+    def self.union: (Array[String]) -> String
+
+    # The arms of a union as Steep prints it, split where a bar stands
+    # outside brackets, braces, parentheses, and string literals. A proc
+    # type is one arm: its own result may be a union.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.arms: (String) -> Array[String]
+
+    # Whether one pair of parentheses holds the whole text.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.wrapped?: (String) -> bool
+  end
+end

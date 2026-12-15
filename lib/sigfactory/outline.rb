@@ -146,8 +146,8 @@ module Sigfactory
     end
 
     # Which of the methods named the text calls, on any receiver: by name,
-    # or through `send`, `public_send`, or `__send__` with the name as a
-    # literal. A call with a computed name is not seen. A type of a
+    # or through `send`, `public_send`, `__send__`, or `method` with the
+    # name as a literal. A call with a computed name is not seen. A type of a
     # library's reader of a variable holds while only the library's own
     # code calls the public methods that write it, so a call of the app's
     # takes it away.
@@ -167,7 +167,7 @@ module Sigfactory
         if node.is_a?(Prism::CallNode)
           found << node.name.to_s
           first = node.arguments&.arguments&.first
-          if %i[send public_send __send__].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+          if %i[send public_send __send__ method].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
             found << first.unescaped
           end
         end

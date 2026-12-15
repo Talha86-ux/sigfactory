@@ -28,7 +28,7 @@ Contracts::Conformance.run("flash_and_session", plan: :required) do |check|
     store = ActionDispatch::Session::CookieStore.new(nil, key: "_conformance")
     stored = ActionDispatch::Request::Session.create(store, incoming, store.default_options)
     sessions = [stored, ActionController::TestSession.new].map do |session|
-      check.holds("#{session.class} answers each method the interface names") { methods.all? { session.respond_to?(_1) } }
+      check.holds("#{session.class} answers each method the contract types on it") { methods.all? { session.respond_to?(_1) } }
       session[:count] = 1
       read = [session[:count], session["count"]]
       keys = session.keys - ["session_id"]
@@ -43,6 +43,16 @@ Contracts::Conformance.run("flash_and_session", plan: :required) do |check|
     controller.set_request!(incoming)
     check.holds("a controller's session is the request's") { controller.session.equal?(incoming.session) }
     check.holds("a controller's flash is the request's") { controller.send(:flash).equal?(incoming.flash) }
+    check.holds("a request with no session stored gives a disabled ActionDispatch::Request::Session") do
+      plain = request.()
+      plain.session.instance_of?(ActionDispatch::Request::Session) && !plain.session.enabled?
+    end
+    check.holds("a test that includes TestProcess reads the TestSession and the FlashHash of its request") do
+      test = Object.new.extend(ActionDispatch::TestProcess)
+      test.instance_variable_set(:@request, ActionController::TestRequest.create(ActionController::Base))
+      test.session.instance_of?(ActionController::TestSession) && test.flash.instance_of?(ActionDispatch::Flash::FlashHash)
+    end
+    check.holds("a TestSession is a Rack session hash") { ActionController::TestSession < Rack::Session::Abstract::SessionHash }
     check.holds("a controller with no request has no session") { raises.(NoMethodError) { ActionController::Base.new.session } }
     flash = incoming.flash
     flash[:notice] = "Saved"

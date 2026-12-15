@@ -432,11 +432,14 @@ SecureRandom.hex gives a String, and the signed cookies a controller fills with 
 
 ### flash_and_session
 
-A controller's flash and session inside a request: flash is the request's FlashHash and flash.now its FlashNow, the session answers reads, writes, delete, keys, and fetch by a String or Symbol key, and a value read from either is untyped.
+A controller's flash and session inside a request: flash is the request's FlashHash and flash.now its FlashNow, the session is the request's Session or a controller test's TestSession, each answering reads, writes, delete, keys, and fetch by a String or Symbol key, and a value read from either is untyped.
 
 - Folder: [gems/actionpack/flash_and_session](gems/actionpack/flash_and_session/)
 - Reads the signatures after: `cookies`
-- Stands on actionpack: 23 lines of 3 files
+- Stands on actionpack: 27 lines of 7 files
+- Stands on actionview: 0 lines of 1 file
+- Stands on rack: 1 line of 1 file
+- Stands on activesupport: 2 lines of 2 files
 - Stands on rack-session: 3 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request

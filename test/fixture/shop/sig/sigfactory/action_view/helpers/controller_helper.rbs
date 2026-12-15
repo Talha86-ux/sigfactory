@@ -8,7 +8,7 @@ module ::ActionView::Helpers::ControllerHelper
   def controller_name: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def controller_path: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def cookies: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def flash: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def flash: () -> ::ActionDispatch::Flash::FlashHash
   def headers: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def logger: () ?{ (untyped) -> untyped } -> untyped
   def params: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -17,5 +17,5 @@ module ::ActionView::Helpers::ControllerHelper
   def request_forgery_protection_token: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def respond_to?: (untyped method_name, ?untyped include_private) ?{ (untyped) -> untyped } -> untyped
   def response: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def session: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def session: () -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)
 end

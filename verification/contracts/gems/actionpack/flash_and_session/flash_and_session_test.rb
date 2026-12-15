@@ -25,8 +25,9 @@ class FlashAndSessionTest < Minitest::Test
     text, report = written("flash_and_session", text: BEFORE, report: ANCESTRY, sources: SOURCES, seen: SEEN)
     assert report[:written]
     assert_includes text, "class ::ActionController::Base\n  def flash: () -> ::ActionDispatch::Flash::FlashHash\n" \
-      "  def session: () -> ::ActionDispatch::Request::_Session\nend\n"
-    assert_includes text, "    interface _Session\n      def []: (session_key) -> untyped\n"
+      "  def session: () -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)\nend\n"
+    assert_includes text, "    class Session\n      def []: (session_key) -> untyped\n"
+    assert_includes text, "      class SessionHash\n        type session_key = ::ActionDispatch::Request::session_key\n        def []: (session_key) -> untyped\n"
     assert_includes text, "      def keys: () -> ::Array[::String]\n"
     assert_includes text, "      def now: () -> ::ActionDispatch::Flash::FlashNow\n"
     refute_includes text, "class ::ActionController::API"
@@ -35,7 +36,7 @@ class FlashAndSessionTest < Minitest::Test
 
   def test_an_api_controller_gets_the_session_and_no_flash
     text, = written("flash_and_session", text: "#{BEFORE}class ::ActionController::API\nend\n", report: ANCESTRY, sources: SOURCES, seen: SEEN)
-    assert_includes text, "class ::ActionController::API\n  def session: () -> ::ActionDispatch::Request::_Session\nend\n"
+    assert_includes text, "class ::ActionController::API\n  def session: () -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)\nend\n"
     refute_match(/class ::ActionController::API\n  def flash/, text)
   end
 

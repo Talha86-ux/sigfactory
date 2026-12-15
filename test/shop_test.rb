@@ -272,12 +272,24 @@ class ShopTest < Minitest::Test
   # method ran before the row is written. A read that the check itself
   # reports, here in the before_save method, is not among them, and
   # neither is a method on one line, which can take no note.
-  def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_them
+# The lines of `assumed` on reads of a saved record, without the
+# assumptions of the types the gem ships, which come first.
+def saved_reads(result)
+  status, out, err = result
+  [status, out.lines.grep(/\Aapp\//).join, err.lines.grep_v(/ assumptions? of the types /).join]
+end
+
+def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_them
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       item = File.join(dir, "app/models/line_item.rb")
       assert_equal [0, "", "0 diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
-      assert_equal [0, "", "0 reads taken as reads of a saved record\n"], Shop.sigfactory(dir, "assumed")
+      # The types the gem ships come first, each with what it assumes; the
+      # rest of this test reads the saved record lines alone.
+      status, out, err = Shop.sigfactory(dir, "assumed")
+      assert_equal 0, status
+      assert_includes out, "ActionController::Metal#session: the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise\n"
+      assert_equal "25 assumptions of the types sigfactory ships\n0 reads taken as reads of a saved record\n", err
 
       File.write(item, File.read(item).sub("  private\n", <<~RUBY.gsub(/^(?=.)/, "  ") + "\n  private\n"))
         def label
@@ -290,8 +302,8 @@ class ShopTest < Minitest::Test
       assert_equal [0, "", "0 diagnostics\n#{one}"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
       assert_equal [0, "", ""], Shop.sigfactory(dir, "check", "--no-baseline", "--json", "app/models/line_item.rb")
       row = "app/models/line_item.rb:18:8: LineItem#sku can be nil if label runs before the record is saved. nil has no method upcase.\n"
-      assert_equal [0, row, "1 read taken as a read of a saved record\n"], Shop.sigfactory(dir, "assumed")
-      assert_equal [0, "", "0 reads taken as reads of a saved record\n"], Shop.sigfactory(dir, "assumed", "app/models/order.rb")
+      assert_equal [0, row, "1 read taken as a read of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed"))
+      assert_equal [0, "", "0 reads taken as reads of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed", "app/models/order.rb"))
 
       File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", <<~RUBY.gsub(/^(?=.)/, "  ")))
         def upcase_sku
@@ -306,8 +318,8 @@ class ShopTest < Minitest::Test
       assert_equal [1, "sigfactory: took 3 reads as reads of a saved record; sigfactory assumed lists them\n"], [status, err.lines.last]
       assert_includes out, "LineItem#sku can be nil here. upcase_sku runs before the record is saved: it is a before_save callback."
       status, out, err = Shop.sigfactory(dir, "assumed", "--json", "app/models/line_item.rb")
-      rows = out.lines.map { JSON.parse(_1) }
-      assert_equal [0, "3 reads taken as reads of a saved record\n"], [status, err]
+      rows = out.lines.map { JSON.parse(_1) }.reject { _1.key?("assumed") }
+      assert_equal [0, "3 reads taken as reads of a saved record\n"], [status, err.lines.last]
       assert_equal [[18, "unsaved_read", "sku"], [34, nil, nil], [34, "unsaved_read", "order"]], rows.map { [_1["line"], _1["kind"], _1["name"]] }
       assert_equal "Cannot pass a value of type `(::Integer | nil)` as an argument of type `::int`", rows.fetch(1)["message"]
       assert_equal "LineItem#order can be nil if note_size runs before the record is saved. nil has no method note.", rows.fetch(2)["message"]

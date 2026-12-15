@@ -305,6 +305,41 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  FLASH_AND_SESSION = <<~RUBY
+    class CartsController < ActionController::Base
+      def show
+        flash[:notice] = "Saved"
+        flash.now[:alert] = "Wrong"
+        session[:cart_id] = 1
+        session.delete(:cart_id)
+      end
+
+      def wrong = flash.nowww
+    end
+  RUBY
+  SESSION_TYPE = "() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)"
+
+  # The shipped flash and session of a controller, of a test that reads
+  # its request's, and of a view's helper: the three answer the names in
+  # the booted shop, each ahead of the next, and all have the same types.
+  def test_the_shipped_contracts_type_a_controllers_flash_and_session
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/carts_controller.rb", FLASH_AND_SESSION)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      written = { "action_controller/base.rbs" => "  def flash: () -> ::ActionDispatch::Flash::FlashHash\n",
+                  "action_controller/metal.rbs" => "  def session: #{SESSION_TYPE}\n",
+                  "action_view/helpers/controller_helper.rbs" => "  def session: #{SESSION_TYPE}\n" }
+      written.each { |path, line| assert_includes File.read(File.join(dir, "sig/sigfactory", path)), line, path }
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/carts_controller.rb")
+      assert_equal 1, status
+      assert_equal ["app/controllers/carts_controller.rb:9:20: [error] Type `::ActionDispatch::Flash::FlashHash` does not have method `nowww`\n"],
+                   out.lines.grep(/carts_controller/)
+    end
+  end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

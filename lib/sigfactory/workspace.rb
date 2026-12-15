@@ -241,7 +241,10 @@ module Sigfactory
     # in a test helper opens a class of a library or makes a new one, and
     # the booted app does.
     # So is every class and module that a contract's type names: the type
-    # can be written only where the signatures know them.
+    # can be written only where the signatures know them. And so is the
+    # owner of each method a contract types: a module that answers the
+    # name ahead of another owner, as a test helper ahead of a
+    # controller's, keeps that one untyped unless it has the same type.
     # @rbs checked: Array[String]
     # @rbs declared: Declarations
     #: (Array[String], Declarations) -> Array[Facts::Reference]
@@ -258,7 +261,8 @@ module Sigfactory
       none = [] #: Array[String]
       named = Signatures::LIBRARY_CLASSES.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
       opened = outlined.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
-      typed = Contracts.names(@contracts.flat_map(&:typed)).reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      members = @contracts.flat_map(&:typed)
+      typed = (Contracts.names(members) | members.map(&:owner)).reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       (written + named + opened + typed).uniq.sort_by { [_1.path, _1.nesting] }
     end
 

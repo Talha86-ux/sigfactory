@@ -82,7 +82,9 @@ sigfactory は検査対象ファイル内で未解決の定数を収集し、そ
 ### 確かめた型を持つライブラリのメソッド
 
 読み込み済みの RBS に宣言がないことのあるライブラリのメソッドについて、sigfactory はいくつかの型を、確かめたときのメソッドの本体とともに同梱しています。
-いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request` です。
+いまは `ActionController::StrongParameters#params` が `() -> ::ActionController::Parameters`、コントローラの `flash` が `() -> ::ActionDispatch::Flash::FlashHash`、`session` が `() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)`、`ActionController::Metal#request` が `() -> ::ActionDispatch::Request` です。
+セッションはリクエストの `Session` か、コントローラのテストの `ActionController::TestSession` で、後者は `SessionHash` のサブクラスです。
+`ActionDispatch::TestProcess` と `ActionView::Helpers::ControllerHelper` の `flash` と `session` も同じ型です。テストではこの 2 つがコントローラより先にその名前を答えるためです。
 起動したアプリは、そのメソッドのどの本体を持っているか、そしてクラスがその名前をその本体で答えるかを報告します。
 両方が成り立つときだけ、スケルトンにその型を書きます。
 そうでなければメソッドは `untyped` のままで、`sigfactory untyped` が何が違うかを示します。

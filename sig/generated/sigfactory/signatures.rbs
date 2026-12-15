@@ -354,16 +354,28 @@ module Sigfactory
     # rest is the type of each positional a rest parameter takes. options
     # gives a type to each keyword named, and adds the ones the method does
     # not name, for a method that takes its options as a hash: it then
-    # takes any other keyword too.
+    # takes any other keyword too. types gives a type to each required,
+    # optional, or keyword parameter it names.
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs rest: String
     # @rbs options: Hash[String, String]
-    # : (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String]) -> String
-    def self.parameters: (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String]) -> String
+    # @rbs types: Hash[String, String]
+    # : (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String], ?types: Hash[String, String]) -> String
+    def self.parameters: (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String], ?types: Hash[String, String]) -> String
+
+    # A type as a parameter takes it: a proc type in parentheses, so the
+    # name after it is not read as part of its result.
+    # @rbs type: String
+    # : (String) -> String
+    def self.argument: (String) -> String
 
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
       @from_body: Hash[[ String, bool, String ], Facts::Method]?
 
       @variables: Hash[String, Array[Results::Variable]]
@@ -521,6 +533,46 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[Results::Variable]
       def typed_variables: (String) -> Array[Results::Variable]
+
+      # The type of each parameter of the method that the checker's answers
+      # give, by name.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> Hash[String, String]
+      def parameter_types: (String, Facts::Method) -> Hash[String, String]
+
+      # Notes a method of a class or module of the app's own whose parameters
+      # the calls may type: a private instance method, or an initialize.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> void
+      def from_calls: (String, Facts::Method) -> void
+
+      # The methods whose parameters the calls may type, as Parameters takes
+      # them: each with the classes and modules whose instances run it, and
+      # the reason every parameter stays untyped whatever the calls say, nil
+      # where the calls decide. templates says whether the checker reads the
+      # app's templates, where a view calls a helper's methods.
+      # @rbs templates: bool
+      # : (?templates: bool) -> Array[Parameters::Method]
+      def own_parameters: (?templates: bool) -> Array[Parameters::Method]
+
+      # Why something other than a call of new that the checker sees may run
+      # the initialize of the class or module named, nil when nothing can.
+      # callers are the classes that inherit it.
+      # @rbs owner: String
+      # @rbs callers: Array[String]
+      # : (String, Array[String]) -> String?
+      def built: (String, Array[String]) -> String?
+
+      # Why a private method's calls cannot decide its parameters because
+      # another method of the name stands above or below it, nil when none
+      # does: an override shares its callers.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs callers: Array[String]
+      # : (String, String, Array[String]) -> String?
+      def overridden: (String, String, Array[String]) -> String?
 
       # Notes a method of a class or module of the app's own that the
       # skeleton writes from its body alone: its result is untyped unless

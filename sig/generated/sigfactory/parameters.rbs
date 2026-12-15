@@ -1,0 +1,223 @@
+# Generated from lib/sigfactory/parameters.rb with RBS::Inline
+
+module Sigfactory
+  # The parameter types of the app's own private methods and of each
+  # initialize, from every call that can reach the method. It is pure: the
+  # calls the checker reached, the names found in the text of the checked
+  # code, and the methods in; a type or the reason it stays untyped out,
+  # per parameter. It knows no checker, no file, and no Rails.
+  #
+  # A parameter's type is a claim about every caller, so it is written only
+  # when every call that can reach the method is seen, resolved by the
+  # checker, and passes a typed value. Ruby limits who can call a private
+  # method to the instances of its class (an implicit self or `self.`), so
+  # those calls are a fact of the text; `new` hands its arguments to
+  # initialize. Anything that may reach the method without the checker
+  # saying so leaves every parameter untyped, with that place as the
+  # reason.
+  module Parameters
+    # A call the checker read. kind is "typed" when the checker resolved
+    # it, else "untyped" (its receiver is untyped), "no_method", "error",
+    # or "unknown". receiver is the node of the receiver as the parser
+    # names it ("self", "lvar", "const"), nil for a call with none, and
+    # receiver_type the type the checker gave it. reached holds the methods
+    # a typed call reached ("::Shop#price", "::Shop.new"). Each argument
+    # is its node and the type the checker gave it; keywords hold the
+    # `name: value` pairs by name. spread names what keeps the arguments
+    # from being matched to parameters one by one (a splat, a keyword
+    # splat, forwarded arguments), nil when nothing does.
+    class Call < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader kind(): String
+
+      attr_reader receiver(): String?
+
+      attr_reader receiver_type(): String?
+
+      attr_reader reached(): Array[String]
+
+      attr_reader arguments(): Array[[ String, String ]]
+
+      attr_reader keywords(): Hash[String, String]
+
+      attr_reader spread(): String?
+
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?) -> instance
+
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
+    end
+
+    # A name found in the text of the checked code: a symbol or a string
+    # that something may call by name ("symbol", "string"), or a call of
+    # the send family whose name is no literal ("dynamic"). owner is the
+    # class or module it is written in ("::Shop"), nil at the top.
+    class Name < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String?
+
+      attr_reader name(): String?
+
+      attr_reader how(): String
+
+      def self.new: (String path, Integer line, String? owner, String? name, String how) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String?, how: String) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :name, :how ]
+
+      def members: () -> [ :path, :line, :owner, :name, :how ]
+    end
+
+    # A method whose parameters may be typed here: a private instance
+    # method, or an initialize. callers holds the classes and modules whose
+    # instances run it: its owner and every one that inherits or includes
+    # it. open is the reason every parameter stays untyped whatever the
+    # calls say, nil when the calls decide.
+    class Method < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader parameters(): Array[Facts::Parameter]
+
+      attr_reader callers(): Array[String]
+
+      attr_reader open(): String?
+
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open ]
+    end
+
+    # What was decided for one parameter: its type, or nil with the reason.
+    class Decision < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String
+
+      attr_reader parameter(): String
+
+      attr_reader type(): String?
+
+      attr_reader reason(): String?
+
+      def self.new: (String owner, String method, String parameter, String? type, String? reason) -> instance
+                  | (owner: String, method: String, parameter: String, type: String?, reason: String?) -> instance
+
+      def self.members: () -> [ :owner, :method, :parameter, :type, :reason ]
+
+      def members: () -> [ :owner, :method, :parameter, :type, :reason ]
+    end
+
+    # The calls that hand a method its name as a value: one of these with
+    # a name that is no literal may call any private method of self, or of
+    # its receiver.
+    BY_NAME: Array[String]
+
+    # Calls whose symbols name a method only to change how it is called:
+    # `private :price` does not call price.
+    VISIBILITY: Array[String]
+
+    # The types of a receiver that may be an instance of any class.
+    ANY: Array[String]
+
+    # The kinds of parameters a type is written for. A rest, a keyword
+    # rest, and a block stay untyped.
+    TYPED_KINDS: Array[String]
+
+    # The decisions for the parameters of the methods.
+    # @rbs methods: Array[Method]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # : (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
+
+    # The methods a call of the method reaches as the checker names them.
+    # @rbs method: Method
+    # : (Method) -> String
+    def self.target: (Method) -> String
+
+    # The name a caller writes to reach the method.
+    # @rbs method: Method
+    # : (Method) -> String
+    def self.called_as: (Method) -> String
+
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.reaching: (Method, Hash[String, Array[Call]]) -> Array[Call]
+
+    # The first reason a call may reach the method without the checker
+    # saying so, or nil when every call that can reach it is one the
+    # checker resolved.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+
+    # Whether the call hands a method name that is no literal to the send
+    # family on a receiver that may be an instance of one of the callers.
+    # A call on self or with no receiver is read from the text instead.
+    # @rbs call: Call
+    # @rbs callers: Set[String]
+    # : (Call, Set[String]) -> bool
+    def self.by_name_on_any?: (Call, Set[String]) -> bool
+
+    # Whether the call may make an instance of one of the callers other
+    # than through their new: `Class.new(C)` makes a class that inherits
+    # C's initialize, and `C.allocate` an instance with no initialize run
+    # at all. An untyped class may be any of them.
+    # @rbs call: Call
+    # @rbs callers: Set[String]
+    # : (Call, Set[String]) -> bool
+    def self.builds?: (Call, Set[String]) -> bool
+
+    # For each typed parameter, the union of what the calls pass, or nil
+    # and the first reason it cannot be.
+    # @rbs method: Method
+    # @rbs calls: Array[Call]
+    # : (Method, Array[Call]) -> Array[[String, [String?, String?]]]
+    def self.types: (Method, Array[Call]) -> Array[[ String, [ String?, String? ] ]]
+
+    # The type each typed parameter gets from the call, nil for one the
+    # call leaves to its default; nil for the whole when the arguments do
+    # not fit the parameters, as Ruby would raise.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Hash[String, String?]?
+    def self.match: (Array[Facts::Parameter], Call) -> Hash[String, String?]?
+
+    # The names in a text that something may call: each symbol and each
+    # plain string written as an argument of a call or as a value, and each
+    # call of the send family on self whose name is no literal, with the
+    # class or module it is written in. A symbol that is a hash's key or a
+    # keyword, or that a visibility call names, calls nothing.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[Name]
+    def self.names_in: (String, String) -> Array[Name]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs path: String
+    # @rbs found: Array[Name]
+    # @rbs quiet: bool
+    # : (Prism::Node, Array[String], String, Array[Name], bool) -> void
+    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool) -> void
+  end
+end

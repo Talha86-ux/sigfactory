@@ -246,7 +246,8 @@ module Sigfactory
 
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their
-    # instance variables, writes those, and asks again, until a round
+    # instance variables, and the types every call passes to a private
+    # method or to new, writes those, and asks again, until a round
     # changes nothing or ROUNDS have run. Each type is one the checker
     # accepted the code at over the signatures it read, so the code holds
     # it by construction. settled names the variables that every way into

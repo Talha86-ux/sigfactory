@@ -52,6 +52,12 @@ module Sigfactory
     # : (Hash[String, untyped]) -> Array[Results::Assignment]
     def self.assignments_from: (Hash[String, untyped]) -> Array[Results::Assignment]
 
+    # The calls of a file of the document, as Parameters reads them. A
+    # call scarp builds for the checker's own use is no call of the code.
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Parameters::Call]
+    def self.calls_from: (Hash[String, untyped]) -> Array[Parameters::Call]
+
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
@@ -68,6 +74,10 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
+
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Parameters::Call]
+    def calls: (?Array[String]) -> Array[Parameters::Call]
 
     # A Steep project that reads the files as this one does. Where scarp
     # prints results, they still lack two things the rounds need: the type

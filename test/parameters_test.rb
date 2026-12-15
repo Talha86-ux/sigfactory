@@ -1,0 +1,171 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/parameters"
+
+# Parameters decides each parameter of a private method or an initialize
+# from the calls the checker reached and the names in the checked text,
+# with no checker, no file, and no Rails. Each way a call may reach the
+# method without the checker saying so leaves every parameter untyped,
+# with the place as the reason.
+class ParametersTest < Minitest::Test
+  P = Sigfactory::Parameters
+  F = Sigfactory::Facts
+  PATH = "app/models/crate.rb"
+
+  def parameter(kind, name) = F::Parameter.new(kind: kind, name: name)
+
+  def method(name = "pack", parameters = [parameter("req", "item")], open: nil, owner: "::Crate", callers: ["::Crate"])
+    P::Method.new(owner: owner, name: name, parameters: parameters, callers: callers, open: open)
+  end
+
+  def call(name = "pack", arguments = [["int", "::Integer"]], line: 3, kind: "typed", reached: ["::Crate##{name}"], receiver: nil,
+           receiver_type: nil, keywords: {}, spread: nil)
+    P::Call.new(path: PATH, line: line, name: name, kind: kind, receiver: receiver, receiver_type: receiver_type, reached: reached,
+                arguments: arguments, keywords: keywords, spread: spread)
+  end
+
+  def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
+
+  def test_a_parameter_gets_the_union_of_what_every_call_passes
+    calls = [call, call("pack", [["str", "::String"]], line: 4), call("pack", [["nil", "nil"]], line: 5)]
+    assert_equal({ "item" => "::Integer | ::String | nil" }, decide(method, calls))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, call(line: 9)]), "no call passes nil, so no nil")
+  end
+
+  def test_initialize_takes_the_calls_of_new
+    found = method("initialize", [parameter("req", "base"), parameter("key", "step")])
+    calls = [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const", keywords: { "step" => "::Float" })]
+    assert_equal({ "base" => "::Integer", "step" => "::Float" }, decide(found, calls))
+  end
+
+  def test_positional_arguments_fill_required_ones_first_then_optional_ones_in_order
+    found = method("pack", [parameter("req", "a"), parameter("opt", "b"), parameter("opt", "c"), parameter("req", "d")])
+    calls = [call("pack", [["int", "::Integer"], ["str", "::String"], ["sym", "::Symbol"], ["float", "::Float"]])]
+    assert_equal({ "a" => "::Integer", "b" => "::String", "c" => "::Symbol", "d" => "::Float" }, decide(found, calls))
+    calls << call("pack", [["int", "::Integer"], ["str", "::String"], ["float", "::Float"]], line: 7)
+    assert_equal "the call at app/models/crate.rb:7 leaves it to its default, so sigfactory leaves it untyped", decide(found, calls).fetch("c")
+    assert_equal "::Float", decide(found, calls).fetch("d")
+  end
+
+  def test_a_rest_takes_what_is_left_and_stays_untyped_itself
+    found = method("pack", [parameter("req", "a"), parameter("rest", "more"), parameter("req", "z")])
+    calls = [call("pack", [["int", "::Integer"], ["str", "::String"], ["str", "::String"], ["sym", "::Symbol"]])]
+    assert_equal({ "a" => "::Integer", "z" => "::Symbol" }, decide(found, calls))
+  end
+
+  def test_each_parameter_is_decided_alone
+    found = method("pack", [parameter("req", "a"), parameter("req", "b")])
+    calls = [call("pack", [["int", "::Integer"], ["lvar", "untyped"]])]
+    assert_equal({ "a" => "::Integer", "b" => "the value passed at app/models/crate.rb:3 is untyped, so sigfactory leaves it untyped" }, decide(found, calls))
+  end
+
+  def test_a_value_that_means_another_type_in_each_class_is_not_written
+    assert_equal({ "item" => "the value passed at app/models/crate.rb:3 is self, which sigfactory does not write as a type, so sigfactory leaves it untyped" },
+                 decide(method, [call("pack", [["self", "self"]])]))
+  end
+
+  def test_a_spread_call_leaves_every_parameter_untyped
+    reason = "the call at app/models/crate.rb:3 passes a splat, which sigfactory does not match to parameters, so sigfactory leaves it untyped"
+    assert_equal({ "item" => reason }, decide(method, [call("pack", [], spread: "a splat")]))
+  end
+
+  def test_arguments_that_do_not_fit_leave_every_parameter_untyped
+    reason = "the arguments of the call at app/models/crate.rb:3 do not match its parameters, so sigfactory leaves it untyped"
+    assert_equal({ "item" => reason }, decide(method, [call("pack", [["int", "::Integer"], ["int", "::Integer"]])]))
+    found = method("pack", [parameter("keyreq", "size")])
+    assert_equal({ "size" => reason }, decide(found, [call("pack", [])]))
+    assert_equal({ "size" => reason }, decide(found, [call("pack", [], keywords: { "size" => "::Integer", "other" => "::Integer" })]))
+  end
+
+  def test_rests_and_blocks_get_no_decision
+    found = method("pack", [parameter("rest", "items"), parameter("keyrest", "options"), parameter("block", "blk")])
+    assert_empty P.decide([found], [call], [])
+  end
+
+  def test_a_method_open_from_the_start_leaves_every_parameter_untyped
+    assert_equal({ "item" => "it overrides ::Box#pack, so sigfactory leaves its parameters untyped" },
+                 decide(method(open: "it overrides ::Box#pack, so sigfactory leaves its parameters untyped"), [call]))
+  end
+
+  def test_no_call_leaves_it_untyped
+    assert_equal({ "item" => "no call the checker read reaches it, so sigfactory leaves its parameters untyped" }, decide(method, []))
+  end
+
+  def test_a_symbol_or_a_string_of_the_name_opens_it
+    symbol = P::Name.new(path: PATH, line: 2, owner: "::Other", name: "pack", how: "symbol")
+    assert_equal({ "item" => ":pack at app/models/crate.rb:2 names it, and something may call it by that name, so sigfactory leaves its parameters untyped" },
+                 decide(method, [call], [symbol]))
+    string = symbol.with(how: "string")
+    assert_equal({ "item" => "\"pack\" at app/models/crate.rb:2 names it, and something may call it by that name, so sigfactory leaves its parameters untyped" },
+                 decide(method, [call], [string]))
+  end
+
+  def test_a_send_by_a_name_that_is_no_literal_opens_the_private_methods_of_its_class_and_no_other
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic")
+    assert_equal({ "item" => "a call at app/models/crate.rb:8 names the method it calls at run time, so sigfactory leaves its parameters untyped" },
+                 decide(method, [call], [dynamic]))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic.with(owner: "::Shelf")]))
+  end
+
+  def test_a_send_on_a_receiver_that_may_be_one_of_its_classes_opens_it
+    sent = call("public_send", [["lvar", "::Symbol"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "::Crate | nil")
+    reason = "a call of public_send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => reason }, decide(method, [call, sent]))
+    assert_equal({ "item" => reason }, decide(method, [call, sent.with(kind: "untyped", reached: [])]))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(receiver_type: "::Shelf")]))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"]])]), "a literal name is read from the text")
+  end
+
+  def test_a_call_of_the_name_the_checker_could_not_resolve_opens_it
+    reason = "the checker could not resolve the call at app/models/crate.rb:5 (untyped), which may reach it, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => reason }, decide(method, [call, call(line: 5, kind: "untyped", reached: [])]))
+    assert_equal({ "item" => reason }, decide(method, [call, call(line: 5, kind: "untyped", reached: [], receiver: "self")]))
+    assert_equal({ "item" => "::Integer" }, decide(method, [call, call(line: 5, kind: "untyped", reached: [], receiver: "lvar")]),
+                 "a private method is called through self alone")
+  end
+
+  def test_new_on_an_untyped_receiver_opens_every_initialize
+    found = method("initialize")
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const"), call("new", line: 5, kind: "untyped", reached: [], receiver: "lvar")]
+    assert_equal({ "item" => "the checker could not resolve the call at app/models/crate.rb:5 (untyped), which may reach it, so sigfactory leaves its parameters untyped" },
+                 decide(found, calls))
+  end
+
+  def test_a_class_made_from_it_or_an_instance_allocated_opens_its_initialize
+    found = method("initialize", callers: ["::Crate", "::Tin"])
+    made = call("new", [["const", "singleton(::Tin)"]], line: 6, reached: ["::Class.new"], receiver: "const", receiver_type: "singleton(::Class)")
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const")]
+    reason = "new at app/models/crate.rb:6 may build an instance without a call of new sigfactory sees, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => reason }, decide(found, calls + [made]))
+    assert_equal({ "item" => "::Integer" }, decide(found, calls + [made.with(arguments: [["const", "singleton(::Shelf)"]])]))
+    assert_equal({ "item" => "::Integer" }, decide(found, calls + [made.with(arguments: [])]), "Class.new with no superclass makes no Crate")
+    allocated = call("allocate", [], line: 6, reached: ["::Class#allocate"], receiver: "const", receiver_type: "singleton(::Crate)")
+    assert_equal({ "item" => reason.sub("new at", "allocate at") }, decide(found, calls + [allocated]))
+  end
+
+  def test_names_in_finds_symbols_strings_and_sends_by_a_name_that_is_no_literal
+    text = <<~RUBY
+      module Store
+        class Crate
+          before_save :pack
+          private :hidden
+          LABEL = "wrap"
+
+          def go(name) = send(name)
+          def literal = send(:fixed)
+          def other(box) = box.send(name)
+          def keyed = run(size: 1, mode: :fast)
+        end
+      end
+    RUBY
+    found = P.names_in(PATH, text).map { [_1.line, _1.owner, _1.name, _1.how] }
+    assert_equal [
+      [3, "::Store::Crate", "pack", "symbol"],
+      [5, "::Store::Crate", "wrap", "string"],
+      [7, "::Store::Crate", nil, "dynamic"],
+      [8, "::Store::Crate", "fixed", "symbol"],
+      [10, "::Store::Crate", "fast", "symbol"]
+    ], found
+  end
+end

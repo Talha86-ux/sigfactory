@@ -76,7 +76,7 @@ class ResultsPropertyTest < Minitest::Test
         R::Decision.new(owner: owner, name: tc.draw(sampled_from(%w[heading subscribed call label])), singleton: tc.draw(booleans), type: nil, reason: "a reason")
       end
       variables = tc.draw(arrays(sampled_from(owners), max_size: 3)).map { R::Variable.new(owner: _1, name: "@lid", type: nil, reason: "a reason") }
-      written = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], R::Decisions.new(methods: methods.uniq, variables: variables.uniq))
+      written = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], R::Decisions.new(methods: methods.uniq, variables: variables.uniq, parameters: []))
       assert_equal plain, written
     end
   end

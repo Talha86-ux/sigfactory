@@ -95,6 +95,35 @@ module Sigfactory
       end
     end
 
+    # The calls of a file of the document, as Parameters reads them. A
+    # call scarp builds for the checker's own use is no call of the code.
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Array[Parameters::Call]
+    def self.calls_from(file)
+      path = file.fetch("path")
+      (file["calls"] || []).reject { _1["built"] }.sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line"), _1.dig("end", "column")] }.map do |entry|
+        kind = entry["kind"] || "unknown"
+        arguments = [] #: Array[[String, String]]
+        spread = nil #: String?
+        (entry["arguments"] || []).each do |argument|
+          node = argument.fetch("node")
+          case node
+          when "splat" then spread ||= "a splat"
+          when "forwarded_args", "forwarded_restarg", "forwarded_kwrestarg" then spread ||= "forwarded arguments"
+          else arguments << [node, argument["type"] || "untyped"]
+          end
+        end
+        spread ||= "a keyword splat" unless (entry["keyword_splats"] || []).empty?
+        receiver = entry["receiver"]
+        Parameters::Call.new(
+          path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
+          receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
+          reached: kind == "typed" ? (entry["method_decls"] || []).uniq.sort : [],
+          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread
+        )
+      end
+    end
+
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
@@ -151,6 +180,19 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         self.class.assignments_from(file)
+      end
+    end
+
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Parameters::Call]
+    def calls(paths = [])
+      files = @files || check
+      files.keys.sort.flat_map do |path|
+        file = files.fetch(path)
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] if @templates.key?(path)
+
+        self.class.calls_from(file)
       end
     end
 

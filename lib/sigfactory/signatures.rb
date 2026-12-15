@@ -5,6 +5,7 @@ require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
 require_relative "outline"
+require_relative "parameters"
 require_relative "registry"
 require_relative "results"
 require_relative "templates"
@@ -557,12 +558,14 @@ module Sigfactory
     # rest is the type of each positional a rest parameter takes. options
     # gives a type to each keyword named, and adds the ones the method does
     # not name, for a method that takes its options as a hash: it then
-    # takes any other keyword too.
+    # takes any other keyword too. types gives a type to each required,
+    # optional, or keyword parameter it names.
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs rest: String
     # @rbs options: Hash[String, String]
-    #: (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String]) -> String
-    def self.parameters(parameters, rest: "untyped", options: {})
+    # @rbs types: Hash[String, String]
+    #: (Array[Facts::Parameter], ?rest: String, ?options: Hash[String, String], ?types: Hash[String, String]) -> String
+    def self.parameters(parameters, rest: "untyped", options: {}, types: {})
       positional = [] #: Array[String]
       keywords = {} #: Hash[String, String]
       # 0 while the required ones lead, 1 after an optional, 2 after a rest.
@@ -572,14 +575,15 @@ module Sigfactory
       parameters.each do |parameter|
         raw = parameter.name
         name = raw && raw.match?(PARAMETER) ? " #{raw}" : ""
+        type = Signatures.argument(types.fetch(raw.to_s, "untyped"))
         case parameter.kind
-        when "req" then stage.zero? ? positional << "untyped#{name}" : spellable = false
-        when "opt" then stage <= 1 ? positional << "?untyped#{name}" : spellable = false
+        when "req" then stage.zero? ? positional << "#{type}#{name}" : spellable = false
+        when "opt" then stage <= 1 ? positional << "?#{type}#{name}" : spellable = false
         when "rest" then stage <= 1 ? positional << "*#{rest}#{name}" : spellable = false
         when "keyreq", "key"
           keyword = raw.to_s
           if keyword.match?(KEYWORD) && !keywords.key?(keyword)
-            keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: #{options.fetch(keyword, "untyped")}"
+            keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: #{options.fetch(keyword) { Signatures.argument(types.fetch(keyword, "untyped")) }}"
           else
             others ||= ""
           end
@@ -599,6 +603,12 @@ module Sigfactory
       "(#{list.join(", ")})"
     end
 
+    # A type as a parameter takes it: a proc type in parentheses, so the
+    # name after it is not read as part of its result.
+    # @rbs type: String
+    #: (String) -> String
+    def self.argument(type) = type.start_with?("^") ? "(#{type})" : type
+
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
@@ -615,6 +625,8 @@ module Sigfactory
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
+      # @rbs @from_calls: Hash[[String, String], Facts::Method]?
+      # @rbs @parameters: Hash[[String, String], Hash[String, String]]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -675,6 +687,13 @@ module Sigfactory
         @contracted = contracted(Contracts.standing(contracts, merged.bodies), merged.typed_methods)
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
+        @parameters = {} #: Hash[[String, String], Hash[String, String]]
+        decisions.parameters.each do |decision|
+          type = decision.type
+          (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
+          reason = decision.reason or next
+          leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", reason)
+        end
         decisions.methods.each do |decision|
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "method #{"self." if decision.singleton}#{decision.name}", reason)
@@ -831,6 +850,93 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> Array[Results::Variable]
       def typed_variables(owner) = (@variables.fetch("::#{owner}", nil) || []).select(&:type)
+
+      # The type of each parameter of the method that the checker's answers
+      # give, by name.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> Hash[String, String]
+      def parameter_types(owner, method)
+        none = {} #: Hash[String, String]
+        method.singleton ? none : @parameters.fetch(["::#{owner}", method.name], none)
+      end
+
+      # Notes a method of a class or module of the app's own whose parameters
+      # the calls may type: a private instance method, or an initialize.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> void
+      def from_calls(owner, method)
+        return if method.singleton || (method.visibility != "private" && method.name != "initialize")
+
+        found = (@from_calls ||= {}) #: Hash[[String, String], Facts::Method]
+        found[[owner, method.name]] = method
+      end
+
+      # The methods whose parameters the calls may type, as Parameters takes
+      # them: each with the classes and modules whose instances run it, and
+      # the reason every parameter stays untyped whatever the calls say, nil
+      # where the calls decide. templates says whether the checker reads the
+      # app's templates, where a view calls a helper's methods.
+      # @rbs templates: bool
+      #: (?templates: bool) -> Array[Parameters::Method]
+      def own_parameters(templates: false)
+        found = @from_calls || {} #: Hash[[String, String], Facts::Method]
+        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
+        # A class that extends a module runs its methods on itself.
+        reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
+        helpers = (@facts.views || []).flat_map(&:helpers).to_set
+        found.keys.sort.map do |key|
+          owner, name = key
+          callers = own.select { reach.fetch(_1).include?(owner) }
+          reason = name == "initialize" ? built(owner, callers) : overridden(owner, name, callers)
+          if reason.nil? && !templates && helpers.include?(owner)
+            reason = "a view mixes in #{owner}, and the check does not read the templates that may call it"
+          end
+          Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
+                                 callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped")
+        end
+      end
+
+      # Why something other than a call of new that the checker sees may run
+      # the initialize of the class or module named, nil when nothing can.
+      # callers are the classes that inherit it.
+      # @rbs owner: String
+      # @rbs callers: Array[String]
+      #: (String, Array[String]) -> String?
+      def built(owner, callers)
+        found = namespace_of(owner)
+        return "it is the initialize of a module, which runs through super from each class that includes it" if found.kind == "module"
+        return "#{owner} is a #{found.record&.kind} class, whose new hands initialize what it takes" if found.record
+
+        outside = superclasses(owner).find { @facts.namespace(_1).nil? || outside?(_1) }
+        return "#{owner} inherits from #{outside}, whose code may build it" if outside
+
+        maker = [owner, *superclasses(owner)].find { |name| namespace_of(name).defined_methods.any? { _1.singleton && %w[new allocate].include?(_1.name) } }
+        return "#{maker} defines its own new or allocate" if maker
+
+        below = callers.find { |name| name != owner && namespace_of(name).defined_methods.any? { !_1.singleton && _1.name == "initialize" } }
+        return "the initialize of #{below} may reach it through super" if below
+
+        nil
+      end
+
+      # Why a private method's calls cannot decide its parameters because
+      # another method of the name stands above or below it, nil when none
+      # does: an override shares its callers.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs callers: Array[String]
+      #: (String, String, Array[String]) -> String?
+      def overridden(owner, name, callers)
+        above = ancestors_of(owner, false).find { |ancestor, _| answers?(ancestor, :instance, name) }&.first
+        return "it overrides #{above}##{name}" if above
+
+        below = callers.find { |other| other != owner && namespace_of(other).defined_methods.any? { !_1.singleton && _1.name == name } }
+        return "#{below}##{name} overrides it" if below
+
+        nil
+      end
 
       # Notes a method of a class or module of the app's own that the
       # skeleton writes from its body alone: its result is untyped unless
@@ -1919,8 +2025,9 @@ module Sigfactory
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
           @writer.from_body(@name, method) unless initialize || @writer.outside?(@name)
+          @writer.from_calls(@name, method) unless @writer.outside?(@name)
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
-          "#{head}#{Signatures.parameters(method.parameters)} #{block} -> #{result}"
+          "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
         end
       end
 

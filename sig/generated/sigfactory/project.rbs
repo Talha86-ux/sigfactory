@@ -153,6 +153,10 @@ module Sigfactory
     # : (String) -> bool
     def reads?: (String) -> bool
 
+    # Whether the checker reads the app's templates, as `templating` hands them.
+    # : () -> bool
+    def reads_templates?: () -> bool
+
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
     # target when none does: what a signature written there can name.
@@ -202,6 +206,13 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
+
+    # Every call Steep type checked in the given files, or in every file the
+    # Steepfile checks, with the methods it reached and the type of each
+    # argument. Reuses the typing from an earlier check.
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Parameters::Call]
+    def calls: (?Array[String]) -> Array[Parameters::Call]
 
     # A project that answers results and assignments, reading the files
     # as this one does: this one.
@@ -410,6 +421,22 @@ module Sigfactory
     # @rbs path: Pathname
     # : (Pathname) -> Array[Results::Result]
     def source_results: (Pathname) -> Array[Results::Result]
+
+    # The kinds of call Steep's typing records, as Parameters names them.
+    CALL_KINDS: Hash[String, String]
+
+    # @rbs path: Pathname
+    # : (Pathname) -> Array[Parameters::Call]
+    def source_calls: (Pathname) -> Array[Parameters::Call]
+
+    # The call as Parameters reads it. Steep records a call with a block on
+    # the block, and a call it could not read as unknown.
+    # @rbs path: String
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (String, untyped, untyped, Hash[untyped, untyped]) -> Parameters::Call
+    def call_site: (String, untyped, untyped, Hash[untyped, untyped]) -> Parameters::Call
 
     # Whether a def sits directly inside a `class << self` scope. Steep's
     # source index records those defs as InstanceMethodName, so the scope

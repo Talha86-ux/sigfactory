@@ -4,6 +4,7 @@
 require "set"
 require "steep"
 require_relative "implements"
+require_relative "parameters"
 require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
@@ -233,6 +234,10 @@ module Sigfactory
     #: (String) -> bool
     def reads?(path) = @steep.targets.any? { _1.possible_signature_file?(Pathname(path)) }
 
+    # Whether the checker reads the app's templates, as `templating` hands them.
+    #: () -> bool
+    def reads_templates? = !@templates.empty?
+
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
     # target when none does: what a signature written there can name.
@@ -323,6 +328,15 @@ module Sigfactory
       checked_sources(paths).flat_map { source_assignments(_1) }
     end
 
+    # Every call Steep type checked in the given files, or in every file the
+    # Steepfile checks, with the methods it reached and the type of each
+    # argument. Reuses the typing from an earlier check.
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Parameters::Call]
+    def calls(paths = [])
+      checked_sources(paths).flat_map { source_calls(_1) }
+    end
+    
     # A project that answers results and assignments, reading the files
     # as this one does: this one.
     #: () -> Project
@@ -794,6 +808,72 @@ module Sigfactory
         end
       end
       entries.sort_by(&:first).map(&:last)
+    end
+
+    # The kinds of call Steep's typing records, as Parameters names them.
+    CALL_KINDS = {
+      "Steep::TypeInference::MethodCall::Typed" => "typed",
+      "Steep::TypeInference::MethodCall::Untyped" => "untyped",
+      "Steep::TypeInference::MethodCall::NoMethodError" => "no_method",
+      "Steep::TypeInference::MethodCall::Error" => "error"
+    }.freeze #: Hash[String, String]
+
+    # @rbs path: Pathname
+    #: (Pathname) -> Array[Parameters::Call]
+    def source_calls(path)
+      file = service.source_files.fetch(path)
+      typing = file.typing
+      root = file.node
+      return [] unless typing && root
+
+      parents = parents_of(root)
+      [root, *parents.keys].select { %i[send csend].include?(_1.type) }
+                           .sort_by { [_1.location.expression.begin_pos, _1.location.expression.end_pos] }
+                           .map { call_site(path.to_s, _1, typing, parents) }
+    end
+
+    # The call as Parameters reads it. Steep records a call with a block on
+    # the block, and a call it could not read as unknown.
+    # @rbs path: String
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (String, untyped, untyped, Hash[untyped, untyped]) -> Parameters::Call
+    def call_site(path, node, typing, parents)
+      parent = parents[node]
+      holder = parent && %i[block numblock itblock].include?(parent.type) && parent.children[0].equal?(node) ? parent : node
+      call = begin
+        typing.call_of(node: holder)
+      rescue Steep::Typing::UnknownNodeError
+        nil
+      end
+      kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
+      reached = kind == "typed" ? call.method_decls.map { _1.method_name.to_s }.uniq.sort : [] #: Array[String]
+      receiver = node.children[0]
+      arguments = [] #: Array[[String, String]]
+      keywords = {} #: Hash[String, String]
+      spread = nil #: String?
+      node.children.drop(2).each do |argument|
+        case argument.type
+        when :kwargs
+          argument.children.each do |pair|
+            if pair.type == :pair && pair.children[0].type == :sym
+              keywords[pair.children[0].children[0].to_s] = type_of(pair.children[1], typing)
+            else
+              spread ||= "a keyword splat"
+            end
+          end
+        when :block_pass then nil
+        when :splat then spread ||= "a splat"
+        when :forwarded_args, :forwarded_restarg, :forwarded_kwrestarg then spread ||= "forwarded arguments"
+        else arguments << [argument.type.to_s, type_of(argument, typing)]
+        end
+      end
+      Parameters::Call.new(
+        path: path, line: node.location.line, name: node.children[1].to_s, kind: kind,
+        receiver: receiver&.type&.to_s, receiver_type: receiver && call.respond_to?(:receiver_type) ? call.receiver_type.to_s : nil,
+        reached: reached, arguments: arguments, keywords: keywords, spread: spread
+      )
     end
 
     # Whether a def sits directly inside a `class << self` scope. Steep's

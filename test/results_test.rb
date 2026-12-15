@@ -145,9 +145,9 @@ class ResultsTest < Minitest::Test
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why")
     variable = R::Variable.new(owner: OWNER, name: "@weight", type: "::Integer | nil", reason: nil)
-    assert R.settled?(R::Decisions.new(methods: [one, two], variables: [variable]), R::Decisions.new(methods: [two, one], variables: [variable]))
-    refute R.settled?(R::Decisions.new(methods: [one], variables: [variable]), R::Decisions.new(methods: [one.with(type: "::Float")], variables: [variable]))
-    refute R.settled?(R::Decisions.new(methods: [one], variables: []), R::Decisions.new(methods: [one], variables: [variable]))
+    assert R.settled?(R::Decisions.new(methods: [one, two], variables: [variable], parameters: []), R::Decisions.new(methods: [two, one], variables: [variable], parameters: []))
+    refute R.settled?(R::Decisions.new(methods: [one], variables: [variable], parameters: []), R::Decisions.new(methods: [one.with(type: "::Float")], variables: [variable], parameters: []))
+    refute R.settled?(R::Decisions.new(methods: [one], variables: [], parameters: []), R::Decisions.new(methods: [one], variables: [variable], parameters: []))
   end
 
   def test_signatures_write_the_decisions_and_list_what_stays_untyped
@@ -156,7 +156,8 @@ class ResultsTest < Minitest::Test
                 R::Decision.new(owner: "::OrderChannel", name: "subscribed", singleton: false, type: nil, reason: "the checker read no def of it")],
       variables: [R::Variable.new(owner: "::OrderChannel", name: "@customer", type: "::Customer | nil", reason: nil),
                   R::Variable.new(owner: "::OrderListing", name: "@rows", type: "::Array[::Order]", reason: nil),
-                  R::Variable.new(owner: "::OrderChannel", name: "@stream", type: nil, reason: "a module writes it")]
+                  R::Variable.new(owner: "::OrderChannel", name: "@stream", type: nil, reason: "a module writes it")],
+      parameters: []
     )
     writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [], decisions)
     assert_equal <<~RBS, writer.files.fetch("order_channel.rbs")

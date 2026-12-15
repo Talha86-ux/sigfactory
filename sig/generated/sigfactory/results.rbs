@@ -139,18 +139,21 @@ module Sigfactory
       def members: () -> [ :owner, :name, :type, :reason ]
     end
 
-    # What Signatures writes from: every decision of a round.
+    # What Signatures writes from: every decision of a round. parameters
+    # are Parameters' decisions, each for a parameter of a method.
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
       attr_reader variables(): Array[Variable]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable]) -> instance
+      attr_reader parameters(): Array[Parameters::Decision]
 
-      def self.members: () -> [ :methods, :variables ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision]) -> instance
 
-      def members: () -> [ :methods, :variables ]
+      def self.members: () -> [ :methods, :variables, :parameters ]
+
+      def members: () -> [ :methods, :variables, :parameters ]
     end
 
     NONE: Decisions
@@ -212,8 +215,8 @@ module Sigfactory
     # : (Array[Assignment], bool, bool) -> [String?, String?]
     def self.variable: (Array[Assignment], bool, bool) -> [ String?, String? ]
 
-    # Whether a round changed nothing: the same decisions and variables,
-    # in any order.
+    # Whether a round changed nothing: the same decisions, variables, and
+    # parameters, in any order.
     # @rbs before: Decisions
     # @rbs after: Decisions
     # : (Decisions, Decisions) -> bool

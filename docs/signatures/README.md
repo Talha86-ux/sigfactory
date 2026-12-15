@@ -84,7 +84,22 @@ end
 - A value is untyped where a call in it chose one of several overloads by an untyped argument: the checker takes the first overload such an argument fits, so `Array(value)` with an untyped `value` would get the empty tuple of `Array(nil)`.
 - A value is untyped where one of the values it can end with is untyped: the checker joins `y` of `if x then y end` with `nil` into `nil` when `y` is untyped.
 - A predicate's type, such as the result of `nil?`, is written as `bool`.
-- Nothing is typed from a call site.
+- A result type is never taken from a call site.
+
+The same rounds type the parameters of the app's own private methods and of each `initialize` from every call that reaches them:
+
+```rbs
+class ::Tally
+  def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void
+  private def scaled: (::Integer | nil value, ::Integer by) ?{ (?) -> untyped } -> ::Integer
+end
+```
+
+- Ruby lets only the instances of a class call its private method, so every call of it is a call the checker reads. `Tally.new(3, 2)` hands its arguments to `initialize`, also through a subclass that has no `initialize` of its own.
+- A parameter gets the union of the types of the values every call passes, and `nil` only when a call passes `nil` or a value that may be `nil`. A typed parameter types the body, so the next round can type more.
+- A parameter stays untyped when one call passes an untyped value, or leaves it to its default. All the parameters of the method stay untyped when a call passes a splat, a keyword splat, or forwarded arguments; when the method has no call the checker read; and when something may reach it without the checker saying so: a symbol or a string of its name anywhere in the checked code (`before_save :pack`), a `send` or `method` in its class whose name is no literal, a `send` on a receiver that may be one of its instances, a call of the name the checker could not resolve, or a method of the same name above or below it. A helper module's methods stay untyped while the check does not read the templates.
+- An `initialize` stays untyped where something may build the class without a call of `new` that the checker resolves: a `new` on an untyped receiver anywhere, `Class.new` of the class, `allocate`, a module's or a `Data` or `Struct` class's `initialize`, a class that inherits from a library class (a model, a controller, a job, an exception), a class that defines its own `new`, and a subclass's `initialize` that may reach it through `super`.
+- A rest, a keyword rest, and a block parameter stay untyped, and so do the parameters of public methods.
 
 `sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
 

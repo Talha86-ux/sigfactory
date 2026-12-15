@@ -172,7 +172,9 @@ module Sigfactory
       unless done.rounds.zero?
         methods = done.decisions.methods.count(&:type)
         variables = done.decisions.variables.count(&:type)
-        said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies in #{count(done.rounds, "round")}"
+        parameters = done.decisions.parameters.count(&:type)
+        said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
+                "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       [done.touched, done.decisions, said]

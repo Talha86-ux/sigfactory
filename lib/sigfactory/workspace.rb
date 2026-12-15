@@ -14,6 +14,7 @@ require_relative "false_signatures"
 require_relative "init"
 require_relative "inputs"
 require_relative "outline"
+require_relative "parameters"
 require_relative "results"
 require_relative "signatures"
 
@@ -403,7 +404,8 @@ module Sigfactory
 
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their
-    # instance variables, writes those, and asks again, until a round
+    # instance variables, and the types every call passes to a private
+    # method or to new, writes those, and asks again, until a round
     # changes nothing or ROUNDS have run. Each type is one the checker
     # accepted the code at over the signatures it read, so the code holds
     # it by construction. settled names the variables that every way into
@@ -426,6 +428,8 @@ module Sigfactory
 
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes)
       methods = writer.own_methods
+      takers = writer.own_parameters(templates: project.reads_templates?)
+      names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
@@ -438,12 +442,14 @@ module Sigfactory
         project.reread
         results = project.results(checked)
         assignments = project.assignments(checked)
+        calls = project.calls(checked)
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks),
-          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related)
+          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related),
+          parameters: Parameters.decide(takers, calls, names)
         )
         break if Results.settled?(decisions, found)
 
@@ -476,7 +482,10 @@ module Sigfactory
         methods: found.fetch("methods").map do
           Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"])
         end,
-        variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) }
+        variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
+        parameters: found.fetch("parameters").map do
+          Parameters::Decision.new(owner: _1.fetch("owner"), method: _1.fetch("method"), parameter: _1.fetch("parameter"), type: _1["type"], reason: _1["reason"])
+        end
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
       nil
@@ -514,7 +523,8 @@ module Sigfactory
     def write_decisions(key, decisions)
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
-      text = JSON.pretty_generate({ key: key, methods: decisions.methods.map(&:to_h), variables: decisions.variables.map(&:to_h) })
+      text = JSON.pretty_generate({ key: key, methods: decisions.methods.map(&:to_h), variables: decisions.variables.map(&:to_h),
+                                    parameters: decisions.parameters.map(&:to_h) })
       File.write(path, "#{text}\n")
     end
 
@@ -527,9 +537,11 @@ module Sigfactory
       reason = "its type still changed after #{ROUNDS} rounds of writing and checking, so sigfactory leaves it untyped"
       kept = before.methods.to_set
       held = before.variables.to_set
+      taken = before.parameters.to_set
       Results::Decisions.new(
         methods: after.methods.map { kept.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
-        variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }
+        variables: after.variables.map { held.include?(_1) ? _1 : _1.with(type: nil, reason: reason) },
+        parameters: after.parameters.map { taken.include?(_1) ? _1 : _1.with(type: nil, reason: reason) }
       )
     end
 

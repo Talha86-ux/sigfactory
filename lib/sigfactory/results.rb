@@ -81,13 +81,15 @@ module Sigfactory
       :reason #: String?
     )
 
-    # What Signatures writes from: every decision of a round.
+    # What Signatures writes from: every decision of a round. parameters
+    # are Parameters' decisions, each for a parameter of a method.
     Decisions = Data.define(
       :methods, #: Array[Decision]
-      :variables #: Array[Variable]
+      :variables, #: Array[Variable]
+      :parameters #: Array[Parameters::Decision]
     )
 
-    NONE = Decisions.new(methods: [], variables: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each
@@ -226,13 +228,14 @@ module Sigfactory
       typed(union(types), "its type", ", #{left}")
     end
 
-    # Whether a round changed nothing: the same decisions and variables,
-    # in any order.
+    # Whether a round changed nothing: the same decisions, variables, and
+    # parameters, in any order.
     # @rbs before: Decisions
     # @rbs after: Decisions
     #: (Decisions, Decisions) -> bool
     def self.settled?(before, after)
-      before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set
+      before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set &&
+        before.parameters.to_set == after.parameters.to_set
     end
 
     # The type, or nil and the reason when RBS cannot read it: the checker

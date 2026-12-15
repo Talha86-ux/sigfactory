@@ -2,7 +2,7 @@
 
 # Builds the Lean models that the certificate of a contract imports, and
 # keeps what it built for the rest of the run. check.sh, the tests of a
-# contract, and certify.rb (for pipeline/check.sh) all ask here, so a
+# contract, and certify.rb (for pipeline/run.sh) all ask here, so a
 # model is built once a run however many of them read it.
 #
 #   ruby lean_build.rb --cases MODEL

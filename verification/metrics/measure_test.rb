@@ -181,16 +181,16 @@ class MeasureTest < Minitest::Test
     end
   end
 
-  def test_a_contract_finds_its_plan_where_the_pipeline_check_writes_it
+  def test_a_contract_finds_its_plan_where_the_pipeline_run_writes_it
     script = <<~'SH'
       bundle exec ruby verification/web/portable_cookies.rb "$app/Gemfile.lock" "$cache" > "$output/cookie_plan.json"
       bundle exec ruby verification/testing/portable_capybara.rb \
         "$app/Gemfile.lock" "$cache" > "$output/capybara_plan.json"
       ( conformance "$root"/verification/web/cookie_conformance.rb "$output/cookie_plan.json" ) > "$output/cookie_observations.json"
     SH
-    tree("check.sh" => script) do |dir|
+    tree("run.sh" => script) do |dir|
       assert_equal({ "web/portable_cookies.rb" => "cookie_plan.json", "testing/portable_capybara.rb" => "capybara_plan.json" },
-                   Metrics.plans(File.join(dir, "check.sh")))
+                   Metrics.plans(File.join(dir, "run.sh")))
     end
     assert_equal "queries/portable_model_queries.rb", Metrics.plans.key("model_query_plan.json"), "the real script"
   end

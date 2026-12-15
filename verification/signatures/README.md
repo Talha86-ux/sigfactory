@@ -43,7 +43,7 @@ A pipeline run takes the files in `SIGFACTORY_CANDIDATES`, a file or a folder of
 
 ```sh
 SIGFACTORY_CANDIDATES=/path/to/hints \
-  bash verification/pipeline/check.sh test/fixture/shop /path/to/cache /path/to/new-output
+  bash verification/pipeline/run.sh test/fixture/shop /path/to/cache /path/to/new-output
 ```
 
 The run then leaves `candidate_plan.json` (each candidate, and each file with its SHA-256), `candidate_observations.json` (what the conformance saw), and `candidates.rbs` (the signatures of the last stage, when a candidate was written).

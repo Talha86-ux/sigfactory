@@ -139,13 +139,13 @@ module Metrics
   # or a body it reads stands on nothing; a body it reads stands on a conformance
   # alone; every body it reads is reviewed.
   GRADES = %w[stopped conformance reviewed].freeze
-  PIPELINE_CHECK = File.join(VERIFICATION, "pipeline", "check.sh")
-  # A contract writes its plan in pipeline/check.sh as
+  PIPELINE_RUN = File.join(VERIFICATION, "pipeline", "run.sh")
+  # A contract writes its plan in pipeline/run.sh as
   # `bundle exec ruby verification/<contract> ... > "$output/<plan>"`,
   # with the arguments on one line or continued with a backslash.
   PLAN_LINE = %r{bundle exec ruby verification/(\S+\.rb)(?:[^>\n]|\\\n)*?> "\$output/([\w.]+)"}
 
-  def self.plans(script = PIPELINE_CHECK) = File.read(script).scan(PLAN_LINE).to_h
+  def self.plans(script = PIPELINE_RUN) = File.read(script).scan(PLAN_LINE).to_h
 
   def self.unresolved(plan)
     value = JSON.parse(File.read(plan))

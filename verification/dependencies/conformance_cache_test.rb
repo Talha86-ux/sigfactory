@@ -59,7 +59,7 @@ class ConformanceCacheTest < Minitest::Test
     { "SIGFACTORY_RUN_EVIDENCE" => @evidence, "SIGFACTORY_INVENTORY" => @inventory }.merge(extra)
   end
 
-  # What pipeline/check.sh's conformance function does: fetch, and on a miss
+  # What pipeline/run.sh's conformance function does: fetch, and on a miss
   # run the conformance and keep it when it exited 0.
   def run_conformance(extra = {}, ruby: "ruby 9.9.9", lean: "leanprover/lean4:v9.9.9")
     FileUtils.rm_rf(@evidence)

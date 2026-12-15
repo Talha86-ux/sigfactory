@@ -198,7 +198,7 @@ status=0
   bundle_dir() { (cd "$1" && unset BUNDLE_GEMFILE && bundle exec ruby -e 'print Gem.dir'); }
   GEM_PATH=$(bundle_dir "$booted"):$(bundle_dir "$shop"):$(gem env gempath)
   export GEM_PATH
-  bash verification/pipeline/check.sh "$static" "$cache" "$output"
+  bash verification/pipeline/run.sh "$static" "$cache" "$output"
 ) > "$log" 2>&1 || status=$?
 if [[ -d $output ]]; then
   cat "$output.stages.tsv" "$output/stages.tsv" 2> /dev/null > "$output.stages.all" || true

@@ -174,10 +174,70 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
-  # An app no contract speaks of is asked about no method, and its facts
-  # hold none.
-  def test_with_no_contract_the_facts_hold_no_bodies
-    assert_nil Shop.facts.bodies
+  # The first contract the gem ships: a controller's params. The shop has
+  # no controller, so each test writes one into its copy.
+  CONTROLLER = <<~RUBY
+    class OrdersController < ActionController::Base
+      def show = params.fetch(:id)
+
+      def wrong = params.fecth(:id)
+    end
+  RUBY
+  PARAMS_LINE = "ActionController::StrongParameters method params: "
+
+  def test_the_shipped_contract_types_a_controllers_params
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/orders_controller.rb", CONTROLLER)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_includes File.read(File.join(dir, "sig/sigfactory/action_controller/strong_parameters.rbs")), "  def params: () -> ::ActionController::Parameters\n"
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/orders_controller.rb")
+      assert_equal 1, status
+      assert_equal ["app/controllers/orders_controller.rb:4:21: [error] Type `::ActionController::Parameters` does not have method `fecth`\n"], out.lines.grep(/orders_controller/)
+      _, out, = Shop.sigfactory(dir, "untyped")
+      refute_includes out, PARAMS_LINE
+
+      # A body the shipped file does not hold: the gem has not checked the
+      # Action Pack of this app.
+      unchecked = C.shipped.map { |contract| contract.with(premises: contract.premises.map { _1.with(bodies: ["0" * 64]) }) }
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: unchecked).first
+      refute_includes File.read(File.join(dir, "sig/sigfactory/action_controller/strong_parameters.rbs")), "-> ::ActionController::Parameters"
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: unchecked)
+      assert_includes out, "#{PARAMS_LINE}sigfactory types it only while ActionController::StrongParameters#params of actionpack is the method it checked, " \
+                           "and here the app's actionpack #{Shop.facts.rails} has a body of that method that sigfactory has not checked, so it stays untyped\n" \
+                           "  fix: update sigfactory; until it has checked this actionpack, the method stays untyped\n"
+    end
+  end
+
+  def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/controllers/orders_controller.rb", CONTROLLER)
+      Probe.write(dir, "config/initializers/loud_params.rb", <<~RUBY)
+        module LoudParams
+          def params = super
+        end
+
+        ActiveSupport.on_load(:action_controller_base) { prepend LoudParams }
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      refute_includes File.read(File.join(dir, "sig/sigfactory/action_controller/strong_parameters.rbs")), "-> ::ActionController::Parameters"
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "#{PARAMS_LINE}sigfactory has a type for it, and here LoudParams answers the name ahead of ActionController::StrongParameters, so it stays untyped\n" \
+                           "  fix: declare params on the app's class in the app's own signature files if you know its type there\n"
+    end
+  end
+
+  # The shop is asked about each method the shipped contracts stand on,
+  # and about no other.
+  def test_the_shops_facts_answer_for_the_shipped_contracts
+    asked = C.asked(C.shipped).flat_map { |each| each.keys.map { [each.gem, each.path, _1] } }
+    assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
+    assert_equal C.typed(C.shipped), Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
 end

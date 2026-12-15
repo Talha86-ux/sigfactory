@@ -50,6 +50,10 @@ It does the same for enclosing namespaces (so the name resolves) and for constan
 
 A standard library class that RBS ships signatures for (such as `Net::HTTP`) gets no skeleton: `sigfactory untyped` advises adding `library "net-http"` to the `Steepfile` instead. A checked file that starts referencing a new constant triggers a fresh read of the app. sigfactory reads these only once an RBS collection is installed, because before that it cannot tell which classes already have signatures.
 
+### Library methods with a checked type
+
+sigfactory ships a few types of library methods that no signature the app reads may declare, each with the body of the method it was checked against: `ActionController::StrongParameters#params` is `() -> ::ActionController::Parameters`. The booted app reports which body of each such method it holds and whether the class answers the name with it. The type goes into the skeleton only when both hold; else the method stays untyped, and `sigfactory untyped` names what differs: another body of the method (update sigfactory), or a module of the app or a gem that answers the name first (declare the method in the app's own signature files). An app whose RBS collection declares the method keeps the collection's type.
+
 ### Tests and other non-autoloaded code
 
 A Ruby file the `Steepfile` checks that the autoloaders do not load (such as a test, or a file ignored by `autoload_lib(ignore: %w[ext])`) gets a skeleton read from source with Prism on every run. The facts do not store it, so editing a test never requires rebooting the app. To type check tests, add `test` to `Steepfile`:

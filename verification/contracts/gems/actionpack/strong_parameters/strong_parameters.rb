@@ -38,6 +38,12 @@ module Contracts
       { table: scalars } if scalars == SCALARS
     end
     stands_on "activesupport", "lib/active_support/core_ext/object/blank.rb" => ["def presence", "self if present?"]
+    # The type of a controller's params, which the gem ships too: the
+    # pipeline writes and probes this text, and the gem gives it to every app
+    # whose Action Pack holds a reviewed body of the reader.
+    PARAMS = "() -> ::ActionController::Parameters"
+    gives "ActionController::StrongParameters#params", PARAMS,
+      by: ["ActionController::StrongParameters#params"]
     stands_on "rack-test", "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"]
     at_run_time "ActionController::Parameters::PERMITTED_SCALAR_TYPES",
       guarded: "the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
@@ -99,12 +105,12 @@ module Contracts
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
         end
         class ::ActionController::Base
-          def params: () -> ::ActionController::Parameters
+          def params: #{PARAMS}
         end
       RBS
       # An API controller reads params from the same StrongParameters module.
       if rows.any? { _1[:parent] == "ActionController::API" }
-        signatures << "class ::ActionController::API\n  def params: () -> ::ActionController::Parameters\nend\n"
+        signatures << "class ::ActionController::API\n  def params: #{PARAMS}\nend\n"
       end
       # A namespaced controller's outer names are modules: Zeitwerk makes a
       # directory with no file of its own one. One an app file writes as a

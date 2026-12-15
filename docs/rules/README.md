@@ -100,7 +100,8 @@ A type is exact or `untyped`, never close. `sigfactory untyped` lists each of th
 - a superclass, mixin module, or self type not declared by any signature the app reads: omitted from the skeleton;
 - a `protected` method, which RBS cannot express: written as `public`;
 - a class, method, or constant whose name RBS cannot spell: omitted;
-- a method defined in the model's own files that overrides a Rails-generated method: written as `untyped` like a skeleton, not with Rails' type.
+- a method defined in the model's own files that overrides a Rails-generated method: written as `untyped` like a skeleton, not with Rails' type;
+- a library method that sigfactory ships a type for, such as a controller's `params`, where the app holds another body of it or something answers the name ahead of it (see [Library methods with a checked type](../signatures/README.md#library-methods-with-a-checked-type)).
 
 A method whose parameters appear in an order RBS cannot express (such as a required parameter after an optional one) accepts any positional arguments there, and one with a keyword RBS cannot spell accepts any keywords.
 

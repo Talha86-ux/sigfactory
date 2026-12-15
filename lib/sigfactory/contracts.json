@@ -1,5 +1,29 @@
 {
   "sigfactory_contracts": 1,
   "digests": "tree-1",
-  "contracts": []
+  "contracts": [
+    {
+      "name": "actionpack/strong_parameters: ActionController::StrongParameters#params",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::StrongParameters#params@0",
+          "bodies": [
+            "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::StrongParameters",
+          "name": "params",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() -> ::ActionController::Parameters"
+        }
+      ]
+    }
+  ]
 }

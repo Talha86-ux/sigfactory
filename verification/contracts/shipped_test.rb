@@ -52,15 +52,22 @@ class ShippedTest < Minitest::Test
     LockedFiles.define_singleton_method(:evidence, original)
   end
 
-  def text(dir, reviewed: REVIEWED, cache: "/cache") = Contracts::Shipped.text(root: dir, reviewed:, lock: "", cache:)
+  def text(dir, reviewed: REVIEWED, cache: "/cache", members: nil) = Contracts::Shipped.text(root: dir, reviewed:, lock: "", cache:, members:)
 
   def refusal(dir, **options)
     locked { assert_raises(Contracts::Shipped::Refused) { text(dir, **options) }.message }
   end
 
-  def test_the_contract_folders_give_the_committed_file
-    assert_equal File.read(Contracts::Shipped::FILE, encoding: "UTF-8"), Contracts::Shipped.text
-  end
+# A plain checkout has no cache of the shop's locked gems, so there the
+# members of the committed file stand in for the read of the locked
+# source, and the rest is built. SIGFACTORY_SHOP_CACHE names a cache
+# (dependencies/cache_shop.rb fills one) for the whole build.
+def test_the_contract_folders_give_the_committed_file
+  committed = File.read(Contracts::Shipped::FILE, encoding: "UTF-8")
+  cache = ENV["SIGFACTORY_SHOP_CACHE"]
+  members = C.read(committed).flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}", _1] } unless cache
+  assert_equal committed, Contracts::Shipped.text(cache:, members:)
+end
 
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)
@@ -68,6 +75,10 @@ class ShippedTest < Minitest::Test
     member = C::Member.new(owner: "ParcelPost::Stamp", name: "code", gem: "parcel_post", path: STAMP, shape: "(?untyped size)", type: "(?::Integer size) -> ::String")
     expected = C.dump([C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])])
     locked { assert_equal expected, text(dir) }
+    # A member that stands in keeps the contract's own type.
+    stand_in = { "ParcelPost::Stamp#code" => member.with(type: "() -> ::Integer") }
+    assert_equal expected, text(dir, cache: nil, members: stand_in)
+    assert_match(/the committed file has no member of ParcelPost::Stamp#code/, refusal(dir, cache: nil, members: {}))
     assert_equal [C::Contract.new(name: "parcel_post/stamp_codes: ParcelPost::Stamp#code", premises: [premise], typed: [member])], C.read(expected)
   end
 

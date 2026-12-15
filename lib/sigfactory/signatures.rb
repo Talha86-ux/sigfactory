@@ -1013,8 +1013,8 @@ module Sigfactory
             next unless outside?(member.owner)
 
             method = namespace_of(member.owner).defined_methods.find { !_1.singleton && _1.name == member.name && _1.visibility == "public" } or next
-            reason = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
-            if reason then leave(member.owner, "method #{member.name}", reason)
+            reason, fix = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
+            if reason then leave(member.owner, "method #{member.name}", reason, fix)
             else types[[member.owner, member.name]] = member.type
             end
           end
@@ -1022,13 +1022,13 @@ module Sigfactory
         types
       end
 
-      # Why the app does not get the contract's type of the method, nil
-      # when it does.
+      # Why the app does not get the contract's type of the method, with
+      # what the person can do, nil when it gets the type.
       # @rbs stood: Contracts::Standing
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
+      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [String, String]?
       def withheld(stood, member, method, answer)
         broken = stood.broken.first
         if broken
@@ -1039,11 +1039,13 @@ module Sigfactory
                  when "unread" then "sigfactory cannot read that method in the app's #{premise.gem} (#{broken.detail})"
                  else broken.detail || broken.state
                  end
-          return "sigfactory types it only while #{premise.key.sub(/@\d+\z/, "")} of #{premise.gem} is the method it checked, and here #{here}, so it stays untyped"
+          return ["sigfactory types it only while #{premise.key.sub(/@\d+\z/, "")} of #{premise.gem} is the method it checked, and here #{here}, so it stays untyped",
+                  "update sigfactory; until it has checked this #{premise.gem}, the method stays untyped"]
         end
 
         here = held(member, method, answer) or return nil
-        "sigfactory has a type for it, and here #{here}, so it stays untyped"
+        ["sigfactory has a type for it, and here #{here}, so it stays untyped",
+         "declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
       end
 
       # What the app holds that the member's type was not checked for, nil

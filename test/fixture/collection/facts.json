@@ -6297,8 +6297,27 @@
       "uri"
     ]
   },
-  "bodies": null,
-  "typed_methods": null,
+  "bodies": [
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::StrongParameters#params@0",
+      "digest": "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498",
+      "state": "active",
+      "detail": null
+    }
+  ],
+  "typed_methods": [
+    {
+      "owner": "ActionController::StrongParameters",
+      "name": "params",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "ahead": []
+    }
+  ],
   "patches": [
     {
       "name": "AbstractController::Base",

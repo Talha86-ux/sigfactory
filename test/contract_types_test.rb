@@ -45,6 +45,11 @@ class ContractTypesTest < Minitest::Test
     Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, contracts).filter_map { |owner, entry| entry.reason if owner == OWNER && entry.subject == "method controller_path" }
   end
 
+  # What the person can do about it, as `sigfactory untyped` prints it.
+  def fixes(facts, contracts = [PATHS])
+    Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, contracts).filter_map { |owner, entry| entry.fix if owner == OWNER && entry.subject == "method controller_path" }
+  end
+
   def ahead(name, kind) = F::Ahead.new(name: name, kind: kind)
 
   def test_a_contract_that_stands_types_its_method_and_nothing_else
@@ -78,6 +83,7 @@ class ContractTypesTest < Minitest::Test
     end
     assert_equal frame.("the app has not answered for that method"), reasons(facts.with(bodies: []))
     assert_equal frame.("the app has not answered for that method"), reasons(Shop.facts)
+    assert_equal ["update sigfactory; until it has checked this actionpack, the method stays untyped"], fixes(facts(body: { digest: "bb" }))
   end
 
   def test_another_method_under_the_name_leaves_it_untyped_and_says_why
@@ -98,6 +104,8 @@ class ContractTypesTest < Minitest::Test
       assert_equal frame.(here), reasons(facts(held: held))
     end
     assert_equal frame.("the app has not answered for it"), reasons(facts.with(typed_methods: nil))
+    assert_equal ["declare controller_path on the app's class in the app's own signature files if you know its type there"],
+                 fixes(facts(held: { ahead: [ahead("LoudPath", "module")] }))
 
     takes = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(shape: "(untyped format)", type: "(::Symbol format) -> ::String")])
     assert_equal frame.("it takes (), not (untyped format)"), reasons(facts, [takes])

@@ -38,8 +38,10 @@ module Contracts
 
     # The text of the shipped file for the contracts under root. reviewed
     # is the parsed reviewed list; cache is read only when a contract
-    # gives a type.
-    def self.text(root: Contracts::ROOT, reviewed: JSON.parse(File.read(MethodDigests::LOCK)), lock: File.read(LOCK), cache: nil)
+    # gives a type. members, by `Owner#name`, stands in for the read of the
+    # locked source where no cache is at hand, as in a plain checkout: the
+    # rest of the file is still built from the folders and the list.
+    def self.text(root: Contracts::ROOT, reviewed: JSON.parse(File.read(MethodDigests::LOCK)), lock: File.read(LOCK), cache: nil, members: nil)
       form = reviewed.dig("form", "name")
       raise Refused, "the reviewed list holds digests of the form #{form.inspect}, and the gem reads #{Sigfactory::TreeDigest.form_name}" unless form == Sigfactory::TreeDigest.form_name
 
@@ -59,8 +61,13 @@ module Contracts
           given[method] = folder.name
           type(folder, row)
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          sources ||= locked(folder, lock, cache)
-          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [member(folder, row, sources)])
+          # The type is the contract's own, also where the rest of the
+          # member stands in.
+          typed = members&.fetch(method) do
+            raise Refused, "the committed file has no member of #{method}: run `#{COMMAND}`"
+          end&.with(type: row.fetch(:type))
+          typed ||= member(folder, row, sources ||= locked(folder, lock, cache))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed])
         end
       end
       Sigfactory::Contracts.dump(contracts)

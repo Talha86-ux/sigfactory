@@ -13,6 +13,7 @@ require_relative "../values/portable_numeric"
 require_relative "../web/portable_parameters"
 require_relative "../contracts/contracts"
 require_relative "../contracts/saved_world"
+require_relative "../contracts/unsaved_code"
 require_relative "portable_skeletons"
 require_relative "portable_includers"
 require_relative "portable_library_surface"
@@ -329,6 +330,10 @@ module Portable
     booted_models(output, files).each do |name, row|
       model = report.fetch(:models).find { _1[:owner] == name }
       model[:default_scoped] = row["default_scoped"] if model && row.key?("default_scoped")
+      # The callbacks that can run before the row is written, and where the
+      # application defines each method: the walk of the code they reach
+      # needs both, and a concern or a gem can add a callback.
+      model.merge!(hooks: row["hooks"], defined: row["defined"]) if model && row.key?("hooks")
     end
     observation = PortableModelQueries.observation("#{output}/model_query_observations.json", File.binread("#{root}/Gemfile.lock"), cache)
     report[:association_extensions] = PortableAssociationExtensions.enrich(files, report.fetch(:models), schema, observation)
@@ -475,7 +480,11 @@ module Portable
     unless world.written.empty?
       File.write("#{output}/saved_world.rbs", world.text)
       groups = Contracts::SavedWorld.groups(report[:with_candidates].fetch(:diagnostics), measure(response_files, world.text, loaded).fetch(:diagnostics))
-      report[:saved_world] = { readers: world.written.size, left: world.left, **groups }
+      # The errors of the second group in code that can run before the
+      # row is written, where the kept nil is real (unsaved_code.rb).
+      reached = report.dig(:contracts, :unsaved_callbacks, :reached)
+      unsaved = reached && Contracts::UnsavedCode.within(groups.fetch(:second), reached.map { Contracts::UnsavedCode::Reached.new(**_1) })
+      report[:saved_world] = { readers: world.written.size, left: world.left, **groups, **(unsaved ? { unsaved: } : {}) }
     end
     if dependency_bundle
       signature, provenance, observations = DependencyComposition.bundle(dependency_bundle, File.binread("#{root}/Gemfile.lock"), cache)

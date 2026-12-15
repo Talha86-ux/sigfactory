@@ -684,3 +684,16 @@ The reader of a NOT NULL integer, string, text, boolean, or datetime column give
 - Takes for true: The code does not assign nil to the attribute of a saved record
 - Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
 - Lean model: none
+
+### unsaved_callbacks
+
+The validate, validation, save, create, and update callbacks before the write, and the initialize callbacks, run on a record whose row is not written yet or holds other values: the code they reach can see a nil that a saved record does not give.
+
+- Folder: [gems/activerecord/unsaved_callbacks](gems/activerecord/unsaved_callbacks/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord: 11 lines of 4 files
+- Stands on activemodel: 3 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: A call on self reaches the method that the booted copy says the model defines: code that sends a computed name, or a method that a module adds after the boot, is not followed
+- Takes for true: A callback whose filter is another object, such as a validator, runs its own code with the record as an argument; the walk does not follow it
+- Lean model: none

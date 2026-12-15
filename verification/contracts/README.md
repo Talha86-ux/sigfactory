@@ -239,6 +239,10 @@ The checker runs on both texts, and the report (`saved_world` in `portable.json`
 | `second` | The errors of the signatures as written that the saved world does not have at the same place | Only a kept nil gives them: they are true of a record from `new`, and of code that runs before the first save. |
 
 No rule of the pipeline says which error is about a nil: the two runs of the checker do.
+
+Where a booted copy of the application ran, `unsaved` lists the errors of `second` that sit in code that can run before the row is written, each with `through`, the names that lead to it, such as `validate > check_weight`.
+The [unsaved callbacks](gems/activerecord/unsaved_callbacks/README.md) contract names that code: each callback of the chains that run before the write, each writer that the model's own code defines, and initialize, with the methods they reach through calls on self ([unsaved_code.rb](unsaved_code.rb)).
+There the kept nil is real. The other errors of `second` sit in code that the walk does not reach from those roots.
 The counts of every stage are those of the signatures as written, as before, and `<output>/saved_world.rbs` is the second text.
 
 

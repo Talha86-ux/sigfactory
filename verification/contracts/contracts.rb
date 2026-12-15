@@ -32,6 +32,36 @@ module Contracts
   # The first places are before the schema render, where no reader of a
   # model is written yet: a contract there says what a reader gives, on
   # the models as the scan read them (models/portable_scanned_model.rb).
+  #
+  # A place goes only where nothing but contracts runs between it and the
+  # place before, and no stage hands on a new form at it. Each place here
+  # stays, for what it hands on that the place before does not:
+  #
+  # - scanned: the models as the scan read them, before the schema render.
+  # - tests: no signatures, with the models' signatures below (`under:`),
+  #   for the signatures of the test helpers alone.
+  # - testing: the models' and the test helpers' signatures together, and
+  #   the checked files, which its contracts put notes in.
+  # - formatted: the signatures and the measure after the testing place,
+  #   with no checked files. Only a read of the signatures after the
+  #   effect contract runs between the two places, so this one can join
+  #   the testing place once the contracts that name it run after the
+  #   numeric contract.
+  # - routed: the checked files with the notes of the testing place, which
+  #   the controller response contract puts notes in.
+  # - model_keys, model_members: the sheets of the models, inside the model
+  #   query stage.
+  # - model_sheets: the signatures and the checked files after the model
+  #   queries, for a contract that writes interfaces of its own from the
+  #   ones a model got.
+  # - queried: the same, for the stages below that read what the model
+  #   queries wrote. Only reads of the reports of model_sheets run between
+  #   the two places, so this one can join model_sheets the same way.
+  # - model_queries: the signatures after the model queries, before the
+  #   library surface.
+  # - model_surface: the skeletons and the library and model surfaces,
+  #   before the gem constants declare a superclass they name (`open:`).
+  # - with_application: everything the chain writes.
   PLACES = %w[
     scanned
     tests

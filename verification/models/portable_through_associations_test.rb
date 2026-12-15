@@ -18,6 +18,10 @@ class PortableThroughAssociationsTest < Minitest::Test
     end
   RUBY
 
+  # What the conformance writes once it saw a through association hold on
+  # the application's gems: one answer per behavior it tried.
+  OBSERVED = %w[empty direct filtered owner_filter write_blocked deleted].to_h { [_1, true] }
+
   def scan(bridge)
     files = {
       "app/models/application_record.rb" => "class ApplicationRecord < ActiveRecord::Base; end",
@@ -26,7 +30,7 @@ class PortableThroughAssociationsTest < Minitest::Test
       "app/models/item.rb" => "class Item < ApplicationRecord; end"
     }
     models = PortableSchema.scan(files, SCHEMA).fetch(:models)
-    PortableThroughAssociations.enrich(files, models, { "through" => true })
+    PortableThroughAssociations.enrich(files, models, { "through" => OBSERVED })
   end
 
   def test_composes_two_direct_collection_links
@@ -34,6 +38,7 @@ class PortableThroughAssociationsTest < Minitest::Test
     assert_equal 1, rows.size
     assert_equal %w[Account Order Item account_id order_id],
       rows.first.values_at(:owner, :bridge, :target, :bridge_foreign_key, :source_foreign_key)
+    assert rows.first.fetch(:delete_all)
   end
 
   def test_rejects_an_ambiguous_source

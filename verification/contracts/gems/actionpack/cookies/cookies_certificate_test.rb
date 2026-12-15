@@ -26,23 +26,11 @@ class CookiesCertificateTest < Minitest::Test
 
   PERMANENT = "    def permanent: () -> ::ActionDispatch::Cookies::PermanentCookieJar\n"
 
-  def test_the_signatures_that_the_observations_give_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_jar_taken_out_of_both_the_report_and_the_rbs_is_refused
-    jars = JARS.dup
-    jars[1] = nil
-    taken, printed = accepted(jars:, PERMANENT => "")
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_jar_changed_in_the_rbs_alone_is_refused
-    refute accepted(PERMANENT => PERMANENT.sub("PermanentCookieJar", "CookieJar")).first
-  end
-
-  def test_a_header_that_never_gives_nil_in_the_rbs_alone_is_refused
-    refute accepted("-> ::Hash[::String, ::String?]" => "-> ::Hash[::String, ::String]").first
+  def test_the_signatures_that_the_observations_give_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a jar taken out of both the report and the rbs" => { jars: JARS.dup.tap { _1[1] = nil }, PERMANENT => "" },
+      "a jar changed in the rbs alone" => { PERMANENT => PERMANENT.sub("PermanentCookieJar", "CookieJar") },
+      "a header that never gives nil in the rbs alone" => { "-> ::Hash[::String, ::String?]" => "-> ::Hash[::String, ::String]" }
+    ) { |**change| accepted(**change) }
   end
 end

@@ -36,29 +36,24 @@ class ControllerResponsesCertificateTest < Minitest::Test
     certified("controller_responses", report: { observations:, controller: true, wrappers: WRAPPERS }, signatures:)
   end
 
-  def test_the_wrappers_and_formats_that_the_run_gives_are_accepted
-    assert_equal [true, ""], accepted
+  def test_the_wrappers_and_formats_that_the_run_gives_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "an arm taken out of the written union" => { signatures: SIGNATURES.sub("(::Integer | true)", "(true)") },
+      "a format that gave another kind" => { html: true },
+      "a wrapper made public in the rbs alone" => { signatures: SIGNATURES.sub("private def finish", "def finish") }
+    ) { |**change| accepted(**change) }
   end
 
-  def test_an_arm_taken_out_of_the_written_union_is_refused
-    taken, printed = accepted(signatures: SIGNATURES.sub("(::Integer | true)", "(true)"))
-    refute taken
-    refute_empty printed
-  end
-
-  def test_a_format_that_gave_another_kind_is_refused
-    refute accepted(html: true).first
-  end
+  # The statement on head is proved by `rfl`, not decided, so Lean refuses
+  # a false one as an equation whose two lists are not the same.
+  HEAD_REFUSED = /the left-hand side\n  \[ReturnKind\.affirmative\]\nis not definitionally equal to the right-hand side\n  \[[^\]]*ReturnKind\.integer/
 
   def test_a_head_that_the_rbs_alone_says_is_an_integer_is_refused
-    refute accepted(signatures: SIGNATURES.sub("untyped]) -> true", "untyped]) -> ::Integer")).first
-  end
-
-  def test_a_head_whose_overload_with_keywords_the_rbs_alone_says_is_an_integer_is_refused
-    refute accepted(signatures: SIGNATURES.sub("**untyped) -> true", "**untyped) -> ::Integer")).first
-  end
-
-  def test_a_wrapper_made_public_in_the_rbs_alone_is_refused
-    refute accepted(signatures: SIGNATURES.sub("private def finish", "def finish")).first
+    assert_certificate(
+      refused: HEAD_REFUSED,
+      "a head that the rbs alone says is an integer" => { signatures: SIGNATURES.sub("untyped]) -> true", "untyped]) -> ::Integer") },
+      "a head whose overload with keywords the rbs alone says is an integer" =>
+        { signatures: SIGNATURES.sub("**untyped) -> true", "**untyped) -> ::Integer") }
+    ) { |**change| accepted(**change) }
   end
 end

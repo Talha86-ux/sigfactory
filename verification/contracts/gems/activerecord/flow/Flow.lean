@@ -46,13 +46,6 @@ def access (all names : List α) : Access α :=
   | [] => .many all
   | names => .many names
 
-theorem accessOne (all : List α) (name : α) : access all [name] = .single name := rfl
-
-theorem accessNone (all : List α) : access all [] = .many all := rfl
-
-theorem accessMany (all : List α) (a b : α) (rest : List α) :
-    access all (a :: b :: rest) = .many (a :: b :: rest) := rfl
-
 -- The checkers below hold the written finders and fixture accessors to
 -- the two models above, for the names of one run.
 

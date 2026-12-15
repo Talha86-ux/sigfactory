@@ -27,11 +27,6 @@ def reselect (fields : Nat) : Outcome :=
   | 0 => .raises
   | _ + 1 => .relation
 
-theorem fields_give_a_relation (n : Nat) : select (n + 1) false = .relation := rfl
-theorem a_block_gives_an_array : select 0 true = .array := rfl
-theorem a_block_with_fields_raises (n : Nat) : select (n + 1) true = .raises := rfl
-theorem reselect_fields_give_a_relation (n : Nat) : reselect (n + 1) = .relation := rfl
-
 /-- One written overload: the alternatives each required positional and
 the rest take (a union of symbols is its symbols), the type of the
 block's one parameter, and the return. -/

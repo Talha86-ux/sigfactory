@@ -21,10 +21,6 @@ def queryPredicate : ColumnValue → Bool
   | .nonzero => true
   | .text => true
 
-theorem nil_and_zero_and_blank_are_false :
-    queryPredicate .absent = false ∧ queryPredicate .zero = false ∧ queryPredicate .blankText = false :=
-  ⟨rfl, rfl, rfl⟩
-
 /-- What Active Record's four dirty predicates return before and after save
 for a modified attribute. -/
 def dirtyPredicate (saved : Bool) (kind : String) : Bool :=
@@ -34,11 +30,6 @@ def dirtyPredicate (saved : Bool) (kind : String) : Bool :=
   | true, "previously_changed" => true
   | true, "saved_change_to" => true
   | _, _ => false
-
-theorem dirty_shifts_on_save :
-    dirtyPredicate false "changed" = true ∧ dirtyPredicate true "changed" = false ∧
-    dirtyPredicate true "saved_change_to" = true :=
-  ⟨rfl, rfl, rfl⟩
 
 /-- The instance method type that the signatures give a predicate name. -/
 def methodOf (written : List (String × String)) (name : String) : Option String :=

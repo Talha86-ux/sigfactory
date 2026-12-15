@@ -101,15 +101,6 @@ def lookup (cached : Option Bool) (current : Bool) : Bool :=
 theorem innerMatched {matched : Bool} (h : emits false matched = true) :
     matched = true := by simpa [emits] using h
 
-theorem stable (matched : Bool) (h : emits false matched = true) :
-    lookup none matched = true := innerMatched h
-
--- A cached positive can outlive a deletion. A fresh lookup can fail
--- despite an earlier inner match. Assume no reassignment or stale key.
-theorem deleted (cached : Bool) :
-    lookup (if cached then some true else none) false = cached := by
-  cases cached <;> rfl
-
 example : emits false true = true ∧ lookup none false = false := by decide
 
 end Rows

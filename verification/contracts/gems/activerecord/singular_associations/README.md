@@ -12,4 +12,4 @@ The reader of a `belongs_to` is not this contract's: the scan types it, and [sav
 ## Boundary
 
 - Runs on the scan, after the [association extensions](../association_extensions/README.md) and before the through associations and the schema render. It gives the scan's has_one readers their types (`reader.gives`) and declares nothing beside them.
-- `SingularAssociations.lean` holds that the row the reader takes holds the owner's key and is of the target (`first_related_preserves_owner_and_model`), and that with no such row the reader is nil (`first_related_empty`).
+- `SingularAssociations.lean` holds that the row the reader takes holds the owner's key and is of the target (`first_related_preserves_owner_and_model`). With no such row, `firstRelated` gives nil by its definition.

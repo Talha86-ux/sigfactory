@@ -31,7 +31,7 @@ Its report, `models`, lists each model with an alias and each alias with its col
 
 ## Why it is right
 
-[`AttributeAliases.lean`](AttributeAliases.lean) says that Active Record resolves an alias to its column before it reads, writes, or queries, and proves a checker: a use passes only when the signatures type the column and give the alias the same type, and a use that leaves the alias out does not pass.
+[`AttributeAliases.lean`](AttributeAliases.lean) says that Active Record resolves an alias to its column, and proves a checker: a use passes only when the signatures type the column and give the alias the same type, and a use that leaves the alias out does not pass.
 `certify` reads the written signatures for each alias and each use (the reader, `create!`, `where`, `pluck`), and Lean decides the check for each. It also compares the overloads of `alias_attribute` with the report.
 `examples` shows the first alias in use: its reader and writer, a hash for `create!`, and a query with a pluck, with a wrong value and a wrong result refused.
 

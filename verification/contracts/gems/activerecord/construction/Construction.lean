@@ -20,9 +20,7 @@ def build (model : String) : Arguments → Option Result
   | .one => some (.record model)
   | .many _ => none
 
-theorem build_matches_single_create (model : String) :
-    build model .one = some (constructed model .one) := rfl
-
+-- This restates the definition of build; construction.rb invokes it by name.
 theorem build_refuses_batches (model : String) (size : Nat) :
     build model (.many size) = none := rfl
 
@@ -32,6 +30,7 @@ takes. -/
 def assign {σ α : Type} (write : σ → String → α → σ) (record : σ) (attributes : List (String × α)) : σ :=
   attributes.foldl (fun current pair => write current pair.1 pair.2) record
 
+-- This restates the definition of assign; construction.rb invokes it by name.
 theorem assign_one {σ α : Type} (write : σ → String → α → σ) (record : σ) (key : String) (value : α) :
     assign write record [(key, value)] = write record key value := rfl
 

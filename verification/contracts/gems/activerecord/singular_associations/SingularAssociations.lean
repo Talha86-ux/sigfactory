@@ -10,9 +10,6 @@ structure AssociationRow where
 def firstRelated (owner : String) (ordered : List AssociationRow) : Option AssociationRow :=
   ordered.find? (fun row => row.owner == owner)
 
-/-- With no row that holds the key, the reader is nil. -/
-theorem first_related_empty (owner : String) : firstRelated owner [] = none := rfl
-
 /-- The row the reader takes holds the owner's key and is of the target. -/
 theorem first_related_preserves_owner_and_model (owner target : String) (ordered : List AssociationRow)
     (typed : ∀ row ∈ ordered, row.model = target) (row : AssociationRow)

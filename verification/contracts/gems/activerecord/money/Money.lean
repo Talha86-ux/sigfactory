@@ -28,6 +28,7 @@ def extreme : Source → Option Money
 
 def add (left right : Money) : Money := ⟨left.cents + right.cents⟩
 
+-- This restates the definition of sum; money.rb and extended_collections.rb invoke it by name.
 theorem normal_sql_sum_decodes (cents : Int) :
     sum (.sql (some cents)) = .amount ⟨cents⟩ := rfl
 
@@ -36,8 +37,5 @@ theorem empty_sql_and_none_have_distinct_sum_types :
 
 theorem empty_extremes_are_missing :
     extreme (.sql none) = none ∧ extreme .noneRelation = none := by decide
-
-theorem addition_preserves_integer_payload (left right : Money) :
-    (add left right).cents = left.cents + right.cents := rfl
 
 end Sigfactory.Money

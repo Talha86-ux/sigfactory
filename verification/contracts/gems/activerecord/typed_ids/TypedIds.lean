@@ -40,10 +40,4 @@ theorem matching_domain_roundtrip (domain : String) (value : Int) :
       deserialize domain (some value) = some ⟨domain, value⟩ := by
   simp [serialize, cast, deserialize]
 
-theorem missing_list_entry_preserved (domain : String) :
-    ([none] : List (Option Int)).map (deserialize domain) = [none] := rfl
-
-theorem integer_and_digits_share_payload (domain : String) (value : Int) :
-    cast domain (.number value) = cast domain (.parsedDigits value) := rfl
-
 end Sigfactory.TypedIds

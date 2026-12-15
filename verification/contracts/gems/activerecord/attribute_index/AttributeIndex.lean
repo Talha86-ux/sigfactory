@@ -19,9 +19,6 @@ def readAttribute : String → AttributeResult
   | "stored" => .storedValue
   | _ => .unknown
 
-theorem stored_column_reads_underlying_value :
-    readAttribute "stored" = .storedValue := rfl
-
 /-- The return type that `[]` gives one literal Symbol key. -/
 def lookup (table : List (String × String)) (key : String) : Option String :=
   (table.find? (fun entry => entry.1 == key)).map (·.2)

@@ -28,13 +28,8 @@ def handle (selects : Bool) (key : PrimaryKey) : Outcome :=
     | .composite => .raises
     | .none => .noColumn
 
-theorem a_selecting_relation_is_a_subquery (key : PrimaryKey) : handle true key = .subquery := by
-  simp [handle]
-
 theorem a_relation_of_a_single_key_is_a_subquery (selects : Bool) : handle selects .single = .subquery := by
   cases selects <;> rfl
-
-theorem a_relation_of_a_composite_key_with_no_select_raises : handle false .composite = .raises := rfl
 
 /-- The relation of a model with the implicit id declares this. -/
 def marker : String := "(?untyped) -> untyped"

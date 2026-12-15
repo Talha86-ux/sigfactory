@@ -32,10 +32,7 @@ def execute (original : Relation) (body : Option Relation) (extension : Option S
   | none => selected
   | some name => attach selected name
 
-theorem nil_body_keeps_original_model (original : Relation) (extension : Option String) :
-    (execute original none extension).model = original.model := by
-  cases extension <;> rfl
-
+-- This restates the definition of execute; named_scopes.rb invokes it by name.
 theorem scope_preserves_body_model (original body : Relation) (extension : Option String) :
     (execute original (some body) extension).model = body.model := by
   cases extension <;> rfl

@@ -7,18 +7,6 @@ namespace Sigfactory.AttributeAliases
 def resolveAlias (name column supplied : String) : String :=
   if supplied == name then column else supplied
 
-theorem alias_reads_column {α : Type} (name column : String) (read : String → Option α) :
-    read (resolveAlias name column name) = read column := by
-  simp [resolveAlias]
-
-def writeAlias {α : Type} (name column : String) (value : Option α) (row : String → Option α) :
-    String → Option α :=
-  fun key => if key == resolveAlias name column name then value else row key
-
-theorem alias_writes_column {α : Type} (name column : String) (value : Option α)
-    (row : String → Option α) : writeAlias name column value row column = value := by
-  simp [writeAlias, resolveAlias]
-
 /-- The type that the signatures give one key of a use, such as a key of
 the hash that `where` takes. -/
 def typed (table : List (String × String)) (key : String) : Option String :=

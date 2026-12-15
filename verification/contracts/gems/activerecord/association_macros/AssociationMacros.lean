@@ -28,12 +28,6 @@ inductive Written where
   | other
   deriving DecidableEq
 
-/-- The name an untyped overload keeps. -/
-def untypedName : Written → Option String
-  | .loose name => some name
-  | .scoped name _ => some name
-  | _ => none
-
 /-- Each overload is one the rule writes: a typed declaration that the
 contract found, or an untyped call for a name it did not type. -/
 def overloadAllowed (expected : List Declared) : Written → Bool
@@ -61,8 +55,5 @@ theorem an_untyped_overload_cannot_hide_a_typed_one (written : List Written) (de
   · simp [macrosWritten] at ok
     have := ok.2 (.loose declared.name) (by simpa using h)
     simp [overloadAllowed] at this
-
-theorem an_unknown_overload_is_refused (expected : List Declared) :
-    overloadAllowed expected .other = false := rfl
 
 end Sigfactory.AssociationMacros

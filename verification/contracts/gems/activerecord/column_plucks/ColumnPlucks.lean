@@ -25,8 +25,6 @@ def expected (columns : List (String × String)) : List Overload :=
 def pluckWritten (columns : List (String × String)) (written : List Overload) : Bool :=
   decide (written = expected columns)
 
-theorem no_column_gives_no_pluck : expected [] = [] := rfl
-
 theorem each_column_is_plucked_alone (columns : List (String × String)) (column : String × String)
     (h : column ∈ columns) : Overload.single column.1 column.2 ∈ expected columns := by
   cases columns with

@@ -17,6 +17,7 @@ theorem primary_registration_returns_receiver (current : Option String) (candida
     · simpa [registerPrimary, same, eq_comm] using successful
     · simp [registerPrimary, same] at successful
 
+-- This restates the definition of registerPrimary; primary_abstract_class.rb invokes it by name.
 theorem primary_registration_preserves_conflict (existing candidate : String) (different : existing ≠ candidate) :
     registerPrimary (some existing) candidate = .error existing := by
   simp [registerPrimary, different]

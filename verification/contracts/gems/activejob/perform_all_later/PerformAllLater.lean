@@ -27,6 +27,7 @@ def kindOf : Option Unit → Kind
   | none => .nilValue
   | some _ => .other
 
+-- This restates the definition of performAllLater; the proof of accepted_is_the_model uses it.
 theorem gives_nil (jobs : List Enqueue) : kindOf (performAllLater jobs) = .nilValue := rfl
 
 /-- The checker of one run: each case the conformance ran gave nil, as

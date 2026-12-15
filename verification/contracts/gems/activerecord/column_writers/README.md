@@ -13,7 +13,7 @@ A model's generated column writer (`column=`) takes the type of its `create_attr
 - Runs at `model_members` and writes each writer to the `:writers` slot of the model's sheet, recording `writers` and `writers_booted` on `sheet.facts` for `attribute_index` (which runs `after "column_writers"`).
 - Leaves out columns whose writer is defined by the model's class body or listed by the booted copy, as well as enums and aliases.
 - Leaves out all writers for a model when neither `class_construct` nor a booted copy without `method_missing` holds.
-- `ColumnWriters.lean` proves `assign_one`, `assign_append`, `writer_returns_its_value`, `unguarded_allows_no_writers`, `missing_writer_refused`, and `verified_writer_present`, and `certify` checks every written writer on every model against its `create_attributes` type under the guard.
+- `ColumnWriters.lean` proves `assign_append`, `unguarded_allows_no_writers`, `missing_writer_refused`, and `verified_writer_present`, and `certify` checks every written writer on every model against its `create_attributes` type under the guard.
 
 ## What the uses observe
 

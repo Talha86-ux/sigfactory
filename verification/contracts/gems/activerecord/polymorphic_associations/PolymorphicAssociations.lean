@@ -21,6 +21,7 @@ theorem polymorphic_row_preserves_tag_and_key (tag : String) (key : Nat)
   simp only [polymorphicRows, List.mem_filter] at selected
   simpa using selected.2
 
+-- This restates the definition of polymorphicRows; polymorphic_associations.rb invokes it by name.
 theorem missing_encoded_key_matches_no_row (tag : String) (rows : List PolymorphicRow) :
     polymorphicRows tag none rows = [] := rfl
 

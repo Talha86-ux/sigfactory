@@ -42,9 +42,11 @@ theorem datetime_retains_epoch (stored : Option Int) (zoned : Bool) :
     (decodeDateTime stored zoned).map epochSeconds = stored := by
   cases stored <;> cases zoned <;> rfl
 
+-- This restates the definition of decodePostgresDateTime; postgres_timestamps.rb invokes it by name.
 theorem postgres_infinity_is_float (zoned : Bool) :
     decodePostgresDateTime (some .infinity) zoned = some (.float true) := rfl
 
+-- This restates the definition of decodePostgresDateTime; postgres_timestamps.rb invokes it by name.
 theorem postgres_negative_infinity_is_float (zoned : Bool) :
     decodePostgresDateTime (some .negativeInfinity) zoned = some (.float false) := rfl
 

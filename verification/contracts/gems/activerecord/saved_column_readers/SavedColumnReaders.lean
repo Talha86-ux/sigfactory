@@ -20,10 +20,6 @@ theorem id_follows_a_successful_save (phase : Phase) :
     idOf phase ≠ none ↔ stored phase = true := by
   cases phase <;> decide
 
--- One reader type for every phase needs nil: a record from `new` has no id.
-theorem a_shared_id_type_admits_none : ∃ phase, idOf phase = none :=
-  ⟨.built, rfl⟩
-
 inductive Refusal where
   | validation | database
   deriving DecidableEq
@@ -33,10 +29,6 @@ inductive Refusal where
 def refusal : Phase → Option Refusal
   | .rejected => some .validation
   | .built | .assigned | .saved | .reloaded | .destroyed => none
-
-theorem refused_save_writes_no_id :
-    idOf .rejected = none ∧ refusal .rejected = some .validation :=
-  ⟨rfl, rfl⟩
 
 inductive Kind where
   | integer | bigint | string | text | boolean | datetime | other
@@ -55,10 +47,6 @@ structure Column where
 -- because the database refused a row without one.
 def givesValue (column : Column) (assigned : Bool) (phase : Phase) : Bool :=
   if stored phase then column.required || assigned else assigned
-
--- So the reader keeps its nil in the signatures, whatever the column.
-theorem a_record_from_new_gives_nil (column : Column) :
-    givesValue column false .built = false := rfl
 
 -- The columns the contract names.
 def named (kinds : List Kind) (column : Column) : Bool :=

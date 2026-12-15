@@ -16,10 +16,6 @@ def outcome : Case → Outcome × Bool
 
 def checkCase (row : Case × Outcome × Bool) : Bool := outcome row.1 == row.2
 
-theorem joined_rollback_can_persist : outcome .joinedRollback = (.nilValue, true) := rfl
-
-theorem false_can_commit : outcome .falseValue = (.falseValue, true) := rfl
-
 inductive ClosedResult where
   | nilValue | trueValue | committed | fullyCommitted | rolledBack | fullyRolledBack | invalidated
   deriving DecidableEq

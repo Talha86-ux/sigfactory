@@ -12,9 +12,6 @@ takes. -/
 def assign {σ α : Type} (write : σ → String → α → σ) (record : σ) (attributes : List (String × α)) : σ :=
   attributes.foldl (fun state pair => write state pair.1 pair.2) record
 
-theorem assign_one {σ α : Type} (write : σ → String → α → σ) (record : σ) (key : String) (value : α) :
-    assign write record [(key, value)] = write record key value := rfl
-
 theorem assign_append {σ α : Type} (write : σ → String → α → σ) (record : σ) (first rest : List (String × α)) :
     assign write record (first ++ rest) = assign write (assign write record first) rest := by
   simp [assign, List.foldl_append]
@@ -74,13 +71,12 @@ def read (state : List (String × Value)) (key : String) : Value :=
 /-- One call of a column writer on a record built from `start`: what the
 call returns (the value it was handed), what the column holds after it
 (the value, so writing nil over a filled column clears it), and whether
-the record matches one built from the same hash with the key in it. -/
+the record matches one built from the same hash with the key in it.
+Only the printed cases read it, and column_writers_conformance.rb runs
+those cases on the gems. -/
 def writerResult (start : List (String × Value)) (key : String) (value : Value) : Value × Value × Bool :=
   let state := write start key value
   (value, read state key, state == assign write start [(key, value)])
-
-theorem writer_returns_its_value (start : List (String × Value)) (key : String) (value : Value) :
-    (writerResult start key value).1 = value := rfl
 
 end Sigfactory.ColumnWriters
 

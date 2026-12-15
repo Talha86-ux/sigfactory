@@ -12,12 +12,6 @@ inductive RowIteration (α : Type) where
 def iterateRows {α : Type} (records : List α) (withBlock : Bool) : RowIteration α :=
   if withBlock then .block records records else .enumerator records
 
-theorem row_iteration_yields_and_returns_records {α : Type} (records : List α) :
-    iterateRows records true = .block records records := rfl
-
-theorem deferred_iteration_retains_records {α : Type} (records : List α) :
-    iterateRows records false = .enumerator records := rfl
-
 /-- What one written overload of `each` gives: the array of a type, the
 enumerator of a type over the array of another, or a type written
 another way. -/

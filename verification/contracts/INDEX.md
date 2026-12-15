@@ -817,6 +817,16 @@ A relation of a has_many through is a query of the collection after where, where
 
 ## After the stage `queried`
 
+### data_members
+
+A method in a Data.define block reads the members of the new class.
+
+- Folder: [shapes/data_members](shapes/data_members/), a rule about the shape of any application's code
+- Reads the signatures after: `queried`
+- Conformance: runs on the gems that the conformances share
+- Takes for true: Ruby's Data and its define method are unchanged and no code reopens the new class
+- Lean model: [DataMembers.lean](shapes/data_members/DataMembers.lean)
+
 ### named_scopes
 
 Named scopes of a model: each gives the model's query on the class and on the query, and a nil filter with an extension block of ordering methods gives a narrowed query.

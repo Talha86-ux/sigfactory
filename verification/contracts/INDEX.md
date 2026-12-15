@@ -935,6 +935,17 @@ A model method that is one expression over typed readers: present?, split with a
 - Takes for true: no file of the application redefines present?, blank?, or empty? on the classes a reader returns
 - Lean model: [ReaderExpressions.lean](gems/activesupport/reader_expressions/ReaderExpressions.lean)
 
+### collection_counts
+
+A plain collection counts a column expression and gives an Integer.
+
+- Folder: [gems/activerecord/collection_counts](gems/activerecord/collection_counts/)
+- Reads the signatures after: `reader_expressions`
+- Stands on activerecord: 5 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the collection uses Active Record's synchronous count and the application does not replace its association scope
+- Lean model: [CollectionCounts.lean](gems/activerecord/collection_counts/CollectionCounts.lean)
+
 ### job_concurrency
 
 Solid Queue gives jobs a concurrency limit with a required key and four optional settings.

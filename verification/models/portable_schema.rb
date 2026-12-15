@@ -221,7 +221,7 @@ module PortableSchema
     return result.merge(reason: "dynamic or overridden") unless name && !row[:blocked].include?(name)
     return result.merge(reason: "unsupported options") if call.name == :has_one && !singular
     args = call.arguments.arguments.drop(1)
-    # A scope narrows what the reader finds; a belongs_to edge says so, for the
+    # A scope can narrow a singular read or group a collection. Keep it for the
     # contracts that read what the reader gives.
     scoped = args.shift if args.first.is_a?(Prism::LambdaNode)
     return result.merge(reason: "unsupported options") if (call.block && !block_extension) || args.size > 1 ||
@@ -237,7 +237,7 @@ module PortableSchema
     fk = "#{to[:stem]}_id"
     return result.merge(reason: "no matching keys") unless tables[from[:table]][fk] && tables[to[:table]]["id"]
     result.merge(target: target[:owner], foreign_key: fk, key_table: from[:table],
-                 type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?", **(scoped && call.name == :belongs_to ? { scoped: true } : {}))
+                 type: many ? "::#{target[:owner]}::_Rows" : "::#{target[:owner]}?", **(scoped ? { scoped: true } : {}))
   end
 
   # The class the models inherit: ApplicationRecord where the app defines it

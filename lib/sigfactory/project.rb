@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "set"
 require "steep"
 require_relative "implements"
 require_relative "diagnosis"
 require_relative "registry"
+require_relative "results"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "unchecked"
@@ -20,6 +22,8 @@ module Sigfactory
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
+    # @rbs @loaded: bool
+    # @rbs @checked: Set[Pathname]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -83,6 +87,8 @@ module Sigfactory
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
       @unsaved_at = {}
+      @loaded = false
+      @checked = Set.new
     end
 
     # Reads the signatures of the libraries named too, as if the Steepfile
@@ -106,6 +112,8 @@ module Sigfactory
       @steepfile = Steepfile.with_libraries(written, shared, own)
       @steep = steep_of(@steepfile)
       @service = nil
+      @loaded = false
+      @checked.clear
       # A target the text does not show under its name got none.
       @added_libraries = (@steep.targets.flat_map { _1.options.libraries } - plain.targets.flat_map { _1.options.libraries }).uniq.sort
     end
@@ -249,6 +257,24 @@ module Sigfactory
       end
     end
 
+    # Every def Steep type checked in the given files, or in every file the
+    # Steepfile checks, with the type it gave the body and each return value.
+    # Reuses the typing from an earlier check rather than checking again.
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Results::Result]
+    def results(paths = [])
+      checked_sources(paths).flat_map { source_results(_1) }
+    end
+
+    # Every write to an instance variable Steep type checked in the given
+    # files, or in every file the Steepfile checks, with the type of the
+    # written value. Reuses the typing from an earlier check.
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Results::Assignment]
+    def assignments(paths = [])
+      checked_sources(paths).flat_map { source_assignments(_1) }
+    end
+
     private
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
@@ -320,6 +346,7 @@ module Sigfactory
     def source_queries(path)
       target = @steep.target_for_source_path(path) or return []
       service.typecheck_source(path: path, target: target)
+      @checked << path
       file = service.source_files.fetch(path)
       typing = file.typing
       root = file.node
@@ -605,7 +632,213 @@ module Sigfactory
         changes[path] = [Steep::Services::ContentChange.string(source(file))]
       end
       service.update(changes: changes)
+      @loaded = true
+      @checked.clear
       changes
+    end
+
+    # Loads the project once and checks each selected Ruby file that has not
+    # been checked since the last load, so results and assignments share one
+    # pass with diagnostics or with each other.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[Pathname]
+    def checked_sources(paths)
+      load unless @loaded
+      service.source_files.keys.sort.select do |path|
+        next false unless path.extname == ".rb" && (paths.empty? || paths.include?(path.to_s))
+
+        unless @checked.include?(path)
+          target = @steep.target_for_source_path(path) or next false
+          service.typecheck_source(path: path, target: target)
+          @checked << path
+        end
+        true
+      end
+    end
+
+    # @rbs path: Pathname
+    #: (Pathname) -> Array[Results::Result]
+    def source_results(path)
+      file = service.source_files.fetch(path)
+      typing = file.typing
+      root = file.node
+      return [] unless typing && root
+
+      parents = parents_of(root)
+      entries = [] #: Array[[Integer, Results::Result]]
+      typing.source_index.method_index.each do |method_name, entry|
+        entry.definitions.each do |node|
+          body_node = node.type == :def ? node.children[2] : node.children[3]
+          body = body_node ? type_of(body_node, typing) : "nil"
+          singleton = method_name.is_a?(Steep::SingletonMethodName) || node.type == :defs || in_sclass?(node, parents)
+          entries << [
+            node.location.expression.begin_pos,
+            Results::Result.new(
+              path: path.to_s, line: node.location.line, owner: method_name.type_name.to_s,
+              name: method_name.method_name.to_s, singleton: singleton, body: body,
+              returns: return_types_of(body_node, typing)
+            )
+          ]
+        end
+      end
+      entries.sort_by(&:first).map(&:last)
+    end
+
+    # Whether a def sits directly inside a `class << self` scope. Steep's
+    # source index records those defs as InstanceMethodName, so the scope
+    # settles singleton.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> bool
+    def in_sclass?(node, parents)
+      parent = parents[node]
+      until parent.nil?
+        return parent.type == :sclass if LOCAL_SCOPES.include?(parent.type)
+
+        parent = parents[parent]
+      end
+      false
+    end
+
+    # The type of each return value that returns from the def whose body is
+    # node, in source order. A plain block returns from the enclosing def; a
+    # lambda or a nested def returns from itself.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> Array[String]
+    def return_types_of(node, typing)
+      return [] unless node.is_a?(::Parser::AST::Node)
+
+      found = [] #: Array[String]
+      collect_returns(node, typing, found)
+      found
+    end
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs found: Array[String]
+    #: (untyped, untyped, Array[String]) -> void
+    def collect_returns(node, typing, found)
+      return unless node.is_a?(::Parser::AST::Node)
+      return if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+
+      if node.type == :return
+        found << return_value_type(node, typing)
+        return
+      end
+
+      node.children.each { collect_returns(_1, typing, found) }
+    end
+
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def lambda_block?(node)
+      return false unless %i[block numblock itblock].include?(node.type)
+
+      call = node.children[0]
+      call.is_a?(::Parser::AST::Node) && (call.type == :lambda || (call.type == :send && call.children[0].nil? && call.children[1] == :lambda))
+    end
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> String
+    def return_value_type(node, typing)
+      case node.children.size
+      when 0 then "nil"
+      when 1 then type_of(node.children[0], typing)
+      else "[#{node.children.map { type_of(_1, typing) }.join(", ")}]"
+      end
+    end
+
+    # @rbs path: Pathname
+    #: (Pathname) -> Array[Results::Assignment]
+    def source_assignments(path)
+      file = service.source_files.fetch(path)
+      typing = file.typing
+      root = file.node
+      return [] unless typing && root
+
+      const_owners = {} #: Hash[untyped, String]
+      const_owners.compare_by_identity
+      typing.source_index.constant_index.each do |name, entry|
+        entry.definitions.each { const_owners[_1] = name.to_s }
+      end
+
+      def_owners = {} #: Hash[untyped, String]
+      def_owners.compare_by_identity
+      typing.source_index.method_index.each do |method_name, entry|
+        entry.definitions.each { def_owners[_1] = method_name.type_name.to_s }
+      end
+
+      found = [] #: Array[Results::Assignment]
+      collect_assignments(path.to_s, root, typing, const_owners, def_owners, nil, nil, false, found)
+      found
+    end
+
+    # @rbs path: String
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs const_owners: Hash[untyped, String]
+    # @rbs def_owners: Hash[untyped, String]
+    # @rbs owner: String?
+    # @rbs within: String?
+    # @rbs singleton: bool
+    # @rbs found: Array[Results::Assignment]
+    #: (String, untyped, untyped, Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
+    def collect_assignments(path, node, typing, const_owners, def_owners, owner, within, singleton, found)
+      return unless node.is_a?(::Parser::AST::Node)
+
+      case node.type
+      when :class
+        collect_assignments(path, node.children[2], typing, const_owners, def_owners, const_owners[node.children[0]], nil, false, found)
+      when :module
+        collect_assignments(path, node.children[1], typing, const_owners, def_owners, const_owners[node.children[0]], nil, false, found)
+      when :sclass
+        sclass_owner = node.children[0].is_a?(::Parser::AST::Node) && node.children[0].type == :self ? owner : nil
+        collect_assignments(path, node.children[1], typing, const_owners, def_owners, sclass_owner, nil, true, found)
+      when :def
+        method_owner = def_owners[node] || owner
+        name = node.children[0].to_s
+        collect_assignments(path, node.children[1], typing, const_owners, def_owners, method_owner, name, singleton, found)
+        collect_assignments(path, node.children[2], typing, const_owners, def_owners, method_owner, name, singleton, found)
+      when :defs
+        receiver = node.children[0]
+        method_owner = def_owners[node] || (receiver.is_a?(::Parser::AST::Node) && receiver.type == :self ? owner : nil)
+        name = node.children[1].to_s
+        collect_assignments(path, node.children[2], typing, const_owners, def_owners, method_owner, name, true, found)
+        collect_assignments(path, node.children[3], typing, const_owners, def_owners, method_owner, name, true, found)
+      when :op_asgn
+        lhs = node.children[0]
+        if lhs.is_a?(::Parser::AST::Node) && lhs.type == :ivasgn
+          # Steep attaches the written type of `@x += v` to the op_asgn node,
+          # not to its lhs ivasgn node.
+          record_assignment(path, node, lhs.children[0].to_s, typing, owner, within, singleton, found)
+          collect_assignments(path, node.children[2], typing, const_owners, def_owners, owner, within, singleton, found)
+        else
+          node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
+        end
+      when :ivasgn
+        record_assignment(path, node, node.children[0].to_s, typing, owner, within, singleton, found)
+        collect_assignments(path, node.children[1], typing, const_owners, def_owners, owner, within, singleton, found)
+      else
+        node.children.each { collect_assignments(path, _1, typing, const_owners, def_owners, owner, within, singleton, found) }
+      end
+    end
+
+    # @rbs path: String
+    # @rbs node: untyped
+    # @rbs name: String
+    # @rbs typing: untyped
+    # @rbs owner: String?
+    # @rbs within: String?
+    # @rbs singleton: bool
+    # @rbs found: Array[Results::Assignment]
+    #: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
+    def record_assignment(path, node, name, typing, owner, within, singleton, found)
+      type = typing.type_of(node: node).to_s
+      found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: singleton)
+    rescue Steep::Typing::UnknownNodeError
+      nil
     end
 
     # @rbs path: Pathname
@@ -631,6 +864,7 @@ module Sigfactory
     def source_diagnostics(path, untyped:)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = service.typecheck_source(path: path, target: target) || []
+      @checked << path
       file = service.source_files.fetch(path)
       typing = file.typing
       return [[not_checked_file(path, diagnostics), nil]] unless typing

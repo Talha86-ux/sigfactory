@@ -1,0 +1,209 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Project#results and Project#assignments answer with the types the checker
+# gave each checked def body, each return value, and each write to an
+# instance variable, from Steep and from scarp alike.
+class ProjectResultsTest < Minitest::Test
+  PATH = "app/models/probe_result.rb"
+
+  RBS = <<~RBS
+    class ProbeResult
+      @count: ::Integer
+
+      def plain: () -> untyped
+      def two_returns: (bool flag) -> untyped
+      def ends_in_return: () -> untyped
+      def empty_def: () -> untyped
+      def self.cls_m: () -> untyped
+      def self.sclass_m: () -> untyped
+      def writes: () -> untyped
+      def with_block: () -> untyped
+    end
+
+    module ProbeHelper
+      def mod_m: () -> untyped
+    end
+  RBS
+
+  RUBY = <<~RUBY
+    class ProbeResult
+      @cls_iv = 1
+
+      def plain = 42
+
+      def two_returns(flag)
+        return "hi" if flag
+        return
+      end
+
+      def ends_in_return
+        return :ok
+      end
+
+      def empty_def
+      end
+
+      def self.cls_m = "cls"
+
+      class << self
+        def sclass_m = 99
+      end
+
+      def unsigned_m = 123
+
+      def writes
+        @count = 1
+        @memo ||= "s"
+        @count += 2
+        @first, @second = 10, :sym
+      end
+
+      def with_block
+        [1].each { return "from_block" }
+        _fn = -> { return 999 }
+        1
+      end
+    end
+
+    module ProbeHelper
+      def mod_m = "bar"
+    end
+  RUBY
+
+  EXPECTED_RESULTS = [
+    Sigfactory::Results::Result.new(path: PATH, line: 4, owner: "::ProbeResult", name: "plain", singleton: false, body: "::Integer", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 6, owner: "::ProbeResult", name: "two_returns", singleton: false, body: "bot", returns: ["::String", "nil"]),
+    Sigfactory::Results::Result.new(path: PATH, line: 11, owner: "::ProbeResult", name: "ends_in_return", singleton: false, body: "bot", returns: ["::Symbol"]),
+    Sigfactory::Results::Result.new(path: PATH, line: 15, owner: "::ProbeResult", name: "empty_def", singleton: false, body: "nil", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 18, owner: "::ProbeResult", name: "cls_m", singleton: true, body: "::String", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 21, owner: "::ProbeResult", name: "sclass_m", singleton: true, body: "::Integer", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 26, owner: "::ProbeResult", name: "writes", singleton: false, body: "[::Integer, ::Symbol]", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 33, owner: "::ProbeResult", name: "with_block", singleton: false, body: "::Integer", returns: ["::String"]),
+    Sigfactory::Results::Result.new(path: PATH, line: 41, owner: "::ProbeHelper", name: "mod_m", singleton: false, body: "::String", returns: [])
+  ].freeze
+
+  EXPECTED_ASSIGNMENTS = [
+    Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::ProbeResult", name: "@cls_iv", type: "::Integer", within: nil, singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 27, owner: "::ProbeResult", name: "@count", type: "::Integer", within: "writes", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 28, owner: "::ProbeResult", name: "@memo", type: "::String", within: "writes", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 29, owner: "::ProbeResult", name: "@count", type: "::Integer", within: "writes", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@first", type: "::Integer", within: "writes", singleton: false),
+    Sigfactory::Results::Assignment.new(path: PATH, line: 30, owner: "::ProbeResult", name: "@second", type: "::Symbol", within: "writes", singleton: false)
+  ].freeze
+
+  def test_results_and_assignments_from_opened_checker
+    with_probe_shop do |dir|
+      project = Shop.project(dir)
+      assert_equal EXPECTED_RESULTS, project.results([PATH])
+      assert_equal EXPECTED_ASSIGNMENTS, project.assignments([PATH])
+    rescue Sigfactory::ScarpProject::Unsupported => e
+      skip e.message
+    end
+  end
+
+  def test_steep_answers_and_reuses_typing_without_rechecking
+    with_probe_shop do |dir|
+      project = Sigfactory::Project.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      project.diagnostics([PATH])
+
+      service = project.send(:service)
+      checks = 0
+      original = service.method(:typecheck_source)
+      service.define_singleton_method(:typecheck_source) do |**kwargs|
+        checks += 1
+        original.call(**kwargs)
+      end
+
+      assert_equal EXPECTED_RESULTS, project.results([PATH])
+      assert_equal EXPECTED_ASSIGNMENTS, project.assignments([PATH])
+      assert_equal 0, checks
+    end
+  end
+
+  def test_scarp_json_reader_parses_results_and_assignments
+    file = {
+      "path" => PATH,
+      "kind" => "ruby",
+      "status" => "typed",
+      "results" => [
+        {
+          "start" => { "line" => 12, "column" => 2 },
+          "class_name" => "::Shop::Order",
+          "method_name" => "total",
+          "singleton" => false,
+          "body_type" => "::Integer",
+          "return_types" => ["nil"]
+        }
+      ],
+      "assignments" => [
+        {
+          "start" => { "line" => 5, "column" => 4 },
+          "class_name" => "::Shop::Order",
+          "name" => "@lines",
+          "type" => "::Array[::Shop::Line]",
+          "method_name" => "initialize",
+          "singleton" => false
+        },
+        {
+          "start" => { "line" => 2, "column" => 2 },
+          "class_name" => "::Shop::Order",
+          "name" => "@default",
+          "type" => "::Integer",
+          "method_name" => nil,
+          "singleton" => false
+        }
+      ]
+    }
+
+    assert_equal [
+      Sigfactory::Results::Result.new(path: PATH, line: 12, owner: "::Shop::Order", name: "total", singleton: false, body: "::Integer", returns: ["nil"])
+    ], Sigfactory::ScarpProject.results_from(file)
+
+    assert_equal [
+      Sigfactory::Results::Assignment.new(path: PATH, line: 5, owner: "::Shop::Order", name: "@lines", type: "::Array[::Shop::Line]", within: "initialize", singleton: false),
+      Sigfactory::Results::Assignment.new(path: PATH, line: 2, owner: "::Shop::Order", name: "@default", type: "::Integer", within: nil, singleton: false)
+    ], Sigfactory::ScarpProject.assignments_from(file)
+  end
+
+  def test_scarp_raises_clear_sentence_when_results_unsupported
+    skip "scarp is not available" unless Sigfactory::ScarpProject.executable?
+    skip "scarp supports --results" if Sigfactory::ScarpProject.results_supported?
+
+    with_probe_shop do |dir|
+      project = Sigfactory::ScarpProject.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      error = assert_raises(Sigfactory::ScarpProject::Unsupported) { project.results([PATH]) }
+      assert_equal "scarp does not support --results yet", error.message
+      error = assert_raises(Sigfactory::ScarpProject::Unsupported) { project.assignments([PATH]) }
+      assert_equal "scarp does not support --results yet", error.message
+    end
+  end
+
+  def test_steep_and_scarp_match_as_text
+    skip "scarp is not available" unless Sigfactory::ScarpProject.executable?
+    skip "scarp does not support --results yet" unless Sigfactory::ScarpProject.results_supported?
+
+    with_probe_shop do |dir|
+      libraries = Shop.facts.libraries&.loaded || []
+      steep = Sigfactory::Project.new(dir).tap { _1.reading(libraries) }
+      scarp = Sigfactory::ScarpProject.new(dir).tap { _1.reading(libraries) }
+
+      assert_equal steep.results([PATH]).map(&:to_s), scarp.results([PATH]).map(&:to_s)
+      assert_equal steep.assignments([PATH]).map(&:to_s), scarp.assignments([PATH]).map(&:to_s)
+    end
+  end
+
+  private
+
+  def with_probe_shop
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      File.write(File.join(dir, PATH), RUBY)
+      File.write(File.join(dir, "sig/probe_result.rbs"), RBS)
+      yield dir
+    end
+  end
+end

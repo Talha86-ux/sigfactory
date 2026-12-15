@@ -6,6 +6,10 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @checked: Set[Pathname]
+
+    @loaded: bool
+
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -158,6 +162,20 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Query]
     def queries: (?Array[String]) -> Array[Query]
+
+    # Every def Steep type checked in the given files, or in every file the
+    # Steepfile checks, with the type it gave the body and each return value.
+    # Reuses the typing from an earlier check rather than checking again.
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Results::Result]
+    def results: (?Array[String]) -> Array[Results::Result]
+
+    # Every write to an instance variable Steep type checked in the given
+    # files, or in every file the Steepfile checks, with the type of the
+    # written value. Reuses the typing from an earlier check.
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Results::Assignment]
+    def assignments: (?Array[String]) -> Array[Results::Assignment]
 
     private
 
@@ -320,6 +338,75 @@ module Sigfactory
 
     # : () -> Hash[Pathname, Array[untyped]]
     def load: () -> Hash[Pathname, Array[untyped]]
+
+    # Loads the project once and checks each selected Ruby file that has not
+    # been checked since the last load, so results and assignments share one
+    # pass with diagnostics or with each other.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Array[Pathname]
+    def checked_sources: (Array[String]) -> Array[Pathname]
+
+    # @rbs path: Pathname
+    # : (Pathname) -> Array[Results::Result]
+    def source_results: (Pathname) -> Array[Results::Result]
+
+    # Whether a def sits directly inside a `class << self` scope. Steep's
+    # source index records those defs as InstanceMethodName, so the scope
+    # settles singleton.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> bool
+    def in_sclass?: (untyped, Hash[untyped, untyped]) -> bool
+
+    # The type of each return value that returns from the def whose body is
+    # node, in source order. A plain block returns from the enclosing def; a
+    # lambda or a nested def returns from itself.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> Array[String]
+    def return_types_of: (untyped, untyped) -> Array[String]
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs found: Array[String]
+    # : (untyped, untyped, Array[String]) -> void
+    def collect_returns: (untyped, untyped, Array[String]) -> void
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def lambda_block?: (untyped) -> bool
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> String
+    def return_value_type: (untyped, untyped) -> String
+
+    # @rbs path: Pathname
+    # : (Pathname) -> Array[Results::Assignment]
+    def source_assignments: (Pathname) -> Array[Results::Assignment]
+
+    # @rbs path: String
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs const_owners: Hash[untyped, String]
+    # @rbs def_owners: Hash[untyped, String]
+    # @rbs owner: String?
+    # @rbs within: String?
+    # @rbs singleton: bool
+    # @rbs found: Array[Results::Assignment]
+    # : (String, untyped, untyped, Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
+    def collect_assignments: (String, untyped, untyped, Hash[untyped, String], Hash[untyped, String], String?, String?, bool, Array[Results::Assignment]) -> void
+
+    # @rbs path: String
+    # @rbs node: untyped
+    # @rbs name: String
+    # @rbs typing: untyped
+    # @rbs owner: String?
+    # @rbs within: String?
+    # @rbs singleton: bool
+    # @rbs found: Array[Results::Assignment]
+    # : (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
+    def record_assignment: (String, untyped, String, untyped, String?, String?, bool, Array[Results::Assignment]) -> void
 
     # @rbs path: Pathname
     # : (Pathname) -> Array[[Diagnostic, (Call | Read)?]]

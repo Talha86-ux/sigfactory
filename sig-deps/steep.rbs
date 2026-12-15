@@ -48,6 +48,9 @@ module Steep
     def self.new_parser: () -> untyped
   end
 
+  class SingletonMethodName
+  end
+
   class Typing
     class UnknownNodeError < StandardError
     end

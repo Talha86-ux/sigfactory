@@ -10,6 +10,10 @@ module Sigfactory
   class ScarpProject < Project
     self.@available: bool
 
+    self.@results_supported: bool
+
+    @with_results: bool
+
     @files: Hash[String, Hash[String, untyped]]?
 
     @trees: Hash[String, [ untyped, Hash[untyped, untyped] ]]
@@ -22,6 +26,10 @@ module Sigfactory
     class Failed < StandardError
     end
 
+    # The installed scarp binary does not support a flag sigfactory asked for.
+    class Unsupported < StandardError
+    end
+
     # Whether scarp can check a project here: its gem is installed with the
     # binary of this platform. The gem is no dependency of sigfactory, because
     # it has a binary for some platforms only.
@@ -30,6 +38,18 @@ module Sigfactory
 
     # : () -> bool
     def self.executable?: () -> bool
+
+    # Whether the installed scarp binary accepts --results on check.
+    # : () -> bool
+    def self.results_supported?: () -> bool
+
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Results::Result]
+    def self.results_from: (Hash[String, untyped]) -> Array[Results::Result]
+
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Results::Assignment]
+    def self.assignments_from: (Hash[String, untyped]) -> Array[Results::Assignment]
 
     # @rbs paths: Array[String]
     # @rbs untyped: bool
@@ -40,13 +60,25 @@ module Sigfactory
     # : (?Array[String]) -> Array[Query]
     def queries: (?Array[String]) -> Array[Query]
 
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Results::Result]
+    def results: (?Array[String]) -> Array[Results::Result]
+
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Results::Assignment]
+    def assignments: (?Array[String]) -> Array[Results::Assignment]
+
     private
+
+    # : () -> Hash[String, Hash[String, untyped]]
+    def files_with_results: () -> Hash[String, Hash[String, untyped]]
 
     # Runs scarp on the app and returns each file of its document by path.
     # The document goes through a file: with every call it is large, and a
     # file needs no reader while scarp writes.
-    # : () -> Hash[String, Hash[String, untyped]]
-    def check: () -> Hash[String, Hash[String, untyped]]
+    # @rbs results: bool
+    # : (?results: bool) -> Hash[String, Hash[String, untyped]]
+    def check: (?results: bool) -> Hash[String, Hash[String, untyped]]
 
     # Yields the folder scarp checks: the app's root, or, when the checker
     # is to read some Ruby files other than they are on disk, a folder in

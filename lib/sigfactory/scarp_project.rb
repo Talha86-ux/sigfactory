@@ -18,9 +18,11 @@ module Sigfactory
   class ScarpProject < Project
     # @rbs!
     #   self.@available: bool
+    #   self.@results_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
+    # @rbs @with_results: bool
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -28,6 +30,9 @@ module Sigfactory
 
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError; end
+
+    # The installed scarp binary does not support a flag sigfactory asked for.
+    class Unsupported < StandardError; end
 
     # Whether scarp can check a project here: its gem is installed with the
     # binary of this platform. The gem is no dependency of sigfactory, because
@@ -47,6 +52,42 @@ module Sigfactory
       raise if ENV[CHECKER] == "scarp"
 
       false
+    end
+
+    # Whether the installed scarp binary accepts --results on check.
+    #: () -> bool
+    def self.results_supported?
+      return @results_supported if defined?(@results_supported)
+      return @results_supported = false unless executable?
+
+      out, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--help")
+      @results_supported = (out + err).include?("--results")
+    end
+
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Array[Results::Result]
+    def self.results_from(file)
+      path = file.fetch("path")
+      (file["results"] || []).map do |entry|
+        Results::Result.new(
+          path: path, line: entry.dig("start", "line"), owner: entry["class_name"],
+          name: entry.fetch("method_name"), singleton: entry.fetch("singleton"),
+          body: entry.fetch("body_type"), returns: entry.fetch("return_types")
+        )
+      end
+    end
+
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Array[Results::Assignment]
+    def self.assignments_from(file)
+      path = file.fetch("path")
+      (file["assignments"] || []).map do |entry|
+        Results::Assignment.new(
+          path: path, line: entry.dig("start", "line"), owner: entry["class_name"],
+          name: entry.fetch("name"), type: entry.fetch("type"),
+          within: entry["method_name"], singleton: entry.fetch("singleton")
+        )
+      end
     end
 
     # @rbs paths: Array[String]
@@ -80,17 +121,53 @@ module Sigfactory
       end
     end
 
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Results::Result]
+    def results(paths = [])
+      files = files_with_results
+      files.keys.sort.flat_map do |path|
+        file = files.fetch(path)
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+
+        self.class.results_from(file)
+      end
+    end
+
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Results::Assignment]
+    def assignments(paths = [])
+      files = files_with_results
+      files.keys.sort.flat_map do |path|
+        file = files.fetch(path)
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+
+        self.class.assignments_from(file)
+      end
+    end
+
     private
+
+    #: () -> Hash[String, Hash[String, untyped]]
+    def files_with_results
+      files = @files
+      return files if files && @with_results
+      raise Unsupported, "scarp does not support --results yet" unless self.class.results_supported?
+
+      check(results: true)
+    end
 
     # Runs scarp on the app and returns each file of its document by path.
     # The document goes through a file: with every call it is large, and a
     # file needs no reader while scarp writes.
-    #: () -> Hash[String, Hash[String, untyped]]
-    def check
+    # @rbs results: bool
+    #: (?results: bool) -> Hash[String, Hash[String, untyped]]
+    def check(results: false)
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
+      args = ["check", "--format=json", "--calls"]
+      args << "--results" if results
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
-        _, err, status = in_checked_root { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--format=json", "--calls", "--output=#{output.path}", chdir: dir) }
+        _, err, status = in_checked_root { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
         unless [0, 1].include?(status.exitstatus)
           # scarp names a duplicated declaration in its own words; Steep's
           # loader names the libraries, as the Steep project says them.
@@ -101,6 +178,7 @@ module Sigfactory
 
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
+      @with_results = results
       @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
     end
 

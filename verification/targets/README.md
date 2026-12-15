@@ -74,6 +74,36 @@ gh api 'repos/{owner}/{repo}/contents/runs/<run>/lobsters.json?ref=targets' --jq
 
 The run before a change is the baseline; the new errors of the change itself are still read from its own run.
 
+## Measure a branch
+
+Do not run a target in your own container to see what a change does.
+Push the branch and dispatch the workflow on it:
+
+```sh
+gh workflow run targets.yml --ref <branch>
+gh workflow run targets.yml --ref <branch> -f targets='["codetriage","lobsters"]'
+gh workflow run targets.yml -f ref=<commit>
+```
+
+`targets` is a JSON list, and all three targets run when it is empty.
+`ref` runs a commit with the workflow of the branch dispatched on, which is main when `--ref` is not given.
+A run of anything but main keeps its documents under `branches/<ref>/<run>/<target>.json` (a slash in the ref becomes a hyphen), and each document names the ref in `ref`.
+It never writes `runs/`, `index.json`, or `README.md`, so it never takes the place of a main row.
+Each ref keeps its last five runs, and the twenty refs with the newest runs stay.
+Each ref has a queue of its own, so a branch run does not wait for a main run.
+
+The run's page compares the branch run with the newest main run.
+`compare.rb` prints the same from two kept documents, or from two kept run folders, target by target:
+
+```sh
+git fetch origin targets
+git worktree add /tmp/kept FETCH_HEAD
+ruby verification/targets/compare.rb /tmp/kept/branches/<ref>/<run> /tmp/kept/runs/<main run>
+```
+
+For each target both runs hold, it prints the gem's check lines and untyped calls, every check line that one run alone has, the methods tydy can rename (all asked, and those whose name nothing outside fixes), the refusals by reason, and the errors of the pipeline's last stage that one run alone has.
+A failed run is named with its exit status, in place of counts.
+
 ## Writebook
 
 Writebook's lock has no checksums, and it locks Rails from git.

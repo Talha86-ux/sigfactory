@@ -34,6 +34,18 @@ The scripts type check through `Sigfactory::Project.open`, so they use scarp whe
 scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the same diagnostics.
 `SIGFACTORY_CHECKER=steep` runs Steep instead: keep that for a scheduled run that confirms the two still agree.
 
+## Measure a change on the targets
+
+Do not run a target in your own container: one run takes 10 to 40 minutes.
+Push your branch and dispatch the Targets workflow on it, with the targets you need:
+
+```sh
+gh workflow run targets.yml --ref <branch> -f targets='["lobsters"]'
+```
+
+The run keeps its documents under `branches/<branch>/` on the `targets` branch, and its page compares them with the last run of main.
+`targets/compare.rb` prints the same comparison from two kept runs ([the targets README](targets/README.md#measure-a-branch)).
+
 ## What a contract stands on
 
 A contract ties a Lean model to library code by premises about that code, not by a gem version ([the decision](PLAN.md#current-decision)).

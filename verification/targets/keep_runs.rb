@@ -2,13 +2,21 @@
 
 # Keeps the documents of one scheduled run of the targets in a folder that
 # holds the last runs, the checkout of the targets branch:
-#   ruby verification/targets/keep_runs.rb <folder> <run> <numbers.json ...>
+#   ruby verification/targets/keep_runs.rb <folder> <run> [--ref REF] <numbers.json ...>
 # The run is a name that sorts by time, such as 2026-12-15T1337Z-6511ab9.
 # Each run is a folder runs/<run>/ with one document per target, as
 # numbers.rb writes it. Only the last KEPT runs stay, so the branch does
 # not grow. index.json lists them, newest first, and README.md is the same
 # list as a table that GitHub shows on the branch's page, so a reader sees
 # which runs to compare without fetching anything.
+#
+#
+# With --ref, the run is one of a branch or a commit other than main's,
+# dispatched by hand to see what a change does before it lands. It goes to
+# branches/<ref>/<run>/, and each document names the ref. It never touches
+# runs/, index.json, or README.md, so it cannot take the place of a main
+# row. Each ref keeps its last BRANCH_KEPT runs, and only the BRANCHES refs
+# with the newest runs stay.
 #
 # It writes only into the folder and never commits: the workflow does.
 
@@ -18,11 +26,39 @@ require "fileutils"
 module KeepRuns
   KEPT = 20
   RUN = /\A\d{4}-\d{2}-\d{2}T\d{4}Z-\h{7,40}\z/
+  BRANCH_KEPT = 5
+  BRANCHES = 20
 
   def self.keep(folder, run, documents)
+    write(File.join(folder, "runs"), run, documents)
+    runs = Dir.children(File.join(folder, "runs")).select { _1.match?(RUN) }.sort.reverse
+    runs.drop(KEPT).each { FileUtils.rm_r(File.join(folder, "runs", _1)) }
+    index = runs.first(KEPT).map { summary(folder, _1) }
+    File.write(File.join(folder, "index.json"), "#{JSON.pretty_generate(index)}\n")
+    File.write(File.join(folder, "README.md"), table(index))
+    index
+  end
+
+  # Returns the folder of the run, branches/<ref>/<run>.
+  def self.keep_branch(folder, ref, run, documents)
+    raise ArgumentError, "a ref is a branch name or a commit, not #{ref.inspect}" unless ref.match?(%r{\A[\w./-]+\z}) && !ref.include?("..")
+
+    branches = File.join(folder, "branches")
+    place = File.join(branches, slug(ref))
+    write(place, run, documents.map { _1.merge("ref" => ref) })
+    Dir.children(place).select { _1.match?(RUN) }.sort.reverse.drop(BRANCH_KEPT).each { FileUtils.rm_r(File.join(place, _1)) }
+    newest = Dir.children(branches).to_h { [_1, Dir.children(File.join(branches, _1)).select { |run| run.match?(RUN) }.max.to_s] }
+    newest.keys.sort_by { newest[_1] }.reverse.drop(BRANCHES).each { FileUtils.rm_r(File.join(branches, _1)) }
+    File.join(place, run)
+  end
+
+  # A ref as one folder name: claude/fix-x is claude-fix-x.
+  def self.slug(ref) = ref.tr("/", "-")
+
+  def self.write(parent, run, documents)
     raise ArgumentError, "a run is named like 2026-12-15T1337Z-6511ab9, not #{run}" unless run.match?(RUN)
 
-    place = File.join(folder, "runs", run)
+    place = File.join(parent, run)
     FileUtils.mkdir_p(place)
     documents.each do |document|
       target = document.fetch("target")
@@ -30,12 +66,6 @@ module KeepRuns
 
       File.write(File.join(place, "#{target}.json"), "#{JSON.pretty_generate(document)}\n")
     end
-    runs = Dir.children(File.join(folder, "runs")).select { _1.match?(RUN) }.sort.reverse
-    runs.drop(KEPT).each { FileUtils.rm_r(File.join(folder, "runs", _1)) }
-    index = runs.first(KEPT).map { summary(folder, _1) }
-    File.write(File.join(folder, "index.json"), "#{JSON.pretty_generate(index)}\n")
-    File.write(File.join(folder, "README.md"), table(index))
-    index
   end
 
   # One run in the index: what each target's document says, without the
@@ -107,6 +137,12 @@ end
 
 if $PROGRAM_NAME == __FILE__
   folder, run, *files = ARGV
-  abort "usage: keep_runs.rb <folder> <run> <numbers.json ...>" unless folder && run && !files.empty?
-  KeepRuns.keep(folder, run, files.map { JSON.parse(File.read(_1)) })
+  ref = (files.shift(2).last if files.first == "--ref")
+  abort "usage: keep_runs.rb <folder> <run> [--ref REF] <numbers.json ...>" unless folder && run && !files.empty?
+  documents = files.map { JSON.parse(File.read(_1)) }
+  if ref
+    puts KeepRuns.keep_branch(folder, ref, run, documents)
+  else
+    KeepRuns.keep(folder, run, documents)
+  end
 end

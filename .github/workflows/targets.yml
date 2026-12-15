@@ -18,6 +18,15 @@ name: Targets
 # result, beside the usual job, and fails when the pipeline's numbers of
 # the two differ (numbers.rb same): a kept result that hid a change would
 # show there.
+#
+# By hand, it also runs a branch or a commit other than main's, on the
+# targets named, so a change is measured before it lands and nobody runs a
+# target in a container of their own:
+#   gh workflow run targets.yml --ref <branch> -f targets='["lobsters"]'
+#   gh workflow run targets.yml -f ref=<commit>
+# Such a run keeps its documents under branches/<ref>/ on the targets
+# branch, never in place of a main run (keep_runs.rb --ref), and the run's
+# page compares them with the last main run (compare.rb).
 on:
   schedule:
     - cron: "37 1 * * *"
@@ -28,12 +37,21 @@ on:
         description: Compare renames with contracts, body types and template checking
         type: boolean
         default: false
+      ref:
+        description: A branch or commit to run in place of the one dispatched on (empty runs that one)
+        type: string
+        default: ""
+      targets:
+        description: The targets to run, as a JSON list such as ["lobsters"] (empty runs all)
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
+# One queue per ref: a branch run does not wait for main's, nor stop it.
 concurrency:
-  group: targets
+  group: targets-${{ inputs.ref || github.ref }}
   cancel-in-progress: false
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
@@ -48,7 +66,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: ${{ fromJSON(inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]') }}
-        target: [codetriage, lobsters, writebook]
+        target: ${{ fromJSON(inputs.targets || '["codetriage","lobsters","writebook"]') }}
         results: ${{ fromJSON(github.event.schedule == '37 1 * * *' && '["kept","none"]' || '["kept"]') }}
     # CodeTriage's datetime conformance makes and drops a table of its own
     # in Postgres. The user and password are this service's, which lives
@@ -73,6 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: Check out the target at its pinned commit
         run: git submodule update --init --depth 1 "verification/targets/${{ matrix.target }}"
@@ -253,23 +272,50 @@ jobs:
       - name: Match calls across settings
         if: inputs.compare
         run: ruby verification/targets/comparisons.rb "$RUNNER_TEMP/comparisons" "$RUNNER_TEMP"/numbers/*.json
+      # A run of main and a run of a branch can end at the same time, so a
+      # push that is refused takes the new tip and keeps the run again.
       - name: Keep the run on the targets branch
+        env:
+          # A run of main has no ref; any other is kept apart.
+          REF: ${{ inputs.ref || (github.ref != 'refs/heads/main' && github.ref_name || '') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git fetch origin targets; then
-            git worktree add "$RUNNER_TEMP/kept" FETCH_HEAD
-          else
-            git worktree add --detach "$RUNNER_TEMP/kept"
-            git -C "$RUNNER_TEMP/kept" checkout --orphan targets
-            git -C "$RUNNER_TEMP/kept" rm -rfq .
+          # The commit that was measured, which numbers.rb wrote.
+          sha=$(jq -rs ".[0].sigfactory" "$RUNNER_TEMP"/numbers/*.json)
+          run="$(date -u +%Y-%m-%dT%H%MZ)-${sha::7}"
+          options=()
+          if [[ -n $REF ]]; then options=(--ref "$REF"); fi
+          for attempt in 1 2 3 4 5; do
+            rm -rf "$RUNNER_TEMP/kept"
+            git worktree prune
+            if git fetch origin targets; then
+              git worktree add --detach "$RUNNER_TEMP/kept" FETCH_HEAD
+            else
+              git worktree add --detach "$RUNNER_TEMP/kept"
+              git -C "$RUNNER_TEMP/kept" checkout --orphan targets
+              git -C "$RUNNER_TEMP/kept" rm -rfq .
+            fi
+            place=$(ruby verification/targets/keep_runs.rb "$RUNNER_TEMP/kept" "$run" "${options[@]}" "$RUNNER_TEMP"/numbers/*.json)
+            git -C "$RUNNER_TEMP/kept" add -A
+            git -C "$RUNNER_TEMP/kept" commit -qm "Keep the targets' numbers of ${REF:+$REF }$run"
+            if git -C "$RUNNER_TEMP/kept" push origin HEAD:targets; then break; fi
+            if [[ $attempt == 5 ]]; then exit 1; fi
+            sleep $((attempt * 10))
+          done
+          if [[ -z $REF ]]; then
+            cat "$RUNNER_TEMP/kept/README.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          run="$(date -u +%Y-%m-%dT%H%MZ)-${GITHUB_SHA::7}"
-          ruby verification/targets/keep_runs.rb "$RUNNER_TEMP/kept" "$run" "$RUNNER_TEMP"/numbers/*.json
-          git -C "$RUNNER_TEMP/kept" add -A
-          git -C "$RUNNER_TEMP/kept" commit -qm "Keep the targets' numbers of $run"
-          git -C "$RUNNER_TEMP/kept" push origin HEAD:targets
-          cat "$RUNNER_TEMP/kept/README.md" >> "$GITHUB_STEP_SUMMARY"
+          # A branch run against the last main run.
+          main=$(jq -r '.[0].run // empty' "$RUNNER_TEMP/kept/index.json")
+          {
+            echo "### $REF ($run) against main ($main)"
+            echo
+            echo '```'
+            ruby verification/targets/compare.rb "$place" "$RUNNER_TEMP/kept/runs/$main" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: github.event.schedule == '37 1 * * *'
         with:

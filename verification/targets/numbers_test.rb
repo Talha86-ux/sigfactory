@@ -160,6 +160,26 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # A run of a branch sits beside the main runs, names its ref, and leaves
+  # the main runs, the index, and the table as they were.
+  def test_a_branch_run_never_takes_the_place_of_a_main_run
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      KeepRuns.keep("#{dir}/kept", "2026-12-15T0300Z-abcdef0", [numbers(output)])
+      before = %w[index.json README.md].to_h { [_1, File.read("#{dir}/kept/#{_1}")] }
+      place = KeepRuns.keep_branch("#{dir}/kept", "claude/fix-crate", "2026-12-15T0300Z-abcdef0", [numbers(output)])
+      assert_equal "#{dir}/kept/branches/claude-fix-crate/2026-12-15T0300Z-abcdef0", place
+      assert_equal "claude/fix-crate", JSON.parse(File.read("#{place}/parcels.json"))["ref"]
+      refute JSON.parse(File.read("#{dir}/kept/runs/2026-12-15T0300Z-abcdef0/parcels.json")).key?("ref")
+      assert_equal before, %w[index.json README.md].to_h { [_1, File.read("#{dir}/kept/#{_1}")] }
+      (1..KeepRuns::BRANCH_KEPT + 1).each do |hour|
+        KeepRuns.keep_branch("#{dir}/kept", "claude/fix-crate", format("2026-12-16T%02d00Z-abcdef0", hour), [numbers(output)])
+      end
+      assert_equal KeepRuns::BRANCH_KEPT, Dir.children("#{dir}/kept/branches/claude-fix-crate").size
+      assert_raises(ArgumentError) { KeepRuns.keep_branch("#{dir}/kept", "../main", "2026-12-15T0300Z-abcdef0", [numbers(output)]) }
+    end
+  end
+
   def test_a_run_name_that_does_not_sort_by_time_is_refused
     Dir.mktmpdir do |dir|
       assert_raises(ArgumentError) { KeepRuns.keep(dir, "latest", []) }

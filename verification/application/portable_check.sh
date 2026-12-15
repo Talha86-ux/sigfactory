@@ -21,7 +21,7 @@ fi
 # boot on the target's gems (CodeTriage has no sqlite3), and falls back to
 # SIGFACTORY_CONFORMANCE_GEMFILE.
 # A conformance on the application boots a copy of the target, and only
-# SIGFACTORY_TARGET_GEMFILE names one (application/application_of_run.rb).
+# SIGFACTORY_TARGET_GEMFILE names one (pipeline/application_of_run.rb).
 target_gemfile=$conformance_gemfile
 named_target_gemfile=
 if [[ -n ${SIGFACTORY_TARGET_GEMFILE:-} ]]; then
@@ -257,7 +257,7 @@ observed() {
       # The conformance boots the folder it runs in, in the test
       # environment. Nothing keys what the application's own code
       # answers, so the result is never a kept one.
-      application=$(ruby verification/application/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile")
+      application=$(ruby verification/pipeline/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile")
       if [[ $application != "$root/test/fixture/shop" ]]; then
         target_bundle
         cd "$application"
@@ -288,7 +288,7 @@ stage
 # conformance on the application does, with no database of its own.
 app_facts_read() {
   local application
-  if ! application=$(ruby verification/application/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile" 2> "$output/app_facts.err"); then
+  if ! application=$(ruby verification/pipeline/application_of_run.rb "$app" "$root/test/fixture/shop" "$named_target_gemfile" 2> "$output/app_facts.err"); then
     ruby -rjson -e 'puts JSON.generate({ "unresolved" => File.read(ARGV.fetch(0)).strip })' "$output/app_facts.err" > "$output/app_facts.json"
     return 0
   fi

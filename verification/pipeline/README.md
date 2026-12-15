@@ -42,7 +42,7 @@ Two variables say where the conformances run on a target:
   only variable that names the application: a target run in which such a
   conformance runs stops without it, and stops when it names the shop or a
   folder with no `config/application.rb`
-  ([application_of_run.rb](../application/application_of_run.rb)).
+  ([application_of_run.rb](application_of_run.rb)).
 - `SIGFACTORY_CONFORMANCE_GEMFILE` names the gems the shop boots on. The
   conformances that boot the shop load the shop's own gems by default; when
   the target locks other versions, name a Gemfile with those versions, so they

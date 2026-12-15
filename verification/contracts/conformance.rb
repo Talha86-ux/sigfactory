@@ -326,7 +326,12 @@ module Contracts
         key = inputs.keys.select { line == _1 || line.start_with?("#{_1} ") }.max_by(&:size)
         raise "#{@name} has no input for the case #{line.inspect}" unless key
         expected = line.delete_prefix(key).strip
-        Array(yield(key, inputs.fetch(key))).each do |actual|
+        answers = Array(yield(key, inputs.fetch(key)))
+        # A case with no answer compared nothing; nil is said with a value,
+        # such as "nil", where Ruby gave nil.
+        raise "#{@name}: the case #{key.inspect} got no answer to compare with the model's #{expected.inspect}" if answers.empty?
+
+        answers.each do |actual|
           raise "#{[on, key].compact.join(" ")}: #{actual}, and the model says #{expected}" unless actual == expected
           @count += 1
         end

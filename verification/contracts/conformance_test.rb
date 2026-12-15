@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 # Holds the form of a conformance to what a contract leans on: a case
-# that differs, a case with no input, and an input with no case each stop
-# it, and facts reach the contract only from a run on the files the
-# contract stands on. Each test runs a made-up conformance in a process of
-# its own, with no application. The tests of a conformance on the
+# that differs, a case with no input or no answer, and an input with no
+# case each stop it, and facts reach the contract only from a run on the
+# files the contract stands on. Each test runs a made-up conformance in a
+# process of its own, with no application. The tests of a conformance on the
 # archives build made-up gems, and install them into temporary folders.
 
 require "minitest/autorun"
@@ -56,6 +56,18 @@ class ConformanceTest < Minitest::Test
     passed, _, errors = run_conformance(CASES, cases: "short text kept 4\nblank empty\n")
     refute passed
     assert_includes errors, "short text: kept 3, and the model says kept 4"
+  end
+
+  # One key with an answer keeps the count above zero, so only the key
+  # with none can stop the run.
+  def test_a_case_with_no_answer_stops_the_run
+    body = %(check.cases("short text" => "ink", "blank" => "") { |_key, text| text.empty? ? [] : "kept \#{text.size}" }\n)
+    passed, _, errors = run_conformance(body, cases: "short text kept 3\nblank empty\n")
+    refute passed
+    assert_includes errors, %(stamp: the case "blank" got no answer to compare with the model's "empty")
+    passed, _, errors = run_conformance(body.sub("[]", "nil"), cases: "short text kept 3\nblank empty\n")
+    refute passed
+    assert_includes errors, %(the case "blank" got no answer)
   end
 
   def test_a_case_with_no_input_stops_the_run

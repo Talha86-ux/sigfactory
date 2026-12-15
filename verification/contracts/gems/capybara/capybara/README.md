@@ -15,7 +15,8 @@ Only where `test/test_helper.rb` includes `Capybara::DSL` directly in the body o
 
 ## What it stands on
 
-- The marker lines of `stands_on` in the locked Capybara: the DSL's forwarding to the session, the session's forwarding to the node, and the bodies of each method above.
+- The marker lines of `stands_on` in the locked Capybara: the bodies of each method above.
+- What the blocks of `stands_on` read from the class bodies, where no marker can name a method: the DSL's loop that forwards each of `Session::DSL_METHODS` to `page`, the session's `DSL_METHODS` as `NODE_METHODS + SESSION_METHODS + MODAL_METHODS` and its loop that forwards each node method to the current scope, and the aliases `within_element`, `click_on`, `find_all`, and `has_content?`. A file without its forwarding does not stand, and the run stops. A name whose alias the locked body does not write is left untyped.
 - `capybara_conformance.rb` runs in the target's bundle (`on: :target`), where the shop holds no Capybara. It loads Capybara alone, drives `rack_test` against a one-page Rack app, and hands the contract what each call returned and the public methods of the four classes. Where the bundle holds no Capybara, or other files than the locked ones, it runs nothing and the contract writes nothing.
 - The contract stops the run when a call returned another class than `OBSERVED` says.
 

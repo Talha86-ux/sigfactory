@@ -18,7 +18,15 @@ class CapybaraTest < Minitest::Test
   METHODS = CapybaraCase::METHODS
   RETURNS = Contracts::Capybara::OBSERVED.merge("visit" => "Array").freeze
   # The evidence of the locked files, as a run on a lock would give it.
-  SOURCES = Contracts::Capybara.premises.fetch("capybara").keys.to_h { [_1, { "gem" => "capybara-0.0.0", "sha256" => "0" * 64, "lines" => [1] }] }.freeze
+  # The evidence of the locked files, with what the blocks read from the
+  # class bodies.
+  ALIASES = { "lib/capybara/session.rb" => [%w[reset_session! reset!], %w[within_element within]],
+    "lib/capybara/node/actions.rb" => [%w[click_on click_link_or_button]],
+    "lib/capybara/node/finders.rb" => [%w[find_all all]],
+    "lib/capybara/node/matchers.rb" => [%w[has_content? has_text?], %w[has_no_content? has_no_text?]] }.freeze
+  SOURCES = Contracts::Capybara.premises.fetch("capybara").keys.to_h do |path|
+    [path, { "gem" => "capybara-0.0.0", "sha256" => "0" * 64, "lines" => [1], aliases: ALIASES.fetch(path, []) }]
+  end.freeze
   WRITTEN = CapybaraCase::WRITTEN
 
   def seen(returns: RETURNS) = { "returns" => returns, "methods" => METHODS }
@@ -29,6 +37,26 @@ class CapybaraTest < Minitest::Test
     assert_equal({ "session" => 20, "element" => 3, "result" => 3, "dsl" => 21 }, report[:methods])
     assert_equal "Array", report[:visit]
     assert_equal 4, report[:assumptions].size
+  end
+
+  def test_a_name_whose_alias_the_body_does_not_write_is_left_untyped
+    sources = SOURCES.merge("lib/capybara/node/finders.rb" => SOURCES.fetch("lib/capybara/node/finders.rb").merge(aliases: []))
+    methods = METHODS.transform_values { _1 - ["find_all"] }
+    text, report = written("capybara", text: BEFORE, files: HELPER, sources:, seen: { "returns" => RETURNS, "methods" => methods })
+    refute_includes text, "def find_all"
+    assert_includes text, "def all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> ::Capybara::Result"
+    assert_equal ["find_all"], report[:absent]
+  end
+
+  def test_the_forwarding_is_read_from_the_class_body
+    dsl = "module Capybara\n  module DSL\n    Session::DSL_METHODS.each do |method|\n      class_eval <<~METHOD, __FILE__, __LINE__ + 1\n" \
+          "        def \#{method}(...)\n          page.method(\"\#{method}\").call(...)\n        end\n      METHOD\n    end\n  end\nend\n"
+    line = 'page.method("#{method}").call(...)'
+    assert Contracts::Capybara.forwards?(dsl, "Capybara::DSL", "Session::DSL_METHODS", line)
+    refute Contracts::Capybara.forwards?(dsl.sub(line, "page.send(method)"), "Capybara::DSL", "Session::DSL_METHODS", line)
+    refute Contracts::Capybara.forwards?(dsl, "Capybara::DSL", "NODE_METHODS", line)
+    refute Contracts::Capybara.forwards?("module Capybara\n  module DSL\n    def self.x\n#{dsl.lines[2..8].join}    end\n  end\nend\n",
+      "Capybara::DSL", "Session::DSL_METHODS", line)
   end
 
   def test_a_helper_without_the_include_adds_nothing

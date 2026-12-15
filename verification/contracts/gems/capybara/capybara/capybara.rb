@@ -18,6 +18,7 @@
 
 require "prism"
 require_relative "../../../contract"
+require_relative "../../../class_body"
 require_relative "../../../../web/portable_application"
 
 module Contracts
@@ -26,25 +27,30 @@ module Contracts
     # The place before the old stage, after the surface of the models.
     after "model_surface"
 
+    # The forwarding of the DSL and of the session, and the aliases, are
+    # written in class bodies, where no marker can name a method, so the
+    # blocks read them. A file without its forwarding does not stand.
     stands_on "capybara",
       "lib/capybara/dsl.rb" => [
         "def using_session(name_or_session, &block)", "def using_wait_time(seconds, &block)",
-        "def page", "Capybara.current_session", "Session::DSL_METHODS.each do |method|",
-        'page.method("#{method}").call(...)'
-      ],
-      "lib/capybara.rb" => [
-        "def current_session",
-        'specified_session || session_pool["#{current_driver}:#{session_name}:#{app.object_id}"]'
-      ],
+        "def page", "Capybara.current_session"
+      ] do |source|
+      { forwards: "Session::DSL_METHODS" } if forwards?(source, "Capybara::DSL", "Session::DSL_METHODS", 'page.method("#{method}").call(...)')
+    end
+    stands_on "capybara",
       "lib/capybara/session.rb" => [
-        "DSL_METHODS = NODE_METHODS + SESSION_METHODS + MODAL_METHODS",
         "def visit(visit_uri)", "driver.visit(visit_uri.to_s)",
         "def within(*args, **kw_args)", "yield new_scope if block_given?",
-        "alias_method :within_element, :within", "NODE_METHODS.each do |method|",
-        'current_scope.#{method}(...)', "def using_wait_time(seconds, &block)"
-      ],
+        "def using_wait_time(seconds, &block)"
+      ] do |source|
+      if ClassBody.constant(source, "Capybara::Session", "DSL_METHODS") == "NODE_METHODS + SESSION_METHODS + MODAL_METHODS" &&
+          forwards?(source, "Capybara::Session", "NODE_METHODS", 'current_scope.#{method}(...)')
+        { forwards: "NODE_METHODS", aliases: ClassBody.aliases(source, "Capybara::Session") }
+      end
+    end
+    stands_on "capybara",
       "lib/capybara/node/actions.rb" => [
-        "def click_link_or_button(locator = nil, **options)", "alias_method :click_on, :click_link_or_button",
+        "def click_link_or_button(locator = nil, **options)",
         "find(:link_or_button, locator, **options).click",
         "def click_link(locator = nil, **options)", "find(:link, locator, **options).click",
         "def click_button(locator = nil, **options)", "find(:button, locator, **options).click",
@@ -54,6 +60,33 @@ module Contracts
         "def check(locator = nil, **options)", "_check_with_label(:checkbox, true, locator, **options)",
         "def uncheck(locator = nil, **options)", "_check_with_label(:checkbox, false, locator, **options)",
         "unless el.checked? == checked"
+      ] do |source|
+      { aliases: ClassBody.aliases(source, "Capybara::Node::Actions") }
+    end
+    stands_on "capybara",
+      "lib/capybara/node/finders.rb" => [
+        "def all(*args, allow_reload: false, **options, &optional_filter_block)", "Result.new([], nil)"
+      ] do |source|
+      { aliases: ClassBody.aliases(source, "Capybara::Node::Finders") }
+    end
+    stands_on "capybara",
+      "lib/capybara/node/matchers.rb" => [
+        "def has_text?(*args, **options)", "make_predicate(options) { assert_text(*args, **options) }",
+        "rescue Capybara::ExpectationNotMet",
+        "def has_select?(locator = nil, **options, &optional_filter_block)",
+        "has_selector?(:select, locator, **options, &optional_filter_block)",
+        "def _verify_text(type = nil, expected_text, **query_options) # rubocop:disable Style/OptionalArguments",
+        "def _verify_selector_result(query_args, optional_filter_block, query_type = Capybara::Queries::SelectorQuery)"
+      ] do |source|
+      { aliases: ClassBody.aliases(source, "Capybara::Node::Matchers") }
+    end
+    derives "the DSL's forwarding of each of the session's DSL_METHODS to page, read from the class body of Capybara::DSL",
+      "the session's DSL_METHODS as its node, session, and modal methods, and its forwarding of each node method to the current scope, read from the class body of Capybara::Session",
+      "the aliases within_element, click_on, find_all, and has_content?, read from the class bodies that write them"
+    stands_on "capybara",
+      "lib/capybara.rb" => [
+        "def current_session",
+        'specified_session || session_pool["#{current_driver}:#{session_name}:#{app.object_id}"]'
       ],
       "lib/capybara/node/element.rb" => [
         "def text(type = nil, normalize_ws: false)",
@@ -62,18 +95,6 @@ module Contracts
       ],
       "lib/capybara/node/document.rb" => [
         "def text(type = nil, normalize_ws: false)", "find(:xpath, '/html').text(type, normalize_ws: normalize_ws)"
-      ],
-      "lib/capybara/node/finders.rb" => [
-        "def all(*args, allow_reload: false, **options, &optional_filter_block)",
-        "alias_method :find_all, :all", "Result.new([], nil)"
-      ],
-      "lib/capybara/node/matchers.rb" => [
-        "def has_text?(*args, **options)", "make_predicate(options) { assert_text(*args, **options) }",
-        "alias_method :has_content?, :has_text?", "rescue Capybara::ExpectationNotMet",
-        "def has_select?(locator = nil, **options, &optional_filter_block)",
-        "has_selector?(:select, locator, **options, &optional_filter_block)",
-        "def _verify_text(type = nil, expected_text, **query_options) # rubocop:disable Style/OptionalArguments",
-        "def _verify_selector_result(query_args, optional_filter_block, query_type = Capybara::Queries::SelectorQuery)"
       ]
 
     # It drives rack_test over a page of its own, in the target's bundle:
@@ -111,6 +132,11 @@ module Contracts
       "using_session" => "(*untyped) { (*untyped) -> untyped } -> untyped"
     ).freeze
     ELEMENT_EXACT = { "text" => SESSION_EXACT.fetch("text") }.freeze
+    # The names the class bodies write as aliases, each with the method it
+    # names. A name whose alias the locked body does not write stays out of
+    # the exact returns, and the conformance does not see it.
+    ALIASES = { "within_element" => "within", "click_on" => "click_link_or_button",
+      "find_all" => "all", "has_content?" => "has_text?" }.freeze
     # What one rack_test run returns. visit is recorded and not pinned: another
     # driver returns a different object from the same method.
     OBSERVED = {
@@ -162,6 +188,12 @@ module Contracts
       end
     end
 
+    # Whether the class body forwards each method of the list with a loop
+    # of class_eval whose text holds this line.
+    def self.forwards?(source, owner, list, line)
+      ClassBody.evals(source, owner).any? { |written, lines| written == list && lines.include?(line) }
+    end
+
     def self.members(names, exact)
       missing = exact.keys - names
       raise "Capybara conformance is missing #{missing}" unless missing.empty?
@@ -171,12 +203,12 @@ module Contracts
       exact.map { |name, type| "  def #{name}: #{type}\n" }.join + index + PortableApplication.untyped(names, declared)
     end
 
-    def self.extension(methods)
+    def self.extension(methods, absent = [])
       <<~RBS
         module ::Capybara
         end
         class ::Capybara::Session
-        #{members(methods.fetch("session"), SESSION_EXACT)}end
+        #{members(methods.fetch("session"), SESSION_EXACT.except(*absent))}end
         module ::Capybara::Node
         end
         class ::Capybara::Node::Element
@@ -184,7 +216,7 @@ module Contracts
         class ::Capybara::Result
         #{members(methods.fetch("result"), {})}end
         module ::Capybara::DSL
-        #{members(methods.fetch("dsl"), DSL_EXACT)}end
+        #{members(methods.fetch("dsl"), DSL_EXACT.except(*absent))}end
         class ::ActionDispatch::IntegrationTest
           include ::Capybara::DSL
         end
@@ -194,12 +226,15 @@ module Contracts
     def self.write(page)
       page.stop("the test helper does not include Capybara::DSL") unless included?(page.files["test/test_helper.rb"].to_s)
       seen = page.observed
+      aliases = page.sources.values.flat_map { _1.fetch(:aliases, []) }
+      absent = ALIASES.reject { |name, target| aliases.include?([name, target]) }.keys
       returns = seen.fetch("returns")
-      raise "Different Capybara returns #{returns}" unless returns.slice(*OBSERVED.keys) == OBSERVED
+      observed = OBSERVED.except(*absent)
+      raise "Different Capybara returns #{returns}" unless returns.slice(*observed.keys) == observed
       raise "Capybara visit was not observed" unless returns["visit"].is_a?(String)
       methods = seen.fetch("methods")
-      page.add(extension(methods))
-      page.note(methods: methods.transform_values(&:size), visit: returns.fetch("visit"), dsl: methods.fetch("dsl"))
+      page.add(extension(methods, absent))
+      page.note(methods: methods.transform_values(&:size), visit: returns.fetch("visit"), dsl: methods.fetch("dsl"), absent:)
     end
 
     def self.examples(probe, _report)
@@ -233,7 +268,7 @@ module Contracts
       raise "Capybara DSL conformance has visitt" if dsl.include?("visitt")
       included = signatures.members("ActionDispatch::IntegrationTest").grep(RBS::AST::Members::Include).map { _1.name.to_s }
       raise "IntegrationTest does not include only the DSL" unless included == ["::Capybara::DSL"]
-      DSL_EXACT.each_key do |name|
+      DSL_EXACT.except(*report.fetch("absent", [])).each_key do |name|
         type = signatures.returns("Capybara::DSL", name) or raise "The written RBS does not declare Capybara::DSL##{name} once with one overload"
         lean.decide "returns", lean.word(name), lean.tag(KINDS.fetch(type)), about: "What Capybara::DSL##{name} gives, as the RBS writes it."
       end

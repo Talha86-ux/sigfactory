@@ -957,7 +957,10 @@ Capybara's DSL on integration tests: page, the clicks, fill_in, select, check, t
 
 - Folder: [gems/capybara/capybara](gems/capybara/capybara/)
 - Reads the signatures after: `model_surface`
-- Stands on capybara: 51 lines of 8 files
+- Stands on capybara: 42 lines of 8 files
+- Reads from the locked code on each run: the DSL's forwarding of each of the session's DSL_METHODS to page, read from the class body of Capybara::DSL
+- Reads from the locked code on each run: the session's DSL_METHODS as its node, session, and modal methods, and its forwarding of each node method to the current scope, read from the class body of Capybara::Session
+- Reads from the locked code on each run: the aliases within_element, click_on, find_all, and has_content?, read from the class bodies that write them
 - Conformance: runs on the target's own bundle
 - Takes for true: the test helper includes Capybara::DSL in ActionDispatch::IntegrationTest
 - Takes for true: rack_test returns for the pinned Capybara

@@ -26,21 +26,11 @@ class ControllerTestsCertificateTest < Minitest::Test
     certified("controller_tests", report: { process: }, signatures: signatures(keywords))
   end
 
-  def test_the_keywords_of_process_but_method_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_helper_that_lost_a_keyword_is_refused
-    taken, printed = accepted(keywords: KEYWORDS.except("flash"))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_helper_that_takes_method_is_refused
-    refute accepted(keywords: { "method" => "::String" }.merge(KEYWORDS)).first
-  end
-
-  def test_a_process_with_another_keyword_is_refused
-    refute accepted(process: PROCESS + ["headers"]).first
+  def test_the_keywords_of_process_but_method_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a helper that lost a keyword" => { keywords: KEYWORDS.except("flash") },
+      "a helper that takes method" => { keywords: { "method" => "::String" }.merge(KEYWORDS) },
+      "a process with another keyword" => { process: PROCESS + ["headers"] }
+    ) { |**change| accepted(**change) }
   end
 end

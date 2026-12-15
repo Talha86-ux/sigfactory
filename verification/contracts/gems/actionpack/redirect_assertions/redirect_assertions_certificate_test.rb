@@ -31,18 +31,11 @@ class RedirectAssertionsCertificateTest < Minitest::Test
     certified("redirect_assertions", report: { observations: { assertions: rows } }, signatures: signatures(overloads))
   end
 
-  def test_the_observed_responses_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_default_check_that_passed_on_a_success_is_refused
-    taken, printed = accepted(rows: ROWS + [{ status: 200, default: true }])
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_default_check_that_failed_on_a_redirection_is_refused
-    refute accepted(rows: [{ status: 302, default: false }]).first
+  def test_the_observed_responses_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a default check that passed on a success" => { rows: ROWS + [{ status: 200, default: true }] },
+      "a default check that failed on a redirection" => { rows: [{ status: 302, default: false }] }
+    ) { |**change| accepted(**change) }
   end
 
   def test_another_overload_is_refused

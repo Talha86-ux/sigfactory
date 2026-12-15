@@ -32,22 +32,28 @@ class RoutesCertificateTest < Minitest::Test
     certified("routes", report:, signatures: text)
   end
 
-  def test_the_derived_helpers_and_their_written_overloads_are_accepted
-    accepted, printed = certify
-    assert accepted, printed
+  def test_the_derived_helpers_and_their_written_overloads_are_accepted_and_each_change_is_refused
+    written = signatures([PARCEL, ROOT])
+    format_dropped = written.sub(/\n    \| \(format: \(::String \| ::Symbol\)\?, \?anchor: ::String\?\) -> ::String/, "")
+    refute_equal written, format_dropped
+    assert_certificate(
+      "a changed overload: the one with format taken away" => { text: format_dropped },
+      # A helper written with no path key for a route that needs one.
+      "a changed overload: no path key" => { text: signatures([PARCEL.merge("required" => []), ROOT]) }
+    ) { |**change| certify(**change) }
   end
+
+  # The statement that the rules derive the observed helpers is decided in
+  # the kernel. When it is false, Lean says so as a `decide` that it could
+  # not reduce on the rules' names, which the elaborator does not build.
+  ROWS_REFUSED = /error: Tactic `decide` failed to reduce\n  @decide\n    \(sameCases \(List\.map helperKey \(\[\("root_path", \[\], false\)\] \+\+ plural "parcels" \["show"\]\)\)/
 
   def test_an_observation_that_the_rows_do_not_give_is_refused
-    refute certify(paths: [PARCEL.merge("required" => []), ROOT]).first
-    refute certify(paths: [ROOT]).first
-  end
-
-  def test_a_changed_overload_is_refused
-    format_dropped = signatures([PARCEL, ROOT]).sub(/\n    \| \(format: \(::String \| ::Symbol\)\?, \?anchor: ::String\?\) -> ::String/, "")
-    refute_equal signatures([PARCEL, ROOT]), format_dropped
-    refute certify(text: format_dropped).first
-    # A helper written with no path key for a route that needs one.
-    refute certify(helpers: [PARCEL, ROOT], text: signatures([PARCEL.merge("required" => []), ROOT])).first
+    assert_certificate(
+      refused: ROWS_REFUSED,
+      "an observation that the rows do not give: a key taken away" => { paths: [PARCEL.merge("required" => []), ROOT] },
+      "an observation that the rows do not give: a helper taken away" => { paths: [ROOT] }
+    ) { |**change| certify(**change) }
   end
 
 
@@ -66,17 +72,14 @@ class RoutesCertificateTest < Minitest::Test
     certified("routes", report:, signatures: text)
   end
 
-  def test_many_helpers_are_accepted
-    accepted, printed = wide
-    assert accepted, printed
-  end
-
-  def test_a_changed_overload_among_many_is_refused
+  def test_many_helpers_are_accepted_and_each_change_among_them_is_refused
     text = signatures(WIDE)
     last = text.index("def shelf60_path")
     format_dropped = text[0...last] + text[last..].sub(/\n    \| \(\(::String \| ::Integer \| ::ActionDispatch::Routing::_PathParameter\), format: [^\n]*/, "")
     refute_equal text, format_dropped
-    refute wide(text: format_dropped).first
-    refute wide(text: signatures(WIDE[0..-2] + [WIDE.last.merge("required" => [])])).first
+    assert_certificate(
+      "a changed overload among many: the one with format taken away" => { text: format_dropped },
+      "a changed overload among many: no path key" => { text: signatures(WIDE[0..-2] + [WIDE.last.merge("required" => [])]) }
+    ) { |**change| wide(**change) }
   end
 end

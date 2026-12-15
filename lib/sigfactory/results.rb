@@ -14,9 +14,11 @@ module Sigfactory
   # calls the method.
   module Results
     # A def the checker read, with the type it gave the body ("nil" for no
-    # body, "bot" for a body that ends in return) and the type of each
-    # return value that returns from the def, as the text Steep prints.
-    # The owner is absolute ("::Shop::Order"), nil where the def has none.
+    # body, "bot" for a body that ends in return), the source text of the
+    # expression the body ends with (nil when the body is empty or unknown),
+    # and the type of each return value that returns from the def, as the
+    # text Steep prints. The owner is absolute ("::Shop::Order"), nil where
+    # the def has none.
     Result = Data.define(
       :path, #: String
       :line, #: Integer
@@ -24,6 +26,7 @@ module Sigfactory
       :name, #: String
       :singleton, #: bool
       :body, #: String
+      :body_text, #: String?
       :returns #: Array[String]
     )
 
@@ -133,7 +136,8 @@ module Sigfactory
       place = "#{found.path}:#{found.line}"
       return [nil, "it is defined in a block at #{place}, which Ruby may run more than once or never, #{left}"] if blocks.include?(place)
 
-      ends = found.body == "bot" ? [] : [["the value its body ends with", found.body]] #: Array[[String, String]]
+      ending = found.body_text ? "the value its body ends with (`#{found.body_text}`)" : "the value its body ends with"
+      ends = found.body == "bot" ? [] : [[ending, found.body]] #: Array[[String, String]]
       values = ends + found.returns.map { ["a value it returns", _1] } #: Array[[String, String]]
       return [nil, "its body never returns a value (the def at #{place}), #{left}"] if values.empty?
 

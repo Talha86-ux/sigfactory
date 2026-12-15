@@ -330,6 +330,12 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def untyped?: (untyped, untyped) -> bool
 
+    # The source of the expression a method body ends with, on one line, or
+    # nil when the body is empty.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def body_text_of: (untyped) -> String?
+
     # The source of a node on one line: a chain broken over lines joins up
     # again at its dots.
     # @rbs node: untyped

@@ -65,14 +65,19 @@ module Sigfactory
     end
 
     # @rbs file: Hash[String, untyped]
-    #: (Hash[String, untyped]) -> Array[Results::Result]
-    def self.results_from(file)
+    # @rbs body_texts: Hash[[Integer, String, bool], String?]
+    #: (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?]) -> Array[Results::Result]
+    def self.results_from(file, body_texts: {})
       path = file.fetch("path")
       (file["results"] || []).map do |entry|
+        line = entry.dig("start", "line")
+        name = entry.fetch("method_name")
+        singleton = entry.fetch("singleton")
         Results::Result.new(
-          path: path, line: entry.dig("start", "line"), owner: entry["class_name"],
-          name: entry.fetch("method_name"), singleton: entry.fetch("singleton"),
-          body: entry.fetch("body_type"), returns: entry.fetch("return_types")
+          path: path, line: line, owner: entry["class_name"],
+          name: name, singleton: singleton,
+          body: entry.fetch("body_type"), body_text: body_texts[[line, name, singleton]],
+          returns: entry.fetch("return_types")
         )
       end
     end
@@ -129,7 +134,8 @@ module Sigfactory
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
 
-        self.class.results_from(file)
+        root, parents = tree(path)
+        self.class.results_from(file, body_texts: body_texts_in(root, parents))
       end
     end
 
@@ -146,6 +152,26 @@ module Sigfactory
     end
 
     private
+
+    # Maps each def in the parsed tree to the one-line source of its body's
+    # last expression, keyed by [line, name, singleton].
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> Hash[[Integer, String, bool], String?]
+    def body_texts_in(root, parents)
+      return {} unless root
+
+      texts = {} #: Hash[[Integer, String, bool], String?]
+      [root, *parents.keys].each do |node|
+        next unless %i[def defs].include?(node.type)
+
+        name = (node.type == :def ? node.children[0] : node.children[1]).to_s
+        body = node.type == :def ? node.children[2] : node.children[3]
+        singleton = node.type == :defs || in_sclass?(node, parents)
+        texts[[node.location.line, name, singleton]] = body_text_of(body)
+      end
+      texts
+    end
 
     #: () -> Hash[String, Hash[String, untyped]]
     def files_with_results

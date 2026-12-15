@@ -73,15 +73,15 @@ class ProjectResultsTest < Minitest::Test
   RUBY
 
   EXPECTED_RESULTS = [
-    Sigfactory::Results::Result.new(path: PATH, line: 4, owner: "::ProbeResult", name: "plain", singleton: false, body: "::Integer", returns: []),
-    Sigfactory::Results::Result.new(path: PATH, line: 6, owner: "::ProbeResult", name: "two_returns", singleton: false, body: "bot", returns: ["::String", "nil"]),
-    Sigfactory::Results::Result.new(path: PATH, line: 11, owner: "::ProbeResult", name: "ends_in_return", singleton: false, body: "bot", returns: ["::Symbol"]),
-    Sigfactory::Results::Result.new(path: PATH, line: 15, owner: "::ProbeResult", name: "empty_def", singleton: false, body: "nil", returns: []),
-    Sigfactory::Results::Result.new(path: PATH, line: 18, owner: "::ProbeResult", name: "cls_m", singleton: true, body: "::String", returns: []),
-    Sigfactory::Results::Result.new(path: PATH, line: 21, owner: "::ProbeResult", name: "sclass_m", singleton: true, body: "::Integer", returns: []),
-    Sigfactory::Results::Result.new(path: PATH, line: 26, owner: "::ProbeResult", name: "writes", singleton: false, body: "[::Integer, ::Symbol]", returns: []),
-    Sigfactory::Results::Result.new(path: PATH, line: 33, owner: "::ProbeResult", name: "with_block", singleton: false, body: "::Integer", returns: ["::String"]),
-    Sigfactory::Results::Result.new(path: PATH, line: 41, owner: "::ProbeHelper", name: "mod_m", singleton: false, body: "::String", returns: [])
+    Sigfactory::Results::Result.new(path: PATH, line: 4, owner: "::ProbeResult", name: "plain", singleton: false, body: "::Integer", body_text: "42", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 6, owner: "::ProbeResult", name: "two_returns", singleton: false, body: "bot", body_text: "return", returns: ["::String", "nil"]),
+    Sigfactory::Results::Result.new(path: PATH, line: 11, owner: "::ProbeResult", name: "ends_in_return", singleton: false, body: "bot", body_text: "return :ok", returns: ["::Symbol"]),
+    Sigfactory::Results::Result.new(path: PATH, line: 15, owner: "::ProbeResult", name: "empty_def", singleton: false, body: "nil", body_text: nil, returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 18, owner: "::ProbeResult", name: "cls_m", singleton: true, body: "::String", body_text: "\"cls\"", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 21, owner: "::ProbeResult", name: "sclass_m", singleton: true, body: "::Integer", body_text: "99", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 26, owner: "::ProbeResult", name: "writes", singleton: false, body: "[::Integer, ::Symbol]", body_text: "@first, @second = 10, :sym", returns: []),
+    Sigfactory::Results::Result.new(path: PATH, line: 33, owner: "::ProbeResult", name: "with_block", singleton: false, body: "::Integer", body_text: "1", returns: ["::String"]),
+    Sigfactory::Results::Result.new(path: PATH, line: 41, owner: "::ProbeHelper", name: "mod_m", singleton: false, body: "::String", body_text: "\"bar\"", returns: [])
   ].freeze
 
   EXPECTED_ASSIGNMENTS = [
@@ -159,7 +159,7 @@ class ProjectResultsTest < Minitest::Test
     }
 
     assert_equal [
-      Sigfactory::Results::Result.new(path: PATH, line: 12, owner: "::Shop::Order", name: "total", singleton: false, body: "::Integer", returns: ["nil"])
+      Sigfactory::Results::Result.new(path: PATH, line: 12, owner: "::Shop::Order", name: "total", singleton: false, body: "::Integer", body_text: nil, returns: ["nil"])
     ], Sigfactory::ScarpProject.results_from(file)
 
     assert_equal [

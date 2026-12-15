@@ -44,8 +44,9 @@ module Sigfactory
     def self.results_supported?: () -> bool
 
     # @rbs file: Hash[String, untyped]
-    # : (Hash[String, untyped]) -> Array[Results::Result]
-    def self.results_from: (Hash[String, untyped]) -> Array[Results::Result]
+    # @rbs body_texts: Hash[[Integer, String, bool], String?]
+    # : (Hash[String, untyped], ?body_texts: Hash[[Integer, String, bool], String?]) -> Array[Results::Result]
+    def self.results_from: (Hash[String, untyped], ?body_texts: Hash[[ Integer, String, bool ], String?]) -> Array[Results::Result]
 
     # @rbs file: Hash[String, untyped]
     # : (Hash[String, untyped]) -> Array[Results::Assignment]
@@ -69,6 +70,13 @@ module Sigfactory
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
     private
+
+    # Maps each def in the parsed tree to the one-line source of its body's
+    # last expression, keyed by [line, name, singleton].
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> Hash[[Integer, String, bool], String?]
+    def body_texts_in: (untyped, Hash[untyped, untyped]) -> Hash[[ Integer, String, bool ], String?]
 
     # : () -> Hash[String, Hash[String, untyped]]
     def files_with_results: () -> Hash[String, Hash[String, untyped]]

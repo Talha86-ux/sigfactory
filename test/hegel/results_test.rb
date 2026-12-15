@@ -22,7 +22,7 @@ class ResultsPropertyTest < Minitest::Test
 
   METHOD = R::Method.new(owner: "::Crate", name: "pack", singleton: false, overloaded: false, declared: false, family: [], library: nil)
 
-  def result(body, returns) = R::Result.new(path: "app/models/crate.rb", line: 2, owner: "::Crate", name: "pack", singleton: false, body: body, returns: returns)
+  def result(body, returns) = R::Result.new(path: "app/models/crate.rb", line: 2, owner: "::Crate", name: "pack", singleton: false, body: body, body_text: nil, returns: returns)
 
   def decision(body, returns) = R.decide([METHOD], [result(body, returns)]).fetch(0)
 

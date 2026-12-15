@@ -13,9 +13,11 @@ module Sigfactory
   # calls the method.
   module Results
     # A def the checker read, with the type it gave the body ("nil" for no
-    # body, "bot" for a body that ends in return) and the type of each
-    # return value that returns from the def, as the text Steep prints.
-    # The owner is absolute ("::Shop::Order"), nil where the def has none.
+    # body, "bot" for a body that ends in return), the source text of the
+    # expression the body ends with (nil when the body is empty or unknown),
+    # and the type of each return value that returns from the def, as the
+    # text Steep prints. The owner is absolute ("::Shop::Order"), nil where
+    # the def has none.
     class Result < Data
       attr_reader path(): String
 
@@ -29,14 +31,16 @@ module Sigfactory
 
       attr_reader body(): String
 
+      attr_reader body_text(): String?
+
       attr_reader returns(): Array[String]
 
-      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, Array[String] returns) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, returns: Array[String]) -> instance
+      def self.new: (String path, Integer line, String? owner, String name, bool singleton, String body, String? body_text, Array[String] returns) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String]) -> instance
 
-      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :returns ]
+      def self.members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns ]
 
-      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :returns ]
+      def members: () -> [ :path, :line, :owner, :name, :singleton, :body, :body_text, :returns ]
     end
 
     # A write of an instance variable, with the type of the value. within

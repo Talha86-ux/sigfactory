@@ -616,6 +616,17 @@ module Sigfactory
       false
     end
 
+    # The source of the expression a method body ends with, on one line, or
+    # nil when the body is empty.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def body_text_of(node)
+      return nil unless node.is_a?(::Parser::AST::Node)
+
+      node = node.children.last while node.is_a?(::Parser::AST::Node) && node.type == :begin && !node.children.empty?
+      node.is_a?(::Parser::AST::Node) && node.location&.expression ? one_line(node) : nil
+    end
+
     # The source of a node on one line: a chain broken over lines joins up
     # again at its dots.
     # @rbs node: untyped
@@ -676,6 +687,7 @@ module Sigfactory
             Results::Result.new(
               path: path.to_s, line: node.location.line, owner: method_name.type_name.to_s,
               name: method_name.method_name.to_s, singleton: singleton, body: body,
+              body_text: body_text_of(body_node),
               returns: return_types_of(body_node, typing)
             )
           ]

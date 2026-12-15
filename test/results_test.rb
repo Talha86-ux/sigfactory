@@ -16,8 +16,8 @@ class ResultsTest < Minitest::Test
     R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library)
   end
 
-  def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER)
-    R::Result.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, singleton: singleton, body: body, returns: returns)
+  def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER, body_text: nil)
+    R::Result.new(path: "app/models/parcel.rb", line: line, owner: owner, name: name, singleton: singleton, body: body, body_text: body_text, returns: returns)
   end
 
   def write(name, type, within: "ship", line: 5, singleton: false, owner: OWNER)
@@ -45,10 +45,10 @@ class ResultsTest < Minitest::Test
 
   def test_a_value_that_is_untyped_as_a_whole_leaves_the_method_untyped
     assert_equal [["sender", nil, "a value it returns is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
-                  ["receiver", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["receiver", nil, "the value its body ends with (`repo.issues`) is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
                   ["items", "::Array[untyped]", nil]],
                  decide([method_of("sender"), method_of("receiver"), method_of("items")],
-                        [result("sender", "::String", ["untyped"]), result("receiver", "::String | untyped"), result("items", "::Array[untyped]")])
+                        [result("sender", "::String", ["untyped"]), result("receiver", "::String | untyped", body_text: "repo.issues"), result("items", "::Array[untyped]")])
   end
 
   def test_a_type_that_means_another_in_each_class_is_not_written

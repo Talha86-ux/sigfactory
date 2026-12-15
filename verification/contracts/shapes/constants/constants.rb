@@ -15,7 +15,7 @@ require "prism"
 require_relative "../../contract"
 require "readers/schema"
 # The literal types, which other stages read too.
-require_relative "portable_constants"
+require "readers/literal_classes"
 
 module Contracts
   class Constants < Contract
@@ -33,12 +33,12 @@ module Contracts
                     node.arguments.nil? && node.block.nil? && !node.safe_navigation?
       case value = node.receiver
       when Prism::ArrayNode
-        element_types = value.elements.map { PortableConstants.scalar(_1) }.uniq
+        element_types = value.elements.map { LiteralClasses.scalar(_1) }.uniq
         "::Array[#{element_types.first}]" if element_types.one? && element_types.first
       when Prism::HashNode
         return unless value.elements.all? { _1.is_a?(Prism::AssocNode) }
-        keys = value.elements.map { PortableConstants.scalar(_1.key) }.uniq
-        values = value.elements.map { PortableConstants.scalar(_1.value) }.uniq
+        keys = value.elements.map { LiteralClasses.scalar(_1.key) }.uniq
+        values = value.elements.map { LiteralClasses.scalar(_1.value) }.uniq
         "::Hash[#{keys.first}, #{values.first}]" if keys.one? && values.one? && keys.first && values.first
       end
     end
@@ -90,7 +90,7 @@ module Contracts
           name = stmt.name
           next unless name.match?(/\A[A-Z][A-Za-z0-9_]*\z/)
           value = stmt.value
-          type = PortableConstants.scalar(value) || frozen_container(value)
+          type = LiteralClasses.scalar(value) || frozen_container(value)
           reason = if unknown || names[name] != 1
                      "possible reassignment or visibility change"
                    elsif !type

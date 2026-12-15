@@ -23,7 +23,7 @@ require_relative "../../../contract"
 require "readers/schema"
 require_relative "../../../../models/portable_enum"
 require_relative "../../../../queries/portable_model_queries"
-require_relative "../../../shapes/constants/portable_constants"
+require "readers/literal_classes"
 
 module Contracts
   class AssociationExtensions < Contract
@@ -97,7 +97,7 @@ module Contracts
         return unless name.match?(/\A[a-z_]\w*[!?]?\z/) && !reserved.include?(name)
         body = method.body
         return unless body.is_a?(Prism::StatementsNode) && body.body.one?
-        type = PortableConstants.scalar(body.body.first) or return
+        type = LiteralClasses.scalar(body.body.first) or return
         { name:, type:, line: method.location.start_line }
       end
       methods if methods.uniq { _1.fetch(:name) }.size == methods.size

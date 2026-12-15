@@ -14,7 +14,7 @@ require "rbs"
 require "prism"
 require_relative "../../contract"
 require "readers/schema"
-require_relative "../constants/portable_constants"
+require "readers/literal_classes"
 require_relative "portable_objects"
 
 module Contracts
@@ -80,7 +80,7 @@ module Contracts
             args = node.arguments&.arguments
             array = args.first if args&.one?
             if array.is_a?(Prism::ArrayNode) && !array.elements.empty?
-              elements = array.elements.map { PortableConstants.scalar(_1) }.uniq
+              elements = array.elements.map { LiteralClasses.scalar(_1) }.uniq
               if elements.one? && elements.first
                 sites[node.receiver.name] << { path:, line: node.location.start_line, element: elements.first }
               end
@@ -108,7 +108,7 @@ module Contracts
         initialized = arrays[receiver.name]
         "::String" if initialized && initialized < receiver.location.start_offset
       else
-        PortableConstants.scalar(node)
+        LiteralClasses.scalar(node)
       end
     end
 

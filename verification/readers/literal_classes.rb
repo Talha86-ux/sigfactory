@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
-# The class of a literal, shared by the constants contract and other readers.
+# The class of a scalar literal, as RBS names it: the one class whose
+# objects the literal makes, bool for true and false, and nil for nil.
+#
+# Boundary: it reads one Prism node and knows nothing of where it sits.
 
 require "prism"
 
-module PortableConstants
+module LiteralClasses
   def self.scalar(node)
     case node
     when Prism::IntegerNode then "::Integer"

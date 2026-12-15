@@ -63,6 +63,30 @@ class RunEvidenceTest < Minitest::Test
     assert_equal [{}, 0], RunEvidence.closure(ran { sheet.tear }, [])
   end
 
+# Every key here has the same hash, so a Hash compares them with eql? as
+# it does two keys whose hashes meet by chance, which a String hash that
+# changes from one process to the next decides. A call through eql? is
+# left out; the same method called by its own name is not.
+def test_a_call_a_hash_makes_through_eql_is_not_in_the_closure
+  key = File.join(@root, "lib/paper_run/key.rb")
+  File.write(key, <<~KEY)
+    module PaperRun
+      class Key
+        def hash = 1
+
+        def ==(other) = other.is_a?(Key)
+        alias eql? ==
+      end
+    end
+  KEY
+  load key
+  first, second = PaperRun::Key.new, PaperRun::Key.new
+  methods, = RunEvidence.closure(ran { { first => 1 }[second] }, @roots)
+  assert_equal ["PaperRun::Key#hash@0"], methods.keys.map { _1.split(" ", 3).last }
+  methods, = RunEvidence.closure(ran { first == second }, @roots)
+  assert_equal ["PaperRun::Key#==@0"], methods.keys.map { _1.split(" ", 3).last }
+end
+
   def test_the_facts_name_a_listed_method_that_ran_with_a_body_off_the_list
     fold, crease = %w[fold crease].map { "paper #{PATH} PaperRun::Sheet##{_1}@0" }
     entry = ->(digest) { { "markers" => ["a line"], "reviewed" => { digest => "paper-1.0.0" } } }

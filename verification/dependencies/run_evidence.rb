@@ -81,6 +81,14 @@ module RunEvidence
       @seen = {}
       @phase = SETUP
       @point = TracePoint.new(:call) do |point|
+        # A Hash calls eql? on a key only when another key has the same hash,
+        # and the hash of a String changes from one process to the next. So
+        # whether it runs is chance, and a run that met a collision would
+        # list a method another run of the same code does not. A call made
+        # through the name eql? is left out, whatever made it: no contract
+        # stands on one.
+        next if point.callee_id == :eql?
+
         lines = @seen[point.path] ||= {}
         lines[point.lineno] = lines.fetch(point.lineno, 0) | @phase
       end

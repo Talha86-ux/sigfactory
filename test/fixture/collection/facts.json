@@ -1,5 +1,5 @@
 {
-  "sigfactory": 39,
+  "sigfactory": 40,
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
@@ -22817,5 +22817,6 @@
   "types_from_bodies": false,
   "check_templates": false,
   "untyped_constants": [],
-  "anonymous_concerns": []
+  "anonymous_concerns": [],
+  "application_object": null
 }

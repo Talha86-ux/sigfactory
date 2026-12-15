@@ -55,12 +55,14 @@ module Sigfactory
 
     attr_reader anonymous_concerns(): Array[Facts::AnonymousConcern]
 
-    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns) -> instance
-                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern]) -> instance
+    attr_reader application_object(): Facts::ApplicationObject?
 
-    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns ]
+    def self.new: (String ruby, String rails, Inputs inputs, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object) -> instance
+                | (ruby: String, rails: String, inputs: Inputs, route_helpers: Array[String], namespaces: Array[Facts::Namespace], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?) -> instance
 
-    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns ]
+    def self.members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns, :application_object ]
+
+    def members: () -> [ :ruby, :rails, :inputs, :route_helpers, :namespaces, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :untyped_constants, :anonymous_concerns, :application_object ]
   end
 
   class Facts
@@ -589,6 +591,27 @@ module Sigfactory
 
       def members: () -> [ :path, :line, :hosts ]
     end
+
+    # The object Rails.application holds where it answers methods of its
+    # own, as `class << Rails.application` gives it: the named class it is
+    # an instance of, and the public methods the object itself answers,
+    # with the parameters Ruby gives them. Its singleton class is a
+    # subclass of that class, which Signatures writes in RBS alone as
+    # APPLICATION_OBJECT, a name no Ruby code can hold.
+    class ApplicationObject < Data
+      attr_reader superclass(): String
+
+      attr_reader defined_methods(): Array[Method]
+
+      def self.new: (String superclass, Array[Method] defined_methods) -> instance
+                  | (superclass: String, defined_methods: Array[Method]) -> instance
+
+      def self.members: () -> [ :superclass, :defined_methods ]
+
+      def members: () -> [ :superclass, :defined_methods ]
+    end
+
+    APPLICATION_OBJECT: String
 
     # A class of a library the app stands on, with the modules a gem mixes
     # into it, by name, that no signature declares: the ones it includes,

@@ -219,6 +219,10 @@ module Sigfactory
     # self through (Guards).
     GUARDS_PATH: String
 
+    # Where the singleton class of Rails.application is declared, for an
+    # application object with methods of its own.
+    APPLICATION_OBJECT_PATH: String
+
     GUARDS: String
 
     POLYMORPHIC_ROUTES: Array[String]
@@ -501,6 +505,11 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def known?: (String) -> bool
+
+      # Whether sigfactory writes the singleton class of Rails.application:
+      # the object has methods of its own, and its class is known.
+      # : () -> bool
+      def application_object?: () -> bool
 
       # The class or module as a type, its type parameters filled with
       # untyped: a superclass or a mixin RBS knows only as generic, such as
@@ -949,6 +958,13 @@ module Sigfactory
       # The interfaces of the guards, under Sigfactory::Guards.
       # : () -> String?
       def guard_interfaces: () -> String?
+
+      # The singleton class of Rails.application, for an object with
+      # methods of its own: a subclass of the object's class in RBS alone,
+      # with each method of its own untyped, which replaces the class's
+      # method of the name where there is one. No Ruby code can name it.
+      # : () -> String?
+      def application_object: () -> String?
 
       # A class with its own member hides the method in RBS too. A module
       # can be ahead in Ruby alone if a mixin is missing from RBS, so both

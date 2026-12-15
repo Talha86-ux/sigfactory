@@ -34,12 +34,13 @@ module Sigfactory
     :types_from_bodies, #: bool
     :check_templates, #: bool
     :untyped_constants, #: Array[String]
-    :anonymous_concerns #: Array[Facts::AnonymousConcern]
+    :anonymous_concerns, #: Array[Facts::AnonymousConcern]
+    :application_object #: Facts::ApplicationObject?
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 39 #: Integer
+    FORMAT = 40 #: Integer
 
     # The JSON is not facts this sigfactory can read.
     class Invalid < StandardError; end
@@ -369,6 +370,19 @@ module Sigfactory
       :hosts #: Array[String]?
     )
 
+    # The object Rails.application holds where it answers methods of its
+    # own, as `class << Rails.application` gives it: the named class it is
+    # an instance of, and the public methods the object itself answers,
+    # with the parameters Ruby gives them. Its singleton class is a
+    # subclass of that class, which Signatures writes in RBS alone as
+    # APPLICATION_OBJECT, a name no Ruby code can hold.
+    ApplicationObject = Data.define(
+      :superclass, #: String
+      :defined_methods #: Array[Method]
+    )
+
+    APPLICATION_OBJECT = "Sigfactory::ApplicationObject" #: String
+
     # A class of a library the app stands on, with the modules a gem mixes
     # into it, by name, that no signature declares: the ones it includes,
     # extends, and prepends; the gem or standard library that defines it, as
@@ -602,7 +616,8 @@ module Sigfactory
         types_from_bodies: types_from_bodies,
         check_templates: check_templates,
         untyped_constants: untyped_constants,
-        anonymous_concerns: anonymous_concerns.map(&:to_h)
+        anonymous_concerns: anonymous_concerns.map(&:to_h),
+        application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) }
       }
     end
 
@@ -675,7 +690,8 @@ module Sigfactory
           types_from_bodies: boolean("types_from_bodies"),
           check_templates: boolean("check_templates"),
           untyped_constants: names("untyped_constants"),
-          anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) }
+          anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
+          application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) }
         )
       end
 

@@ -138,8 +138,7 @@ module Sigfactory
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
-      "rails_application" => "sigfactory types it as the app's application class, and here Rails.application has methods of its own, " \
-                             "as `class << Rails.application` gives it, or is not an instance of a named class, so it stays untyped"
+      "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped"
     }.freeze #: Hash[String, String]
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of
@@ -279,6 +278,9 @@ module Sigfactory
     # The interfaces a def that runs only after a library's guard reads
     # self through (Guards).
     GUARDS_PATH = "_guards.rbs" #: String
+    # Where the singleton class of Rails.application is declared, for an
+    # application object with methods of its own.
+    APPLICATION_OBJECT_PATH = "_application_object.rbs" #: String
     GUARDS = "Sigfactory::Guards" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
@@ -790,7 +792,19 @@ module Sigfactory
       # know the class or module.
       # @rbs name: String
       #: (String) -> bool
-      def known?(name) = @declared.declared?(name) || (!@facts.namespace(name).nil? && name.match?(CONSTANT_PATH))
+      def known?(name)
+        return application_object? if name == Facts::APPLICATION_OBJECT
+
+        @declared.declared?(name) || (!@facts.namespace(name).nil? && name.match?(CONSTANT_PATH))
+      end
+
+      # Whether sigfactory writes the singleton class of Rails.application:
+      # the object has methods of its own, and its class is known.
+      #: () -> bool
+      def application_object?
+        object = @facts.application_object
+        !object.nil? && !@declared.declared?(Facts::APPLICATION_OBJECT) && known?(object.superclass)
+      end
 
       # The class or module as a type, its type parameters filled with
       # untyped: a superclass or a mixin RBS knows only as generic, such as
@@ -1550,6 +1564,9 @@ module Sigfactory
             next unless types.key?([member.owner, member.name])
 
             stood.contract.assumed.each { @assumed << [called(member), _1] }
+            if types.fetch([member.owner, member.name]).include?("::#{Facts::APPLICATION_OBJECT}")
+              @assumed << [called(member), "#{Facts::APPLICATION_OBJECT} stands for the singleton class of Rails.application, which no Ruby code can name."]
+            end
           end
         end
         types
@@ -1673,6 +1690,22 @@ module Sigfactory
           "    interface #{name.split("::").last}\n      #{method}\n    end"
         end
         "module Sigfactory\n  module Guards\n#{body.join("\n\n")}\n  end\nend\n"
+      end
+
+      # The singleton class of Rails.application, for an object with
+      # methods of its own: a subclass of the object's class in RBS alone,
+      # with each method of its own untyped, which replaces the class's
+      # method of the name where there is one. No Ruby code can name it.
+      #: () -> String?
+      def application_object
+        object = @facts.application_object
+        return nil unless object && application_object?
+
+        methods = object.defined_methods.map do |method|
+          "    def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+        end
+        leave(Facts::APPLICATION_OBJECT, "methods", "Rails.application has methods of its own, as `class << Rails.application` gives it, so sigfactory writes them untyped")
+        "module Sigfactory\n  class ApplicationObject < #{instance(object.superclass)}\n#{methods.join("\n")}\n  end\nend\n"
       end
 
       # A class with its own member hides the method in RBS too. A module
@@ -1805,6 +1838,7 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
+        (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         @facts.patches.each do |patch|
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text

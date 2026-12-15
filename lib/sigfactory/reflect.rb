@@ -264,8 +264,9 @@ module Sigfactory
       # Devise's mappings and the like are made when the routes load, so the
       # app holds them by now.
       expansions = expansions(asked["typed_methods"])
+      object = application_object
       facts = {
-        sigfactory: 39,
+        sigfactory: 40,
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
@@ -278,7 +279,7 @@ module Sigfactory
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions)),
+                                                                    typed + enclosing + expanded_classes(expansions) + [*object&.fetch(:superclass)]),
         referenced: referenced,
         libraries: libraries,
         bodies: nil,
@@ -294,7 +295,8 @@ module Sigfactory
         types_from_bodies: Sigfactory.types_from_bodies,
         check_templates: Sigfactory.check_templates,
         untyped_constants: untyped_constants,
-        anonymous_concerns: anonymous_concerns(root, inputs)
+        anonymous_concerns: anonymous_concerns(root, inputs),
+        application_object: object
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -359,19 +361,20 @@ module Sigfactory
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An
       # object with methods of its own, as `class << Rails.application`
-      # gives it, answers more than its class says, so it has no value
-      # here and the method stays untyped.
+      # gives it, answers more than its class says: its value is then the
+      # name Signatures gives the object's singleton class
+      # (application_object).
       "rails_application" => lambda do
         next [] unless Object.const_defined?(:Rails)
 
         rails = Object.const_get(:Rails) #: untyped
         application = rails.respond_to?(:application) ? rails.application : nil
-        next [] if application.nil? || !application.singleton_methods.empty?
+        next [] if application.nil?
 
         name = Module.instance_method(:name).bind_call(application.class)
         next [] unless name
 
-        [{ "application" => name }]
+        [{ "application" => application_object ? APPLICATION_OBJECT : name }]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
@@ -400,7 +403,31 @@ module Sigfactory
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
-      (expansions || {}).values.flatten.filter_map { _1["application"] }.uniq
+      (expansions || {}).values.flatten.filter_map { _1["application"] }.uniq - [APPLICATION_OBJECT]
+    end
+
+    # The name Signatures gives the singleton class of Rails.application
+    # where the object answers methods of its own (Facts::APPLICATION_OBJECT).
+    APPLICATION_OBJECT = "Sigfactory::ApplicationObject" #: String
+
+    # The object Rails.application holds where it answers methods of its
+    # own, as `class << Rails.application` gives it: the named class it is
+    # an instance of, and the public methods the object answers ahead of
+    # that class, with their parameters. nil for an object with none, or
+    # one of a class with no name.
+    #: () -> Hash[Symbol, untyped]?
+    def self.application_object
+      return nil unless Object.const_defined?(:Rails)
+
+      rails = Object.const_get(:Rails) #: untyped
+      application = rails.respond_to?(:application) ? rails.application : nil
+      return nil if application.nil?
+
+      names = application.singleton_methods.select { application.singleton_class.public_method_defined?(_1) }.sort #: Array[Symbol]
+      return nil if names.empty?
+
+      superclass = Module.instance_method(:name).bind_call(application.class) or return nil
+      { superclass: superclass, methods: names.map { method_fact(_1, false, "public", application.method(_1)) } }
     end
 
     # The request's rows with each template filled by the values of its

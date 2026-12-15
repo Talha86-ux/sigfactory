@@ -74,7 +74,7 @@ module Contracts
           [name, overloads.join(" | ")] unless overloads.empty?
         end
         lean.decide "declared",
-          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.word(type)) }),
+          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.string(type)) }),
           lean.words(predicates),
           lean.words(dirty),
           about: "#{model.fetch('name')}: column and dirty predicates return bool"

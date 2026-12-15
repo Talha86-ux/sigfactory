@@ -66,7 +66,7 @@ module Contracts
           lean.tuple(lean.word(builder.fetch("name")), string_build(builder.fetch("tree")))
         end
         lean.decide "declared",
-          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.word(type)) }),
+          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.string(type)) }),
           lean.list(entries),
           about: "#{model.fetch('name')}: each string builder infers and returns ::String"
       end

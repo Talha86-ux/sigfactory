@@ -67,7 +67,7 @@ module Contracts
           [name, overloads.join(" | ")] unless overloads.empty?
         end
         lean.decide "declared", lean.word(owner),
-          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.word(type)) }),
+          lean.list(written.map { |name, type| lean.tuple(lean.word(name), lean.string(type)) }),
           lean.words(names),
           about: "#{model.fetch('name')}: each factory returns #{owner}"
       end

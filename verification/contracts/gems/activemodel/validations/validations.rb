@@ -106,7 +106,7 @@ module Contracts
         end
         pairs = ->(list) { lean.list(list.map { |field, options| lean.tuple(lean.word(field), lean.words(options)) }) }
         lean.decide "validated", pairs.(written), pairs.(rows),
-          lean.list(readers.map { |field, type| lean.tuple(lean.word(field), lean.word(type)) }),
+          lean.list(readers.map { |field, type| lean.tuple(lean.word(field), lean.string(type)) }),
           about: "#{model.fetch('name')}: the overloads of validates are its validations"
       end
     end

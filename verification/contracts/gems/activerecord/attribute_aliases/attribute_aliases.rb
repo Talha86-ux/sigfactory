@@ -87,7 +87,7 @@ module Contracts
         aliases.each do |row|
           name, column = row.values_at("name", "column")
           uses(signatures, owner, [name, column]).each do |use, table|
-            lean.decide "aliased", lean.list(table.map { |key, type| lean.tuple(lean.word(key), lean.word(type)) }), lean.word(name), lean.word(column),
+            lean.decide "aliased", lean.list(table.map { |key, type| lean.tuple(lean.word(key), lean.string(type)) }), lean.word(name), lean.word(column),
               about: "#{model.fetch('name')}: #{use} by #{name} as by #{column}"
           end
         end

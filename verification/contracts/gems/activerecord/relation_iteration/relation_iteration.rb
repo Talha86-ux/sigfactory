@@ -86,9 +86,9 @@ module Contracts
         parameter = block&.type&.required_positionals&.first&.type
         element = if block.nil? then "none"
                   elsif block.required && parameter && block.type.param_to_s == parameter.to_s && block.type.return_to_s == "void"
-                    "(some #{lean.word(parameter.to_s)})"
+                    "(some #{lean.string(parameter.to_s)})"
                   else
-                    "(some #{lean.word("{ (#{block.type.param_to_s}) -> #{block.type.return_to_s} }")})"
+                    "(some #{lean.string("{ (#{block.type.param_to_s}) -> #{block.type.return_to_s} }")})"
                   end
         lean.tuple(element, result(type.type.return_type, lean))
       end
@@ -97,12 +97,12 @@ module Contracts
 
       def result(type, lean)
         if type.is_a?(RBS::Types::ClassInstance) && type.name.to_s == "::Array" && type.args.one?
-          "(.array #{lean.word(type.args.first.to_s)})"
+          "(.array #{lean.string(type.args.first.to_s)})"
         elsif type.is_a?(RBS::Types::ClassInstance) && type.name.to_s == "::Enumerator" && type.args.size == 2 &&
               type.args.last.is_a?(RBS::Types::ClassInstance) && type.args.last.name.to_s == "::Array" && type.args.last.args.one?
-          "(.enumerator #{lean.word(type.args.first.to_s)} #{lean.word(type.args.last.args.first.to_s)})"
+          "(.enumerator #{lean.string(type.args.first.to_s)} #{lean.string(type.args.last.args.first.to_s)})"
         else
-          "(.other #{lean.word(type.to_s)})"
+          "(.other #{lean.string(type.to_s)})"
         end
       end
     end

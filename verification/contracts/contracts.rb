@@ -138,6 +138,15 @@ module Contracts
       raise Refused, "#{folder} holds #{own}.rb, and Contracts::#{constant} does not name it with `observed_by`" if conformance && !written.observers.include?(own)
       raise Refused, "Contracts::#{constant} names #{own} with `observed_by`, and #{folder} holds no #{own}.rb" if !conformance && written.observers.include?(own)
       raise Refused, "Contracts::#{constant} says where a conformance runs, and #{folder} holds no #{own}.rb" if !conformance && written.conformance_gems
+      # An application's bundle need not hold sqlite3 (one on Postgres
+      # alone does not), and `database: :memory` opens SQLite in the
+      # application it boots, so such a run stops on the first model. Read
+      # what the application holds with no database, and keep the records
+      # the conformance makes for the shop.
+      if written.conformance_gems == :application && conformance && File.read(conformance).match?(/\bdatabase:\s*:memory\b/)
+        raise Refused, "#{own} runs on the application and asks for a database in memory, which an application without sqlite3 in its bundle cannot open: " \
+                       "read the application with no database, and make records in a conformance on the shop"
+      end
       written
     end
 

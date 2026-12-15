@@ -119,6 +119,9 @@ class ContractsTest < Minitest::Test
     File.write(File.join(dir, "shapes/plain_home/plain_home_conformance.rb"), "")
     assert_equal :application, Contracts.all(dir).first.implementation.conformance_gems
     assert_match(/- Conformance: runs on the application of the run, booted in its test environment/, Contracts::Index.text(Contracts.all(dir)))
+    File.write(File.join(dir, "shapes/plain_home/plain_home_conformance.rb"), %(Contracts::Conformance.run("plain_home", database: :memory) { }\n))
+    refused = assert_raises(Contracts::Refused) { Contracts.all(dir).first.implementation }
+    assert_match(/plain_home_conformance runs on the application and asks for a database in memory/, refused.message)
   end
 
   # A question can be about many files: a pattern gives the block every

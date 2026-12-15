@@ -16,20 +16,13 @@ class DeviseCertificateTest < Minitest::Test
   def accepted(signatures: DeviseCase::WRITTEN, mappings: [DeviseCase::MAPPING]) =
     certified("devise", report: { mappings: }, signatures:)
 
-  def test_the_written_returns_are_accepted
-    assert_equal [true, ""], accepted
-  end
-
   # `current_user` stays untyped; a signature that said bool would be one
   # the model does not give it.
-  def test_a_return_changed_in_the_rbs_is_refused
-    taken, printed = accepted(signatures: DeviseCase::WRITTEN.sub("def current_user: () -> untyped", "def current_user: () -> bool"))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_a_signed_in_helper_turned_untyped_is_refused
-    refute accepted(signatures: DeviseCase::WRITTEN.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped")).first
+  def test_the_written_returns_are_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a return changed in the rbs" => { signatures: DeviseCase::WRITTEN.sub("def current_user: () -> untyped", "def current_user: () -> bool") },
+      "a signed in helper turned untyped" => { signatures: DeviseCase::WRITTEN.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped") }
+    ) { |**change| accepted(**change) }
   end
 
   def test_a_return_that_no_kind_names_is_not_certified
@@ -52,11 +45,9 @@ class DeviseCertificateTest < Minitest::Test
       mappings: NAMES.map { DeviseCase::MAPPING.merge("name" => _1, "resource" => "#{_1}s") })
   end
 
-  def test_many_mappings_are_accepted
-    assert_equal [true, ""], wide
-  end
-
-  def test_a_return_changed_among_many_mappings_is_refused
-    refute wide(HELPERS.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped")).first
+  def test_many_mappings_are_accepted_and_a_return_changed_among_them_is_refused
+    assert_certificate(
+      "a return changed among many mappings" => [HELPERS.sub("def user_signed_in?: () -> bool", "def user_signed_in?: () -> untyped")]
+    ) { |last = HELPERS| wide(last) }
   end
 end

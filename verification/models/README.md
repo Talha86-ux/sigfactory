@@ -4,12 +4,6 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 
 ## Required associations
 
-[Association.lean](../lean/Association.lean) models a fresh lookup in one snapshot.
-For a key matching the stored key, a result exists exactly when the key is
-present, its target exists and the target passes the scope. The theorem
-covers a single ordinary lookup. Caching, custom readers, concurrent changes
-and translation from Rails metadata are outside the model.
-
 The shop conformance parses the committed Order signature and checks concrete
 values with RBS::Test. A customer passes and a missing optional coupon passes.
 An order that has not been saved has no customer, and saving it without one

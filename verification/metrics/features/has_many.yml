@@ -1,4 +1,4 @@
 feature: has_many associations and their extensions
 calls: [has_many]
-lean: [AssociationExtensions, ExtendedCollections, Scopes]
+lean: [AssociationExtensions, ExtendedCollections]
 checked_on: [codetriage]

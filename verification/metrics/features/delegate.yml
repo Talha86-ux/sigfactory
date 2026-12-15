@@ -1,4 +1,5 @@
 feature: delegate
 calls: [delegate]
-lean: [Delegates]
+# No Lean model: the old one was invoked by no certificate.
+lean: []
 checked_on: []

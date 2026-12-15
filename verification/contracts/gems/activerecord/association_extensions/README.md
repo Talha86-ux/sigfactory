@@ -22,8 +22,6 @@ The lines of Active Record that make the module of a block a constant of the own
 
 [AssociationExtensions.lean](AssociationExtensions.lean) models a relation with the modules that extend it: attaching one keeps the model, an ordinary step keeps the modules, a query that starts elsewhere has none, and an Array carries none. `certify` holds each written reader to the collection and the module, and each method of the module to the type the rule found. The [extended collections](../extended_collections/README.md) certificate holds a block's sum to the target's query, with the money model.
 
-[Scopes.lean](Scopes.lean) models the fallback of an association's scope after a callback.
-
 `examples` shows that the reader's method has its type, a wrong type is refused, and the module's method has it too.
 
 ## What it assumes

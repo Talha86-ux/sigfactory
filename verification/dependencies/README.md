@@ -54,12 +54,6 @@ the declaration to Integer fails, and an extra argument fails in both
 Ruby and the checker. This is a method-level conformance. The app has not been
 type checked with the generated fragments alone.
 
-[Readers.lean](../lean/Readers.lean) proves the return type under stability of the
-referenced binding in a small expression language. The Ruby AST translation,
-constant resolution, active definition and correspondence between model
-types and RBS are trusted. Both Lean and Ruby reproduce the counterexample
-where a string constant is rebound to an integer.
-
 ## One reader environment
 
 The earlier shop chain built this environment on the shop. That chain is

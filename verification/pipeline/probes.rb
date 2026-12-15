@@ -4,7 +4,7 @@
 # copies. Confirm that replacing test registration did not hide its body.
 require "prism"
 
-module PortableProbes
+module Probes
   def self.inject(text)
     parsed = Prism.parse(text)
     raise unless parsed.success?

@@ -4,7 +4,7 @@
 require "minitest/autorun"
 require_relative "../readers/schema"
 require_relative "../pipeline/models"
-require_relative "portable_probes"
+require_relative "../pipeline/probes"
 require_relative "portable"
 
 class PortableTest < Minitest::Test
@@ -159,14 +159,14 @@ class PortableTest < Minitest::Test
 
   def test_injection_preserves_non_ascii_source
     code = "test '雪' do\n  assert true\nend\n"
-    result, n = PortableProbes.inject(code)
+    result, n = Probes.inject(code)
     assert_equal 1, n
     assert_equal code.b, result.sub("nil.__sigfactory_probe__; ", "")
   end
 
   def test_injection_reaches_a_body_with_ensure
     code = "test 'x' do\n  assert true\nensure\n  cleanup\nend\n"
-    result, n = PortableProbes.inject(code)
+    result, n = Probes.inject(code)
     assert_equal 1, n
     assert_includes result, "nil.__sigfactory_probe__; assert true"
   end

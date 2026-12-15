@@ -240,7 +240,7 @@ only the unsaved type gives; and `second`, the errors of the signatures
 as written that pass there. The counts of the stages above are those of
 the signatures as written, and no stage reads the saved world.
 
-[Coverage probes](../application/portable_probes.rb) introduce a deliberate error inside
+[Coverage probes](probes.rb) introduce a deliberate error inside
 each supported test block in temporary copies and check every reader with
 both the original spelling and a typo. Passing probes establish that
 Steep checked those calls. They do not establish the runtime truth of

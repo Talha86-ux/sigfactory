@@ -9,7 +9,7 @@ require "rbs"
 require_relative "../readers/schema"
 require_relative "../pipeline/models"
 require_relative "../models/portable_scanned_model"
-require_relative "portable_probes"
+require_relative "../pipeline/probes"
 require_relative "../contracts/contracts"
 require_relative "../pipeline/saved_world"
 require_relative "../pipeline/impact"
@@ -527,9 +527,9 @@ module Portable
       money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
       nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
       association_surface: PortableLibrarySurface.probe(surfaced, queries, associations, extensions + through),
-      effects: PortableProbes.effects(report, effects),
-      writes: PortableProbes.writes(report, effects),
-      tests: PortableProbes.test_bodies(response_files, queries), readers: PortableProbes.readers(report, effects)
+      effects: Probes.effects(report, effects),
+      writes: Probes.writes(report, effects),
+      tests: Probes.test_bodies(response_files, queries), readers: Probes.readers(report, effects)
     }
     puts report[:probes].inspect
     File.write("#{output}/portable.json", JSON.pretty_generate(report))

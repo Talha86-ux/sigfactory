@@ -17,17 +17,10 @@ class CoreExtCertificateTest < Minitest::Test
 
   def accepted(blank = BLANK) = certified("core_ext", report: { observations: { blank: } }, signatures: "")
 
-  def test_what_active_support_gives_is_accepted
-    assert_equal [true, ""], accepted
-  end
-
-  def test_a_zero_that_is_blank_is_refused
-    taken, printed = accepted(BLANK.merge("zero" => true))
-    refute taken
-    assert_includes printed, "is false"
-  end
-
-  def test_spaces_that_are_not_blank_are_refused
-    refute accepted(BLANK.merge("spaces" => false)).first
+  def test_what_active_support_gives_is_accepted_and_each_change_is_refused
+    assert_certificate(
+      "a zero that is blank" => [BLANK.merge("zero" => true)],
+      "spaces that are not blank" => [BLANK.merge("spaces" => false)]
+    ) { |blank = BLANK| accepted(blank) }
   end
 end

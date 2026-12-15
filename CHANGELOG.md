@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Where Steep raises an error of its own while it checks a file, as Steep 2.1.0 does on a call on an untyped receiver that passes an anonymous `**` on, sigfactory no longer lets Steep print FATAL and a backtrace. When Steep only answers the types and calls of the rounds for scarp, `check` and `rbs` print one line per such file with what Steep raised, and sigfactory takes no type, write, or call from that file: each method and instance variable it names stays untyped, with the file as the reason.
+
 - Where the application object has public methods of its own, as `class << Rails.application` gives it, `Rails.application` is now `Sigfactory::ApplicationObject`, a subclass of the app's application class that sigfactory writes in `sig/sigfactory/_application_object.rbs` with each of those methods untyped, at the parameters the booted app reports. The class stands for the object's singleton class, so `Rails.application.confg` is refused and the object's own methods can be called. It was untyped. No Ruby code can name the class, and `sigfactory assumed` says so.
 
 - `sigfactory templates DIR` writes the app's templates for a rename tool to read: `templates.json` lists each template with the Ruby its handler compiled it to, whose line N is the template's line N, or with the reason it has none, and the methods a view declares in place of its owner's (`helper_method`); one Ruby file per template; and `calls.json`, the calls the checker found in those files, read with the signatures `check` reads. It reads the app again each time, so a rename tool can run it again after it writes a template. It works whether `check_templates` is on or off.

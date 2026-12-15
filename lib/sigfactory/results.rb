@@ -226,8 +226,9 @@ module Sigfactory
     # @rbs related: Hash[String, Array[String]]
     # @rbs itself: Array[[String, Integer, String]]
     # @rbs before: Array[Variable]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, itself: [], before: [])
+    # @rbs unchecked: Hash[String, String]
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, itself: [], before: [], unchecked: {})
       known = declared.to_set
       within = modules.to_set
       first = settled.to_set
@@ -240,7 +241,11 @@ module Sigfactory
         next if owner.empty? || known.include?([owner, name])
 
         shared = related.fetch(owner, []).sort.find { writers.fetch(name).include?(_1) }
-        type, reason = if shared
+        # A file the checker gave no answer for may write it with any value.
+        unread = unchecked.fetch(name, nil)
+        type, reason = if unread
+                         [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
+                       elsif shared
                          [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
                        else
                          later = decided.include?([owner, name]) ? [] : writes.select { reading.include?([_1.path, _1.line, name]) } #: Array[Assignment]

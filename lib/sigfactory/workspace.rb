@@ -605,13 +605,14 @@ module Sigfactory
         results = project.results(checked)
         assignments = project.assignments(checked)
         reached = project.calls(checked)
+        unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks),
-          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, itself: itself, before: decisions.variables),
-          parameters: Parameters.decide(takers, reached, names)
+          variables: Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, itself: itself, before: decisions.variables, unchecked: unchecked),
+          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
         )
         break if Results.settled?(decisions, found)
 

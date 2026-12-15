@@ -34,6 +34,7 @@ module Sigfactory
     # @rbs @err: IO
     # @rbs @workspace: Workspace
     # @rbs @guards: Array[Guards::Guard]?
+    # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -46,6 +47,8 @@ module Sigfactory
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root, contracts: contracts)
+      # The files a project that answered for another one raised on.
+      @unanswered = {}
     end
 
     # @rbs argv: Array[String]
@@ -178,7 +181,8 @@ module Sigfactory
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
       settled = Assigned.variables(ruby_texts(project), facts.controllers).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
-      done = @workspace.settle(project.answering_results, facts, declared, sources, settled: settled)
+      answering = project.answering_results
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled)
       said = [] #: Array[String]
       unless done.rounds.zero?
         methods = done.decisions.methods.count(&:type)
@@ -188,6 +192,7 @@ module Sigfactory
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
+      answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
       [done.touched, done.decisions, said]
     end
 
@@ -289,6 +294,7 @@ module Sigfactory
       unless json
         taken = taken_as_saved(project, facts, unsaved, wanted, checked.map(&:first)).size
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
+        @unanswered.sort.each { |path, raised| @err.puts "sigfactory: #{unanswered(path, raised)}" }
       end
       return 2 if frozen && result.stale.positive?
 
@@ -662,15 +668,28 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]]]
     def guard_starts(project, facts, declared, sources, files)
       paths = files.keys
-      assignments = project.answering_results.assignments(paths)
+      answering = project.answering_results
+      assignments = answering.assignments(paths)
       calls = project.calls(paths)
+      # The calls of a file the checker gave no answer for are not among
+      # the calls, so the file counts as one the check does not read.
+      failed = answering.failed.merge(project.failed).select { |path, _| files.key?(path) }
+      @unanswered.merge!(answering.failed.select { |path, _| files.key?(path) }) unless answering.equal?(project)
       project.reread
       written = assignments.group_by { [_1.path, _1.line, _1.name] }
                            .select { |_, rows| rows.all? { Results.arms(_1.type).none? { |arm| HOLLOW.include?(arm) || arm.end_with?("?") } } }
                            .keys.to_set #: Set[[String, Integer, String]]
       names = files.flat_map { |path, text| Parameters.names_in(path, text) }
       publics = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).own_publics
-      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set)), written]
+      [Parameters.seen(publics, calls, names, unread_names(files.keys.to_set - failed.keys)), written]
+    end
+
+    # What sigfactory could not take from a file Steep raised on.
+    # @rbs path: String
+    # @rbs raised: String
+    #: (String, String) -> String
+    def unanswered(path, raised)
+      "#{raised} on #{path}, so sigfactory took no type, write, or call from it"
     end
 
     # The types of a written value that may hold no value, or say nothing

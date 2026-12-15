@@ -6,6 +6,8 @@ module Sigfactory
   class CLI
     USAGE: String
 
+    @unanswered: Hash[String, String]
+
     @guards: Array[Guards::Guard]?
 
     @workspace: Workspace
@@ -244,6 +246,12 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # : (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]]]
     def guard_starts: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [ Set[[ String, Symbol ]], Set[[ String, Integer, String ]] ]
+
+    # What sigfactory could not take from a file Steep raised on.
+    # @rbs path: String
+    # @rbs raised: String
+    # : (String, String) -> String
+    def unanswered: (String, String) -> String
 
     # The types of a written value that may hold no value, or say nothing
     # of it.

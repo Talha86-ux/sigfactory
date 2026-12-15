@@ -246,6 +246,11 @@ module Sigfactory
     #: () -> Project
     def answering_results = self.class.results_supported? ? self : Project.new(@root).read_as(self)
 
+    # scarp answers for a file it reads or says it does not read it, so no
+    # file is left without an answer as one that Steep raised on is.
+    #: () -> Hash[String, String]
+    def failed = {}
+
     # The next answer runs scarp again: the signatures may have changed.
     #: () -> void
     def reread

@@ -16,6 +16,46 @@ require_relative "templates"
 require_relative "unchecked"
 
 module Sigfactory
+  # Takes the errors Steep logs while it checks a file, while a caller
+  # collects them: Steep rescues an error of its own in a node or a file,
+  # logs it as FATAL with its backtrace, and types the node or the file
+  # as untyped. The caller says which file it was and why, and the log
+  # stays quiet.
+  module SteepErrors
+    KEY = :sigfactory_steep_errors #: Symbol
+
+    # Steep's own, which logs the error with its backtrace.
+    LOGGED = Steep.method(:log_error) #: Method
+
+    # Runs the block with each error Steep logs put in errors instead.
+    # @rbs errors: Array[Exception]
+    # @rbs &: () -> untyped
+    #: (Array[Exception]) { () -> untyped } -> untyped
+    def self.collect(errors)
+      previous = Thread.current[KEY] #: Array[Exception]?
+      Thread.current[KEY] = errors
+      begin
+        yield
+      ensure
+        Thread.current[KEY] = previous
+      end
+    end
+
+    # Keeps the error where a caller collects them, else logs it as Steep
+    # does.
+    # @rbs exn: Exception
+    # @rbs options: untyped
+    #: (Exception, **untyped) -> void
+    def self.log(exn, **options)
+      errors = Thread.current[KEY] #: Array[Exception]?
+      return LOGGED.call(exn, **options) unless errors
+
+      errors << exn
+    end
+  end
+
+  Steep.define_singleton_method(:log_error, SteepErrors.method(:log).to_proc)
+
   # Type checks a project from its Steepfile, in process, the way `steep
   # check` does, and hands back each diagnostic with the registry call it
   # sits on. Steep's type check service is not a public API, so this file is
@@ -31,6 +71,7 @@ module Sigfactory
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
+    # @rbs @failed: Hash[String, String]
     # @rbs @alias_builder: untyped
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
@@ -84,6 +125,12 @@ module Sigfactory
     # The libraries the project reads that its Steepfile does not name.
     attr_reader :added_libraries #: Array[String]
 
+    # The files Steep raised an error on when it last checked them, by
+    # path, each with what it raised and where. Steep gives the code it
+    # raised on, or the whole file, no typing, and says nothing of what
+    # that code calls or writes, so none of the file's answers are whole.
+    attr_reader :failed #: Hash[String, String]
+
     # @rbs root: String
     def initialize(root) #: void
       @root = File.expand_path(root)
@@ -103,6 +150,7 @@ module Sigfactory
       @templates = {}
       @loaded = false
       @checked = Set.new
+      @failed = {}
     end
 
     # Reads the signatures of the libraries named too, as if the Steepfile
@@ -381,10 +429,7 @@ module Sigfactory
         target = service.source_files.key?(path) && @steep.target_for_source_path(path)
         next { "path" => name, "kind" => "ruby", "status" => "unread" } unless target
 
-        unless @checked.include?(path)
-          service.typecheck_source(path: path, target: target)
-          @checked << path
-        end
+        typecheck(path, target) unless @checked.include?(path)
         typing = service.source_files.fetch(path).typing
         next { "path" => name, "kind" => "ruby", "status" => "error", "diagnostics" => [] } unless typing
 
@@ -520,8 +565,7 @@ module Sigfactory
     #: (Pathname) -> Array[Query]
     def source_queries(path)
       target = @steep.target_for_source_path(path) or return []
-      service.typecheck_source(path: path, target: target)
-      @checked << path
+      typecheck(path, target)
       file = service.source_files.fetch(path)
       typing = file.typing
       root = file.node
@@ -884,8 +928,7 @@ module Sigfactory
 
         unless @checked.include?(path)
           target = @steep.target_for_source_path(path) or next false
-          service.typecheck_source(path: path, target: target)
-          @checked << path
+          typecheck(path, target)
         end
         true
       end
@@ -1202,8 +1245,7 @@ module Sigfactory
     #: (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def source_diagnostics(path, untyped:)
       target = @steep.target_for_source_path(path) or return []
-      diagnostics = service.typecheck_source(path: path, target: target) || []
-      @checked << path
+      diagnostics = typecheck(path, target) || []
       file = service.source_files.fetch(path)
       typing = file.typing
       return [[not_checked_file(path, diagnostics), nil]] unless typing
@@ -1239,6 +1281,31 @@ module Sigfactory
       end
 
       not_checked(path, 1, 0, "Steep stopped on this file, so none of it is checked")
+    end
+
+    # Checks the file, and keeps what Steep raised on it, if anything.
+    # @rbs path: Pathname
+    # @rbs target: untyped
+    #: (Pathname, untyped) -> untyped
+    def typecheck(path, target)
+      errors = [] #: Array[Exception]
+      diagnostics = SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) }
+      @checked << path
+      if errors.empty?
+        @failed.delete(path.to_s)
+      else
+        @failed[path.to_s] = Project.raised(errors.fetch(0))
+      end
+      diagnostics
+    end
+
+    # What Steep raised and the method it raised in, as a clause.
+    # @rbs error: Exception
+    #: (Exception) -> String
+    def self.raised(error)
+      # A block's label says so in front of its method's name.
+      where = error.backtrace_locations&.first&.label&.sub(/\A(?:block (?:\(\d+ levels\) )?in )+/, "")
+      where ? "Steep raised #{error.class} in #{where}" : "Steep raised #{error.class}"
     end
     
     # @rbs path: Pathname

@@ -142,8 +142,9 @@ module Sigfactory
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
-    # : (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
+    # @rbs unchecked: Hash[String, String]
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
 
     # The public methods, by owner and name, that only calls on self the
     # checker resolved can reach: Guarded then reads every way in, as it
@@ -159,6 +160,21 @@ module Sigfactory
     # @rbs unread: Hash[String, String]
     # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[String, Symbol]]
     def self.seen: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[ String, Symbol ]]
+
+    # Why a file the checker gave no answer for may call the method, nil
+    # when none names it. unchecked holds each word of such a file with
+    # the file: the calls in it are not among the calls the checker
+    # answered with, so they cannot be weighed.
+    # @rbs method: Method
+    # @rbs unchecked: Hash[String, String]
+    # : (Method, Hash[String, String]) -> String?
+    def self.unread: (Method, Hash[String, String]) -> String?
+
+    # Each word of the texts that may name a method or an instance
+    # variable, with the first path that holds it.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.words: (Hash[String, String]) -> Hash[String, String]
 
     # The methods a call of the method reaches as the checker names them.
     # @rbs method: Method

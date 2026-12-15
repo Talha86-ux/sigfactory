@@ -1,12 +1,39 @@
 # Generated from lib/sigfactory/project.rb with RBS::Inline
 
 module Sigfactory
+  # Takes the errors Steep logs while it checks a file, while a caller
+  # collects them: Steep rescues an error of its own in a node or a file,
+  # logs it as FATAL with its backtrace, and types the node or the file
+  # as untyped. The caller says which file it was and why, and the log
+  # stays quiet.
+  module SteepErrors
+    KEY: Symbol
+
+    # Steep's own, which logs the error with its backtrace.
+    LOGGED: Method
+
+    # Runs the block with each error Steep logs put in errors instead.
+    # @rbs errors: Array[Exception]
+    # @rbs &: () -> untyped
+    # : (Array[Exception]) { () -> untyped } -> untyped
+    def self.collect: (Array[Exception]) { () -> untyped } -> untyped
+
+    # Keeps the error where a caller collects them, else logs it as Steep
+    # does.
+    # @rbs exn: Exception
+    # @rbs options: untyped
+    # : (Exception, **untyped) -> void
+    def self.log: (Exception, **untyped) -> void
+  end
+
   # Type checks a project from its Steepfile, in process, the way `steep
   # check` does, and hands back each diagnostic with the registry call it
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
     @alias_builder: untyped
+
+    @failed: Hash[String, String]
 
     @checked: Set[Pathname]
 
@@ -77,6 +104,12 @@ module Sigfactory
 
     # The libraries the project reads that its Steepfile does not name.
     attr_reader added_libraries: Array[String]
+
+    # The files Steep raised an error on when it last checked them, by
+    # path, each with what it raised and where. Steep gives the code it
+    # raised on, or the whole file, no typing, and says nothing of what
+    # that code calls or writes, so none of the file's answers are whole.
+    attr_reader failed: Hash[String, String]
 
     # @rbs root: String
     def initialize: (String root) -> void
@@ -579,6 +612,17 @@ module Sigfactory
     # @rbs diagnostics: Array[untyped]
     # : (Pathname, Array[untyped]) -> Diagnostic
     def not_checked_file: (Pathname, Array[untyped]) -> Diagnostic
+
+    # Checks the file, and keeps what Steep raised on it, if anything.
+    # @rbs path: Pathname
+    # @rbs target: untyped
+    # : (Pathname, untyped) -> untyped
+    def typecheck: (Pathname, untyped) -> untyped
+
+    # What Steep raised and the method it raised in, as a clause.
+    # @rbs error: Exception
+    # : (Exception) -> String
+    def self.raised: (Exception) -> String
 
     # @rbs path: Pathname
     # @rbs line: Integer

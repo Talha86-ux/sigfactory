@@ -100,14 +100,15 @@ module Sigfactory
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
-    #: (Array[Method], Array[Call], Array[Name]) -> Array[Decision]
-    def self.decide(methods, calls, names)
+    # @rbs unchecked: Hash[String, String]
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {})
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
 
-        reason = method.open || opening(method, by_name, calls, names)
+        reason = method.open || unread(method, unchecked) || opening(method, by_name, calls, names)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
@@ -139,6 +140,28 @@ module Sigfactory
 
         found << [method.owner, method.name.to_sym]
       end
+    end
+
+    # Why a file the checker gave no answer for may call the method, nil
+    # when none names it. unchecked holds each word of such a file with
+    # the file: the calls in it are not among the calls the checker
+    # answered with, so they cannot be weighed.
+    # @rbs method: Method
+    # @rbs unchecked: Hash[String, String]
+    #: (Method, Hash[String, String]) -> String?
+    def self.unread(method, unchecked)
+      path = unchecked.fetch(called_as(method), nil) or return nil
+      "#{path} names it, and the checker gave no answer for that file, so sigfactory leaves its parameters untyped"
+    end
+
+    # Each word of the texts that may name a method or an instance
+    # variable, with the first path that holds it.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def self.words(texts)
+      found = {} #: Hash[String, String]
+      texts.each { |path, text| text.scrub.scan(/@?[a-zA-Z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
+      found
     end
 
     # The methods a call of the method reaches as the checker names them.

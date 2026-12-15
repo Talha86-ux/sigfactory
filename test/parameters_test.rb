@@ -184,4 +184,14 @@ class ParametersTest < Minitest::Test
     assert_empty P.seen([method("pack", open: "Rails runs it")], [call], [], {})
     assert_empty P.seen([found], [], [], {}), "no call reaches it"
   end
+
+  # A file the checker gave no answer for may hold a call of the method,
+  # which no call the checker answered with shows.
+  def test_a_file_the_checker_gave_no_answer_for_keeps_a_method_it_names_open
+    words = P.words({ "app/helpers/crate_helper.rb" => "def wrap = pack(item)\n", "app/models/crate.rb" => "pack(1)\n" })
+    assert_equal "app/helpers/crate_helper.rb", words["pack"]
+    found = P.decide([method], [call], [], unchecked: words).to_h { [_1.parameter, _1.reason] }
+    assert_equal({ "item" => "app/helpers/crate_helper.rb names it, and the checker gave no answer for that file, so sigfactory leaves its parameters untyped" }, found)
+    assert_equal({ "item" => "::Integer" }, decide(method, [call]), "with every file answered the call decides it")
+  end
 end

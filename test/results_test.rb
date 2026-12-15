@@ -215,4 +215,12 @@ class ResultsTest < Minitest::Test
     entries = writer.untyped.select { |owner, _| owner == "OrderChannel" }.map { [_2.subject, _2.reason] }
     assert_equal [["method subscribed", "the checker read no def of it"], ["instance variable @stream", "a module writes it"]], entries
   end
+
+  def test_a_variable_a_file_the_checker_gave_no_answer_for_names_stays_untyped
+    unchecked = Sigfactory::Parameters.words({ "app/helpers/parcel_helper.rb" => "def weigh = @weight = 1.5\n" })
+    variables = R.variables([write("@weight", "::Integer"), write("@label", "::String")], unchecked: unchecked)
+    assert_equal [[nil, "app/helpers/parcel_helper.rb names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]],
+                 variables.select { _1.name == "@weight" }.map { [_1.type, _1.reason] }
+    refute_nil variables.find { _1.name == "@label" }&.type
+  end
 end

@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "facts"
+require_relative "receivers"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -64,6 +65,63 @@ module Sigfactory
       end
     end
 
+    # A module alone has no one receiver. The booted controller gives
+    # both the effective callback chain and the def reached by a symbol.
+    # Keep the source of the write so a missing checker answer cannot
+    # silently turn another writer into the callback's answer.
+    Concern = Data.define(
+      :owner, #: String
+      :name, #: String
+      :source, #: String
+      :method_name, #: String
+      :path, #: String
+      :line, #: Integer
+      :reason #: String?
+    )
+
+    # @rbs code: Code
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Code, Array[Facts::Controller], Receivers::Hierarchy) -> Array[Concern]
+    def self.concerns(code, controllers, hierarchy)
+      methods = {} #: Hash[[String, Facts::Place], [String, Def]]
+      code.modules.each do |source, body|
+        body.defs.each do |name, found|
+          place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+          methods[[name.to_s, place]] = [source, found]
+        end
+      end
+      rows = [] #: Array[Concern]
+      controllers.each do |controller|
+        next if controller.actions.empty?
+
+        owner = controller.name
+        family = Receivers.descendants(hierarchy, owner.delete_prefix("::")).map { "::#{_1}" }
+        running = controllers.select { _1.name == owner || family.include?(_1.name) }
+        controller.callbacks.each do |callback|
+          method = callback.method or next
+          place = controller.defined[method] or next
+          pair = methods[[method, place]] or next
+          source, found = pair
+          Code.writes(found.node).uniq.each do |name|
+            # A direct first write cannot be passed over by an early return.
+            body = found.node.body
+            first = body.body.first if body.is_a?(Prism::StatementsNode)
+            direct = first.is_a?(Prism::InstanceVariableWriteNode) && first.name == name && Code.reads(first).none? { _1.name == name }
+            reached = running.all? do |host|
+              host.defined[method] == place && host.actions.all? { |action| code.before_read?(host, action, method, name) }
+            end
+            reason = unless direct && reached
+                       "a read of #{name} can come before #{source}##{method} writes it, so sigfactory leaves it untyped"
+                     end
+            rows << Concern.new(owner:, name: name.to_s, source:, method_name: method, path: found.path,
+              line: first ? first.location.start_line : place.line, reason:)
+          end
+        end
+      end
+      rows.uniq
+    end
+
     # A def of a class body: its node, file, and visibility.
     Def = Data.define(
       :node, #: Prism::DefNode
@@ -91,6 +149,7 @@ module Sigfactory
     # that modules read.
     class Code
       attr_reader :classes #: Hash[String, Body]
+      attr_reader :modules #: Hash[String, Body]
       attr_reader :module_reads #: Set[Symbol]
 
       # @rbs @written: Hash[String, Set[Symbol]]
@@ -99,9 +158,30 @@ module Sigfactory
       #: (Hash[String, String]) -> void
       def initialize(files)
         @classes = {}
+        @modules = {}
         @module_reads = Set.new
         files.sort.each { |path, text| visit(Prism.parse(text).value, [], path, nil) }
         @written = {} #: Hash[String, Set[Symbol]]
+      end
+
+      # The facts already omit skipped callbacks. A conditional earlier
+      # callback may still read the variable, even if it need not run.
+      #: (Facts::Controller, String, String, Symbol) -> bool
+      def before_read?(host, action, method, name)
+        host.callbacks.each do |callback|
+          next if (only = callback.only) && !only.include?(action)
+          next if callback.except.include?(action)
+
+          called = callback.method or return false
+          return !callback.conditional if called == method
+
+          place = host.defined[called] or return false
+          found = (@classes.values + @modules.values).filter_map { _1.defs[called.to_sym] }.find do |entry|
+            entry.path == place.path && entry.node.location.start_line == place.line
+          end
+          return false unless found && Code.reads(found.node).none? { _1.name == name }
+        end
+        false
       end
 
       # The variables the class writes in its instance methods.
@@ -190,7 +270,10 @@ module Sigfactory
           statements(node.body, inner, path, name, body)
         when Prism::ModuleNode
           inner = [*nesting, absolute(node.constant_path.slice, nesting)]
-          node.body&.compact_child_nodes&.each { visit(_1, inner, path, nil) }
+          name = inner.last.to_s
+          concern = (@modules[name] ||= Body.new)
+          statements(node.body, inner, path, name, concern)
+          concern.defs.each_value { |entry| Code.reads(entry.node).each { @module_reads << _1.name } }
         when Prism::SingletonClassNode
           node.body&.compact_child_nodes&.each { visit(_1, nesting, path, :singleton) }
         when Prism::DefNode

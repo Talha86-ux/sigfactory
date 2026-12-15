@@ -327,6 +327,42 @@ module Sigfactory
       end.sort_by { [_1.owner, _1.name] }
     end
 
+    # A callback writes on the controller that runs it. Count all writes
+    # that can reach that receiver, even those in another module or a
+    # subclass. An answer on the module remains separate.
+    # @rbs decisions: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs concerns: Array[Assigned::Concern]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs declared: Array[[String, String]]
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]]) -> Array[Variable]
+    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared)
+      return decisions if concerns.empty?
+
+      rows = decisions.to_h { |row| [[row.owner, row.name], row] } #: Hash[[String, String], Variable]
+      by_name = assignments.group_by(&:name)
+      concerns.group_by { [_1.owner, _1.name] }.each_value do |callbacks|
+        owner = callbacks.fetch(0).owner
+        name = callbacks.fetch(0).name
+        next if declared.include?([owner, name])
+
+        writes = by_name.fetch(name, []).select do |write|
+          writer = write.owner
+          !writer || Receivers.shared?(hierarchy, owner.delete_prefix("::"), writer.delete_prefix("::"))
+        end
+        missing = callbacks.find do |callback|
+          writes.none? do |write|
+            write.owner == callback.source && write.path == callback.path && write.line == callback.line && write.within == callback.method_name
+          end
+        end
+        reason = callbacks.find { _1.reason }&.reason
+        reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
+        type, why = reason ? [nil, reason] : variable(writes, false, true)
+        rows[[owner, name]] = Variable.new(owner:, name:, type:, reason: why)
+      end
+      rows.values.sort_by { [_1.owner, _1.name] }
+    end
+
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
     # @rbs settled: bool

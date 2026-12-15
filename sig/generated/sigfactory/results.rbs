@@ -292,6 +292,17 @@ module Sigfactory
     # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
     def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?itself: Array[[ String, Integer, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
 
+    # A callback writes on the controller that runs it. Count all writes
+    # that can reach that receiver, even those in another module or a
+    # subclass. An answer on the module remains separate.
+    # @rbs decisions: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs concerns: Array[Assigned::Concern]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs declared: Array[[String, String]]
+    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]]) -> Array[Variable]
+    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]]) -> Array[Variable]
+
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
     # @rbs settled: bool

@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "open3"
 require "rbconfig"
+require_relative "assigned"
 require_relative "baseline"
 require_relative "contracts"
 require_relative "declarations"
@@ -671,6 +672,9 @@ module Sigfactory
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       itself = checked.flat_map { |path| Outline.self_writes(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, name| [path, line, name] } } #: Array[[String, Integer, String]]
+      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      hierarchy = receivers(texts.values, facts)
+      concerns = Assigned.concerns(Assigned::Code.new(texts), facts.controllers, hierarchy)
       decisions = Results::NONE
       touched = [] #: Array[String]
       rounds = 0
@@ -688,8 +692,10 @@ module Sigfactory
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
+        concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, itself: itself, before: decisions.variables, unchecked: unchecked)
+        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded),
           variables: variables,

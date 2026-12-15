@@ -65,6 +65,39 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
     def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
 
+    # A module alone has no one receiver. The booted controller gives
+    # both the effective callback chain and the def reached by a symbol.
+    # Keep the source of the write so a missing checker answer cannot
+    # silently turn another writer into the callback's answer.
+    class Concern < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader source(): String
+
+      attr_reader method_name(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader reason(): String?
+
+      def self.new: (String owner, String name, String source, String method_name, String path, Integer line, String? reason) -> instance
+                  | (owner: String, name: String, source: String, method_name: String, path: String, line: Integer, reason: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :source, :method_name, :path, :line, :reason ]
+
+      def members: () -> [ :owner, :name, :source, :method_name, :path, :line, :reason ]
+    end
+
+    # @rbs code: Code
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Code, Array[Facts::Controller], Receivers::Hierarchy) -> Array[Concern]
+    def self.concerns: (Code, Array[Facts::Controller], Receivers::Hierarchy) -> Array[Concern]
+
     # A def of a class body: its node, file, and visibility.
     class Def < Data
       attr_reader node(): Prism::DefNode
@@ -100,6 +133,8 @@ module Sigfactory
     class Code
       attr_reader classes: Hash[String, Body]
 
+      attr_reader modules: Hash[String, Body]
+
       attr_reader module_reads: Set[Symbol]
 
       @written: Hash[String, Set[Symbol]]
@@ -107,6 +142,11 @@ module Sigfactory
       # @rbs files: Hash[String, String]
       # : (Hash[String, String]) -> void
       def initialize: (Hash[String, String]) -> void
+
+      # The facts already omit skipped callbacks. A conditional earlier
+      # callback may still read the variable, even if it need not run.
+      # : (Facts::Controller, String, String, Symbol) -> bool
+      def before_read?: (Facts::Controller, String, String, Symbol) -> bool
 
       # The variables the class writes in its instance methods.
       # : (String) -> Set[Symbol]

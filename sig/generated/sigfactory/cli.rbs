@@ -178,6 +178,24 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
+    # Writes the app's templates as a rename tool reads them into the
+    # folder: templates.json lists each template with the compiled Ruby
+    # file the handler made of it, whose line N is the template's line N,
+    # or with the reason it has none, and forwards the methods a view
+    # declares in place of its owner's (helper_method), so a call that
+    # reaches one reaches those; calls.json is the checker's calls
+    # over those files, read with the signatures check reads. It reads the
+    # app again first, so after a rename writes a template it is the
+    # command the tool runs to compile them again. It writes the folder
+    # whole, and refuses a folder that holds something else.
+    # @rbs dir: String
+    # : (String) -> Integer
+    def templates: (String) -> Integer
+
+    # The list of a folder of compiled templates, which marks a folder the
+    # templates command wrote.
+    COMPILED: String
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which

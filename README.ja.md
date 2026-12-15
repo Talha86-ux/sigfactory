@@ -92,6 +92,7 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの数で出し、`--all` で 1 つずつ出す |
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）を一覧表示する |
+| `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`calls.json`） |
 | `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` に書き出す |
 
 ## scarp による型検査

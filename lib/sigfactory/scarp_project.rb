@@ -225,6 +225,20 @@ module Sigfactory
       end
     end
 
+    # The files of scarp's document, which is the calls JSON a rename tool
+    # reads, templates included: path, kind, status, calls, and
+    # diagnostics. A file scarp does not read has the status unread.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[Hash[String, untyped]]
+    def call_files(paths)
+      files = @files || check
+      paths.map do |path|
+        file = files[path] or next({ "path" => path, "kind" => "ruby", "status" => "unread" })
+
+        file.slice("path", "kind", "status", "calls", "diagnostics")
+      end
+    end
+
     # This project where scarp prints results with the facts the rounds
     # read, else a Steep project that reads the files as this one does.
     # Without the facts a result can be close, and sigfactory writes a type

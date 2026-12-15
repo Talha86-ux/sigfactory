@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "fileutils"
 require "json"
 require "optparse"
 require_relative "assigned"
@@ -26,6 +27,7 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all]
              sigfactory assumed [--json] [PATH ...]
+             sigfactory templates DIR
     TEXT
 
     # @rbs @out: IO
@@ -59,7 +61,7 @@ module Sigfactory
         parser.on("--no-baseline") { options[:baseline] = false }
       end
       paths = parser.parse(args)
-      return usage unless paths.empty? || %w[check unchecked assumed].include?(command)
+      return usage unless paths.empty? || %w[check unchecked assumed].include?(command) || (command == "templates" && paths.size == 1)
 
       case command
       when "init" then init
@@ -70,6 +72,7 @@ module Sigfactory
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped" then untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
+      when "templates" then templates(paths.fetch(0))
       else usage
       end
     rescue OptionParser::ParseError => e
@@ -497,6 +500,58 @@ module Sigfactory
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       0
     end
+
+    # Writes the app's templates as a rename tool reads them into the
+    # folder: templates.json lists each template with the compiled Ruby
+    # file the handler made of it, whose line N is the template's line N,
+    # or with the reason it has none, and forwards the methods a view
+    # declares in place of its owner's (helper_method), so a call that
+    # reaches one reaches those; calls.json is the checker's calls
+    # over those files, read with the signatures check reads. It reads the
+    # app again first, so after a rename writes a template it is the
+    # command the tool runs to compile them again. It writes the folder
+    # whole, and refuses a folder that holds something else.
+    # @rbs dir: String
+    #: (String) -> Integer
+    def templates(dir)
+      folder = File.expand_path(dir, @workspace.root)
+      root = File.expand_path(@workspace.root)
+      if root == folder || root.start_with?("#{folder}/")
+        @err.puts "sigfactory: #{dir} holds the app; name a folder of its own"
+        return 2
+      end
+      if File.exist?(folder) && !(File.directory?(folder) && (Dir.empty?(folder) || File.file?(File.join(folder, COMPILED))))
+        @err.puts "sigfactory: #{dir} holds files that are not compiled templates; name an empty folder or one this command wrote"
+        return 2
+      end
+
+      prepared = prepare(frozen: false) or return 1
+      project, facts, _, _, declared, sources = prepared
+      reads = Templates.read(facts)
+      project.templating(reads)
+      project.reread
+      files = project.call_files(reads.map(&:checked).sort)
+      entries = facts.templates.sort_by(&:path).map do |template|
+        entry = { "path" => template.path, "handler" => template.handler } #: Hash[String, String]
+        template.code ? entry.merge("compiled" => "#{template.path}.rb") : entry.merge("reason" => template.unread || "the handler gave no Ruby")
+      end
+      FileUtils.rm_rf(folder)
+      FileUtils.mkdir_p(folder)
+      reads.each do |read|
+        path = File.join(folder, read.checked)
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, read.text)
+      end
+      forwards = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).view_forwards
+      File.write(File.join(folder, COMPILED), "#{JSON.pretty_generate({ "version" => 1, "templates" => entries, "forwards" => forwards })}\n")
+      File.write(File.join(folder, "calls.json"), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
+      @out.puts "wrote #{reads.size} compiled templates and #{entries.size - reads.size} unread to #{dir}"
+      0
+    end
+
+    # The list of a folder of compiled templates, which marks a folder the
+    # templates command wrote.
+    COMPILED = "templates.json" #: String
 
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the

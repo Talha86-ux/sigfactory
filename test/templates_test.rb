@@ -289,4 +289,73 @@ class TemplatesTest < Minitest::Test
       assert_includes untyped.lines, "app/views/receipt_mailer/receipt.text.broken template: its handler (broken) raised ArgumentError: this handler compiles nothing, so the checker does not read it\n"
     end
   end
+
+  RENAMED = {
+    "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
+      <p>store name</p>
+      <h1><%= store_name %></h1>
+      <%= order_mention(@order) %>
+    ERB
+    "app/views/receipt_mailer/receipt.text.ruby" => "\n[store_name, order_mention(@order)].join(\" \")\n",
+    "app/views/receipt_mailer/receipt.text.broken" => "anything\n",
+    "config/initializers/broken_handler.rb" => VIEWS.fetch("config/initializers/broken_handler.rb")
+  }.freeze
+
+  # The folder a rename tool reads: each template compiled, with its lines
+  # kept, the calls the checker found in it, and a template with no Ruby
+  # listed with the reason. It is written whole each time, from the app
+  # read again, with the templates off in check.
+  def test_the_templates_command_writes_the_compiled_templates_and_their_calls
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      RENAMED.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, out, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
+      assert_equal [0, ""], [status, err]
+      assert_equal "wrote 2 compiled templates and 1 unread to tmp/compiled\n", out
+      folder = File.join(dir, "tmp/compiled")
+
+      listed = JSON.parse(File.read(File.join(folder, "templates.json")))
+      assert_equal({ "version" => 1, "templates" => [
+                     { "path" => "app/views/receipt_mailer/receipt.html.erb", "handler" => "erb", "compiled" => "app/views/receipt_mailer/receipt.html.erb.rb" },
+                     { "path" => "app/views/receipt_mailer/receipt.text.broken", "handler" => "broken",
+                       "reason" => "its handler (broken) raised ArgumentError: this handler compiles nothing" },
+                     { "path" => "app/views/receipt_mailer/receipt.text.ruby", "handler" => "ruby", "compiled" => "app/views/receipt_mailer/receipt.text.ruby.rb" }
+                   ] }, listed.except("forwards"))
+      # helper_method makes the view class declare the mailer's method.
+      assert_equal ["::ReceiptMailer#store_name"], listed.fetch("forwards").fetch("::Sigfactory::Views::ReceiptMailer#store_name")
+      refute File.exist?(File.join(folder, "app/views/receipt_mailer/receipt.text.broken.rb"))
+
+      calls = JSON.parse(File.read(File.join(folder, "calls.json")))
+      assert_equal %w[app/views/receipt_mailer/receipt.html.erb.rb app/views/receipt_mailer/receipt.text.ruby.rb], calls.fetch("files").map { _1.fetch("path") }
+      reached = calls.fetch("files").flat_map do |file|
+        compiled = File.read(File.join(folder, file.fetch("path"))).lines
+        file.fetch("calls").select { %w[store_name order_mention].include?(_1.fetch("method_name")) }.map do |call|
+          line = call.dig("start", "line")
+          # A call on template line N is on line N of the compiled text.
+          assert_includes compiled.fetch(line - 1), call.fetch("method_name")
+          [file.fetch("path"), line, call.fetch("method_name"), call.fetch("kind"), call["method_decls"]]
+        end
+      end
+      assert_equal [
+        ["app/views/receipt_mailer/receipt.html.erb.rb", 2, "store_name", "typed", ["::Sigfactory::Views::ReceiptMailer#store_name"]],
+        ["app/views/receipt_mailer/receipt.html.erb.rb", 3, "order_mention", "no_method", nil],
+        ["app/views/receipt_mailer/receipt.text.ruby.rb", 2, "order_mention", "no_method", nil],
+        ["app/views/receipt_mailer/receipt.text.ruby.rb", 2, "store_name", "typed", ["::Sigfactory::Views::ReceiptMailer#store_name"]]
+      ], reached.sort
+
+      # Again, after a template changed: the folder is the app's now.
+      File.write(File.join(dir, "app/views/receipt_mailer/receipt.html.erb"), "<%= store_name %>\n")
+      assert_equal 0, Shop.sigfactory(dir, "templates", "tmp/compiled").first
+      first = JSON.parse(File.read(File.join(folder, "calls.json"))).fetch("files").first.fetch("calls").find { _1.fetch("method_name") == "store_name" }
+      assert_equal 1, first.dig("start", "line")
+
+      File.write(File.join(dir, "tmp/other.txt"), "keep\n")
+      status, _, err = Shop.sigfactory(dir, "templates", "tmp")
+      assert_equal [2, "sigfactory: tmp holds files that are not compiled templates; name an empty folder or one this command wrote\n"], [status, err]
+      assert File.exist?(File.join(dir, "tmp/other.txt"))
+    end
+  end
 end

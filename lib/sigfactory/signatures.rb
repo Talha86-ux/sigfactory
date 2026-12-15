@@ -1392,7 +1392,59 @@ module Sigfactory
         "#{CONCERNS}::Included#{Digest::SHA256.hexdigest("#{path}:#{line}")[0, 12]}"
       end
 
+      # The methods a view class declares in place of its owner's, as a
+      # call in a template reaches them: each method helper_method hands the
+      # views, by the view's declaration, with the methods of the owners
+      # that answer it, each where the owner or its nearest ancestor defines
+      # it. A view of several owners answers for each of them. A method that
+      # some owner's code does not define is left out.
+      #: () -> Hash[String, Array[String]]
+      def view_forwards
+        found = {} #: Hash[String, Array[String]]
+        return found if @facts.templates.none?(&:code)
+
+        views = @facts.views
+        forward(found, Templates::ANY, views)
+        views.each { forward(found, "#{Templates::VIEWS}#{_1.owner}", [_1]) }
+        @facts.templates.filter_map { _1.owners if _1.code && _1.owners.size > 1 }.uniq.each do |owners|
+          name = Templates.view_class(owners, views)
+          forward(found, name, views.select { owners.include?(_1.owner) }) if name.start_with?(Templates::SHARED)
+        end
+        found
+      end
+
       private
+
+      # Adds the methods the view class of the name declares for the views
+      # of its owners: those helper_method gives every one of them.
+      # @rbs found: Hash[String, Array[String]]
+      # @rbs name: String
+      # @rbs views: Array[Facts::View]
+      #: (Hash[String, Array[String]], String, Array[Facts::View]) -> void
+      def forward(found, name, views)
+        shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&) || Set.new
+        shared.sort.each do |method|
+          next if method.include?("`")
+
+          targets = views.map { definer(_1.owner.delete_prefix("::"), method) }
+          found["#{name}##{method}"] = targets.compact.uniq.sort if targets.all?
+        end
+      end
+
+      # The declaration of the method of the name an instance of the class
+      # runs, where the facts say the class or an ancestor defines it, as a
+      # checker names it; nil where a signature answers it first.
+      # @rbs owner: String
+      # @rbs method: String
+      #: (String, String) -> String?
+      def definer(owner, method)
+        [owner, *ancestors_of(owner, false).map(&:first)].each do |name|
+          return "::#{name}##{method}" if (@facts.namespace(name)&.defined_methods || []).any? { !_1.singleton && _1.name == method }
+          return nil if @declared.answers?(name, :instance, method)
+        end
+        nil
+      end
+
 
       # Where Ruby looks for a method of the class or module named after
       # the class or module itself, as far as the facts and the signatures

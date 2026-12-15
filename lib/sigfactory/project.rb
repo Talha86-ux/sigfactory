@@ -366,6 +366,37 @@ module Sigfactory
     def calls(paths = [])
       checked_sources(paths).flat_map { source_calls(_1) }
     end
+
+    # The files as the calls JSON of a rename tool reads them: each file's
+    # path, whether the checker read it, and each call with where it is,
+    # the declarations it reached, and the types of its receiver and its
+    # value, and the file's diagnostics. A file the checker does not read
+    # has the status unread. Unlike calls, it answers for templates too.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Array[Hash[String, untyped]]
+    def call_files(paths)
+      load unless @loaded
+      paths.map do |name|
+        path = Pathname(name)
+        target = service.source_files.key?(path) && @steep.target_for_source_path(path)
+        next { "path" => name, "kind" => "ruby", "status" => "unread" } unless target
+
+        unless @checked.include?(path)
+          service.typecheck_source(path: path, target: target)
+          @checked << path
+        end
+        typing = service.source_files.fetch(path).typing
+        next { "path" => name, "kind" => "ruby", "status" => "error", "diagnostics" => [] } unless typing
+
+        calls = typing.method_calls.map { |node, call| call_entry(node, call) }
+                      .sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line").to_i, _1.dig("end", "column").to_i] }
+        diagnostics = typing.errors.map do |error|
+          { "code" => error.diagnostic_code, "start" => { "line" => error.location&.line.to_i, "column" => error.location&.column.to_i },
+            "message" => error.header_line }
+        end
+        { "path" => name, "kind" => "ruby", "status" => "typed", "calls" => calls, "diagnostics" => diagnostics }
+      end
+    end
     
     # A project that answers results and assignments, reading the files
     # as this one does: this one.
@@ -897,6 +928,23 @@ module Sigfactory
       "Steep::TypeInference::MethodCall::NoMethodError" => "no_method",
       "Steep::TypeInference::MethodCall::Error" => "error"
     }.freeze #: Hash[String, String]
+
+    # One call as the calls JSON writes it. Steep keeps a call with a
+    # block on the block node, and its place spans the block.
+    # @rbs node: untyped
+    # @rbs call: untyped
+    #: (untyped, untyped) -> Hash[String, untyped]
+    def call_entry(node, call)
+      kind = call.class.name.to_s == "Steep::TypeInference::MethodCall::Special" ? "typed" : CALL_KINDS.fetch(call.class.name.to_s, "unknown")
+      range = node.location.expression
+      entry = {
+        "method_name" => call.method_name.to_s, "node" => node.type.to_s,
+        "start" => { "line" => range.line, "column" => range.column }, "end" => { "line" => range.last_line, "column" => range.last_column },
+        "kind" => kind, "receiver_type" => call.receiver_type.to_s, "return_type" => call.return_type.to_s
+      } #: Hash[String, untyped]
+      entry["method_decls"] = call.method_decls.map { _1.method_name.to_s }.uniq if kind == "typed"
+      entry
+    end
 
     # @rbs path: Pathname
     #: (Pathname) -> Array[Parameters::Call]

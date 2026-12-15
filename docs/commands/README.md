@@ -138,6 +138,16 @@ On stderr it prints the count, such as `36 reads taken as reads of a saved recor
 
 Read the list before code starts to call a model's methods on records that are not saved, or to see how much the check leans on this. To make one of the reads safe, check for `nil` there.
 
+## `sigfactory templates DIR`
+
+Writes the app's templates into `DIR` for a tool that renames methods, so it can tell which method a call in a template reaches. A path in `DIR` names a template by its path from the app's root.
+
+- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}}`. Each template has `path` and `handler`, and `compiled`, the Ruby file its handler made of it (`<path>.rb`), or `reason` when the handler gave no Ruby without a render. `forwards` maps each method a view class declares in place of its owner's, as `helper_method` makes it, to the methods of the owners that answer it.
+- One Ruby file per compiled template. Line N is the template's line N. Line 1 opens the view class and the method before the template's own line 1, and one closing line follows the last line.
+- `calls.json`: `{"version": 1, "files": [...]}`, the calls the checker found in the compiled files, with the signatures `check` reads. Each call has its place, its kind, and for a typed call the declarations it reached. A file the Steepfile does not check has the status `unread`.
+
+It reads the app again each time, as `check` does, and writes the folder whole. A rename tool runs it again after it writes a template, to compare the calls before and after. It refuses a folder that holds files it did not write, and the app's root. It works whether `check_templates` is on or off.
+
 ---
 
 [Japanese](README.ja.md)

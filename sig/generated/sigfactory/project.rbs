@@ -235,6 +235,15 @@ module Sigfactory
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
 
+    # The files as the calls JSON of a rename tool reads them: each file's
+    # path, whether the checker read it, and each call with where it is,
+    # the declarations it reached, and the types of its receiver and its
+    # value, and the file's diagnostics. A file the checker does not read
+    # has the status unread. Unlike calls, it answers for templates too.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Array[Hash[String, untyped]]
+    def call_files: (Array[String]) -> Array[Hash[String, untyped]]
+
     # A project that answers results and assignments, reading the files
     # as this one does: this one.
     # : () -> Project
@@ -470,6 +479,13 @@ module Sigfactory
 
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS: Hash[String, String]
+
+    # One call as the calls JSON writes it. Steep keeps a call with a
+    # block on the block node, and its place spans the block.
+    # @rbs node: untyped
+    # @rbs call: untyped
+    # : (untyped, untyped) -> Hash[String, untyped]
+    def call_entry: (untyped, untyped) -> Hash[String, untyped]
 
     # @rbs path: Pathname
     # : (Pathname) -> Array[Parameters::Call]

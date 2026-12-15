@@ -844,7 +844,32 @@ module Sigfactory
       # : (String, Integer) -> String?
       def anonymous_concern: (String, Integer) -> String?
 
+      # The methods a view class declares in place of its owner's, as a
+      # call in a template reaches them: each method helper_method hands the
+      # views, by the view's declaration, with the methods of the owners
+      # that answer it, each where the owner or its nearest ancestor defines
+      # it. A view of several owners answers for each of them. A method that
+      # some owner's code does not define is left out.
+      # : () -> Hash[String, Array[String]]
+      def view_forwards: () -> Hash[String, Array[String]]
+
       private
+
+      # Adds the methods the view class of the name declares for the views
+      # of its owners: those helper_method gives every one of them.
+      # @rbs found: Hash[String, Array[String]]
+      # @rbs name: String
+      # @rbs views: Array[Facts::View]
+      # : (Hash[String, Array[String]], String, Array[Facts::View]) -> void
+      def forward: (Hash[String, Array[String]], String, Array[Facts::View]) -> void
+
+      # The declaration of the method of the name an instance of the class
+      # runs, where the facts say the class or an ancestor defines it, as a
+      # checker names it; nil where a signature answers it first.
+      # @rbs owner: String
+      # @rbs method: String
+      # : (String, String) -> String?
+      def definer: (String, String) -> String?
 
       # Where Ruby looks for a method of the class or module named after
       # the class or module itself, as far as the facts and the signatures

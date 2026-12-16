@@ -311,4 +311,48 @@ end
       refute File.exist?(File.join(dir, Sigfactory::Workspace::RESULTS))
     end
   end
+
+  # A mailer that writes a variable before `mail` hands it to the
+  # template `mail` renders, so the view of the mailer reads the type the
+  # rounds decide for it; one written after `mail` stays untyped there.
+  MAILER = <<~MAIL
+    # frozen_string_literal: true
+
+    class ReceiptMailer < ActionMailer::Base
+      include OrderMention
+
+      helper ReceiptsHelper, MoneyHelper
+      helper_method :store_name
+
+      def receipt(order, copy: false)
+        @copies = copy ? 2 : 1
+        mail(to: copy ? "copies@example.com" : "customer@example.com", subject: "Receipt \#{order.id}")
+        @note = "sent"
+      end
+
+      private
+
+      def store_name = "Shop"
+    end
+  MAIL
+
+  def test_a_template_reads_the_type_its_mailer_wrote_before_mail
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/mailers/receipt_mailer.rb", MAILER)
+      Probe.write(dir, "app/views/receipt_mailer/receipt.html.erb", "<p><%= @copies.succ %> <%= @note %></p>\n")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      views = section_of(File.read(File.join(dir, "sig/sigfactory/_views.rbs")), "class ::Sigfactory::Views::ReceiptMailer")
+      assert_includes views, "  @copies: ::Integer\n"
+      refute_includes views, "@note"
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status, err
+      assert_includes out, "Sigfactory::Views::ReceiptMailer instance variable @note: app/mailers/receipt_mailer.rb:11 renders before ReceiptMailer#receipt writes @note, so sigfactory leaves it untyped"
+    end
+  end
 end

@@ -413,6 +413,17 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) -> Settled
 
+    # The variables of the view classes: what the controllers that render
+    # a template wrote before each render. A controller hands its
+    # variables to its view through view_assigns, and the view sets them
+    # on itself through assign, so they stand only where the shipped
+    # contract that reads those bodies stands in the app.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs variables: Array[Results::Variable]
+    # : (Hash[String, String], Facts, Array[Results::Variable]) -> Array[Results::Variable]
+    def view_variables: (Hash[String, String], Facts, Array[Results::Variable]) -> Array[Results::Variable]
+
     # The decisions RESULTS holds for the key, nil when it holds none or
     # holds them for other inputs.
     # @rbs key: String

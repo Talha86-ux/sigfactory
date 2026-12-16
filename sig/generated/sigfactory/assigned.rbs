@@ -290,16 +290,24 @@ module Sigfactory
 
       attr_reader unsettled: Array[Prism::Location]
 
-      @verdict: Verdict
+      # Each return the flow reached, with whether the variable was written
+      # there, and the state at each call whose offset the caller probes.
+      attr_reader returns: Array[[ Prism::ReturnNode, bool ]]
 
-      @klass: String
+      attr_reader probed: Hash[Integer, state]
 
-      @name: Symbol
+      @probes: Set[Integer]
 
       @halts: bool
 
-      # : (Verdict, String, Symbol, halts: bool) -> void
-      def initialize: (Verdict, String, Symbol, halts: bool) -> void
+      @name: Symbol
+
+      @klass: String
+
+      @verdict: Verdict
+
+      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
+      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state

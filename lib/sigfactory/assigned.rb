@@ -539,20 +539,28 @@ module Sigfactory
       # Where the variable is read while it may be unset.
       attr_reader :early_return #: bool
       attr_reader :unsettled #: Array[Prism::Location]
+      # Each return the flow reached, with whether the variable was written
+      # there, and the state at each call whose offset the caller probes.
+      attr_reader :returns #: Array[[Prism::ReturnNode, bool]]
+      attr_reader :probed #: Hash[Integer, state]
 
       # @rbs @verdict: Verdict
       # @rbs @klass: String
       # @rbs @name: Symbol
       # @rbs @halts: bool
+      # @rbs @probes: Set[Integer]
 
-      #: (Verdict, String, Symbol, halts: bool) -> void
-      def initialize(verdict, klass, name, halts:)
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new)
         @verdict = verdict
         @klass = klass
         @name = name
         @halts = halts
         @early_return = false
         @unsettled = []
+        @returns = []
+        @probes = probes
+        @probed = {}
       end
 
       #: (Prism::Node?, bool) -> state
@@ -622,6 +630,7 @@ module Sigfactory
           at
         when Prism::ReturnNode, Prism::BreakNode, Prism::NextNode
           @early_return = true if node.is_a?(Prism::ReturnNode) && !state
+          @returns << [node, state == true] if node.is_a?(Prism::ReturnNode)
           step(node.arguments, state)
           :gone
         when Prism::BlockNode, Prism::LambdaNode
@@ -646,6 +655,7 @@ module Sigfactory
         at = step(node.arguments, at)
         block = node.block
         step(block, at) if block
+        @probed[node.location.start_offset] = at if @probes.include?(node.location.start_offset)
         return at if at == :gone
 
         on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)

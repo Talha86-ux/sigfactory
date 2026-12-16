@@ -14,6 +14,8 @@ Where a partial runs when Action View's own render renders it by a name written 
 
 The contract writes no signature. It ships as a contract that `renders` through `ActionView::Helpers::RenderingHelper#render`: its premises are the methods below, and the gem reads such a partial in the views of what renders it only where the app holds the reviewed bodies of all of them. Elsewhere the checker does not read the partial, and `sigfactory untyped` gives the reason, which names the method that the app holds another body of. A partial that Turbo's stream actions render is read in the views of the templates that stream it only where this contract stands too.
 
+With types from bodies on, the gem also types an instance variable a template reads where this contract stands: the view sets on itself what its controller wrote (`view_assigns` and `assign` above), so the template reads the type decided for the controller's variable, where every render of the template comes after a write of it.
+
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked actionview: the render helper, the view's renderer, the renderer's dispatch to the partial, object, and collection renderers, each renderer's call of the template with the view, the collection cache's block, a controller's `render_to_body`, `_render_template`, and `view_context`, and the prefixes of the lookup context.

@@ -1,0 +1,270 @@
+# Generated from lib/sigfactory/view_variables.rb with RBS::Inline
+
+module Sigfactory
+  # Decides the type of each instance variable a template reads, from the
+  # type decided for the same variable of the controllers whose view runs
+  # the template. A controller hands its instance variables to the view
+  # it renders with (view_assigns), and the view sets each on itself
+  # (assign), so a template reads what its controller wrote before the
+  # render. The type is the union of the controllers' types, and only
+  # where every render of every template of the view that reads the
+  # variable comes after a write of it in the controller: a render on a
+  # path that has not written it reads nil, and the type would not say so.
+  #
+  # A render counts where the text settles which template it renders: a
+  # template's own action, which renders it at its end, `render` with a
+  # name written as a literal, and `mail` in a mailer's action. A render
+  # whose template the text does not settle, one outside an action, and
+  # one in another controller of the template's full name keep the
+  # variable untyped, with the reason.
+  #
+  # It is pure: the app's Ruby texts, the facts, the templates as Action
+  # View runs them, and the controllers' variables in, the variables of
+  # the view classes out. It knows Prism and the facts, and nothing of
+  # the checker or files.
+  module ViewVariables
+    # The variables Action Controller keeps out of the view: each of its
+    # protected instance variables starts with an underscore.
+    PROTECTED: Regexp
+
+    # The calls that end the request without a render of the action's
+    # template, as a `return` after them does.
+    HALTING: Set[Symbol]
+
+    # The keys of `render` that render no template.
+    NO_TEMPLATE: Set[Symbol]
+
+    # The keys of `render` that render options alone, so the action's own
+    # template.
+    OPTIONS: Set[Symbol]
+
+    # Where the view folder of a template's path starts.
+    VIEWS: String
+
+    # What a render renders: the action's own template (:default), one by
+    # its bare name (:action) or its full name (:template), a partial or
+    # nothing (:other), or a template the text does not settle (:unknown).
+    class Target < Data
+      attr_reader kind(): Symbol
+
+      attr_reader name(): String?
+
+      def self.new: (Symbol kind, String? name) -> instance
+                  | (kind: Symbol, name: String?) -> instance
+
+      def self.members: () -> [ :kind, :name ]
+
+      def members: () -> [ :kind, :name ]
+    end
+
+    # A call that can render a template, where it is written.
+    class Site < Data
+      attr_reader call(): Prism::CallNode
+
+      attr_reader path(): String
+
+      attr_reader owner(): String?
+
+      attr_reader def_node(): Prism::DefNode?
+
+      attr_reader target(): Target
+
+      def self.new: (Prism::CallNode call, String path, String? owner, Prism::DefNode? def_node, Target target) -> instance
+                  | (call: Prism::CallNode, path: String, owner: String?, def_node: Prism::DefNode?, target: Target) -> instance
+
+      def self.members: () -> [ :call, :path, :owner, :def_node, :target ]
+
+      def members: () -> [ :call, :path, :owner, :def_node, :target ]
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs templates: Array[Facts::Template]
+    # @rbs variables: Array[Results::Variable]
+    # : (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable]) -> Array[Results::Variable]
+    def self.decide: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable]) -> Array[Results::Variable]
+
+    # What a call of `render` renders, from its arguments.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Target
+    def self.target: (Prism::CallNode) -> Target
+
+    # A symbol or a string with no interpolation.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.literal: (Prism::Node) -> String?
+
+    # The instance variables a text reads and writes.
+    # @rbs text: String
+    # : (String) -> [Set[String], Set[String]]
+    def self.variables_of: (String) -> [ Set[String], Set[String] ]
+
+    # The decision for one run: what every template, controller, and
+    # module the texts hold says, read once.
+    class Decision
+      @safe: Hash[[ String, String ], [ Array[String]?, String? ]]
+
+      @by_path: Hash[String, Facts::Template]
+
+      @written: Set[String]
+
+      @read: Hash[String, Set[String]]
+
+      @controllers: Hash[String, Facts::Controller]
+
+      @actions: Hash[String, Set[[ String, Integer ]]]
+
+      @sites: Array[Site]
+
+      @code: Assigned::Code
+
+      @rows: Hash[[ String, String ], Results::Variable]
+
+      @templates: Array[Facts::Template]
+
+      @facts: Facts
+
+      # @rbs texts: Hash[String, String]
+      # @rbs facts: Facts
+      # @rbs templates: Array[Facts::Template]
+      # @rbs variables: Array[Results::Variable]
+      # : (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable]) -> void
+      def initialize: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable]) -> void
+
+      # : () -> Array[Results::Variable]
+      def variables: () -> Array[Results::Variable]
+
+      private
+
+      # The type of the variable in the view, or nil and the reason.
+      # @rbs view: String
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      # : (String, Array[Facts::Template], String) -> [String?, String?]
+      def decide: (String, Array[Facts::Template], String) -> [ String?, String? ]
+
+      # The first helper of a view that the members run in which writes
+      # the variable.
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      # : (Array[Facts::Template], String) -> String?
+      def helper_writing: (Array[Facts::Template], String) -> String?
+
+      # The controllers whose views run the template on a path that wrote
+      # the variable first, or nil and why a render can come first.
+      # @rbs template: Facts::Template
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (Facts::Template, String, ?Set[String]) -> [Array[String]?, String?]
+      def safe: (Facts::Template, String, ?Set[String]) -> [ Array[String]?, String? ]
+
+      # A partial runs in the view of each template that renders it.
+      # @rbs template: Facts::Template
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (Facts::Template, String, Set[String]) -> [Array[String]?, String?]
+      def safe_partial: (Facts::Template, String, Set[String]) -> [ Array[String]?, String? ]
+
+      # A template that is no partial: its owner's actions render it, at
+      # the end of its own action or with `render` by its name.
+      # @rbs template: Facts::Template
+      # @rbs name: String
+      # : (Facts::Template, String) -> [Array[String]?, String?]
+      def safe_page: (Facts::Template, String) -> [ Array[String]?, String? ]
+
+      # The render sites within one action that can render the template:
+      # `render` by its name, or with options alone in its own action,
+      # `respond_to` in its own action, and `mail` in a mailer's.
+      # @rbs found: Assigned::Def
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs own: bool
+      # @rbs mailer: bool
+      # : (Assigned::Def, String, String, bool, bool) -> Array[Prism::CallNode]
+      def action_sites: (Assigned::Def, String, String, bool, bool) -> Array[Prism::CallNode]
+
+      # Why a render in the action can come before a write, or nil when
+      # every one comes after.
+      # @rbs controller: Facts::Controller
+      # @rbs action: String
+      # @rbs found: Assigned::Def
+      # @rbs probes: Array[Prism::CallNode]
+      # @rbs ends: bool
+      # @rbs name: String
+      # : (Facts::Controller, String, Assigned::Def, Array[Prism::CallNode], bool, String) -> String?
+      def written_at: (Facts::Controller, String, Assigned::Def, Array[Prism::CallNode], bool, String) -> String?
+
+      # Whether every way into the action has written the variable: the
+      # controller's initialize, or a before_action that runs for it with
+      # no condition and writes it on every path that goes on.
+      # @rbs controller: Facts::Controller
+      # @rbs action: String
+      # @rbs name: String
+      # : (Facts::Controller, String, String) -> bool
+      def entered?: (Facts::Controller, String, String) -> bool
+
+      # A return whose value ends the request without the action's render.
+      # @rbs node: Prism::ReturnNode
+      # : (Prism::ReturnNode) -> bool
+      def halting?: (Prism::ReturnNode) -> bool
+
+      # Whether a site can render the template: by its full name anywhere,
+      # by its bare name or its action's default in the classes that run
+      # the template's actions, and any render whose template the text
+      # does not name there.
+      # @rbs site: Site
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs family: Set[String]
+      # : (Site, String, String, Set[String]) -> bool
+      def renders?: (Site, String, String, Set[String]) -> bool
+
+      # Whether a site is in the body of an action the owner runs, which
+      # the owner's actions are read for.
+      # @rbs site: Site
+      # @rbs owner: String
+      # : (Site, String) -> bool
+      def in_action?: (Site, String) -> bool
+
+      # The class and the classes the texts derive from it or it derives
+      # from, all of which run the class's actions or its callbacks.
+      # @rbs owner: String
+      # : (String) -> Set[String]
+      def family: (String) -> Set[String]
+
+      # Whether the owner is a mailer: Action Mailer renders at `mail`.
+      # @rbs owner: String
+      # : (String) -> bool
+      def mailer?: (String) -> bool
+
+      # The row decided for the variable on the owner or the nearest class
+      # above it that has one: the topmost class that writes a variable
+      # holds the family's one type.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> Results::Variable?
+      def row: (String, String) -> Results::Variable?
+
+      # Whether a template is a partial: its file name starts with an
+      # underscore.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> bool
+      def partial?: (Facts::Template) -> bool
+
+      # Whether a `render` in a template names a template, not a partial.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def template_call?: (Prism::CallNode) -> bool
+
+      # Every call on self of render, respond_to, or mail in a tree, with
+      # the class and the def it is written in.
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs owner: String?
+      # @rbs def_node: Prism::DefNode?
+      # @rbs nesting: Array[String]
+      # : (String, Prism::Node, String?, Prism::DefNode?, ?Array[String]) -> Array[Site]
+      def sites: (String, Prism::Node, String?, Prism::DefNode?, ?Array[String]) -> Array[Site]
+    end
+  end
+end

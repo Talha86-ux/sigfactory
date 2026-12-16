@@ -2415,6 +2415,9 @@ module Sigfactory
       #: (String, Array[String], Array[Facts::Method], Array[String]) -> String
       def view_class(name, helpers, given, routes)
         lines = [
+          # The variables a template reads, which ViewVariables types from
+          # the controllers that render it.
+          *typed_variables(name.delete_prefix("::")).map { "#{_1.name}: #{_1.type}" },
           *routes.map { "include ::#{_1}" },
           *helpers.reverse.map { "include ::#{_1}" },
           *given.filter_map do |method|

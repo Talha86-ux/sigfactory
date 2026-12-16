@@ -57,6 +57,14 @@ class DelegateEvidenceTest < Minitest::Test
       writer = ->(data) { Sigfactory::Signatures::Writer.new(data, Shop.declarations, [], contracts) }
       assert_includes writer.call(facts).delegate_link("Order", method), "delegates_to:"
       assert_empty writer.call(facts.with(delegate_links: {})).delegate_link("Order", method)
+      # An extension can answer a proxy call before the model does.
+      order = facts.model("Order")
+      reader = order.associations.find { _1.name == "line_items" }
+      other = reader.with(extensions: ["OrderListing"])
+      [[], [reader, reader], [other], [reader.with(model: nil)]].each do |associations|
+        models = facts.models.map { _1 == order ? order.with(associations: associations) : _1 }
+        assert_empty writer.call(facts.with(models: models)).delegate_link("Order", method)
+      end
       Hegel.test(test_cases: 8, seed: 23) do |tc|
         key = tc.draw(sampled_from(keys))
         changed = facts.bodies.map { _1.key == key ? _1.with(digest: "0" * 64) : _1 }

@@ -138,6 +138,21 @@ module Renamable
     end
   end
 
+  # The calls tydy read in place of the plain files where the run wrote
+  # compiled texts: a compiled template's calls stand at the template's own
+  # path, because its line N is the template's line N, and a noted text's
+  # calls stand at the Ruby file it notes. Without them every untyped
+  # receiver in a template had no call to trace its root from.
+  def self.compiled_places(run_folder)
+    folder = compiled_templates(run_folder) or return {}
+    manifest = JSON.parse(File.read(File.join(folder, "templates.json")))
+    originals = manifest.fetch("templates").filter_map { [_1["compiled"], _1["path"]] if _1["compiled"] }.to_h
+    Array(manifest["noted"]).each { originals[_1.fetch("text")] = _1.fetch("path") }
+    files = JSON.parse(File.read(File.join(folder, "calls.json"), encoding: "UTF-8")).fetch("files")
+    compiled = files.select { originals.key?(_1.fetch("path")) }.to_h { [_1.fetch("path"), _1] }
+    places(compiled, folder).transform_keys(originals)
+  end
+
   # The root of a call whose receiver is untyped. CallGap names the
   # declaration of the call that lost the type on its other side; here
   # there is one side, so a call that lost the type with a typed receiver
@@ -312,7 +327,7 @@ module Renamable
   def self.read_answers(run_folder, output)
     root = File.expand_path("checked", run_folder)
     document = JSON.parse(File.read("#{output}/calls.json", encoding: "UTF-8")).fetch("files").to_h { [_1.fetch("path"), _1] }
-    places = places(document, root)
+    places = places(document, root).merge(compiled_places(run_folder))
     owners = (UNDER + ["test"]).flat_map { Dir.glob("#{_1}/**/*.rb", base: root) }.flat_map do |path|
       visitor = Defs.new(path)
       Prism.parse(File.read(File.join(root, path))).value.accept(visitor)

@@ -57,6 +57,35 @@ class RenamableTest < Minitest::Test
     assert_equal "begin", Renamable.lost_at(outer, alone), "with no call inside, the node is all there is to say"
   end
 
+  # tydy reads a compiled template in place of the template and a noted
+  # text in place of its file, so their calls are where a root is traced.
+  def test_the_compiled_texts_stand_at_the_files_they_replace
+    Dir.mktmpdir do |run|
+      folder = File.join(run, "compiled")
+      FileUtils.mkdir_p(File.join(folder, "app/views/items"))
+      FileUtils.mkdir_p(File.join(folder, "noted/app/models"))
+      File.write(File.join(folder, "app/views/items/show.html.erb.rb"), "@item.price\n")
+      File.write(File.join(folder, "noted/app/models/item.rb"), "price # @type self: ::Item\n")
+      point = { "start" => { "line" => 1, "column" => 0 }, "end" => { "line" => 1, "column" => 11 } }
+      manifest = { "version" => 1, "forwards" => [],
+                   "templates" => [{ "path" => "app/views/items/show.html.erb", "handler" => "erb", "compiled" => "app/views/items/show.html.erb.rb" },
+                                   { "path" => "app/views/items/raw.html.erb", "handler" => "erb", "reason" => "the handler gave no Ruby" }],
+                   "noted" => [{ "path" => "app/models/item.rb", "text" => "noted/app/models/item.rb" }] }
+      files = [{ "path" => "app/views/items/show.html.erb.rb", "calls" => [point.merge("method_name" => "price")] },
+               { "path" => "noted/app/models/item.rb", "calls" => [] },
+               { "path" => "app/models/order.rb", "calls" => [] }]
+      File.write(File.join(folder, "templates.json"), JSON.generate(manifest))
+      File.write(File.join(folder, "calls.json"), JSON.generate({ "version" => 1, "files" => files }))
+
+      places = Renamable.compiled_places(run)
+      assert_equal ["app/models/item.rb", "app/views/items/show.html.erb"], places.keys.sort
+      template = places.fetch("app/views/items/show.html.erb")
+      assert_equal "@item.price\n", template.text
+      assert_equal ["price"], template.lost.values.map { _1["method_name"] }
+      assert_equal({}, Renamable.compiled_places(Dir.mktmpdir), "a run with no compiled texts adds none")
+    end
+  end
+
   def test_each_def_gets_the_owner_rbs_gives_it
     text = <<~RUBY
       module Shipping

@@ -458,6 +458,8 @@ module Sigfactory
 
       @contracted: Hash[[ String, String ], String]
 
+      @answered: Array[[ String, String ]]
+
       @guard_types: Hash[String, String]
 
       @written: Hash[String, String]
@@ -629,6 +631,15 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def contract_type: (String, Facts::Method) -> String?
+
+      # The methods, with their types, that a contract gives the class a
+      # library made for a model, as `Model::ActiveRecord_Relation`, or
+      # the model's own object (`Model::<<self`), where it answers them with
+      # an ancestor's def (Contracts::Member#answered_by) and the contract
+      # stands. The model's signature writes them ahead of the rest.
+      # @rbs owner: String
+      # : (String) -> Array[[String, String]]
+      def answered: (String) -> Array[[ String, String ]]
 
       # Whether the contract's type of the method is written pure: the
       # reader of a guard that stands, whose body the contract checked.
@@ -956,6 +967,14 @@ module Sigfactory
       # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[ String, String ], String]
 
+      # Whether the class is one Active Record makes for a model of the
+      # app, its relation or its association proxy, or the model itself
+      # for its own object: the model's signature writes those.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # : (String, bool) -> bool
+      def model_made?: (String, bool) -> bool
+
       # A member's method as Ruby calls it: `Rails.application` for a
       # method of the object, `Owner#name` for an instance method.
       # @rbs member: Contracts::Member
@@ -1195,6 +1214,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (Facts::Method) -> String?
       def contract_type: (Facts::Method) -> String?
+
+      # The methods a contract gives a class Active Record made for a
+      # model, or the model's own object, with their types
+      # (Writer#answered).
+      # @rbs owner: String
+      # : (String) -> Array[[String, String]]
+      def answered: (String) -> Array[[ String, String ]]
 
       # The result type the checker's answers give the class method that a
       # relation of this model answers a name with: the owner's method, a

@@ -704,6 +704,7 @@ module Sigfactory
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
+      # @rbs @answered: Array[[String, String]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
@@ -982,6 +983,20 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> String?
       def contract_type(owner, method) = @contracted[[method.singleton ? "#{owner}#{SINGLETON}" : owner, method.name]]
+
+      # The methods, with their types, that a contract gives the class a
+      # library made for a model, as `Model::ActiveRecord_Relation`, or
+      # the model's own object (`Model::<<self`), where it answers them with
+      # an ancestor's def (Contracts::Member#answered_by) and the contract
+      # stands. The model's signature writes them ahead of the rest.
+      # @rbs owner: String
+      #: (String) -> Array[[String, String]]
+      def answered(owner)
+        found = [] #: Array[[String, String]]
+        @answered.each { |at, name| (type = @contracted[[at, name]]) && at == owner && found << [name, type] }
+        found.sort
+
+      end
 
       # Whether the contract's type of the method is written pure: the
       # reader of a guard that stands, whose body the contract checked.
@@ -1585,14 +1600,25 @@ module Sigfactory
       #: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted(standing, answers)
         types = {} #: Hash[[String, String], String]
+        @answered = []
         standing.each do |stood|
           stood.contract.typed.each do |member|
             # `Owner::<<self` is the owner's own object, whose methods the
             # skeleton writes as `self.` methods of the owner.
             owner = member.owner.delete_suffix(SINGLETON)
             singleton = owner != member.owner
-            method = contracted_method(member.owner, member.name) or next
-            reason, fix = withheld(stood, member, method, answers&.find { _1.owner == member.owner && _1.name == member.name })
+            answer = answers&.find { _1.owner == member.owner && _1.name == member.name }
+            if member.answered_by
+              next unless model_made?(owner, singleton)
+
+              # The model's class answers with a def its facts do not list,
+              # so the app's answer gives the def's parameters.
+              method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", parameters: answer&.parameters || [])
+              @answered << [member.owner, member.name]
+            else
+              method = contracted_method(member.owner, member.name) or next
+            end
+            reason, fix = withheld(stood, member, method, answer)
             if reason then leave(owner, "method #{"self." if singleton}#{member.name}", reason, fix)
             else
               types[[member.owner, member.name]] = member.type
@@ -1637,6 +1663,19 @@ module Sigfactory
           end
         end
         types
+      end
+
+      # Whether the class is one Active Record makes for a model of the
+      # app, its relation or its association proxy, or the model itself
+      # for its own object: the model's signature writes those.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      #: (String, bool) -> bool
+      def model_made?(owner, singleton)
+        return !@facts.model(owner).nil? if singleton
+
+        made = owner[/\A(.+)::ActiveRecord_(?:Relation|Associations_CollectionProxy)\z/, 1]
+        !made.nil? && !@facts.model(made).nil?
       end
 
       # A member's method as Ruby calls it: `Rails.application` for a
@@ -1709,7 +1748,7 @@ module Sigfactory
               method = contracted_method(guard.owner, name)
               answer = answers&.find { _1.owner == guard.owner && _1.name == name }
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
-                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, by: [])
+                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -2268,6 +2307,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (Facts::Method) -> String?
       def contract_type(method) = @writer.contract_type(@name, method)
+
+      # The methods a contract gives a class Active Record made for a
+      # model, or the model's own object, with their types
+      # (Writer#answered).
+      # @rbs owner: String
+      #: (String) -> Array[[String, String]]
+      def answered(owner) = @writer.answered(owner)
       # The result type the checker's answers give the class method that a
       # relation of this model answers a name with: the owner's method, a
       # singleton one or one of a module the model extends.
@@ -3706,10 +3752,16 @@ module Sigfactory
             define(scope, ["(*untyped, **untyped) -> #{interface ? "(#{@relation} & #{interface})" : @relation}"], singleton: singleton, owner: owner)
           end
         end
+        # A contract's type of a method the class answers with an ancestor's
+        # def comes first, so the registry and the batches do not write it.
+        answered = @skeleton.answered(singleton ? "#{owner}#{SINGLETON}" : owner)
+        methods += answered.map { |name, type| define(name, [type], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
         methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
+
         methods << batches(receiver, singleton, owner) if Registry::QUERY.include?(receiver)
-        methods + delegated(receiver, scope_names + entries.map(&:name) + ["in_batches"]) + before_enumerable(receiver)
+        methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + ["in_batches"]) + before_enumerable(receiver)
+
       end
 
       # The methods the relation class of Active Record answers itself that

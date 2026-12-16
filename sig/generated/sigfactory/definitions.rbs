@@ -73,11 +73,25 @@ module Sigfactory
 
     # One answer per method a contract types, in the order asked: whether
     # the owner defines the name itself, the file that definition is
-    # written in, and what answers the name ahead of the owner.
+    # written in, and what answers the name ahead of the owner. A row with
+    # answered_by asks about a class the library made for a value of the
+    # app, which answers the name with that module's def: the answer is
+    # that def, with its parameters, and anything else that answers for
+    # the class or a class below it is ahead.
     # @rbs asked: Array[Hash[String, untyped]]
     # @rbs root: String
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+
+    # The def of the ancestor that the class answers the name with, nil
+    # when the class does not have the ancestor or the ancestor does not
+    # define the name. A module prepended to the class may answer first;
+    # it is ahead, and the def behind it is still the ancestor's.
+    # @rbs holder: Module
+    # @rbs name: Symbol
+    # @rbs ancestor: Module
+    # : (Module, Symbol, Module) -> UnboundMethod?
+    def self.answered: (Module, Symbol, Module) -> UnboundMethod?
 
     # The instance variable a method reads when it is Ruby's own attribute
     # reader, nil for any other. Ruby says so, not the text: such a reader
@@ -142,11 +156,14 @@ module Sigfactory
     # that stands before the owner in a class or is prepended to the owner,
     # or a class that removed the name. Every class and module
     # the process holds is asked, the singleton classes among them, since
-    # a module can be mixed into any of them at any time before now.
+    # a module can be mixed into any of them at any time before now. The
+    # one that should answer is the owner, or the ancestor whose def a
+    # class made for a value answers with.
     # @rbs owner: Module
     # @rbs name: Symbol
-    # : (Module, Symbol) -> Array[Hash[Symbol, String?]]
-    def self.ahead: (Module, Symbol) -> Array[Hash[Symbol, String?]]
+    # @rbs answering: Module
+    # : (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
+    def self.ahead: (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
 
     # The gem a file belongs to and its path in the gem; for a file of the
     # app, no gem and the path from the app's folder; neither for a file

@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 11,
+  "sigfactory_contracts": 12,
   "digests": "tree-1",
   "contracts": [
     {
@@ -29,6 +29,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActionMailbox::Base#initialize"
           ]
@@ -100,6 +101,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Module#delegate",
             "ActiveSupport::Delegation::<<self#generate",
@@ -163,6 +165,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Module#delegate",
             "ActiveSupport::Delegation::<<self#generate",
@@ -235,6 +238,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Module#delegate",
             "ActiveSupport::Delegation::<<self#generate",
@@ -288,6 +292,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActionDispatch::TestProcess#flash",
             "ActionDispatch::Flash::RequestMethods#flash"
@@ -347,6 +352,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActionDispatch::TestProcess#session",
             "Rack::Request::Helpers#session",
@@ -411,6 +417,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Module#delegate",
             "ActiveSupport::Delegation::<<self#generate",
@@ -483,6 +490,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Module#delegate",
             "ActiveSupport::Delegation::<<self#generate",
@@ -586,6 +594,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActionController::Metal#initialize",
             "ActionController::Metal#set_request!",
@@ -655,6 +664,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActionController::Metal#initialize",
             "ActionController::Metal#set_response!",
@@ -697,6 +707,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActionController::StrongParameters#params"
           ]
@@ -750,6 +761,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "ActiveModel::Validations#errors",
             "ActiveModel::Validations#initialize_dup",
@@ -808,6 +820,7 @@
           "writers": [],
           "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
           "expands": "delegated_types",
+          "answered_by": null,
           "by": [
             "ActiveRecord::DelegatedType#define_delegated_type_methods",
             "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass",
@@ -849,6 +862,7 @@
           "writers": [],
           "generator": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
           "expands": "delegated_types",
+          "answered_by": null,
           "by": [
             "ActiveRecord::DelegatedType#define_delegated_type_methods"
           ]
@@ -888,6 +902,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "FalseClass#blank?"
           ]
@@ -925,6 +940,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "FalseClass#present?"
           ]
@@ -962,6 +978,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "NilClass#blank?"
           ]
@@ -999,6 +1016,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "NilClass#present?"
           ]
@@ -1036,6 +1054,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "TrueClass#blank?"
           ]
@@ -1073,6 +1092,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "TrueClass#present?"
           ]
@@ -1138,6 +1158,7 @@
           "writers": [],
           "generator": "Devise::Controllers::Helpers.define_helpers@0",
           "expands": "devise_mappings",
+          "answered_by": null,
           "by": [
             "Devise::Controllers::Helpers.define_helpers"
           ]
@@ -1344,6 +1365,7 @@
           ],
           "generator": null,
           "expands": "rails_application",
+          "answered_by": null,
           "by": [
             "Rails::<<self#application"
           ]
@@ -1403,6 +1425,7 @@
           "writers": [],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Rails::<<self#configuration",
             "Rails::<<self#application",
@@ -1450,6 +1473,7 @@
           ],
           "generator": null,
           "expands": null,
+          "answered_by": null,
           "by": [
             "Rails::Application#config"
           ]

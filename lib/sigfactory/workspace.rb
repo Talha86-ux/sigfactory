@@ -154,7 +154,9 @@ module Sigfactory
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
         bodies = Contracts.asked(@contracts).map(&:to_h)
-        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands }.compact }
+        answering = Contracts.answering(@contracts)
+        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]] }.compact }
+
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?) }),
                    encoding: "UTF-8")

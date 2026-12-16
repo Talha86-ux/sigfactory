@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 11 #: Integer
+    FORMAT = 12 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -82,6 +82,14 @@ module Sigfactory
     # which is an instance method of its singleton class, as Bodies keys a
 # def in `class << self`.
 #
+# answered_by names the module or class that defines the method where
+# the owner is a class the library makes for each value, as Active
+# Record makes `Model::ActiveRecord_Relation` for each model and gives
+# it find_each through ActiveRecord::Batches. Such an owner is a
+# template filled by its expansion, made by no generator: the owner
+# answers the name with the def of answered_by, and gem, path, and the
+# premises are that def's.
+#
 # by names the methods of the library the type stands on, as
 # `Owner#name`, the way the contract's `by:` names them. When one of
 # them is a method another shipped member types, and that member is
@@ -102,6 +110,7 @@ Member = Data.define(
       :writers, #: Array[String]
   :generator, #: String?
   :expands, #: String?
+  :answered_by, #: String?
   :by #: Array[String]
 )
 
@@ -119,9 +128,10 @@ class Member
   # @rbs writers: Array[String]
   # @rbs generator: String?
   # @rbs expands: String?
+  # @rbs answered_by: String?
   # @rbs by: Array[String]
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?by: Array[String]) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, by: []) = super
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: []) = super
 
   # How a `by:` list names the method.
   #: () -> String
@@ -279,6 +289,16 @@ end
       end
       rows.uniq.sort_by { [_1, _2, _3.to_s] }
     end
+
+    # The module or class whose def each template owner answers with, by
+    # the owner and name the contracts type: the booted app is asked about
+    # that def where it fills such an owner (Member#answered_by).
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Hash[[String, String], String]
+    def self.answering(contracts)
+      contracts.flat_map(&:typed).filter_map { (ancestor = _1.answered_by) && [[_1.owner, _1.name], ancestor] }.to_h
+    end
+
 
     # Each contract with its template members filled by the app's values:
     # one member for each value the app gave, none where it gave none. A
@@ -483,6 +503,7 @@ end
                                reads: optional(member, "reads", typed_at), reaches: optional(member, "reaches", typed_at),
                                writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") },
                                generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at),
+                               answered_by: optional(member, "answered_by", typed_at),
                                by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") })
             # A template is filled by the app's values, and its values fill
             # only a template.
@@ -491,9 +512,16 @@ end
             end
             # A generator makes a method for each value, so its owner or name
             # holds one; a plain def keeps both, and only its type is filled.
-            unless entry.generator.nil? == [entry.owner, entry.name, entry.reaches.to_s].none? { _1.include?("%{") }
+            # A class made for each value answers with an ancestor's def, so
+            # only its owner holds one.
+            if (ancestor = entry.answered_by)
+              unless entry.generator.nil? && entry.owner.include?("%{") && [entry.name, entry.reaches.to_s, ancestor].none? { _1.include?("%{") }
+                raise Invalid, "#{typed_at}: a member answered by #{ancestor} has a template owner, and no generator, name, or reaches with %{...}"
+              end
+            elsif entry.generator.nil? != [entry.owner, entry.name, entry.reaches.to_s].none? { _1.include?("%{") }
               raise Invalid, "#{typed_at}: a member's owner, name, or reaches holds %{...} exactly when a generator makes the method"
             end
+
             # Two types for one method would make the one an app gets
             # depend on the order of the file.
             other = typed[[entry.owner, entry.name]]

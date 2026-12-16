@@ -1014,4 +1014,75 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  BATCHES = "lib/active_record/relation/batches.rb"
+  QUERYING = "lib/active_record/querying.rb"
+  BATCH_PROBE = <<~RUBY
+    class BatchProbe
+      def through_relation = Order.where(status: "paid").find_each { |order| order.totl }
+      def through_class = Order.find_each { |order| order.totl }
+    end
+  RUBY
+
+  # A contract on find_each of each model's relation, which Active Record
+  # answers with the def of ActiveRecord::Batches, and of each model's
+  # own object, which answers with the delegate line of
+  # ActiveRecord::Querying. The template owner is filled with every model,
+  # each answer is that def or line, with its parameters, and the premise
+  # is the ancestor's body.
+  # @rbs dir: String
+  # @rbs shapes: Hash[String, String]
+  # @rbs defined_by: String?
+  # @rbs bodies: Array[String]?
+  def batch_contract(dir, shapes: {}, defined_by: nil, bodies: nil)
+    key = "ActiveRecord::Batches#find_each@0"
+    digest = Sigfactory::Bodies.of(File.read(shop_file(dir, "activerecord", BATCHES))).find { _1.key == key }.digest
+    member = lambda do |owner, ancestor, path, shape, by|
+      C::Member.new(owner: owner, name: "find_each", gem: "activerecord", path: path, shape: shapes.fetch(owner, "()"),
+                    type: "#{shape} { (::%{model}) -> void } -> nil", defined_by: by, statement: nil, reads: nil, reaches: nil, writers: [],
+                    generator: nil, expands: "models", answered_by: ancestor)
+    end
+    C::Contract.new(
+      name: "batches",
+      premises: [premise("activerecord", BATCHES, key, bodies || [digest])],
+      typed: [member.("%{model}::ActiveRecord_Relation", "ActiveRecord::Batches", BATCHES, "(**untyped)", nil),
+              member.("%{model}::<<self", "ActiveRecord::Querying", QUERYING, "(**untyped)", defined_by)],
+      guards: [],
+      assumed: []
+    )
+  end
+
+  def test_a_class_made_for_each_model_takes_the_type_of_the_def_it_answers_with
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/services/batch_probe.rb", BATCH_PROBE)
+      declared = Sigfactory::Declarations.read(dir, [])
+      facts = Sigfactory::Workspace.new(dir, contracts: [batch_contract(dir)]).fresh_facts(declared, libraries: false)
+      assert_includes facts.expansions.fetch("models"), { "model" => "Order" }
+      answers = facts.typed_methods.to_h { [_1.owner, _1] }
+      relation = answers.fetch("Order::ActiveRecord_Relation")
+      object = answers.fetch("Order::<<self")
+      assert_equal ["defined", "activerecord", BATCHES, "def", nil, []], [relation.state, relation.gem, relation.path, relation.defined_as, relation.defined_by, relation.ahead]
+      assert_equal ["defined", "activerecord", QUERYING, "statement", []], [object.state, object.gem, object.path, object.defined_as, object.ahead]
+      shapes = [relation, object].to_h { [_1.owner.sub("Order", "%{model}"), Sigfactory::Signatures.parameters(_1.parameters || flunk("no parameters"))] }
+      assert_match(/\A\(\?start: untyped, \?finish: untyped, \?batch_size: untyped/, shapes.fetch("%{model}::ActiveRecord_Relation"))
+
+      contracts = [batch_contract(dir, shapes:, defined_by: object.defined_by)]
+      status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
+      assert_equal [0, ""], [status, err]
+      order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
+      assert_includes order, "  def find_each: (**untyped) { (::Order) -> void } -> nil\n"
+      assert_includes order, "  def self.find_each: (**untyped) { (::Order) -> void } -> nil\n"
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/batch_probe.rb", contracts: contracts)
+      assert_equal %w[2 3], out.scan(/batch_probe\.rb:(\d+):\d+: \[error\] Type `::Order` does not have method `totl`/).flatten, out
+
+      # The same contract checked on another body of the ancestor's def.
+      unchecked = [batch_contract(dir, shapes:, defined_by: object.defined_by, bodies: ["0" * 64])]
+      assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: unchecked).first
+      refute_includes File.read(File.join(dir, "sig/sigfactory/order.rbs")), "{ (::Order) -> void } -> nil"
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: unchecked)
+      assert_match(/method find_each: sigfactory types it only while ActiveRecord::Batches#find_each of activerecord is the method it checked/, out)
+    end
+  end
 end
+

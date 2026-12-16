@@ -92,7 +92,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 11", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 12", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -150,7 +150,26 @@ class ContractsTest < Minitest::Test
     assert_match(/owner, name, or reaches holds/, refusal.(plain.with(generator: "Paper::Desk.seat@0")))
   end
 
+  # A class a library makes for each model, which answers the name with
+  # the def of an ancestor, as a model's relation answers find_each with
+  # the def of ActiveRecord::Batches.
+  STACK = C::Member.new(owner: "%{model}::Pile", name: "stack", gem: "paper", path: "lib/paper/stacking.rb", shape: "()", type: "() { (::%{model}) -> void } -> nil",
+                        defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: "models", answered_by: "Paper::Stacking")
+
+  def test_a_class_made_for_each_value_is_answered_by_its_ancestor
+    piles = C::Contract.new(name: "paper/piles", premises: [FOLD], typed: [STACK], guards: [], assumed: [])
+    assert_equal [piles], C.read(C.dump([piles]))
+    assert_equal({ ["%{model}::Pile", "stack"] => "Paper::Stacking" }, C.answering([piles]))
+    filled = C.expand([piles], { "models" => [{ "model" => "Clerk" }] }).first.typed
+    assert_equal [["Clerk::Pile", "stack", "() { (::Clerk) -> void } -> nil", "Paper::Stacking"]], filled.map { [_1.owner, _1.name, _1.type, _1.answered_by] }
+    refusal = ->(member) { assert_raises(C::Invalid) { C.read(C.dump([piles.with(typed: [member])])) }.message }
+    assert_match(/answered by Paper::Stacking has a template owner/, refusal.(STACK.with(owner: "Paper::Pile", type: "() -> nil", expands: nil)))
+    assert_match(/answered by Paper::Stacking has a template owner/, refusal.(STACK.with(generator: "Paper::Stacking.pile@0")))
+    assert_match(/answered by Paper::Stacking has a template owner/, refusal.(STACK.with(name: "stack_%{model}")))
+  end
+
   def test_the_types_name_the_classes_an_app_has_to_know
+
     members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)]
     assert_equal %w[Array Ink Ink::Drop Integer Paper::Crease], C.names(members)
     assert_empty C.names([])

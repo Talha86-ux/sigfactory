@@ -48,7 +48,8 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 45 #: Integer
+    FORMAT = 46 #: Integer
+
 
     # How the facts were read: by booting the app, or from the text alone.
     READ_FROM = %w[app text].freeze #: Array[String]
@@ -304,7 +305,10 @@ module Sigfactory
     # "unread" where the line cannot be read, and "none" where the owner
     # does not define the name. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
-    # attr_internal make one, and nil for any other method.
+    # attr_internal make one, and nil for any other method. parameters
+    # are the def's, as Method#parameters gives them, for a class the
+    # library made for a value of the app, whose own facts hold no
+    # methods; nil for any other owner, whose facts hold them.
     TypedMethod = Data.define(
       :owner, #: String
       :name, #: String
@@ -314,8 +318,34 @@ module Sigfactory
       :defined_as, #: String
       :defined_by, #: String?
       :reads, #: String?
-      :ahead #: Array[Facts::Ahead]
+      :ahead, #: Array[Facts::Ahead]
+      :parameters #: Array[Parameter]?
     )
+
+    class TypedMethod
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs state: String
+      # @rbs gem: String?
+      # @rbs path: String?
+      # @rbs defined_as: String
+      # @rbs defined_by: String?
+      # @rbs reads: String?
+      # @rbs ahead: Array[Facts::Ahead]
+      # @rbs parameters: Array[Parameter]?
+      #: (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, reads: String?, ahead: Array[Facts::Ahead], ?parameters: Array[Parameter]?) -> void
+      def initialize(owner:, name:, state:, gem:, path:, defined_as:, defined_by:, reads:, ahead:, parameters: nil) = super
+
+      # The answer as facts.json writes it: parameters only where the
+      # answer has them.
+      #: () -> Hash[Symbol, untyped]
+      def to_json_value
+        written = to_h.merge(ahead: ahead.map(&:to_h)) #: Hash[Symbol, untyped]
+        given = parameters
+        given ? written.merge(parameters: given.map { [_1.kind, _1.name].compact }) : written.except(:parameters)
+      end
+
+    end
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
@@ -651,7 +681,7 @@ module Sigfactory
         referenced: referenced&.map(&:to_h),
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
-        typed_methods: typed_methods&.map { _1.to_h.merge(ahead: _1.ahead.map(&:to_h)) },
+        typed_methods: typed_methods&.map { _1.to_json_value },
         expansions: expansions,
         patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
                                      library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
@@ -728,7 +758,9 @@ module Sigfactory
           typed_methods: self["typed_methods"].value.nil? ? nil : each("typed_methods") { TypedMethod.new(owner: _1.fetch("owner", String), name: _1.fetch("name", String), state: _1.one_of("state", TYPED_STATES),
                                                                                                           gem: _1.optional("gem", String), path: _1.optional("path", String),
                                                                                                           defined_as: _1.one_of("defined_as", DEFINITIONS), defined_by: _1.optional("defined_by", String), reads: _1.optional("reads", String),
-                                                                                                          ahead: _1.each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) }) },
+                                                                                                          ahead: _1.each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) },
+                                                                                                          parameters: _1.optional("parameters", Array) && _1.each("parameters") { |found| found.parameter }) },
+
           expansions: self["expansions"].value.nil? ? nil : expansions,
           patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
                                          library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },

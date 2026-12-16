@@ -482,7 +482,10 @@ module Sigfactory
     # "unread" where the line cannot be read, and "none" where the owner
     # does not define the name. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
-    # attr_internal make one, and nil for any other method.
+    # attr_internal make one, and nil for any other method. parameters
+    # are the def's, as Method#parameters gives them, for a class the
+    # library made for a value of the app, whose own facts hold no
+    # methods; nil for any other owner, whose facts hold them.
     class TypedMethod < Data
       attr_reader owner(): String
 
@@ -502,12 +505,34 @@ module Sigfactory
 
       attr_reader ahead(): Array[Facts::Ahead]
 
-      def self.new: (String owner, String name, String state, String? gem, String? path, String defined_as, String? defined_by, String? reads, Array[Facts::Ahead] ahead) -> instance
-                  | (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, reads: String?, ahead: Array[Facts::Ahead]) -> instance
+      attr_reader parameters(): Array[Parameter]?
 
-      def self.members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :reads, :ahead ]
+      def self.new: (String owner, String name, String state, String? gem, String? path, String defined_as, String? defined_by, String? reads, Array[Facts::Ahead] ahead, Array[Parameter]? parameters) -> instance
+                  | (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, reads: String?, ahead: Array[Facts::Ahead], parameters: Array[Parameter]?) -> instance
 
-      def members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :reads, :ahead ]
+      def self.members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :reads, :ahead, :parameters ]
+
+      def members: () -> [ :owner, :name, :state, :gem, :path, :defined_as, :defined_by, :reads, :ahead, :parameters ]
+    end
+
+    class TypedMethod
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs state: String
+      # @rbs gem: String?
+      # @rbs path: String?
+      # @rbs defined_as: String
+      # @rbs defined_by: String?
+      # @rbs reads: String?
+      # @rbs ahead: Array[Facts::Ahead]
+      # @rbs parameters: Array[Parameter]?
+      # : (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, reads: String?, ahead: Array[Facts::Ahead], ?parameters: Array[Parameter]?) -> void
+      def initialize: (owner: String, name: String, state: String, gem: String?, path: String?, defined_as: String, defined_by: String?, reads: String?, ahead: Array[Facts::Ahead], ?parameters: Array[Parameter]?) -> void
+
+      # The answer as facts.json writes it: parameters only where the
+      # answer has them.
+      # : () -> Hash[Symbol, untyped]
+      def to_json_value: () -> Hash[Symbol, untyped]
     end
 
     TYPED_STATES: Array[String]

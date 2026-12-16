@@ -148,7 +148,11 @@ module Sigfactory
 
     # One answer per method a contract types, in the order asked: whether
     # the owner defines the name itself, the file that definition is
-    # written in, and what answers the name ahead of the owner.
+    # written in, and what answers the name ahead of the owner. A row with
+    # answered_by asks about a class the library made for a value of the
+    # app, which answers the name with that module's def: the answer is
+    # that def, with its parameters, and anything else that answers for
+    # the class or a class below it is ahead.
     # @rbs asked: Array[Hash[String, untyped]]
     # @rbs root: String
     #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
@@ -157,7 +161,10 @@ module Sigfactory
         owner = row.fetch("owner") #: String
         name = row.fetch("name") #: String
         holder = constant(owner)
-        own = holder && own_method(holder, name.to_sym)
+        ancestor = row["answered_by"]&.then { constant(_1) }
+        own = if row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
+              else holder && own_method(holder, name.to_sym)
+              end
         state = if holder.nil? then "unloaded"
                 elsif own then "defined"
                 else "absent"
@@ -165,9 +172,27 @@ module Sigfactory
         file, line = own&.source_location
         gem, path = own ? written(file, root) : [nil, nil]
         defined_as, defined_by = own ? definition(file, line, name) : ["none", nil]
-        { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
-          ahead: own ? ahead(holder, name.to_sym) : [] }
+        answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
+                   ahead: own ? ahead(holder, name.to_sym, ancestor || holder) : [] } #: Hash[Symbol, untyped]
+        answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && row["answered_by"]
+        answer
       end
+    end
+
+    # The def of the ancestor that the class answers the name with, nil
+    # when the class does not have the ancestor or the ancestor does not
+    # define the name. A module prepended to the class may answer first;
+    # it is ahead, and the def behind it is still the ancestor's.
+    # @rbs holder: Module
+    # @rbs name: Symbol
+    # @rbs ancestor: Module
+    #: (Module, Symbol, Module) -> UnboundMethod?
+    def self.answered(holder, name, ancestor)
+      return nil unless Module.instance_method(:<=).bind_call(holder, ancestor)
+
+      behind(holder.instance_method(name), ancestor)
+    rescue NameError
+      nil
     end
 
     # The instance variable a method reads when it is Ruby's own attribute
@@ -281,11 +306,14 @@ module Sigfactory
     # that stands before the owner in a class or is prepended to the owner,
     # or a class that removed the name. Every class and module
     # the process holds is asked, the singleton classes among them, since
-    # a module can be mixed into any of them at any time before now.
+    # a module can be mixed into any of them at any time before now. The
+    # one that should answer is the owner, or the ancestor whose def a
+    # class made for a value answers with.
     # @rbs owner: Module
     # @rbs name: Symbol
-    #: (Module, Symbol) -> Array[Hash[Symbol, String?]]
-    def self.ahead(owner, name)
+    # @rbs answering: Module
+    #: (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
+    def self.ahead(owner, name, answering = owner)
       below = Module.instance_method(:<=)
       found = {} #: Hash[Module, true]
       ObjectSpace.each_object(Module) do |holder|
@@ -296,7 +324,8 @@ module Sigfactory
         rescue NameError
           holder
         end
-        found[answers] = true unless answers.equal?(owner)
+        found[answers] = true unless answers.equal?(answering)
+
       end
       rows = found.keys.map do |answers|
         kind = if answers.singleton_class? then "singleton"

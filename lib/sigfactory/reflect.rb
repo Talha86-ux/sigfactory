@@ -288,7 +288,7 @@ def self.check_tests = @check_tests
       expansions = expansions(asked["typed_methods"])
       object = application_object
       facts = {
-        sigfactory: 45,
+        sigfactory: 46,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -345,6 +345,8 @@ def self.check_tests = @check_tests
     EXPANSION_FILLS = {
       "devise_mappings" => %w[model scope],
       "delegated_types" => %w[listed model singular],
+      "models" => %w[model],
+
       "rails_application" => %w[application]
     }.freeze #: Hash[String, Array[String]]
 
@@ -383,6 +385,15 @@ def self.check_tests = @check_tests
             listed.map { |type| { "model" => model.name, "listed" => type.to_s, "singular" => type.to_s.tableize.tr("/", "_").singularize } }
           end
         end
+      end,
+      # Active Record makes a relation class and an association proxy
+      # class for each model, which answer the query methods with the
+      # defs of the modules Relation includes: a template owner such as
+      # `%{model}::ActiveRecord_Relation` is one of those classes.
+      "models" => lambda do
+        next [] unless defined?(ActiveRecord::Base)
+
+        ActiveRecord::Base.descendants.reject(&:abstract_class?).filter_map { Module.instance_method(:name).bind_call(_1) }.sort.map { { "model" => _1 } }
       end,
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An

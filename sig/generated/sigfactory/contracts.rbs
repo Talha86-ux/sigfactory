@@ -48,6 +48,14 @@ module Sigfactory
 
     # def in `class << self`.
     #
+    # answered_by names the module or class that defines the method where
+    # the owner is a class the library makes for each value, as Active
+    # Record makes `Model::ActiveRecord_Relation` for each model and gives
+    # it find_each through ActiveRecord::Batches. Such an owner is a
+    # template filled by its expansion, made by no generator: the owner
+    # answers the name with the def of answered_by, and gem, path, and the
+    # premises are that def's.
+    #
     # by names the methods of the library the type stands on, as
     # `Owner#name`, the way the contract's `by:` names them. When one of
     # them is a method another shipped member types, and that member is
@@ -81,14 +89,16 @@ module Sigfactory
 
       attr_reader expands(): String?
 
+      attr_reader answered_by(): String?
+
       attr_reader by(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, Array[String] by) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, by: Array[String]) -> instance
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :by ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by ]
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :by ]
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by ]
     end
 
     class Member
@@ -105,9 +115,10 @@ module Sigfactory
       # @rbs writers: Array[String]
       # @rbs generator: String?
       # @rbs expands: String?
+      # @rbs answered_by: String?
       # @rbs by: Array[String]
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?by: Array[String]) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?by: Array[String]) -> void
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String]) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String]) -> void
 
       # How a `by:` list names the method.
       # : () -> String
@@ -299,6 +310,13 @@ module Sigfactory
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Array[[String, String, String?]]
     def self.typed: (Array[Contract]) -> Array[[ String, String, String? ]]
+
+    # The module or class whose def each template owner answers with, by
+    # the owner and name the contracts type: the booted app is asked about
+    # that def where it fills such an owner (Member#answered_by).
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Hash[[String, String], String]
+    def self.answering: (Array[Contract]) -> Hash[[ String, String ], String]
 
     # Each contract with its template members filled by the app's values:
     # one member for each value the app gave, none where it gave none. A

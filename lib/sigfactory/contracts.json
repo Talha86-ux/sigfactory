@@ -8614,6 +8614,68 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/relation_class_methods: forwards ActiveRecord::Delegation::ClassSpecificRelation#method_missing",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/delegation.rb",
+          "key": "ActiveRecord::Delegation::ClassSpecificRelation#method_missing@0",
+          "bodies": [
+            "2141fddce086e37ee2235b9ba5eb7f3cb431cdc036ed6aa948dfae32eb8664a6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/delegation.rb",
+          "key": "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method@0",
+          "bodies": [
+            "c2bff0f7f5fe880b44ea2d6793462e57bc94495e0821bc27214cea0e9794194d",
+            "ef4ecdbbecbb6dbaa73c9d08df4ce998de72c4d2e2c1c1585575ec69719db125"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#scoping@0",
+          "bodies": [
+            "8b5f7a7521c22cf920a17660d65a68daac48b44bcfab0e9e4bac15db7ac098ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#_scoping@0",
+          "bodies": [
+            "76b111725a3dca83414ebb404fc08fee39ae86ff8fca2fbd939bea8cf559b19b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "Active Record scopes the relation's class method call through its own scope registry without overriding _scoping"
+      ],
+      "forwards": [
+        "ActiveRecord::Delegation::ClassSpecificRelation#method_missing"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activesupport/blank_literals: FalseClass#blank?",
       "premises": [
         {

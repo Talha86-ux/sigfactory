@@ -351,10 +351,10 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
           | () { (::Coupon) -> boolish } -> ::Coupon?
-  def issuing: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
-  def issuing_default_value: () ?{ (?) -> untyped } -> untyped
-  def label_prefix: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing_default_value} def issuing_default_value: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -477,10 +477,10 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
           | () { (::Coupon) -> boolish } -> ::Coupon?
-  def issuing: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
-  def issuing_default_value: () ?{ (?) -> untyped } -> untyped
-  def label_prefix: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing_default_value} def issuing_default_value: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

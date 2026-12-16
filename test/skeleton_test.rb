@@ -65,6 +65,19 @@ class SkeletonTest < Minitest::Test
     RUBY
   end
 
+  # The relation's copy runs the model's class method, so it is marked as
+  # forwarding to the method whose def answers it, for a rename tool. The
+  # mark holds only while the contract that says so stands in the app.
+  def test_a_relations_copy_of_a_class_method_is_marked_as_forwarding_to_it
+    rbs = File.read(File.join(Shop::DIR, "sig/sigfactory/coupon.rbs"))
+    assert_includes rbs, "class ::Coupon::ActiveRecord_Relation"
+    assert_equal 2, rbs.scan("%a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: ").size
+    assert_equal 2, rbs.scan("%a{forwards_to: ::Coupon.issuing} def issuing: ").size
+    assert_includes rbs, "  def issuing=: (untyped obj)", "a writer has no mark: RBS spells it, the rule of the mark does not"
+    unshipped = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, []).values.join
+    refute_includes unshipped, "forwards_to"
+  end
+
   def test_a_method_the_app_declares_keeps_the_apps_type
     assert_equal [
       "app/probe.rb:3:14: [error] Type `::String` does not have method `cents`",

@@ -268,6 +268,12 @@ module Sigfactory
     # shows the mixin (Signatures.helpers_under_test).
     VIEW_TEST_CASE: String
 
+    # The library method a model's relation answers the model's class
+    # methods with. A contract that forwards it says the copy on the
+    # relation runs the class method of the same name and gives what it
+    # gives.
+    RELATION_FORWARD: String
+
     # A method that two files define in two ways takes whatever either
     # takes: which runs depends on the order the files load in.
     ANY_PARAMETERS: Array[Facts::Parameter]
@@ -552,6 +558,8 @@ module Sigfactory
 
       @tested: Hash[String, String]
 
+      @relation_forwards: bool
+
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -571,6 +579,10 @@ module Sigfactory
       # collection the app names, as they were before it went missing, so
       # an install changes none of them.
       attr_reader awaited: bool
+
+      # Whether a contract that stands in the app says the relation's copy of
+      # a model's class method runs that method.
+      attr_reader relation_forwards: bool
 
       # @rbs facts: Facts
       # @rbs declared: Declarations
@@ -1480,6 +1492,9 @@ module Sigfactory
       # : (String) -> bool
       def rails?: (String) -> bool
 
+      # : () -> bool
+      def relation_forwards?: () -> bool
+
       # The class as a type with the arguments given, or with none where
       # its declaration takes none: the booted app's own class has no type
       # parameters, and a signature may give it some.
@@ -2154,6 +2169,15 @@ module Sigfactory
       # @rbs written: Array[String]
       # : (Symbol, Array[String]) -> Array[String?]
       def delegated: (Symbol, Array[String]) -> Array[String?]
+
+      # The mark that says the copy runs the model's class method, which a
+      # rename tool reads to rename the two as one method. Only where a
+      # contract that stands says so, and where the facts name whose method
+      # it is.
+      # @rbs owner: Facts::MethodOwner?
+      # @rbs name: String
+      # : (Facts::MethodOwner?, String) -> String
+      def forwards_to: (Facts::MethodOwner?, String) -> String
 
       # @rbs entry: Registry::Entry
       # : (Registry::Entry) -> Array[String]

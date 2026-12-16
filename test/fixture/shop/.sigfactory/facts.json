@@ -85853,8 +85853,26 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/relation.rb",
+      "key": "ActiveRecord::Relation#_scoping@0",
+      "digest": "76b111725a3dca83414ebb404fc08fee39ae86ff8fca2fbd939bea8cf559b19b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation.rb",
       "key": "ActiveRecord::Relation#records@0",
       "digest": "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation.rb",
+      "key": "ActiveRecord::Relation#scoping@0",
+      "digest": "8b5f7a7521c22cf920a17660d65a68daac48b44bcfab0e9e4bac15db7ac098ac",
       "state": "active",
       "detail": null
     },
@@ -85900,6 +85918,24 @@
       "path": "lib/active_record/relation/batches.rb",
       "key": "ActiveRecord::Batches#in_batches@0",
       "digest": "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation/delegation.rb",
+      "key": "ActiveRecord::Delegation::ClassSpecificRelation#method_missing@0",
+      "digest": "2141fddce086e37ee2235b9ba5eb7f3cb431cdc036ed6aa948dfae32eb8664a6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation/delegation.rb",
+      "key": "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method@0",
+      "digest": "ef4ecdbbecbb6dbaa73c9d08df4ce998de72c4d2e2c1c1585575ec69719db125",
       "state": "active",
       "detail": null
     },

@@ -44,6 +44,16 @@ module Contracts
     # and hands over the names that ActiveRecord::Relation and
     # CollectionProxy already answer.
     observed_by "relation_class_methods_conformance"
+# The copy on a relation runs the class method of the same name and gives
+# what it gives, so the gem marks the copy as forwarding to it, and a
+# rename tool renames the two as one method.
+BY = %w[
+  ActiveRecord::Delegation::ClassSpecificRelation#method_missing
+  ActiveRecord::Delegation::GeneratedRelationMethods#generate_method
+  ActiveRecord::Relation#scoping
+  ActiveRecord::Relation#_scoping
+].freeze
+forwards BY.first, by: BY
     assumes "Ordinary Active Record relation scoping and class method forwarding",
       "Public class methods declared in the model's own class body"
 

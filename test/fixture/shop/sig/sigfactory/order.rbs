@@ -524,8 +524,8 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
           | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
           | () { (::Order) -> boolish } -> ::Order?
-  def printable_count: () ?{ (?) -> untyped } -> untyped
-  def statuses: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Order::Printable::ClassMethods#printable_count} def printable_count: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Order.statuses} def statuses: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -668,8 +668,8 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
           | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
           | () { (::Order) -> boolish } -> ::Order?
-  def printable_count: () ?{ (?) -> untyped } -> untyped
-  def statuses: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Order::Printable::ClassMethods#printable_count} def printable_count: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Order.statuses} def statuses: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

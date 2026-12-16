@@ -328,6 +328,12 @@ module Sigfactory
     # shows the mixin (Signatures.helpers_under_test).
     VIEW_TEST_CASE = "ActionView::TestCase" #: String
 
+    # The library method a model's relation answers the model's class
+    # methods with. A contract that forwards it says the copy on the
+    # relation runs the class method of the same name and gives what it
+    # gives.
+    RELATION_FORWARD = "ActiveRecord::Delegation::ClassSpecificRelation#method_missing" #: String
+
     # A method that two files define in two ways takes whatever either
     # takes: which runs depends on the order the files load in.
     ANY_PARAMETERS = [Facts::Parameter.new(kind: "rest", name: nil), Facts::Parameter.new(kind: "keyrest", name: nil)].freeze #: Array[Facts::Parameter]
@@ -847,6 +853,7 @@ module Sigfactory
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
       # @rbs @tested: Hash[String, String]
+      # @rbs @relation_forwards: bool
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -864,6 +871,10 @@ module Sigfactory
       # an install changes none of them.
       attr_reader :awaited #: bool
 
+      # Whether a contract that stands in the app says the relation's copy of
+      # a model's class method runs that method.
+      attr_reader :relation_forwards #: bool
+
       # @rbs facts: Facts
       # @rbs declared: Declarations
       # @rbs outlines: Array[Outline::Namespace]
@@ -879,6 +890,7 @@ module Sigfactory
         merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }), declared, outlines,
                                   unrouted.select { _2.nil? }.keys)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
+        @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
         @tested = untested ? {} : Signatures.helpers_under_test(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
@@ -2842,6 +2854,9 @@ module Sigfactory
       #: (String) -> bool
       def rails?(name) = @writer.awaited || library?(name)
 
+      #: () -> bool
+      def relation_forwards? = @writer.relation_forwards
+
       # The class as a type with the arguments given, or with none where
       # its declaration takes none: the booted app's own class has no type
       # parameters, and a signature may give it some.
@@ -4270,8 +4285,22 @@ module Sigfactory
         methods.reject { written.include?(_1.name) || _1.name.include?("`") }.map do |method|
           owner = @model.class_method_owners[method.name]
           result = (owner && @skeleton.class_method_type(owner, method)) || "untyped"
-          define(method.name, ["#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{result}"], owner: owner_of(receiver))
+          line = define(method.name, ["#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{result}"], owner: owner_of(receiver))
+          line && "#{forwards_to(owner, method.name)}#{line}"
         end
+      end
+
+      # The mark that says the copy runs the model's class method, which a
+      # rename tool reads to rename the two as one method. Only where a
+      # contract that stands says so, and where the facts name whose method
+      # it is.
+      # @rbs owner: Facts::MethodOwner?
+      # @rbs name: String
+      #: (Facts::MethodOwner?, String) -> String
+      def forwards_to(owner, name)
+        return "" unless owner && @skeleton.relation_forwards? && name.match?(/\A[a-z_]\w*[?!]?\z/)
+
+        "%a{forwards_to: ::#{owner.owner}#{owner.singleton ? "." : "#"}#{name}} "
       end
 
       # @rbs entry: Registry::Entry

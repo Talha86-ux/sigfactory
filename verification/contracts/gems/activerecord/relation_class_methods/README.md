@@ -10,6 +10,8 @@ For each public class method (`def self.labelled`) declared in the model's class
 
 - `def labelled: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped` on `::Model::_Query`.
 
+It also forwards `ActiveRecord::Delegation::ClassSpecificRelation#method_missing`: the gem ships it as a contract that stands on the same bodies, and where it stands in an app, the gem marks the copy on a relation and on a collection proxy with `%a{forwards_to: ...}`, naming the class method that answers it, so a rename tool renames the two as one method.
+
 Its report, `models`, lists each model with delegated class methods and their names.
 
 ## What it stands on

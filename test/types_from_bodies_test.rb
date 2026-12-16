@@ -62,7 +62,7 @@ class TypesFromBodiesTest < Minitest::Test
   RUBY
 
   # The text of the signature line that sigfactory writes for the method.
-  def line_of(text, name) = text.lines.find { _1.match?(/\A\s*(?:%a\{pure\} )?def #{Regexp.escape(name)}: /) }.to_s.strip
+  def line_of(text, name) = text.lines.find { _1.match?(/\A\s*(?:%a\{[^}]*\} )*def #{Regexp.escape(name)}: /) }.to_s.strip
 
   def test_the_rounds_type_the_bodies_until_nothing_changes
     Shop.require!(self)

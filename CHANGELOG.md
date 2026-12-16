@@ -2,12 +2,15 @@
 
 ## [Unreleased]
 
+- A relation's and an association proxy's copy of a model's class method now carries `%a{forwards_to: ::Model.name}` (or `::Module#name` for a module the model extends), where the app holds the bodies of Active Record's relation delegation that sigfactory checked. A rename tool reads the mark and renames the class method and its calls on a relation together.
+
 - In a mailer, `mail` and `message` are `Mail::Message` where no signature the app reads declares them, so a misspelled call on the mail an action makes is now refused, and a call such as `mail(...).subject` is no longer an untyped call. Both were untyped. Each type is written only while the app holds the bodies sigfactory checked, and both stay untyped where a file of the app's checked code writes `@_message` or calls a method named `process` or `message=`. `sigfactory assumed` prints that the types take for granted that the app reads them inside the mailer's action. `deliver_now` and `deliver_later` stay untyped.
 
 - Both READMEs show what each check setting adds and how long the first check took in the shop.
 
 - `Sigfactory.check_scripts = true` in `config/sigfactory.rb` has the checker read the other Ruby files of the app too, in the target that checks `app/`: `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang. Off by default. The facts format is now 57.
 - The Steepfile that `sigfactory checked` writes checks every Ruby file of the app, the tests, `db/`, and the files `check_scripts` names included, whatever the switches say, so a rename tool that reads it sees every call of a method. `check` reads only what the switches turn on.
+
 - Specs can call custom matchers declared at the top of a checked file when the helper loads the reviewed RSpec matcher DSL. Their results stay untyped.
 
 - A route to a Rack app that a library defines, such as `mount Sidekiq::Web`, no longer keeps every controller action's name fixed for a rename tool: nothing hands that app the app's action names. A Proc or a Rack app of the app's own still names every controller.

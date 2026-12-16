@@ -343,10 +343,10 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
           | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
-  def issuing: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
-  def issuing_default_value: () ?{ (?) -> untyped } -> untyped
-  def label_prefix: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing_default_value} def issuing_default_value: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -469,10 +469,10 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
           | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
           | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
-  def issuing: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
-  def issuing_default_value: () ?{ (?) -> untyped } -> untyped
-  def label_prefix: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Coupon.issuing_default_value} def issuing_default_value: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

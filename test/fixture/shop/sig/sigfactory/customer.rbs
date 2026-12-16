@@ -436,7 +436,7 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
           | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
           | () { (::Customer) -> boolish } -> ::Customer?
-  def label_prefix: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -560,7 +560,7 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
           | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
           | () { (::Customer) -> boolish } -> ::Customer?
-  def label_prefix: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

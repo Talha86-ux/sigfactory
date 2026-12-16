@@ -10,6 +10,8 @@
 
 - A query call that is not checked because its receiver is a block's parameter now says so: the method the block is passed to yields it untyped, or that method is called on an untyped receiver. It said only "is a local variable" before.
 
+- A template that yields, as a layout or a partial that takes a block does, now has its renders, its constants, and the locals of a partial with no strict locals read. Ruby refuses a yield outside a method, so sigfactory read no name in such a template, and its locals were reported as missing methods.
+
 - When inferring types from bodies, a method that an app's own `delegate` line makes now gets the type decided for the method it calls on its target, where the target (`to:`) is a method or an instance variable of the class whose type is one class, and the app holds the bodies of `Module#delegate` and `ActiveSupport::Delegation.generate` that sigfactory checked. With `allow_nil: true` and a target that can be nil, it adds nil. Any other delegate stays untyped and says why.
 
 - `blank?` and `present?` of `nil`, `false`, and `true` now give the literal that Active Support's body is: `nil.present?` gives `false` and `nil.blank?` gives `true`. So Steep and scarp drop nil from a value after `if name.present?` or `return if name.blank?`. An app that defines one of them again on that class keeps it untyped.

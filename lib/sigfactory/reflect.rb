@@ -274,7 +274,7 @@ def self.check_tests = @check_tests
       compiled = templates(root, views)
       # The checker reads the templates only where the app turns them on,
       # and only then does a class a template alone names need a skeleton.
-      named_in_templates = Sigfactory.check_templates ? compiled.flat_map { constant_paths(Ripper.sexp(_1[:code].to_s)) }.uniq : [] #: Array[String]
+      named_in_templates = Sigfactory.check_templates ? compiled.flat_map { constant_paths(template_tree(_1[:code].to_s)) }.uniq : [] #: Array[String]
       own = namespaces.to_set { _1[:name] }
       # A class that answers any call through method_missing, as a faker
       # gem's generators do, is written as an untyped constant: a skeleton
@@ -1083,7 +1083,7 @@ def self.check_tests = @check_tests
       facts.each do |fact|
         code = fact[:code] or next
         prefix = places.fetch(fact[:path]).prefix.to_s
-        partial_names(Ripper.sexp(code), bare: true, streams:).each { (virtual = resolve.(_1, prefix)) && found[virtual] << fact[:path] }
+        partial_names(template_tree(code), bare: true, streams:).each { (virtual = resolve.(_1, prefix)) && found[virtual] << fact[:path] }
       end
       { "app/controllers" => "_controller", "app/mailers" => "", "app/helpers" => nil }.each do |dir, suffix|
         Dir.glob("**/*.rb", base: File.join(root, dir)).sort.each do |inside|
@@ -1221,6 +1221,15 @@ def self.check_tests = @check_tests
       node[0] == :method_add_arg && node[1].is_a?(Array) && node[1][0] == :call && stream_action?(node[1][1], node[1][3])
     end
 
+    # The Ripper tree of a template's code. The code is the body of the
+    # method Action View makes, so it can yield, as a layout or a partial
+    # that takes a block does, and Ruby refuses a yield outside a method:
+    # read at the top, such a template gave no tree, and no name in it was
+    # read. So it is read inside a def.
+    # @rbs code: String
+    #: (String) -> untyped
+    def self.template_tree(code) = Ripper.sexp("def template\n#{code}\nend")
+
     # The text of a string literal with no interpolation, else nil.
     # @rbs node: untyped
     #: (untyped) -> String?
@@ -1283,7 +1292,7 @@ def self.check_tests = @check_tests
       views = owners.empty? ? contexts.values : owners.filter_map { contexts[_1] }
       return [] if views.empty?
 
-      bare_names(Ripper.sexp(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
+      bare_names(template_tree(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
     end
 
     # Whether the class or module of the name answers a call it does not

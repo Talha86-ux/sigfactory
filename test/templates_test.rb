@@ -275,10 +275,10 @@ class TemplatesTest < Minitest::Test
       end
     RUBY
     "app/views/orders/show.html.erb" => <<~ERB,
-      <%= turbo_stream.replace :links, partial: "shared/links" %>
+      <%= turbo_stream.replace :links, partial: "shared/links", locals: { item: 1 } %>
       <%= turbo_stream.append(:notes, "shared/notes", partial: "shared/quoted") %>
     ERB
-    "app/views/shared/_links.html.erb" => "<%= badge(1) %>\n",
+    "app/views/shared/_links.html.erb" => "<%= badge(1) %> <%= item %>\n<%= yield %>\n",
     "app/views/shared/_quoted.html.erb" => "<%= badge(2) %>\n"
   }.freeze
 
@@ -300,7 +300,10 @@ class TemplatesTest < Minitest::Test
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       templates = facts.templates.to_h { [_1.path, _1] }
       links = templates.fetch("app/views/shared/_links.html.erb")
-      assert_equal [[], %w[::OrdersController], %w[app/views/orders/show.html.erb]], [links.owners, links.streamed&.owners, links.streamed&.rendered_by]
+      # The partial yields, as a method's body can, and its local is read
+      # all the same.
+      assert_equal [[], %w[::OrdersController], %w[app/views/orders/show.html.erb], %w[item]],
+                   [links.owners, links.streamed&.owners, links.streamed&.rendered_by, links.streamed&.undeclared_locals]
       assert_nil templates.fetch("app/views/shared/_quoted.html.erb").streamed
 
       project = Sigfactory::Project.open(dir)

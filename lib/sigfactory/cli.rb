@@ -240,7 +240,8 @@ module Sigfactory
       added = project.added_libraries
       project.reading(facts&.libraries&.loaded || [])
       tests = project.checking_tests(facts&.check_tests || false)
-      project.added_libraries != added || tests
+      db = project.checking_db(facts&.check_db || false)
+      project.added_libraries != added || tests || db
     end
 
     # @rbs project: Project
@@ -1039,8 +1040,10 @@ module Sigfactory
         [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
       tests = if (reason = project.tests_unread)
-                [[Init::STEEPFILE, Facts::Untyped.new(subject: "test/ and spec/", reason: "#{reason}, so the checker does not read the tests although check_tests is on",
-                                                      fix: "add `check \"test\"` to the target that checks app/", library: nil)]]
+                [*([[Init::STEEPFILE, Facts::Untyped.new(subject: "test/ and spec/", reason: "#{reason}, so the checker does not read the tests although check_tests is on",
+                                                        fix: "add `check \"test\"` to the target that checks app/", library: nil)]] if facts.check_tests),
+                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "db/", reason: "#{reason}, so the checker does not read db/ although check_db is on",
+                                                        fix: "add `check \"db\"` to the target that checks app/", library: nil)]] if facts.check_db)]
               else
                 []
               end #: Array[[String, Facts::Untyped]]

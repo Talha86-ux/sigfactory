@@ -96,6 +96,28 @@ end
 #: () -> bool
 def self.check_tests = @check_tests
 
+# @rbs!
+#   self.@check_db: bool
+
+@check_db = false
+
+# Whether the checker reads the app's db/ too (its migrations and schema
+# files), in the target of the Steepfile that checks app/, as check_tests
+# does for the tests. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.check_db = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.check_db=(on)
+  raise ArgumentError, "config/sigfactory.rb: check_db takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @check_db = on
+end
+
+#: () -> bool
+def self.check_db = @check_db
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -289,7 +311,7 @@ def self.check_tests = @check_tests
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 49,
+        sigfactory: 50,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -321,6 +343,7 @@ def self.check_tests = @check_tests
         types_from_bodies: Sigfactory.types_from_bodies,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
+        check_db: Sigfactory.check_db,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object

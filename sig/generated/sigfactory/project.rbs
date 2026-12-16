@@ -55,6 +55,8 @@ module Sigfactory
 
     @known: ^(String) -> bool
 
+    @db: bool
+
     @tests: bool
 
     @libraries: Array[String]
@@ -117,8 +119,9 @@ module Sigfactory
     # that code calls or writes, so none of the file's answers are whole.
     attr_reader failed: Hash[String, String]
 
-    # Why the checker does not read test/ and spec/ although the app turns
-    # check_tests on, nil when it reads them or the switch is off.
+    # Why the checker does not read test/ and spec/, or db/, although the
+    # app turns check_tests or check_db on, nil when it reads them or both
+    # switches are off.
     attr_reader tests_unread: String?
 
     # @rbs root: String
@@ -143,6 +146,13 @@ module Sigfactory
     # @rbs on: bool
     # : (bool) -> bool
     def checking_tests: (bool) -> bool
+
+    # Reads the app's db/ too, in the same target as the tests, as
+    # config/sigfactory.rb's check_db says. Whether it changed what the
+    # checker reads.
+    # @rbs on: bool
+    # : (bool) -> bool
+    def checking_db: (bool) -> bool
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -217,10 +227,11 @@ module Sigfactory
     # : (String) -> String
     def source: (String) -> String
 
-    # The text with test/ and spec/ checked by the target that checks
-    # app/. A Steepfile with no such target, with two, or whose text does
-    # not show its block under its name gets none, with the reason: a
-    # guess could check the tests with the signatures of another target.
+    # The text with test/ and spec/ where check_tests is on, and db/ where
+    # check_db is on, checked by the target that checks app/. A Steepfile
+    # with no such target, with two, or whose text does not show its block
+    # under its name gets none, with the reason: a guess could check them
+    # with the signatures of another target.
     # A folder the app does not have, or one a target checks already, is
     # left out.
     # @rbs text: String

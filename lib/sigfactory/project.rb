@@ -64,6 +64,7 @@ module Sigfactory
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
+    # @rbs @db: bool
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
@@ -136,8 +137,9 @@ module Sigfactory
     # that code calls or writes, so none of the file's answers are whole.
     attr_reader :failed #: Hash[String, String]
 
-    # Why the checker does not read test/ and spec/ although the app turns
-    # check_tests on, nil when it reads them or the switch is off.
+    # Why the checker does not read test/ and spec/, or db/, although the
+    # app turns check_tests or check_db on, nil when it reads them or both
+    # switches are off.
     attr_reader :tests_unread #: String?
 
     # @rbs root: String
@@ -152,6 +154,7 @@ module Sigfactory
       @added_libraries = []
       @libraries = []
       @tests = false
+      @db = false
       @tests_unread = nil
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
@@ -186,7 +189,7 @@ module Sigfactory
       shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
       own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
       @steepfile = Steepfile.with_libraries(written, shared, own)
-      @steepfile = with_tests(@steepfile) if @tests
+      @steepfile = with_tests(@steepfile) if @tests || @db
       @steep = steep_of(@steepfile)
       @service = nil
       @loaded = false
@@ -207,6 +210,21 @@ module Sigfactory
 
       before = @steepfile
       @tests = on
+      @tests_unread = nil
+      reading(@libraries)
+      @steepfile != before
+    end
+
+    # Reads the app's db/ too, in the same target as the tests, as
+    # config/sigfactory.rb's check_db says. Whether it changed what the
+    # checker reads.
+    # @rbs on: bool
+    #: (bool) -> bool
+    def checking_db(on)
+      return false if on == @db
+
+      before = @steepfile
+      @db = on
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
@@ -335,10 +353,11 @@ module Sigfactory
       Implements.annotate(text, @known, @self_of, @instance_of, path)
     end
 
-    # The text with test/ and spec/ checked by the target that checks
-    # app/. A Steepfile with no such target, with two, or whose text does
-    # not show its block under its name gets none, with the reason: a
-    # guess could check the tests with the signatures of another target.
+    # The text with test/ and spec/ where check_tests is on, and db/ where
+    # check_db is on, checked by the target that checks app/. A Steepfile
+    # with no such target, with two, or whose text does not show its block
+    # under its name gets none, with the reason: a guess could check them
+    # with the signatures of another target.
     # A folder the app does not have, or one a target checks already, is
     # left out.
     # @rbs text: String
@@ -358,7 +377,8 @@ module Sigfactory
         @tests_unread = "the Steepfile's text does not show the block of target #{app.first}, which checks app/"
         return text
       end
-      folders = %w[test spec].select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
+      wanted = [*(%w[test spec] if @tests), *("db" if @db)] #: Array[String]
+      folders = wanted.select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
       Steepfile.with_checks(text, app.first, folders)
     end
 

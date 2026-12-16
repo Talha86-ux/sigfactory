@@ -67,6 +67,21 @@ module Sigfactory
   # : () -> bool
   def self.check_tests: () -> bool
 
+  self.@check_db: bool
+
+  # Whether the checker reads the app's db/ too (its migrations and schema
+  # files), in the target of the Steepfile that checks app/, as check_tests
+  # does for the tests. config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.check_db = true
+  #
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.check_db=: (bool) -> void
+
+  # : () -> bool
+  def self.check_db: () -> bool
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not

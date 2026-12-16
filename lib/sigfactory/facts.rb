@@ -41,6 +41,7 @@ module Sigfactory
     :types_from_bodies, #: bool
     :check_templates, #: bool
     :check_tests, #: bool
+    :check_db, #: bool
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
@@ -49,7 +50,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 49 #: Integer
+    FORMAT = 50 #: Integer
 
 
     # How the facts were read: by booting the app, or from the text alone.
@@ -745,6 +746,7 @@ module Sigfactory
         types_from_bodies: types_from_bodies,
         check_templates: check_templates,
         check_tests: check_tests,
+        check_db: check_db,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
@@ -826,6 +828,7 @@ module Sigfactory
           types_from_bodies: boolean("types_from_bodies"),
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
+          check_db: boolean("check_db"),
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },

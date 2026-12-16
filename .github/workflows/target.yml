@@ -227,6 +227,9 @@ jobs:
                     echo "unresolved_calls.rb failed; see renamable.log"
                 fi
               fi
+              # The log goes with the blockers, so a run shows why a step
+              # wrote less than it should.
+              cp "$RUNNER_TEMP/renamable.log" "$RUNNER_TEMP/renamable/" 2> /dev/null || true
               # The check with every switch on, for the check KPI. Last,
               # since it writes the copy's signatures again.
               if [[ $MODE == shipped-off ]]; then
@@ -307,6 +310,7 @@ jobs:
             ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/unresolved.json
             ${{ runner.temp }}/renamable/full_check.json
+            ${{ runner.temp }}/renamable/renamable.log
 
           if-no-files-found: warn
           retention-days: 7

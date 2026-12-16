@@ -8,6 +8,12 @@
 # its name did not resolve. It writes unresolved.json beside the renamable
 # output, for a ticket that sorts these calls by cause; nothing here decides
 # a cause, because that takes reading the code at each place.
+# A call with no kind is a send scarp's typing holds no call for, such as a
+# send in a block Steep's rules leave unchecked or the writer of a multiple
+# assignment; Steep writes no call there either, so it is counted apart
+# (`without_call`) and not as unresolved. The files each checker typed are
+# counted by status, with Steep's signature errors, since a checker that
+# typed no file resolves every call it never saw.
 #   ruby verification/targets/unresolved_calls.rb <rename run folder> <renamable output> [--tydy <tydy checkout>]
 require "json"
 require "open3"
@@ -21,13 +27,32 @@ module UnresolvedCalls
   # Each unresolved call of a calls document, in a stable order.
   def self.rows(document)
     document.fetch("files").flat_map do |file|
-      Array(file["calls"]).reject { RESOLVED.include?(_1["kind"]) }.map do |call|
+      Array(file["calls"]).reject { RESOLVED.include?(_1["kind"]) || _1["kind"].nil? }.map do |call|
         start = call.fetch("start")
         { "path" => file.fetch("path"), "line" => start.fetch("line"), "column" => start.fetch("column"),
           "method_name" => call.fetch("method_name"), "kind" => call.fetch("kind"),
           "receiver_type" => call["receiver_type"], "method_decls" => Array(call["method_decls"]) }
       end
     end.sort_by { [_1["path"], _1["line"], _1["column"], _1["method_name"]] }
+  end
+
+  # How the checker read the files of a calls document: the Ruby files by
+  # status (a file with no status had calls, as scarp writes it), the sends
+  # with no call, and each signature error, at most LISTED of them.
+  LISTED = 20
+
+  def self.files(document)
+    files = document.fetch("files")
+    ruby = files.reject { _1["kind"] == "signature" || _1["path"].to_s.end_with?(".rbs") }
+    errors = files.select { _1["kind"] == "signature" || _1["path"].to_s.end_with?(".rbs") }.flat_map do |file|
+      Array(file["diagnostics"]).map { { "path" => file["path"], "line" => _1.dig("start", "line"), "code" => _1["code"], "message" => _1["message"].to_s.lines.first.to_s.chomp } }
+    end
+    {
+      "ruby" => ruby.map { _1["status"] || "typed" }.tally.sort.to_h,
+      "without_call" => ruby.sum { |file| Array(file["calls"]).count { _1["kind"].nil? } },
+      "signature_errors" => errors.size,
+      "signature_error_list" => errors.first(LISTED)
+    }
   end
 
   def self.place(row) = [row["path"], row["line"], row["column"], row["method_name"]]
@@ -42,9 +67,9 @@ module UnresolvedCalls
     end
   end
 
-  def self.report(scarp, steep, refused)
+  def self.report(scarp, steep, refused, files = {})
     mark = ->(rows) { rows.map { _1.merge("blocks" => refused.fetch([_1["path"], _1["line"]], []).uniq.sort) } }
-    out = { "scarp" => mark.(scarp), "refused_methods" => refused.values.flatten.uniq.size }
+    out = { "scarp" => mark.(scarp), "refused_methods" => refused.values.flatten.uniq.size, "files" => files }
     return out unless steep
 
     left = scarp.to_h { [place(_1), _1] }
@@ -68,9 +93,16 @@ module UnresolvedCalls
 
   def self.run(run_folder, output, tydy: nil)
     root = File.expand_path("checked", run_folder)
-    scarp = rows(JSON.parse(File.read(File.join(output, "calls.json"))))
-    steep = tydy && rows(steep_calls(root, tydy))
-    report = report(scarp, steep, refusals(Renamable.read_answers(run_folder, output)))
+    scarp_document = JSON.parse(File.read(File.join(output, "calls.json")))
+    steep_document = tydy && steep_calls(root, tydy)
+    files = { "scarp" => files(scarp_document), "steep" => steep_document && files(steep_document) }.compact
+    files.each do |checker, read|
+      next unless read["ruby"].fetch("typed", 0).zero?
+      warn "#{checker} typed no Ruby file: #{read["ruby"]}, #{read["signature_errors"]} signature errors"
+      read["signature_error_list"].each { warn "  #{_1.values_at("path", "line", "code", "message").join(" ")}" }
+    end
+    report = report(rows(scarp_document), steep_document && rows(steep_document),
+                     refusals(Renamable.read_answers(run_folder, output)), files)
     File.write(File.join(output, "unresolved.json"), JSON.pretty_generate(report) + "\n")
     report
   end

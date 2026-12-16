@@ -50,6 +50,22 @@ The same keys as `lines`, `places`, `real`, `false`, `unsure`, `asks`, and `ungr
 They stay apart from `check` until they are graded, so the goal does not move with lines no one has read.
 The ledger keys them as it keys the app's, and `numbers.rb` says how long that check took (`full_check_tests.seconds`).
 
+### Everything on (`everything_on`)
+
+Goal 2 and goal 1 with everything on that the run turns on at once: `types_from_bodies`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
+The daily run already makes these numbers: after the check of the tests, it renames again on the files and signatures of that check (`renamable_tests` in the run's document).
+So this group adds no pass of its own.
+
+| Key | Meaning |
+| --- | --- |
+| `methods`, `fixed_names`, `renamable`, `free_renamable`, `share_of_all`, `share_of_free`, `goal_share_of_free` | As in `rename`, from the second rename |
+| `switches` | The switches that were on |
+| `check_lines`, `check_places`, `check_real`, `check_false`, `check_unsure`, `check_asks`, `check_ungraded` | `check` and `check_tests` together. A count is the sum where both sides have it, and `null` otherwise |
+| `seconds` | What the second rename adds to the job (the `rename_tests` and `renamable_tests` steps) |
+| `check_db` | `null`: no run turns `check_db` on yet |
+
+`share_of_free` here and in `rename` do not ask about the same names: once the templates are read, a name that a template holds is no longer fixed from outside.
+
 ## C. Hand-written signatures (`hand_written`)
 
 | Key | Meaning |

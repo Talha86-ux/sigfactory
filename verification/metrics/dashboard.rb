@@ -81,6 +81,7 @@ module Dashboard
   SECTIONS = [
     ["The goals", "ゴール", [
       chart("goal-rename", "Goal 2: renamable share of free names", "外から決まらない名前のうち rename できる割合", format: :share, goal: 0.9, value: at("rename", "share_of_free")),
+      chart("goal-rename-all-on", "Goal 2 with everything on: types from bodies, templates, and tests", "型の推論・テンプレート・テストを全部入れたときの rename できる割合", format: :share, goal: 0.9, value: at("everything_on", "share_of_free")),
       chart("goal-false", "Goal 1: false check lines", "うその指摘の行数", goal: 0, value: at("check", "false")),
       chart("goal-graded", "Goal 1: share of check lines graded", "指摘のうち本物かうそかを決めた割合", format: :share, value: graded)
     ]],

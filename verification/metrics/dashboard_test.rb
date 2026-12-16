@@ -35,6 +35,15 @@ class DashboardTest < Minitest::Test
     assert_includes page, "goal 90%"
   end
 
+  def test_everything_on_is_a_goal_beside_the_usual_share
+    on = kpi(0.4).merge("everything_on" => { "share_of_free" => 0.55 })
+    page = Dashboard.page(Dashboard.runs(line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => on })))
+    chart = page[page.index("Goal 2 with everything on")..][0, 1500]
+
+    assert_includes chart, ">55%</a>"
+    assert_includes Dashboard.page(Dashboard.runs(history)), "the run wrote no everything_on.share_of_free"
+  end
+
   def test_a_failed_run_is_a_mark_and_a_missing_number_says_why
     page = Dashboard.page(Dashboard.runs(history))
 

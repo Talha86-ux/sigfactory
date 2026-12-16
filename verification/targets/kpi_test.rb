@@ -117,6 +117,39 @@ class KpiTest < Minitest::Test
     end
   end
 
+  # Everything on: the second rename's share and the app's and the tests'
+  # check lines together, read from what the run already holds.
+  def test_everything_on_joins_the_second_rename_and_both_checks
+    Dir.mktmpdir do |dir|
+      output = record(dir)
+      File.open("#{output}/stages.tsv", "a") { _1.write("job: rename_tests\t20.5\njob: renamable_tests\t40.25\n") }
+      document = Numbers.measured(target: "parcels", output:, status: 0, sigfactory: "a" * 40, started: nil,
+                                  gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
+      document["renamable_tests"] = { "status" => 0, "asked" => 12, "renamable" => 7, "renamable_with_other_assumptions" => 1,
+                                      "fixed_names" => 2, "free_renamable" => 8 }
+      document["full_check"] = { "status" => 0, "lines" => 3, "places" => 4, "groups" => 1 }
+      document["full_check_tests"] = { "status" => 0, "lines" => 2, "places" => 2, "groups" => 0 }
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: [], full_check_tests: [], ledger: nil)
+      on = kpi["everything_on"]
+      assert_equal [12, 8, 0.8, 0.9], on.values_at("methods", "free_renamable", "share_of_free", "goal_share_of_free")
+      assert_equal Kpi::ALL_ON, on["switches"]
+      assert_equal [5, 6], on.values_at("check_lines", "check_places")
+      assert_nil on["check_false"]
+      assert_equal Kpi::NO_LEDGER, on["reasons"]["check_false"], "a verdict with no ledger on either side stays null"
+      assert_equal 60.8, on["seconds"]
+      assert_equal Kpi::NO_DB, on["reasons"]["check_db"]
+
+      document["renamable_tests"] = { "status" => 2 }
+      on = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: [], full_check_tests: [], ledger: nil)["everything_on"]
+      assert_nil on["share_of_free"]
+      assert_equal Kpi::TESTS_RENAME_FAILED, on["reasons"]["share_of_free"]
+      document.delete("renamable_tests")
+      on = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST)["everything_on"]
+      assert_equal Kpi::TESTS_RENAME, on["reasons"]["free_renamable"]
+      assert_equal Kpi::FULL_FAILED, on["reasons"]["check_lines"], "a check whose diagnostics the run lost"
+    end
+  end
+
   # Every KPI is there in every run, as a number or as null with a reason.
   def test_a_missing_number_is_null_with_its_reason
     Dir.mktmpdir do |dir|

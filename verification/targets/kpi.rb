@@ -30,6 +30,9 @@ module Kpi
   FULL_FAILED = "the check with both switches on failed"
   TESTS_SWITCH = "the run did not check the target's tests with check_tests on"
   TESTS_FAILED = "the check with check_tests on failed"
+  TESTS_RENAME = "the run did not rename again after the check with check_tests on"
+  TESTS_RENAME_FAILED = "the rename after the check with check_tests on failed"
+  NO_DB = "no run turns check_db on yet"
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
@@ -61,12 +64,15 @@ module Kpi
     calls = names_ok && renamable ? read_json(File.join(renamable, "calls.json")) : nil
     renamable_why = names_ok ? nil : why_not(ran, document["renamable"], RENAMABLE_FAILED, "the run did not run renamable.rb")
     gem_why = gem_ok ? nil : why_not(ran, document["gem"], GEM_FAILED, "the run did not run the gem on a copy")
+    checked = check(gem, own, gem_why || missing(gem, %w[check_lines]) || missing(own, %w[check_lines]),
+                    full: document["full_check"], diagnostics: full_check, ledger:, target: document["target"], target_dir:)
+    tests = all_on(document["full_check_tests"], full_check_tests, ledger, document["target"], target_dir, absent: TESTS_SWITCH, failed: TESTS_FAILED)
     {
       "version" => VERSION,
       "rename" => rename(names, renamable_why || missing(names, %w[asked renamable renamable_with_other_assumptions fixed_names free_renamable])),
-      "check" => check(gem, own, gem_why || missing(gem, %w[check_lines]) || missing(own, %w[check_lines]),
-                       full: document["full_check"], diagnostics: full_check, ledger:, target: document["target"], target_dir:),
-      "check_tests" => all_on(document["full_check_tests"], full_check_tests, ledger, document["target"], target_dir, absent: TESTS_SWITCH, failed: TESTS_FAILED),
+      "check" => checked,
+      "check_tests" => tests,
+      "everything_on" => everything_on(document, checked, tests, ran),
       "hand_written" => hand_written(target_dir, own, gem_why || missing(own, %w[methods_typed])),
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
       "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
@@ -89,6 +95,39 @@ module Kpi
     { "methods" => methods, "fixed_names" => names.fetch("fixed_names"), "renamable" => renamable,
       "free_renamable" => names.fetch("free_renamable"), "share_of_all" => share(renamable, methods),
       "share_of_free" => share(names.fetch("free_renamable"), free), "goal_share_of_free" => RENAME_GOAL }
+  end
+
+  # A and B with everything on that a run turns on at once: types from
+  # bodies, templates and tests, with the rename stage reading the tests
+  # and the compiled templates of that check (renamable_tests). The daily
+  # run makes all of it already, so this reads the numbers and runs no pass
+  # of its own. Its check lines are the app's lines and the tests' lines
+  # together, with each count summed only where both sides have it. Its
+  # seconds are what the second rename adds to the job.
+  ALL_ON = %w[types_from_bodies check_templates check_tests].freeze
+  ALL_ON_STEPS = ["job: rename_tests", "job: renamable_tests"].freeze
+
+  def self.everything_on(document, checked, tests, ran)
+    names = document["renamable_tests"]
+    why = if !ran then FAILED
+          elsif names.nil? then TESTS_RENAME
+          elsif names["status"] != 0 then TESTS_RENAME_FAILED
+          else missing(names, %w[asked renamable renamable_with_other_assumptions fixed_names free_renamable])
+          end
+    found = rename(names || {}, why)
+    reasons = found.delete("reasons") || {}
+    found["switches"] = ALL_ON
+    (Ledger::VERDICTS + %w[lines places ungraded]).each do |key|
+      both = [checked[key], tests[key]]
+      found["check_#{key}"] = both.all? ? both.sum : nil
+      reasons["check_#{key}"] = checked.dig("reasons", key) || tests.dig("reasons", key) unless both.all?
+    end
+    steps = Array(document["stages"]).select { ALL_ON_STEPS.include?(_1.first) }
+    found["seconds"] = steps.size == ALL_ON_STEPS.size ? steps.sum { _2 }.round(1) : nil
+    reasons["seconds"] = "the run did not time the rename after the check with check_tests on" if steps.size != ALL_ON_STEPS.size
+    found["check_db"] = nil
+    reasons["check_db"] = NO_DB
+    found.merge("reasons" => reasons)
   end
 
   # B: the lines `sigfactory check` prints with every switch on, and its

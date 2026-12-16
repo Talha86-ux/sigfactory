@@ -14,6 +14,7 @@
 - A class that mixes in the integration runner, as a request spec group does through rspec-rails's group module, now answers the route helpers, as an integration test does.
 
 - With types from bodies on, a writer gets its return type from its body. An assignment still has the type of the value on the right.
+- The types of `first!`, `last!` and `take!` now depend on the finder bodies in the installed Active Record.
 
 - A typed store block receives its builder. Its string, boolean and integer declarations return field definitions. Stored values stay untyped.
 

@@ -3,7 +3,8 @@
 # The contract of the finders that take a count: first, last, and take on
 # a model, its relation, and its collection give one record of the model
 # or nil, and with a count an Array of the model's records. README.md
-# beside this file says what it stands on.
+# beside this file says what it stands on. The forms ending in ! raise
+# when there is no record.
 #
 # It gives the types to the gem alone, for the relation class and the
 # collection class Active Record makes for each model and for the model's
@@ -18,11 +19,12 @@ require_relative "../../../contract"
 
 module Contracts
   class RecordFinders < Contract
-    about "first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records."
+    about "first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise."
     after "relation_batches"
 
     stands_on "activerecord",
       "lib/active_record/relation/finder_methods.rb" => [
+        "first || raise_record_not_found_exception!", "last || raise_record_not_found_exception!", "take || raise_record_not_found_exception!",
         "def first(limit = nil)", "find_nth 0", "find_nth_with_limit(0, limit)",
         "@offsets[index] ||= find_nth_with_limit(index, 1).first",
         "records[index, limit] || []", "relation.limit(limit).to_a",
@@ -61,7 +63,7 @@ module Contracts
     # collection, and a model's class, on tables of its own, with a count
     # and without one, on rows and on none.
     observed_by "record_finders_conformance"
-    assumes "a model's relation class, its collection class, and its own object answer first, last, and take with Active Record's own defs; " \
+    assumes "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; " \
             "the gem withholds the type where the app holds another"
 
     TYPE = "() -> ::%{model}? | (::Integer) -> ::Array[::%{model}]"
@@ -92,6 +94,18 @@ module Contracts
       # model, with the delegate line of Querying.
       gives "%{model}::<<self##{method}", TYPE, defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: SHAPE,
         by: [*DELEGATE, "ActiveRecord::Scoping::Named::ClassMethods#all", *by], expands: "models", answered_by: "ActiveRecord::Querying"
+    end
+
+    # The collection inherits the raising method. The call inside it
+    # still goes through the collection's own last or take.
+    BY.each do |method, by|
+      finder = "ActiveRecord::FinderMethods##{method}!"
+      gives "%{model}::ActiveRecord_Relation##{method}!", "() -> ::%{model}", by: [finder, *by],
+        expands: "models", answered_by: "ActiveRecord::FinderMethods"
+      gives "%{model}::ActiveRecord_Associations_CollectionProxy##{method}!", "() -> ::%{model}", by: [finder, *PROXY.fetch(method).last],
+        expands: "models", answered_by: "ActiveRecord::FinderMethods"
+      gives "%{model}::<<self##{method}!", "() -> ::%{model}", defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: SHAPE,
+        by: [*DELEGATE, "ActiveRecord::Scoping::Named::ClassMethods#all", finder, *by], expands: "models", answered_by: "ActiveRecord::Querying"
     end
 
     def self.write(page)

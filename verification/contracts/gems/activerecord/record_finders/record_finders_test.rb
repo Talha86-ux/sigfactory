@@ -16,10 +16,14 @@ class RecordFindersTest < Minitest::Test
   # model, filled with every model, and of the model's own object, each
   # answered by the def that answers there.
   def test_the_gem_gets_the_types_for_each_model
-    given = Contracts::RecordFinders.gives
+    given, required = Contracts::RecordFinders.gives.partition { !_1.fetch(:method).end_with?("!") }
     methods = %w[first last take].flat_map do |name|
       ["%{model}::ActiveRecord_Relation##{name}", "%{model}::ActiveRecord_Associations_CollectionProxy##{name}", "%{model}::<<self##{name}"]
     end
+    assert_equal methods.map { "#{_1}!" }, required.map { _1.fetch(:method) }
+    assert(required.all? { _1.fetch(:expands) == "models" && _1.fetch(:type) == "() -> ::%{model}" })
+    assert_equal ["ActiveRecord::FinderMethods", "ActiveRecord::FinderMethods", "ActiveRecord::Querying"] * 3,
+                 required.map { _1.fetch(:answered_by) }
     assert_equal methods, given.map { _1.fetch(:method) }
     assert(given.all? { _1.fetch(:expands) == "models" && _1.fetch(:type) == "() -> ::%{model}? | (::Integer) -> ::Array[::%{model}]" })
     assert_equal ["ActiveRecord::FinderMethods", "ActiveRecord::FinderMethods", "ActiveRecord::Querying",

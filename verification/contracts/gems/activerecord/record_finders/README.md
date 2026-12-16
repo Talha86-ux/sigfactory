@@ -6,6 +6,7 @@ What a model, its relation, or its collection gives from `first`, `last`, and `t
 
 The types are the ones the gem ships (`gives`), for the relation class and the collection class that Active Record makes for each model, and for the model's own object:
 
+- `first!`, `last!` and `take!` take no arguments. They call the matching finder and raise `ActiveRecord::RecordNotFound` when it gives nil. Even on a collection, the raising method comes from `FinderMethods`.
 - Without a count, each gives one record of the model, or nil when no row is found.
 - With a count, each gives an Array of the model's records, empty when no row is found, never a relation.
 

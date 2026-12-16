@@ -882,14 +882,14 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 
 ### record_finders
 
-first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records.
+first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
 
 - Folder: [gems/activerecord/record_finders](gems/activerecord/record_finders/)
 - Reads the signatures after: `relation_batches`
-- Stands on activerecord: 22 lines of 5 files
+- Stands on activerecord: 25 lines of 5 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
-- Takes for true: a model's relation class, its collection class, and its own object answer first, last, and take with Active Record's own defs; the gem withholds the type where the app holds another
+- Takes for true: a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another
 - Lean model: none
 
 ### record_persistence

@@ -53,13 +53,16 @@ module Contracts
       end
     end
 
+    # The uses name only nil, false, and true, so they hold whether or not
+    # a stage before declared present? on any other class.
     def self.examples(probe, _report)
       probe.accepts "nil.present?", as: "false"
-      probe.accepts "value.present? ? value.size : 0", value: "::String?", as: "::Integer"
-      probe.accepts "value.blank? ? 0 : value.size", value: "::String?", as: "::Integer"
+      probe.accepts "value.present? ? value : true", value: "true?", as: "true"
+      probe.accepts "value.blank? ? true : value", value: "true?", as: "true"
       probe.accepts "flag.blank?", flag: "bool", as: "bool"
+      probe.refuses "value", value: "true?", as: "true"
       probe.refuses "nil.blank?", as: "false"
-      probe.refuses "value.present?(1)", value: "::String?", as: "bool", because: "Ruby::UnexpectedPositionalArgument"
+      probe.refuses "nil.present?(1)", as: "false", because: "Ruby::UnexpectedPositionalArgument"
     end
   end
 end

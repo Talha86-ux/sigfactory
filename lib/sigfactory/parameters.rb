@@ -108,7 +108,10 @@ module Sigfactory
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
 
-        reason = method.open || unread(method, unchecked) || opening(method, by_name, calls, names)
+        # A reason the checked code gives holds whichever checker read it,
+        # so it comes before a file one checker gave no answer for: the
+        # same code then gets the same reason from Steep and from scarp.
+        reason = method.open || opening(method, by_name, calls, names) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end

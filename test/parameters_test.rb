@@ -193,5 +193,10 @@ class ParametersTest < Minitest::Test
     found = P.decide([method], [call], [], unchecked: words).to_h { [_1.parameter, _1.reason] }
     assert_equal({ "item" => "app/helpers/crate_helper.rb names it, and the checker gave no answer for that file, so sigfactory leaves its parameters untyped" }, found)
     assert_equal({ "item" => "::Integer" }, decide(method, [call]), "with every file answered the call decides it")
+    # A reason the checked code gives comes first, as it holds whichever
+    # checker gave no answer for the other file.
+    sent = call("public_send", [["lvar", "::Symbol"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "::Crate | nil")
+    reason = "a call of public_send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => reason }, P.decide([method], [call, sent], [], unchecked: words).to_h { [_1.parameter, _1.reason] })
   end
 end

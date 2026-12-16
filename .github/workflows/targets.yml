@@ -173,7 +173,7 @@ jobs:
       run: ${{ needs.resolve.outputs.run }}
       # A run of main has no ref; any other is kept apart.
       ref: ${{ needs.resolve.outputs.ref }}
-      modes: ${{ inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]' }}
+      modes: ${{ inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates","templates-on"]' || '["shipped-off"]' }}
       results: kept
       compare: ${{ inputs.compare || false }}
 

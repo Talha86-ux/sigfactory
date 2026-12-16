@@ -37,8 +37,10 @@ module Comparisons
       end
       counts["#{contracts}-on"]["interface_matches"] = matches(off, on) if off && on
     end
-    templates = File.join(root, "comparison-#{target}-templates", "summary.json")
-    counts["templates"] = JSON.parse(File.read(templates)) if File.file?(templates)
+    %w[templates templates-on].each do |mode|
+      summary = File.join(root, "comparison-#{target}-#{mode}", "summary.json")
+      counts[mode] = JSON.parse(File.read(summary)) if File.file?(summary)
+    end
     counts
   end
 end

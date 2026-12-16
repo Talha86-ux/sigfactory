@@ -72,6 +72,7 @@ jobs:
           - { mode: bare-off, part: gem }
           - { mode: bare-on, part: gem }
           - { mode: templates, part: gem }
+          - { mode: templates-on, part: gem }
     # CodeTriage's datetime conformance makes and drops a table of its own
     # in Postgres. The user and password are this service's, which lives
     # only as long as the job.
@@ -120,12 +121,12 @@ jobs:
         if: inputs.results == 'kept' && !(matrix.mode == 'shipped-off' && matrix.part == 'run')
         run: BUNDLE_GEMFILE="$PWD/tydy/Gemfile" bundle install --quiet
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: matrix.mode == 'shipped-on' && inputs.results == 'kept'
+        if: (matrix.mode == 'shipped-on' || matrix.mode == 'templates-on') && inputs.results == 'kept'
         with:
           name: scarp-binary
           path: ${{ runner.temp }}/scarp-bin
       - name: Make the scarp binary executable
-        if: matrix.mode == 'shipped-on' && inputs.results == 'kept'
+        if: (matrix.mode == 'shipped-on' || matrix.mode == 'templates-on') && inputs.results == 'kept'
         run: chmod +x "$RUNNER_TEMP/scarp-bin/scarp"
       # Only the pipeline checks Lean models.
       - name: Install Lean

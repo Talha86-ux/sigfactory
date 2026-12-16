@@ -158,9 +158,10 @@ It loads the schema into SQLite in the test copy. The schema load needs no Redis
 The first share counts every method asked about. The second drops names fixed by an outside use, including routes among the assumptions. A refusal counts once under the first reason that applies (missing type, unchecked file, interface, fixed name, other). Folder and interface counts include all blockers, once per method per folder or interface. Template lines count blockers.
 The job artifact `free_refusals.json` counts each refused free name once by the first blocker in the first matching group. It names the source of a missing type or the folder of an unread file and keeps up to three examples per group. Failed queries count separately. The published summary omits these examples.
 
-A manual Targets run with `compare` saves five summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. The main table compares shipped-off with templates. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
+A manual Targets run with `compare` saves six summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. The main table compares shipped-off with templates. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
 
 The templates comparison keeps shipped contracts and leaves body types off, like shipped-off.
+The templates-on comparison is the same with body types on, as shipped-on runs them. It is the setting a user who wants every type turns on: with body types off, every variable a template reads stays untyped.
 It sets `Sigfactory.check_templates = true`, writes the folder of `sigfactory templates` from the app, and passes it to tydy with `--templates`, so tydy decides a template line from the calls the checker found in its compiled Ruby.
 The table gives the checked and compiled file counts, the rename share and the number of template refusal lines.
 The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
@@ -181,7 +182,7 @@ To repeat the join on the same settled copy and rename answers, run `bundle exec
 Last, the shipped-on job runs the body rounds again on the same copy, once with Steep and once with scarp built at the commit the workflow pins (`SCARP_COMMIT`, or the `scarp_commit` input), with `compare_rounds.sh`.
 The seven-day `rounds-<target>` artifact holds the decisions of each (`steep.json`, `scarp.json`), each run's log, `diff.txt` with every method, instance variable, and parameter whose decision differs or that one side alone decided (`results_diff.rb`), and `summary.json` with the counts and the seconds of each run.
 The summary says `same` when both checkers decide the same names and types. When both leave a name untyped for different reasons, `diff.txt` lists both reasons under `reason` and the summary counts them under `reasons`.
-Only the shipped-on body rounds use the pinned scarp binary. The checks before and after inference and all other modes keep their usual checker.
+Only the body rounds of shipped-on and templates-on use the pinned scarp binary. The checks before and after inference and all other modes keep their usual checker.
 
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).

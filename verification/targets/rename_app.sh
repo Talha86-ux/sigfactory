@@ -8,7 +8,7 @@ app=${2:?initialized app}
 run=${3:?new run folder}
 mode=${4:?contract and body settings}
 case $mode in
-  shipped-off | shipped-on | bare-off | bare-on | templates) ;;
+  shipped-off | shipped-on | bare-off | bare-on | templates | templates-on) ;;
   *) echo "unknown rename setting: $mode" >&2; exit 2 ;;
 esac
 
@@ -17,15 +17,19 @@ esac
 if [[ $mode != shipped-off ]]; then
   (
     cd "$app"
-    if [[ $mode == templates ]]; then
+    # templates-on turns both switches on, as a user who wants every type
+    # does: with body types off, every variable a template reads stays
+    # untyped, so the templates setting alone cannot show what they give.
+    if [[ $mode == templates* ]]; then
       printf '\nSigfactory.check_templates = true\n' >> config/sigfactory.rb
-    elif [[ $mode == *-on ]]; then
+    fi
+    if [[ $mode == *-on ]]; then
       printf '\nSigfactory.types_from_bodies = true\n' >> config/sigfactory.rb
     fi
     for command in facts rbs; do
       if [[ $mode == bare-* ]]; then
         bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' "$command"
-      elif [[ $mode == shipped-on && $command == rbs ]]; then
+      elif [[ ($mode == shipped-on || $mode == templates-on) && $command == rbs ]]; then
         # Only the body rounds use the pinned binary. Keep diagnostics on their usual checker.
         SIGFACTORY_CHECKER=scarp SCARP_EXECUTABLE=${5:?pinned scarp} bundle exec sigfactory "$command"
       else
@@ -55,7 +59,7 @@ cp -R "$app/sig" "$checked/sig"
 # never sees.
 (
   cd "$app"
-  if [[ $mode == templates ]]; then
+  if [[ $mode == templates* ]]; then
     bundle exec sigfactory templates "$run/compiled"
   elif [[ $mode == bare-* ]]; then
     bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' checked "$run/compiled"

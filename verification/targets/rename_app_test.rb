@@ -34,12 +34,16 @@ class RenameAppTest < Minitest::Test
       # Every setting writes the texts the gem's checker reads.
       assert_equal ["#{dir}/run/compiled default default"], File.readlines("#{app}/calls", chomp: true)
 
-      %w[shipped-on bare-on bare-off templates].each do |mode|
+      switches = { "shipped-on" => %w[types_from_bodies], "bare-on" => %w[types_from_bodies], "bare-off" => [],
+                   "templates" => %w[check_templates], "templates-on" => %w[check_templates types_from_bodies] }
+      switches.each do |mode, on|
         File.write("#{app}/calls", "")
+        File.write("#{app}/config/sigfactory.rb", "")
         system(env, "bash", File.join(__dir__, "rename_app.sh"), pin, app, "#{dir}/#{mode}", mode, "#{dir}/scarp", exception: true)
-        checker = mode == "shipped-on" ? "scarp #{dir}/scarp" : "default default"
+        checker = %w[shipped-on templates-on].include?(mode) ? "scarp #{dir}/scarp" : "default default"
         expected = ["facts default default", "rbs #{checker}", "#{dir}/#{mode}/compiled default default"]
         assert_equal expected, File.readlines("#{app}/calls", chomp: true), mode
+        assert_equal on, File.read("#{app}/config/sigfactory.rb").scan(/Sigfactory\.(\w+) = true/).flatten, mode
       end
 
     end

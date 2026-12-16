@@ -33,4 +33,16 @@ class ComparisonsTest < Minitest::Test
       assert_equal [["shop.rb", 0, "_Item"]], results["shipped-on"]["interface_matches"]
     end
   end
+
+  def test_each_templates_setting_keeps_its_own_summary
+    Dir.mktmpdir do |root|
+      { "templates" => 1, "templates-on" => 2 }.each do |mode, free|
+        folder = File.join(root, "comparison-shop-#{mode}")
+        Dir.mkdir(folder)
+        File.write("#{folder}/summary.json", JSON.generate("free_renamable" => free))
+      end
+      results = Comparisons.collect(root, "shop")
+      assert_equal({ "templates" => 1, "templates-on" => 2 }, results.transform_values { _1["free_renamable"] })
+    end
+  end
 end

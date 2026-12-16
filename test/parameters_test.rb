@@ -109,12 +109,27 @@ class ParametersTest < Minitest::Test
   end
 
   def test_a_send_on_a_receiver_that_may_be_one_of_its_classes_opens_it
-    sent = call("public_send", [["lvar", "::Symbol"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "::Crate | nil")
-    reason = "a call of public_send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
+    reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
     assert_equal({ "item" => reason }, decide(method, [call, sent]))
     assert_equal({ "item" => reason }, decide(method, [call, sent.with(kind: "untyped", reached: [])]))
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(receiver_type: "::Shelf")]))
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"]])]), "a literal name is read from the text")
+  end
+
+  # Ruby's public_send and public_method refuse a private method, and
+  # Active Support's try calls public_send, so none of them opens a
+  # private method or an initialize. They still open a public one.
+  def test_a_send_that_reaches_public_methods_alone_opens_no_private_one
+    %w[public_send public_method try try!].each do |name|
+      sent = call(name, [["lvar", "::Symbol"]], line: 6, reached: ["::Kernel##{name}"], receiver: "lvar", receiver_type: "untyped")
+      assert_equal({ "item" => "::Integer" }, decide(method, [call, sent]), name)
+      assert_equal({ "item" => "::Integer" }, decide(method("initialize"), [call("new", reached: ["::Crate.new"], receiver: "const"), sent]), name)
+      assert_empty P.seen([method], [call, sent], [], {}), "#{name} may reach a public method"
+      dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "public")
+      assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]), name)
+      assert_empty P.seen([method], [call], [dynamic], {}), "#{name} on self may reach a public method"
+    end
   end
 
   def test_a_call_of_the_name_the_checker_could_not_resolve_opens_it
@@ -155,6 +170,7 @@ class ParametersTest < Minitest::Test
           def go(name) = send(name)
           def literal = send(:fixed)
           def other(box) = box.send(name)
+          def asked(name) = try(name)
           def keyed = run(size: 1, mode: :fast)
         end
       end
@@ -165,7 +181,8 @@ class ParametersTest < Minitest::Test
       [5, "::Store::Crate", "wrap", "string"],
       [7, "::Store::Crate", nil, "dynamic"],
       [8, "::Store::Crate", "fixed", "symbol"],
-      [10, "::Store::Crate", "fast", "symbol"]
+      [10, "::Store::Crate", nil, "public"],
+      [11, "::Store::Crate", "fast", "symbol"]
     ], found
   end
 
@@ -195,8 +212,8 @@ class ParametersTest < Minitest::Test
     assert_equal({ "item" => "::Integer" }, decide(method, [call]), "with every file answered the call decides it")
     # A reason the checked code gives comes first, as it holds whichever
     # checker gave no answer for the other file.
-    sent = call("public_send", [["lvar", "::Symbol"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "::Crate | nil")
-    reason = "a call of public_send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
+    reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
     assert_equal({ "item" => reason }, P.decide([method], [call, sent], [], unchecked: words).to_h { [_1.parameter, _1.reason] })
   end
 end

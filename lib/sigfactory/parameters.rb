@@ -47,8 +47,9 @@ module Sigfactory
 
     # A name found in the text of the checked code: a symbol or a string
     # that something may call by name ("symbol", "string"), or a call of
-    # the send family whose name is no literal ("dynamic"). owner is the
-    # class or module it is written in ("::Shop"), nil at the top.
+    # the send family whose name is no literal ("dynamic", or "public" when
+    # the call reaches public methods alone). owner is the class or module
+    # it is written in ("::Shop"), nil at the top.
     Name = Data.define(
       :path, #: String
       :line, #: Integer
@@ -84,6 +85,12 @@ module Sigfactory
     # its receiver.
     BY_NAME = %w[send public_send __send__ method public_method instance_method define_method alias_method
                  try try!].freeze #: Array[String]
+
+    # The ones among them that call public methods alone: Ruby's public_send
+    # and public_method refuse a private method, and Active Support's try
+    # calls public_send. Such a call cannot reach a private method or an
+    # initialize, so it opens only a public method.
+    PUBLIC_BY_NAME = %w[public_send public_method try try!].freeze #: Array[String]
 
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.
@@ -203,10 +210,10 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      dynamic = names.find { _1.how == "dynamic" && callers.include?(_1.owner.to_s) }
+      dynamic = names.find { (_1.how == "dynamic" || (any_receiver && _1.how == "public")) && callers.include?(_1.owner.to_s) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
-      sent = calls.find { by_name_on_any?(_1, callers) }
+      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) }
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"
@@ -377,7 +384,8 @@ module Sigfactory
       when Prism::CallNode
         dynamic = BY_NAME.include?(node.name.to_s) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
                   !%w[SymbolNode StringNode].include?(node.arguments&.arguments&.first&.class&.name&.split("::")&.last)
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic") if dynamic && node.arguments
+        how = PUBLIC_BY_NAME.include?(node.name.to_s) ? "public" : "dynamic"
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how) if dynamic && node.arguments
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each { walk(_1, nesting, path, found, hushed && _1.equal?(node.arguments)) }
         return

@@ -57,8 +57,9 @@ module Sigfactory
 
     # A name found in the text of the checked code: a symbol or a string
     # that something may call by name ("symbol", "string"), or a call of
-    # the send family whose name is no literal ("dynamic"). owner is the
-    # class or module it is written in ("::Shop"), nil at the top.
+    # the send family whose name is no literal ("dynamic", or "public" when
+    # the call reaches public methods alone). owner is the class or module
+    # it is written in ("::Shop"), nil at the top.
     class Name < Data
       attr_reader path(): String
 
@@ -126,6 +127,12 @@ module Sigfactory
     # a name that is no literal may call any private method of self, or of
     # its receiver.
     BY_NAME: Array[String]
+
+    # The ones among them that call public methods alone: Ruby's public_send
+    # and public_method refuse a private method, and Active Support's try
+    # calls public_send. Such a call cannot reach a private method or an
+    # initialize, so it opens only a public method.
+    PUBLIC_BY_NAME: Array[String]
 
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.

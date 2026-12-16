@@ -31,6 +31,7 @@ class RefusalSetsTest < Minitest::Test
     assert_equal({ "no type" => 1, "no type + template" => 1, "literal name" => 1 }, counts["sets"].transform_values { _1["methods"] })
     assert_equal({ "literal name" => 1, "no type" => 1 }, counts["freed_if_one_kind_went_away"])
     assert_equal({ "instance variable @parcel of ::ParcelsController" => { "frees" => 1, "blocks" => 2 } }, counts["no_type_roots"])
+    assert_equal({ "frees" => 1, "blocks" => 2 }, counts["instance_variable_roots"]["instance variable @parcel of ::ParcelsController"].transform_values { _1.is_a?(Array) ? _1.size : _1 })
   end
 
 def test_every_app_method_root_is_listed_with_the_methods_it_blocks
@@ -51,6 +52,7 @@ def test_every_parameter_root_is_listed_with_the_methods_it_blocks
   counts = RefusalSets.count(answers, top: 15)
   assert_equal({ "parameter box of ::Parcel#pack" => { "frees" => 1, "blocks" => ["::Parcel#size", "::Parcel#weight"] } }, counts["parameter_roots"])
   assert_empty counts["app_method_roots"]
+  assert_empty counts["instance_variable_roots"]
 end
 
   def test_a_template_place_is_a_call_only_in_the_code_of_the_line

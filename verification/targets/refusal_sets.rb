@@ -133,6 +133,7 @@ module RefusalSets
       # each needs its own reason from `sigfactory untyped`.
       "app_method_roots" => listed(roots, "app method"),
       "parameter_roots" => listed(roots, "parameter"),
+      "instance_variable_roots" => listed(roots, "instance variable"),
       "template_places" => uses.sort.to_h,
       "template_only" => template_only,
       "unread_folders" => folders.sort_by { |name, row| [-row[:frees], -row[:blocks].size, name] }.to_h { |name, row| [name, { "frees" => row[:frees], "blocks" => row[:blocks].size, "examples" => row[:examples] }] }

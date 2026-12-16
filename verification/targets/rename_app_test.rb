@@ -22,6 +22,10 @@ class RenameAppTest < Minitest::Test
       File.write("#{dir}/bundle", <<~'SH')
         #!/bin/sh
         for command do :; done
+        if [ "$4" = "--frozen" ]; then
+          mkdir -p "$command"
+          echo 'check "test", "spec"' > "$command/Steepfile"
+        fi
         echo "$command ${SIGFACTORY_CHECKER:-default} ${SCARP_EXECUTABLE:-default}" >> calls
       SH
       File.chmod(0o755, "#{dir}/bundle")
@@ -33,6 +37,12 @@ class RenameAppTest < Minitest::Test
       assert_includes IO.popen(["git", "-C", checked, "ls-files"], &:read), "app/views/order.html.erb"
       # Every setting writes the texts the gem's checker reads.
       assert_equal ["#{dir}/run/compiled default default"], File.readlines("#{app}/calls", chomp: true)
+
+      File.write("#{app}/calls", "")
+      system(env, "bash", File.join(__dir__, "rename_app.sh"), pin, app, "#{dir}/tests", "tests", exception: true)
+      assert_equal ["#{dir}/tests/compiled scarp default"], File.readlines("#{app}/calls", chomp: true)
+      assert_equal 'check "test", "spec"', File.read("#{dir}/tests/checked/Steepfile").chomp
+      assert_empty File.read("#{app}/Steepfile")
 
       switches = { "shipped-on" => %w[types_from_bodies], "bare-on" => %w[types_from_bodies], "bare-off" => [],
                    "templates" => %w[check_templates], "templates-on" => %w[check_templates types_from_bodies] }

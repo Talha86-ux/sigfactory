@@ -8,13 +8,15 @@ app=${2:?initialized app}
 run=${3:?new run folder}
 mode=${4:?contract and body settings}
 case $mode in
-  shipped-off | shipped-on | bare-off | bare-on | templates | templates-on) ;;
+  shipped-off | shipped-on | bare-off | bare-on | templates | templates-on | tests) ;;
   *) echo "unknown rename setting: $mode" >&2; exit 2 ;;
 esac
 
 # Each setting runs on a fresh app. In particular the bare runs must ask
 # Reflect again, because a shipped contract changes what the gem asks for.
-if [[ $mode != shipped-off ]]; then
+# The tests setting follows full_check.rb --tests. Its facts, rounds
+# and signatures must stay together for the frozen check below.
+if [[ $mode != shipped-off && $mode != tests ]]; then
   (
     cd "$app"
     # templates-on turns both switches on, as a user who wants every type
@@ -59,7 +61,10 @@ cp -R "$app/sig" "$checked/sig"
 # never sees.
 (
   cd "$app"
-  if [[ $mode == templates* ]]; then
+  if [[ $mode == tests ]]; then
+    SIGFACTORY_CHECKER=scarp bundle exec sigfactory checked --frozen "$run/compiled"
+    cp "$run/compiled/Steepfile" "$checked/Steepfile"
+  elif [[ $mode == templates* ]]; then
     bundle exec sigfactory templates "$run/compiled"
   elif [[ $mode == bare-* ]]; then
     bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' checked "$run/compiled"

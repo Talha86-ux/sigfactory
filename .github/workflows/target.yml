@@ -318,6 +318,17 @@ jobs:
                 timed full_check_tests ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check_tests.json" --tests >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   testsstatus=$?
                 full+=(--full-check-tests "$RUNNER_TEMP/renamable/full_check_tests.json" "$testsstatus")
+                # Keep the plain run for comparison. The second clone
+                # reads the files and signatures of the check above.
+                testnames=$RUNNER_TEMP/renamable/tests
+                mkdir -p "$testnames"
+                namesstatus=$testsstatus
+                if [[ $testsstatus == 0 ]]; then
+                  ( timed rename_tests bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename-tests" tests &&
+                    timed renamable_tests ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename-tests" "$testnames" --tydy "$PWD/tydy" ) \
+                    > "$testnames/renamable.log" 2>&1 || namesstatus=$?
+                fi
+                echo "$namesstatus" > "$testnames/status"
               fi
             fi
             tail -n 3 "$RUNNER_TEMP/own.log" || true
@@ -368,6 +379,12 @@ jobs:
             ${{ runner.temp }}/renamable/template_spellings.jsonl
             ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/free_refusals.json
+            ${{ runner.temp }}/renamable/tests/summary.json
+            ${{ runner.temp }}/renamable/tests/verdicts.jsonl
+            ${{ runner.temp }}/renamable/tests/blockers.jsonl
+            ${{ runner.temp }}/renamable/tests/free_refusals.json
+            ${{ runner.temp }}/renamable/tests/renamable.log
+            ${{ runner.temp }}/renamable/tests/status
             ${{ runner.temp }}/renamable/controller_variables.json
             ${{ runner.temp }}/renamable/changes.json
             ${{ runner.temp }}/renamable/full_check.json
@@ -402,6 +419,12 @@ jobs:
             ${{ runner.temp }}/renamable/template_spellings.jsonl
             ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/free_refusals.json
+            ${{ runner.temp }}/renamable/tests/summary.json
+            ${{ runner.temp }}/renamable/tests/verdicts.jsonl
+            ${{ runner.temp }}/renamable/tests/blockers.jsonl
+            ${{ runner.temp }}/renamable/tests/free_refusals.json
+            ${{ runner.temp }}/renamable/tests/renamable.log
+            ${{ runner.temp }}/renamable/tests/status
             ${{ runner.temp }}/renamable/unresolved.json
             ${{ runner.temp }}/renamable/full_check.json
             ${{ runner.temp }}/renamable/full_check_tests.json

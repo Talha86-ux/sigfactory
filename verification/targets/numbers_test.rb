@@ -80,6 +80,9 @@ class NumbersTest < Minitest::Test
       File.write("#{dir}/renamable/summary.json", JSON.generate("asked" => 10, "renamable" => 4, "renamable_with_other_assumptions" => 2, "refused" => 4,
                                                                  "tydy_failed" => 0, "refused_by_reason" => { "the receiver is untyped, so the call may reach _" => 4 }))
       File.write("#{dir}/renamable/time.txt", "10 methods in 7 seconds\n")
+      Dir.mkdir("#{dir}/renamable/tests")
+      File.write("#{dir}/renamable/tests/status", "0\n")
+      File.write("#{dir}/renamable/tests/summary.json", JSON.generate("asked" => 10, "fixed_names" => 4, "free_renamable" => 5))
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
       document = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, renamable: { folder: "#{dir}/renamable", status: 0 })
       assert_equal 0, document["renamable"]["status"]
@@ -91,7 +94,11 @@ class NumbersTest < Minitest::Test
       document["renamable"].merge!("fixed_names" => 3, "free_renamable" => 5, "template_lines" => 8)
       document["comparison"] = { "templates" => document["renamable"].merge("template_lines" => 7, "checked_templates" => 4, "compiled_templates" => 5) }
       KeepRuns.keep("#{dir}/kept", "2026-12-15T0400Z-abcdef1", [document])
-      assert_includes File.read("#{dir}/kept/README.md"), "renamable 6/10; free names 5/7; template refusals 8; with templates 6/10, template refusals 7, checked 4/5"
+      assert_includes File.read("#{dir}/kept/README.md"), "renamable 6/10; free names 5/7; template refusals 8; free with tests 5/6; with templates 6/10, template refusals 7, checked 4/5"
+      File.write("#{dir}/renamable/tests/status", "2\n")
+      failed = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, renamable: { folder: "#{dir}/renamable", status: 0 })
+      refute failed.fetch("renamable_tests").key?("free_renamable")
+      assert_includes KeepRuns.cell(KeepRuns.row(document.merge(failed.slice("renamable_tests")))), "rename with tests failed (exit 2)"
     end
   end
 

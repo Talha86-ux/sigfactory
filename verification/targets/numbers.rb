@@ -131,6 +131,11 @@ module Numbers
                  "stages" => stages(output), "conformances_reused" => reused(output) }
     document["gem"] = gem_numbers(**gem) if gem
     document["renamable"] = renamable_numbers(**renamable) if renamable
+    if renamable
+      folder = File.join(renamable.fetch(:folder), "tests")
+      result = File.join(folder, "status")
+      document["renamable_tests"] = renamable_numbers(folder:, status: Integer(File.read(result))) if File.file?(result)
+    end
     return document.merge("log" => log_tail(output)) unless status.zero?
 
     stage = LastStage.read(output)

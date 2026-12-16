@@ -166,6 +166,10 @@ It sets `Sigfactory.check_templates = true`, writes the folder of `sigfactory te
 The table gives the checked and compiled file counts, the rename share and the number of template refusal lines.
 The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
 
+The run repeats the rename after the full check with tests. Read `renamable_tests` and the table's `free with tests` beside the usual free share. This check includes body types and templates too. The two shares alone do not isolate the effect of tests. The blockers artifact keeps this run's verdicts and first reasons under `tests/`. If the full check or rename failed, the status says so and there is no share.
+
+The second clone takes the full check's signatures. Scarp reads the Steepfile from `sigfactory checked --frozen`, so an ordinary test file joins the same target as in the check. A file the checker skipped still counts as unread. An unresolved call in a file it read still blocks the rename.
+
 Every setting also hands tydy the noted texts: the Ruby files with the notes the gem adds for its own checker (`@type self` and the like), which `sigfactory checked` writes (and `sigfactory templates` in the templates setting), with the checker's calls over them. tydy reads those calls in place of the plain files' calls, so a call that only a note resolves is decided as the gem's check decides it. `noted_files` counts them. A bare setting writes them with no shipped contracts, as its signatures are written.
 
 

@@ -141,6 +141,9 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
     gem = document["gem"]
     row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
     row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
+    if (tests = document["renamable_tests"])
+      row["renamable_tests"] = tests.slice("status", "asked", "fixed_names", "free_renamable")
+    end
     if (views = document.dig("comparison", "templates"))
       row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "template_lines", "checked_templates", "compiled_templates")
     end
@@ -182,6 +185,13 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
     return cell unless renamable.key?("fixed_names")
 
     cell = "#{cell}; free names #{renamable.fetch('free_renamable')}/#{asked - renamable.fetch('fixed_names')}; template refusals #{renamable.fetch('template_lines')}"
+    if (tests = numbers["renamable_tests"])
+      if tests.fetch("status").zero?
+        cell += "; free with tests #{tests.fetch('free_renamable')}/#{tests.fetch('asked') - tests.fetch('fixed_names')}"
+      else
+        cell += "; rename with tests failed (exit #{tests.fetch('status')})"
+      end
+    end
     views = numbers["templates"] or return cell
 
     renamed = views.fetch("renamable") + views.fetch("renamable_with_other_assumptions")

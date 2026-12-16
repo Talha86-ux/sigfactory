@@ -21,6 +21,35 @@ module Sigfactory
     # The module the classes of the groups are written in.
     NAMESPACE = "Sigfactory::Specs" #: String
 
+    MATCHER = "Sigfactory::Matcher" #: String
+    DECLARATION = "RSpec::Matchers::DSL::Matcher#initialize" #: String
+
+    # The block opens on a singleton class. Give each literal its own
+    # owner only when every statement is a helper or a known macro.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> [String, Integer, Prism::StatementsNode]?
+    def self.matcher(node, path)
+      return unless node.is_a?(Prism::CallNode) && node.name == :define
+      return unless ["RSpec::Matchers", "::RSpec::Matchers"].include?(node.receiver&.slice)
+      args = node.arguments&.arguments
+      return unless args && args.one? && args.first.is_a?(Prism::SymbolNode)
+      block = node.block
+      return unless block.is_a?(Prism::BlockNode) && (line = do_line(block))
+      body = block.body
+      return unless body.is_a?(Prism::StatementsNode)
+
+      helpers = body.body.filter_map { _1 if _1.is_a?(Prism::DefNode) }
+      return if helpers.empty? || helpers.any? { _1.receiver || %i[matches? failure_message actual_arg_for].include?(_1.name) }
+      macros = body.body.reject { _1.is_a?(Prism::DefNode) }
+      return unless macros.all? do |call|
+        call.is_a?(Prism::CallNode) && !call.receiver && !call.arguments &&
+          %i[match failure_message].include?(call.name) && call.block.is_a?(Prism::BlockNode)
+      end
+
+      ["#{MATCHER}#{Digest::SHA256.hexdigest(path)}L#{line}", line, body]
+    end
+
     # The class RSpec makes every group a subclass of.
     EXAMPLE_GROUP = "RSpec::Core::ExampleGroup" #: String
 

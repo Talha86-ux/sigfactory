@@ -95,6 +95,11 @@ module Sigfactory
       # RSpec runs an example group's block on the class it makes for the
       # group, and the defs there are that class's (Specs).
       if path
+        result.value.statements.body.each do |node|
+          matcher = Specs.matcher(node, path) or next
+          name, line, = matcher
+          notes[line] = "@implements ::#{name}" if known.call(name)
+        end
         Specs.groups(result.value, path).each { notes[_1.line] = "@implements ::#{_1.name}" if known.call(_1.name) }
       end
       found.each do |each|

@@ -168,7 +168,7 @@ module Sigfactory
         end
         group_names = groups.flat_map { _1.spec_groups.values }
         group_rules = @contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(group_names) }
-        matchers = @contracts.select { _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
+        matchers = @contracts.select { _1.forwards.include?(Specs::DECLARATION) || _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
         forwarded = @contracts.flat_map(&:answered).filter_map(&:forwards_to).to_set
@@ -489,6 +489,7 @@ module Sigfactory
     #: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines(facts, checked, group_reasons: {})
       tags = [] #: Array[String]
+      matchers = facts.check_tests && Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::DECLARATION).nil?
       # The autoloaders can load a host outside the checker's paths.
       checking = checked.to_set
       included = [] #: Array[Specs::Included]
@@ -520,7 +521,7 @@ module Sigfactory
               end
             end
           end
-          Outline.of(text, hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path)
+          Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
             next unless facts.namespace(found.name)

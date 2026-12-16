@@ -11580,6 +11580,96 @@
       "routed_tests": []
     },
     {
+      "name": "rspec-expectations/custom_matchers: forwards RSpec::Matchers::DSL::Matcher#initialize",
+      "premises": [
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL#define@0",
+          "bodies": [
+            "89f9d49e7416a24df4594d2db4a2f1c22642463279d88dc4bede065ecb0767c8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL::Matcher#initialize@0",
+          "bodies": [
+            "3a1d98985edd3c5614d43befa85ffc2fbf36341ca0642393627bd27ff8b0d4de"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-support",
+          "path": "lib/rspec/support/with_keywords_when_needed.rb",
+          "key": "RSpec::Support::WithKeywordsWhenNeeded#class_exec@0",
+          "bodies": [
+            "9afac6c1c2d5b9cf6c7f560d3a4f6596b4a1afb13aeced31f0a5f6439cdddfd6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL::Matcher#actual_arg_for@0",
+          "bodies": [
+            "b89bcd4b58a01499095279994502184ef25dec786ada6ff4c7e801654ea88681"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL::Macros#match@0",
+          "bodies": [
+            "8de1cc5682eff3d4aac0621da21355031ef870d29cdce6aca5b1ede9d94bc935"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL::Macros#failure_message@0",
+          "bodies": [
+            "23d51b880c3131d975eb22fe35ee3aa5077f72867f80d308167d35abea7ef16d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL::Macros#define_user_override@0",
+          "bodies": [
+            "f03ff64895a1462afc8a500e863e0d5523c7c8138a5e8aca352cd033706e2fe7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [
+        "RSpec::Matchers::DSL::Matcher#initialize"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "rspec-expectations/predicate_matchers: answers RSpec::Matchers#%{accessor}",
       "premises": [
         {

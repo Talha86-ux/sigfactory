@@ -487,6 +487,31 @@ def self.spec_constants = @spec_constants
       activejob actionmailer actioncable activestorage actiontext actionmailbox
     ].freeze #: Array[String]
 
+    # A module function copies the method. Checking only its private
+    # original misses a replacement on the module itself. The macros
+    # must also be the ones the matcher class actually receives.
+    # @rbs key: String
+    # @rbs name: String
+    #: (String, String) -> bool
+    def self.matcher_receiver?(key, name)
+      if key.start_with?("RSpec::Support::")
+        support = Object.const_get("RSpec::Support::WithKeywordsWhenNeeded")
+        copy = support.public_method(name)
+        return copy.owner == support.singleton_class && copy.source_location == support.instance_method(name).source_location
+      end
+
+      matcher = Object.const_get("RSpec::Matchers::DSL::Matcher")
+      return false unless matcher.public_method(:new).owner == Class
+
+      if key.start_with?("RSpec::Matchers::DSL::Macros#")
+        return matcher.method(name).owner == Object.const_get("RSpec::Matchers::DSL::Macros")
+      end
+
+      matcher.instance_method(name).owner == matcher
+    rescue NameError
+      false
+    end
+
     # Each file the app's test helpers require by a literal name, as asked:
     # required when it is a lib file of a gem in the app's bundle, never a
     # file of the app and never one of Rails, with the modules asked about
@@ -756,6 +781,13 @@ def self.spec_constants = @spec_constants
           answers = bodies(asked.fetch("matcher_bodies"), Dir.pwd) || []
           answers.each do |answer|
             name = answer.fetch(:key).split(/[.#]/).last.to_s.split("@").first.to_s
+            key = answer.fetch(:key)
+            if key.start_with?("RSpec::Matchers::DSL::", "RSpec::Support::")
+              next if matcher_receiver?(key, name)
+
+              answer.merge!(state: "displaced", detail: "the matcher uses a different method")
+              next
+            end
             held = owner.respond_to?(name) ? owner.method(name) : nil #: Method?
             # The public alias wrapper forwards straight to the DSL.
             if name == "alias_matcher" && held && held.owner == owner.singleton_class

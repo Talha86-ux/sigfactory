@@ -17,6 +17,17 @@ module Sigfactory
     # The module the classes of the groups are written in.
     NAMESPACE: String
 
+    MATCHER: String
+
+    DECLARATION: String
+
+    # The block opens on a singleton class. Give each literal its own
+    # owner only when every statement is a helper or a known macro.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> [String, Integer, Prism::StatementsNode]?
+    def self.matcher: (Prism::Node, String) -> [ String, Integer, Prism::StatementsNode ]?
+
     # The class RSpec makes every group a subclass of.
     EXAMPLE_GROUP: String
 

@@ -3183,6 +3183,11 @@ module Sigfactory
       # around it, as the checker reads it without the class.
       #: () -> Array[String]
       def spec_blocks
+        if @name.match?(/\ASigfactory::Matcher[0-9a-f]{64}L\d+\z/)
+          return %w[match failure_message].map do |macro|
+            "def self.#{macro}: () { (*untyped) [self: instance] -> untyped } -> untyped"
+          end
+        end
         return [] unless @name.start_with?("#{Specs::NAMESPACE}::")
 
         blocks = Specs::INSTANCE_BLOCKS.map { |name, parameters| [name, "#{parameters} ?{ (*untyped) [self: instance] -> untyped } -> untyped"] } #: Array[[String, String]]

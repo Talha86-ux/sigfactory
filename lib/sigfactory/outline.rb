@@ -731,12 +731,13 @@ module Sigfactory
     # @rbs text: String
     # @rbs hooks: Array[String]
     # @rbs path: String?
-    #: (String, ?hooks: Array[String], ?path: String?) -> Array[Namespace]
-    def self.of(text, hooks: [], path: nil)
+    # @rbs matchers: bool
+    #: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool) -> Array[Namespace]
+    def self.of(text, hooks: [], path: nil, matchers: false)
       result = Prism.parse(text)
       return [] unless result.success?
 
-      Reader.new(hooks, path).read(result.value)
+      Reader.new(hooks, path).read(result.value, matchers: matchers)
     end
 
     # Writers have no Ruby assignment for the checker to report.
@@ -875,8 +876,18 @@ module Sigfactory
       end
 
       # @rbs program: Prism::ProgramNode
-      #: (Prism::ProgramNode) -> Array[Namespace]
-      def read(program)
+      # @rbs matchers: bool
+      #: (Prism::ProgramNode, ?matchers: bool) -> Array[Namespace]
+      def read(program, matchers: false)
+        if matchers && (path = @path)
+          program.statements.body.each do |node|
+            matcher = Specs.matcher(node, path) or next
+            name, _, body = matcher
+            @found["Sigfactory"] ||= Builder.new("Sigfactory", "module")
+            builder = @found[name] = Builder.new(name, "class")
+            statements(body, Frame.new(builder, false, []))
+          end
+        end
         statements(program.statements, nil)
         required = program.statements.body.filter_map { Outline.ran(_1) if _1.is_a?(Prism::CallNode) }.select { _1.start_with?("require ") }
         @found.each_value { _1.ran.concat(required) }

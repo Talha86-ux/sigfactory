@@ -87599,6 +87599,51 @@
       "detail": "the app cannot load RSpec::Matchers::DSL"
     },
     {
+      "gem": "rspec-expectations",
+      "version": "3.13.6",
+      "path": "lib/rspec/matchers/dsl.rb",
+      "key": "RSpec::Matchers::DSL::Macros#define_user_override@0",
+      "digest": "f03ff64895a1462afc8a500e863e0d5523c7c8138a5e8aca352cd033706e2fe7",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Matchers::DSL::Macros"
+    },
+    {
+      "gem": "rspec-expectations",
+      "version": "3.13.6",
+      "path": "lib/rspec/matchers/dsl.rb",
+      "key": "RSpec::Matchers::DSL::Macros#failure_message@0",
+      "digest": "23d51b880c3131d975eb22fe35ee3aa5077f72867f80d308167d35abea7ef16d",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Matchers::DSL::Macros"
+    },
+    {
+      "gem": "rspec-expectations",
+      "version": "3.13.6",
+      "path": "lib/rspec/matchers/dsl.rb",
+      "key": "RSpec::Matchers::DSL::Macros#match@0",
+      "digest": "8de1cc5682eff3d4aac0621da21355031ef870d29cdce6aca5b1ede9d94bc935",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Matchers::DSL::Macros"
+    },
+    {
+      "gem": "rspec-expectations",
+      "version": "3.13.6",
+      "path": "lib/rspec/matchers/dsl.rb",
+      "key": "RSpec::Matchers::DSL::Matcher#actual_arg_for@0",
+      "digest": "b89bcd4b58a01499095279994502184ef25dec786ada6ff4c7e801654ea88681",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Matchers::DSL::Matcher"
+    },
+    {
+      "gem": "rspec-expectations",
+      "version": "3.13.6",
+      "path": "lib/rspec/matchers/dsl.rb",
+      "key": "RSpec::Matchers::DSL::Matcher#initialize@0",
+      "digest": "3a1d98985edd3c5614d43befa85ffc2fbf36341ca0642393627bd27ff8b0d4de",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Matchers::DSL::Matcher"
+    },
+    {
       "gem": "rspec-rails",
       "version": "8.1.0",
       "path": "lib/rspec/rails/adapters.rb",
@@ -87660,6 +87705,15 @@
       "digest": "e17445f4428d04d1acb1856c18f7490bfe5a4944617b0128f80585fe489fa6ae",
       "state": "unloaded",
       "detail": "the app cannot load RSpec::Rails::HelperExampleGroup::ClassMethods"
+    },
+    {
+      "gem": "rspec-support",
+      "version": "3.13.8",
+      "path": "lib/rspec/support/with_keywords_when_needed.rb",
+      "key": "RSpec::Support::WithKeywordsWhenNeeded#class_exec@0",
+      "digest": "9afac6c1c2d5b9cf6c7f560d3a4f6596b4a1afb13aeced31f0a5f6439cdddfd6",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Support::WithKeywordsWhenNeeded"
     },
     {
       "gem": "turbo-rails",

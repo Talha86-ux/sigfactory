@@ -1244,7 +1244,8 @@ The matcher methods that a spec defines on RSpec::Matchers by name.
 
 - Folder: [gems/rspec-expectations/custom_matchers](gems/rspec-expectations/custom_matchers/)
 - Reads the signatures after: `with_application`
-- Stands on rspec-expectations: 4 lines of 2 files
+- Stands on rspec-expectations: 9 lines of 2 files
+- Stands on rspec-support: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL
 - Lean model: none

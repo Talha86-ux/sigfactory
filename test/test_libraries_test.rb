@@ -8,6 +8,43 @@ require_relative "test_helper"
 # every other fact is read, and the spec groups include the modules
 # rspec-core mixes into every group.
 class TestLibrariesTest < Minitest::Test
+  def test_custom_matchers_keep_helpers_on_their_own_instances
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true" }
+      FileUtils.mkdir_p(File.join(dir, "spec"))
+      File.write(File.join(dir, "spec/spec_helper.rb"), "require \"rspec/expectations\"\n")
+      File.write(File.join(dir, "spec/order_spec.rb"), <<~SPEC)
+        RSpec::Matchers.define :cost_coins do |amount|
+          def price(n)
+            return price(n - 1) if n > 1
+            Order.new
+          end
+          match do |order|
+            price(amount) == order
+          end
+          failure_message do
+            price(amount).to_s
+          end
+        end
+        RSpec::Matchers.define :be_paid do
+          def paid
+            price(2)
+          end
+          match { paid }
+        end
+        Object.new.price(2)
+      SPEC
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, [out, err].join
+      files = Dir.glob(File.join(dir, "sig/sigfactory/sigfactory/matcher*.rbs"))
+      assert_equal 2, files.size, files.inspect
+      _, out, err = Shop.sigfactory(dir, "check")
+      messages = (out + err).lines.grep(/order_spec.rb:/)
+      assert_equal [15,19], messages.map { _1[/order_spec.rb:(\d+)/, 1].to_i }.sort, messages.join
+    end
+  end
+
   def test_custom_matchers_need_a_literal_and_the_loaded_dsl
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

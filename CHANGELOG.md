@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With test checks on, a custom matcher can call its own helpers in match and failure message blocks.
+
 - With both `check_tests` and `spec_constants` on, a spec can read a root constant it sets before use. Its value stays untyped. Records keep their class declarations.
 
 - A callback that can return before a write no longer promises that value to the action or its view.

@@ -346,8 +346,9 @@ module Sigfactory
     # @rbs text: String
     # @rbs hooks: Array[String]
     # @rbs path: String?
-    # : (String, ?hooks: Array[String], ?path: String?) -> Array[Namespace]
-    def self.of: (String, ?hooks: Array[String], ?path: String?) -> Array[Namespace]
+    # @rbs matchers: bool
+    # : (String, ?hooks: Array[String], ?path: String?, ?matchers: bool) -> Array[Namespace]
+    def self.of: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool) -> Array[Namespace]
 
     # Writers have no Ruby assignment for the checker to report.
     # @rbs text: String
@@ -452,8 +453,9 @@ module Sigfactory
       def initialize: (Array[String] hooks, ?String? path) -> void
 
       # @rbs program: Prism::ProgramNode
-      # : (Prism::ProgramNode) -> Array[Namespace]
-      def read: (Prism::ProgramNode) -> Array[Namespace]
+      # @rbs matchers: bool
+      # : (Prism::ProgramNode, ?matchers: bool) -> Array[Namespace]
+      def read: (Prism::ProgramNode, ?matchers: bool) -> Array[Namespace]
 
       # After read: the instance methods whose definition is still an
       # attribute's reader.

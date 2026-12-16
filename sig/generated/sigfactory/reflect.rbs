@@ -248,6 +248,14 @@ module Sigfactory
     # `rails/test_help` keeps the test database's schema on require.
     RAILS_GEMS: Array[String]
 
+    # A module function copies the method. Checking only its private
+    # original misses a replacement on the module itself. The macros
+    # must also be the ones the matcher class actually receives.
+    # @rbs key: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def self.matcher_receiver?: (String, String) -> bool
+
     # Each file the app's test helpers require by a literal name, as asked:
     # required when it is a lib file of a gem in the app's bundle, never a
     # file of the app and never one of Rails, with the modules asked about

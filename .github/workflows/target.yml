@@ -191,7 +191,7 @@ jobs:
             bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/out" || status=$?
             tail -n 3 "$RUNNER_TEMP/out.log" || true
             mkdir -p "$RUNNER_TEMP/fresh"
-            ruby verification/targets/numbers.rb "$TARGET" "$RUNNER_TEMP/out" "$status" --started "$started" \
+            bundle exec ruby verification/targets/numbers.rb "$TARGET" "$RUNNER_TEMP/out" "$status" --started "$started" \
               > "$RUNNER_TEMP/fresh/$TARGET.json"
             exit 0
           fi

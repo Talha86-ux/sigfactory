@@ -39,6 +39,10 @@ on:
     - cron: "37 9,17 * * *"
   workflow_dispatch:
     inputs:
+      fresh:
+        description: Check the saved results against a run with no saved results
+        type: boolean
+        default: false
       compare:
         description: Compare renames with contracts, body types and template checking
         type: boolean
@@ -166,7 +170,7 @@ jobs:
   # back; the keep job holds the two to each other.
   fresh:
     needs: resolve
-    if: ${{ github.event.schedule == '37 1 * * *' && needs.resolve.result == 'success' }}
+    if: ${{ (inputs.fresh || github.event.schedule == '37 1 * * *') && needs.resolve.result == 'success' }}
     # GitHub checks what each job of target.yml asks for even when it is
     # skipped, as publish is here; the measure jobs still only read.
     permissions:
@@ -217,20 +221,20 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: github.event.schedule == '37 1 * * *'
+        if: inputs.fresh || github.event.schedule == '37 1 * * *'
         with:
           pattern: numbers-*
           path: ${{ runner.temp }}/numbers
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: github.event.schedule == '37 1 * * *'
+        if: inputs.fresh || github.event.schedule == '37 1 * * *'
         with:
           pattern: fresh-*
           path: ${{ runner.temp }}/fresh
           merge-multiple: true
       # After the run is kept, so a difference does not lose the numbers.
       - name: Hold kept conformance results to a run with none
-        if: github.event.schedule == '37 1 * * *'
+        if: inputs.fresh || github.event.schedule == '37 1 * * *'
         run: |
           shopt -s nullglob
           status=0

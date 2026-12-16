@@ -120,7 +120,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 15", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 16", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))

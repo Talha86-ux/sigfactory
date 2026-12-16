@@ -8633,6 +8633,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+      "digest": "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_dispatch/testing/test_process.rb",
       "key": "ActionDispatch::TestProcess#flash@0",
       "digest": "738d3c333892334dadc786b78d03cf22f469c6332fbe414835375a92d01b9869",
@@ -14028,6 +14037,28 @@
           "kind": "class"
         }
       ]
+    },
+    {
+      "owner": "ActionDispatch::Integration::Session",
+      "name": "request",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "defined_as": "statement",
+      "defined_by": "42605b04ccfac191e113781a42820064748e2f14fc0ae4b2e09d5ae9879b3539",
+      "reads": "@request",
+      "ahead": []
+    },
+    {
+      "owner": "ActionDispatch::Integration::Session",
+      "name": "response",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "defined_as": "statement",
+      "defined_by": "5aba11774d8eccea4ddcc2dd781a5c5d62dd4fb7835d3a2324c1c52f40c1ade9",
+      "reads": "@response",
+      "ahead": []
     },
     {
       "owner": "ActionDispatch::TestProcess",

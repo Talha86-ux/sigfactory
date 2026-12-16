@@ -876,7 +876,7 @@ module Sigfactory
         expansions = checked_expansions(merged.expansions, outlines)
         standing = Contracts.standing(Contracts.expand(contracts, expansions), merged.bodies)
         @contracted = contracted(standing, merged.typed_methods)
-        @answered_names = answered_names(standing, outlines)
+        @answered_names = answered_names(standing, outlines, merged.typed_methods)
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
@@ -2047,8 +2047,9 @@ module Sigfactory
       # with the reason.
       # @rbs standing: Array[Contracts::Standing]
       # @rbs outlines: Array[Outline::Namespace]
-      #: (Array[Contracts::Standing], Array[Outline::Namespace]) -> Hash[String, Array[[String, String]]]
-      def answered_names(standing, outlines)
+      # @rbs typed: Array[Facts::TypedMethod]?
+      #: (Array[Contracts::Standing], Array[Outline::Namespace], Array[Facts::TypedMethod]?) -> Hash[String, Array[[String, String]]]
+      def answered_names(standing, outlines, typed)
         ran = {} #: Hash[String, Array[String]]
         outlines.each { (ran[_1.name] ||= []).concat(_1.ran) }
         found = {} #: Hash[String, Array[[String, String]]]
@@ -2059,6 +2060,20 @@ module Sigfactory
             # class answers, so the name goes wherever the class has a skeleton.
             enabled_by = answer.enabled_by
             next unless outside?(answer.owner) && (enabled_by.nil? || statements.include?(enabled_by))
+
+            # For forwarded names, only the live reader and the
+            # reviewed forwarding path establish that the name exists.
+            if (reader = answer.reads)
+              next unless stood.broken.empty?
+              next unless typed&.any? do |entry|
+                entry.owner == reader.partition("#").first && entry.name == answer.name &&
+                  entry.state == "defined" && entry.reads == "@#{answer.name}" && entry.ahead.empty?
+              end
+
+              leave(answer.owner, "method #{answer.name}", answer.untyped.to_s)
+              (found[answer.owner] ||= []) << [answer.name, answer.type]
+              next
+            end
 
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)

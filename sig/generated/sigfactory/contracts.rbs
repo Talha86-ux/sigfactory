@@ -187,6 +187,7 @@ module Sigfactory
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # For a forwarded name, reads names the live attribute reader it needs.
     class Answered < Data
       attr_reader owner(): String
 
@@ -198,6 +199,8 @@ module Sigfactory
 
       attr_reader enabled_by(): String?
 
+      attr_reader reads(): String?
+
       attr_reader required(): String?
 
       attr_reader expands(): String?
@@ -208,12 +211,12 @@ module Sigfactory
 
       attr_reader overridden_by(): Array[String]
 
-      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
-                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
+      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
+                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :required, :expands, :by, :untyped, :overridden_by ]
 
-      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :required, :expands, :by, :untyped, :overridden_by ]
+      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :required, :expands, :by, :untyped, :overridden_by ]
     end
 
     # assumed holds what the type takes for granted and cannot show, each

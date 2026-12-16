@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+# The runner forwards these two names to live session readers. The gem
+# declares the names. No call here proves that a request has run.
+require_relative "../../../contract"
+
+module Contracts
+  class IntegrationReaders < Contract
+    about "An integration test answers request and response through its current session."
+    after "integration"
+    stands_on "actionpack", "lib/action_dispatch/testing/integration.rb" => [
+      "ActionDispatch::Integration::Runner#method_missing: integration_session.public_send(method, ...).tap do",
+      "ActionDispatch::Integration::Runner#respond_to_missing?: integration_session.respond_to?(method) || super",
+      "ActionDispatch::Integration::Runner#integration_session: @integration_session ||= create_session(app)",
+      "ActionDispatch::Integration::Runner#create_session: klass = APP_SESSIONS[app] ||= Class.new(Integration::Session) {"
+    ]
+    at_run_time "APP_SESSIONS and @integration_session", assumed: "the runner uses a session it creates and the route helpers leave its two readers in place"
+    at_run_time "@request and @response", free: "the names exist even before a request and after reset, when both values are nil"
+    assumes "the test keeps the runner in its ancestors and does not intercept the two names before it"
+    observed_by "integration_readers_conformance"
+
+    RUNNER = "ActionDispatch::Integration::Runner"
+    BY = %w[method_missing respond_to_missing? integration_session create_session].map { "#{RUNNER}##{_1}" }.freeze
+    NAMES = %w[request response].freeze
+    NAMES.each do |name|
+      answers "ActionDispatch::IntegrationTest##{name}", "() -> untyped", by: BY, answered_by: "#{RUNNER}#method_missing",
+        reads: "ActionDispatch::Integration::Session##{name}",
+        untyped: "the session has no #{name} before the first request or after reset, so the result stays untyped"
+    end
+
+    def self.write(page)
+      page.observed(answers: NAMES)
+      page.note(answers: NAMES)
+    end
+
+    def self.examples(probe, _report)
+      probe.with(ruby: "class ParcelTest\nend\n", rbs: "class ParcelTest\n  def request: () -> untyped\n  def response: () -> untyped\nend\n")
+      NAMES.each { |name| probe.accepts "test.#{name}", test: "::ParcelTest", as: "untyped" }
+      NAMES.each { |name| probe.refuses "test.#{name}(1)", test: "::ParcelTest", as: "untyped", because: "Ruby::UnexpectedPositionalArgument" }
+    end
+  end
+end

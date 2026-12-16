@@ -417,6 +417,17 @@ The request helpers of ActionController::TestCase: get, post, patch, put, delete
 - Takes for true: normal returns for standard request values
 - Lean model: [ControllerTests.lean](gems/actionpack/controller_tests/ControllerTests.lean)
 
+### integration_readers
+
+An integration test answers request and response through its current session.
+
+- Folder: [gems/actionpack/integration_readers](gems/actionpack/integration_readers/)
+- Reads the signatures after: `integration`
+- Stands on actionpack: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the test keeps the runner in its ancestors and does not intercept the two names before it
+- Lean model: none
+
 ### cookies
 
 Request cookies and cookie jars: the parsed header gives a String or nil, a controller's cookies are the request's jar, and permanent, signed, and encrypted give their jars.

@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 15 #: Integer
+    FORMAT = 16 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -182,12 +182,14 @@ end
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # For a forwarded name, reads names the live attribute reader it needs.
     Answered = Data.define(
       :owner, #: String
       :name, #: String
       :type, #: String
       :answered_by, #: String
       :enabled_by, #: String?
+      :reads, #: String?
       :required, #: String?
       :expands, #: String?
       :by, #: Array[String]
@@ -339,6 +341,10 @@ end
         # Asked only where the guard is filled: an app with no value of
         # its expansion has no guard to keep.
         guard.calls.each { rows << [guard.owner, _1, guard.expands] }
+      end
+      contracts.flat_map(&:answered).each do |answer|
+        reader = answer.reads or next
+        rows << [reader.partition("#").first, answer.name, nil]
       end
       rows.uniq.sort_by { [_1, _2, _3.to_s] }
     end
@@ -691,10 +697,16 @@ end
     def self.answered(found, at)
       row = hash(found, at)
       entry = Answered.new(owner: string(row["owner"], "#{at}.owner"), name: string(row["name"], "#{at}.name"), type: string(row["type"], "#{at}.type"),
-                           answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: optional(row, "enabled_by", at),
+                           answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: optional(row, "enabled_by", at), reads: optional(row, "reads", at),
                            required: optional(row, "required", at), expands: optional(row, "expands", at),
                            by: list(row["by"], "#{at}.by").map { string(_1, "#{at}.by") }, untyped: optional(row, "untyped", at),
                            overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") })
+      if (reader = entry.reads)
+        unless reader.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#\w+\z/) && reader.end_with?("##{entry.name}") &&
+               !entry.enabled_by && !entry.required && !entry.expands && entry.type == "() -> untyped" && entry.untyped
+          raise Invalid, "#{at}: a forwarded reader needs the same name and an untyped result"
+        end
+      end
       unless entry.expands.nil? == [entry.name, entry.type].none? { _1.include?("%{") }
         raise Invalid, "#{at}: an answered name names the values it is filled with (expands) exactly when its name or type holds %{...}"
       end

@@ -386,7 +386,10 @@ module Sigfactory
       # A guard and a name a library answers name their owner and the
       # classes their type names.
       guards = @contracts.flat_map(&:guards)
-      answered = @contracts.flat_map(&:answered)
+      # A forwarded reader needs a skeleton only where the checked code
+      # names its owner. Loading a test class just for that reader also
+      # mixes the testing modules into an otherwise ordinary controller.
+      answered = @contracts.flat_map(&:answered).reject(&:reads)
       owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten } |
                answered.map(&:owner) | answered.flat_map { _1.type.scan(Contracts::NAMED).flatten }
       typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }

@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 15,
+  "sigfactory_contracts": 16,
   "digests": "tree-1",
   "contracts": [
     {
@@ -579,6 +579,140 @@
       "forwards": [
         "AbstractController::Helpers::ClassMethods#helper_method"
       ],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::IntegrationTest#request",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::IntegrationTest",
+          "name": "request",
+          "type": "() -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": "ActionDispatch::Integration::Session#request",
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the session has no request before the first request or after reset, so the result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its two readers in place"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: answers ActionDispatch::IntegrationTest#response",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActionDispatch::IntegrationTest",
+          "name": "response",
+          "type": "() -> untyped",
+          "answered_by": "ActionDispatch::Integration::Runner#method_missing",
+          "enabled_by": null,
+          "reads": "ActionDispatch::Integration::Session#response",
+          "required": null,
+          "expands": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#method_missing",
+            "ActionDispatch::Integration::Runner#respond_to_missing?",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session"
+          ],
+          "untyped": "the session has no response before the first request or after reset, so the result stays untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its two readers in place"
+      ],
+      "forwards": [],
       "renders": [],
       "writes": [],
       "helper_tests": [],
@@ -1819,6 +1953,7 @@
           "type": "(:reload | true) -> ::Array[::%{model}] | () -> ::Array[::%{model}] | (%{names}, ?(:reload | true)) -> ::%{model} | (%{names}, %{names}, *%{names}) -> ::Array[::%{model}] | (*untyped) -> untyped",
           "answered_by": "ActiveRecord::TestFixtures#method_missing",
           "enabled_by": "fixtures :all",
+          "reads": null,
           "required": "rails/test_help",
           "expands": "fixture_sets",
           "by": [
@@ -1936,6 +2071,7 @@
           "type": "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
           "answered_by": "ActiveRecord::TestFixtures#method_missing",
           "enabled_by": "fixtures :all",
+          "reads": null,
           "required": "rails/test_help",
           "expands": "unsettled_fixture_sets",
           "by": [
@@ -4598,6 +4734,7 @@
           "type": "(?nil, *untyped) ?{ (untyped) [self: ::FactoryBot::Evaluator] -> untyped } -> untyped | (::Hash[untyped, untyped], *untyped) -> untyped",
           "answered_by": "FactoryBot::DefinitionProxy#method_missing",
           "enabled_by": null,
+          "reads": null,
           "required": null,
           "expands": "factory_attributes",
           "by": [
@@ -4869,6 +5006,7 @@
           "type": "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped",
           "answered_by": "RSpec::Matchers#method_missing",
           "enabled_by": null,
+          "reads": null,
           "required": null,
           "expands": "predicate_matchers",
           "by": [

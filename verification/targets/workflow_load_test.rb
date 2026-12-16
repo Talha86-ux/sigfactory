@@ -39,11 +39,11 @@ class WorkflowLoadTest < Minitest::Test
   end
 
   def libraries(dir)
-    # RBS uses Prism. Both and CSV ship with Ruby but can be installed
+    # RBS uses Prism and Logger. These and CSV ship with Ruby but can be installed
     # outside its default gems, alongside the checker on a developer's host.
     FileUtils.mkdir_p("#{dir}/specifications")
     %w[gems extensions].each { |name| File.symlink("#{Gem.default_dir}/#{name}", "#{dir}/#{name}") }
-    Dir.glob("#{Gem.default_dir}/specifications/{csv,rbs,prism}-[0-9]*.gemspec").each do |spec|
+    Dir.glob("#{Gem.default_dir}/specifications/{csv,rbs,prism,logger}-[0-9]*.gemspec").each do |spec|
       File.symlink(spec, "#{dir}/specifications/#{File.basename(spec)}")
     end
     dir

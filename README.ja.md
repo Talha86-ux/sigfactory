@@ -124,6 +124,7 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 既定ではオフです。
 
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
+Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby の main オブジェクトの上で読むので、`task` や `namespace` はそこで self の呼び出しになります。
 `config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。
 これらのファイルは sigfactory がまだ型をつけないメソッドで Rails や Rake を呼ぶので、既定ではオフです。
 

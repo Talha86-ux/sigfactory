@@ -17,6 +17,7 @@ require_relative "inputs"
 require_relative "outline"
 require_relative "parameters"
 require_relative "plain"
+require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "results"
@@ -145,8 +146,11 @@ module Sigfactory
     # @rbs checked: Array[String]
     # helpers lists each file a test helper requires, with the helper.
     # @rbs helpers: Array[[String, String]]
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires)
+    # rake says whether the checked files hold a Rake file, so Reflect
+    # reads how Rake runs one.
+    # @rbs rake: bool
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) })
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -167,7 +171,8 @@ module Sigfactory
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
-                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.values + _1.spec_shared }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared) }),
+                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.values + _1.spec_shared }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared),
+                                            rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -235,7 +240,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil
+        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
       path = File.join(@root, FACTS)
@@ -289,12 +294,15 @@ module Sigfactory
       helpers = test_requires
       # The facts follow the requires of the test helpers, which no input names.
       unrequired = libraries && current&.test_libraries&.map { [_1.feature, _1.helper] } != helpers
-      return reflect(claims, names, referenced, reading, helpers: helpers) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      # And whether a checked file is a Rake file, which no input names either.
+      rake = libraries && checked.any? { RakeFiles.file?(_1) }
+      unraked = current && current.rake_files.nil? == rake
+      return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced, reading, helpers: helpers) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading, helpers: helpers, rake: rake) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       File.write(File.join(@root, FACTS), refreshed.to_json)
@@ -394,7 +402,8 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Array[String], Declarations) -> Array[Facts::Reference]
     def unknown_references(checked, declared)
-      sources = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      # A Rake file names the classes of Rake, which the boot does not load.
+      sources = checked.select { _1.end_with?(".rb") || RakeFiles.file?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
       outlines = sources.flat_map { Outline.of(_1, hooks: HOOKS) }
       outlined = outlines.map(&:name).uniq
       defined = Set.new(outlined)
@@ -486,7 +495,7 @@ module Sigfactory
               end
             end
           end
-          Outline.of(text, hooks: HOOKS, path: path)
+          Outline.of(text, hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
             next unless facts.namespace(found.name)

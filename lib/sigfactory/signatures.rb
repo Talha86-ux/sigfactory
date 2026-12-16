@@ -4,6 +4,7 @@
 require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
+require_relative "rake_files"
 require_relative "guards"
 require_relative "outline"
 require_relative "parameters"
@@ -305,6 +306,9 @@ module Sigfactory
     # Where the singleton class of Rails.application is declared, for an
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH = "_application_object.rbs" #: String
+    # Where the class the checker reads a Rake file's top level as is
+    # declared (RakeFiles).
+    RAKE_PATH = "_rake.rbs" #: String
     GUARDS = "Sigfactory::Guards" #: String
     POLYMORPHIC_ROUTES = %w[polymorphic_url polymorphic_path edit_polymorphic_url edit_polymorphic_path new_polymorphic_url new_polymorphic_path].freeze #: Array[String]
 
@@ -894,7 +898,7 @@ module Sigfactory
         # The rules of Rails' test classes hold only where the contracts
         # that stand on the bodies of the rule stand in the app.
         unrouted = ROUTED_TESTS.to_h { [_1, Contracts.unrouted(contracts, facts.bodies, _1)] }
-        merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }), declared, outlines,
+        merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }).raked, declared, outlines,
                                   unrouted.select { _2.nil? }.keys)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
@@ -2338,6 +2342,8 @@ module Sigfactory
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
+        extends = @facts.rake_files&.extends || []
+        texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?
         @facts.patches.each do |patch|
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text

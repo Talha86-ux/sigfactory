@@ -100,8 +100,11 @@ module Sigfactory
     # @rbs checked: Array[String]
     # helpers lists each file a test helper requires, with the helper.
     # @rbs helpers: Array[[String, String]]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]]) -> Facts
+    # rake says whether the checked files hold a Rake file, so Reflect
+    # reads how Rake runs one.
+    # @rbs rake: bool
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool) -> Facts
 
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.

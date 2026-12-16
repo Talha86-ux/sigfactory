@@ -55,6 +55,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @raking: bool
+
     @templates: Hash[String, Templates::Read]
 
     @loaded: bool
@@ -233,6 +235,18 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     # : (Array[Templates::Read]) -> void
     def templating: (Array[Templates::Read]) -> void
+
+    # Has the checker read each Rake file as the body of a method of
+    # RakeFiles::MAIN, whose signature includes the modules Rake extends
+    # main with, where on is true. Until then it reads them as they are.
+    # @rbs on: bool
+    # : (bool) -> void
+    def raking: (bool) -> void
+
+    # The Rake files the checker reads as they are though raking is on,
+    # each with the reason.
+    # : () -> Hash[String, String]
+    def rake_files_unwrapped: () -> Hash[String, String]
 
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a

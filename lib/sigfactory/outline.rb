@@ -687,7 +687,9 @@ module Sigfactory
         node.compact_child_nodes.each do |child|
           inner = state
           if child.is_a?(Prism::BlockNode) && !record_maker(node)
-            inner = state == :read && hook?(node, hooks) ? :hook : :block
+            # A hook with no receiver at the top yields where it is written,
+            # so the outline reads its block as the top, defs and all.
+            inner = state == :read && hook?(node, hooks) ? (owner.nil? && node.is_a?(Prism::CallNode) && node.receiver.nil? ? :read : :hook) : :block
           end
           queue << [child, owner, inner]
         end
@@ -702,6 +704,7 @@ module Sigfactory
     #: (Prism::Node, Array[String]) -> bool
     def self.hook?(node, hooks)
       return false unless node.is_a?(Prism::CallNode)
+      return node.block.is_a?(Prism::BlockNode) && hooks.include?(node.name.to_s) if node.receiver.nil?
 
       current = node #: Prism::CallNode
       chain = [] #: Array[String]
@@ -1003,12 +1006,17 @@ module Sigfactory
         names.compact.uniq.each { put(frame.builder, false, _1, "public", [], Object.new) }
       end
 
-      # A call the caller says runs its block, such as a load hook.
+      # A call the caller says runs its block, such as a load hook. A
+      # name with no receiver, such as Rake's `namespace`, is a call on
+      # self whose block runs where it is written.
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> bool
       def hook?(node)
+        return false unless node.block.is_a?(Prism::BlockNode)
+        return @hooks.include?(node.name.to_s) if node.receiver.nil?
+
         receiver = chain(node.receiver)
-        !receiver.nil? && node.block.is_a?(Prism::BlockNode) && @hooks.include?("#{receiver}.#{node.name}")
+        !receiver.nil? && @hooks.include?("#{receiver}.#{node.name}")
       end
 
       # A receiver as written: a constant, or calls without arguments on
@@ -1024,7 +1032,12 @@ module Sigfactory
 
       # The classes, modules, and constants of a hook's block. Its methods
       # and macros run on whatever self the hook gives, which the text does
-      # not settle, so they are passed over.
+      # not settle, so they are passed over: a load hook runs its block
+      # with instance_eval, which makes a def there the base's own. A hook
+      # with no receiver yields to its block where it is written, so a def
+      # in it at the top of the text is the top level's, a private method
+      # of Object, as Ruby makes a def in a block it does not evaluate on
+      # another object.
       # @rbs node: Prism::CallNode
       # @rbs frame: Frame?
       #: (Prism::CallNode, Frame?) -> void
@@ -1035,6 +1048,7 @@ module Sigfactory
         body.body.each do |inner|
           case inner
           when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then statement(inner, frame)
+          when Prism::DefNode then top_level(inner) if frame.nil? && node.receiver.nil?
           when Prism::CallNode then hooked(inner, frame) if hook?(inner)
           end
         end

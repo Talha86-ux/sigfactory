@@ -49,12 +49,13 @@ module Sigfactory
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
-    :test_libraries #: Array[Facts::TestLibrary]?
+    :test_libraries, #: Array[Facts::TestLibrary]?
+    :rake_files #: Facts::RakeFiles?
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 61 #: Integer
+    FORMAT = 62 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -491,6 +492,35 @@ module Sigfactory
       added.empty? ? self : with(outside: [*outside, *added])
     end
 
+# How the app's Rake files run, where the checked files hold one (a
+# `.rake` file or a Rakefile): Rake loads each with `load`, so its top
+# level runs on Ruby's main object, which Rake's own file extends with
+# its DSL. The app's boot does not load Rake, so Reflect required it
+# once every other fact was read, in a child that cannot reach a
+# database, and kept the modules main is extended with from then on
+# (extends), with the classes and modules those mix in and the ones the
+# checked code names that answer only once Rake is loaded (outside).
+# gem is the gem that holds the file, nil where none does, and skipped
+# or error say why Reflect did not require it, or what the require
+# raised; then extends and outside are empty.
+RakeFiles = Data.define(
+  :gem, #: String?
+  :skipped, #: String?
+  :error, #: String?
+  :extends, #: Array[String]
+  :outside #: Array[Outside]
+)
+
+# The facts with the outside classes and modules Rake's load gives
+# among the outside ones, less the ones the boot read already.
+#: () -> Facts
+def raked
+  found = rake_files or return self
+  known = (outside || []).to_set { _1.namespace.name }
+  added = found.outside.reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
+  added.empty? ? self : with(outside: [*outside, *added])
+end
+
     # The modules the test libraries answer for, in their order.
     #: () -> Array[String]
     def test_modules = (test_libraries || []).flat_map(&:modules)
@@ -816,7 +846,8 @@ module Sigfactory
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value) } }
+        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value) } },
+        rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } }
       }
     end
 
@@ -901,7 +932,8 @@ module Sigfactory
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| Body.new(gem: item.fetch("gem", String), version: item.optional("version", String), path: item.fetch("path", String), key: item.fetch("key", String),
-                                                                           digest: item.optional("digest", String), state: item.one_of("state", BODY_STATES), detail: item.optional("detail", String)) }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }) }
+                                                                           digest: item.optional("digest", String), state: item.one_of("state", BODY_STATES), detail: item.optional("detail", String)) }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }) },
+          rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) }
         )
       end
 

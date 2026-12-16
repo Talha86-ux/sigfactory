@@ -54,6 +54,51 @@ class CheckScriptsTest < Minitest::Test
     end
   end
 
+  # Rake loads a Rake file with `load`, so its top level runs on main,
+  # which Rake extends with its DSL, and a def in a namespace's block is
+  # the top level's. The checker reads the file so, and still checks the
+  # code in the tasks. A file whose first line holds code is read as it
+  # is, and untyped says why.
+  def test_a_rake_file_runs_on_main_with_rakes_dsl
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_scripts = true\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "lib/tasks"))
+      File.write(File.join(dir, "lib/tasks/orders.rake"), <<~RUBY)
+        # frozen_string_literal: true
+
+        namespace :orders do
+          desc "Tidy the orders"
+          task tidy: :environment do
+            raise "closed" unless open_for_tidying?
+            Order.where(statsu: "pending")
+          end
+
+          def open_for_tidying?
+            true
+          end
+        end
+
+        Rake::Task["orders:tidy"].enhance
+      RUBY
+      File.write(File.join(dir, "lib/tasks/plain.rake"), "Order.where(totl: 1)\n")
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["lib/tasks/orders.rake:7", "lib/tasks/plain.rake:1"], out.lines.grep(/has no column/).map { _1[/\A[^:]+:\d+/] }.sort, out
+      assert_empty out.lines.grep(/lib\/tasks\/orders\.rake/).grep_v(/has no column/), out
+      assert_empty out.lines.grep(/\ARakefile/), out
+      # A frozen check reads the Rake files the same way.
+      _, frozen, = Shop.sigfactory(dir, "check", "--no-baseline", "--frozen")
+      assert_equal out.lines.grep(/lib\/tasks/), frozen.lines.grep(/lib\/tasks/), frozen
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      assert_includes facts.rake_files&.extends, "Rake::DSL"
+
+      _, untyped, = Shop.sigfactory(dir, "untyped")
+      assert_includes untyped, "lib/tasks/plain.rake"
+    end
+  end
+
   # With no target that checks app/, nothing reads them, and untyped says
   # why the switch does nothing.
   def test_no_target_that_checks_app_leaves_them_unread_with_the_reason

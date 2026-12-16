@@ -504,7 +504,9 @@ module Sigfactory
       # : (Prism::CallNode, Frame) -> void
       def let: (Prism::CallNode, Frame) -> void
 
-      # A call the caller says runs its block, such as a load hook.
+      # A call the caller says runs its block, such as a load hook. A
+      # name with no receiver, such as Rake's `namespace`, is a call on
+      # self whose block runs where it is written.
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> bool
       def hook?: (Prism::CallNode) -> bool
@@ -517,7 +519,12 @@ module Sigfactory
 
       # The classes, modules, and constants of a hook's block. Its methods
       # and macros run on whatever self the hook gives, which the text does
-      # not settle, so they are passed over.
+      # not settle, so they are passed over: a load hook runs its block
+      # with instance_eval, which makes a def there the base's own. A hook
+      # with no receiver yields to its block where it is written, so a def
+      # in it at the top of the text is the top level's, a private method
+      # of Object, as Ruby makes a def in a block it does not evaluate on
+      # another object.
       # @rbs node: Prism::CallNode
       # @rbs frame: Frame?
       # : (Prism::CallNode, Frame?) -> void

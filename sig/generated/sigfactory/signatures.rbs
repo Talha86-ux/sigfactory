@@ -244,6 +244,10 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
 
+    # Where the class the checker reads a Rake file's top level as is
+    # declared (RakeFiles).
+    RAKE_PATH: String
+
     GUARDS: String
 
     POLYMORPHIC_ROUTES: Array[String]

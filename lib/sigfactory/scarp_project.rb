@@ -432,7 +432,7 @@ module Sigfactory
     #: () { (String) -> [String, String, Process::Status] } -> [String, String, Process::Status]
     def in_checked_root(&block)
       changed = {} #: Hash[String, String]
-      Dir.glob("**/*.rb", base: @root).each do |file|
+      Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root).each do |file|
         next unless @steep.targets.any? { _1.possible_source_file?(Pathname(file)) }
 
         text = source(file)

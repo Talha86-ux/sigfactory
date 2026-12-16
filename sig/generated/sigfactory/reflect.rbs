@@ -230,6 +230,34 @@ module Sigfactory
     # : (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.test_libraries: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
 
+    # How the app's Rake files run, as asked: the feature that Rake's
+    # command requires is required, where it is a lib file of a gem in the
+    # app's bundle, and the modules Ruby's main object is extended with
+    # from then on are kept, since Rake loads a Rake file with `load` and
+    # its top level runs on main. Those modules, what they mix in, and the
+    # classes and modules the checked code names that answer only once the
+    # feature is loaded, such as Rake::Task, are described as outside ones
+    # less the ones read already. As with the test libraries, the require
+    # runs in a child process that cannot reach a database, and only plain
+    # names come back.
+    # @rbs asked: Hash[String, untyped]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # @rbs missing: Array[Hash[String, untyped]]
+    # : (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Hash[Symbol, untyped]?
+    def self.rake_files: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Hash[Symbol, untyped]?
+
+    # What the child writes back for rake_files.
+    # @rbs feature: String
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # @rbs missing: Array[Hash[String, untyped]]
+    # @rbs empty: Hash[Symbol, untyped]
+    # : (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    def self.rake_load: (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.
     # @rbs expected: Hash[String, String]
@@ -1367,6 +1395,12 @@ module Sigfactory
       # A require can load the module without mixing it into the adapter.
       # : () -> bool
       def rspec_mocks?: () -> bool
+
+      # The modules an object is extended with, by name, beyond what its
+      # class brings: Rake's main, for one, is extended with Rake's DSL.
+      # @rbs object: untyped
+      # : (untyped) -> Array[String]
+      def extended: (untyped) -> Array[String]
 
       private
 

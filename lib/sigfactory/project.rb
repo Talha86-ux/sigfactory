@@ -13,6 +13,7 @@ require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
+require_relative "rake_files"
 require_relative "unchecked"
 
 module Sigfactory
@@ -73,6 +74,7 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @raking: bool
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
@@ -166,6 +168,7 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
+      @raking = false
       @templates = {}
       @loaded = false
       @checked = Set.new
@@ -355,6 +358,27 @@ module Sigfactory
       @templates = reads.to_h { [_1.checked, _1] }
     end
 
+    # Has the checker read each Rake file as the body of a method of
+    # RakeFiles::MAIN, whose signature includes the modules Rake extends
+    # main with, where on is true. Until then it reads them as they are.
+    # @rbs on: bool
+    #: (bool) -> void
+    def raking(on)
+      @raking = on
+    end
+
+    # The Rake files the checker reads as they are though raking is on,
+    # each with the reason.
+    #: () -> Hash[String, String]
+    def rake_files_unwrapped
+      return {} unless @raking
+
+      checked_files.select { RakeFiles.file?(_1) }.filter_map do |path|
+        _, reason = RakeFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"))
+        [path, reason] if reason
+      end.to_h
+    end
+
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
@@ -365,6 +389,7 @@ module Sigfactory
       return template.text if template
 
       text = File.read(File.join(@root, path), encoding: "UTF-8")
+      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
       notes = @unsaved_at[path]
@@ -1268,7 +1293,9 @@ module Sigfactory
     #: () -> Hash[Pathname, Array[untyped]]
     def load
       changes = {} #: Hash[Pathname, Array[untyped]]
-      Dir.glob("**/*.{rb,rbs}", base: @root).each do |file|
+      # A Rake file is read as the body of a method (raking), so it goes in
+      # with the Ruby files.
+      Dir.glob(["**/*.{rb,rbs}", *RakeFiles::PATTERNS], base: @root).each do |file|
         path = Pathname(file)
         next unless @steep.targets.any? { _1.possible_source_file?(path) || _1.possible_signature_file?(path) }
 

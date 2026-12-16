@@ -338,7 +338,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 61,
+        sigfactory: 62,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -396,6 +396,7 @@ def self.check_scripts = @check_scripts
       end
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
+      facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       File.write(path, JSON.generate(facts))
     end
 
@@ -457,6 +458,76 @@ def self.check_scripts = @check_scripts
       from.close
       Process.wait(pid)
       JSON.parse(text, symbolize_names: true)
+    end
+
+    # How the app's Rake files run, as asked: the feature that Rake's
+    # command requires is required, where it is a lib file of a gem in the
+    # app's bundle, and the modules Ruby's main object is extended with
+    # from then on are kept, since Rake loads a Rake file with `load` and
+    # its top level runs on main. Those modules, what they mix in, and the
+    # classes and modules the checked code names that answer only once the
+    # feature is loaded, such as Rake::Task, are described as outside ones
+    # less the ones read already. As with the test libraries, the require
+    # runs in a child process that cannot reach a database, and only plain
+    # names come back.
+    # @rbs asked: Hash[String, untyped]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Hash[Symbol, untyped]?
+    def self.rake_files(asked, reader, declared, known, missing)
+      return nil unless asked
+
+      feature = asked.fetch("feature") #: String
+      none = [] #: Array[untyped]
+      empty = { gem: nil, skipped: nil, error: nil, extends: none, outside: none } #: Hash[Symbol, untyped]
+      return empty.merge(skipped: "this Ruby cannot fork a process that keeps the database away") unless Process.respond_to?(:fork)
+
+      from, to = IO.pipe
+      pid = fork do
+        from.close
+        found = begin
+          refuse_databases
+          rake_load(feature, reader, declared, known, missing, empty)
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          empty.merge(error: e.class.name)
+        end
+        to.write(JSON.generate(found))
+        to.close
+        exit!(0)
+      end
+      to.close
+      text = from.read
+      from.close
+      Process.wait(pid)
+      JSON.parse(text, symbolize_names: true)
+    end
+
+    # What the child writes back for rake_files.
+    # @rbs feature: String
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # @rbs missing: Array[Hash[String, untyped]]
+    # @rbs empty: Hash[Symbol, untyped]
+    #: (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    def self.rake_load(feature, reader, declared, known, missing, empty)
+      spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+      return empty.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
+
+      begin
+        require feature
+      rescue DatabaseRefused, ActiveRecord::ConnectionNotEstablished
+        return empty.merge(gem: spec.name, skipped: "it touched the database on require")
+      rescue ScriptError, StandardError, SystemExit => e
+        return empty.merge(gem: spec.name, error: e.class.name)
+      end
+      extends = reader.extended(TOPLEVEL_BINDING.receiver)
+      booted = known.to_set { _1.dig(:namespace, :name) }
+      answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq
+      outside = reader.outside([], declared, extends + answered).reject { booted.include?(_1.dig(:namespace, :name)) }
+      empty.merge(gem: spec.name, extends: extends, outside: outside)
     end
 
     # Compare literal directory names and choices only. Never run a
@@ -3271,6 +3342,15 @@ def self.check_scripts = @check_scripts
         adapter = lookup("RSpec::Core::MockingAdapters::RSpec")
         methods = lookup("RSpec::Mocks::ExampleMethods")
         !!(adapter && methods && adapter.include?(methods))
+      end
+
+      # The modules an object is extended with, by name, beyond what its
+      # class brings: Rake's main, for one, is extended with Rake's DSL.
+      # @rbs object: untyped
+      #: (untyped) -> Array[String]
+      def extended(object)
+        singleton = object.singleton_class
+        direct(singleton.ancestors.take_while { !_1.equal?(object.class) } - [singleton])
       end
 
       private

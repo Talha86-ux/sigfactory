@@ -244,6 +244,9 @@ module Sigfactory
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false)
+      # The signatures declare RakeFiles::MAIN only where Reflect saw what
+      # Rake extends main with.
+      project.raking(!(facts&.rake_files&.extends || []).empty?)
       project.added_libraries != added || tests || db || scripts
     end
 
@@ -252,6 +255,8 @@ module Sigfactory
     #: (Project, Declarations) -> Facts
     def fresh_facts(project, declared)
       facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
+      # The second read of declared_facts reads the Rake files' facts.
+      project.raking(!(facts.rake_files&.extends || []).empty?)
       @workspace.with_checked(facts, project.checked_files)
     end
 
@@ -1080,6 +1085,15 @@ module Sigfactory
               else
                 []
               end #: Array[[String, Facts::Untyped]]
+      rake = facts.rake_files
+      raking = if rake && rake.extends.empty?
+                 why = rake.skipped || (rake.error && "requiring #{RakeFiles::FEATURE} raised #{rake.error}") || "Rake extends main with nothing"
+                 [[Init::STEEPFILE, Facts::Untyped.new(subject: "Rake files", reason: "#{why}, so the checker reads their top level as Object", fix: nil, library: nil)]]
+               else
+                 project.rake_files_unwrapped.map do |path, why|
+                   [path, Facts::Untyped.new(subject: "Rake file", reason: "#{why}, so the checker reads its top level as Object, not as Rake's main", fix: nil, library: nil)]
+                 end
+               end #: Array[[String, Facts::Untyped]]
       reads = [] #: Array[Guards::Refusal]
       _, refusals = guarded_code(project, facts, declared, sources, [], reads:)
       guarding = refusals.map do |refusal|
@@ -1091,7 +1105,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

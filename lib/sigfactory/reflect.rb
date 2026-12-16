@@ -530,6 +530,20 @@ def self.check_scripts = @check_scripts
       empty.merge(gem: spec.name, extends: extends, outside: outside)
     end
 
+    # A library can define a module without enabling its feature. Read
+    # the filters as data so no example group or application hook runs.
+    # @rbs entries: untyped
+    # @rbs name: String
+    # @rbs type: String
+    #: (untyped, String, String) -> bool
+    def self.registered_group?(entries, name, type)
+      return false unless entries.is_a?(Array)
+
+      entries.any? do |mod, filters|
+        mod.is_a?(Module) && Namespaces::MODULE_NAME.bind_call(mod) == name && filters == { type: type.to_sym }
+      end
+    end
+
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.
     # @rbs expected: Hash[String, String]
@@ -617,8 +631,13 @@ def self.check_scripts = @check_scripts
         # modules that every group receives, even when boot loaded them.
         groups = [] #: Array[String]
         if feature == "rspec/rails" && spec.name == "rspec-rails"
-          names = asked.fetch("groups") #: Array[String]
-          groups = names.select { reader.holds?(_1) }
+          names = asked.fetch("groups") #: Hash[String, String]
+          shared = asked.fetch("shared") #: Array[String]
+          config = Object.const_get("RSpec").instance_variable_get(:@configuration)
+          entries = config&.instance_variable_get(:@include_modules)&.instance_variable_get(:@items_and_filters)
+          groups = shared.select { reader.holds?(_1) } + names.filter_map do |type, name|
+            name if reader.holds?(name) && registered_group?(entries, name, type)
+          end
           entry[:group_modules] = groups
           answers = bodies(asked.fetch("group_bodies"), Dir.pwd) || []
           # The directory table is a constant, outside the reviewed

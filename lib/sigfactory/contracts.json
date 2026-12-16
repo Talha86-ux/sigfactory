@@ -11228,12 +11228,14 @@
       ],
       "spec_groups": {
         "controller": "RSpec::Rails::ControllerExampleGroup",
+        "mailbox": "RSpec::Rails::MailboxExampleGroup",
         "helper": "RSpec::Rails::HelperExampleGroup",
         "request": "RSpec::Rails::RequestExampleGroup",
         "routing": "RSpec::Rails::RoutingExampleGroup",
         "feature": "RSpec::Rails::FeatureExampleGroup"
       },
       "spec_folders": {
+        "mailboxes": "mailbox",
         "controllers": "controller",
         "helpers": "helper",
         "requests": "request",

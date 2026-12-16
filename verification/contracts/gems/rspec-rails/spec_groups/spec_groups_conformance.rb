@@ -7,9 +7,10 @@ require_relative "spec_groups"
 
 # The Rails meta gem also needs Bundler, which has no archive in the lock.
 # RSpec Rails already brings in Railties and Action Pack.
-Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rspec-rails]) do |check|
+Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rspec-rails actionmailbox]) do |check|
   require "rails"
   require "action_controller/railtie"
+  require "action_mailbox"
   # A browser adapter may ask for a Rack endpoint when it loads.
   # Give it an empty shop without booting an application or serving a request.
   class ParcelShop < Rails::Application
@@ -28,6 +29,11 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rsp
     # The concerns the module recorded come into the group ahead of it,
     # though the module's own ancestors need not show them.
     mod = Object.const_get(names.first)
+    check.holds("the module is registered for #{type} alone") do
+      config.instance_variable_get(:@include_modules).instance_variable_get(:@items_and_filters).any? do |item, filters|
+        item.equal?(mod) && filters == { type: type.to_sym }
+      end
+    end
     depended = mod.instance_variable_get(:@_dependencies) || []
     check.holds("the #{type} group includes the concerns its module depends on, ahead of it") do
       ancestors = group.ancestors

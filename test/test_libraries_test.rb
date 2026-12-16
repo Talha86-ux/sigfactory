@@ -38,6 +38,14 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  def test_a_module_alone_does_not_enable_a_group
+    require "sigfactory/reflect"
+    refute Sigfactory::Reflect.registered_group?(nil, "Enumerable", "mailbox")
+    refute Sigfactory::Reflect.registered_group?([[Enumerable, { type: :request }]], "Enumerable", "mailbox")
+    refute Sigfactory::Reflect.registered_group?([[Enumerable, { type: :mailbox, slow: true }]], "Enumerable", "mailbox")
+    assert Sigfactory::Reflect.registered_group?([[Enumerable, { type: :mailbox }]], "Enumerable", "mailbox")
+  end
+
   def test_a_group_uses_the_helper_rule_only_for_a_missing_type_and_reviewed_bodies
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -181,8 +189,18 @@ class TestLibrariesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
-      %w[requests controllers].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
+      # The shop has the gem, but normally does not load the engine.
+      File.open(File.join(dir, "config/application.rb"), "a") { _1.puts 'require "action_mailbox"' }
+      %w[requests controllers mailboxes].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
       File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\nRSpec.configure do |config|\n  config.infer_spec_type_from_file_location!\nend\n")
+      File.write(File.join(dir, "spec/mailboxes/parcel_mailbox_spec.rb"), <<~RUBY)
+        RSpec.describe "parcel" do
+          it "delivers" do
+            expect(process({})).to have_been_delivered
+            expect(process({})).not_to have_bounced
+          end
+        end
+      RUBY
       File.write(File.join(dir, "spec/requests/orders_spec.rb"), <<~RUBY)
         RSpec.describe "orders" do
           it "shows" do

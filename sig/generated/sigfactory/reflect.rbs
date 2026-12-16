@@ -258,6 +258,14 @@ module Sigfactory
     # : (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
     def self.rake_load: (String, Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
 
+    # A library can define a module without enabling its feature. Read
+    # the filters as data so no example group or application hook runs.
+    # @rbs entries: untyped
+    # @rbs name: String
+    # @rbs type: String
+    # : (untyped, String, String) -> bool
+    def self.registered_group?: (untyped, String, String) -> bool
+
     # Compare literal directory names and choices only. Never run a
     # regular expression from the application.
     # @rbs expected: Hash[String, String]

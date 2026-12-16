@@ -583,7 +583,7 @@ module Sigfactory
     #: (?Array[String], ?roots: bool) -> Array[Query]
     def queries(paths = [], roots: false)
       load.keys.sort.flat_map do |path|
-        next [] unless path.extname == ".rb" && (paths.empty? || paths.include?(path.to_s))
+        next [] unless service.source_files.key?(path) && (paths.empty? || paths.include?(path.to_s))
 
         source_queries(path, roots:)
       end.map { in_template(_1) }
@@ -1293,9 +1293,9 @@ module Sigfactory
     #: () -> Hash[Pathname, Array[untyped]]
     def load
       changes = {} #: Hash[Pathname, Array[untyped]]
-      # A Rake file is read as the body of a method (raking), so it goes in
-      # with the Ruby files.
-      Dir.glob(["**/*.{rb,rbs}", *RakeFiles::PATTERNS], base: @root).each do |file|
+      # A check pattern can name a script without a Ruby extension.
+      # Let Steep find those files so its ignores still apply.
+      (Dir.glob("**/*.{rb,rbs}", base: @root) | checked_files).each do |file|
         path = Pathname(file)
         next unless @steep.targets.any? { _1.possible_source_file?(path) || _1.possible_signature_file?(path) }
 
@@ -1322,7 +1322,7 @@ module Sigfactory
     def checked_sources(paths)
       load unless @loaded
       service.source_files.keys.sort.select do |path|
-        next false unless path.extname == ".rb" && (paths.empty? || paths.include?(path.to_s))
+        next false unless paths.empty? || paths.include?(path.to_s)
         # A template's method is no method of the app.
         next false if @templates.key?(path.to_s)
 

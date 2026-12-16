@@ -64,10 +64,10 @@ class ViewVariablesTest < Minitest::Test
     Sigfactory::Results::Variable.new(owner:, name:, type:, reason:)
   end
 
-  def decide(templates, text: PARCELS, actions: %w[show index edit update], rows: [row("::Parcel")], controllers: nil, files: {})
+  def decide(templates, text: PARCELS, actions: %w[show index edit update], rows: [row("::Parcel")], controllers: nil, files: {}, writes: [])
     controllers ||= [controller(text, actions)]
     texts = { "app/controllers/parcels_controller.rb" => text, **files }
-    Sigfactory::ViewVariables.decide(texts, facts(controllers), templates, rows).to_h { [[_1.owner, _1.name], [_1.type, _1.reason]] }
+    Sigfactory::ViewVariables.decide(texts, facts(controllers), templates, rows, writes).to_h { [[_1.owner, _1.name], [_1.type, _1.reason]] }
   end
 
   def test_a_template_its_action_writes_before_its_end_reads_the_controllers_type
@@ -141,11 +141,24 @@ class ViewVariablesTest < Minitest::Test
     assert_equal [nil, "ParcelsController never writes it, #{LEFT}"], decide([show], rows: []).fetch([VIEW, "@parcel"])
   end
 
-  def test_the_controllers_type_keeps_its_nil
-    found = decide([template("app/views/parcels/show.html.erb", "@parcel.weight\n")], rows: [row("::Parcel | nil")])
+def write(type, line: 4)
+  Sigfactory::Results::Assignment.new(path: "app/controllers/parcels_controller.rb", line:, owner: "::ParcelsController", name: "@parcel", type:,
+                                      within: "show", singleton: false)
+end
 
-    assert_equal ["::Parcel | nil", nil], found.fetch([VIEW, "@parcel"])
-  end
+def test_the_view_drops_the_nil_of_a_read_before_any_write
+  show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+  assert_equal ["::Parcel", nil], decide(show, rows: [row("::Parcel | nil")], writes: [write("::Parcel")]).fetch([VIEW, "@parcel"])
+end
+
+def test_the_view_keeps_the_nil_of_a_written_value
+  show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+  rows = [row("::Parcel | nil")]
+
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:).fetch([VIEW, "@parcel"])
+end
 
   def test_a_mailer_renders_at_mail
     mailer = <<~RUBY

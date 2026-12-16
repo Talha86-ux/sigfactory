@@ -946,7 +946,7 @@ module Sigfactory
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
                                       ancestors: ancestors)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
-        variables += view_variables(texts, facts, variables)
+        variables += view_variables(texts, facts, variables, assignments)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written),
@@ -979,11 +979,12 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs variables: Array[Results::Variable]
-    #: (Hash[String, String], Facts, Array[Results::Variable]) -> Array[Results::Variable]
-    def view_variables(texts, facts, variables)
+    # @rbs assignments: Array[Results::Assignment]
+    #: (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+    def view_variables(texts, facts, variables, assignments)
       return [] if facts.templates.none?(&:code) || Contracts.unrendered(@contracts, facts.bodies, Templates::RENDER)
 
-      ViewVariables.decide(texts, facts, Templates.viewed(facts, @contracts), variables)
+      ViewVariables.decide(texts, facts, Templates.viewed(facts, @contracts), variables, assignments)
     end
 
     # The decisions RESULTS holds for the key, nil when it holds none or

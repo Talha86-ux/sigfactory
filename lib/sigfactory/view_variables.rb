@@ -70,9 +70,10 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs templates: Array[Facts::Template]
     # @rbs variables: Array[Results::Variable]
-    #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable]) -> Array[Results::Variable]
-    def self.decide(texts, facts, templates, variables)
-      Decision.new(texts, facts, templates, variables).variables
+    # @rbs assignments: Array[Results::Assignment]
+    #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+    def self.decide(texts, facts, templates, variables, assignments)
+      Decision.new(texts, facts, templates, variables, assignments).variables
     end
 
     # What a call of `render` renders, from its arguments.
@@ -150,13 +151,16 @@ module Sigfactory
       # @rbs @written: Set[String]
       # @rbs @by_path: Hash[String, Facts::Template]
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
+      # @rbs @writes: Hash[String, Array[Results::Assignment]]
 
       # @rbs texts: Hash[String, String]
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
       # @rbs variables: Array[Results::Variable]
-      #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable]) -> void
-      def initialize(texts, facts, templates, variables)
+      # @rbs assignments: Array[Results::Assignment]
+      #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment]) -> void
+      def initialize(texts, facts, templates, variables, assignments)
+        @writes = assignments.group_by(&:name)
         @facts = facts
         @templates = templates.select(&:code)
         @rows = variables.to_h { [[_1.owner, _1.name], _1] }
@@ -230,9 +234,10 @@ module Sigfactory
         types = owners.sort.map do |owner|
           row = row(owner, name)
           return [nil, "#{owner.delete_prefix("::")} never writes it, #{left}"] unless row
-          return [nil, "#{owner.delete_prefix("::")} leaves #{name} untyped, #{left}"] unless row.type
+          type = row.type
+          return [nil, "#{owner.delete_prefix("::")} leaves #{name} untyped, #{left}"] unless type
 
-          row.type
+          written(row, type)
         end
         return [nil, "no controller renders a template of #{view.delete_prefix("::")} that reads it, #{left}"] if types.empty?
 
@@ -510,7 +515,24 @@ module Sigfactory
         nil
       end
 
-      # Whether a template is a partial: its file name starts with an
+      # The type of the values the row's class and the classes below it
+      # write. The row adds nil where a method may read the variable before
+      # any write, but every render a template runs in comes after a write,
+      # so nil stays only where a written value can be nil.
+      # @rbs row: Results::Variable
+      # @rbs type: String
+      #: (Results::Variable, String) -> String
+      def written(row, type)
+        writes = @writes.fetch(row.name, []).select { _1.owner && @code.chain(_1.owner.to_s).include?(row.owner) }
+        return type if writes.empty?
+
+        nilable = writes.any? { |write| Results.arms(write.type).any? { _1 == "nil" || _1.end_with?("?") } }
+        arms = Results.arms(type)
+        arms -= ["nil"] unless nilable
+        Results.union(arms)
+      end
+      
+# Whether a template is a partial: its file name starts with an
       # underscore.
       # @rbs template: Facts::Template
       #: (Facts::Template) -> bool

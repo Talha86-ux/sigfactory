@@ -421,8 +421,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs variables: Array[Results::Variable]
-    # : (Hash[String, String], Facts, Array[Results::Variable]) -> Array[Results::Variable]
-    def view_variables: (Hash[String, String], Facts, Array[Results::Variable]) -> Array[Results::Variable]
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+    def view_variables: (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
 
     # The decisions RESULTS holds for the key, nil when it holds none or
     # holds them for other inputs.

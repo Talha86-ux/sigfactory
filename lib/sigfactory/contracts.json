@@ -751,7 +751,8 @@
           "path": "lib/action_view/helpers/rendering_helper.rb",
           "key": "ActionView::Helpers::RenderingHelper#render@0",
           "bodies": [
-            "dd3264aa9c781f9b9b8d30ec2f1a457fa46c132c443d279c11c5a98dee8ea8d4"
+            "dd3264aa9c781f9b9b8d30ec2f1a457fa46c132c443d279c11c5a98dee8ea8d4",
+            "f9d78ce8017467a863186f56e3d8f285503fb0fa84a043973cadbc6ba22ca8e7"
           ]
         },
         {
@@ -783,6 +784,7 @@
           "path": "lib/action_view/renderer/renderer.rb",
           "key": "ActionView::Renderer#render_to_object@0",
           "bodies": [
+            "3b67769af3fbce34be1de32741a1305de916fbd22fa565348f780652b1ca2b3f",
             "4aaf8f898274bab91504ab39af7afab1eb8ce073369fee0808982c105bc67f82"
           ]
         },
@@ -887,7 +889,8 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#_render_template@0",
           "bodies": [
-            "55afda497afba5a97c41bdc53c61b3c9cf6d46273db1027d2e5312ded52c2971"
+            "55afda497afba5a97c41bdc53c61b3c9cf6d46273db1027d2e5312ded52c2971",
+            "6ece129c60122b686fe7431db76355c074d1e8fe3d4a4dd4bf8ca7bc64242d1e"
           ]
         },
         {

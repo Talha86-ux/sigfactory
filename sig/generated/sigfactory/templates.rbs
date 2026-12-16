@@ -41,6 +41,21 @@ module Sigfactory
       def members: () -> [ :path, :checked, :text, :lines ]
     end
 
+    # The method a template calls with `partial:` to render a partial into
+    # a Turbo Stream. Turbo renders the partial in the view that calls it,
+    # so the partial runs in the views of the templates that call it.
+    STREAM: String
+
+    # The templates of the facts, each with the views the app renders it
+    # in. A partial that a template renders only through STREAM is in that
+    # template's views where a contract sigfactory ships says what STREAM
+    # renders and stands in the app, and in the view of no one owner
+    # elsewhere: Reflect cannot tell the method of Turbo the app runs.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]
+    def self.viewed: (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]
+
     # The namespace of the views a partial of several owners runs in.
     SHARED: String
 
@@ -57,8 +72,9 @@ module Sigfactory
     # ".rb", and no file of the app is at that path: the text is handed to
     # the checker, never written into the app.
     # @rbs facts: Facts
-    # : (Facts) -> Array[Read]
-    def self.read: (Facts) -> Array[Read]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Array[Contracts::Contract]) -> Array[Read]
+    def self.read: (Facts, Array[Contracts::Contract]) -> Array[Read]
 
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment

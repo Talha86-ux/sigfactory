@@ -416,19 +416,34 @@ module Sigfactory
     # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.templates: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
 
+    # The owners a template runs in by the renders given, who renders it
+    # when it is a partial they reach, and the locals of a partial with no
+    # strict locals in those views.
+    # @rbs fact: Hash[Symbol, untyped]
+    # @rbs place: untyped
+    # @rbs partial: bool
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs places: Hash[String, untyped]
+    # @rbs rendered: Hash[String, Array[String?]]
+    # @rbs contexts: Hash[String, untyped]
+    # : (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views: (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [ Array[String], Array[String]?, Array[String]? ]
+
     # Who renders each partial by a name written as a literal, by the
     # partial's virtual path: the path of each template that renders it,
     # the controller or mailer that does in its own file, or nil where a
     # helper does, since a helper runs in any view that mixes it in.
     # Action View finds a name with no folder in the prefix of the code
     # that renders it, and then in application/. A name built at run time
-    # is not seen.
+    # is not seen. With streams, the `partial:` of an action of Turbo's
+    # stream builder called on `turbo_stream` counts too.
     # @rbs root: String
     # @rbs facts: Array[Hash[Symbol, untyped]]
     # @rbs places: Hash[String, untyped]
     # @rbs owners: Hash[String, String]
-    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String]) -> Hash[String, Array[String?]]
-    def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String]) -> Hash[String, Array[String?]]
+    # @rbs streams: bool
+    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[String?]]
+    def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[String?]]
 
     # The owners a partial runs in, from what renders it: each owner that
     # renders it, and the owners of each template that does. nil where
@@ -444,16 +459,36 @@ module Sigfactory
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
-    # string, which a template renders as a partial.
+    # string, which a template renders as a partial. With streams, also
+    # the name of a `partial:` option of a stream action (STREAM_ACTIONS)
+    # called on `turbo_stream`, whose first argument is a target and no
+    # partial.
     # @rbs node: untyped
     # @rbs bare: bool
+    # @rbs streams: bool
     # @rbs found: Array[String]
-    # : (untyped, bare: bool, ?found: Array[String]) -> Array[String]
-    def self.partial_names: (untyped, bare: bool, ?found: Array[String]) -> Array[String]
+    # : (untyped, bare: bool, ?streams: bool, ?found: Array[String]) -> Array[String]
+    def self.partial_names: (untyped, bare: bool, ?streams: bool, ?found: Array[String]) -> Array[String]
 
     # @rbs node: untyped
     # : (untyped) -> bool
     def self.render_name?: (untyped) -> bool
+
+    # The actions of Turbo's stream builder that render their `partial:`
+    # option, as the contract on turbo-rails names them.
+    STREAM_ACTIONS: Array[String]
+
+    # Whether a call is one of those actions on `turbo_stream`, the
+    # helper that makes the builder for the view it is called in.
+    # @rbs receiver: untyped
+    # @rbs name: untyped
+    # : (untyped, untyped) -> bool
+    def self.stream_action?: (untyped, untyped) -> bool
+
+    # Whether a node is a call of one of those actions on `turbo_stream`.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def self.stream_call?: (untyped) -> bool
 
     # The text of a string literal with no interpolation, else nil.
     # @rbs node: untyped

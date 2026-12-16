@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 10,
+  "sigfactory_contracts": 11,
   "digests": "tree-1",
   "contracts": [
     {
@@ -38,7 +38,8 @@
       "assumed": [
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionmailbox/mailbox_mail: ActionMailbox::Base#mail",
@@ -112,7 +113,8 @@
       "assumed": [
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Base#flash",
@@ -175,7 +177,8 @@
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Metal#session",
@@ -247,7 +250,8 @@
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#flash",
@@ -297,7 +301,8 @@
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#session",
@@ -356,7 +361,8 @@
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash",
@@ -419,7 +425,8 @@
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session",
@@ -491,7 +498,8 @@
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/helper_methods: forwards AbstractController::Helpers::ClassMethods#helper_method",
@@ -528,7 +536,8 @@
       ],
       "forwards": [
         "AbstractController::Helpers::ClassMethods#helper_method"
-      ]
+      ],
+      "renders": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#request",
@@ -588,7 +597,8 @@
       "assumed": [
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#response",
@@ -657,7 +667,8 @@
       "assumed": [
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "actionpack/strong_parameters: ActionController::StrongParameters#params",
@@ -693,7 +704,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activemodel/model_errors: ActiveModel::Validations#errors",
@@ -749,7 +761,8 @@
       "assumed": [
         "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}",
@@ -806,7 +819,8 @@
       "assumed": [
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}?",
@@ -844,7 +858,8 @@
       "assumed": [
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/blank_literals: FalseClass#blank?",
@@ -880,7 +895,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/blank_literals: FalseClass#present?",
@@ -916,7 +932,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/blank_literals: NilClass#blank?",
@@ -952,7 +969,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/blank_literals: NilClass#present?",
@@ -988,7 +1006,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/blank_literals: TrueClass#blank?",
@@ -1024,7 +1043,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/blank_literals: TrueClass#present?",
@@ -1060,7 +1080,8 @@
       ],
       "guards": [],
       "assumed": [],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "activesupport/delegations: forwards Module#delegate",
@@ -1087,7 +1108,8 @@
       "assumed": [],
       "forwards": [
         "Module#delegate"
-      ]
+      ],
+      "renders": []
     },
     {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
@@ -1128,7 +1150,8 @@
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
         "The test proxy applies the queued login or logout to the next request."
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!",
@@ -1289,7 +1312,8 @@
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
         "The test proxy applies the queued login or logout to the next request."
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#application",
@@ -1333,7 +1357,8 @@
         "The application keeps its configured route set with the helpers seen at boot.",
         "Each cached module still provides the helpers for the corresponding route set."
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#configuration",
@@ -1393,7 +1418,8 @@
         "The application keeps its configured route set with the helpers seen at boot.",
         "Each cached module still provides the helpers for the corresponding route set."
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
     },
     {
       "name": "railties/application_surface: Rails::Application#config",
@@ -1437,7 +1463,159 @@
         "The application keeps its configured route set with the helpers seen at boot.",
         "Each cached module still provides the helpers for the corresponding route set."
       ],
-      "forwards": []
+      "forwards": [],
+      "renders": []
+    },
+    {
+      "name": "turbo-rails/stream_partials: renders Turbo::StreamsHelper#turbo_stream",
+      "premises": [
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams_helper.rb",
+          "key": "Turbo::StreamsHelper#turbo_stream@0",
+          "bodies": [
+            "32b96b82ff755c9614c82d0c23f61f468c77c24141b1f82bd7562780b3c8163c"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#initialize@0",
+          "bodies": [
+            "82b686e9e1b8c25ea29c9d7bf326a32eb7fd310b6c4e768125784e01983dddf9"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#replace@0",
+          "bodies": [
+            "f8e01a14024105481a045dd5b79f5f9f093a7614fc6c2ad080aa50c3971ae87a"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#replace_all@0",
+          "bodies": [
+            "6d090a5386a886aec6bea09d3a1efff918a81e3ac4830413415b4ebb22e67cd8"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#update@0",
+          "bodies": [
+            "b33cead497611ebd6b1cc13759f215fd494ea314396b4aa9a36ae89f57ce7737"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#update_all@0",
+          "bodies": [
+            "4ed72caef87967de841f1433c9be808717726a4981a2f780844c763880adc852"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#append@0",
+          "bodies": [
+            "1995920c7208a5ebffd930578cfe67c8b76c5a32d18ffef4f51b3699ab805c09"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#append_all@0",
+          "bodies": [
+            "6083b5e9df756391a802cd126bafd837552f7bf3015515a7fde63cbb1c581924"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#prepend@0",
+          "bodies": [
+            "d63a4bba12b34264b2f9af2d5c9cd49efdcc272dbc3e6df9bb3ba424ebc25946"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#prepend_all@0",
+          "bodies": [
+            "39dfe008c69163a8220e9bf40adbcae764f483d061ae6278aeac849e1f9200fc"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#before@0",
+          "bodies": [
+            "cefd056a6f73ec658a8c09a44726fefc023b6f01aa8d1bf0b85596c1e984fdc5"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#before_all@0",
+          "bodies": [
+            "24eb6480cabfcea9d1c2ed322eb6b423a911af25bb2f5dcc6861af881c4c5719"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#after@0",
+          "bodies": [
+            "70bd483d66857229fab5df8651b4678f4564910603dc45bbf83772076d8f8b7e"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#after_all@0",
+          "bodies": [
+            "9b7cf7b6901d22292a0f19ebc20db209c6e618f85785c145e838e487cad0d73b"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#action@0",
+          "bodies": [
+            "548b06c44e2f8954003cb3b3d033a570fefce44d5c3cfffa05a49dc6d3fbfc0f"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#action_all@0",
+          "bodies": [
+            "285e16d2a21af051882d6e9749bc1306e3877ea0f85ca3c9a7085f64e87dca6f"
+          ]
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/models/turbo/streams/tag_builder.rb",
+          "key": "Turbo::Streams::TagBuilder#render_template@0",
+          "bodies": [
+            "3085de6574e0d7788fc7a394b54589de90e0fa07147b5c0067765284c3f0f3b7",
+            "8f0887332b820693172e0b61f0fb1b0645bcf3601124074367a4be31b7ed8888"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "assumed": [
+        "a target written in the call answers no render_in, as a symbol, a string, and a record do; a target that answers it renders itself in place of the partial"
+      ],
+      "forwards": [],
+      "renders": [
+        "Turbo::StreamsHelper#turbo_stream"
+      ]
     }
   ]
 }

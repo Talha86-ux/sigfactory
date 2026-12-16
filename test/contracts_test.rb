@@ -29,6 +29,16 @@ class ContractsTest < Minitest::Test
     assert_equal [sends], C.read(C.dump([sends]))
   end
 
+  def test_a_partial_is_read_in_the_view_that_renders_it_only_where_its_contract_stands
+    renders = C::Contract.new(name: "paper/renders", premises: [FOLD], typed: [], guards: [], assumed: [], renders: ["Paper::Sheet#fold"])
+    assert_nil C.unrendered([FOLDS, renders], [body(FOLD)], "Paper::Sheet#fold")
+    assert_equal "no contract sigfactory ships says what Paper::Sheet#crease renders", C.unrendered([FOLDS, renders], [], "Paper::Sheet#crease")
+    assert_equal "sigfactory reads the partial Paper::Sheet#fold renders only while Paper::Sheet#fold of paper is the method it checked, " \
+                 "and here the app's paper 1.0.0 has a body of that method that sigfactory has not checked",
+                 C.unrendered([renders], [body(FOLD, digest: "zz")], "Paper::Sheet#fold")
+    assert_equal [renders], C.read(C.dump([renders]))
+  end
+
   def test_the_app_is_asked_about_each_method_once_by_its_file
     assert_equal [C::Asked.new(gem: "ink", path: "lib/ink.rb", keys: ["Ink.mix@0"]),
                   C::Asked.new(gem: "paper", path: "lib/paper/sheet.rb", keys: ["Paper::Sheet#crease@0", "Paper::Sheet#fold@0"])],
@@ -82,7 +92,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 10", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 11", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))

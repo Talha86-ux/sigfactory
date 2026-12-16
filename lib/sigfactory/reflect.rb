@@ -288,7 +288,7 @@ def self.check_tests = @check_tests
       expansions = expansions(asked["typed_methods"])
       object = application_object
       facts = {
-        sigfactory: 44,
+        sigfactory: 45,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -920,15 +920,40 @@ def self.check_tests = @check_tests
         end
       end
       rendered = renderers(root, facts, places, owners)
+      # Turbo's stream builder renders a partial too, but only a shipped
+      # contract on turbo-rails says it renders in the view it is called
+      # from, and whether that contract stands is decided after the app
+      # answers. So the views those renders give are kept beside the
+      # others, for each template whose views they change.
+      streamed = renderers(root, facts, places, owners, streams: true)
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?
-        given = rendered_owners(fact[:path], facts, places, rendered, [])
-        fact[:rendered_by] = partial && given ? rendered.fetch(place.virtual, []).compact.uniq.sort : nil
-        fact[:owners] = given || [fact[:owner]].compact
-        fact[:undeclared_locals] = undeclared_locals(fact[:code], fact[:owners], contexts) if fact[:code] && partial && fact[:locals].nil?
+        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, facts, places, rendered, contexts)
+        other = in_views(fact, place, partial, facts, places, streamed, contexts)
+        same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
+        fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
       end
       facts
+    end
+
+    # The owners a template runs in by the renders given, who renders it
+    # when it is a partial they reach, and the locals of a partial with no
+    # strict locals in those views.
+    # @rbs fact: Hash[Symbol, untyped]
+    # @rbs place: untyped
+    # @rbs partial: bool
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs places: Hash[String, untyped]
+    # @rbs rendered: Hash[String, Array[String?]]
+    # @rbs contexts: Hash[String, untyped]
+    #: (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views(fact, place, partial, facts, places, rendered, contexts)
+      given = rendered_owners(fact[:path], facts, places, rendered, [])
+      by = partial && given ? rendered.fetch(place.virtual, []).compact.uniq.sort : nil #: Array[String]?
+      owners = given || [fact[:owner]].compact
+      locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
+      [owners, by, locals]
     end
 
     # Who renders each partial by a name written as a literal, by the
@@ -937,13 +962,15 @@ def self.check_tests = @check_tests
     # helper does, since a helper runs in any view that mixes it in.
     # Action View finds a name with no folder in the prefix of the code
     # that renders it, and then in application/. A name built at run time
-    # is not seen.
+    # is not seen. With streams, the `partial:` of an action of Turbo's
+    # stream builder called on `turbo_stream` counts too.
     # @rbs root: String
     # @rbs facts: Array[Hash[Symbol, untyped]]
     # @rbs places: Hash[String, untyped]
     # @rbs owners: Hash[String, String]
-    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String]) -> Hash[String, Array[String?]]
-    def self.renderers(root, facts, places, owners)
+    # @rbs streams: bool
+    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[String?]]
+    def self.renderers(root, facts, places, owners, streams: false)
       partials = places.values.select { _1.respond_to?(:partial?) && _1.partial? }.to_set(&:virtual)
       found = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String?]]
       resolve = lambda do |name, prefix|
@@ -953,14 +980,14 @@ def self.check_tests = @check_tests
       facts.each do |fact|
         code = fact[:code] or next
         prefix = places.fetch(fact[:path]).prefix.to_s
-        partial_names(Ripper.sexp(code), bare: true).each { (virtual = resolve.(_1, prefix)) && found[virtual] << fact[:path] }
+        partial_names(Ripper.sexp(code), bare: true, streams:).each { (virtual = resolve.(_1, prefix)) && found[virtual] << fact[:path] }
       end
       { "app/controllers" => "_controller", "app/mailers" => "", "app/helpers" => nil }.each do |dir, suffix|
         Dir.glob("**/*.rb", base: File.join(root, dir)).sort.each do |inside|
           text = File.read(File.join(root, dir, inside), encoding: "UTF-8")
           prefix = suffix && inside.delete_suffix(".rb").delete_suffix(suffix)
           renderer = prefix && owners[prefix]
-          partial_names(Ripper.sexp(text), bare: false).each { (virtual = resolve.(_1, prefix.to_s)) && found[virtual] << renderer }
+          partial_names(Ripper.sexp(text), bare: false, streams:).each { (virtual = resolve.(_1, prefix.to_s)) && found[virtual] << renderer }
         rescue StandardError
           next
         end
@@ -1004,27 +1031,49 @@ def self.check_tests = @check_tests
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
-    # string, which a template renders as a partial.
+    # string, which a template renders as a partial. With streams, also
+    # the name of a `partial:` option of a stream action (STREAM_ACTIONS)
+    # called on `turbo_stream`, whose first argument is a target and no
+    # partial.
     # @rbs node: untyped
     # @rbs bare: bool
+    # @rbs streams: bool
     # @rbs found: Array[String]
-    #: (untyped, bare: bool, ?found: Array[String]) -> Array[String]
-    def self.partial_names(node, bare:, found: [])
+    #: (untyped, bare: bool, ?streams: bool, ?found: Array[String]) -> Array[String]
+    def self.partial_names(node, bare:, streams: false, found: [])
       return found unless node.is_a?(Array)
 
+      # An action given a block renders the block's content: some versions
+      # of Turbo leave `partial:` out then.
+      if streams && node[0] == :method_add_block && stream_call?(node[1])
+        node[1].each { partial_names(_1, bare:, streams:, found:) }
+        return partial_names(node[2], bare:, streams:, found:)
+      end
       args = nil #: untyped
+      stream = false
       if node[0] == :command && render_name?(node[1])
         args = node[2]
       elsif node[0] == :method_add_arg && node[1].is_a?(Array) && node[1][0] == :fcall && render_name?(node[1][1]) && node[2].is_a?(Array) && node[2][0] == :arg_paren
         args = node[2][1]
+      elsif streams && node[0] == :command_call && stream_action?(node[1], node[3])
+        args = node[4]
+        stream = true
+      elsif streams && node[0] == :method_add_arg && node[1].is_a?(Array) && node[1][0] == :call && stream_action?(node[1][1], node[1][3]) &&
+            node[2].is_a?(Array) && node[2][0] == :arg_paren
+        args = node[2][1]
+        stream = true
       end
       if args
         list = args.is_a?(Array) && args[0] == :args_add_block ? args[1] : args
         if list.is_a?(Array)
           first = list.first
           name = string_literal(first)
-          found << name if bare && name
-          list.each do |item|
+          found << name if bare && name && !stream
+          # Turbo renders `partial:` only when no content follows the
+          # target: content is what it renders then.
+          positional = list.count { !(_1.is_a?(Array) && %i[bare_assoc_hash hash].include?(_1[0])) }
+          items = stream && positional != 1 ? [] : list #: Array[untyped]
+          items.each do |item|
             next unless item.is_a?(Array) && %i[bare_assoc_hash hash].include?(item[0])
 
             pairs = item[0] == :hash ? item[1]&.[](1) : item[1]
@@ -1037,13 +1086,37 @@ def self.check_tests = @check_tests
           end
         end
       end
-      node.each { partial_names(_1, bare:, found:) }
+      node.each { partial_names(_1, bare:, streams:, found:) }
       found
     end
 
     # @rbs node: untyped
     #: (untyped) -> bool
     def self.render_name?(node) = node.is_a?(Array) && node[0] == :@ident && node[1] == "render"
+
+    # The actions of Turbo's stream builder that render their `partial:`
+    # option, as the contract on turbo-rails names them.
+    STREAM_ACTIONS = %w[replace replace_all update update_all append append_all prepend prepend_all before before_all after after_all].freeze #: Array[String]
+
+    # Whether a call is one of those actions on `turbo_stream`, the
+    # helper that makes the builder for the view it is called in.
+    # @rbs receiver: untyped
+    # @rbs name: untyped
+    #: (untyped, untyped) -> bool
+    def self.stream_action?(receiver, name)
+      receiver.is_a?(Array) && %i[vcall var_ref].include?(receiver[0]) && receiver[1].is_a?(Array) && receiver[1][0] == :@ident && receiver[1][1] == "turbo_stream" &&
+        name.is_a?(Array) && name[0] == :@ident && STREAM_ACTIONS.include?(name[1])
+    end
+
+    # Whether a node is a call of one of those actions on `turbo_stream`.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def self.stream_call?(node)
+      return false unless node.is_a?(Array)
+      return stream_action?(node[1], node[3]) if %i[command_call call].include?(node[0])
+
+      node[0] == :method_add_arg && node[1].is_a?(Array) && node[1][0] == :call && stream_action?(node[1][1], node[1][3])
+    end
 
     # The text of a string literal with no interpolation, else nil.
     # @rbs node: untyped
@@ -1080,7 +1153,7 @@ def self.check_tests = @check_tests
     def self.template_fact(file, path, parsed, handler_name, owners)
       prefix = parsed.path.prefix
       owner = prefix == "layouts" ? owners[parsed.path.name] : owners[prefix]
-      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
+      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, streamed: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
       source = File.binread(file).force_encoding(Encoding::UTF_8)
       return fact.merge(unread: "it is not UTF-8") unless source.valid_encoding?
 

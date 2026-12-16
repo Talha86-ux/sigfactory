@@ -1125,6 +1125,18 @@ The reader of a NOT NULL integer, string, text, boolean, or datetime column give
 - Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
 - Lean model: [SavedColumnReaders.lean](gems/activerecord/saved_column_readers/SavedColumnReaders.lean)
 
+### stream_partials
+
+A partial a Turbo stream action renders: an action called on turbo_stream with a target, no content, no block, and partial:, renders the partial with the view that called turbo_stream.
+
+- Folder: [gems/turbo-rails/stream_partials](gems/turbo-rails/stream_partials/)
+- Reads the signatures after: `with_application`
+- Stands on turbo-rails: 17 lines of 2 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the target of the action answers no render_in, so the action renders the partial and not the target
+- Takes for true: no file of the application defines turbo_stream or the actions again
+- Lean model: none
+
 ### unsaved_callbacks
 
 The validate, validation, save, create, and update callbacks before the write, and the initialize callbacks, run on a record whose row is not written yet or holds other values: the code they reach can see a nil that a saved record does not give.

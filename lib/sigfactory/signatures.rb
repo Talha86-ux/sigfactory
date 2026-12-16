@@ -747,7 +747,7 @@ module Sigfactory
                                                    .partition { !Signatures.unread_library?(merged, _1.library) }
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
         @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
-        @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name))
+        @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name), templates: Templates.viewed(merged, contracts))
         @declared = declared
         @awaited = merged.outside.nil?
         @untyped = []
@@ -775,6 +775,7 @@ module Sigfactory
                 "the app leans on #{tops.join(", ")}, which RBS's #{library} library declares, and the Steepfile does not read it",
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
         end
+        anywhere(Contracts.unrendered(contracts, merged.bodies, Templates::STREAM))
         @written = written
         @assumed = []
         # A template is filled with the values the booted app gave, so a
@@ -1424,6 +1425,25 @@ module Sigfactory
       def undeclared_fix(name)
         library = @standard.find { _1.namespace.name == name }&.library
         library ? "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures" : UNDECLARED_FIX
+      end
+
+      # Each compiled template that runs in the view of no one owner, with
+      # why: the view answers only what every view of the app answers.
+      # unstreamed says why a partial that a template renders through
+      # Turbo's stream is not read in that template's views, nil when it is.
+      # @rbs unstreamed: String?
+      #: (String?) -> void
+      def anywhere(unstreamed)
+        @facts.templates.each do |template|
+          next unless template.code && template.owners.empty?
+
+          why = if unstreamed && template.streamed&.owners&.any?
+                  unstreamed
+                else
+                  "no controller, mailer, or template renders it by a name sigfactory reads, and its folder is no controller's or mailer's"
+                end
+          leave(Templates::ANY.delete_prefix("::"), "template #{template.path}", "#{why}, so it runs in the view of no one owner, which answers only what every view answers")
+        end
       end
 
       # @rbs owner: String

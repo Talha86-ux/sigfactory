@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 10 #: Integer
+    FORMAT = 11 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -167,13 +167,21 @@ end
     # `helper_method` does: the contract stands where the app holds their
     # reviewed bodies, and only there does the gem type such a def by the
     # method it calls.
+    #
+    # renders names the methods of the library, as `Owner#name`, that
+    # render the partial named by their `partial:` option in the view they
+    # are called from, as Turbo's stream actions do: the contract stands
+    # where the app holds their reviewed bodies, and only there does a
+    # partial they render run in the views of the template that calls
+    # them.
     Contract = Data.define(
       :name, #: String
       :premises, #: Array[Premise]
       :typed, #: Array[Member]
       :guards, #: Array[Guard]
       :assumed, #: Array[String]
-      :forwards #: Array[String]
+      :forwards, #: Array[String]
+      :renders #: Array[String]
     )
 
     class Contract
@@ -183,8 +191,9 @@ end
       # @rbs guards: Array[Guard]
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String]) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: []) = super
+      # @rbs renders: Array[String]
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String]) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: []) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -370,6 +379,22 @@ end
       "sigfactory reads what #{method} defines only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
+    # Why the app does not render a partial in the view of the template
+    # that calls that method (`Owner#name`) with `partial:`, as the
+    # contracts that render through it say, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unrendered(contracts, bodies, method)
+      stood = standing(contracts.select { _1.renders.include?(method) }, bodies)
+      return "no contract sigfactory ships says what #{method} renders" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads the partial #{method} renders only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
     # Why a premise does not hold by the app's answer for its method, nil
     # when it holds.
     # @rbs premise: Premise
@@ -419,7 +444,7 @@ end
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
-          assumed: contract.assumed, forwards: contract.forwards }
+          assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -479,7 +504,8 @@ end
           end,
           guards: list(contract["guards"], "#{at}.guards").each_with_index.map { |found, place| guard(found, "#{at}.guards[#{place}]") },
           assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") },
-          forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") }
+          forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") },
+          renders: list(contract["renders"], "#{at}.renders").map { string(_1, "#{at}.renders") }
         )
       end
     rescue JSON::ParserError => e

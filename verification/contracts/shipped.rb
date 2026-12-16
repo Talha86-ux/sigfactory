@@ -103,6 +103,17 @@ module Contracts
                                               forwards: [method])
         end
       end
+      # A method that renders a partial needs no file of the lock either.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.renders.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it renders nothing" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: renders #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              renders: [method])
+        end
+      end
       Sigfactory::Contracts.dump(through(contracts, throughs))
     end
 

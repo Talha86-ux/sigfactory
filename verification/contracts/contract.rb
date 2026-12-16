@@ -73,6 +73,7 @@ module Contracts
         contract.instance_variable_set(:@gives, [])
         contract.instance_variable_set(:@guards, [])
         contract.instance_variable_set(:@forwards, [])
+        contract.instance_variable_set(:@renders, [])
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
@@ -248,6 +249,24 @@ module Contracts
         raise ArgumentError, "forwards #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
         @forwards << { method:, by: }
+      end
+
+      # A method of a library that a template calls to render a partial it
+      # names with `partial:`, and renders it with the view that called
+      # the method, as turbo-rails' `turbo_stream` does. The gem then reads
+      # such a partial in the view of each template that calls the method,
+      # where the app holds the reviewed bodies of `by:`, which names the
+      # method and every method between it and the render.
+      def renders(method = nil, by: nil)
+        return @renders if method.nil?
+
+        raise ArgumentError, "renders #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "renders #{method}: by: names the method and every method between it and the render, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "renders #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @renders << { method:, by: }
       end
 
       # A value that the reviewed methods read while they run, and how the

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "digest"
+require_relative "contracts"
 
 module Sigfactory
   # The app's templates as the checker reads them. Each template the booted
@@ -34,6 +35,26 @@ module Sigfactory
       :lines #: Integer
     )
 
+    # The method a template calls with `partial:` to render a partial into
+    # a Turbo Stream. Turbo renders the partial in the view that calls it,
+    # so the partial runs in the views of the templates that call it.
+    STREAM = "Turbo::StreamsHelper#turbo_stream" #: String
+
+    # The templates of the facts, each with the views the app renders it
+    # in. A partial that a template renders only through STREAM is in that
+    # template's views where a contract sigfactory ships says what STREAM
+    # renders and stands in the app, and in the view of no one owner
+    # elsewhere: Reflect cannot tell the method of Turbo the app runs.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]
+    def self.viewed(facts, contracts)
+      return facts.templates if facts.templates.none?(&:streamed)
+      return facts.templates if Contracts.unrendered(contracts, facts.bodies, STREAM)
+
+      facts.templates.map(&:streaming)
+    end
+
     # The namespace of the views a partial of several owners runs in.
     SHARED = "::Sigfactory::Shared" #: String
 
@@ -55,9 +76,10 @@ module Sigfactory
     # ".rb", and no file of the app is at that path: the text is handed to
     # the checker, never written into the app.
     # @rbs facts: Facts
-    #: (Facts) -> Array[Read]
-    def self.read(facts)
-      facts.templates.filter_map do |template|
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Array[Contracts::Contract]) -> Array[Read]
+    def self.read(facts, contracts)
+      viewed(facts, contracts).filter_map do |template|
         code = template.code or next
         header = "class #{view_class(template.owners, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); #{undeclared(template.undeclared_locals)}"
         Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max)

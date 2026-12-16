@@ -825,7 +825,10 @@ module Sigfactory
     # locals comment, for a partial with none the bare names it reads that
     # its view does not answer, which are its locals and so untyped, and
     # either the Ruby the handler wrote, with the template's lines, or why
-    # it is unread.
+    # it is unread. streamed holds the owners, renderers, and locals the
+    # template has once the partials Turbo's stream actions render are
+    # counted, where those differ: they hold only where the shipped
+    # contract on turbo-rails stands, which the app's answers decide.
     class Template < Data
       attr_reader path(): String
 
@@ -843,16 +846,44 @@ module Sigfactory
 
       attr_reader undeclared_locals(): Array[String]?
 
+      attr_reader streamed(): Streamed?
+
       attr_reader code(): String?
 
       attr_reader unread(): String?
 
-      def self.new: (String path, String handler, String? format, String? owner, Array[String] owners, Array[String]? rendered_by, String? locals, Array[String]? undeclared_locals, String? code, String? unread) -> instance
-                  | (path: String, handler: String, format: String?, owner: String?, owners: Array[String], rendered_by: Array[String]?, locals: String?, undeclared_locals: Array[String]?, code: String?, unread: String?) -> instance
+      def self.new: (String path, String handler, String? format, String? owner, Array[String] owners, Array[String]? rendered_by, String? locals, Array[String]? undeclared_locals, Streamed? streamed, String? code, String? unread) -> instance
+                  | (path: String, handler: String, format: String?, owner: String?, owners: Array[String], rendered_by: Array[String]?, locals: String?, undeclared_locals: Array[String]?, streamed: Streamed?, code: String?, unread: String?) -> instance
 
-      def self.members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :code, :unread ]
+      def self.members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :streamed, :code, :unread ]
 
-      def members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :code, :unread ]
+      def members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :streamed, :code, :unread ]
+    end
+
+    # The views of a template once Turbo's stream actions count as renders.
+    class Streamed < Data
+      attr_reader owners(): Array[String]
+
+      attr_reader rendered_by(): Array[String]?
+
+      attr_reader undeclared_locals(): Array[String]?
+
+      def self.new: (Array[String] owners, Array[String]? rendered_by, Array[String]? undeclared_locals) -> instance
+                  | (owners: Array[String], rendered_by: Array[String]?, undeclared_locals: Array[String]?) -> instance
+
+      def self.members: () -> [ :owners, :rendered_by, :undeclared_locals ]
+
+      def members: () -> [ :owners, :rendered_by, :undeclared_locals ]
+    end
+
+    class Template
+      # : () -> Hash[Symbol, untyped]
+      def to_h: () -> Hash[Symbol, untyped]
+
+      # The template as it is where the stream actions render in the view
+      # they are called from.
+      # : () -> Template
+      def streaming: () -> Template
     end
 
     # The class or module whose method a model's class answers a name with:
@@ -1018,6 +1049,10 @@ module Sigfactory
       # A template has its Ruby or the reason it has none, never both.
       # : () -> Template
       def template: () -> Template
+
+      # A template's views once the stream actions count.
+      # : () -> Streamed
+      def streamed: () -> Streamed
 
       # Where each method is written, by its name.
       # : () -> Hash[String, Place]

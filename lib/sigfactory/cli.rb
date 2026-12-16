@@ -574,7 +574,7 @@ module Sigfactory
 
       prepared = prepare(frozen: false) or return 1
       project, facts, _, _, declared, sources = prepared
-      reads = compiled || facts.check_templates ? Templates.read(facts) : [] #: Array[Templates::Read]
+      reads = compiled || facts.check_templates ? Templates.read(facts, @workspace.contracts) : [] #: Array[Templates::Read]
       project.templating(reads)
       project.reread
       noted = noted_texts(project)
@@ -675,7 +675,7 @@ module Sigfactory
       project.implementing(known, self_of, instance_of)
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.
-      project.templating(Templates.read(facts)) if facts.check_templates
+      project.templating(Templates.read(facts, @workspace.contracts)) if facts.check_templates
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)

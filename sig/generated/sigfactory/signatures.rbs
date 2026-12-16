@@ -863,6 +863,14 @@ module Sigfactory
       # : (String) -> String
       def undeclared_fix: (String) -> String
 
+      # Each compiled template that runs in the view of no one owner, with
+      # why: the view answers only what every view of the app answers.
+      # unstreamed says why a partial that a template renders through
+      # Turbo's stream is not read in that template's views, nil when it is.
+      # @rbs unstreamed: String?
+      # : (String?) -> void
+      def anywhere: (String?) -> void
+
       # @rbs owner: String
       # @rbs subject: String
       # @rbs reason: String

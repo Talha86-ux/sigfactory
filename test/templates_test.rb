@@ -107,7 +107,7 @@ class TemplatesTest < Minitest::Test
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts))
+      project.templating(Sigfactory::Templates.read(facts, []))
 
       found = project.diagnostics.map(&:first)
       assert_empty found.select { _1.path == "sig/sigfactory/_views.rbs" }
@@ -149,7 +149,7 @@ class TemplatesTest < Minitest::Test
 
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts))
+      project.templating(Sigfactory::Templates.read(facts, []))
       assert_empty project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
     end
   end
@@ -188,7 +188,7 @@ class TemplatesTest < Minitest::Test
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts))
+      project.templating(Sigfactory::Templates.read(facts, []))
       assert_empty project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
     end
   end
@@ -259,10 +259,67 @@ class TemplatesTest < Minitest::Test
 
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts))
+      project.templating(Sigfactory::Templates.read(facts, []))
       found = project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
       assert_equal [["app/views/shared/_mailed.html.erb", 1]], found.map { [_1.path, _1.line] }, found.map(&:message).inspect
       assert_includes found.first.message, "badge"
+    end
+  end
+
+  STREAMED = {
+    "app/controllers/orders_controller.rb" => <<~RUBY,
+      class OrdersController < ActionController::Base
+        helper_method :badge
+        def show = nil
+        def badge(count) = count.to_s
+      end
+    RUBY
+    "app/views/orders/show.html.erb" => <<~ERB,
+      <%= turbo_stream.replace :links, partial: "shared/links" %>
+      <%= turbo_stream.append(:notes, "shared/notes", partial: "shared/quoted") %>
+    ERB
+    "app/views/shared/_links.html.erb" => "<%= badge(1) %>\n",
+    "app/views/shared/_quoted.html.erb" => "<%= badge(2) %>\n"
+  }.freeze
+
+  # Turbo renders the partial of a stream action in the view that calls
+  # turbo_stream, so that partial runs in the caller's view where a
+  # contract on turbo-rails stands, and in the view of no one owner, with
+  # the reason, elsewhere. An action given content renders the content,
+  # not the partial.
+  def test_a_partial_a_stream_renders_runs_in_the_view_of_its_caller_where_the_contract_stands
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      STREAMED.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_templates = true\n", mode: "a")
+      status, _, err = Shop.sigfactory(dir, "rbs", contracts: [])
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      links = templates.fetch("app/views/shared/_links.html.erb")
+      assert_equal [[], %w[::OrdersController], %w[app/views/orders/show.html.erb]], [links.owners, links.streamed&.owners, links.streamed&.rendered_by]
+      assert_nil templates.fetch("app/views/shared/_quoted.html.erb").streamed
+
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      partials = lambda do |contracts|
+        project.templating(Sigfactory::Templates.read(facts, contracts))
+        project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/shared/") }.map { [_1.path, _1.line] }
+      end
+      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_quoted.html.erb", 1]], partials.([])
+      renders = Sigfactory::Contracts::Contract.new(name: "turbo-rails/stream_partials", premises: [], typed: [], guards: [], assumed: [],
+                                                    renders: [Sigfactory::Templates::STREAM])
+      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([renders])
+
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: [])
+      assert_includes out, "template app/views/shared/_links.html.erb: no contract sigfactory ships says what Turbo::StreamsHelper#turbo_stream renders, " \
+                           "so it runs in the view of no one owner, which answers only what every view answers"
+      assert_includes out, "template app/views/shared/_quoted.html.erb: no controller, mailer, or template renders it by a name sigfactory reads"
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: [renders])
+      refute_includes out, "_links.html.erb"
     end
   end
 

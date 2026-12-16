@@ -48,7 +48,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 44 #: Integer
+    FORMAT = 45 #: Integer
 
     # How the facts were read: by booting the app, or from the text alone.
     READ_FROM = %w[app text].freeze #: Array[String]
@@ -509,7 +509,10 @@ module Sigfactory
     # locals comment, for a partial with none the bare names it reads that
     # its view does not answer, which are its locals and so untyped, and
     # either the Ruby the handler wrote, with the template's lines, or why
-    # it is unread.
+    # it is unread. streamed holds the owners, renderers, and locals the
+    # template has once the partials Turbo's stream actions render are
+    # counted, where those differ: they hold only where the shipped
+    # contract on turbo-rails stands, which the app's answers decide.
     Template = Data.define(
       :path, #: String
       :handler, #: String
@@ -519,9 +522,30 @@ module Sigfactory
       :rendered_by, #: Array[String]?
       :locals, #: String?
       :undeclared_locals, #: Array[String]?
+      :streamed, #: Streamed?
       :code, #: String?
       :unread #: String?
     )
+
+    # The views of a template once Turbo's stream actions count as renders.
+    Streamed = Data.define(
+      :owners, #: Array[String]
+      :rendered_by, #: Array[String]?
+      :undeclared_locals #: Array[String]?
+    )
+
+    class Template
+      #: () -> Hash[Symbol, untyped]
+      def to_h = super.merge(streamed: streamed&.to_h)
+
+      # The template as it is where the stream actions render in the view
+      # they are called from.
+      #: () -> Template
+      def streaming
+        found = streamed or return self
+        with(owners: found.owners, rendered_by: found.rendered_by, undeclared_locals: found.undeclared_locals, streamed: nil)
+      end
+    end
 
     # The class or module whose method a model's class answers a name with:
     # the model's own or a superclass's (singleton), or a module the model
@@ -893,7 +917,14 @@ module Sigfactory
         Template.new(path: fetch("path", String), handler: fetch("handler", String), format: optional("format", String),
                      owner: optional("owner", String), owners: names("owners"), rendered_by: optional("rendered_by", Array) && names("rendered_by"), locals: optional("locals", String),
                      undeclared_locals: optional("undeclared_locals", Array) && names("undeclared_locals"),
-                     code:, unread:)
+                     streamed: optional("streamed", Hash) && self["streamed"].streamed, code:, unread:)
+      end
+
+      # A template's views once the stream actions count.
+      #: () -> Streamed
+      def streamed
+        Streamed.new(owners: names("owners"), rendered_by: optional("rendered_by", Array) && names("rendered_by"),
+                     undeclared_locals: optional("undeclared_locals", Array) && names("undeclared_locals"))
       end
 
       # Where each method is written, by its name.

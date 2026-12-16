@@ -1,5 +1,5 @@
 {
-  "sigfactory": 44,
+  "sigfactory": 45,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -79852,6 +79852,159 @@
       "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/helpers/turbo/streams_helper.rb",
+      "key": "Turbo::StreamsHelper#turbo_stream@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#action@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#action_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#after@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#after_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#append@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#append_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#before@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#before_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#initialize@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#prepend@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#prepend_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#render_template@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#replace@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#replace_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#update@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "turbo-rails",
+      "version": null,
+      "path": "app/models/turbo/streams/tag_builder.rb",
+      "key": "Turbo::Streams::TagBuilder#update_all@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
     },
     {
       "gem": "warden",

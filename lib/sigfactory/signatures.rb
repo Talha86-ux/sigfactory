@@ -1284,6 +1284,15 @@ module Sigfactory
         end
       end
 
+      # For each class of the app's own, the classes of the app's it
+      # inherits from, nearest first. A variable one of them writes too is
+      # declared there once, for the whole family below it.
+      #: () -> Hash[String, Array[String]]
+      def ancestor_classes
+        classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
+        classes.to_h { ["::#{_1}", (superclasses(_1) & classes).map { |name| "::#{name}" }] }
+      end
+
       # Whether a signature declares the instance variable on the class
       # named or on a class or module it inherits from.
       # @rbs owner: String

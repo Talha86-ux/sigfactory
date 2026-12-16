@@ -226,6 +226,25 @@ class ResultsTest < Minitest::Test
                  variables.map { [_1.owner, _1.type, _1.reason] }
   end
 
+  # With the ancestors named, the topmost class that writes the variable
+  # holds one type for every write of its family, with nil, and a class
+  # below gets no row of its own.
+  def test_a_variable_a_class_and_its_ancestor_write_gets_one_type_on_the_ancestor
+    lineage = { related: { OWNER => ["::Letter"], "::Letter" => [OWNER] }, ancestors: { OWNER => [], "::Letter" => [OWNER] } }
+    same = R.variables([write("@weight", "::Integer", within: "initialize"), write("@weight", "::Integer", owner: "::Letter")],
+                       settled: [[OWNER, "@weight"]], **lineage)
+    assert_equal [[OWNER, "::Integer | nil", nil]], same.map { [_1.owner, _1.type, _1.reason] }
+    split = R.variables([write("@weight", "::Integer"), write("@weight", "::Float", owner: "::Letter")], **lineage)
+    assert_equal [[OWNER, "::Float | ::Integer | nil", nil]], split.map { [_1.owner, _1.type, _1.reason] }
+    untyped = R.variables([write("@weight", "::Integer"), write("@weight", "untyped", owner: "::Letter")], **lineage).fetch(0)
+    assert_equal [OWNER, nil], [untyped.owner, untyped.type]
+    assert_includes untyped.reason, "untyped"
+    # Two classes below one that does not write it are two variables.
+    siblings = R.variables([write("@weight", "::Integer", owner: "::Letter"), write("@weight", "::Float", owner: "::Box")],
+                           related: { "::Letter" => [OWNER], "::Box" => [OWNER] }, ancestors: { "::Letter" => [OWNER], "::Box" => [OWNER] })
+    assert_equal [["::Box", "::Float | nil"], ["::Letter", "::Integer | nil"]], siblings.map { [_1.owner, _1.type] }
+  end
+
   def test_a_writer_can_change_even_a_variable_set_in_initialize
     writes = [write("@label", "nil", within: "initialize")]
     [OWNER, "::Box"].each do |owner|

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- An instance variable that a class and its subclass both write, such as `@user` in a controller's callback and in one of its actions, now gets one type on the class that writes it highest: the union of every write in the family, with nil. The subclass declares none. Before, the variable stayed untyped in each class. Two subclasses that each write it, and whose class does not, each declare their own type, since they never share an object.
 - A shared partial now looks up a bare render name in each controller or mailer’s view prefixes. An unknown caller leaves the view unknown.
 
 - When the checker gives no answer for a file that names a method, and the checked code also leaves the method's parameters untyped, `sigfactory untyped` now gives the reason from the checked code. So Steep and scarp give the same reason for the same code.

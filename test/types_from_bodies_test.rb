@@ -238,6 +238,33 @@ class TypesFromBodiesTest < Minitest::Test
     end
   end
 
+SHELVES = {
+  "app/models/shelf_row.rb" => "class ShelfRow\n  def mark = @mark = 1\nend\n",
+  "app/models/top_row.rb" => "class TopRow < ShelfRow\n  def lift = @mark = 2\nend\n",
+  "app/models/shelf_bin.rb" => "class ShelfBin\n  def fill = @level = 1\nend\n",
+  "app/models/deep_bin.rb" => "class DeepBin < ShelfBin\n  def flood = @level = 2.5\nend\n"
+}.freeze
+
+# A class and its subclass hold one variable on the same object, so the
+# class that writes it highest declares the type of every write, and the
+# subclass declares none.
+def test_a_variable_a_class_and_its_subclass_write_takes_one_type_on_the_class
+  Shop.require!(self)
+  Dir.mktmpdir do |dir|
+    Shop.copy(dir, database: true)
+    SHELVES.each { Probe.write(dir, _1, _2) }
+    File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+
+    status, _out, err = Shop.sigfactory(dir, "rbs")
+    assert_equal 0, status, err
+    read = ->(name) { File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")) }
+    assert_includes read.("shelf_row"), "  @mark: ::Integer | nil\n"
+    refute_includes read.("top_row"), "@mark"
+    assert_includes read.("shelf_bin"), "  @level: ::Float | ::Integer | nil\n"
+    refute_includes read.("deep_bin"), "@level"
+  end
+end
+
   def test_with_types_from_bodies_off_the_signatures_stay_as_the_skeleton_writes_them
     Shop.require!(self)
     Dir.mktmpdir do |dir|

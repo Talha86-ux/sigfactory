@@ -401,7 +401,12 @@ module Sigfactory
     # instances run its methods or whose methods its instances run: the
     # classes it inherits from and the ones that inherit from it. A
     # variable that one of those writes too is one variable of two
-    # classes, and is left out.
+    # classes, and is left out. ancestors gives, for an owner, the classes
+    # of the app's it inherits from. Where the caller gives them, such a
+    # variable is one variable of the family instead: the topmost class
+    # that writes it gets the one type for every write below it, with
+    # nil, since a class below may read it before any write, and a class
+    # below gets no type of its own, so it reads the one it inherits.
     # itself gives the writes whose value reads the same variable, by path,
     # line, and name, and before the variables the last round decided.
     # Such a write is left out while the variable has no decision yet:
@@ -417,8 +422,9 @@ module Sigfactory
     # @rbs itself: Array[[String, Integer, String]]
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], itself: [], before: [], unchecked: {})
+    # @rbs ancestors: Hash[String, Array[String]]?
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], itself: [], before: [], unchecked: {}, ancestors: nil)
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
@@ -426,12 +432,25 @@ module Sigfactory
       reading = itself.to_set
       decided = before.to_set { [_1.owner, _1.name] }
       writers = assignments.group_by(&:name).transform_values { |writes| writes.map { _1.owner.to_s }.to_set }
-      assignments.group_by { [_1.owner.to_s, _1.name] }.filter_map do |_key, writes|
+      grouped = assignments.group_by { [_1.owner.to_s, _1.name] }
+      grouped.filter_map do |_key, writes|
         owner = writes.fetch(0).owner.to_s
         name = writes.fetch(0).name
         next if owner.empty? || known.include?([owner, name])
 
-        shared = related.fetch(owner, []).sort.find { writers.fetch(name).include?(_1) }
+        family = false
+        if ancestors
+          up = ancestors.fetch(owner, [])
+          # The topmost class that writes it holds the family's one type.
+          next if up.any? { writers.fetch(name).include?(_1) }
+
+          below = (related.fetch(owner, []) - up).select { writers.fetch(name).include?(_1) }.sort
+          family = !below.empty?
+          writes = writes + below.flat_map { grouped.fetch([_1, name]) }
+          shared = nil
+        else
+          shared = related.fetch(owner, []).sort.find { writers.fetch(name).include?(_1) }
+        end
         writer = [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
@@ -443,7 +462,7 @@ module Sigfactory
                          [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
                        else
                          later = decided.include?([owner, name]) ? [] : writes.select { reading.include?([_1.path, _1.line, name]) } #: Array[Assignment]
-                         variable(writes, within.include?(owner), first.include?([owner, name]), later: later)
+                         variable(writes, within.include?(owner), !family && first.include?([owner, name]), later: later)
                        end
         Variable.new(owner: owner, name: name, type: type, reason: reason)
       end.sort_by { [_1.owner, _1.name] }

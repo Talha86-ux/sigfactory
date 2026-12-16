@@ -126,6 +126,37 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # A kept run must give the pipeline's numbers and the check's. The
+  # document is printed either way, so the job keeps it, and the exit
+  # status names what is missing.
+  def test_the_command_fails_when_a_required_number_is_missing
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      File.write("#{dir}/full_check.json", JSON.generate("diagnostics" => []))
+      command = ["ruby", File.join(__dir__, "numbers.rb"), "parcels", output]
+      out, err, status = Open3.capture3(*command, "0", "--full-check", "#{dir}/full_check.json", "0", "--require-numbers")
+      assert status.success?, err
+      assert_equal 0, JSON.parse(out).dig("full_check", "status")
+
+      out, err, status = Open3.capture3(*command, "0", "--require-numbers")
+      refute status.success?
+      assert_nil JSON.parse(out)["full_check"]
+      assert_includes err, "parcels: the gem's check with both switches on did not run"
+
+      out, err, status = Open3.capture3(*command, "0", "--full-check", "#{dir}/none.json", "0", "--require-numbers")
+      refute status.success?
+      assert_equal 1, JSON.parse(out).dig("full_check", "status")
+      assert_includes err, "parcels: the gem's check with both switches on exited 1"
+
+      File.write("#{dir}/run.log", "premise stopped: a body that is not on the list\n")
+      out, err, status = Open3.capture3(*command, "1", "--full-check", "#{dir}/full_check.json", "0", "--require-numbers")
+      refute status.success?
+      assert_equal 1, JSON.parse(out)["status"]
+      assert_includes err, "parcels: run.sh exited 1"
+      refute_includes err, "both switches", "the gem's numbers stand apart from the pipeline's"
+    end
+  end
+
   # The check of the tests stands beside the app's, with how long it took.
   def test_the_command_reads_the_check_of_the_tests
     Dir.mktmpdir do |dir|

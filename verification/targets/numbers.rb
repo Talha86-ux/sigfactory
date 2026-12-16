@@ -3,6 +3,7 @@
 # The numbers of one run of run.sh on one target, as one JSON document:
 #   ruby verification/targets/numbers.rb <target> <output folder> <exit status> [--started TIME]
 #     [--gem FOLDER STATUS] [--renamable FOLDER STATUS] [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE]
+#     [--require-numbers]
 # The scheduled job (.github/workflows/targets.yml) writes one per target
 # and keeps them, so a ticket names two runs and compares them instead of
 # running the target again. It reads the last stage of the output folder
@@ -39,6 +40,12 @@
 # A run that failed has no numbers. The document still says which commits
 # it ran, with its exit status and the last lines of its log, so a missing
 # number is never read as zero.
+#
+# With --require-numbers, it still prints the document, and then exits 1
+# with the reasons when the pipeline or the check with both switches gave
+# no numbers. A scheduled job that ends green while a target's check KPI is
+# empty hides the gap: one target's stayed empty for hours when a
+# failed pipeline dropped the gem's numbers too, and nothing turned red.
 
 require "json"
 require_relative "last_stage"
@@ -73,6 +80,20 @@ module Numbers
     document.merge("kpi" => Kpi.of(document, renamable: renamable&.fetch(:folder), target_dir: File.join(__dir__, target),
                                              trust: trust || (@trust ||= Kpi.trust(ROOT)), finished:,
                                              full_check: diagnostics, full_check_tests: tests, ledger: ledger && Ledger.read(ledger)))
+  end
+
+  # Why a document lacks the numbers a kept run must have: the pipeline's
+  # and the check's with both switches on. Empty when it has both.
+  def self.missing(document)
+    reasons = []
+    reasons << "run.sh exited #{document["status"]}: #{Array(document["log"]).last(3).join(" / ")}" unless document["status"].zero?
+    full = document["full_check"]
+    if full.nil?
+      reasons << "the gem's check with both switches on did not run (see the gem's status and log in the document)"
+    elsif !full["status"].zero?
+      reasons << "the gem's check with both switches on exited #{full["status"]}"
+    end
+    reasons
   end
 
   # How long the check took, when full_check.rb wrote it.
@@ -200,8 +221,9 @@ elsif $PROGRAM_NAME == __FILE__
   started = at && args.slice!(at, 2).last
   at = args.index("--ledger")
   ledger = at && args.slice!(at, 2).last
+  required = !args.delete("--require-numbers").nil?
   usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS] [--renamable FOLDER STATUS]" \
-          " [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE] | numbers.rb same <document> <document>"
+          " [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE] [--require-numbers] | numbers.rb same <document> <document>"
   gem, renamable, full_check, full_check_tests = %w[--gem --renamable --full-check --full-check-tests].map do |option|
     at = args.index(option)
     next unless at
@@ -213,5 +235,9 @@ elsif $PROGRAM_NAME == __FILE__
   abort usage unless args.size == 3 && args[2].match?(/\A\d+\z/)
   target, output, status = args
   sigfactory = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
-  puts JSON.pretty_generate(Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:, gem:, renamable:, full_check:, full_check_tests:, ledger:))
+  document = Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:, gem:, renamable:, full_check:, full_check_tests:, ledger:)
+  puts JSON.pretty_generate(document)
+  missing = required ? Numbers.missing(document) : []
+  missing.each { warn "#{target}: #{_1}" }
+  exit 1 unless missing.empty?
 end

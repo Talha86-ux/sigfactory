@@ -262,8 +262,22 @@ jobs:
                 }
                 check_copy "$RUNNER_TEMP/before.jsonl"
               fi
+              # The signatures the gem wrote and what it leaves untyped,
+              # with each reason, so a ticket can say why a method stays
+              # untyped from the run instead of booting the target itself.
+              # A failure here leaves the measure as it is.
+              keep_signatures() {
+                local into=$RUNNER_TEMP/signatures/$1
+                mkdir -p "$into"
+                tar -czf "$into/sig-sigfactory.tar.gz" -C "$app" sig/sigfactory || echo "no sig/sigfactory to keep ($1)"
+                (cd "$app" && SIGFACTORY_CHECKER=scarp bundle exec sigfactory untyped --json --all) > "$into/untyped.jsonl" 2>> "$RUNNER_TEMP/own.log" ||
+                  echo "sigfactory untyped failed ($1); see own.log"
+              }
               if [[ $MODE == shipped-off ]]; then
                 timed own_results ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+                # own_results.rb works in a copy, so this is what the gem
+                # writes with its switches as the target has them.
+                timed untyped_default keep_signatures default
               fi
               ( timed rename bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" "$RUNNER_TEMP/scarp-bin/scarp" &&
                 timed renamable ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
@@ -295,6 +309,8 @@ jobs:
                 timed full_check ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   fullstatus=$?
                 full=(--full-check "$RUNNER_TEMP/renamable/full_check.json" "$fullstatus")
+                # The same with both switches on, which the check KPI reads.
+                timed untyped_full keep_signatures full
                 # The tests as well, as a KPI of their own. Last again: it
                 # turns check_tests on in the copy.
                 testsstatus=0
@@ -392,6 +408,15 @@ jobs:
 
           if-no-files-found: warn
           retention-days: 7
+      # The gem's signatures of the target and its untyped reasons, with
+      # the target's switches and with both switches on (keep_signatures).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.mode == 'shipped-off' && matrix.part == 'gem' && inputs.results == 'kept'
+        with:
+          name: signatures-${{ inputs.target }}
+          path: ${{ runner.temp }}/signatures/
+          if-no-files-found: warn
+          retention-days: 7
       # The two halves of shipped-off, for the numbers job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.mode == 'shipped-off' && matrix.part == 'run' && inputs.results == 'kept'
@@ -418,9 +443,13 @@ jobs:
 
 
   # Joins the two halves of shipped-off into the target's document, with
-  # the arguments the one job gave numbers.rb, at the same paths: the
-  # gem's numbers only when run.sh's pipeline passed. It reads files and
-  # runs none of the target's code, and its token only reads.
+  # the arguments the one job gave numbers.rb, at the same paths. The gem
+  # half prepares its own copy, so its numbers stand even when the
+  # pipeline stops. The job fails, after it writes and uploads the
+  # document, when the pipeline or the check with both switches gave no
+  # numbers (numbers.rb --require-numbers): such a run must not end green.
+  # It reads files and runs none of the target's code, and its token only
+  # reads.
   numbers:
     needs: measure
     if: ${{ !cancelled() && inputs.results == 'kept' && contains(fromJSON(inputs.modes), 'shipped-off') }}
@@ -470,11 +499,21 @@ jobs:
             cat "$RUNNER_TEMP/gem-part/job-stages.tsv" >> "$RUNNER_TEMP/out/stages.tsv"
           fi
           extra=()
-          if [[ $status == 0 ]]; then mapfile -t extra < "$RUNNER_TEMP/gem-part/arguments"; fi
+          if [[ -f $RUNNER_TEMP/gem-part/arguments ]]; then
+            mapfile -t extra < "$RUNNER_TEMP/gem-part/arguments"
+          else
+            echo "::error::the gem half left no arguments, so the document has no gem numbers"
+          fi
           if [[ -f $RUNNER_TEMP/ledger.jsonl ]]; then extra+=(--ledger "$RUNNER_TEMP/ledger.jsonl"); fi
           mkdir -p "$RUNNER_TEMP/numbers"
+          code=0
           bundle exec ruby verification/targets/numbers.rb "$TARGET" "$RUNNER_TEMP/out" "$status" --started "$started" ${extra[@]+"${extra[@]}"} \
-            > "$RUNNER_TEMP/numbers/$TARGET.json"
+            --require-numbers > "$RUNNER_TEMP/numbers/$TARGET.json" 2> "$RUNNER_TEMP/missing.txt" || code=$?
+          cat "$RUNNER_TEMP/missing.txt" >&2
+          grep "^$TARGET: " "$RUNNER_TEMP/missing.txt" | while IFS= read -r line; do echo "::error::$line"; done || true
+          # The document is written whatever is missing, so it is kept and
+          # published; the failed step marks the run.
+          exit "$code"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

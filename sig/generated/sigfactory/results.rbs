@@ -300,8 +300,10 @@ module Sigfactory
     # @rbs concerns: Array[Assigned::Concern]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs declared: Array[[String, String]]
-    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]]) -> Array[Variable]
-    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]]) -> Array[Variable]
+    # @rbs attributes: Array[[String, String]]
+    # @rbs unchecked: Hash[String, String]
+    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String]) -> Array[Variable]
+    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String]) -> Array[Variable]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool

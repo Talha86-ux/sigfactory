@@ -47,10 +47,10 @@ class ConcernVariablesTest < Minitest::Test
     Sigfactory::Results::Assignment.new(path: PATH, line: 7, owner:, name: "@box", type:, within: "pack", singleton: false)
   end
 
-  def answers(controllers, writes = [write], source: SOURCE)
+  def answers(controllers, writes = [write], source: SOURCE, **options)
     code = Sigfactory::Assigned::Code.new({ PATH => source })
     rows = Sigfactory::Assigned.concerns(code, controllers, TREE)
-    Sigfactory::Results.with_concerns([], writes, rows, TREE, [])
+    Sigfactory::Results.with_concerns([], writes, rows, TREE, [], **options)
   end
 
   def test_all_ways_in_must_run_the_callback_first
@@ -83,6 +83,12 @@ class ConcernVariablesTest < Minitest::Test
     host = host.with(defined: host.defined.merge("measure" => Sigfactory::Facts::Place.new(path: PATH, line: 10)))
     assert_nil answers([host], source:).first.type
     assert_nil answers([controller], source: SOURCE.sub("Box.new", "weigh")).first.type
+  end
+
+  def test_unseen_writes_prevent_a_type
+    assert_match(/attribute writer/, answers([controller], attributes: [["::Returns", "@box"]]).first.reason)
+    assert_match(/parcel.rb/, answers([controller], unchecked: { "@box" => "parcel.rb" }).first.reason)
+    assert_equal "::Box", answers([controller], attributes: [["::Elsewhere", "@box"]]).first.type
   end
 
   def test_the_same_receiver_gets_every_writer

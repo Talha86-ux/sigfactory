@@ -335,8 +335,10 @@ module Sigfactory
     # @rbs concerns: Array[Assigned::Concern]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs declared: Array[[String, String]]
-    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]]) -> Array[Variable]
-    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared)
+    # @rbs attributes: Array[[String, String]]
+    # @rbs unchecked: Hash[String, String]
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String]) -> Array[Variable]
+    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {})
       return decisions if concerns.empty?
 
       rows = decisions.to_h { |row| [[row.owner, row.name], row] } #: Hash[[String, String], Variable]
@@ -355,7 +357,17 @@ module Sigfactory
             write.owner == callback.source && write.path == callback.path && write.line == callback.line && write.within == callback.method_name
           end
         end
-        reason = callbacks.find { _1.reason }&.reason
+        # A callback cannot rule out a later write the checker never saw.
+        writer = attributes.find do |klass, variable|
+          variable == name && Receivers.shared?(hierarchy, owner.delete_prefix("::"), klass.delete_prefix("::"))
+        end
+        unread = unchecked.fetch(name, nil)
+        reason = if unread
+                   "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"
+                 elsif writer
+                   "an attribute writer on #{writer.first} can store other values in #{name}, so sigfactory leaves it untyped"
+                 end
+        reason ||= callbacks.find { _1.reason }&.reason
         reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
         # Keep the location of an untyped write even when a filter
         # would also prevent us from relying on the callback.

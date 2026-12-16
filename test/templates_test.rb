@@ -247,6 +247,34 @@ class TemplatesTest < Minitest::Test
     "app/views/shared/_mailed.html.erb" => "<%= badge(2) %>\n"
   }.freeze
 
+  def test_shared_partials_look_up_bare_names_in_each_callers_view
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      RENDERED.merge(
+        "app/views/shared/_links.html.erb" => '<%= render "label" %>',
+        "app/views/shared/_label.html.erb" => "Shared",
+        "app/views/orders/_label.html.erb" => '<%= render "shared/links" %>',
+        "app/views/carts/_label.html.erb" => "Cart",
+        "app/views/shared/_unknown.html.erb" => '<%= render "notice" %>',
+        "app/views/orders/_notice.html.erb" => "Notice"
+      ).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      order = templates.fetch("app/views/orders/_label.html.erb")
+      assert_equal ["::OrdersController"], order.owners
+      assert_equal ["app/views/shared/_links.html.erb"], order.rendered_by
+      assert_equal [], order.unrendered&.owners
+      assert_equal ["::CartsController"], templates.fetch("app/views/carts/_label.html.erb").owners
+      assert_nil templates.fetch("app/views/shared/_label.html.erb").rendered_by
+      assert_empty templates.fetch("app/views/orders/_notice.html.erb").owners
+    end
+  end
+
   # A partial in a folder no one owns runs in the view of the owners whose
   # templates render it, and answers what all of them answer.
   def test_a_shared_partial_runs_in_the_view_of_the_owners_that_render_it

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A shared partial now looks up a bare render name in each controller or mailer’s view prefixes. An unknown caller leaves the view unknown.
+
 - When the checker gives no answer for a file that names a method, and the checked code also leaves the method's parameters untyped, `sigfactory untyped` now gives the reason from the checked code. So Steep and scarp give the same reason for the same code.
 
 - A write of a column between the test of a reader and its read, such as `self.note = text` after `return unless coupon`, no longer counts as a change of `coupon`. A column writer that Rails generates changes only that column, its aliases, each `belongs_to` whose key is the column (the reader loads the target again), and each other singular association. This holds where the app holds the bodies of Active Record's writer and `belongs_to` reader that the shipped contract `activerecord/column_writes` checked; elsewhere any call can change the record, as before. The shipped contracts format is 14, with a `writes` list on each contract.

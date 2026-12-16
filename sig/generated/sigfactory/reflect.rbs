@@ -466,12 +466,10 @@ module Sigfactory
     # @rbs fact: Hash[Symbol, untyped]
     # @rbs place: untyped
     # @rbs partial: bool
-    # @rbs facts: Array[Hash[Symbol, untyped]]
-    # @rbs places: Hash[String, untyped]
-    # @rbs rendered: Hash[String, Array[String?]]
+    # @rbs rendered: Hash[String, Array[[String?, String?]]]
     # @rbs contexts: Hash[String, untyped]
-    # : (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
-    def self.in_views: (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [ Array[String], Array[String]?, Array[String]? ]
+    # : (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[ String?, String? ]]], Hash[String, untyped]) -> [ Array[String], Array[String]?, Array[String]? ]
 
     # The views of a partial whose owners come from what renders it, where
     # no render counts: the view of no one owner, and the locals of a
@@ -482,33 +480,24 @@ module Sigfactory
     # : (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
     def self.unrendered: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
 
-    # Who renders each partial by a name written as a literal, by the
-    # partial's virtual path: the path of each template that renders it,
-    # the controller or mailer that does in its own file, or nil where a
-    # helper does, since a helper runs in any view that mixes it in.
-    # Action View finds a name with no folder in the prefix of the code
-    # that renders it, and then in application/. A name built at run time
-    # is not seen. With streams, the `partial:` of an action of Turbo's
-    # stream builder called on `turbo_stream` counts too.
+    # A shared partial runs once in each caller's view. Keep that view
+    # beside the call site: the same bare name can reach different files
+    # from the very same line. A helper may run in a view we do not know.
     # @rbs root: String
     # @rbs facts: Array[Hash[Symbol, untyped]]
     # @rbs places: Hash[String, untyped]
     # @rbs owners: Hash[String, String]
     # @rbs streams: bool
-    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[String?]]
-    def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[String?]]
+    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[String?, String?]]]
+    def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[ String?, String? ]]]
 
-    # The owners a partial runs in, from what renders it: each owner that
-    # renders it, and the owners of each template that does. nil where
-    # nothing renders it, a helper does, or a renderer's owners are not
-    # known, so it keeps the view of its folder's owner.
-    # @rbs path: String
-    # @rbs facts: Array[Hash[Symbol, untyped]]
-    # @rbs places: Hash[String, untyped]
-    # @rbs rendered: Hash[String, Array[String?]]
-    # @rbs seen: Array[String]
-    # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Array[String]) -> Array[String]?
-    def self.rendered_owners: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Array[String]) -> Array[String]?
+    # An explicit path bypasses lookup prefixes. Without a known prefix
+    # any matching file may run in a view we cannot name.
+    # @rbs name: String
+    # @rbs folders: Array[String]?
+    # @rbs paths: Set[String]
+    # : (String, Array[String]?, Set[String]) -> Array[String]
+    def self.partial_paths: (String, Array[String]?, Set[String]) -> Array[String]
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a

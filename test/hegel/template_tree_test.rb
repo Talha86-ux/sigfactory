@@ -2,6 +2,7 @@
 
 # The handler gives Reflect a method body. A yield anywhere in it
 # must leave every render, local and constant at its own position.
+# Render lookup follows the view's prefixes in order.
 require "test_helper"
 require "hegel"
 require "sigfactory/reflect"
@@ -11,6 +12,17 @@ class TemplateTreeTest < Minitest::Test
 
   def contains?(node, token)
     node == token || (node.is_a?(Array) && node.any? { contains?(_1, token) })
+  end
+
+  def test_the_first_prefix_with_a_partial_wins
+    Hegel.test(test_cases: 40, seed: 9) do |tc|
+      folders = %w[orders store application]
+      paths = folders.reverse.filter_map { |folder| "#{folder}/_label" if tc.draw(booleans) }.to_set
+      reader = Sigfactory::Reflect
+      assert_equal paths.to_a.last(1), reader.partial_paths("label", folders, paths)
+      assert_equal paths, reader.partial_paths("label", nil, paths).to_set
+      assert_empty reader.partial_paths("shared/label", folders, paths)
+    end
   end
 
   def test_a_yield_keeps_the_names_and_their_positions

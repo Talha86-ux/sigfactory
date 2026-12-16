@@ -1048,8 +1048,8 @@ def self.check_tests = @check_tests
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?
-        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, facts, places, rendered, contexts)
-        other = in_views(fact, place, partial, facts, places, streamed, contexts)
+        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts)
+        other = in_views(fact, place, partial, streamed, contexts)
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
         fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
@@ -1063,15 +1063,18 @@ def self.check_tests = @check_tests
     # @rbs fact: Hash[Symbol, untyped]
     # @rbs place: untyped
     # @rbs partial: bool
-    # @rbs facts: Array[Hash[Symbol, untyped]]
-    # @rbs places: Hash[String, untyped]
-    # @rbs rendered: Hash[String, Array[String?]]
+    # @rbs rendered: Hash[String, Array[[String?, String?]]]
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
-    def self.in_views(fact, place, partial, facts, places, rendered, contexts)
-      given = rendered_owners(fact[:path], facts, places, rendered, [])
-      by = partial && given ? rendered.fetch(place.virtual, []).compact.uniq.sort : nil #: Array[String]?
-      owners = given || [fact[:owner]].compact
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views(fact, place, partial, rendered, contexts)
+      calls = partial ? rendered.fetch(place.virtual, []) : [] #: Array[[String?, String?]]
+      owners = [fact[:owner]].compact #: Array[String]
+      by = nil #: Array[String]?
+      unless calls.empty?
+        # A single unknown caller keeps us from assuming any one view.
+        owners = calls.any? { _1.first.nil? } ? [] : calls.filter_map(&:first).uniq.sort #: Array[String]
+        by = calls.filter_map(&:last).uniq.sort unless owners.empty?
+      end
       locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
       [owners, by, locals]
     end
@@ -1088,77 +1091,91 @@ def self.check_tests = @check_tests
       { owners: [], rendered_by: nil, undeclared_locals: locals }
     end
 
-    # Who renders each partial by a name written as a literal, by the
-    # partial's virtual path: the path of each template that renders it,
-    # the controller or mailer that does in its own file, or nil where a
-    # helper does, since a helper runs in any view that mixes it in.
-    # Action View finds a name with no folder in the prefix of the code
-    # that renders it, and then in application/. A name built at run time
-    # is not seen. With streams, the `partial:` of an action of Turbo's
-    # stream builder called on `turbo_stream` counts too.
+    # A shared partial runs once in each caller's view. Keep that view
+    # beside the call site: the same bare name can reach different files
+    # from the very same line. A helper may run in a view we do not know.
     # @rbs root: String
     # @rbs facts: Array[Hash[Symbol, untyped]]
     # @rbs places: Hash[String, untyped]
     # @rbs owners: Hash[String, String]
     # @rbs streams: bool
-    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[String?]]
+    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[String?, String?]]]
     def self.renderers(root, facts, places, owners, streams: false)
-      partials = places.values.select { _1.respond_to?(:partial?) && _1.partial? }.to_set(&:virtual)
-      found = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String?]]
-      resolve = lambda do |name, prefix|
-        folder, base = name.include?("/") ? File.split(name) : [prefix, name]
-        [folder, "application"].uniq.map { "#{_1}/_#{base}".delete_prefix("/") }.find { partials.include?(_1) }
-      end
+      prefixes = owners.values.to_h do |owner|
+        klass = Object.const_get(owner.delete_prefix("::")) #: untyped
+        [owner, klass._prefixes]
+      rescue StandardError
+        [owner, nil]
+      end #: Hash[String, Array[String]?]
+      partials = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[[String, Array[String]]]]
+      pending = [] #: Array[[String, String?, String?]]
       facts.each do |fact|
-        code = fact[:code] or next
-        prefix = places.fetch(fact[:path]).prefix.to_s
-        partial_names(template_tree(code), bare: true, streams:).each { (virtual = resolve.(_1, prefix)) && found[virtual] << fact[:path] }
+        place = places.fetch(fact[:path])
+        names = fact[:code] ? partial_names(template_tree(fact[:code]), bare: true, streams:) : [] #: Array[String]
+        if place.respond_to?(:partial?) && place.partial?
+          partials[place.virtual] << [fact[:path], names]
+        else
+          names.each { pending << [_1, fact[:owner], fact[:path]] }
+        end
       end
       { "app/controllers" => "_controller", "app/mailers" => "", "app/helpers" => nil }.each do |dir, suffix|
         Dir.glob("**/*.rb", base: File.join(root, dir)).sort.each do |inside|
           text = File.read(File.join(root, dir, inside), encoding: "UTF-8")
           prefix = suffix && inside.delete_suffix(".rb").delete_suffix(suffix)
           renderer = prefix && owners[prefix]
-          partial_names(Ripper.sexp(text), bare: false, streams:).each { (virtual = resolve.(_1, prefix.to_s)) && found[virtual] << renderer }
+          partial_names(Ripper.sexp(text), bare: false, streams:).each { pending << [_1, renderer, renderer] }
         rescue StandardError
           next
+        end
+      end
+
+      found = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[[String?, String?]]]
+      paths = partials.keys.to_set
+      # First follow the known entry points. Only then do we know which
+      # partials have no caller to give their nested renders a view.
+      2.times do |pass|
+        if pass == 1
+          partials.each do |path, files|
+            next if found.key?(path)
+
+            files.each { |file, names| names.each { pending << [_1, nil, file] } }
+          end
+        end
+        while (call = pending.shift)
+          name, owner, source = call
+          folders = owner && prefixes[owner]
+          owner = nil unless folders || name.include?("/")
+          partial_paths(name, folders, paths).each do |path|
+            # Follow a cycle just once per owner, keeping every source.
+            seen = found[path].any? { _1.first == owner }
+            found[path] << [owner, source]
+            next if seen
+
+            partials.fetch(path).each { |file, names| names.each { pending << [_1, owner, file] } }
+          end
         end
       end
       found
     end
 
-    # The owners a partial runs in, from what renders it: each owner that
-    # renders it, and the owners of each template that does. nil where
-    # nothing renders it, a helper does, or a renderer's owners are not
-    # known, so it keeps the view of its folder's owner.
-    # @rbs path: String
-    # @rbs facts: Array[Hash[Symbol, untyped]]
-    # @rbs places: Hash[String, untyped]
-    # @rbs rendered: Hash[String, Array[String?]]
-    # @rbs seen: Array[String]
-    #: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Array[String]) -> Array[String]?
-    def self.rendered_owners(path, facts, places, rendered, seen)
-      place = places.fetch(path)
-      fact = facts.find { _1[:path] == path } or return nil
-      own = [fact[:owner]].compact
-      return (own.empty? ? nil : own) unless place.respond_to?(:partial?) && place.partial?
-
-      by = rendered.fetch(place.virtual, [])
-      return nil if by.empty?
-
-      owners = [] #: Array[String]
-      by.each do |renderer|
-        return nil if renderer.nil?
-
-        if renderer.start_with?("::")
-          owners << renderer
-        elsif !seen.include?(renderer) && renderer != path
-          (found = rendered_owners(renderer, facts, places, rendered, [*seen, path])) or return nil
-          owners.concat(found)
-        end
+    # An explicit path bypasses lookup prefixes. Without a known prefix
+    # any matching file may run in a view we cannot name.
+    # @rbs name: String
+    # @rbs folders: Array[String]?
+    # @rbs paths: Set[String]
+    #: (String, Array[String]?, Set[String]) -> Array[String]
+    def self.partial_paths(name, folders, paths)
+      if name.include?("/")
+        folder, name = File.split(name)
+        folders = [folder]
       end
-      owners = owners.uniq.sort
-      owners.empty? ? nil : owners
+      return paths.select { File.basename(_1) == "_#{name}" }.to_a unless folders
+
+      folders.each do |folder|
+        path = "#{folder}/_#{name}".delete_prefix("/")
+        return [path] if paths.include?(path)
+      end
+      []
     end
 
     # The partial names a Ripper tree renders as literals: the name of a

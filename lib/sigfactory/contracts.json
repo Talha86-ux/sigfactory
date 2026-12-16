@@ -2127,6 +2127,7 @@
           "path": "lib/active_record/scoping/named.rb",
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
             "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
           ]
         },
@@ -2214,6 +2215,7 @@
           "path": "lib/active_record/scoping/named.rb",
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
             "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
           ]
         },
@@ -2319,6 +2321,7 @@
           "path": "lib/active_record/scoping/named.rb",
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
             "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
           ]
         },
@@ -2865,6 +2868,7 @@
           "path": "lib/active_record/scoping/named.rb",
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
             "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
           ]
         },
@@ -2970,6 +2974,7 @@
           "path": "lib/active_record/scoping/named.rb",
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
             "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
           ]
         },
@@ -3066,6 +3071,7 @@
           "path": "lib/active_record/scoping/named.rb",
           "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
           "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
             "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
           ]
         },

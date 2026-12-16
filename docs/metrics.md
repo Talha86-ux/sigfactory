@@ -31,9 +31,16 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 
 | Key | Meaning |
 | --- | --- |
-| `lines`, `real`, `false`, `unsure`, `ungraded` | The lines with every switch on, by verdict. `null` until a run turns on both `types_from_bodies` and `check_templates` and a ledger grades each line |
+| `lines` | The lines with every switch on: `types_from_bodies` and `check_templates` (`full_check.rb`, in the daily run) |
+| `places` | The places of those lines: a line that one finding repeats at other places counts once in `lines` and at each place here |
+| `real`, `false`, `unsure`, `ungraded` | The places by the verdict the ledger of graded check lines gives them. They add up to `places` |
 | `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
 | `types_from_bodies` | The lines with types from bodies on |
+
+The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
+A place keeps its verdict while its file, its diagnostic, its column from the first non-blank character, and the text of its line and the lines on each side stay the same; the line number is not part of it.
+So a line that moved keeps its verdict, and a place whose code changed is `ungraded` until someone grades it again.
+To grade, list the ungraded places of a run's `full_check.json` with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, or `unsure`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
 
 ## C. Hand-written signatures (`hand_written`)
 

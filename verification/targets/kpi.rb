@@ -13,6 +13,7 @@
 require "json"
 require "time"
 require_relative "../metrics/measure"
+require_relative "ledger"
 
 module Kpi
   VERSION = 1
@@ -25,8 +26,9 @@ module Kpi
   FAILED = "the run failed, so it has no numbers"
   GEM_FAILED = "the gem's run on the copy failed"
   RENAMABLE_FAILED = "renamable.rb failed on the copy"
-  NOT_GRADED = "no ledger of graded check lines exists yet"
-  BOTH_SWITCHES = "no mode of the run turns on both types_from_bodies and check_templates"
+  NO_LEDGER = "the run could not read the ledger of graded check lines"
+  BOTH_SWITCHES = "the run did not check the target with both types_from_bodies and check_templates on"
+  FULL_FAILED = "the check with both switches on failed"
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
@@ -41,7 +43,11 @@ module Kpi
   # target_dir: the target's checkout, at the commit the run measured.
   # trust: Kpi.trust of the sigfactory checkout, the same for every target.
   # finished: when the job ended, to say how long it took.
-  def self.of(document, renamable:, target_dir:, trust:, finished: Time.now.utc)
+  # full_check: the diagnostics of full_check.rb, or nil when the run did
+  # not check with both switches on.
+  # ledger: the entries of the ledger of graded check lines, or nil when
+  # the run could not read it.
+  def self.of(document, renamable:, target_dir:, trust:, finished: Time.now.utc, full_check: nil, ledger: nil)
     gem = document["gem"] || {}
     names = document["renamable"] || {}
     own = gem["own_results"] || {}
@@ -55,7 +61,8 @@ module Kpi
     {
       "version" => VERSION,
       "rename" => rename(names, renamable_why || missing(names, %w[asked renamable renamable_with_other_assumptions fixed_names free_renamable])),
-      "check" => check(gem, own, gem_why || missing(gem, %w[check_lines]) || missing(own, %w[check_lines])),
+      "check" => check(gem, own, gem_why || missing(gem, %w[check_lines]) || missing(own, %w[check_lines]),
+                       full: document["full_check"], diagnostics: full_check, ledger:, target: document["target"], target_dir:),
       "hand_written" => hand_written(target_dir, own, gem_why || missing(own, %w[methods_typed])),
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
       "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
@@ -80,20 +87,36 @@ module Kpi
       "share_of_free" => share(names.fetch("free_renamable"), free), "goal_share_of_free" => RENAME_GOAL }
   end
 
-  # B: the lines `sigfactory check` prints with every switch on, by
-  # verdict. Until a run gives them, the two counts the run has stand
-  # beside: every switch off, and types from bodies alone.
-  def self.check(gem, own, why)
-    graded = %w[lines real false unsure ungraded]
-    found = nulls(graded, BOTH_SWITCHES)
-    found["reasons"].merge!(%w[real false unsure ungraded].to_h { [_1, NOT_GRADED] })
+  # B: the lines `sigfactory check` prints with every switch on, and its
+  # places by the verdict the ledger gives them (Ledger.count). Beside
+  # them stand the two counts the run has had longer: every switch off,
+  # and types from bodies alone.
+  def self.check(gem, own, why, full: nil, diagnostics: nil, ledger: nil, target: nil, target_dir: nil)
+    found = all_on(full, diagnostics, ledger, target, target_dir)
     if why
       found.merge!("switches_off" => nil, "types_from_bodies" => nil)
-      found["reasons"].merge!("switches_off" => why, "types_from_bodies" => why)
+      found["reasons"] = (found["reasons"] || {}).merge("switches_off" => why, "types_from_bodies" => why)
       return found
     end
 
     found.merge("switches_off" => gem.fetch("check_lines"), "types_from_bodies" => own.fetch("check_lines"))
+  end
+
+  def self.all_on(full, diagnostics, ledger, target, target_dir)
+    counted = %w[lines places]
+    graded = %w[real false unsure ungraded]
+    why = if full.nil? then BOTH_SWITCHES
+          elsif full["status"] != 0 || diagnostics.nil? then FULL_FAILED
+          end
+    return nulls(counted + graded, why) if why
+
+    found = full.slice(*counted)
+    why = if ledger.nil? then NO_LEDGER
+          elsif !checkout?(target_dir) then NO_CHECKOUT
+          end
+    return merge(found, nulls(graded, why)) if why
+
+    found.merge(Ledger.count(diagnostics, target:, checkout: Ledger::Checkout.new(target_dir), entries: ledger))
   end
 
   # C: the lines of signatures the app's authors wrote that the run reads,

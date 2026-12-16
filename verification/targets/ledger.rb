@@ -1,0 +1,195 @@
+# frozen_string_literal: true
+
+# The ledger of graded check lines: what a person or an agent decided
+# about each place `sigfactory check` prints with every switch on (real,
+# false, or unsure), so that a later run counts its verdicts without a
+# second grading.
+#
+#   ruby verification/targets/ledger.rb add <ledger.jsonl> <target> <checkout> --by NAME [--at TIME] < comment
+#   ruby verification/targets/ledger.rb ungraded <ledger.jsonl> <target> <checkout> <full_check.json>
+#
+# The ledger lives on the targets branch, one file per target
+# (ledger/<target>.jsonl), and the Targets run reads it. A place is keyed
+# by its file, its diagnostic, and the code around it, never by its line
+# number: a line that moved keeps its verdict, and a line that changed, or
+# whose next lines changed, is ungraded again.
+#
+# `add` reads the ```tsv tables of a ticket comment. The first row names
+# the columns: target, path, line, code, message, and verdict are needed;
+# cause, ticket, column, and source are read when they are there. A row
+# whose source is not the line of the checkout is refused, since the
+# checkout is then at another commit than the graded run.
+#
+# `ungraded` prints the places of a full check that the ledger does not
+# grade, as a table in the same form, for the next grading.
+
+require "digest"
+require "json"
+require "time"
+
+module Ledger
+  VERDICTS = %w[real false unsure].freeze
+  NEEDED = %w[target path line code message verdict].freeze
+  COLUMNS = %w[target path line code message verdict cause ticket column source].freeze
+
+  # The key of one place. lines: the file's lines, or nil when the file is
+  # not in the checkout. line is 1-based; column is the place on the line
+  # as `check --json` gives it, taken from the line's first non-blank
+  # character, so a change of indentation keeps the key.
+  def self.key(target:, path:, code:, message:, line:, column:, lines:)
+    return nil unless lines && line.between?(1, lines.size)
+
+    near = (line - 1..line + 1).map { |at| at.between?(1, lines.size) ? lines[at - 1].strip : "" }
+    indent = lines[line - 1][/\A\s*/].size
+    from_text = column && (column - indent)
+    Digest::SHA256.hexdigest(JSON.generate([target, path, code, message, from_text, near])).slice(0, 16)
+  end
+
+  # The lines of a file of the checkout, cached by path.
+  class Checkout
+    def initialize(root) = (@root = root; @files = {})
+
+    def lines(path)
+      @files.fetch(path) do
+        file = File.join(@root, path)
+        @files[path] = File.file?(file) ? File.readlines(file, chomp: true, encoding: "UTF-8") : nil
+      end
+    end
+
+    def key(target:, path:, code:, message:, line:, column:)
+      Ledger.key(target:, path:, code:, message:, line:, column:, lines: lines(path))
+    end
+  end
+
+  def self.read(path) = File.file?(path) ? File.readlines(path, chomp: true).reject(&:empty?).map { JSON.parse(_1) } : []
+
+  # The verdict of each key, for one target.
+  def self.verdicts(entries, target) = entries.select { _1["target"] == target }.to_h { [_1.fetch("key"), _1.fetch("verdict")] }
+
+  # The rows of every ```tsv table in a text, as hashes by column.
+  def self.tables(text)
+    text.scan(/^```tsv\n(.*?)^```/m).flat_map do |(body)|
+      header, *rows = body.lines(chomp: true).reject(&:empty?).map { _1.split("\t", -1) }
+      missing = NEEDED - header
+      raise ArgumentError, "a table has no #{missing.join(", ")} column" unless missing.empty?
+
+      rows.map { |cells| header.zip(cells).to_h }
+    end
+  end
+
+  # Grades the rows against the checkout. Gives the new entries and the
+  # rows that were refused, each with why.
+  def self.grade(rows, target:, checkout:, by:, at:)
+    refused = []
+    entries = rows.filter_map do |row|
+      why = refusal(row, target, checkout)
+      if why
+        refused << row.merge("why" => why)
+        next
+      end
+
+      line = Integer(row.fetch("line"))
+      column = row["column"].to_s.empty? ? nil : Integer(row["column"])
+      key = checkout.key(target:, path: row.fetch("path"), code: row.fetch("code"), message: row.fetch("message"), line:, column:)
+      { "key" => key, "target" => target, "path" => row.fetch("path"), "line" => line, "column" => column,
+        "code" => row.fetch("code"), "message" => row.fetch("message"), "source" => checkout.lines(row.fetch("path"))[line - 1].strip,
+        "verdict" => row.fetch("verdict"), "cause" => blank(row["cause"]), "ticket" => blank(row["ticket"]),
+        "graded_by" => by, "graded_at" => at }
+    end
+    [entries, refused]
+  end
+
+  def self.refusal(row, target, checkout)
+    return "another target" unless row.fetch("target") == target
+    return "verdict #{row["verdict"].inspect} is not one of #{VERDICTS.join(", ")}" unless VERDICTS.include?(row["verdict"])
+    return "line #{row["line"].inspect} is not a number" unless row["line"].to_s.match?(/\A[1-9]\d*\z/)
+    return "column #{row["column"].inspect} is not a number" unless row["column"].to_s.match?(/\A\d*\z/)
+
+    lines = checkout.lines(row.fetch("path"))
+    return "the checkout has no #{row["path"]}" unless lines
+    return "the checkout's #{row["path"]} has no line #{row["line"]}" unless Integer(row["line"]) <= lines.size
+
+    source = row["source"].to_s
+    return nil if source.empty? || source.strip == lines[Integer(row["line"]) - 1].strip
+
+    "the checkout's line is not the graded source"
+  end
+
+  # The ledger with the new entries: a key graded again takes the new
+  # verdict. Two new entries with one key and two verdicts are an error,
+  # since the ledger could then keep only one of them.
+  def self.merge(entries, added)
+    clashes = added.group_by { _1["key"] }.select { |_, same| same.map { _1["verdict"] }.uniq.size > 1 }
+    unless clashes.empty?
+      places = clashes.values.map { |same| same.map { "#{_1["path"]}:#{_1["line"]}:#{_1["column"]} #{_1["verdict"]}" }.join(" and ") }
+      raise ArgumentError, "one key, two verdicts: #{places.join("; ")}"
+    end
+
+    kept = entries.to_h { [_1.fetch("key"), _1] }
+    added.each { kept[_1.fetch("key")] = _1 }
+    kept.values.sort_by { [_1["target"], _1["path"], _1["line"], _1["column"].to_i, _1["code"], _1["message"], _1["key"]] }
+  end
+
+  def self.write(path, entries)
+    File.write(path, entries.map { JSON.generate(_1) + "\n" }.join)
+  end
+
+  # Each place of a full check (full_check.rb's diagnostics) with its key,
+  # or nil when the checkout cannot say.
+  def self.places(diagnostics, target:, checkout:)
+    diagnostics.map do |row|
+      [row, checkout.key(target:, path: row.fetch("path"), code: row.fetch("id"), message: row.fetch("message"),
+                         line: row.fetch("line"), column: row["column"])]
+    end
+  end
+
+  # The places of a full check by verdict. A place with no key, or a key
+  # the ledger lacks, is ungraded.
+  def self.count(diagnostics, target:, checkout:, entries:)
+    known = verdicts(entries, target)
+    found = VERDICTS.to_h { [_1, 0] }.merge("ungraded" => 0)
+    places(diagnostics, target:, checkout:).each { |_, key| found[known.fetch(key, "ungraded")] += 1 }
+    found
+  end
+
+  # The places the ledger does not grade, as one table to fill in.
+  def self.ungraded(diagnostics, target:, checkout:, entries:)
+    known = verdicts(entries, target)
+    rows = places(diagnostics, target:, checkout:).reject { |_, key| known.key?(key) }.map do |row, _|
+      source = checkout.lines(row["path"])&.[](row["line"] - 1).to_s.strip
+      [target, row["path"], row["line"], row["id"], row["message"], "", "", "", row["column"], source].join("\t")
+    end
+    "```tsv\n#{COLUMNS.join("\t")}\n#{rows.map { "#{_1}\n" }.join}```\n"
+  end
+
+  def self.blank(value) = value.to_s.empty? ? nil : value
+end
+
+if $PROGRAM_NAME == __FILE__
+  usage = "usage: ledger.rb add <ledger.jsonl> <target> <checkout> --by NAME [--at TIME] < comment\n" \
+          "       ledger.rb ungraded <ledger.jsonl> <target> <checkout> <full_check.json>"
+  args = ARGV.dup
+  option = ->(name) { (at = args.index(name)) && args.slice!(at, 2).last }
+  command = args.shift
+  case command
+  when "add"
+    by = option.("--by")
+    at = option.("--at") || Time.now.utc.iso8601
+    abort usage unless by && args.size == 3
+    file, target, root = args
+    entries, refused = Ledger.grade(Ledger.tables($stdin.read), target:, checkout: Ledger::Checkout.new(root), by:, at:)
+    refused.each { warn "refused #{_1["path"]}:#{_1["line"]}: #{_1["why"]}" }
+    before = Ledger.read(file)
+    after = Ledger.merge(before, entries)
+    Ledger.write(file, after)
+    warn "graded #{entries.size}, refused #{refused.size}; the ledger holds #{after.size} (was #{before.size})"
+    exit(refused.empty? ? 0 : 1)
+  when "ungraded"
+    abort usage unless args.size == 4
+    file, target, root, full = args
+    diagnostics = JSON.parse(File.read(full)).fetch("diagnostics")
+    print Ledger.ungraded(diagnostics, target:, checkout: Ledger::Checkout.new(root), entries: Ledger.read(file))
+  else
+    abort usage
+  end
+end

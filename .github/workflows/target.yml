@@ -136,6 +136,18 @@ jobs:
           restore-keys: |
             conformances-${{ inputs.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', inputs.target), 'test/fixture/shop/Gemfile.lock', 'verification/lean/lean-toolchain', 'verification/**/*.rb', 'verification/**/*.sh', 'verification/**/*.lean') }}-
             conformances-${{ inputs.target }}-ruby3.4-
+      # The verdicts graded so far on the check with both switches on
+      # (verification/targets/ledger.rb). The token reads this repository
+      # and lives in this step alone, before any of the target's code runs.
+      # Without a ledger, the check KPI says why its places have no verdict.
+      - name: Read the ledger of graded check lines
+        if: inputs.results == 'kept' && matrix.mode == 'shipped-off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/ledger/$TARGET.jsonl?ref=targets" \
+            > "$RUNNER_TEMP/ledger.jsonl" || rm -f "$RUNNER_TEMP/ledger.jsonl"
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
       - name: Run the target
@@ -215,9 +227,19 @@ jobs:
                     echo "unresolved_calls.rb failed; see renamable.log"
                 fi
               fi
+              # The check with every switch on, for the check KPI. Last,
+              # since it writes the copy's signatures again.
+              if [[ $MODE == shipped-off ]]; then
+                fullstatus=0
+                revision=$(git -C "verification/targets/$TARGET" rev-parse HEAD)
+                mkdir -p "$RUNNER_TEMP/renamable"
+                ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                  fullstatus=$?
+                full=(--full-check "$RUNNER_TEMP/renamable/full_check.json" "$fullstatus")
+              fi
             fi
             tail -n 3 "$RUNNER_TEMP/own.log" || true
-            extra=(--gem "$RUNNER_TEMP/own" "$gemstatus" --renamable "$RUNNER_TEMP/renamable" "$renamablestatus")
+            extra=(--gem "$RUNNER_TEMP/own" "$gemstatus" --renamable "$RUNNER_TEMP/renamable" "$renamablestatus" ${full[@]+"${full[@]}"})
           fi
           if [[ $MODE != shipped-off ]]; then
             test "$status" = 0 && test "$renamablestatus" = 0 || exit 1
@@ -237,6 +259,7 @@ jobs:
             fi
             exit 0
           fi
+          if [[ -f $RUNNER_TEMP/ledger.jsonl ]]; then extra+=(--ledger "$RUNNER_TEMP/ledger.jsonl"); fi
           mkdir -p "$RUNNER_TEMP/numbers"
           ruby verification/targets/numbers.rb "${{ inputs.target }}" "$RUNNER_TEMP/out" "$status" --started "$started" "${extra[@]}" \
             > "$RUNNER_TEMP/numbers/${{ inputs.target }}.json"
@@ -283,6 +306,8 @@ jobs:
             ${{ runner.temp }}/renamable/template_spellings.jsonl
             ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/unresolved.json
+            ${{ runner.temp }}/renamable/full_check.json
+
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

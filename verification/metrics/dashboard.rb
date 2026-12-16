@@ -60,7 +60,8 @@ module Dashboard
   def self.graded
     lambda do |kpi|
       found = kpi["check"] || {}
-      lines = found["lines"]
+      # The verdicts count places, which a repeated finding has several of.
+      lines = found["places"]
       graded = %w[real false unsure].map { found[_1] }
       next [graded.sum.to_f / lines, nil] if lines&.positive? && graded.none?(&:nil?)
 

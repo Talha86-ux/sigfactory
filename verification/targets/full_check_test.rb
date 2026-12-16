@@ -18,7 +18,8 @@ class FullCheckTest < Minitest::Test
         test "$SIGFACTORY_CHECKER" = scarp
         case "$3" in
           facts)
-            grep -q '^Sigfactory.types_from_bodies = true' config/sigfactory.rb
+            grep -q "^Sigfactory.types_from_bodies = true" config/sigfactory.rb
+            grep -q "^Sigfactory.check_templates = true" config/sigfactory.rb
             echo "{\"check_templates\":$TEMPLATES,\"types_from_bodies\":true}" > .sigfactory/facts.json ;;
           rbs) touch generated ;;
           check)

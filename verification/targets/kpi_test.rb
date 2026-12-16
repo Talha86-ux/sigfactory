@@ -45,7 +45,7 @@ class KpiTest < Minitest::Test
       assert_equal({ "methods" => 10, "fixed_names" => 3, "renamable" => 6, "free_renamable" => 5, "share_of_all" => 0.6,
                      "share_of_free" => 0.7143, "goal_share_of_free" => 0.9 }, kpi["rename"])
       assert_equal [nil, 1, 3], kpi["check"].values_at("lines", "switches_off", "types_from_bodies")
-      assert_equal %w[false lines real ungraded unsure], kpi["check"]["reasons"].keys.sort, "the graded counts say why they are missing"
+      assert_equal %w[false lines places real ungraded unsure], kpi["check"]["reasons"].keys.sort, "the graded counts say why they are missing"
       assert_equal({ "signature_lines" => 3, "methods_typed" => 4 }, kpi["hand_written"], "only the app's own lines, without comments")
       assert_equal({ "methods" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1, "untyped_calls" => 31 }, kpi["types"])
       assert_equal 4, kpi["refusals"]["refused"]
@@ -54,6 +54,40 @@ class KpiTest < Minitest::Test
       assert_equal TRUST, kpi["trust"]
       assert_equal [41.8, 600], kpi["speed"].values_at("stage_seconds", "job_seconds")
       assert_equal({ "run" => 0, "gem" => 0, "renamable" => 0 }, kpi["health"])
+    end
+  end
+
+  # With both switches on, the places of the check by the ledger's
+  # verdicts: a line that moved keeps its verdict, a changed line and a
+  # line no one graded are ungraded.
+  def test_the_check_with_both_switches_on_by_the_ledger
+    Dir.mktmpdir do |dir|
+      output = record(dir)
+      File.write("#{dir}/parcels/app/models/crate.rb", "# moved\nclass Crate\n  def weight = grams.round\n  def size = volume\nend\n")
+      before = { "path" => "app/models/crate.rb", "id" => "Ruby::NoMethod", "column" => 15 }
+      entry = lambda do |message, line, verdict, lines|
+        { "key" => Ledger.key(target: "parcels", path: "app/models/crate.rb", code: "Ruby::NoMethod", message:, line:, column: 15, lines:),
+          "target" => "parcels", "verdict" => verdict }
+      end
+      graded_on = ["class Crate", "  def weight = grams.round", "  def size = volume", "end"]
+      changed_on = ["# moved", "class Crate", "  def weight = grams.round", "  def size = bulk", "end"]
+      ledger = [entry.("no grams", 2, "false", graded_on), entry.("no volume", 4, "real", changed_on)]
+      diagnostics = [before.merge("line" => 3, "message" => "no grams"), before.merge("line" => 4, "message" => "no volume"),
+                     before.merge("line" => 3, "message" => "no round")]
+      document = Numbers.measured(target: "parcels", output:, status: 0, sigfactory: "a" * 40, started: nil,
+                                  gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
+      document["full_check"] = { "status" => 0, "lines" => 3, "places" => 3, "groups" => 0 }
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: diagnostics, ledger:)
+      assert_equal({ "lines" => 3, "places" => 3, "real" => 0, "false" => 1, "unsure" => 0, "ungraded" => 2, "switches_off" => 1,
+                     "types_from_bodies" => 3 }, kpi["check"])
+
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: diagnostics, ledger: nil)
+      assert_equal [3, nil], kpi["check"].values_at("lines", "false")
+      assert_equal Kpi::NO_LEDGER, kpi["check"]["reasons"]["false"]
+
+      document["full_check"] = { "status" => 1 }
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: nil, ledger:)
+      assert_equal Kpi::FULL_FAILED, kpi["check"]["reasons"]["lines"]
     end
   end
 

@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# Keep every diagnostic for grading in the job artifact. Run last on
-# the templates copy so the other measurements never read these types.
+# Keep every diagnostic for grading in the job artifact, and for the
+# check KPI (numbers.rb, with the ledger of ledger.rb). It turns both
+# switches on in the copy, so run it last: the other measurements never
+# read these types.
 require "json"
 require "open3"
 require_relative "check_counts"
@@ -9,7 +11,7 @@ require_relative "check_counts"
 module FullCheck
   def self.run(app, revision, output)
     config = File.join(app, "config/sigfactory.rb")
-    File.open(config, "a") { _1.puts "\nSigfactory.types_from_bodies = true" }
+    File.open(config, "a") { _1.puts "\nSigfactory.types_from_bodies = true\nSigfactory.check_templates = true" }
     env = { "SIGFACTORY_CHECKER" => "scarp", "BUNDLE_GEMFILE" => nil }
     system(env, "bundle", "exec", "sigfactory", "facts", chdir: app, out: File::NULL, exception: true)
     facts = JSON.parse(File.read(File.join(app, ".sigfactory/facts.json")))

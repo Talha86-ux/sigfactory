@@ -106,6 +106,26 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # The check with both switches on is counted as check_counts.rb counts
+  # it, and the ledger is read; a check that wrote nothing has failed.
+  def test_the_command_reads_the_full_check_and_the_ledger
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      place = { "path" => "app/models/crate.rb", "line" => 2, "column" => 0, "id" => "Ruby::NoMethod", "message" => "m" }
+      File.write("#{dir}/full_check.json", JSON.generate("diagnostics" => [place.merge("finding_id" => "a"), place.merge("line" => 3, "folded_into" => "a")]))
+      File.write("#{dir}/ledger.jsonl", "")
+      document = JSON.parse(IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--full-check", "#{dir}/full_check.json", "0",
+                                      "--ledger", "#{dir}/ledger.jsonl"], &:read))
+      assert_equal({ "status" => 0, "places" => 2, "lines" => 1, "groups" => 1 }, document["full_check"])
+      assert_equal [1, 2], document.dig("kpi", "check").values_at("lines", "places")
+      assert_equal Kpi::NO_CHECKOUT, document.dig("kpi", "check", "reasons", "ungraded"), "the invented target has no checkout here"
+
+      document = JSON.parse(IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--full-check", "#{dir}/none.json", "0"], &:read))
+      assert_equal({ "status" => 1 }, document["full_check"])
+      assert_equal Kpi::FULL_FAILED, document.dig("kpi", "check", "reasons", "lines")
+    end
+  end
+
   # How the run went is said beside the numbers, and two runs of one
   # commit, one with kept conformance results and one with none, are held
   # to the same numbers on everything else the pipeline gives.

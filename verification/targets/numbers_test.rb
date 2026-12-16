@@ -81,6 +81,9 @@ class NumbersTest < Minitest::Test
                                                                  "tydy_failed" => 0, "refused_by_reason" => { "the receiver is untyped, so the call may reach _" => 4 }))
       File.write("#{dir}/renamable/time.txt", "10 methods in 7 seconds\n")
       Dir.mkdir("#{dir}/renamable/tests")
+      %w[renamable renamable/tests].each do |folder|
+        File.write("#{dir}/#{folder}/verdicts.jsonl", 10.times.map { |i| JSON.generate(["Parcel#wrap_#{i}", i < 6, []]) }.join("\n"))
+      end
       File.write("#{dir}/renamable/tests/status", "0\n")
       File.write("#{dir}/renamable/tests/summary.json", JSON.generate("asked" => 10, "fixed_names" => 4, "free_renamable" => 5))
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)

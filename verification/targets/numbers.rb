@@ -78,6 +78,9 @@ module Numbers
     document["full_check"] = full_numbers(full_check.fetch(:status), diagnostics) if full_check
     tests = full_diagnostics(full_check_tests)
     document["full_check_tests"] = full_numbers(full_check_tests.fetch(:status), tests).merge(seconds(full_check_tests)) if full_check_tests
+    if full_check_tests && renamable && !document["renamable_tests"]
+      document["renamable_tests"] = { "status" => 1, "log" => ["Missing test rename status"] }
+    end
     document.merge("kpi" => Kpi.of(document, renamable: renamable&.fetch(:folder), target_dir: File.join(__dir__, target),
                                              trust: trust || (@trust ||= Kpi.trust(ROOT)), finished:,
                                              full_check: diagnostics, full_check_tests: tests, ledger: ledger && Ledger.read(ledger)))
@@ -93,6 +96,9 @@ module Numbers
       reasons << "the gem's check with both switches on did not run (see the gem's status and log in the document)"
     elsif !full["status"].zero?
       reasons << "the gem's check with both switches on exited #{full["status"]}"
+    end
+    (CheckCounts.incomplete(document) - ["full_check"]).each do |stage|
+      reasons << "#{stage} has no complete result"
     end
     reasons
   end
@@ -115,7 +121,8 @@ module Numbers
   def self.full_diagnostics(full_check)
     return nil unless full_check && full_check.fetch(:status).zero? && File.file?(full_check.fetch(:file))
 
-    JSON.parse(File.read(full_check.fetch(:file))).fetch("diagnostics")
+    rows = JSON.parse(File.read(full_check.fetch(:file))).fetch("diagnostics")
+    rows unless CheckCounts.stopped?(rows)
   end
 
   # A check that wrote no file counts as failed, so no count is read as zero.
@@ -171,11 +178,37 @@ module Numbers
   # its tydy step took are kept too, since that step was once most of a run.
   def self.renamable_numbers(folder:, status:)
     summary = File.join(folder, "summary.json")
-    return { "status" => status, "log" => log_tail(folder) } unless status.zero? && File.exist?(summary)
+    return { "status" => status, "log" => log_tail(folder) } unless status.zero?
+    return { "status" => 1, "log" => ["Missing rename summary"] } unless File.file?(summary)
+
+    counts = JSON.parse(File.read(summary))
+    asked = counts["asked"]
+    verdicts = File.join(folder, "verdicts.jsonl")
+    unless complete_verdicts?(verdicts, asked)
+      return { "status" => 1, "log" => ["Missing rename verdicts"] }
+    end
 
     time = File.join(folder, "time.txt")
     seconds = File.exist?(time) ? File.read(time)[/ in (\d+) seconds/, 1]&.to_i : nil
-    { "status" => 0 }.merge(JSON.parse(File.read(summary))).merge({ "seconds" => seconds }.compact)
+    { "status" => 0 }.merge(counts).merge({ "seconds" => seconds }.compact)
+  end
+
+  # A second answer for one method cannot stand in for a missing one.
+  def self.complete_verdicts?(file, asked)
+    return false unless asked.is_a?(Integer) && asked >= 0
+    return asked.zero? unless File.file?(file)
+
+    seen = {}
+    File.foreach(file) do |line|
+      row = JSON.parse(line)
+      return false unless row.is_a?(Array) && row.first.is_a?(String) && [true, false].include?(row[1])
+      return false if seen[row.first]
+
+      seen[row.first] = true
+    end
+    seen.size == asked
+  rescue JSON::ParserError
+    false
   end
 
   # The commit the repository pins the target at, which run.sh runs. It

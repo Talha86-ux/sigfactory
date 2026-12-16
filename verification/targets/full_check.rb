@@ -39,6 +39,8 @@ module FullCheck
     seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round
     report = settings.merge("checker" => "scarp", "target_commit" => revision, "seconds" => seconds, "check" => CheckCounts.count(rows), "diagnostics" => rows)
     File.write(output, JSON.generate(report) + "\n")
+    # Keep the evidence even when the next step cannot use the result.
+    raise "No checked diagnostics" if CheckCounts.stopped?(rows)
   end
 
   # The places in test/ and spec/. A place folded into a first read

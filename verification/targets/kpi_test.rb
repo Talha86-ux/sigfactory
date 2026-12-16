@@ -17,6 +17,7 @@ class KpiTest < Minitest::Test
     File.write("#{dir}/own/check-before.jsonl", "#{JSON.generate("path" => "app/models/crate.rb", "line" => 2, "id" => "Ruby::NoMethod")}\n")
     File.write("#{dir}/own/summary.json", JSON.generate("untyped_roots" => {}, "defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3,
                                                         "ivars_typed" => 1, "untyped_calls" => [40, 31], "check_lines" => [1, 3]))
+    File.write("#{dir}/renamable/verdicts.jsonl", 10.times.map { |i| JSON.generate(["Parcel#wrap_#{i}", i < 6, []]) }.join("\n"))
     File.write("#{dir}/renamable/summary.json", JSON.generate("asked" => 10, "renamable" => 4, "renamable_with_other_assumptions" => 2,
                                                               "refused" => 4, "tydy_failed" => 0, "groups" => { "no_type" => 3, "fixed" => 1 },
                                                               "fixed_names" => 3, "free_renamable" => 5,

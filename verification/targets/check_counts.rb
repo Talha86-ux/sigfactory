@@ -5,6 +5,19 @@
 require "json"
 
 module CheckCounts
+  # A clean check has no rows. A stopped check has no usable count.
+  def self.stopped?(rows)
+    !rows.empty? && rows.all? { _1["id"] == "Sigfactory::NotChecked" }
+  end
+
+  # Only compare stages the run requested. Optional stages may be absent.
+  def self.incomplete(document)
+    %w[full_check full_check_tests renamable renamable_tests].select do |stage|
+      part = document[stage]
+      part && part["status"] != 0
+    end
+  end
+
   def self.count(rows)
     ids = rows.filter_map { _1["finding_id"] }
     links = rows.filter_map { _1["folded_into"] }

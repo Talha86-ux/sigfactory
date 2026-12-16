@@ -21,6 +21,7 @@
 
 require "json"
 require_relative "last_stage"
+require_relative "check_counts"
 
 module Compare
   def self.lines(first, second)
@@ -62,6 +63,11 @@ module Compare
     lines = ["#{before.fetch('target')}: #{label(before)} -> #{label(after)}"]
     failed = [before, after].reject { _1.fetch("status").zero? }
     return lines + failed.map { "  #{label(_1)} failed (exit #{_1.fetch('status')})" } unless failed.empty?
+
+    gaps = [before, after].flat_map do |run|
+      CheckCounts.incomplete(run).map { "  #{label(run)} not comparable: #{_1} incomplete" }
+    end
+    return lines + gaps unless gaps.empty?
 
     lines.concat(gem_lines(before["gem"], after["gem"]))
     lines.concat(renamable_lines(before["renamable"], after["renamable"]))

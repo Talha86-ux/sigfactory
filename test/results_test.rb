@@ -112,6 +112,18 @@ class ResultsTest < Minitest::Test
                         in_blocks: ["app/models/parcel.rb:9"])
   end
 
+  def test_an_attribute_reader_gets_the_type_of_its_variable
+    untyped = "the value written at app/models/parcel.rb:5 is untyped, so sigfactory leaves it untyped"
+    variables = [R::Variable.new(owner: OWNER, name: "@label", type: "::String", reason: nil),
+                 R::Variable.new(owner: OWNER, name: "@weight", type: nil, reason: untyped)]
+    readers = { [OWNER, "label"] => "@label", [OWNER, "weight"] => "@weight", [OWNER, "stamp"] => "@stamp", [OWNER, "code"] => "@code" }
+    assert_equal [["label", "::String", nil],
+                  ["weight", nil, "it is Ruby's attribute reader of @weight, which stays untyped: #{untyped}"],
+                  ["stamp", nil, "it is Ruby's attribute reader of @stamp, for which sigfactory decides no type, so sigfactory leaves its result untyped"],
+                  ["code", "::Integer", nil]],
+                 decide(%w[label weight stamp code].map { method_of(_1) }, [result("code", "::Integer")], readers: readers, variables: variables)
+  end
+
   def test_an_override_of_a_library_method_stays_untyped
     assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])

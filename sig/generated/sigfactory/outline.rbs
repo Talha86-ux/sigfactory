@@ -280,6 +280,14 @@ module Sigfactory
     # : (String, ?hooks: Array[String]) -> Array[[String, String]]
     def self.attribute_writers: (String, ?hooks: Array[String]) -> Array[[ String, String ]]
 
+    # Ruby's own attribute readers of instances that a text leaves in
+    # place: each owner, method, and the instance variable it returns. A
+    # later def or alias of the name in the text takes the reader's place.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    # : (String, ?hooks: Array[String]) -> Array[[String, String, String]]
+    def self.attribute_readers: (String, ?hooks: Array[String]) -> Array[[ String, String, String ]]
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
@@ -358,6 +366,11 @@ module Sigfactory
       # @rbs program: Prism::ProgramNode
       # : (Prism::ProgramNode) -> Array[Namespace]
       def read: (Prism::ProgramNode) -> Array[Namespace]
+
+      # After read: the instance methods whose definition is still an
+      # attribute's reader.
+      # : () -> Array[[String, String, String]]
+      def attribute_readers: () -> Array[[ String, String, String ]]
 
       private
 

@@ -195,6 +195,24 @@ class OutlineTest < Minitest::Test
     assert_equal [["::Shop", "@count"], ["::Shop", "@price"]], Sigfactory::Outline.attribute_writers(text)
   end
 
+  def test_the_attribute_readers_a_text_leaves_in_place
+    text = <<~RUBY
+      class Shop
+        attr_accessor :count
+        attr_reader :label, "size"
+        attr_reader :total
+        def total = 0
+        attr_reader :code
+        alias_method :code, :label
+        class << self
+          attr_reader :open
+        end
+      end
+    RUBY
+    assert_equal [["::Shop", "code", "@label"], ["::Shop", "count", "@count"], ["::Shop", "label", "@label"], ["::Shop", "size", "@size"]],
+                 Sigfactory::Outline.attribute_readers(text)
+  end
+
   def test_attributes_take_the_visibility_around_them
     assert_equal [
       "public a []", "public a= [[\"req\"]]", "public b []", "private c []", "private c= [[\"req\"]]", "public d= [[\"req\"]]", "private e []"

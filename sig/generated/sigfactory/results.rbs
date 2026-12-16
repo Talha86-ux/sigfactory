@@ -217,15 +217,33 @@ module Sigfactory
     # every member gets the same one.
     # @rbs methods: Array[Method]
     # @rbs results: Array[Result]
+    #
+    # readers maps each of Ruby's own attribute readers that a checked file
+    # leaves in place, by owner and name, to the instance variable it
+    # returns, and variables are the round's decisions of those: such a
+    # reader has no def for the checker to read, and returns its variable.
     # @rbs in_blocks: Array[String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String]) -> Array[Decision]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs variables: Array[Variable]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable]) -> Array[Decision]
+
+    # Ruby's own attribute reader returns its instance variable, so its
+    # result is the type decided for the variable, or untyped for the
+    # variable's reason.
+    # @rbs method: Method
+    # @rbs variable: String
+    # @rbs variables: Hash[[String, String], Variable]
+    # : (Method, String, Hash[[String, String], Variable]) -> [String?, String?]
+    def self.reader: (Method, String, Hash[[ String, String ], Variable]) -> [ String?, String? ]
 
     # @rbs method: Method
     # @rbs defs: Array[Result]
     # @rbs blocks: Set[String]
-    # : (Method, Array[Result], Set[String]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String]) -> [ String?, String? ]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs variables: Hash[[String, String], Variable]
+    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable]) -> [ String?, String? ]
 
     # The variables of the classes, from the writes of one round. declared
     # holds the variables (owner, name) a signature already declares, and

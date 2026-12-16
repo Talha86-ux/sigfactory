@@ -617,6 +617,20 @@ module Sigfactory
       reader.attribute_writers
     end
 
+    # Ruby's own attribute readers of instances that a text leaves in
+    # place: each owner, method, and the instance variable it returns. A
+    # later def or alias of the name in the text takes the reader's place.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    #: (String, ?hooks: Array[String]) -> Array[[String, String, String]]
+    def self.attribute_readers(text, hooks: [])
+      return [] unless text.match?(/\battr(?:_reader|_accessor)?\b/)
+
+      reader = Reader.new(hooks)
+      reader.read(Prism.parse(text).value)
+      reader.attribute_readers
+    end
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
@@ -712,6 +726,21 @@ module Sigfactory
       def read(program)
         statements(program.statements, nil)
         @found.values.map(&:to_namespace)
+      end
+
+      # After read: the instance methods whose definition is still an
+      # attribute's reader.
+      #: () -> Array[[String, String, String]]
+      def attribute_readers
+        @found.values.flat_map do |builder|
+          builder.origins.filter_map do |key, origin|
+            singleton, name = key
+            next if singleton || !origin.is_a?(Array) || origin[0] != :reader
+
+            found = ["::#{builder.name}", name, "@#{origin[1]}"] #: [String, String, String]
+            found
+          end
+        end.sort_by { _1.join(" ") }
       end
 
       private

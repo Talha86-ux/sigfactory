@@ -147,15 +147,23 @@ module Sigfactory
     # every member gets the same one.
     # @rbs methods: Array[Method]
     # @rbs results: Array[Result]
+    #
+    # readers maps each of Ruby's own attribute readers that a checked file
+    # leaves in place, by owner and name, to the instance variable it
+    # returns, and variables are the round's decisions of those: such a
+    # reader has no def for the checker to read, and returns its variable.
     # @rbs in_blocks: Array[String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [])
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs variables: Array[Variable]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [])
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
+      held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -172,16 +180,35 @@ module Sigfactory
       end
     end
 
+    # Ruby's own attribute reader returns its instance variable, so its
+    # result is the type decided for the variable, or untyped for the
+    # variable's reason.
+    # @rbs method: Method
+    # @rbs variable: String
+    # @rbs variables: Hash[[String, String], Variable]
+    #: (Method, String, Hash[[String, String], Variable]) -> [String?, String?]
+    def self.reader(method, variable, variables)
+      left = "so sigfactory leaves its result untyped"
+      found = variables.fetch([method.owner, variable], nil)
+      return [nil, "it is Ruby's attribute reader of #{variable}, for which sigfactory decides no type, #{left}"] unless found
+      return [found.type, nil] if found.type
+
+      [nil, "it is Ruby's attribute reader of #{variable}, which stays untyped: #{found.reason}"]
+    end
+
     # @rbs method: Method
     # @rbs defs: Array[Result]
     # @rbs blocks: Set[String]
-    #: (Method, Array[Result], Set[String]) -> [String?, String?]
-    def self.verdict(method, defs, blocks)
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs variables: Hash[[String, String], Variable]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {})
       left = "so sigfactory leaves its result untyped"
       return [nil, "Ruby returns the value given to a writer, whatever its body returns, #{left}"] if writer?(method.name)
       if method.library
         return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a signature declares, #{left}"]
       end
+      return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
       return [nil, "the app's files define it #{defs.size} times, #{left}"] if defs.size > 1
 

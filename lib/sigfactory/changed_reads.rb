@@ -21,13 +21,14 @@ module Sigfactory
   # A read is named when the checker reached a pure reader with it, a test
   # of the same reader on the same receiver comes before it, and between
   # that test and the read there is a change of the receiver: a call on it
-  # that is not known to change nothing (a writer, reload, update, save,
-  # or any method of the app), a new value of its variable, yield, or
-  # super. A writer that the caller says changes only some readers, as a
-  # column writer of Rails changes its column and the belongs_to keyed by
-  # it, is a change of those alone. When the read is inside a loop or a
-  # block that the test is not in, a change anywhere in that loop or block
-  # counts, since it can run before the next read. Where the read is the
+  # that is not known to change nothing (a writer, reload, update, or
+  # save), a new value of its variable, yield, or super. A writer that the
+  # caller says changes only some readers, as a column writer of Rails
+  # changes its column and the belongs_to keyed by it, is a change of
+  # those alone, and a method of the app is a change of what its body can
+  # change (Effects). When the read is inside a loop or a block that the
+  # test is not in, a change anywhere in that loop or block counts, since
+  # it can run before the next read. Where the read is the
   # receiver of a call, it is named only when the checker gave that call a
   # receiver without nil, which says that the test narrowed it. A record
   # that reaches a method as an argument is not followed.
@@ -95,10 +96,218 @@ module Sigfactory
     def self.of(files, calls, pure, read_only, writes = {})
       by_place = {} #: Hash[[String, Integer, String], Array[Parameters::Call]]
       calls.each { (by_place[[_1.path, _1.line, _1.name]] ||= []) << _1 }
+      effects = Effects.new(files, by_place, pure, read_only, writes)
       files.sort.flat_map do |path, text|
         next [] unless calls.any? { _1.path == path && _1.reached.any? { |reached| pure.include?(reached) } }
 
-        Code.new(path, text, by_place, pure, read_only, writes).reads
+        Code.new(path, text, by_place, pure, read_only, writes, effects).reads
+      end
+    end
+
+    # What a call of the app's own methods can change of its receiver,
+    # read from the bodies of those methods. A body changes an instance
+    # variable it writes, the readers a column writer it calls on self
+    # names, and a reader of self it calls a method on that is not known
+    # to change nothing; and through each method of the app it calls on
+    # self, what that one changes. Anything it cannot read makes it a
+    # change of everything: yield, super, self handed on as a value, a call
+    # on self that the checker did not resolve or that reached a library
+    # method not known to change nothing (such as send or save), and a
+    # method that calls itself again. A call on anything that is not self
+    # or a reader of self is not followed, as within one def. A method
+    # that another class of the app defines with the same name counts too,
+    # since the receiver can be an object of a subclass.
+    class Effects
+      # Names whose call on self runs code that sigfactory does not read.
+      DYNAMIC = %i[send public_send __send__ instance_variable_set instance_eval instance_exec method tap then].to_set.freeze #: Set[Symbol]
+
+      # @rbs @files: Hash[String, String]
+      # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs @pure: Set[String]
+      # @rbs @read_only: Set[String]
+      # @rbs @writes: Hash[String, Set[String]]
+      # @rbs @declared: Hash[String, String]?
+      # @rbs @defs: Hash[String, Array[[String, Prism::DefNode, Set[Symbol]]]]
+      # @rbs @memo: Hash[[String, Integer], Set[String]?]
+
+      # @rbs files: Hash[String, String]
+      # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs pure: Set[String]
+      # @rbs read_only: Set[String]
+      # @rbs writes: Hash[String, Set[String]]
+      #: (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
+      def initialize(files, calls, pure, read_only, writes)
+        @files = files
+        @calls = calls
+        @pure = pure
+        @read_only = read_only
+        @writes = writes
+        @declared = nil
+        @defs = {}
+        @memo = {}
+      end
+
+      # The paths of its receiver a call can change, each a reader (`user`,
+      # `user.profile`) or an instance variable (`ivar:@cache`), when every
+      # declaration the checker reached with it is a method of the app or
+      # one known to change nothing or only some readers; nil when the call
+      # can change anything.
+      # @rbs reached: Array[String]
+      #: (Array[String]) -> Set[String]?
+      def of(reached)
+        return if reached.empty?
+
+        index
+        found = Set.new #: Set[String]
+        reached.each do |declaration|
+          next if @pure.include?(declaration) || @read_only.include?(declaration)
+
+          if (readers = @writes[declaration])
+            found.merge(readers)
+            next
+          end
+          name = (@declared || {})[declaration] or return
+          (@defs[name] || []).each do |path, definition, readers|
+            changed = body(path, definition, readers) or return
+            found.merge(changed)
+          end
+        end
+        found
+      end
+
+      private
+
+      # The app's instance methods: by declaration, as the checker names
+      # it, the method's name; by name, every def of it.
+      #: () -> void
+      def index
+        return if @declared
+
+        declared = {} #: Hash[String, String]
+        @files.each do |path, text|
+          root = Prism.parse(text).value
+          readers = Set.new #: Set[Symbol]
+          gather_readers(root, readers)
+          collect(root, [], path, readers, declared)
+        end
+        @declared = declared
+      end
+
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs declared: Hash[String, String]
+      #: (Prism::Node, Array[String], String, Set[Symbol], Hash[String, String]) -> void
+      def collect(node, nesting, path, readers, declared)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          inner = nesting + [node.constant_path.slice.delete_prefix("::")]
+          node.compact_child_nodes.each { collect(_1, inner, path, readers, declared) }
+          return
+        when Prism::SingletonClassNode then return
+        when Prism::DefNode
+          return if node.receiver || nesting.empty?
+
+          name = node.name.to_s
+          declared["::#{nesting.join("::")}##{name}"] = name
+          (@defs[name] ||= []) << [path, node, readers]
+          return
+        end
+        node.compact_child_nodes.each { collect(_1, nesting, path, readers, declared) }
+      end
+
+      # The names a file gives to attr_reader or attr_accessor.
+      # @rbs node: Prism::Node
+      # @rbs readers: Set[Symbol]
+      #: (Prism::Node, Set[Symbol]) -> void
+      def gather_readers(node, readers)
+        if node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[attr_reader attr_accessor].include?(node.name)
+          node.arguments&.arguments&.each { readers << _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) }
+        end
+        node.compact_child_nodes.each { gather_readers(_1, readers) }
+      end
+
+      # What one def can change of self, or nil.
+      # @rbs path: String
+      # @rbs definition: Prism::DefNode
+      # @rbs readers: Set[Symbol]
+      #: (String, Prism::DefNode, Set[Symbol]) -> Set[String]?
+      def body(path, definition, readers)
+        key = [path, definition.location.start_offset] #: [String, Integer]
+        # A method that reaches itself again is read as a change of
+        # everything, rather than followed to a fixed point.
+        return @memo[key] if @memo.key?(key)
+
+        @memo[key] = nil
+        found = Set.new #: Set[String]
+        @memo[key] = walk(definition.body, definition, path, readers, found) ? found : nil
+      end
+
+      # Adds what the node and the nodes in it change to found; false when
+      # they can change anything.
+      # @rbs node: Prism::Node?
+      # @rbs parent: Prism::Node
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs found: Set[String]
+      #: (Prism::Node?, Prism::Node, String, Set[Symbol], Set[String]) -> bool
+      def walk(node, parent, path, readers, found)
+        return true if node.nil?
+
+        case node
+        when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then return true
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then return false
+        when Prism::SelfNode
+          return parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
+             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
+          found << "ivar:#{node.name}"
+        when Prism::CallNode
+          return false unless call(node, path, readers, found)
+        end
+        node.compact_child_nodes.all? { walk(_1, node, path, readers, found) }
+      end
+
+      # Adds what a call changes of self; false when it can change anything.
+      # @rbs node: Prism::CallNode
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs found: Set[String]
+      #: (Prism::CallNode, String, Set[Symbol], Set[String]) -> bool
+      def call(node, path, readers, found)
+        on = self_path(node.receiver) or return true
+        return false if on.empty? && DYNAMIC.include?(node.name)
+        return true if READ_ONLY.include?(node.name)
+
+        reached = @calls.fetch([path, node.location.start_line, node.name.to_s], []).flat_map(&:reached)
+        return true if !reached.empty? && reached.all? { @pure.include?(_1) || @read_only.include?(_1) }
+
+        unless on.empty?
+          # A call on a reader of self changes what that reader gives.
+          found << on
+          return true
+        end
+        return true if readers.include?(node.name) && node.arguments.nil?
+
+        changed = of(reached) or return false
+        found.merge(changed)
+        true
+      end
+
+      # The reader path of self a receiver is ("" for self itself), or nil
+      # when it is not self or a read of a reader of self.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> String?
+      def self_path(node)
+        case node
+        when nil, Prism::SelfNode then ""
+        when Prism::CallNode
+          return unless node.arguments.nil? && node.block.nil? && node.name.to_s.match?(READER)
+
+          inner = self_path(node.receiver) or return
+          inner.empty? ? node.name.to_s : "#{inner}.#{node.name}"
+        end
       end
     end
 
@@ -110,6 +319,7 @@ module Sigfactory
       # @rbs @pure: Set[String]
       # @rbs @read_only: Set[String]
       # @rbs @writes: Hash[String, Set[String]]
+      # @rbs @effects: Effects
       # @rbs @parents: Hash[Prism::Node, Prism::Node]
       # @rbs @readers: Set[Symbol]
 
@@ -119,14 +329,16 @@ module Sigfactory
       # @rbs pure: Set[String]
       # @rbs read_only: Set[String]
       # @rbs writes: Hash[String, Set[String]]
-      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
-      def initialize(path, text, calls, pure, read_only, writes)
+      # @rbs effects: Effects
+      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects) -> void
+      def initialize(path, text, calls, pure, read_only, writes, effects)
         @path = path
         @root = Prism.parse(text).value
         @calls = calls
         @pure = pure
         @read_only = read_only
         @writes = writes
+        @effects = effects
         @parents = {}
         link(@root)
         @readers = attribute_readers
@@ -369,9 +581,17 @@ module Sigfactory
           return false unless on
           # A writer that changes only some readers changes no instance
           # variable of the program's own and not the receiver itself.
+          path = read.is_a?(Prism::CallNode) ? "#{key}.#{read.name}" : key
           if (written = written_readers(node))
-            path = read.is_a?(Prism::CallNode) ? "#{key}.#{read.name}" : key
             return path.start_with?("#{on}.") && written.include?(path.delete_prefix("#{on}.").split(".").first.to_s)
+          end
+          # A method of the app changes what its body can change.
+          if (changed = @effects.of(calls_at(node).flat_map(&:reached)))
+            return changed.any? do |change|
+              next on == "self" && root == change if change.start_with?("ivar:")
+
+              path == "#{on}.#{change}" || path.start_with?("#{on}.#{change}.")
+            end
           end
           # A method of self can write any instance variable of self.
           return true if on == "self" && root.start_with?("ivar:")

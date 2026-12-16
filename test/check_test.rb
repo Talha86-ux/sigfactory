@@ -518,6 +518,47 @@ class CheckTest < Minitest::Test
     ], found.map(&:to_s)
   end
 
+  # A call of a method of the app between the test and the read changes
+  # only what its body can change: a helper that keeps a value in an
+  # instance variable leaves the read narrowed, one that writes the
+  # association does not.
+  def test_a_method_of_the_app_changes_only_what_its_body_writes
+    rbs = <<~RBS
+      class Order
+        def kept: () -> untyped
+        def dropped: () -> untyped
+        def label: () -> untyped
+        def forget: () -> untyped
+      end
+    RBS
+    found = Probe.check(<<~RUBY, rbs: rbs)
+      class Order
+        def kept
+          return unless coupon
+          label
+          coupon.code
+        end
+
+        def dropped
+          return unless coupon
+          forget
+          coupon.code
+        end
+
+        def label
+          @label ||= "order"
+        end
+
+        def forget
+          self.coupon = nil
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:11:4: [error] Order#coupon can be nil here. It was checked on line 9, but the call forget on line 10 can change it."
+    ], found.map(&:to_s)
+  end
+
   # What a macro such as has_secure_token or accepts_nested_attributes_for
   # generates is answered, untyped, and an assignment takes every public
   # writer the model has, such as a store key's.

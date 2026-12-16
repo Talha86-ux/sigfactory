@@ -15,13 +15,14 @@ module Sigfactory
   # A read is named when the checker reached a pure reader with it, a test
   # of the same reader on the same receiver comes before it, and between
   # that test and the read there is a change of the receiver: a call on it
-  # that is not known to change nothing (a writer, reload, update, save,
-  # or any method of the app), a new value of its variable, yield, or
-  # super. A writer that the caller says changes only some readers, as a
-  # column writer of Rails changes its column and the belongs_to keyed by
-  # it, is a change of those alone. When the read is inside a loop or a
-  # block that the test is not in, a change anywhere in that loop or block
-  # counts, since it can run before the next read. Where the read is the
+  # that is not known to change nothing (a writer, reload, update, or
+  # save), a new value of its variable, yield, or super. A writer that the
+  # caller says changes only some readers, as a column writer of Rails
+  # changes its column and the belongs_to keyed by it, is a change of
+  # those alone, and a method of the app is a change of what its body can
+  # change (Effects). When the read is inside a loop or a block that the
+  # test is not in, a change anywhere in that loop or block counts, since
+  # it can run before the next read. Where the read is the
   # receiver of a call, it is named only when the checker gave that call a
   # receiver without nil, which says that the test narrowed it. A record
   # that reaches a method as an argument is not followed.
@@ -92,11 +93,116 @@ module Sigfactory
     # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
     def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
 
+    # What a call of the app's own methods can change of its receiver,
+    # read from the bodies of those methods. A body changes an instance
+    # variable it writes, the readers a column writer it calls on self
+    # names, and a reader of self it calls a method on that is not known
+    # to change nothing; and through each method of the app it calls on
+    # self, what that one changes. Anything it cannot read makes it a
+    # change of everything: yield, super, self handed on as a value, a call
+    # on self that the checker did not resolve or that reached a library
+    # method not known to change nothing (such as send or save), and a
+    # method that calls itself again. A call on anything that is not self
+    # or a reader of self is not followed, as within one def. A method
+    # that another class of the app defines with the same name counts too,
+    # since the receiver can be an object of a subclass.
+    class Effects
+      # Names whose call on self runs code that sigfactory does not read.
+      DYNAMIC: Set[Symbol]
+
+      @memo: Hash[[ String, Integer ], Set[String]?]
+
+      @defs: Hash[String, Array[[ String, Prism::DefNode, Set[Symbol] ]]]
+
+      @declared: Hash[String, String]?
+
+      @writes: Hash[String, Set[String]]
+
+      @read_only: Set[String]
+
+      @pure: Set[String]
+
+      @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+      @files: Hash[String, String]
+
+      # @rbs files: Hash[String, String]
+      # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs pure: Set[String]
+      # @rbs read_only: Set[String]
+      # @rbs writes: Hash[String, Set[String]]
+      # : (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
+      def initialize: (Hash[String, String], Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
+
+      # The paths of its receiver a call can change, each a reader (`user`,
+      # `user.profile`) or an instance variable (`ivar:@cache`), when every
+      # declaration the checker reached with it is a method of the app or
+      # one known to change nothing or only some readers; nil when the call
+      # can change anything.
+      # @rbs reached: Array[String]
+      # : (Array[String]) -> Set[String]?
+      def of: (Array[String]) -> Set[String]?
+
+      private
+
+      # The app's instance methods: by declaration, as the checker names
+      # it, the method's name; by name, every def of it.
+      # : () -> void
+      def index: () -> void
+
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs declared: Hash[String, String]
+      # : (Prism::Node, Array[String], String, Set[Symbol], Hash[String, String]) -> void
+      def collect: (Prism::Node, Array[String], String, Set[Symbol], Hash[String, String]) -> void
+
+      # The names a file gives to attr_reader or attr_accessor.
+      # @rbs node: Prism::Node
+      # @rbs readers: Set[Symbol]
+      # : (Prism::Node, Set[Symbol]) -> void
+      def gather_readers: (Prism::Node, Set[Symbol]) -> void
+
+      # What one def can change of self, or nil.
+      # @rbs path: String
+      # @rbs definition: Prism::DefNode
+      # @rbs readers: Set[Symbol]
+      # : (String, Prism::DefNode, Set[Symbol]) -> Set[String]?
+      def body: (String, Prism::DefNode, Set[Symbol]) -> Set[String]?
+
+      # Adds what the node and the nodes in it change to found; false when
+      # they can change anything.
+      # @rbs node: Prism::Node?
+      # @rbs parent: Prism::Node
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs found: Set[String]
+      # : (Prism::Node?, Prism::Node, String, Set[Symbol], Set[String]) -> bool
+      def walk: (Prism::Node?, Prism::Node, String, Set[Symbol], Set[String]) -> bool
+
+      # Adds what a call changes of self; false when it can change anything.
+      # @rbs node: Prism::CallNode
+      # @rbs path: String
+      # @rbs readers: Set[Symbol]
+      # @rbs found: Set[String]
+      # : (Prism::CallNode, String, Set[Symbol], Set[String]) -> bool
+      def call: (Prism::CallNode, String, Set[Symbol], Set[String]) -> bool
+
+      # The reader path of self a receiver is ("" for self itself), or nil
+      # when it is not self or a read of a reader of self.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def self_path: (Prism::Node?) -> String?
+    end
+
     # One file's reads.
     class Code
       @readers: Set[Symbol]
 
       @parents: Hash[Prism::Node, Prism::Node]
+
+      @effects: Effects
 
       @writes: Hash[String, Set[String]]
 
@@ -116,8 +222,9 @@ module Sigfactory
       # @rbs pure: Set[String]
       # @rbs read_only: Set[String]
       # @rbs writes: Hash[String, Set[String]]
-      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
-      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
+      # @rbs effects: Effects
+      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects) -> void
+      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]], Effects) -> void
 
       # : () -> Array[Read]
       def reads: () -> Array[Read]

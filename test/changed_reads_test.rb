@@ -23,7 +23,8 @@ class ChangedReadsTest < Minitest::Test
     found = []
     walk = lambda do |node|
       if node.is_a?(Prism::CallNode)
-        reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"], "box_id=": ["::Crate#box_id="], "note=": ["::Crate#note="] }.fetch(node.name, [])
+        reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"], "box_id=": ["::Crate#box_id="], "note=": ["::Crate#note="],
+                    cache: ["::Crate#cache"], stamp: ["::Crate#stamp"], swap: ["::Crate#swap"], loop_back: ["::Crate#loop_back"], renew: ["::Crate#renew"] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
@@ -72,6 +73,52 @@ class ChangedReadsTest < Minitest::Test
                  reads("return unless box\nself.box_id = nil\nbox.open\n")
     assert_equal ["Crate#box can be nil here. It was checked on line 5, but the call box_id= on line 6 can change it."],
                  reads("return unless crate.box\ncrate.box_id = nil\ncrate.box.open\n")
+  end
+
+  # Methods of the app that the read's def calls on self.
+  HELPERS = <<~RUBY
+    def cache
+      @cache ||= label
+    end
+
+    def stamp
+      self.note = "x"
+      cache
+    end
+
+    def swap
+      self.box_id = nil
+    end
+
+    def loop_back
+      seal
+    end
+
+    def renew
+      @crate = nil
+    end
+  RUBY
+
+  def reads_with_helpers(body)
+    text = "class Crate\n#{HELPERS.gsub(/^(?=.)/, "  ")}\n  def pack(crate)\n#{body.gsub(/^/, "    ")}  end\nend\n"
+    Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY, WRITES).map(&:message)
+  end
+
+  def test_a_method_of_the_app_changes_what_its_body_can_change
+    assert_empty reads_with_helpers("return unless box\ncache\nbox.open\n")
+    assert_empty reads_with_helpers("return unless box\nstamp\nbox.open\n")
+    assert_empty reads_with_helpers("return unless crate.box\ncrate.stamp\ncrate.box.open\n")
+    assert_equal ["Crate#box can be nil here. It was checked on line 24, but the call swap on line 25 can change it."],
+                 reads_with_helpers("return unless box\nswap\nbox.open\n")
+    # seal reached nothing the app or the signatures say, so it can change anything.
+    assert_equal ["Crate#box can be nil here. It was checked on line 24, but the call loop_back on line 25 can change it."],
+                 reads_with_helpers("return unless box\nloop_back\nbox.open\n")
+  end
+
+  def test_a_method_of_the_app_that_writes_an_instance_variable_changes_it
+    assert_empty reads_with_helpers("return unless @crate.box\ncache\n@crate.box.open\n")
+    assert_equal ["Crate#box can be nil here. It was checked on line 24, but the call renew on line 25 can change it."],
+                 reads_with_helpers("return unless @crate.box\nrenew\n@crate.box.open\n")
   end
 
   def test_a_read_the_checker_did_not_narrow_is_left_to_the_checker

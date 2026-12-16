@@ -160,12 +160,14 @@ class CheckTestsTest < Minitest::Test
       facts = JSON.parse(File.read(facts_path))
       stubbing = { "name" => "Stubbing", "kind" => "module", "superclass" => nil, "includes" => [], "extends" => [], "self_type" => "BasicObject", "constants" => [],
                    "defined_methods" => [{ "name" => "stubs", "singleton" => false, "visibility" => "public", "parameters" => [%w[req name]] }],
-                   "record" => nil, "url_helpers" => nil, "generated_methods" => [], "mailer_actions" => [], "prepends" => [], "gem_methods" => [] }
+                   "record" => nil, "url_helpers" => nil, "generated_methods" => [], "mailer_actions" => [], "mailer_prefixes" => [], "prepends" => [], "gem_methods" => [] }
       patch = { "name" => "Object", "kind" => "class", "library" => nil, "includes" => ["Stubbing"], "extends" => [], "prepends" => [], "methods" => [], "library_methods" => [],
                 "ruby" => true, "ancestors" => %w[Object Kernel BasicObject], "superclasses" => %w[Object BasicObject], "extended" => %w[Kernel] }
       required = facts["test_libraries"].find { _1["feature"] == "stubbing" }
       required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }], "patches" => [patch])
       File.write(facts_path, JSON.generate(facts))
+      # An incomplete namespace would make the next check discard the patch.
+      Sigfactory::Facts.parse(File.read(facts_path))
 
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, out

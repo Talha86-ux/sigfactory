@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Both READMEs show what each check setting adds and how long the first check took in the shop.
+
 - `Sigfactory.check_scripts = true` in `config/sigfactory.rb` has the checker read the other Ruby files of the app too, in the target that checks `app/`: `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang. Off by default. The facts format is now 57.
 - The Steepfile that `sigfactory checked` writes checks every Ruby file of the app, the tests, `db/`, and the files `check_scripts` names included, whatever the switches say, so a rename tool that reads it sees every call of a method. `check` reads only what the switches turn on.
 - Specs can call custom matchers declared at the top of a checked file when the helper loads the reviewed RSpec matcher DSL. Their results stay untyped.

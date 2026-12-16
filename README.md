@@ -69,13 +69,49 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
 
 The example app is in `test/fixture/shop`.
 
-To check the app's tests too without changing the Steepfile, add `Sigfactory.check_tests = true` to `config/sigfactory.rb`. The checker then reads `test/` and `spec/` in the target that checks `app/`, from the Steepfile's text, and the file on disk stays as it is. Where no target or several check `app/`, or the Steepfile's text does not show the target's block under its name, no target reads them, and `sigfactory untyped` says why. Off by default, because a test calls helpers that sigfactory does not type yet.
+### Choosing what to check
 
-`Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target. A migration calls the schema statements through `method_missing`, which sends them to the connection. Where every database configuration names one adapter and the migration strategy is Active Record's own, sigfactory declares the adapter's methods on the migration, types the block of `create_table` and `change_table` with what the adapter makes, and types the self of `ActiveRecord::Schema[8.1].define`, so `t.strng` and `add_colum` are check lines. Elsewhere the statements are not declared, and each one is a check line. Off by default.
+All five switches start off.
+Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
+To get types for more calls in files you already check, start with `types_from_bodies`.
+To find problems in more files, choose the rows for those files.
 
-`Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target: `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang. Off by default: these files call Rails and Rake through methods that sigfactory does not type yet.
+| Switch | What changes | Extra seconds | Errors | Warnings |
+| --- | --- | ---: | ---: | ---: |
+| All off | Check the files in the Steepfile | 0 | 1 | 2 |
+| `types_from_bodies` | Use method bodies, assignments and calls to infer results, instance variables and parameters in the generated RBS | 8.71 | 1 | 2 |
+| `check_templates` | Check compiled views and routes and report problems on the original lines | 5.31 | 1 | 3 |
+| `check_tests` | Check calls in `test/` and `spec/` without running the tests | 4.90 | 1 | 2 |
+| `check_db` | Check migrations and schema files in `db/`, including column calls | 10.89 | 1 | 2 |
+| `check_scripts` | Check other Ruby files, including initializers, Rake tasks and scripts | 11.46 | 5 | 4 |
 
-When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds. A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type. A computed type stays unknown. `sigfactory untyped` explains why a group has no module.
+We ran `sigfactory check --no-baseline --json` on the example shop with Ruby 4.0 and scarp 0.2.0.
+No real app names or data appear in this comparison.
+The default took 3.15 seconds.
+We timed the first check on three fresh copies per setting and compared the medians.
+The extra time includes refreshing the saved facts after a configuration change.
+The counts include all diagnostics.
+Some can come from missing types, such as the report that `resources` is unknown in the shop's routes.
+
+To check the app's tests too without changing the Steepfile, add `Sigfactory.check_tests = true` to `config/sigfactory.rb`.
+The checker then reads `test/` and `spec/` in the target that checks `app/`, from the Steepfile's text, and the file on disk stays as it is.
+Where no target or several check `app/`, or the Steepfile's text does not show the target's block under its name, no target reads them, and `sigfactory untyped` says why.
+Off by default, because a test calls helpers that sigfactory does not type yet.
+
+`Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target.
+A migration calls the schema statements through `method_missing`, which sends them to the connection.
+Where every database configuration names one adapter and the migration strategy is Active Record's own, sigfactory declares the adapter's methods on the migration, types the block of `create_table` and `change_table` with what the adapter makes, and types the self of `ActiveRecord::Schema[8.1].define`, so `t.strng` and `add_colum` are check lines.
+Elsewhere the statements are not declared, and each one is a check line.
+Off by default.
+
+`Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
+These include `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang.
+This starts off because these files call Rails and Rake through methods that sigfactory does not type yet.
+
+When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds.
+A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type.
+A computed type stays unknown.
+`sigfactory untyped` explains why a group has no module.
 
 ### A gem with no Rails app
 

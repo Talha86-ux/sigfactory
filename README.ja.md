@@ -78,6 +78,30 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
 
 サンプルアプリは `test/fixture/shop` にあります。
 
+### 検査する範囲を選ぶ
+
+5 つの設定はどれも既定でオフです。
+たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
+今の検査範囲で型の付く呼び出しを増やすには、まず `types_from_bodies` を試します。
+ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
+
+| 設定 | 変わること | 追加の秒数 | エラー | 警告 |
+| --- | --- | ---: | ---: | ---: |
+| すべてオフ | Steepfile で指定したファイルを検査する | 0 | 1 | 2 |
+| `types_from_bodies` | メソッド本体、代入、呼び出しから戻り値、インスタンス変数、引数の型を推論し、生成する RBS に書く | 8.71 | 1 | 2 |
+| `check_templates` | ビューとルートを Ruby に変換して検査し、元のファイルの行に問題を表示する | 5.31 | 1 | 3 |
+| `check_tests` | テストを実行せずに `test/` と `spec/` の呼び出しを検査する | 4.90 | 1 | 2 |
+| `check_db` | `db/` のマイグレーションとスキーマを読み、カラムを定義する呼び出しも検査する | 10.89 | 1 | 2 |
+| `check_scripts` | 初期化ファイル、Rake タスク、スクリプトなど、ほかの Ruby ファイルも検査する | 11.46 | 5 | 4 |
+
+例の shop で Ruby 4.0 と scarp 0.2.0 を使い、`sigfactory check --no-baseline --json` を実行しました。
+この比較には実際のアプリ名もデータも載せていません。
+既定の検査には 3.15 秒かかりました。
+各設定だけをオンにし、毎回新しい shop のコピーで最初の検査を 3 回測った中央値を使いました。
+追加の時間には設定変更後に保存済みの facts を更新する時間も含みます。
+件数は表示されたエラーと警告の総数です。
+shop のルートで `resources` が見つからないというエラーのように、型の不足で表示されるものもあります。
+
 Steepfile を変えずにアプリのテストも検査するには、`config/sigfactory.rb` に `Sigfactory.check_tests = true` を書きます。
 すると型検査器は、`app/` を検査するターゲットで `test/` と `spec/` も読みます。
 これは Steepfile のテキストを読み替えるだけで、ファイルそのものは変えません。
@@ -96,7 +120,10 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 `config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。
 これらのファイルは sigfactory がまだ型をつけないメソッドで Rails や Rake を呼ぶので、既定ではオフです。
 
-ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。式で指定した型は推測しません。モジュールを選べない理由は `sigfactory untyped` で確認できます。
+ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。
+ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。
+式で指定した型は推測しません。
+モジュールを選べない理由は `sigfactory untyped` で確認できます。
 
 ### Rails アプリのない gem
 

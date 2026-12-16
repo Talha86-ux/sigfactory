@@ -709,6 +709,8 @@ module Sigfactory
     # which Ruby keeps out of its ancestors until a class includes it:
     # each group module with those modules, transitively, in the order an
     # include puts them in, the nearest last (group_dependencies).
+    # The patch bodies and method answers are from the child, after all
+    # the helper requires. They cannot replace a method the app boot saw.
     class TestLibrary < Data
       attr_reader feature(): String
 
@@ -726,6 +728,10 @@ module Sigfactory
 
       attr_reader group_bodies(): Array[Body]
 
+      attr_reader patch_bodies(): Array[Body]
+
+      attr_reader patch_methods(): Array[TypedMethod]
+
       attr_reader group_dependencies(): Hash[String, Array[String]]
 
       attr_reader outside(): Array[Outside]
@@ -734,12 +740,12 @@ module Sigfactory
 
       attr_reader patches(): Array[Patch]
 
-      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named, Array[Patch] patches) -> instance
-                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside], patches: Array[Patch]) -> instance
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Array[Body] patch_bodies, Array[TypedMethod] patch_methods, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named, Array[Patch] patches) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], patch_bodies: Array[Body], patch_methods: Array[TypedMethod], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside], patches: Array[Patch]) -> instance
 
-      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named, :patches ]
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :patch_bodies, :patch_methods, :group_dependencies, :outside, :named, :patches ]
 
-      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named, :patches ]
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :patch_bodies, :patch_methods, :group_dependencies, :outside, :named, :patches ]
     end
 
     # The facts with the outside classes and modules of the test libraries
@@ -1230,6 +1236,12 @@ module Sigfactory
 
       # : () -> Method
       def defined_method: () -> Method
+
+      # : () -> Body
+      def body: () -> Body
+
+      # : () -> TypedMethod
+      def typed_method: () -> TypedMethod
 
       # A parameter is written as Method#parameters gives it: [kind] or
       # [kind, name].

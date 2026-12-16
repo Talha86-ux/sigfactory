@@ -172,11 +172,19 @@ module Sigfactory
         answering = Contracts.answering(@contracts)
         forwarded = @contracts.flat_map(&:answered).filter_map(&:forwards_to).to_set
         typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]], public_call: (true if forwarded.include?("#{owner}##{name}")) }.compact }
+        # The child needs only the contracts of modules a require adds.
+        # Keep templates and singleton methods with the boot that fills them.
+        patches = @contracts.filter_map do |contract|
+          member = contract.typed.first
+          next unless member && contract.typed.one? && !member.expands && !member.owner.end_with?(Signatures::SINGLETON)
+
+          { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
+        end
         expanded = Contracts.expanded(@contracts)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
-                                            test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
+                                            test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules).map(&:to_h) } if declared),
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
                    encoding: "UTF-8")

@@ -1,5 +1,5 @@
 {
-  "sigfactory": 62,
+  "sigfactory": 63,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -84678,6 +84678,14 @@
       "nesting": []
     },
     {
+      "path": "::Mocha::ClassMethods",
+      "nesting": []
+    },
+    {
+      "path": "::Mocha::ClassMethods::AnyInstance",
+      "nesting": []
+    },
+    {
       "path": "::MoneyHelper",
       "nesting": []
     },
@@ -87273,6 +87281,15 @@
       "digest": "89177dfdd741b97f17bb8df035475930e7c3ded910cc926b43b0cf335058fd61",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "mocha",
+      "version": null,
+      "path": "lib/mocha/class_methods.rb",
+      "key": "Mocha::ClassMethods#any_instance@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
     },
     {
       "gem": "parslet",
@@ -95845,6 +95862,17 @@
       "gem": "activesupport",
       "path": "lib/active_support/core_ext/object/blank.rb",
       "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "Mocha::ClassMethods",
+      "name": "any_instance",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
       "defined_by": null,
       "reads": null,
       "ahead": []
@@ -105784,6 +105812,8 @@
       "modules": [],
       "group_modules": [],
       "group_bodies": [],
+      "patch_bodies": [],
+      "patch_methods": [],
       "group_dependencies": {},
       "outside": [],
       "named": [],

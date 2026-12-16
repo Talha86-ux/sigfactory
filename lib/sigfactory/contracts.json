@@ -10770,6 +10770,56 @@
       "routed_tests": []
     },
     {
+      "name": "mocha/any_instance: Mocha::ClassMethods#any_instance",
+      "premises": [
+        {
+          "gem": "mocha",
+          "path": "lib/mocha/class_methods.rb",
+          "key": "Mocha::ClassMethods#any_instance@0",
+          "bodies": [
+            "fefe2655da99e358f4e69696f2339b2dc56ecf8e1483e6ddd6706910cc474559"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Mocha::ClassMethods",
+          "name": "any_instance",
+          "gem": "mocha",
+          "path": "lib/mocha/class_methods.rb",
+          "shape": "()",
+          "type": "() -> ::Mocha::ClassMethods::AnyInstance",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@any_instance",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Mocha::ClassMethods#any_instance"
+          ],
+          "registry": null
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only the class method writes the proxy and the checked files leave the variable alone"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "parslet/rule_blocks: Parslet::ClassMethods#rule",
       "premises": [
         {

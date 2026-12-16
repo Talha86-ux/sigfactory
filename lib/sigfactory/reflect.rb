@@ -338,7 +338,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 62,
+        sigfactory: 63,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -437,7 +437,7 @@ def self.check_scripts = @check_scripts
       none = [] #: Array[untyped]
       no_dependencies = {} #: Hash[String, Array[String]]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patches: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
       end
 
       from, to = IO.pipe
@@ -447,7 +447,7 @@ def self.check_scripts = @check_scripts
           refuse_databases
           helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patches: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -602,9 +602,10 @@ def self.check_scripts = @check_scripts
       given = [] #: Array[String]
       named = [] #: Array[String]
       mixed = reader.mixed(declared)
-      requires.map do |wanted|
+      # @type var libraries: Array[Hash[Symbol, untyped]]
+      libraries = requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patches: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -698,6 +699,19 @@ def self.check_scripts = @check_scripts
         found = reader.outside([], declared, answered).reject { booted.include?(_1.dig(:namespace, :name)) }
         entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches)
       end
+      # A later helper can replace a method the first one supplied.
+      # Ask only after the last require, and only about new patch modules.
+      rules = asked.fetch("patches") #: Array[Hash[String, untyped]]
+      libraries.each do |library|
+        patches = library.fetch(:patches) #: Array[Hash[Symbol, untyped]]
+        names = patches.flat_map { _1[:includes] + _1[:extends] + _1[:prepends] }.to_set
+        members = rules.select { names.include?(_1.fetch("owner")) && !booted.include?(_1.fetch("owner")) }
+        next if members.empty?
+
+        library[:patch_bodies] = bodies(members.flat_map { _1.fetch("bodies") }.uniq, Dir.pwd) || []
+        library[:patch_methods] = typed_methods(members, Dir.pwd) || []
+      end
+      libraries
     end
 
     # The forms a value of an expansion has to fit: a scope and a singular

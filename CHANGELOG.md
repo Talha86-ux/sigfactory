@@ -20,6 +20,8 @@
 
 - A helper spec can call the methods of the module it describes and the named routes of its test controller.
 
+- A method in a module added by a test helper can now use a checked contract. This gives `any_instance` its instance proxy in tests. The facts format is now 63.
+
 - A relation's and an association proxy's copy of a model's class method now carries `%a{forwards_to: ::Model.name}` (or `::Module#name` for a module the model extends), where the app holds the bodies of Active Record's relation delegation that sigfactory checked. A rename tool reads the mark and renames the class method and its calls on a relation together.
 
 - A mailbox spec gets the mailbox group when Rails registers it with RSpec. A module without its type filter no longer supplies methods.

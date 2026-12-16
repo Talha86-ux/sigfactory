@@ -129,10 +129,10 @@ class TestLibrariesTest < Minitest::Test
           JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
         end
         rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
-                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patches" => [] }
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [] }
         assert_equal [rails], none["test_libraries"]
         rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
-        assert_equal [rails.except("outside", "named", "group_modules", "group_bodies", "group_dependencies", "patches"),
+        assert_equal [rails.except("outside", "named", "group_modules", "group_bodies", "group_dependencies", "patch_methods", "patch_bodies", "patches"),
                       { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },
                       { "feature" => "rspec/mocks", "helper" => "spec/support/mocks.rb", "gem" => "rspec-mocks", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Mocks::ExampleMethods"] },
                       { "feature" => "no/such/file", "helper" => "spec/support/mocks.rb", "gem" => nil, "skipped" => "it is no lib file of a gem in the app's bundle", "error" => nil, "modules" => [] }], rows

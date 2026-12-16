@@ -1203,6 +1203,17 @@ Devise's helpers for each literal devise_for in the routes, and the test helpers
 
 ## After the stage `with_application`
 
+### any_instance
+
+A class with the mocking methods returns the same instance proxy on each successful call.
+
+- Folder: [gems/mocha/any_instance](gems/mocha/any_instance/)
+- Reads the signatures after: `with_application`
+- Stands on mocha: 1 line of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the library still builds its own instance proxy and no other gem overwrites the variable
+- Lean model: none
+
 ### column_writes
 
 A column writer of Active Record changes what the column's reader gives and what the reader of a belongs_to whose key is the column gives, and no other reader of the record.

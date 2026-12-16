@@ -984,14 +984,22 @@ module Sigfactory
         # only to the declarations read from the checked files.
         expanded = Contracts.expand(contracts, expansions)
         custom, ordinary = expanded.partition { _1.answered.any? { |row| row.on_include || row.answered_by.start_with?("RSpec::Matchers::DSL#") } }
-        standing = Contracts.standing(ordinary, merged.bodies) + Contracts.standing(custom, (merged.test_libraries || []).flat_map(&:group_bodies))
+        # Only a module supplied by a test require can use that child's
+        # evidence. A class loaded at boot keeps its own answers.
+        patch_libraries = (merged.check_tests && merged.test_libraries) || [] #: Array[Facts::TestLibrary]
+        patch_methods = patch_libraries.flat_map(&:patch_methods)
+        keys = patch_methods.to_set { [_1.owner, _1.name] }
+        patched, ordinary = ordinary.partition do |contract|
+          contract.typed.one? && contract.typed.all? { keys.include?([_1.owner, _1.name]) }
+        end
+        standing = Contracts.standing(patched, patch_libraries.flat_map(&:patch_bodies)) + Contracts.standing(ordinary, merged.bodies) + Contracts.standing(custom, (merged.test_libraries || []).flat_map(&:group_bodies))
         %w[custom_matchers negated_matchers].each do |source|
           (expansions&.fetch(source, nil) || []).each do |entry|
             place = entry["place"] or next
             leave(place, "custom matcher", "the name is not a literal, so sigfactory cannot declare the matcher")
           end
         end
-        @contracted = contracted(standing, merged.typed_methods)
+        @contracted = contracted(standing, patch_methods.empty? ? merged.typed_methods : patch_methods + (merged.typed_methods || []))
         @answered_names = answered_names(standing, outlines, merged.typed_methods)
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]

@@ -77,7 +77,7 @@ BUNDLE_FROZEN=true bundle _2.5.18_ install
 RAILS_ENV=test bin/rails db:prepare
 ~~~
 
-To measure sigfactory on the copy, add `gem "sigfactory", path: "<this checkout>"` and `gem "scarp", "0.1.0"` to its development group, write an `rbs_collection.yaml` that ignores `ractor-dispatch`, and run `bin/rails db:prepare` and `bundle exec sigfactory init` there. `bundle exec scarp stats --format=csv` then counts the typed and untyped calls of each checked file.
+To measure sigfactory on the copy, add `gem "sigfactory", path: "<this checkout>"` and `gem "scarp", "0.2.0"` to its development group, write an `rbs_collection.yaml` that ignores `ractor-dispatch`, and run `bin/rails db:prepare` and `bundle exec sigfactory init` there. `bundle exec scarp stats --format=csv` then counts the typed and untyped calls of each checked file.
 
 To run the static portable check on the target, use a second copy of the submodule whose `Gemfile.lock` is the anchored lock that `dependencies/anchor_lock.rb` writes, and point the conformances at the prepared copy, both those that boot the application and those that boot the shop on its gems: `SIGFACTORY_TARGET_GEMFILE=<prepared copy>/Gemfile SIGFACTORY_CONFORMANCE_GEMFILE=<prepared copy>/Gemfile bash verification/pipeline/run.sh <anchored copy> <cache> <new output directory>`. On Writebook it takes about 2.5 minutes with scarp.
 

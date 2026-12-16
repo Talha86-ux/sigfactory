@@ -19,5 +19,5 @@ end
 # platforms only, so sigfactory uses it where it is installed and does not
 # depend on it. The tests run with it where the bundle holds it.
 group :scarp do
-  gem "scarp", "0.1.0", require: false
+  gem "scarp", "0.2.0", require: false
 end

@@ -21,10 +21,10 @@
 # back in the last DAYS days, so a folder kept from run to run does not grow
 # without end.
 #
-# The key has two parts. The fixed part: the SHA-256 of the conformance, of
-# run_evidence.rb, and of every file they require_relative in this
-# repository, walked with Prism; of every file of an application whose
-# config/environment.rb is required that way; RUBY_DESCRIPTION; the Lean
+# The key has three parts. The fixed part: the SHA-256 of the conformance
+# and of this file's own code (KEY_CODE); of every file of an application whose
+# config/environment.rb the conformance requires through require_relative,
+# found by a walk of its require_relative tree with Prism; RUBY_DESCRIPTION; the Lean
 # toolchain this repository names, since a conformance takes the cases a Lean
 # model prints (those are an argument file, so in the key by their content
 # too); each
@@ -35,6 +35,13 @@
 # run's inventory or in the lock the conformance runs on, the same git
 # revision, or a default gem of the same Ruby. A gem the conformance did not
 # load can change and still give a hit.
+# The repository: an entry holds the files of this repository the
+# conformance loaded, read, or listed (run_evidence.rb, "repository", from
+# repository_inputs.rb), and it is a hit only while each is the same now.
+# A file the walk finds but the run never loaded can change and still give
+# a hit; the walk still decides what is never kept (a computed require, a
+# load, a variable read with a computed name) and which variables are in
+# the key.
 require "digest"
 require "fileutils"
 require "json"
@@ -42,6 +49,7 @@ require "prism"
 require "time"
 require "tmpdir"
 require_relative "loaded_gems"
+require_relative "repository_inputs"
 require_relative "tree_digest"
 
 module ConformanceCache
@@ -54,6 +62,9 @@ module ConformanceCache
   TOOLCHAIN = File.join(ROOT, "verification", "lean", "lean-toolchain")
   LEAN = File.file?(TOOLCHAIN) ? File.read(TOOLCHAIN).strip : nil
   INVENTORY = "SIGFACTORY_INVENTORY"
+  # The code that decides a hit, which a kept result stands on as much as
+  # on what it ran.
+  KEY_CODE = %w[conformance_cache.rb repository_inputs.rb loaded_gems.rb tree_digest.rb].map { File.expand_path(_1, __dir__) }.freeze
 
   # Conformances run every time in this version, with the reason.
   UNKEPT = {
@@ -174,7 +185,11 @@ module ConformanceCache
     if (variable, reason = UNKEPT_WITH[name]) && !env[variable].to_s.empty?
       raise Unkept, "#{name} with #{variable} set: #{reason}"
     end
-    files, apps, names = walk([conformance, harness], root:)
+    # The harness and what it loads are in the record of the run: a -r file
+    # is in $LOADED_FEATURES. The conformance file is the one Ruby runs as
+    # the program, which $LOADED_FEATURES does not hold.
+    _, apps, names = walk([conformance, harness], root:)
+    files = [File.expand_path(conformance)]
     # With no BUNDLE_GEMFILE, Bundler takes the Gemfile of the directory.
     gemfile = env["BUNDLE_GEMFILE"].to_s.empty? ? File.expand_path("Gemfile") : env["BUNDLE_GEMFILE"]
     bundle = [gemfile, "#{gemfile}.lock", gemfile.sub(/Gemfile\z/, "Gemfile.lock")].uniq.select { File.file?(_1) }
@@ -185,6 +200,7 @@ module ConformanceCache
       # The digests of the stored evidence are in this form.
       "digest_form" => TreeDigest.form_name,
       "files" => files.to_h { [relative(_1, root), digest(_1)] },
+      "key_code" => KEY_CODE.to_h { [File.basename(_1), digest(_1)] },
       "apps" => apps.to_h { |app| [relative(app, root), app_files(app).to_h { [_1, digest(File.join(app, _1))] }] },
       "arguments" => arguments.map { File.file?(_1) ? { "file" => digest(_1) } : _1 },
       "bundle" => bundle.to_h { [File.basename(_1), digest(_1)] },
@@ -210,21 +226,24 @@ module ConformanceCache
   end
 
   # The newest kept entry whose loaded gems this inventory holds with the
-  # same archive digests, or nil.
-  def find(cache, name, fixed, gems)
+  # same archive digests and whose files of the repository are the same
+  # now, or nil. An entry with no record of the repository is never given
+  # back.
+  def find(cache, name, fixed, gems, root)
     entries(cache, name, fixed).find do |entry|
-      loaded = JSON.parse(File.read(File.join(entry, "entry.json"))).fetch("loaded")
-      loaded.all? { |id, sha| !sha.nil? && gems[id] == sha }
+      kept = JSON.parse(File.read(File.join(entry, "entry.json")))
+      kept.fetch("loaded").all? { |id, sha| !sha.nil? && gems[id] == sha } &&
+        kept["repository"] && RepositoryInputs.differences(kept["repository"], root).empty?
     end
   end
 
   def fetch(cache, key_file, conformance, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION, lean: LEAN)
     name, fixed, parts = key(conformance, arguments, env:, root:, harness:, ruby:, lean:)
     gems = inventory(env, ruby:)
-    entry = find(cache, name, fixed, gems)
+    entry = find(cache, name, fixed, gems, root)
     unless entry
       File.write(key_file, JSON.generate("name" => name, "fixed" => fixed, "parts" => parts))
-      reason = missed(cache, name, fixed, parts, gems)
+      reason = missed(cache, name, fixed, parts, gems, root)
       warn "conformance cache: ran: #{name}: #{reason}" if reason
       return MISS
     end
@@ -245,15 +264,19 @@ module ConformanceCache
   # parts of its key that differ, or the loaded gems that are not the same
   # now; nil when nothing of the conformance is kept. A run that keeps
   # running a conformance says so, and the log names the input to look at.
-  def missed(cache, name, fixed, parts, gems)
+  def missed(cache, name, fixed, parts, gems, root)
     newest = Dir[File.join(cache, name, "*", "*", "entry.json")].max_by { File.mtime(_1) }
     return nil unless newest
 
     entry = File.dirname(newest)
     if File.basename(File.dirname(entry)) == fixed
-      loaded = JSON.parse(File.read(newest)).fetch("loaded")
-      changed = loaded.reject { |id, sha| !sha.nil? && gems[id] == sha }.keys
-      return "the loaded gems differ: #{changed.first(5).join(', ')}"
+      kept = JSON.parse(File.read(newest))
+      changed = kept.fetch("loaded").reject { |id, sha| !sha.nil? && gems[id] == sha }.keys
+      return "the loaded gems differ: #{changed.first(5).join(', ')}" unless changed.empty?
+      return "the entry holds no record of the repository" unless kept["repository"]
+
+      files = RepositoryInputs.differences(kept["repository"], root)
+      return "the files of the repository it stood on differ: #{files.first(5).join(', ')}#{files.size > 5 ? " and #{files.size - 5} more" : ''}"
     end
     kept = JSON.parse(File.read(File.join(entry, "key.json")))
     differences = (parts.keys | kept.keys).flat_map do |part|
@@ -285,6 +308,8 @@ module ConformanceCache
     return "#{name} loaded gems with no archive digest: #{loaded.select { _2.nil? }.keys.join(', ')}" if loaded.value?(nil)
     outside = facts.fetch("loaded_outside")
     return "#{name} loaded gems the lock does not hold: #{outside.keys.join(', ')}" unless outside.empty?
+    repository = facts["repository"]
+    return "#{name} has no record of the files of the repository it stood on" unless repository.is_a?(Hash)
     place = File.join(cache, name, key.fetch("fixed"))
     FileUtils.mkdir_p(place)
     staging = Dir.mktmpdir(".keeping-", place)
@@ -294,7 +319,7 @@ module ConformanceCache
     File.write(File.join(staging, "key.json"), JSON.pretty_generate(key.fetch("parts")))
     time = Time.now.utc
     File.write(File.join(staging, "entry.json"),
-      JSON.pretty_generate("time" => time.iso8601, "commit" => commit(root), "loaded" => loaded))
+      JSON.pretty_generate("time" => time.iso8601, "commit" => commit(root), "loaded" => loaded, "repository" => repository))
     File.rename(staging, File.join(place, "#{time.strftime('%Y%m%dT%H%M%S%6N')}-#{Process.pid}"))
     nil
   end

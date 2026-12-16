@@ -36,6 +36,9 @@
 #   loaded_outside  the loaded gems none of those name, by root folder,
 #                with a count of files
 #   locks        the SHA-256 of each lock a process of the run ran on
+#   repository   the files of this repository the processes of the run
+#                loaded, read, or listed, each with its state at the end
+#                (repository_inputs.rb), which a kept result is keyed on
 #
 # and the closure itself in <folder>/<conformance name>.closure, one method a
 # line with its body digest, sorted, so two runs compare with diff. A
@@ -274,9 +277,9 @@ module RunEvidence
       # A child of the conformance: its part goes beside the others, by its pid.
       FileUtils.mkdir_p(parts)
       gems, outside = loaded_here(inventory)
-      File.write(File.join(parts, "#{Process.pid}.json"),
-        JSON.generate(part(seen, reached:).merge("form" => TreeDigest.form_name, "prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside,
-          "locks" => [LoadedGems.digest(@lockfile)].compact)))
+      written = part(seen, reached:).merge("form" => TreeDigest.form_name, "prism" => Prism::VERSION, "loaded" => gems, "loaded_outside" => outside,
+        "locks" => [LoadedGems.digest(@lockfile)].compact)
+      File.write(File.join(parts, "#{Process.pid}.json"), JSON.generate(written.merge("repository" => RepositoryInputs.record)))
       return
     end
     children = Dir[File.join(parts, "*.json")].sort.map { JSON.parse(File.read(_1)) }
@@ -291,6 +294,10 @@ module RunEvidence
       locks |= child.fetch("locks")
     end
     facts = facts.merge("loaded" => gems.sort.to_h, "loaded_outside" => outside.sort.to_h, "locks" => locks.sort)
+    # Last, so the files this writer read for the facts are in it too.
+    # A child that kept no record leaves none for the whole: what it read is not known.
+    records = [RepositoryInputs.record, *children.map { _1["repository"] }]
+    facts["repository"] = records.all? ? RepositoryInputs.merge(records) : nil
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "#{name}.json"), "#{JSON.pretty_generate(facts)}\n")
     File.write(File.join(folder, "#{name}.closure"), lines.join)
@@ -351,6 +358,10 @@ module RunEvidence
       # Parts that an earlier run of this conformance left do not count.
       Dir[File.join(parts_folder(folder, name), "*.json")].each { File.delete(_1) }
     end
+    # What the run stands on in this repository, from now on; what it
+    # writes to the evidence folder and the kept results is its output.
+    require_relative "repository_inputs"
+    RepositoryInputs.watch(File.expand_path("../..", __dir__), skip: [folder, ENV["SIGFACTORY_CONFORMANCE_CACHE"]])
     trace = @trace = Trace.new
     pid = Process.pid
     # Registered first, so it runs after the conformance's own at_exit blocks,

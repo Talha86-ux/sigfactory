@@ -193,6 +193,8 @@ class RunEvidenceTest < Minitest::Test
     assert_equal "nil\n", stdout, "with no folder it must load nothing"
   end
 
+  README = File.expand_path("../README.md", __dir__)
+
   def test_the_methods_a_child_of_the_conformance_runs_count_for_the_conformance
     conformance = File.join(@dir, "child_conformance.rb")
     # The parent never loads set; each child does, in a restored
@@ -201,7 +203,7 @@ class RunEvidenceTest < Minitest::Test
       require "open3"
       require "rbconfig"
       2.times do |n|
-        out, status = Open3.capture2(*RunEvidence.child({}, RbConfig.ruby, "-e", "require 'set'; print Set[\#{n}].sum"))
+        out, status = Open3.capture2(*RunEvidence.child({}, RbConfig.ruby, "-e", "require 'set'; File.read(%q(#{README})) if \#{n} == 1; print Set[\#{n}].sum"))
         abort "child failed" unless status.success?
         print out
       end
@@ -219,6 +221,11 @@ class RunEvidenceTest < Minitest::Test
     assert_empty facts.dig("closure", "two_bodies")
     # With no inventory each loaded gem is named with no digest.
     assert facts.fetch("loaded").all? { |id, digest| id.match?(/-\d/) && digest.nil? }
+    # The files of the repository the processes met: the harness each
+    # loaded, and a file only the second child read.
+    files = facts.dig("repository", "files")
+    assert_equal Digest::SHA256.file(README).hexdigest, files.fetch("verification/README.md")
+    assert files.key?("verification/dependencies/run_evidence.rb")
 
     # Without the helper the child leaves nothing, as before.
     _, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "1")

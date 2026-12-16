@@ -11,9 +11,13 @@ require_relative "conformance_cache"
 # Keeps the results of an invented conformance that stands on an invented gem,
 # paper, in a repository built in the test. The conformance writes its evidence
 # as run_evidence.rb does: the gems it loaded, with the archive digest of
-# each from the inventory.
+# each from the inventory, and the files of the repository it stood on, as
+# repository_inputs.rb records them in the run.
 class ConformanceCacheTest < Minitest::Test
+  INPUTS = File.expand_path("repository_inputs.rb", __dir__)
   CONFORMANCE = <<~RUBY
+    require #{INPUTS.inspect}
+    RepositoryInputs.watch(File.expand_path("..", __dir__))
     require "json"
     require_relative "fold"
     gems = JSON.parse(File.read(ENV.fetch("SIGFACTORY_INVENTORY"))).fetch("gems").to_h { [_1.fetch("id"), _1.fetch("sha256")] }
@@ -23,9 +27,12 @@ class ConformanceCacheTest < Minitest::Test
     # glue is in the lock of the bundle the conformance runs on, as
     # run_evidence.rb names it from there.
     loaded["glue-0.1.0"] = ENV.fetch("SIGFACTORY_GLUE") if ENV["SIGFACTORY_GLUE"]
-    File.write(File.join(folder, "paper_conformance.json"),
-      JSON.generate("ruby" => "invented", "loaded" => loaded, "loaded_outside" => outside))
-    File.write(File.join(folder, "paper_conformance.closure"), "Paper#fold #{"0" * 64}\\n")
+    # Written when the process ends, as run_evidence.rb writes it.
+    at_exit do
+      File.write(File.join(folder, "paper_conformance.json"),
+        JSON.generate("ruby" => "invented", "loaded" => loaded, "loaded_outside" => outside, "repository" => RepositoryInputs.record))
+      File.write(File.join(folder, "paper_conformance.closure"), "Paper#fold #{"0" * 64}\\n")
+    end
     warn ENV["SIGFACTORY_WARN"] if ENV["SIGFACTORY_WARN"]
     exit 1 if ENV["SIGFACTORY_FAIL"]
     puts JSON.generate(fold(File.read(ARGV.fetch(0)), ENV.fetch("SIGFACTORY_CREASE", "1")))
@@ -146,10 +153,42 @@ class ConformanceCacheTest < Minitest::Test
     assert_empty err, "nothing was kept before"
     File.write(@helper, "#{File.read(@helper)}# changed\n")
     _, err = capture_io { run_conformance }
-    assert_includes err, "conformance cache: ran: paper_conformance: the key differs in files verification/fold.rb"
+    assert_includes err, "conformance cache: ran: paper_conformance: the files of the repository it stood on differ: verification/fold.rb"
+    File.write(@conformance, "#{CONFORMANCE}# changed\n")
+    _, err = capture_io { run_conformance }
+    assert_includes err, "the key differs in files verification/paper_conformance.rb"
     inventory("paper-1.0" => "c" * 64, "ink-1.0" => "b" * 64)
     _, err = capture_io { run_conformance }
     assert_includes err, "the loaded gems differ: paper-1.0"
+  end
+
+  # The key holds the files the run met, not every file it could require.
+  def test_a_file_the_run_did_not_load_can_change_and_still_be_reused
+    spare = File.join(@root, "verification", "spare.rb")
+    later = File.join(@root, "verification", "later.rb")
+    notes = File.join(@root, "verification", "notes.txt")
+    File.write(spare, "# never loaded\n")
+    File.write(later, "LATER = 1\n")
+    File.write(notes, "letter\n")
+    File.write(@helper, <<~RUBY)
+      def unused = require_relative("spare")
+      def fold(plan, crease)
+        require_relative "later"
+        { plan: plan.strip, crease: crease, notes: File.read(File.join(__dir__, "notes.txt")).strip }
+      end
+    RUBY
+    assert_equal :ran, run_conformance.first
+    assert_nil @reason
+    assert_equal :reused, run_conformance.first
+    File.write(spare, "# changed, still never loaded\n")
+    assert_equal :reused, run_conformance.first, "a file the walk finds and the run never loaded"
+    File.write(later, "LATER = 2\n")
+    assert_equal :ran, run_conformance.first, "a file a method required, after the conformance began"
+    assert_equal :reused, run_conformance.first
+    File.write(notes, "parcel\n")
+    assert_equal :ran, run_conformance.first, "a file the run read"
+    File.write(File.join(@root, "verification", "more.txt"), "")
+    assert_equal :reused, run_conformance.first, "a new file nothing listed"
   end
 
   def test_a_change_to_a_gem_the_conformance_did_not_load_is_still_reused

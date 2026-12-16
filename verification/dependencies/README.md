@@ -304,10 +304,11 @@ A wrong hit would hide a real change, so a conformance that the key cannot
 name is run every time, with the reason on stderr (`conformance cache: not
 kept: ...`).
 
-The key has a fixed part and the gems. The fixed part is the SHA-256 of
-the conformance, of `run_evidence.rb`, and of each file they `require_relative`
-in this repository, walked with Prism; of every file of an app whose
-`config/environment.rb` they require that way (outside `tmp/` and `log/`);
+The key has a fixed part, the gems, and the files of the repository. The
+fixed part is the SHA-256 of the conformance and of the cache's own code
+(`KEY_CODE`); of every file of an app whose `config/environment.rb` the
+conformance requires through `require_relative`, found by a walk with Prism
+(outside `tmp/` and `log/`);
 `RUBY_DESCRIPTION`; each argument, a file by its content and anything else
 as text; the Gemfile and lock of the bundle; and each variable the walked
 files read, a file by its content. An entry also holds the gems the
@@ -320,6 +321,17 @@ lock, or the Ruby of a default gem. When the inventory and that lock name
 one gem with two digests, the gem is none of these. The evidence names the
 SHA-256 of each lock a process ran on (`locks`). A gem that the conformance did
 not load can change and still give a hit.
+
+The files of the repository are the ones the conformance's processes met:
+each file of `$LOADED_FEATURES` under the root when the process ends, so a
+file that an autoload or a `require` inside a method loaded is there, and
+each path it read, opened, or asked about, each folder it listed, and each
+glob, through Ruby's File, FileTest, IO, and Dir methods
+(`repository_inputs.rb`, the evidence's `repository`). An entry is a hit
+only while each is the same now. A file the walk finds but the run never
+loaded can change and still give a hit; the walk still decides what is
+never kept and which variables are in the key. A run whose evidence holds
+no such record is not kept.
 
 A run is not kept when it failed, printed a premise stop on stderr, or
 loaded a gem that none of these name, such as a path gem

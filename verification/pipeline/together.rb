@@ -4,7 +4,6 @@
 # gives their answers in order. It knows nothing of what a check reads or
 # says; the chain and the contracts' probes hand it their checks.
 require "etc"
-require_relative "../../lib/sigfactory/scarp_project"
 
 module Pipeline
   module Together
@@ -14,6 +13,10 @@ module Pipeline
     # process, so there they run one after another. The first job in
     # order that raised raises here, as it would have one by one.
     def self.run(jobs)
+      # Loaded here, not at the top: the checker's files load Steep, and a
+      # job that reads the contracts with no bundle, as the KPIs do, runs
+      # no checks.
+      require_relative "../../lib/sigfactory/scarp_project"
       return jobs.map(&:call) unless Sigfactory::ScarpProject.available?
       queue = Queue.new
       jobs.each_index { queue << _1 }

@@ -919,7 +919,17 @@ module Sigfactory
         # A template is filled with the values the booted app gave, so a
         # method a library made for each of them is one member of its own.
         expansions = checked_expansions(merged.expansions, outlines)
-        standing = Contracts.standing(Contracts.expand(contracts, expansions), merged.bodies)
+        # The test helper loads the DSL in a child. Its answers apply
+        # only to the declarations read from the checked files.
+        expanded = Contracts.expand(contracts, expansions)
+        custom, ordinary = expanded.partition { _1.answered.any? { |row| row.answered_by.start_with?("RSpec::Matchers::DSL#") } }
+        standing = Contracts.standing(ordinary, merged.bodies) + Contracts.standing(custom, (merged.test_libraries || []).flat_map(&:group_bodies))
+        %w[custom_matchers negated_matchers].each do |source|
+          (expansions&.fetch(source, nil) || []).each do |entry|
+            place = entry["place"] or next
+            leave(place, "custom matcher", "the name is not a literal, so sigfactory cannot declare the matcher")
+          end
+        end
         @contracted = contracted(standing, merged.typed_methods)
         @answered_names = answered_names(standing, outlines, merged.typed_methods)
         @guards = [] #: Array[Guards::Guard]
@@ -2134,6 +2144,10 @@ module Sigfactory
 
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)
+            if reason && answer.answered_by.start_with?("RSpec::Matchers::DSL#")
+              leave(answer.owner, subject, reason, fix)
+              next
+            end
             if reason.nil? && enabled_by && (required = answer.required) && !statements.include?("require #{required.inspect}")
               reason = "#{answer.answered_by} answers it once `#{enabled_by}` has run, and the file that runs that in #{answer.owner} does not require #{required.inspect}, " \
                        "which sigfactory takes as where #{answer.answered_by.split("#").first} comes from, so it stays untyped"

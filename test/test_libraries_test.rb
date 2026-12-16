@@ -8,6 +8,36 @@ require_relative "test_helper"
 # every other fact is read, and the spec groups include the modules
 # rspec-core mixes into every group.
 class TestLibrariesTest < Minitest::Test
+  def test_custom_matchers_need_a_literal_and_the_loaded_dsl
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true" }
+      FileUtils.mkdir_p(File.join(dir, "spec"))
+      File.write(File.join(dir, "spec/spec_helper.rb"), "require \"rspec/expectations\"\n")
+      File.write(File.join(dir, "spec/order_spec.rb"), <<~SPEC)
+        RSpec::Matchers.define :cost_coins do |amount|
+          match { |order| order.total == amount }
+        end
+        RSpec::Matchers.define_negated_matcher :avoid_price, :cost_coins
+        RSpec::Matchers.define name do
+          raise
+        end
+        RSpec.describe Order do
+          it "checks the price" do
+            expect(Order.new).to cost_coins(3)
+            expect(Order.new).to avoid_price(4)
+          end
+        end
+      SPEC
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, [out, err].join
+      text = File.read(File.join(dir, "sig/sigfactory/r_spec/matchers.rbs"))
+      %w[cost_coins avoid_price].each { |name| assert_includes text, "def #{name}: (*untyped, **untyped)" }
+      _, out, = Shop.sigfactory(dir, "untyped", "--all")
+      assert_includes out, "the name is not a literal"
+    end
+  end
+
   def test_a_group_uses_the_helper_rule_only_for_a_missing_type_and_reviewed_bodies
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

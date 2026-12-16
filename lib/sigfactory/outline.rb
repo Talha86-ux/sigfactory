@@ -196,6 +196,30 @@ module Sigfactory
       end
     end
 
+    # Only a statement at the top level runs as the spec loads. Keep
+    # the line of a computed name so the report can explain the omission.
+    # @rbs text: String
+    #: (String) -> Array[[String, String?, Integer]]
+    def self.custom_matchers(text)
+      return [] unless text.include?("Matchers")
+
+      parsed = Prism.parse(text)
+      return [] unless parsed.success?
+
+      parsed.value.statements.body.filter_map do |node|
+        next unless node.is_a?(Prism::CallNode) && %i[define define_negated_matcher].include?(node.name)
+        next unless ["RSpec::Matchers", "::RSpec::Matchers"].include?(node.receiver&.slice)
+
+        arguments = node.arguments&.arguments || []
+        direct = node.name == :define
+        next unless direct ? arguments.one? && node.block.is_a?(Prism::BlockNode) : arguments.size == 2
+
+        first = arguments.first
+        name = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        [direct ? "custom_matchers" : "negated_matchers", name, node.location.start_line]
+      end
+    end
+
     # The names the text calls with no receiver that start with be_ or
     # have_, as `expect(user).to be_admin`. RSpec's matchers answer such a
     # name in method_missing with a matcher that calls the predicate

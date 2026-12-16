@@ -142,6 +142,12 @@ module Sigfactory
     # : (Prism::Node, Array[String]) -> Array[Prism::Node]
     def self.once_blocks: (Prism::Node, Array[String]) -> Array[Prism::Node]
 
+    # Only a statement at the top level runs as the spec loads. Keep
+    # the line of a computed name so the report can explain the omission.
+    # @rbs text: String
+    # : (String) -> Array[[String, String?, Integer]]
+    def self.custom_matchers: (String) -> Array[[ String, String?, Integer ]]
+
     # The names the text calls with no receiver that start with be_ or
     # have_, as `expect(user).to be_admin`. RSpec's matchers answer such a
     # name in method_missing with a matcher that calls the predicate

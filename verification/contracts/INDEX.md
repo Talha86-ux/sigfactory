@@ -1179,6 +1179,17 @@ A column writer of Active Record changes what the column's reader gives and what
 - Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
 - Lean model: none
 
+### custom_matchers
+
+The matcher methods that a spec defines on RSpec::Matchers by name.
+
+- Folder: [gems/rspec-expectations/custom_matchers](gems/rspec-expectations/custom_matchers/)
+- Reads the signatures after: `with_application`
+- Stands on rspec-expectations: 4 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL
+- Lean model: none
+
 ### helper_tests
 
 The helper a test of Action View tests: a direct subclass of ActionView::TestCase includes the module that `tests` names, else the first module that its own name leads to with Test taken off, when it makes an instance.

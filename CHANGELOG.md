@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Specs can call custom matchers declared at the top of a checked file when the helper loads the reviewed RSpec matcher DSL. Their results stay untyped.
+
 - A route to a Rack app that a library defines, such as `mount Sidekiq::Web`, no longer keeps every controller action's name fixed for a rename tool: nothing hands that app the app's action names. A Proc or a Rack app of the app's own still names every controller.
 - `save` and `save!` on a record of a model are now typed: `save` gives a bool and `save!` true. They, and `update`, `update!`, `assign_attributes`, `update_columns`, `update_column`, `increment`, `decrement`, `toggle`, and their `!` forms, keep their types only where the app holds the bodies of Active Record and Active Model that sigfactory checked for them. Where it holds others, or defines one of these methods on the model, the method is untyped, and `sigfactory untyped` gives the reason. A model that defines its own `save` takes away the types of `save`, `update`, and `toggle!` too, since they give what `save` gives. The arguments of the others are the same as before: the model's writers or columns.
 

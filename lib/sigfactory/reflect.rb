@@ -530,6 +530,24 @@ def self.check_db = @check_db
           dependencies = groups.to_h { [_1, reader.concern_dependencies(_1)] }.reject { _2.empty? }
           entry[:group_dependencies] = dependencies
         end
+        # The helper, not the app boot, may first load the matcher DSL.
+        # A replacement on the receiver can hide even an unchanged DSL.
+        if answering.include?("RSpec::Matchers")
+          owner = Object.const_get("RSpec::Matchers")
+          answers = bodies(asked.fetch("matcher_bodies"), Dir.pwd) || []
+          answers.each do |answer|
+            name = answer.fetch(:key).split(/[.#]/).last.to_s.split("@").first.to_s
+            held = owner.respond_to?(name) ? owner.method(name) : nil #: Method?
+            # The public alias wrapper forwards straight to the DSL.
+            if name == "alias_matcher" && held && held.owner == owner.singleton_class
+              held = held.super_method
+            end
+            next if defined?(::RSpec::Matchers::DSL) && held&.owner == Object.const_get("RSpec::Matchers::DSL")
+
+            answer.merge!(state: "displaced", detail: "the matcher module does not answer with the DSL")
+          end
+          entry[:group_bodies] = [*entry[:group_bodies], *answers]
+        end
         depended = (entry[:group_dependencies].values.flatten - groups).uniq #: Array[String]
         described = reader.outside([], declared, answering + groups + depended).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })

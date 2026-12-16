@@ -6506,6 +6506,106 @@
       "routed_tests": []
     },
     {
+      "name": "rspec-expectations/custom_matchers: answers RSpec::Matchers#%{accessor}",
+      "premises": [
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL#define@0",
+          "bodies": [
+            "89f9d49e7416a24df4594d2db4a2f1c22642463279d88dc4bede065ecb0767c8"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "RSpec::Matchers",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped",
+          "answered_by": "RSpec::Matchers::DSL#define",
+          "enabled_by": null,
+          "reads": null,
+          "required": null,
+          "expands": "custom_matchers",
+          "by": [
+            "RSpec::Matchers::DSL#define"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rspec-expectations/custom_matchers: answers RSpec::Matchers#%{accessor}",
+      "premises": [
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL#define_negated_matcher@0",
+          "bodies": [
+            "a9e206a0f9ba5812ad99e8991432fb33914fd66b095f9dddf3de3990b4e0a20b"
+          ]
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers.rb",
+          "key": "RSpec::Matchers.alias_matcher@0",
+          "bodies": [
+            "3f00aab168dfbd9fce705d465881bf46938e3cf15b68822d95b1968818d35285"
+          ]
+        },
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers/dsl.rb",
+          "key": "RSpec::Matchers::DSL#alias_matcher@0",
+          "bodies": [
+            "4dae124f76f5ce23be067bb21d44957dd84d3f88fab0b0b518525dee72d23482"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "RSpec::Matchers",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped",
+          "answered_by": "RSpec::Matchers::DSL#define_negated_matcher",
+          "enabled_by": null,
+          "reads": null,
+          "required": null,
+          "expands": "negated_matchers",
+          "by": [
+            "RSpec::Matchers::DSL#define_negated_matcher",
+            "RSpec::Matchers.alias_matcher",
+            "RSpec::Matchers::DSL#alias_matcher"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "rspec-expectations/predicate_matchers: answers RSpec::Matchers#%{accessor}",
       "premises": [
         {

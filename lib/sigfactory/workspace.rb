@@ -156,6 +156,7 @@ module Sigfactory
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
         groups = @contracts.select { !_1.spec_groups.empty? }
+        matchers = @contracts.select { _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
         typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]] }.compact }
@@ -164,7 +165,7 @@ module Sigfactory
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
-                                                               groups: groups.flat_map { _1.spec_groups.values + _1.spec_shared }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared) }),
+                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.values + _1.spec_shared }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -306,10 +307,20 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Facts, Array[String]) -> Facts
     def with_checked(facts, checked)
-      names = checked.select { _1.end_with?(".rb") }.sort.flat_map { Outline.matchers(File.read(File.join(@root, _1), encoding: "UTF-8")) }.uniq.sort
-      return facts if names.empty?
+      names = [] #: Array[String]
+      rows = {} #: Hash[String, Array[Hash[String, String]]]
+      checked.select { _1.end_with?(".rb") }.sort.each do |path|
+        text = File.read(File.join(@root, path), encoding: "UTF-8")
+        names.concat(Outline.matchers(text))
+        Outline.custom_matchers(text).each do |source, name, line|
+          entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
+          (rows[source] ||= []) << entry
+        end
+      end
+      rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
+      return facts if rows.empty?
 
-      facts.with(expansions: (facts.expansions || {}).merge("predicate_matchers" => names.map { { "accessor" => _1 } }))
+      facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
     end
 
     # The test helpers that load the libraries of the tests, from the root.

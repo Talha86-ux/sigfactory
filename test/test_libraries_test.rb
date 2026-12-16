@@ -143,6 +143,46 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  # A request group answers what an integration test answers: the
+  # requests, the response, and the route helpers through its runner. A
+  # controller group answers the requests of a controller test, which a
+  # concern of its group module brings in.
+  def test_the_request_and_controller_groups_answer_their_test_methods
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      %w[requests controllers].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
+      File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\nRSpec.configure do |config|\n  config.infer_spec_type_from_file_location!\nend\n")
+      File.write(File.join(dir, "spec/requests/orders_spec.rb"), <<~RUBY)
+        RSpec.describe "orders" do
+          it "shows" do
+            get order_path(1)
+            expect(response.status).to eq(200)
+            no_such_helper
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "spec/controllers/orders_controller_spec.rb"), <<~RUBY)
+        RSpec.describe "orders controller" do
+          it "shows" do
+            get :show, params: { id: 1 }
+            expect(response).to be_successful
+            flash
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          def self.configure: () { (untyped) -> untyped } -> untyped
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
+      assert_equal %w[no_such_helper], names, [out, err].join("\n---\n")
+    end
+  end
+
 # A module the boot loaded answers with the first require of a helper,
 # as with a gem of the test group that Bundler.require loads.
 def test_a_module_the_boot_loaded_answers_with_the_first_require

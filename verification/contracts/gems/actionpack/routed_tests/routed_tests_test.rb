@@ -19,6 +19,7 @@ class RoutedTestsTest < Minitest::Test
     text, = written("routed_tests", text: BEFORE, sources: SOURCES, seen: SEEN)
     assert_equal BEFORE, text
     assert_equal [{ class: "ActionDispatch::IntegrationTest", by: Contracts::RoutedTests::INTEGRATION_BY },
+                  { class: "ActionDispatch::Integration::Runner", by: Contracts::RoutedTests::INTEGRATION_BY },
                   { class: "ActionDispatch::SystemTestCase", by: Contracts::RoutedTests::SYSTEM_BY }],
                  Contracts::RoutedTests.routed_tests
   end

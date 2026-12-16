@@ -1221,7 +1221,7 @@ RSpec's dynamic predicate matchers: each be_<x>, be_a_<x>, be_an_<x>, and have_<
 
 ### routed_tests
 
-The route helpers of a test of Action Dispatch: an integration test answers them through its integration session, and a system test through its url_helpers object, each of which includes the route helpers of the test app.
+The route helpers of a test of Action Dispatch: an integration test, and any class that includes its integration runner, answers them through its integration session, and a system test through its url_helpers object, each of which includes the route helpers of the test app.
 
 - Folder: [gems/actionpack/routed_tests](gems/actionpack/routed_tests/)
 - Reads the signatures after: `with_application`
@@ -1229,6 +1229,7 @@ The route helpers of a test of Action Dispatch: an integration test answers them
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test app is the Rails application, as the Action Dispatch railtie sets it
 - Takes for true: no file of the application defines the methods below again, or method_missing in a test
+- Takes for true: a class that includes the runner defines no method_missing that comes before the runner's
 - Lean model: none
 
 ### rule_blocks

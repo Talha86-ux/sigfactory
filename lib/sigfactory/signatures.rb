@@ -301,8 +301,11 @@ module Sigfactory
     # including them: each hands a method it does not define to an object
     # that includes the helpers, the session of an integration test and the
     # proxy of a system test. Ruby shows no mixin there, so Reflect could not
-    # say it even of a class it had loaded.
-    ROUTED_TESTS = %w[ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase].freeze #: Array[String]
+    # say it even of a class it had loaded. The integration runner is the
+    # module that does it for an integration test, so a class that mixes it
+    # in, as a request spec group does, answers them too
+    # (Signatures.mixes_in?).
+    ROUTED_TESTS = %w[ActionDispatch::IntegrationTest ActionDispatch::Integration::Runner ActionDispatch::SystemTestCase].freeze #: Array[String]
 
     # The test class of Rails whose subclasses include the helper module
     # they test, picked by name when the test is first made, so no text
@@ -510,8 +513,11 @@ module Sigfactory
       known = ->(name) { names.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outside = (facts.outside || []).select { _1.library && !declared.declared?(_1.namespace.name) }.to_h { [_1.namespace.name, _1] }
+      mixins = mixins_of(facts)
+      # A module of the checked code may mix in another as well.
+      outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
       outlines.group_by(&:name).each do |name, parts|
-        read = combine(parts.map { resolved(_1, known, routed, facts.indexed) })
+        read = combine(parts.map { resolved(_1, known, routed, facts.indexed, mixins) })
         own = namespaces.fetch(name, nil)
         library = outside.fetch(name, nil)
         if own
@@ -610,18 +616,49 @@ module Sigfactory
     # @rbs known: ^(String) -> bool
     # @rbs routed: Array[String]
     # @rbs indexed: Hash[String, String]
-    #: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String]) -> Facts::Namespace
-    def self.resolved(outline, known, routed = [], indexed = {})
+    # @rbs mixins: Hash[String, Array[String]]
+    #: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String], ?Hash[String, Array[String]]) -> Facts::Namespace
+    def self.resolved(outline, known, routed = [], indexed = {}, mixins = {})
       superclass = outline.superclass&.then { resolve(_1, known) }
       superclass = indexed.fetch(superclass.delete_prefix("::"), nil) if superclass&.end_with?("]")
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
+      includes = outline.includes.map { resolve(_1, known) }.uniq
+      routes = routed.include?(superclass) || routed.any? { mixes_in?(includes, _1, mixins) }
       Facts::Namespace.new(
         name: outline.name, kind: outline.kind, superclass: superclass,
-        includes: outline.includes.map { resolve(_1, known) }.uniq, extends: outline.extends.map { resolve(_1, known) }.uniq,
+        includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routed.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
       )
+    end
+
+    # The modules each class or module of the facts includes, the app's
+    # and those outside its code, as the booted app answered.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Array[String]]
+    def self.mixins_of(facts)
+      found = facts.namespaces.to_h { [_1.name, _1.includes] }
+      (facts.outside || []).each { found[_1.namespace.name] ||= _1.namespace.includes }
+      found
+    end
+
+    # Whether one of the modules includes the named one, itself or through
+    # the modules it includes, as the facts give them.
+    # @rbs includes: Array[String]
+    # @rbs name: String
+    # @rbs mixins: Hash[String, Array[String]]
+    #: (Array[String], String, Hash[String, Array[String]]) -> bool
+    def self.mixes_in?(includes, name, mixins)
+      seen = Set.new #: Set[String]
+      queue = includes.dup
+      while (mod = queue.shift)
+        return true if mod == name
+        next unless seen.add?(mod)
+
+        queue.concat(mixins.fetch(mod, []))
+      end
+      false
     end
 
     # By each test of Action View the source defines, the helper module
@@ -865,11 +902,13 @@ module Sigfactory
         end
         anywhere(merged)
         outlined = outlines.to_set(&:name)
+        mixins = Signatures.mixins_of(merged)
         merged.namespaces.each do |namespace|
           superclass = namespace.superclass
           next unless superclass && outlined.include?(namespace.name)
 
-          if (why = unrouted[superclass])
+          mixed = unrouted.find { |name, why| why && Signatures.mixes_in?(namespace.includes, name, mixins) }&.last
+          if (why = unrouted[superclass] || (namespace.url_helpers ? nil : mixed))
             leave(namespace.name, "route helpers", why)
           elsif untested && superclass == VIEW_TEST_CASE
             leave(namespace.name, "helper under test", untested)

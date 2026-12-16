@@ -14,11 +14,13 @@ require_relative "../../../contract"
 
 module Contracts
   class RoutedTests < Contract
-    about "The route helpers of a test of Action Dispatch: an integration test answers them through its integration session, " \
+    about "The route helpers of a test of Action Dispatch: an integration test, and any class that includes its integration runner, " \
+      "answers them through its integration session, " \
       "and a system test through its url_helpers object, each of which includes the route helpers of the test app."
 
     INTEGRATION = "ActionDispatch::IntegrationTest"
     SYSTEM = "ActionDispatch::SystemTestCase"
+    RUNNER = "ActionDispatch::Integration::Runner"
 
     stands_on "actionpack",
       "lib/action_dispatch/testing/integration.rb" => [
@@ -37,17 +39,22 @@ module Contracts
     # there.
     observed_by "routed_tests_conformance", on: :archives
     assumes "the test app is the Rails application, as the Action Dispatch railtie sets it",
-      "no file of the application defines the methods below again, or method_missing in a test"
+      "no file of the application defines the methods below again, or method_missing in a test",
+      "a class that includes the runner defines no method_missing that comes before the runner's"
 
     INTEGRATION_BY = ["ActionDispatch::Integration::Runner#integration_session", "ActionDispatch::Integration::Runner#create_session",
                       "ActionDispatch::Integration::Runner#method_missing"].freeze
     SYSTEM_BY = ["ActionDispatch::SystemTestCase#url_helpers", "ActionDispatch::SystemTestCase#method_missing"].freeze
     routed_tests INTEGRATION, by: INTEGRATION_BY
+    # A class that mixes the runner in, such as rspec-rails's request
+    # group, has the same method_missing and the same session.
+    routed_tests RUNNER, by: INTEGRATION_BY
     routed_tests SYSTEM, by: SYSTEM_BY
 
     # What the conformance must see: the path an integration test of a
-    # route set of its own gives for a named route.
-    PATHS = { INTEGRATION => "/shelves/3" }.freeze
+    # route set of its own, and a plain class that includes the runner,
+    # give for a named route.
+    PATHS = { INTEGRATION => "/shelves/3", RUNNER => "/shelves/3" }.freeze
     SEEN = { "paths" => PATHS }.freeze
 
     def self.write(page)

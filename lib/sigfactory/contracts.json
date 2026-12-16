@@ -909,6 +909,51 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/routed_tests: routed tests ActionDispatch::Integration::Runner",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [
+        "ActionDispatch::Integration::Runner"
+      ]
+    },
+    {
       "name": "actionpack/routed_tests: routed tests ActionDispatch::IntegrationTest",
       "premises": [
         {

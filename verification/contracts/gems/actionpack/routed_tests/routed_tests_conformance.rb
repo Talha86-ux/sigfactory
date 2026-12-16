@@ -31,7 +31,18 @@ Contracts::Conformance.run("routed_tests", on: :archives, dependencies_of: %w[ac
   check.holds("an integration test defines no route helper of its own") do
     !ActionDispatch::IntegrationTest.method_defined?(:shelf_path)
   end
-  paths = check.observing { { Contracts::RoutedTests::INTEGRATION => integration.shelf_path(3) } }
+  # A class with no test of its own that includes the runner, as a request
+  # spec group does: its app is the one the test app names.
+  runner = Class.new do
+    include ActionDispatch::Integration::Runner
+    def app = ActionDispatch.test_app
+  end.new
+  check.holds("a class that includes the runner defines no route helper of its own") do
+    !runner.class.method_defined?(:shelf_path)
+  end
+  paths = check.observing do
+    { Contracts::RoutedTests::INTEGRATION => integration.shelf_path(3), Contracts::RoutedTests::RUNNER => runner.shelf_path(3) }
+  end
 
   begin
     require "action_dispatch/system_test_case"

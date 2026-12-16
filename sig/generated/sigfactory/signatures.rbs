@@ -245,7 +245,10 @@ module Sigfactory
     # including them: each hands a method it does not define to an object
     # that includes the helpers, the session of an integration test and the
     # proxy of a system test. Ruby shows no mixin there, so Reflect could not
-    # say it even of a class it had loaded.
+    # say it even of a class it had loaded. The integration runner is the
+    # module that does it for an integration test, so a class that mixes it
+    # in, as a request spec group does, answers them too
+    # (Signatures.mixes_in?).
     ROUTED_TESTS: Array[String]
 
     # The test class of Rails whose subclasses include the helper module
@@ -412,8 +415,23 @@ module Sigfactory
     # @rbs known: ^(String) -> bool
     # @rbs routed: Array[String]
     # @rbs indexed: Hash[String, String]
-    # : (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String]) -> Facts::Namespace
-    def self.resolved: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String]) -> Facts::Namespace
+    # @rbs mixins: Hash[String, Array[String]]
+    # : (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String], ?Hash[String, Array[String]]) -> Facts::Namespace
+    def self.resolved: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String], ?Hash[String, Array[String]]) -> Facts::Namespace
+
+    # The modules each class or module of the facts includes, the app's
+    # and those outside its code, as the booted app answered.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Array[String]]
+    def self.mixins_of: (Facts) -> Hash[String, Array[String]]
+
+    # Whether one of the modules includes the named one, itself or through
+    # the modules it includes, as the facts give them.
+    # @rbs includes: Array[String]
+    # @rbs name: String
+    # @rbs mixins: Hash[String, Array[String]]
+    # : (Array[String], String, Hash[String, Array[String]]) -> bool
+    def self.mixes_in?: (Array[String], String, Hash[String, Array[String]]) -> bool
 
     # By each test of Action View the source defines, the helper module
     # Rails includes in it when the test is first made, which no text

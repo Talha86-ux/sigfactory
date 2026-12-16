@@ -367,6 +367,33 @@ class SignaturesTest < Minitest::Test
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::CartTest < ::ActiveSupport::TestCase\nend\n", files.fetch("cart_test.rbs")
   end
 
+  # A class that mixes in the integration runner, itself or through a
+  # module, answers the route helpers through its session, as a request
+  # spec group does; one that mixes in another module does not.
+  def test_a_class_that_mixes_in_the_integration_runner_answers_the_route_helpers
+    outlines = Sigfactory::Outline.of(<<~RUBY)
+      module Steps
+        include ActionDispatch::Integration::Runner
+      end
+      class CheckoutSteps < Object
+        include ActionDispatch::Integration::Runner
+      end
+      class CartSteps < Object
+        include Steps
+      end
+      class PlainSteps < Object
+        include Comparable
+      end
+    RUBY
+    runner = { "sig/runner.rbs" => "module ActionDispatch\n  module Integration\n    module Runner\n    end\n  end\nend\n" }
+    files = written_with(runner, outlines:, contracts: Sigfactory::Contracts.shipped)
+    assert_includes files.fetch("checkout_steps.rbs"), "include ::Sigfactory::RoutePathHelpers"
+    assert_includes files.fetch("cart_steps.rbs"), "include ::Sigfactory::RoutePathHelpers"
+    refute_includes files.fetch("plain_steps.rbs"), "RoutePathHelpers"
+    files = written_with(runner, outlines:)
+    refute_includes files.fetch("checkout_steps.rbs"), "RoutePathHelpers"
+  end
+
   # Where the app holds another body of a method on the way, or none of
   # the contract, a test answers no route helper, and the reason says why.
   def test_a_test_answers_the_route_helpers_only_where_its_contract_stands

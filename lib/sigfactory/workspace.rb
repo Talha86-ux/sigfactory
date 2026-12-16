@@ -162,6 +162,9 @@ module Sigfactory
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
         groups = @contracts.select { !_1.spec_groups.empty? }
+        delegates = @contracts.select { _1.answered.any?(&:on_include) }.map do |contract|
+          { sources: contract.answered.filter_map(&:on_include), bodies: Contracts.asked([contract]).map(&:to_h) }
+        end
         group_names = groups.flat_map { _1.spec_groups.values }
         group_rules = @contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(group_names) }
         matchers = @contracts.select { _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
@@ -174,7 +177,7 @@ module Sigfactory
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
-                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules).map(&:to_h) } if declared),
+                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules).map(&:to_h) } if declared),
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
@@ -434,7 +437,7 @@ module Sigfactory
       # A forwarded method needs a skeleton only where the checked code
       # names its owner. Loading a test class just for that method also
       # mixes the testing modules into an otherwise ordinary controller.
-      answered = @contracts.flat_map(&:answered).reject { _1.reads || _1.forwards_to }
+      answered = @contracts.flat_map(&:answered).reject { _1.reads || _1.forwards_to || _1.on_include }
       owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten } |
                answered.map(&:owner) | answered.flat_map { _1.type.scan(Contracts::NAMED).flatten }
       typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }

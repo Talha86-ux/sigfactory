@@ -266,7 +266,7 @@ module Contracts
       # instance of the library's own class answers, as FactoryBot's
       # definition proxy answers any name it does not define, so the gem
       # declares the name wherever the facts describe the class.
-      def answers(method = nil, type = nil, by: nil, answered_by: nil, reads: nil, forwards_to: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [])
+      def answers(method = nil, type = nil, by: nil, answered_by: nil, reads: nil, forwards_to: nil, on_include: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [])
         return @answers if method.nil?
 
         raise ArgumentError, "answers #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(MADE_METHOD)
@@ -276,6 +276,12 @@ module Contracts
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
         raise ArgumentError, "answers #{method}: by: names each method as Owner#name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
         raise ArgumentError, "answers #{method}: enabled_by: is the statement the class body runs, as \"fixtures :all\", or is left out" unless enabled_by.nil? || (enabled_by.is_a?(String) && !enabled_by.strip.empty?)
+        if on_include
+          unless on_include.is_a?(String) && on_include.match?(PREMISE_METHOD) && on_include.split("#").last == method.split("#").last &&
+                 !reads && !forwards_to && !enabled_by && !required && !expands && type.end_with?(" -> untyped") && untyped
+            raise ArgumentError, "answers #{method}: name the public method delegated on inclusion"
+          end
+        end
         if forwards_to
           unless forwards_to.is_a?(String) && forwards_to.match?(PREMISE_METHOD) && forwards_to.split("#").last == method.split("#").last &&
                  !reads && !enabled_by && !required && !expands && type.end_with?(" -> untyped") && untyped
@@ -288,7 +294,7 @@ module Contracts
         end
         raise ArgumentError, "answers #{method}: the name or type holds %{...} exactly when expands: names where the app reads the values" unless (method + type).include?("%{") == !expands.nil?
 
-        @answers << { method:, type:, by:, answered_by:, reads:, forwards_to:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by) }
+        @answers << { method:, type:, by:, answered_by:, reads:, forwards_to:, on_include:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by) }
       end
 
       # A before callback of a library that stops the request unless a

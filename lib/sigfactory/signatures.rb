@@ -983,7 +983,7 @@ module Sigfactory
         # The test helper loads the DSL in a child. Its answers apply
         # only to the declarations read from the checked files.
         expanded = Contracts.expand(contracts, expansions)
-        custom, ordinary = expanded.partition { _1.answered.any? { |row| row.answered_by.start_with?("RSpec::Matchers::DSL#") } }
+        custom, ordinary = expanded.partition { _1.answered.any? { |row| row.on_include || row.answered_by.start_with?("RSpec::Matchers::DSL#") } }
         standing = Contracts.standing(ordinary, merged.bodies) + Contracts.standing(custom, (merged.test_libraries || []).flat_map(&:group_bodies))
         %w[custom_matchers negated_matchers].each do |source|
           (expansions&.fetch(source, nil) || []).each do |entry|
@@ -2204,6 +2204,17 @@ module Sigfactory
         found = {} #: Hash[String, Array[[String, String]]]
         standing.each do |stood|
           stood.contract.answered.each do |answer|
+            if answer.on_include
+              next unless stood.broken.empty?
+
+              outlines.each do |group|
+                next unless group.name.start_with?("#{Specs::NAMESPACE}::") && group.includes.any? { _1.path == answer.owner }
+
+                leave(group.name, "method #{answer.name}", answer.untyped.to_s)
+                (found[group.name] ||= []) << [answer.name, answer.type]
+              end
+              next
+            end
             statements = ran.fetch(answer.owner, [])
             # With no statement to run, every instance of the library's
             # class answers, so the name goes wherever the class has a skeleton.

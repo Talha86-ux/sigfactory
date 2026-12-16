@@ -649,7 +649,23 @@ def self.check_scripts = @check_scripts
               answer.merge!(state: "unsettled", detail: "the spec directory mappings differ")
             end
           end
-          entry[:group_bodies] = answers
+          # The library can refer to the assertion module by a second constant.
+          # The adapter installs only names the assertion object answers.
+          # Do not include it in an invented group here: that would run hooks.
+          delegates = asked.fetch("delegates") #: Array[Hash[String, untyped]]
+          delegates.each do |rule|
+            sources = rule.fetch("sources") #: Array[String]
+            next unless sources.all? do |source|
+              owner, _, name = source.partition("#")
+              target = Object.const_get(owner)
+              Module === target && Module.instance_method(:public_method_defined?).bind_call(target, name)
+            rescue NameError, LoadError
+              false
+            end
+
+            answers.concat(bodies(rule.fetch("bodies"), Dir.pwd) || [])
+          end
+          entry[:group_bodies] = answers.uniq
           dependencies = groups.to_h { [_1, reader.concern_dependencies(_1)] }.reject { _2.empty? }
           entry[:group_dependencies] = dependencies
         end

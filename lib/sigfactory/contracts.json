@@ -961,6 +961,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": "ActionDispatch::Integration::Session#flash",
+          "on_include": null,
           "required": null,
           "expands": null,
           "by": [
@@ -1040,6 +1041,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": "ActionDispatch::Integration::Session#process",
+          "on_include": null,
           "required": null,
           "expands": null,
           "by": [
@@ -1119,6 +1121,7 @@
           "enabled_by": null,
           "reads": "ActionDispatch::Integration::Session#request",
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": null,
           "by": [
@@ -1198,6 +1201,7 @@
           "enabled_by": null,
           "reads": "ActionDispatch::Integration::Session#response",
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": null,
           "by": [
@@ -1277,6 +1281,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": "ActionDispatch::Integration::Session#session",
+          "on_include": null,
           "required": null,
           "expands": null,
           "by": [
@@ -3088,6 +3093,7 @@
           "enabled_by": "fixtures :all",
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": "rails/test_help",
           "expands": "fixture_sets",
           "by": [
@@ -3231,6 +3237,7 @@
           "enabled_by": "fixtures :all",
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": "rails/test_help",
           "expands": "unsettled_fixture_sets",
           "by": [
@@ -5144,6 +5151,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": "migration_statements",
           "by": [
@@ -10733,6 +10741,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": "factory_attributes",
           "by": [
@@ -11043,6 +11052,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": "custom_matchers",
           "by": [
@@ -11107,6 +11117,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": "negated_matchers",
           "by": [
@@ -11153,6 +11164,7 @@
           "enabled_by": null,
           "reads": null,
           "forwards_to": null,
+          "on_include": null,
           "required": null,
           "expands": "predicate_matchers",
           "by": [
@@ -11230,6 +11242,7 @@
       ],
       "spec_groups": {
         "controller": "RSpec::Rails::ControllerExampleGroup",
+        "model": "RSpec::Rails::ModelExampleGroup",
         "mailbox": "RSpec::Rails::MailboxExampleGroup",
         "helper": "RSpec::Rails::HelperExampleGroup",
         "request": "RSpec::Rails::RequestExampleGroup",
@@ -11237,6 +11250,7 @@
         "feature": "RSpec::Rails::FeatureExampleGroup"
       },
       "spec_folders": {
+        "models": "model",
         "mailboxes": "mailbox",
         "controllers": "controller",
         "helpers": "helper",
@@ -11246,6 +11260,75 @@
         "routing": "routing",
         "features": "feature"
       },
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rspec-rails/spec_groups: answers RSpec::Rails::MinitestAssertionAdapter#assert",
+      "premises": [
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/adapters.rb",
+          "key": "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#define_assertion_delegators@0",
+          "bodies": [
+            "b9d8ce6d84a7cb579afbd7d3415491864664c4a18b3c2670f8ba3cc26314f641"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/adapters.rb",
+          "key": "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#assertion_method_names@0",
+          "bodies": [
+            "47a8fda53e9c312f2efc32e71f8442ebdf16606a4c6e1ba076937884e22acca3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/adapters.rb",
+          "key": "RSpec::Rails::MinitestAssertionAdapter#assertion_delegator@0",
+          "bodies": [
+            "f5d2b0064aa3671f0d1840474e763447aed42a4c4230daa35241d0e17fa66662"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "RSpec::Rails::MinitestAssertionAdapter",
+          "name": "assert",
+          "type": "(*untyped args) ?{ (?) -> untyped } -> untyped",
+          "answered_by": "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#define_assertion_delegators",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": "RSpec::Rails::Assertions#assert",
+          "required": null,
+          "expands": null,
+          "by": [
+            "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#define_assertion_delegators",
+            "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#assertion_method_names",
+            "RSpec::Rails::MinitestAssertionAdapter#assertion_delegator"
+          ],
+          "untyped": "the group passes the arguments and block to the assertion object and leaves the result untyped",
+          "overridden_by": []
+        }
+      ],
+      "assumed": [
+        "the test controller uses the routes of the application"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },

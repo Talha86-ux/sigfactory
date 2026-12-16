@@ -16,7 +16,7 @@ class AnsweredTypesTest < Minitest::Test
   PATH = "lib/active_record/test_fixtures.rb"
   PREMISE = C::Premise.new(gem: "activerecord", path: PATH, key: "ActiveRecord::TestFixtures#method_missing@0", bodies: %w[aa])
   ANSWER = C::Answered.new(owner: OWNER, name: "%{accessor}", type: "(%{names}) -> ::%{model}", answered_by: "ActiveRecord::TestFixtures#method_missing",
-                           reads: nil, forwards_to: nil, enabled_by: "fixtures :all", required: "rails/test_help", expands: "fixture_sets", by: ["ActiveRecord::TestFixtures#method_missing"],
+                           reads: nil, forwards_to: nil, on_include: nil, enabled_by: "fixtures :all", required: "rails/test_help", expands: "fixture_sets", by: ["ActiveRecord::TestFixtures#method_missing"],
                            untyped: nil, overridden_by: ["set_fixture_class"])
   READERS = C::Contract.new(name: "activerecord/fixture_readers", premises: [PREMISE], typed: [], guards: [], assumed: [], answered: [ANSWER])
   SETS = { "fixture_sets" => [{ "accessor" => "customers", "model" => "Customer", "names" => ':aki | "aki"' }] }.freeze

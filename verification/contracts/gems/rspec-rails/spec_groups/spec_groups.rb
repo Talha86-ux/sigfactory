@@ -48,6 +48,20 @@ module Contracts
       AbstractController::Helpers::Resolution#modules_for_helpers AbstractController::Helpers::ClassMethods#helper]
     routed_tests HELPER, by: %w[ActionView::TestCase::Behavior#setup_with_controller ActionView::TestCase::Behavior#method_missing]
 
+    stands_on "rspec-rails", "lib/rspec/rails/adapters.rb" => [
+      "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#assertion_method_names: m.to_s =~ /^(assert|flunk|refute)/",
+      "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#define_assertion_delegators: assertion_delegator.send(m.to_sym, *args, &block)",
+      "RSpec::Rails::MinitestAssertionAdapter#assertion_delegator: @assertion_delegator ||= AssertionDelegator.new"
+    ]
+    at_run_time "assertion names", guarded: "the assertion module has the public method when the helper loads"
+    assumes "the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module"
+    ADAPTER = "RSpec::Rails::MinitestAssertionAdapter"
+    INSTALL = "#{ADAPTER}::ClassMethods#define_assertion_delegators"
+    answers "#{ADAPTER}#assert", "(*untyped args) ?{ (?) -> untyped } -> untyped",
+      by: [INSTALL, "#{ADAPTER}::ClassMethods#assertion_method_names", "#{ADAPTER}#assertion_delegator"],
+      answered_by: INSTALL, on_include: "RSpec::Rails::Assertions#assert",
+      untyped: "the group passes the arguments and block to the assertion object and leaves the result untyped"
+
     at_run_time "type", free: "the group names a type or the file path supplies one where the helper enables it"
     at_run_time "module filters", guarded: "the configuration holds the module with the type alone as its filter"
     at_run_time "directory mappings", guarded: "the rules use only the directory mappings the loaded library holds"
@@ -59,13 +73,14 @@ module Contracts
             ActiveSupport::Concern#append_features].freeze
     GROUPS = {
       "controller" => "RSpec::Rails::ControllerExampleGroup",
+      "model" => "RSpec::Rails::ModelExampleGroup",
       "mailbox" => "RSpec::Rails::MailboxExampleGroup",
       "helper" => "RSpec::Rails::HelperExampleGroup",
       "request" => "RSpec::Rails::RequestExampleGroup",
       "routing" => "RSpec::Rails::RoutingExampleGroup",
       "feature" => "RSpec::Rails::FeatureExampleGroup"
     }.freeze
-    FOLDERS = { "mailboxes" => "mailbox", "controllers" => "controller", "helpers" => "helper", "requests" => "request", "integration" => "request",
+    FOLDERS = { "models" => "model", "mailboxes" => "mailbox", "controllers" => "controller", "helpers" => "helper", "requests" => "request", "integration" => "request",
                 "api" => "request", "routing" => "routing", "features" => "feature" }.freeze
     SHARED = %w[RSpec::Rails::Matchers].freeze
     spec_groups GROUPS, shared: SHARED, folders: FOLDERS, by: BY

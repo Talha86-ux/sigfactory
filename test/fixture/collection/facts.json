@@ -10771,6 +10771,33 @@
     {
       "gem": "rspec-rails",
       "version": "8.1.0",
+      "path": "lib/rspec/rails/adapters.rb",
+      "key": "RSpec::Rails::MinitestAssertionAdapter#assertion_delegator@0",
+      "digest": "f5d2b0064aa3671f0d1840474e763447aed42a4c4230daa35241d0e17fa66662",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails::MinitestAssertionAdapter"
+    },
+    {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
+      "path": "lib/rspec/rails/adapters.rb",
+      "key": "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#assertion_method_names@0",
+      "digest": "47a8fda53e9c312f2efc32e71f8442ebdf16606a4c6e1ba076937884e22acca3",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails::MinitestAssertionAdapter::ClassMethods"
+    },
+    {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
+      "path": "lib/rspec/rails/adapters.rb",
+      "key": "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#define_assertion_delegators@0",
+      "digest": "b9d8ce6d84a7cb579afbd7d3415491864664c4a18b3c2670f8ba3cc26314f641",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails::MinitestAssertionAdapter::ClassMethods"
+    },
+    {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
       "path": "lib/rspec/rails/configuration.rb",
       "key": "RSpec::Rails#infer_spec_type_from_file_location!@0",
       "digest": "923fc62bdb1ae16bc542dc7c74310776f9221f0c500d410069d7102f004e7481",

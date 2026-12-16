@@ -191,10 +191,22 @@ class TestLibrariesTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
       # The shop has the gem, but normally does not load the engine.
       File.open(File.join(dir, "config/application.rb"), "a") { _1.puts 'require "action_mailbox"' }
-      %w[requests controllers mailboxes helpers].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
+      %w[requests controllers mailboxes helpers models].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
       File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\nRSpec.configure do |config|\n  config.infer_spec_type_from_file_location!\nend\n")
       FileUtils.mkdir_p(File.join(dir, "app/helpers"))
       File.write(File.join(dir, "app/helpers/parcel_helper.rb"), "module ParcelHelper\n  def parcel_label = 'parcel'\nend\n")
+      File.write(File.join(dir, "spec/models/parcel_spec.rb"), <<~RUBY)
+        RSpec.describe Order do
+          it "has a name" do
+            assert true
+          end
+        end
+        RSpec.describe "mail", type: :mailbox do
+          it "does not have the model assertion adapter" do
+            assert true
+          end
+        end
+      RUBY
       File.write(File.join(dir, "spec/helpers/parcel_helper_spec.rb"), <<~RUBY)
         RSpec.describe ParcelHelper do
           it "names a parcel" do
@@ -245,7 +257,9 @@ class TestLibrariesTest < Minitest::Test
       RBS
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
-      assert_equal %w[no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
+      assert_equal %w[assert no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
+      assert_match(%r{^spec/models/parcel_spec.rb:8:.*`assert`}, out)
+      assert_match(%r{^spec/helpers/parcel_helper_spec.rb:9:.*`parcel_label`}, out)
     end
   end
 

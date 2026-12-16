@@ -1340,13 +1340,14 @@ Rails includes its matchers in every group and the registered module for its typ
 
 - Folder: [gems/rspec-rails/spec_groups](gems/rspec-rails/spec_groups/)
 - Reads the signatures after: `with_application`
-- Stands on rspec-rails: 4 lines of 2 files
+- Stands on rspec-rails: 7 lines of 3 files
 - Stands on activesupport: 1 line of 1 file
 - Stands on rspec-core: 1 line of 1 file
 - Stands on actionview: 6 lines of 1 file
 - Stands on actionpack: 2 lines of 1 file
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the group does not replace its described class or helper class and runs the controller setup before it calls a route
+- Takes for true: the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module
 - Takes for true: the application does not replace RSpec's configuration or change the module filters after the helper loads
 - Lean model: none
 

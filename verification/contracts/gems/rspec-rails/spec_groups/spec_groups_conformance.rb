@@ -47,6 +47,14 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rsp
     config.apply_derived_metadata_to(metadata)
     [folder, metadata.fetch(:type).to_s]
   end
+  check.observing do
+    model = RSpec.describe("parcel", type: :model) {}
+    check.holds("the model group itself defines the assertion") do
+      model.public_instance_methods(false).include?(:assert) && model.instance_method(:assert).parameters == [[:rest, :args], [:block, :block]]
+    end
+    check.holds("the assertion reaches the assertion object") { model.new.assert(true) }
+    check.holds("an untyped group has no assertion from the adapter") { !plain.public_method_defined?(:assert) }
+  end
   module ParcelHelper
     def parcel_label = "parcel"
   end

@@ -168,7 +168,7 @@ module Contracts
           type(folder, row)
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
           owner, name = method.split("#", 2)
-          answered = Sigfactory::Contracts::Answered.new(owner:, name:, type: row.fetch(:type), answered_by: row.fetch(:answered_by), enabled_by: row[:enabled_by], reads: row.fetch(:reads), forwards_to: row.fetch(:forwards_to),
+          answered = Sigfactory::Contracts::Answered.new(owner:, name:, type: row.fetch(:type), answered_by: row.fetch(:answered_by), enabled_by: row[:enabled_by], reads: row.fetch(:reads), forwards_to: row.fetch(:forwards_to), on_include: row.fetch(:on_include),
                                                          required: row[:required], expands: row[:expands], by: row.fetch(:by), untyped: row[:untyped],
                                                          overridden_by: row.fetch(:overridden_by))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: answers #{method}", premises:, typed: [], guards: [], assumed: assumed(folder), answered: [answered])

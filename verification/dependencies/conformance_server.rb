@@ -46,14 +46,53 @@ ENV["DATABASE_URL"] = "sqlite3::memory:" if kind == "memory"
 require File.expand_path("config/environment")
 RunEvidence.serve if defined?(RunEvidence)
 
-# The children run no fork hook (below), so none of them drops the
-# database connections it inherits, as Active Record's hook would: two
-# children would share one. A boot that left a connection open is not
-# served, and each of its conformances boots alone. ObjectSpace finds the
-# pools of every handler on every version of Active Record.
-if defined?(ActiveRecord::ConnectionAdapters::ConnectionPool) &&
+# A gem may prepend a hook to Process._fork, which Kernel#fork runs in
+# the child and a process booted alone never runs: the debug gem
+# reactivates its session there, and its methods then join the evidence
+# of every child. Forking under such hooks with Ruby's own _fork was
+# refused: a gem whose hook did not run is left in a state it does not
+# expect, and a child of a target that loads the debug gem never ended.
+# So the server serves a boot only where each hook is one that has
+# nothing to undo in it: Active Support's, whose callbacks are Rails' own
+# (Active Record drops its pools, which hold no connection, and the
+# evented file checker starts its listener again), and sqlite3's, which
+# closes the writable databases the child inherits, of which there are
+# none. Otherwise each conformance of the kind boots alone, and the
+# server says why on its boot's error output.
+RESTORING = %w[
+  active_record/connection_adapters/pool_config.rb
+  active_support/evented_file_update_checker.rb
+].freeze
+# The check loads nothing: a constant that autoloads would run its file
+# untraced in the parent, and a child would then miss what a process
+# booted alone records when it loads the file itself. So a hook is known
+# by its name, and a library is asked only when its file was loaded.
+loaded = ->(file) { $LOADED_FEATURES.any? { _1.end_with?("/#{file}") } }
+hooks = Process.singleton_class.ancestors.take_while { _1 != Process.singleton_class }
+  .select { _1.method_defined?(:_fork, false) || _1.private_method_defined?(:_fork, false) }
+  .map { Module.instance_method(:name).bind_call(_1) || _1.inspect }
+undoing = hooks - %w[ActiveSupport::ForkTracker::CoreExt SQLite3::ForkSafety::CoreExt]
+if hooks.include?("ActiveSupport::ForkTracker::CoreExt")
+  callbacks = ActiveSupport::ForkTracker.instance_variable_get(:@callbacks) || []
+  undoing += callbacks.filter_map do |callback|
+    file = callback.source_location&.first.to_s
+    "an after-fork callback of #{file}" unless RESTORING.any? { file.end_with?("/#{_1}") }
+  end
+end
+if loaded.("active_record/connection_adapters/abstract/connection_pool.rb") &&
     ObjectSpace.each_object(ActiveRecord::ConnectionAdapters::ConnectionPool).any?(&:connected?)
-  warn "conformance_server: the boot left a database connection open, so its conformances boot alone"
+  undoing << "the drop of a database connection the boot left open"
+end
+if hooks.include?("SQLite3::ForkSafety::CoreExt")
+  open = (SQLite3::ForkSafety.instance_variable_get(:@databases) || []).any? do |database|
+    database.weakref_alive? && !database.closed? && !database.readonly?
+  rescue WeakRef::RefError
+    false
+  end
+  undoing << "the close of a writable sqlite database the boot left open" if open
+end
+unless undoing.empty?
+  warn "conformance_server: a child would run #{undoing.join(", ")}, which a process booted alone does not, so the conformances boot alone"
   exit!(1)
 end
 
@@ -71,14 +110,6 @@ requests = File.open(File.join(folder, "requests"), "r+")
 File.write(File.join(folder, "ready.part"), "")
 File.rename(File.join(folder, "ready.part"), File.join(folder, "ready"))
 
-# Kernel#fork calls Process._fork, and a gem may prepend a hook to it that
-# runs in the child: the debug gem reactivates its session there, and
-# Active Support runs its after-fork callbacks. A conformance that boots
-# alone runs neither, and the evidence would record their methods. So the
-# server calls the _fork that Ruby defines, under every prepended one.
-raw_fork = Process.method(:_fork)
-raw_fork = raw_fork.super_method while raw_fork.owner != Process.singleton_class
-
 waiting = []
 while (line = requests.gets)
   line = line.chomp
@@ -91,8 +122,8 @@ while (line = requests.gets)
     File.write(File.join(place, "reply"), "2\n")
     next
   end
-  pid = raw_fork.call
-  if pid.zero?
+  pid = fork
+  if pid.nil?
     requests.close
     ENV["SIGFACTORY_OBSERVED"] = observed
     File.binwrite(File.join(place, "stdout"), boot_out)

@@ -533,9 +533,11 @@ It writes `reached` once, runs each of its 22 conformances through one shell fun
 A conformance that boots the shop and does nothing before that boot but load the form and define its own modules (`Folder#boots` in `contracts/contracts.rb`, the words `boots-memory` and `boots-plain` of `contracts/list.rb`) runs in a child of `conformance_server.rb`.
 The server is started as such a conformance is, with the same folder, bundle, environment, and `run_evidence.rb`, once per kind: the bundle of the step and `database: :memory` or none.
 It boots the shop with the trace on, stops tracing, and forks a child for each conformance from that booted parent alone: the child takes the conformance's name, writes its own output after what the boot printed, and leaves its own evidence, which starts from the methods the boot ran and the files of the repository the boot met.
-It forks with the `_fork` that Ruby defines, under any a gem prepends: the debug gem and Active Support run hooks in a forked child that a process booted alone never runs, and their methods would join the evidence.
-So no child drops the database connections it inherits, as Active Record's hook would, and a boot that left one open is not served: each of its conformances boots alone.
-So a child's evidence is the evidence of the same conformance booted alone: on the shop all 74 conformances left the same `.json` and `.closure` both ways, and `conformance_server_test.rb` holds it on an invented app.
+A gem may hook `Process._fork`, and the hook runs in each child and never in a process booted alone: the debug gem reactivates its session there, and its methods join the evidence.
+Forking under the hooks with the `_fork` Ruby defines leaves such a gem in a state it does not expect, and a child of a target that loads the debug gem never ended.
+So the server serves a boot only where each hook has nothing to undo in it: Active Support's, with only Rails' own callbacks (Active Record drops its pools, which hold no connection, and the evented file checker starts its listener again), and sqlite3's, which closes the writable databases a child inherits, of which there are none.
+With any other hook, or with something to undo, each conformance of the kind boots alone, and the server says why on its boot's error output.
+Then a child's evidence is the evidence of the same conformance booted alone: on the shop all 74 conformances left the same `.json` and `.closure` both ways, and `conformance_server_test.rb` holds it on an invented app.
 The server leaves no evidence of its own, and a step whose server did not boot runs its conformance alone.
 That check sums the states over the conformances and fails when a conformance judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
 The generators load none of the app's gems and run without it.

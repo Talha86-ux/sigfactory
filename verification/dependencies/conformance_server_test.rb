@@ -4,7 +4,8 @@
 # each child starts from the booted parent and from no other child, it
 # prints what the boot printed before its own output, its status comes
 # back, its evidence is what the same conformance leaves when it boots
-# alone, and the server leaves none of its own.
+# alone, and the server leaves none of its own; and it serves no boot
+# whose fork hooks would make a child differ from a fresh boot.
 
 require "minitest/autorun"
 require "fileutils"
@@ -115,28 +116,117 @@ class ConformanceServerTest < Minitest::Test
     assert_equal ["booted on sqlite3::memory:"], JSON.parse(results.first[1].lines.last).fetch("found")
   end
 
-  # A gem's hook on Process._fork (the debug gem has one) runs in a forked
-  # child and never in a process that boots alone, so a child runs none.
-  # A conformance that raises ends as a program does: status 1 and the
-  # error on its stderr.
-  def test_a_child_runs_no_fork_hook_and_ends_as_a_program_does
-    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + <<~RUBY)
-      Process.singleton_class.prepend(Module.new do
-        def _fork
-          super.tap { BOOTED << "fork hook ran" if _1.zero? }
+  # Active Support's fork hook, with callbacks made in the files the server
+  # trusts, as Rails registers them.
+  TRACKER = <<~RUBY
+    module ActiveSupport
+      module ForkTracker
+        module CoreExt
+          def _fork
+            super.tap { ForkTracker.instance_variable_get(:@callbacks).each(&:call) if _1.zero? }
+          end
         end
-      end)
-    RUBY
+        @callbacks = [
+          eval("proc { BOOTED << 'pools dropped' }", binding, "/gems/activerecord/lib/active_record/connection_adapters/pool_config.rb"),
+        ]
+      end
+    end
+    Process.singleton_class.prepend(ActiveSupport::ForkTracker::CoreExt)
+  RUBY
+
+  # Starts a server on the application and gives its exit status and what
+  # it printed, for a boot it does not serve.
+  def refused(kind = "plain")
+    folder = File.join(@dir, "server")
+    FileUtils.mkdir_p(folder)
+    File.mkfifo(File.join(folder, "requests"))
+    pid = Process.spawn(environment(File.join(@dir, "evidence")), RbConfig.ruby, "-r", EVIDENCE, SERVER, folder, kind,
+      chdir: @app, out: File.join(folder, "boot.out"), err: File.join(folder, "boot.err"), in: File::NULL)
+    sleep 0.05 until Process.wait(pid, Process::WNOHANG) || File.file?(File.join(folder, "ready"))
+    if File.file?(File.join(folder, "ready"))
+      File.write(File.join(folder, "requests"), "stop\n")
+      Process.wait(pid)
+      flunk "the server serves"
+    end
+    status = $?
+    [status.exitstatus, File.read(File.join(folder, "boot.err"))]
+  end
+
+  # Rails' own callbacks run in each child, as they restore what a fresh
+  # boot holds, and a conformance that raises ends as a program does:
+  # status 1 and the error on its stderr.
+  def test_a_child_runs_rails_fork_callbacks_and_ends_as_a_program_does
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + TRACKER)
     (results, = served("plain", [["first", 0], ["second", "not a number"]]))
     assert_equal [0, 1], results.map(&:first)
-    assert_equal ["booted on no database"], JSON.parse(results.first[1].lines.last).fetch("found")
+    assert_equal ["booted on no database", "pools dropped"], JSON.parse(results.first[1].lines.last).fetch("found")
     assert_match(/invalid value for Integer\(\): "not a number" \(ArgumentError\)/, results.last.last)
   end
 
-  # With no fork hook, a child keeps the connections the boot left open,
-  # and two children would share one: such a boot is not served.
-  def test_a_boot_that_left_a_connection_open_is_not_served
+  # Another gem's hook on Process._fork (the debug gem has one) runs in a
+  # forked child and never in a process that boots alone: such a boot is
+  # not served, and neither is one whose Active Support hook holds a
+  # callback of another file.
+  def test_a_boot_with_another_fork_hook_is_not_served
     File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + <<~RUBY)
+      module Interceptor
+        def _fork = super
+      end
+      Process.singleton_class.prepend(Interceptor)
+    RUBY
+    status, said = refused
+    assert_equal 1, status
+    assert_match(/a child would run Interceptor, which a process booted alone does not, so the conformances boot alone/, said)
+  end
+
+  def test_a_boot_with_another_after_fork_callback_is_not_served
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + TRACKER + <<~RUBY)
+      ActiveSupport::ForkTracker.instance_variable_get(:@callbacks) << eval("proc {}", binding, "/gems/session/lib/session.rb")
+    RUBY
+    status, said = refused
+    assert_equal 1, status
+    assert_match(%r{a child would run an after-fork callback of /gems/session/lib/session\.rb, which}, said)
+  end
+
+  # sqlite3's hook closes the writable databases a child inherits: with
+  # none open it has nothing to undo, and the boot is served.
+  SQLITE = <<~RUBY
+    module SQLite3
+      module ForkSafety
+        Database = Struct.new(:closed?, :readonly?) do
+          def weakref_alive? = true
+        end
+        module CoreExt
+          def _fork = super
+        end
+        @databases = [Database.new(true, false), Database.new(false, true)]
+      end
+    end
+    Process.singleton_class.prepend(SQLite3::ForkSafety::CoreExt)
+  RUBY
+
+  def test_a_boot_with_sqlites_hook_and_nothing_open_is_served
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + TRACKER + SQLITE)
+    (results, = served("plain", [["first", 0]]))
+    assert_equal [0], results.map(&:first)
+  end
+
+  def test_a_boot_that_left_a_writable_sqlite_database_open_is_not_served
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + SQLITE + <<~RUBY)
+      SQLite3::ForkSafety.instance_variable_get(:@databases) << SQLite3::ForkSafety::Database.new(false, false)
+    RUBY
+    status, said = refused
+    assert_equal 1, status
+    assert_match(/a child would run the close of a writable sqlite database the boot left open, which/, said)
+  end
+
+  # Active Record's callback would drop a connection the boot left open,
+  # and the child would connect again where a process booted alone does
+  # not.
+  def test_a_boot_that_left_a_connection_open_is_not_served
+    pools = File.join(@app, "lib", "active_record", "connection_adapters", "abstract")
+    FileUtils.mkdir_p(pools)
+    File.write(File.join(pools, "connection_pool.rb"), <<~RUBY)
       module ActiveRecord
         module ConnectionAdapters
           class ConnectionPool
@@ -144,17 +234,28 @@ class ConformanceServerTest < Minitest::Test
           end
         end
       end
+    RUBY
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + TRACKER + <<~RUBY)
+      require_relative "../lib/active_record/connection_adapters/abstract/connection_pool"
       POOL = ActiveRecord::ConnectionAdapters::ConnectionPool.new
     RUBY
-    folder = File.join(@dir, "server")
-    FileUtils.mkdir_p(folder)
-    File.mkfifo(File.join(folder, "requests"))
-    pid = Process.spawn(environment(File.join(@dir, "evidence")), RbConfig.ruby, "-r", EVIDENCE, SERVER, folder, "plain",
-      chdir: @app, out: File.join(folder, "boot.out"), err: File.join(folder, "boot.err"), in: File::NULL)
-    _, status = Process.wait2(pid)
-    assert_equal 1, status.exitstatus
-    refute File.exist?(File.join(folder, "ready"))
-    assert_match(/left a database connection open/, File.read(File.join(folder, "boot.err")))
+    status, said = refused
+    assert_equal 1, status
+    assert_match(/a child would run the drop of a database connection the boot left open, which/, said)
+  end
+
+  # What the server checks before it serves loads nothing: a file that the
+  # boot leaves to autoload is loaded by the conformance, as when it boots
+  # alone.
+  def test_the_check_loads_nothing
+    File.write(File.join(@app, "config", "tracker.rb"), "BOOTED << 'loaded'\nmodule ActiveSupport::ForkTracker; module CoreExt; end; end\n")
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + <<~RUBY)
+      module ActiveSupport
+        autoload :ForkTracker, File.expand_path("tracker.rb", __dir__)
+      end
+    RUBY
+    (results, = served("plain", [["first", 0]]))
+    assert_equal ["booted on no database"], JSON.parse(results.first[1].lines.last).fetch("found")
   end
 
   def test_a_request_from_another_folder_is_refused

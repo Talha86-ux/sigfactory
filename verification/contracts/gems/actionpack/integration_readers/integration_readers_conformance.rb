@@ -24,6 +24,17 @@ Contracts::Conformance.run("integration_readers", plan: :required) do |check|
     end
     runner.reset!
     check.holds("a reset clears both values") { runner.request.nil? && runner.response.nil? }
+    # A request spec group includes the runner without being an
+    # integration test, so a class of our own that only includes it
+    # must answer the same way.
+    plain = Class.new do
+      include ActionDispatch::Integration::Runner
+      def app = ->(_env) { [200, { "content-type" => "text/plain" }, ["parcel"]] }
+    end.new
+    plain.get("/parcel")
+    check.holds("a class that only includes the runner answers both names from its session") do
+      names.all? { !plain.public_send(_1).nil? && plain.public_send(_1).equal?(plain.integration_session.public_send(_1)) }
+    end
     names.map(&:to_s)
   end
   check.saw(answers:)

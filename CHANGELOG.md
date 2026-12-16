@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 - `save` and `save!` on a record of a model are now typed: `save` gives a bool and `save!` true. They, and `update`, `update!`, `assign_attributes`, `update_columns`, `update_column`, `increment`, `decrement`, `toggle`, and their `!` forms, keep their types only where the app holds the bodies of Active Record and Active Model that sigfactory checked for them. Where it holds others, or defines one of these methods on the model, the method is untyped, and `sigfactory untyped` gives the reason. A model that defines its own `save` takes away the types of `save`, `update`, and `toggle!` too, since they give what `save` gives. The arguments of the others are the same as before: the model's writers or columns.
+- A request spec group answers `request` and `response`, as an integration test does. Both come from the integration runner they include, and stay untyped.
+
 - With types from bodies on, a writer gets its return type from its body. An assignment still has the type of the value on the right.
 
 - A typed store block receives its builder. Its string, boolean and integer declarations return field definitions. Stored values stay untyped.

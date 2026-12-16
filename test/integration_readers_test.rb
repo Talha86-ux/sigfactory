@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 # A runner needs both a forwarding path and a reader for each name.
-# Use the shop's live evidence with a test class of our own.
+# Use the shop's live evidence with a test class of our own, which gets
+# the names from the runner it includes, as a request spec group does.
 require "test_helper"
 require "sigfactory/contracts"
 require "hegel"
 
 class IntegrationReadersTest < Minitest::Test
   include Hegel::Syntax::Methods
+
+  RUNNER = "ActionDispatch::Integration::Runner"
 
   def test_only_the_checked_code_brings_in_the_test_class
     Dir.mktmpdir do |dir|
@@ -24,22 +27,23 @@ class IntegrationReadersTest < Minitest::Test
   def facts
     shop = Shop.facts
     base = shop.outside.find { _1.namespace.name == "ActiveSupport::TestCase" }
-    test = base.namespace.with(name: "ActionDispatch::IntegrationTest", superclass: "ActiveSupport::TestCase", defined_methods: [])
-    shop.with(outside: shop.outside + [base.with(namespace: test)])
+    runner = base.namespace.with(name: RUNNER, kind: "module", superclass: nil, includes: [], extends: [], constants: [], defined_methods: [])
+    test = base.namespace.with(name: "ActionDispatch::IntegrationTest", superclass: "ActiveSupport::TestCase", includes: [RUNNER], defined_methods: [])
+    shop.with(outside: shop.outside + [base.with(namespace: runner), base.with(namespace: test)])
   end
 
   def declarations(data)
     contracts = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/integration_readers:") }
     outlines = Shop.outlines + Sigfactory::Outline.of("class ParcelTest < ActionDispatch::IntegrationTest\nend\n")
     files = Sigfactory::Signatures.of(data, Shop.declarations, outlines, contracts)
-    files.fetch("action_dispatch/integration_test.rbs").lines.grep(/def (request|response):/).map(&:strip).sort
+    files.fetch("action_dispatch/integration/runner.rbs").lines.grep(/def (request|response):/).map(&:strip).sort
   end
 
   def test_each_name_needs_its_own_live_reader
     # Only the two test classes take part in forwarding. Keep the full shop's
     # declarations for the integration checks outside this property.
     shop = facts
-    data = shop.with(models: [], namespaces: [], outside: shop.outside.select { %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].include?(_1.namespace.name) })
+    data = shop.with(models: [], namespaces: [], outside: shop.outside.select { ["ActiveSupport::TestCase", RUNNER, "ActionDispatch::IntegrationTest"].include?(_1.namespace.name) })
     names = %w[request response]
     assert_equal names.map { "def #{_1}: () -> untyped" }, declarations(data)
     Hegel.test(test_cases: 20, seed: 9) do |tc|

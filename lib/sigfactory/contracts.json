@@ -620,7 +620,7 @@
       "routed_tests": []
     },
     {
-      "name": "actionpack/integration_readers: answers ActionDispatch::IntegrationTest#request",
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#request",
       "premises": [
         {
           "gem": "actionpack",
@@ -659,7 +659,7 @@
       "guards": [],
       "answered": [
         {
-          "owner": "ActionDispatch::IntegrationTest",
+          "owner": "ActionDispatch::Integration::Runner",
           "name": "request",
           "type": "() -> untyped",
           "answered_by": "ActionDispatch::Integration::Runner#method_missing",
@@ -690,7 +690,7 @@
       "routed_tests": []
     },
     {
-      "name": "actionpack/integration_readers: answers ActionDispatch::IntegrationTest#response",
+      "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#response",
       "premises": [
         {
           "gem": "actionpack",
@@ -729,7 +729,7 @@
       "guards": [],
       "answered": [
         {
-          "owner": "ActionDispatch::IntegrationTest",
+          "owner": "ActionDispatch::Integration::Runner",
           "name": "response",
           "type": "() -> untyped",
           "answered_by": "ActionDispatch::Integration::Runner#method_missing",

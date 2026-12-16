@@ -419,13 +419,13 @@ The request helpers of ActionController::TestCase: get, post, patch, put, delete
 
 ### integration_readers
 
-An integration test answers request and response through its current session.
+A class that includes the integration runner answers request and response through its current session.
 
 - Folder: [gems/actionpack/integration_readers](gems/actionpack/integration_readers/)
 - Reads the signatures after: `integration`
 - Stands on actionpack: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: the test keeps the runner in its ancestors and does not intercept the two names before it
+- Takes for true: a class that includes the runner does not intercept the two names before it
 - Lean model: none
 
 ### cookies

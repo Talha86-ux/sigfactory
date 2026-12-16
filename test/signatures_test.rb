@@ -13,11 +13,14 @@ class SignaturesTest < Minitest::Test
   def order = written.fetch("order.rbs")
 
   # What the signatures would be if the app's own files were these.
-  def written_with(app, outlines: Shop.outlines, collection: false)
+  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false)
     Dir.mktmpdir do |dir|
       app.each { Probe.write(dir, _1, _2) }
-      facts, library = collection ? [Shop::Collection.facts, Shop::Collection.library] : [Shop.facts, Shop.library]
-      Sigfactory::Signatures.of(facts, Sigfactory::Declarations.read(dir, [library]), outlines)
+      shop, library = collection ? [Shop::Collection.facts, Shop::Collection.library] : [Shop.facts, Shop.library]
+      declared = Sigfactory::Declarations.read(dir, [library])
+      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts) if untyped
+
+      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts)
     end
   end
 
@@ -337,25 +340,48 @@ class SignaturesTest < Minitest::Test
   # An integration test answers the route helpers through its session and a
   # system test through a proxy, and neither includes them, so no fact says
   # so. A test of the app's that subclasses one inherits them.
+  ROUTED_TESTS = { "sig/tests.rbs" => "class ActionDispatch::IntegrationTest < ActiveSupport::TestCase\nend\nclass ActionDispatch::SystemTestCase < ActiveSupport::TestCase\nend\n" }.freeze
+  ROUTED_OUTLINES = <<~RUBY
+    class CheckoutTest < ActionDispatch::IntegrationTest
+    end
+    class BrowserTest < ActionDispatch::SystemTestCase
+    end
+    class CartBrowserTest < BrowserTest
+    end
+    class CartTest < ActiveSupport::TestCase
+    end
+  RUBY
+
+  # The shop's facts, as an app answers that has loaded the system test
+  # case with the bodies sigfactory checked.
+  def with_system_tests
+    Shop.facts.with(bodies: Shop.facts.bodies.map { _1.key.start_with?("ActionDispatch::SystemTestCase#") ? _1.with(state: "active", detail: nil) : _1 })
+  end
+
   def test_an_integration_test_and_a_system_test_answer_the_route_helpers
-    files = written_with(
-      { "sig/tests.rbs" => "class ActionDispatch::IntegrationTest < ActiveSupport::TestCase\nend\nclass ActionDispatch::SystemTestCase < ActiveSupport::TestCase\nend\n" },
-      outlines: Sigfactory::Outline.of(<<~RUBY)
-        class CheckoutTest < ActionDispatch::IntegrationTest
-        end
-        class BrowserTest < ActionDispatch::SystemTestCase
-        end
-        class CartBrowserTest < BrowserTest
-        end
-        class CartTest < ActiveSupport::TestCase
-        end
-      RUBY
-    )
+    files = written_with(ROUTED_TESTS, outlines: Sigfactory::Outline.of(ROUTED_OUTLINES), facts: with_system_tests, contracts: Sigfactory::Contracts.shipped)
     helpers = "  include ::Sigfactory::RoutePathHelpers\n  include ::Sigfactory::RouteUrlHelpers\n  include ::Sigfactory::RoutePolymorphicHelpers\n  include ::Sigfactory::RouteMountedHelpers\n"
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::CheckoutTest < ::ActionDispatch::IntegrationTest\n#{helpers}end\n", files.fetch("checkout_test.rbs")
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::BrowserTest < ::ActionDispatch::SystemTestCase\n#{helpers}end\n", files.fetch("browser_test.rbs")
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::CartBrowserTest < ::BrowserTest\nend\n", files.fetch("cart_browser_test.rbs")
     assert_equal "#{Sigfactory::Signatures::HEADER}class ::CartTest < ::ActiveSupport::TestCase\nend\n", files.fetch("cart_test.rbs")
+  end
+
+  # Where the app holds another body of a method on the way, or none of
+  # the contract, a test answers no route helper, and the reason says why.
+  def test_a_test_answers_the_route_helpers_only_where_its_contract_stands
+    outlines = Sigfactory::Outline.of(ROUTED_OUTLINES)
+    changed = with_system_tests.then { |facts| facts.with(bodies: facts.bodies.map { _1.key == "ActionDispatch::SystemTestCase#url_helpers@0" ? _1.with(digest: "0" * 64) : _1 }) }
+    files = written_with(ROUTED_TESTS, outlines:, facts: changed, contracts: Sigfactory::Contracts.shipped)
+    assert_includes files.fetch("checkout_test.rbs"), "include ::Sigfactory::RoutePathHelpers"
+    assert_equal "#{Sigfactory::Signatures::HEADER}class ::BrowserTest < ::ActionDispatch::SystemTestCase\nend\n", files.fetch("browser_test.rbs")
+    left = written_with(ROUTED_TESTS, outlines:, facts: changed, contracts: Sigfactory::Contracts.shipped, untyped: true)
+    reason = left.find { _1 == "BrowserTest" && _2.subject == "route helpers" }&.last&.reason
+    assert_equal "sigfactory gives the route helpers to a test below ActionDispatch::SystemTestCase only while " \
+                 "ActionDispatch::SystemTestCase#url_helpers of actionpack is the method it checked, " \
+                 "and here the app's actionpack 8.1.4.1 has a body of that method that sigfactory has not checked", reason
+    files = written_with(ROUTED_TESTS, outlines:, facts: with_system_tests)
+    refute_includes files.fetch("checkout_test.rbs"), "include ::Sigfactory::RoutePathHelpers"
   end
 
   # A declared module that a library mixes into its own class is written

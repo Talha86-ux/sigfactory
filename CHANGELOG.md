@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A test of `ActionView::TestCase` calls the helper it tests, and a test of `ActionDispatch::IntegrationTest` or `ActionDispatch::SystemTestCase` answers the route helpers, only where the app holds the bodies of the Rails methods that sigfactory checked for each: `tests`, the lookup by the test's name, and the include of the helper; or the integration session and `method_missing` of each test class. Elsewhere such a test is written as before these rules, and `sigfactory untyped` says which method does not hold. The shipped contracts format is 15.
+
 - In an RSpec file, a dynamic matcher such as `be_paid`, `be_an_admin`, or `have_parts` is now declared on `RSpec::Matchers` where some method of the app or a library holds the predicate it calls (`paid?`, `admin?` or `admins?`, `has_parts?`) and no method holds the name itself. It takes any arguments and a block, and returns untyped. A name whose predicate no method holds, such as a misspelled `be_shiped`, is still reported. This holds where the app holds the body of rspec-expectations 3.13.6's `method_missing` that the shipped contract `rspec-expectations/predicate_matchers` checked.
 
 - A call of a method of the app between the test of a reader and its read now counts as a change of only what that method's body can change: the instance variables it writes, the columns and associations it writes, and what each method of the app it calls on self changes. So `return unless user`, then a call of a method that only keeps a value in `@cache`, keeps `user` not nil. A body that yields, calls super, hands self on, sends a name it does not spell, or calls a library method on self that is not known to change nothing still counts as a change of everything.

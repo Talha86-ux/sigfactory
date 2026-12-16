@@ -414,9 +414,10 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, Array[Outline::Namespace]) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
-    def self.known(facts, declared, outlines)
-      writer = Writer.new(facts, declared, outlines)
+    # @rbs contracts: Array[Contracts::Contract]
+    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract]) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def self.known(facts, declared, outlines, contracts = [])
+      writer = Writer.new(facts, declared, outlines, contracts)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       self_of = lambda do |name|
         if (place = name.match(ANONYMOUS_CONCERN))
@@ -493,9 +494,12 @@ module Sigfactory
     # autoloaders do not read, and stays as its source reads.
     # @rbs facts: Facts
     # @rbs declared: Declarations
+    # routed names the test classes whose subclasses answer the route
+    # helpers, where a shipped contract stands for each (Writer#routed).
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, Array[Outline::Namespace]) -> Facts
-    def self.merge(facts, declared, outlines)
+    # @rbs routed: Array[String]
+    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[String]) -> Facts
+    def self.merge(facts, declared, outlines, routed = [])
       return facts if outlines.empty?
 
       names = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *outlines.map(&:name)])
@@ -503,7 +507,7 @@ module Sigfactory
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outside = (facts.outside || []).select { _1.library && !declared.declared?(_1.namespace.name) }.to_h { [_1.namespace.name, _1] }
       outlines.group_by(&:name).each do |name, parts|
-        read = combine(parts.map { resolved(_1, known) })
+        read = combine(parts.map { resolved(_1, known, routed) })
         own = namespaces.fetch(name, nil)
         library = outside.fetch(name, nil)
         if own
@@ -598,8 +602,9 @@ module Sigfactory
     # while writing it lets only a use from outside pass.
     # @rbs outline: Outline::Namespace
     # @rbs known: ^(String) -> bool
-    #: (Outline::Namespace, ^(String) -> bool) -> Facts::Namespace
-    def self.resolved(outline, known)
+    # @rbs routed: Array[String]
+    #: (Outline::Namespace, ^(String) -> bool, ?Array[String]) -> Facts::Namespace
+    def self.resolved(outline, known, routed = [])
       superclass = outline.superclass&.then { resolve(_1, known) }
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
@@ -607,7 +612,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: outline.includes.map { resolve(_1, known) }.uniq, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: ROUTED_TESTS.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
+        url_helpers: routed.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
       )
     end
 
@@ -805,8 +810,13 @@ module Sigfactory
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) #: void
         @module_calls = calls
         # The test libraries matter only where a spec group can include them.
-        merged = Signatures.merge(outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } ? facts.tested : facts, declared, outlines)
-        @tested = Signatures.helpers_under_test(facts, declared, outlines)
+        # The rules of Rails' test classes hold only where the contracts
+        # that stand on the bodies of the rule stand in the app.
+        unrouted = ROUTED_TESTS.to_h { [_1, Contracts.unrouted(contracts, facts.bodies, _1)] }
+        merged = Signatures.merge(outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } ? facts.tested : facts, declared, outlines,
+                                  unrouted.select { _2.nil? }.keys)
+        untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
+        @tested = untested ? {} : Signatures.helpers_under_test(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
         # the Steepfile's to name: a skeleton would stand in the way of the
@@ -844,6 +854,17 @@ module Sigfactory
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
         end
         anywhere(merged)
+        outlined = outlines.to_set(&:name)
+        merged.namespaces.each do |namespace|
+          superclass = namespace.superclass
+          next unless superclass && outlined.include?(namespace.name)
+
+          if (why = unrouted[superclass])
+            leave(namespace.name, "route helpers", why)
+          elsif untested && superclass == VIEW_TEST_CASE
+            leave(namespace.name, "helper under test", untested)
+          end
+        end
         @written = written
         @assumed = []
         # A template is filled with the values the booted app gave, so a

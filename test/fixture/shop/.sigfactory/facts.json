@@ -81113,8 +81113,26 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/abstract_controller/helpers.rb",
+      "key": "AbstractController::Helpers::ClassMethods#helper@0",
+      "digest": "07f2bbb674e2344031d7b1e50748db8927e15e464c3294961f59ff26445e13f6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/helpers.rb",
       "key": "AbstractController::Helpers::ClassMethods#helper_method@0",
       "digest": "4f3a0d849cde78f2d80c7f547eccb2b88e7fe2e456d8928707403c6de28412e8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/helpers.rb",
+      "key": "AbstractController::Helpers::Resolution#modules_for_helpers@0",
+      "digest": "e4054c952f594f9dff6c2abe8097c3be41d7c45d7d4a8802b4d46a1a400c0c2e",
       "state": "active",
       "detail": null
     },
@@ -81277,6 +81295,51 @@
       "path": "lib/action_dispatch/middleware/flash.rb",
       "key": "ActionDispatch::Flash::RequestMethods#flash@0",
       "digest": "da7cb9d468a06d662cb7a56ac3e8022d2d782c3ec7cb414270e124dc18c636cf",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/system_test_case.rb",
+      "key": "ActionDispatch::SystemTestCase#method_missing@0",
+      "digest": "6eb8ff2491e22eab1113c52e81263f60a5dfb1eccafbb2e901f3b3c02d29c27b",
+      "state": "unloaded",
+      "detail": "the app cannot load ActionDispatch::SystemTestCase"
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/system_test_case.rb",
+      "key": "ActionDispatch::SystemTestCase#url_helpers@0",
+      "digest": "2d42e2d040cfc8df0d53a8d20061bf83b09f24883efdeea5f957b2f9772b71c1",
+      "state": "unloaded",
+      "detail": "the app cannot load ActionDispatch::SystemTestCase"
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "key": "ActionDispatch::Integration::Runner#create_session@0",
+      "digest": "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "key": "ActionDispatch::Integration::Runner#integration_session@0",
+      "digest": "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "key": "ActionDispatch::Integration::Runner#method_missing@0",
+      "digest": "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f",
       "state": "active",
       "detail": null
     },
@@ -81466,6 +81529,51 @@
       "path": "lib/action_view/rendering.rb",
       "key": "ActionView::Rendering#view_context@0",
       "digest": "7448c859a60b86920203b9e54f152d27b832999d58bcb28ce65f51d4087ec769",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior::ClassMethods#determine_default_helper_class@0",
+      "digest": "3d6cddc6e59eaa80235126830f1d52370b5ee507c2568ee751f91a0cf55bddbe",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior::ClassMethods#helper_class@0",
+      "digest": "cc0a3400226c91080286c6c6f3e315652e55e888de95ed8b98a1e867dfcc3e63",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!@0",
+      "digest": "d7849ce45d5bc505b93bdb62f1e5e02c6d25fbcbc38a1768a1060fe9d44c718b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior::ClassMethods#new@0",
+      "digest": "a312714633dcfabd5737f939aa88a591a5c0a3707d76f190451fa4c6e6e7f153",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior::ClassMethods#tests@0",
+      "digest": "de69633bef6e2ae6a2e8a0613e5909bf1cba2bed63ad5d295ca859801efff5e8",
       "state": "active",
       "detail": null
     },
@@ -81835,6 +81943,15 @@
       "path": "lib/active_support/delegation.rb",
       "key": "ActiveSupport::Delegation::<<self#generate@0",
       "digest": "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/testing/constant_lookup.rb",
+      "key": "ActiveSupport::Testing::ConstantLookup::ClassMethods#determine_constant_from_test_name@0",
+      "digest": "4ce8287e34cbc79dca4542061c0499c671d6cd6a648d55a6e52920767dfba2d6",
       "state": "active",
       "detail": null
     },

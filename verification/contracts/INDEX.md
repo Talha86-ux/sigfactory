@@ -1144,6 +1144,20 @@ A column writer of Active Record changes what the column's reader gives and what
 - Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
 - Lean model: none
 
+### helper_tests
+
+The helper a test of Action View tests: a direct subclass of ActionView::TestCase includes the module that `tests` names, else the first module that its own name leads to with Test taken off, when it makes an instance.
+
+- Folder: [gems/actionview/helper_tests](gems/actionview/helper_tests/)
+- Reads the signatures after: `with_application`
+- Stands on actionview: 6 lines of 1 file
+- Stands on actionpack: 2 lines of 1 file
+- Stands on activesupport: 3 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all
+- Takes for true: no file of the application defines the methods below again
+- Lean model: none
+
 ### partial_renders
 
 A partial Action View renders by a name written as a literal: `render "name"` and `render partial: "name"`, with or without object: and collection:, in a template, a controller, or a mailer, runs with the view that renders it, or with the view context of the controller or the mailer that does.
@@ -1167,6 +1181,18 @@ RSpec's dynamic predicate matchers: each be_<x>, be_a_<x>, be_an_<x>, and have_<
 - Stands on rspec-expectations: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing on RSpec::Matchers or on a module a group includes; a name is declared only where no class or module the gem reads holds a def of it, and some class or module holds its predicate
+- Lean model: none
+
+### routed_tests
+
+The route helpers of a test of Action Dispatch: an integration test answers them through its integration session, and a system test through its url_helpers object, each of which includes the route helpers of the test app.
+
+- Folder: [gems/actionpack/routed_tests](gems/actionpack/routed_tests/)
+- Reads the signatures after: `with_application`
+- Stands on actionpack: 5 lines of 2 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the test app is the Rails application, as the Action Dispatch railtie sets it
+- Takes for true: no file of the application defines the methods below again, or method_missing in a test
 - Lean model: none
 
 ### saved_belongs_to_readers

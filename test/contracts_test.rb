@@ -39,6 +39,21 @@ class ContractsTest < Minitest::Test
     assert_equal [renders], C.read(C.dump([renders]))
   end
 
+  def test_a_rule_of_a_test_class_holds_only_where_its_contract_stands
+    helpers = C::Contract.new(name: "paper/helper_tests", premises: [FOLD], typed: [], guards: [], assumed: [], helper_tests: ["Paper::TestCase"])
+    routes = C::Contract.new(name: "paper/routed_tests", premises: [CREASE], typed: [], guards: [], assumed: [], routed_tests: ["Paper::TestCase"])
+    assert_nil C.untested([FOLDS, helpers], [body(FOLD)], "Paper::TestCase")
+    assert_equal "no contract sigfactory ships says which helper module a test below Paper::Other includes", C.untested([helpers], [body(FOLD)], "Paper::Other")
+    assert_equal "sigfactory reads the helper a test below Paper::TestCase includes only while Paper::Sheet#fold of paper is the method it checked, " \
+                 "and here the app's paper 1.0.0 has a body of that method that sigfactory has not checked",
+                 C.untested([helpers], [body(FOLD, digest: "zz")], "Paper::TestCase")
+    assert_nil C.unrouted([routes], [body(CREASE)], "Paper::TestCase")
+    assert_equal "no contract sigfactory ships says that a test below Paper::TestCase answers the route helpers", C.unrouted([helpers], [body(FOLD)], "Paper::TestCase")
+    assert_match(/\Asigfactory gives the route helpers to a test below Paper::TestCase only while Paper::Sheet#crease of paper/,
+                 C.unrouted([routes], [body(CREASE, state: "unloaded", detail: "the app cannot load Paper::Sheet")], "Paper::TestCase"))
+    assert_equal [helpers, routes], C.read(C.dump([helpers, routes]))
+  end
+
   def test_the_app_is_asked_about_each_method_once_by_its_file
     assert_equal [C::Asked.new(gem: "ink", path: "lib/ink.rb", keys: ["Ink.mix@0"]),
                   C::Asked.new(gem: "paper", path: "lib/paper/sheet.rb", keys: ["Paper::Sheet#crease@0", "Paper::Sheet#fold@0"])],
@@ -92,7 +107,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 14", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 15", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))

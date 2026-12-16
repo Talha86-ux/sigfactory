@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 14 #: Integer
+    FORMAT = 15 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -219,6 +219,16 @@ end
     # writers do: the contract stands where the app holds their reviewed
     # bodies, and only there does a column writer of the app's models
     # count as a change of those readers alone.
+    #
+    # helper_tests names the test classes of the library, such as
+    # ActionView::TestCase, whose direct subclasses include the helper
+    # module they test when Ruby makes their first instance: the contract
+    # stands where the app holds the reviewed bodies of the methods that
+    # pick and include it, and only there does the gem read such a test
+    # with the helper's methods. routed_tests names the test classes whose
+    # instances answer the app's route helpers through method_missing, as
+    # ActionDispatch::IntegrationTest does: only where such a contract
+    # stands does the gem give a test of a subclass the route helpers.
     Contract = Data.define(
       :name, #: String
       :premises, #: Array[Premise]
@@ -228,7 +238,9 @@ end
       :forwards, #: Array[String]
       :renders, #: Array[String]
       :writes, #: Array[String]
-      :answered #: Array[Answered]
+      :answered, #: Array[Answered]
+      :helper_tests, #: Array[String]
+      :routed_tests #: Array[String]
     )
 
     class Contract
@@ -241,8 +253,10 @@ end
       # @rbs renders: Array[String]
       # @rbs writes: Array[String]
       # @rbs answered: Array[Answered]
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered]) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: [], writes: [], answered: []) = super
+      # @rbs helper_tests: Array[String]
+      # @rbs routed_tests: Array[String]
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: [], writes: [], answered: [], helper_tests: [], routed_tests: []) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -504,6 +518,38 @@ end
       "sigfactory reads the partial #{method} renders only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
+    # Why the app's direct subclasses of that test class (such as
+    # ActionView::TestCase) are not read with the helper module they test,
+    # as the contracts that say so stand on, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs klass: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.untested(contracts, bodies, klass)
+      stood = standing(contracts.select { _1.helper_tests.include?(klass) }, bodies)
+      return "no contract sigfactory ships says which helper module a test below #{klass} includes" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads the helper a test below #{klass} includes only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
+    # Why the tests of the app's subclasses of that test class (such as
+    # ActionDispatch::IntegrationTest) are not given the route helpers, as
+    # the contracts that say so stand on, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs klass: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unrouted(contracts, bodies, klass)
+      stood = standing(contracts.select { _1.routed_tests.include?(klass) }, bodies)
+      return "no contract sigfactory ships says that a test below #{klass} answers the route helpers" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory gives the route helpers to a test below #{klass} only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
     # Why a premise does not hold by the app's answer for its method, nil
     # when it holds.
     # @rbs premise: Premise
@@ -554,7 +600,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes }
+          writes: contract.writes, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -625,6 +671,8 @@ end
           forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") },
           renders: list(contract["renders"], "#{at}.renders").map { string(_1, "#{at}.renders") },
           writes: list(contract["writes"], "#{at}.writes").map { string(_1, "#{at}.writes") },
+          helper_tests: list(contract["helper_tests"], "#{at}.helper_tests").map { string(_1, "#{at}.helper_tests") },
+          routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },
           answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") }
         )
       end

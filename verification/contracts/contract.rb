@@ -79,6 +79,8 @@ module Contracts
         contract.instance_variable_set(:@forwards, [])
         contract.instance_variable_set(:@renders, [])
         contract.instance_variable_set(:@writes, [])
+        contract.instance_variable_set(:@helper_tests, [])
+        contract.instance_variable_set(:@routed_tests, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -341,6 +343,35 @@ module Contracts
 
         @writes << { method:, by: }
       end
+
+      # A test class of a library whose direct subclasses include the helper
+      # module they test when Ruby makes their first instance, picked by the
+      # name `tests` gives or else by the test's own name, as Action View's
+      # TestCase does. The gem then reads a test of such a subclass with the
+      # helper's methods, where the app holds the reviewed bodies of `by:`,
+      # which names every method that picks and includes the helper.
+      def helper_tests(klass = nil, by: nil) = test_rule(:helper_tests, @helper_tests, klass, by)
+
+      # A test class of a library whose instances answer the app's route
+      # helpers through method_missing, which hands a name it does not
+      # define to an object that includes them, as Action Dispatch's
+      # integration and system tests do. The gem then gives the route
+      # helpers to the tests of its subclasses, where the app holds the
+      # reviewed bodies of `by:`, which names every method on the way.
+      def routed_tests(klass = nil, by: nil) = test_rule(:routed_tests, @routed_tests, klass, by)
+
+      def test_rule(word, rows, klass, by)
+        return rows if klass.nil?
+
+        raise ArgumentError, "#{word} #{klass.inspect}: name the class as Owner" unless klass.is_a?(String) && klass.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        by = Array(by)
+        raise ArgumentError, "#{word} #{klass}: by: names the methods the rule stands on, and is not empty" if by.empty?
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "#{word} #{klass}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        rows << { class: klass, by: }
+      end
+      private :test_rule
 
       # A value that the reviewed methods read while they run, and how the
       # contract holds it: `guarded:`, `assumed:`, or `free:` with the

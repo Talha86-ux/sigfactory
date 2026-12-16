@@ -240,6 +240,16 @@ module Sigfactory
     # writers do: the contract stands where the app holds their reviewed
     # bodies, and only there does a column writer of the app's models
     # count as a change of those readers alone.
+    #
+    # helper_tests names the test classes of the library, such as
+    # ActionView::TestCase, whose direct subclasses include the helper
+    # module they test when Ruby makes their first instance: the contract
+    # stands where the app holds the reviewed bodies of the methods that
+    # pick and include it, and only there does the gem read such a test
+    # with the helper's methods. routed_tests names the test classes whose
+    # instances answer the app's route helpers through method_missing, as
+    # ActionDispatch::IntegrationTest does: only where such a contract
+    # stands does the gem give a test of a subclass the route helpers.
     class Contract < Data
       attr_reader name(): String
 
@@ -259,12 +269,16 @@ module Sigfactory
 
       attr_reader answered(): Array[Answered]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] renders, Array[String] writes, Array[Answered] answered) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], renders: Array[String], writes: Array[String], answered: Array[Answered]) -> instance
+      attr_reader helper_tests(): Array[String]
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :writes, :answered ]
+      attr_reader routed_tests(): Array[String]
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :writes, :answered ]
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String]) -> instance
+
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :writes, :answered, :helper_tests, :routed_tests ]
+
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :writes, :answered, :helper_tests, :routed_tests ]
     end
 
     class Contract
@@ -277,8 +291,10 @@ module Sigfactory
       # @rbs renders: Array[String]
       # @rbs writes: Array[String]
       # @rbs answered: Array[Answered]
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered]) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered]) -> void
+      # @rbs helper_tests: Array[String]
+      # @rbs routed_tests: Array[String]
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -461,6 +477,24 @@ module Sigfactory
     # @rbs method: String
     # : (Array[Contract], Array[Facts::Body]?, String) -> String?
     def self.unrendered: (Array[Contract], Array[Facts::Body]?, String) -> String?
+
+    # Why the app's direct subclasses of that test class (such as
+    # ActionView::TestCase) are not read with the helper module they test,
+    # as the contracts that say so stand on, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs klass: String
+    # : (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.untested: (Array[Contract], Array[Facts::Body]?, String) -> String?
+
+    # Why the tests of the app's subclasses of that test class (such as
+    # ActionDispatch::IntegrationTest) are not given the route helpers, as
+    # the contracts that say so stand on, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs klass: String
+    # : (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unrouted: (Array[Contract], Array[Facts::Body]?, String) -> String?
 
     # Why a premise does not hold by the app's answer for its method, nil
     # when it holds.

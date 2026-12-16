@@ -179,7 +179,7 @@ module Sigfactory
         return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
 
-      known, self_of, instance_of = Signatures.known(facts, declared, sources)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
       settled = Assigned.variables(ruby_texts(project), facts.controllers, plain: facts.read_from == "text").select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
@@ -426,7 +426,7 @@ module Sigfactory
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved = unsaved_code(project, facts)
       denied = denied_claims(declared, facts, sources)
@@ -676,7 +676,7 @@ module Sigfactory
       # A method the rounds decide pure, such as a delegate to a reader,
       # is written pure, and changes nothing.
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.

@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 14,
+  "sigfactory_contracts": 15,
   "digests": "tree-1",
   "contracts": [
     {
@@ -42,7 +42,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionmailbox/mailbox_mail: ActionMailbox::Base#mail",
@@ -120,7 +122,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Base#flash",
@@ -187,7 +191,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Metal#session",
@@ -263,7 +269,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#flash",
@@ -317,7 +325,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#session",
@@ -380,7 +390,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash",
@@ -447,7 +459,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session",
@@ -523,7 +537,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/helper_methods: forwards AbstractController::Helpers::ClassMethods#helper_method",
@@ -564,7 +580,9 @@
         "AbstractController::Helpers::ClassMethods#helper_method"
       ],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#request",
@@ -628,7 +646,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#response",
@@ -701,7 +721,85 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/routed_tests: routed tests ActionDispatch::IntegrationTest",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": [
+        "ActionDispatch::IntegrationTest"
+      ]
+    },
+    {
+      "name": "actionpack/routed_tests: routed tests ActionDispatch::SystemTestCase",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/system_test_case.rb",
+          "key": "ActionDispatch::SystemTestCase#url_helpers@0",
+          "bodies": [
+            "2d42e2d040cfc8df0d53a8d20061bf83b09f24883efdeea5f957b2f9772b71c1"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/system_test_case.rb",
+          "key": "ActionDispatch::SystemTestCase#method_missing@0",
+          "bodies": [
+            "6eb8ff2491e22eab1113c52e81263f60a5dfb1eccafbb2e901f3b3c02d29c27b"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": [
+        "ActionDispatch::SystemTestCase"
+      ]
     },
     {
       "name": "actionpack/strong_parameters: ActionController::StrongParameters#params",
@@ -741,7 +839,89 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionview/helper_tests: helper tests ActionView::TestCase",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#tests@0",
+          "bodies": [
+            "de69633bef6e2ae6a2e8a0613e5909bf1cba2bed63ad5d295ca859801efff5e8"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#determine_default_helper_class@0",
+          "bodies": [
+            "3d6cddc6e59eaa80235126830f1d52370b5ee507c2568ee751f91a0cf55bddbe"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#helper_class@0",
+          "bodies": [
+            "cc0a3400226c91080286c6c6f3e315652e55e888de95ed8b98a1e867dfcc3e63"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#new@0",
+          "bodies": [
+            "a312714633dcfabd5737f939aa88a591a5c0a3707d76f190451fa4c6e6e7f153"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!@0",
+          "bodies": [
+            "d7849ce45d5bc505b93bdb62f1e5e02c6d25fbcbc38a1768a1060fe9d44c718b"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::Resolution#modules_for_helpers@0",
+          "bodies": [
+            "e4054c952f594f9dff6c2abe8097c3be41d7c45d7d4a8802b4d46a1a400c0c2e"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#helper@0",
+          "bodies": [
+            "07f2bbb674e2344031d7b1e50748db8927e15e464c3294961f59ff26445e13f6"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/testing/constant_lookup.rb",
+          "key": "ActiveSupport::Testing::ConstantLookup::ClassMethods#determine_constant_from_test_name@0",
+          "bodies": [
+            "4ce8287e34cbc79dca4542061c0499c671d6cd6a648d55a6e52920767dfba2d6"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [
+        "ActionView::TestCase"
+      ],
+      "routed_tests": []
     },
     {
       "name": "actionview/partial_renders: renders ActionView::Helpers::RenderingHelper#render",
@@ -993,7 +1173,9 @@
       "renders": [
         "ActionView::Helpers::RenderingHelper#render"
       ],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activemodel/model_errors: ActiveModel::Validations#errors",
@@ -1053,7 +1235,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/column_writes: writes ActiveRecord::AttributeMethods::Write#_write_attribute",
@@ -1134,7 +1318,9 @@
       "renders": [],
       "writes": [
         "ActiveRecord::AttributeMethods::Write#_write_attribute"
-      ]
+      ],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}",
@@ -1195,7 +1381,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}?",
@@ -1237,7 +1425,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/fixture_readers: answers ActiveSupport::TestCase#%{accessor}",
@@ -1352,7 +1542,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/fixture_readers: answers ActiveSupport::TestCase#%{accessor}",
@@ -1467,7 +1659,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::<<self#find_each",
@@ -1570,7 +1764,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::<<self#find_in_batches",
@@ -1664,7 +1860,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Associations_CollectionProxy#find_each",
@@ -1740,7 +1938,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Associations_CollectionProxy#find_in_batches",
@@ -1807,7 +2007,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Relation#find_each",
@@ -1883,7 +2085,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Relation#find_in_batches",
@@ -1950,7 +2154,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/blank_literals: FalseClass#blank?",
@@ -1990,7 +2196,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/blank_literals: FalseClass#present?",
@@ -2030,7 +2238,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/blank_literals: NilClass#blank?",
@@ -2070,7 +2280,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/blank_literals: NilClass#present?",
@@ -2110,7 +2322,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/blank_literals: TrueClass#blank?",
@@ -2150,7 +2364,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/blank_literals: TrueClass#present?",
@@ -2190,7 +2406,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "activesupport/delegations: forwards Module#delegate",
@@ -2220,7 +2438,9 @@
         "Module#delegate"
       ],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
@@ -2265,7 +2485,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!",
@@ -2429,7 +2651,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#after",
@@ -2514,7 +2738,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#before",
@@ -2599,7 +2825,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#callback",
@@ -2675,7 +2903,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#factory",
@@ -2724,7 +2954,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#initialize_with",
@@ -2791,7 +3023,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#trait",
@@ -2840,7 +3074,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#transient",
@@ -2880,7 +3116,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::Syntax::Default#define",
@@ -2929,7 +3167,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::Syntax::Default::DSL#factory",
@@ -2969,7 +3209,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: FactoryBot::Syntax::Default::DSL#trait",
@@ -3018,7 +3260,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "factory_bot/definitions: answers FactoryBot::DefinitionProxy#%{accessor}",
@@ -3125,7 +3369,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#application",
@@ -3173,7 +3419,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#configuration",
@@ -3237,7 +3485,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "railties/application_surface: Rails::Application#config",
@@ -3285,7 +3535,9 @@
       ],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "rspec-expectations/predicate_matchers: answers RSpec::Matchers#%{accessor}",
@@ -3320,7 +3572,9 @@
       "assumed": [],
       "forwards": [],
       "renders": [],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     },
     {
       "name": "turbo-rails/stream_partials: renders Turbo::StreamsHelper#turbo_stream",
@@ -3473,7 +3727,9 @@
       "renders": [
         "Turbo::StreamsHelper#turbo_stream"
       ],
-      "writes": []
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
     }
   ]
 }

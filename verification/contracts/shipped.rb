@@ -125,6 +125,19 @@ module Contracts
                                               writes: [method])
         end
       end
+      # A rule of a library's test classes gives no type either.
+      %i[helper_tests routed_tests].each do |word|
+        contracts += Contracts.all(root).flat_map do |folder|
+          folder.implementation.public_send(word).map do |row|
+            klass = row.fetch(:class)
+            raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it gives no test rule" unless folder.gem
+
+            premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+            Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{word.to_s.tr('_', ' ')} #{klass}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                                word => [klass])
+          end
+        end
+      end
       # A name a library answers in method_missing has no def of its own.
       contracts += Contracts.all(root).flat_map do |folder|
         folder.implementation.answers.map do |row|

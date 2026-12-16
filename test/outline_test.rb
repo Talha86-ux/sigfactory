@@ -27,6 +27,30 @@ class OutlineTest < Minitest::Test
     assert_equal "Shop::Order", Sigfactory::Outline.written(node.call("Shop::Order"))
   end
 
+  # Ruby makes a def at the top of a file a private method of Object;
+  # `def self.x` there is the main object's own, and a def in a block or
+  # under a condition is not settled by the text.
+  def test_a_def_at_the_top_is_a_private_method_of_object
+    text = <<~RUBY
+      def sign_in_as(user, password: "secret")
+        user
+      end
+
+      def self.only_main = 1
+
+      if ENV["CI"]
+        def maybe = 1
+      end
+
+      [1].each do
+        def in_block = 1
+      end
+    RUBY
+    assert_equal [%(private sign_in_as [["req", "user"], ["key", "password"]])], methods_of(text, "Object")
+    assert_equal "class", outline(text).fetch("Object").kind
+    refute outline("x = 1\n").key?("Object")
+  end
+
   def test_a_name_comes_from_the_nesting_it_is_written_in
     found = outline(<<~RUBY)
       module Shop

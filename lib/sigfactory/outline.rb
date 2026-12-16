@@ -848,6 +848,7 @@ module Sigfactory
         when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then constant(node, frame)
         when Prism::CallNode then return hooked(node, frame) if hook?(node)
         end
+        return top_level(node) if frame.nil? && node.is_a?(Prism::DefNode)
         return unless frame
 
         case node
@@ -944,6 +945,21 @@ module Sigfactory
           when Prism::CallNode then hooked(inner, frame) if hook?(inner)
           end
         end
+      end
+
+      # Ruby makes a def at the top of a file a private method of Object,
+      # so every object answers it with self as the receiver, such as a
+      # test that calls a helper its test helper file defines. `def
+      # self.x` there is a method of the main object alone, which no other
+      # code reaches by self, so it is passed over.
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> void
+      def top_level(node)
+        return if node.receiver
+
+        frame = Frame.new((@found["Object"] ||= Builder.new("Object", "class")), false, [])
+        frame.visibility = "private"
+        define(node, frame)
       end
 
       # @rbs node: Prism::ClassNode | Prism::ModuleNode

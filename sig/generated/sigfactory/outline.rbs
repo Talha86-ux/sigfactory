@@ -479,6 +479,15 @@ module Sigfactory
       # : (Prism::CallNode, Frame?) -> void
       def hooked: (Prism::CallNode, Frame?) -> void
 
+      # Ruby makes a def at the top of a file a private method of Object,
+      # so every object answers it with self as the receiver, such as a
+      # test that calls a helper its test helper file defines. `def
+      # self.x` there is a method of the main object alone, which no other
+      # code reaches by self, so it is passed over.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> void
+      def top_level: (Prism::DefNode) -> void
+
       # @rbs node: Prism::ClassNode | Prism::ModuleNode
       # @rbs frame: Frame?
       # : (Prism::ClassNode | Prism::ModuleNode, Frame?) -> void

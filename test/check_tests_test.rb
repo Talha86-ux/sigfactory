@@ -45,6 +45,34 @@ class CheckTestsTest < Minitest::Test
     end
   end
 
+  # A def at the top of a file the tests load is a private method of
+  # Object, so a test that calls it is no check line.
+  def test_a_def_at_the_top_of_a_test_file_answers_the_tests
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "test/models/probe_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        def pending_order(note)
+          Order.new(note: note)
+        end
+
+        class ProbeTest < ActiveSupport::TestCase
+          test "a helper at the top" do
+            pending_order("gift")
+            missing_helper
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["test/models/probe_test.rb:10:"], out.lines.grep(%r{\Atest/}).map { _1[/\A[^:]+:\d+:/] }, out
+      assert_includes out, "missing_helper"
+    end
+  end
+
   # With two targets that check app/, the tests could be read with the
   # signatures of either, so neither reads them, and untyped says why.
   def test_no_target_reads_the_tests_when_two_check_app

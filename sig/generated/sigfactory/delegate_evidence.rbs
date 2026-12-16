@@ -1,0 +1,53 @@
+# Generated from lib/sigfactory/delegate_evidence.rb with RBS::Inline
+
+# Observe Active Support while Rails loads the app. Keep the method that
+# came from the compiled delegate, so even another def on the same line
+# cannot stand in for it. The signature writer checks the body contract
+# and the target separately. Never call the delegate or change lookup.
+module Sigfactory
+  class DelegateEvidence
+    LOOKUP: UnboundMethod
+
+    NAME: UnboundMethod
+
+    @calls: Array[[ Module, UnboundMethod, String, String ]]
+
+    @delegate: UnboundMethod?
+
+    @generate: UnboundMethod?
+
+    @engine: Module?
+
+    # : () -> void
+    def initialize: () -> void
+
+    # A missed definition leaves no evidence. A VM without targeted
+    # tracing still loads the same classes.
+    # : () -> void
+    def start: () -> void
+
+    @outer: TracePoint?
+
+    @inner: TracePoint?
+
+    @compile: TracePoint?
+
+    # : () -> void
+    def stop: () -> void
+
+    # Only plain names and the default public delegation are needed.
+    # Reject nested evaluation where more code was compiled than the
+    # definitions that generate reports.
+    # @rbs event: TracePoint
+    # @rbs owner: Module
+    # @rbs units: Array[untyped]
+    # : (TracePoint, Module, Array[untyped]) -> void
+    def capture: (TracePoint, Module, Array[untyped]) -> void
+
+    # A collection reader must still be the one Rails installed. An
+    # override on the model can return an unrelated object.
+    # @rbs models: Array[untyped]
+    # : (Array[untyped]) -> Hash[String, String]
+    def links: (Array[untyped]) -> Hash[String, String]
+  end
+end

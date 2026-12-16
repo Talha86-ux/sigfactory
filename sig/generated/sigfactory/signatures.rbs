@@ -572,6 +572,8 @@ module Sigfactory
 
       @mailer_forwards: bool
 
+      @delegates: bool
+
       @relation_forwards: bool
 
       attr_reader files: Hash[String, String]
@@ -785,6 +787,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # Record only the first hop. A proxy may have a separate proof
+      # that its method forwards to a class method.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String
+      def delegate_link: (String, Facts::Method) -> String
 
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's

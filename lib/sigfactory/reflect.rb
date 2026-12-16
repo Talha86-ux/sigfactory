@@ -143,6 +143,21 @@ end
 #: () -> bool
 def self.check_scripts = @check_scripts
 
+  # Turn on only for the boot where a tool wants to read the proof.
+  # @rbs self.@trace_delegates: bool
+  @trace_delegates = false
+
+  # @rbs on: bool
+  #: (bool) -> void
+  def self.trace_delegates=(on)
+    raise ArgumentError, "Sigfactory.trace_delegates takes true or false" unless on == true || on == false
+
+    @trace_delegates = on
+  end
+
+  #: () -> bool
+  def self.trace_delegates = @trace_delegates
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -281,7 +296,17 @@ def self.check_scripts = @check_scripts
       Module.prepend(MissingRecorder)
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
-      eager_load(root, roots)
+      evidence = nil #: DelegateEvidence?
+      if Sigfactory.trace_delegates
+        require_relative "delegate_evidence"
+        evidence = DelegateEvidence.new
+      end
+      begin
+        evidence&.start
+        eager_load(root, roots)
+      ensure
+        evidence&.stop
+      end
 
       asked = JSON.parse(File.read(request, encoding: "UTF-8"))
       # Before anything below looks a constant up: a lookup can load a
@@ -338,7 +363,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 63,
+        sigfactory: 64,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -358,6 +383,7 @@ def self.check_scripts = @check_scripts
                                                                     typed + enclosing + expanded_classes(expansions) + [*object&.fetch(:superclass)]),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
+        delegate_links: evidence&.links(models) || {},
         installations: installations(root, inputs),
         libraries: libraries,
         bodies: nil,

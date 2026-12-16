@@ -869,6 +869,7 @@ module Sigfactory
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
+      # @rbs @delegates: bool
       # @rbs @relation_forwards: bool
 
       attr_reader :files #: Hash[String, String]
@@ -912,6 +913,7 @@ module Sigfactory
         held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
+        @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
         @tested = Signatures.helpers_under_test(facts, declared, outlines, held.flat_map(&:helper_tests), view_tests: untested.nil?)
         # A spec group is a class of our own. Including its helper here
@@ -1267,6 +1269,31 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # Record only the first hop. A proxy may have a separate proof
+      # that its method forwards to a class method.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String
+      def delegate_link(owner, method)
+        return "" unless @delegates && !method.singleton && method.visibility == "public"
+
+        link = @facts.delegate_links["#{owner}##{method.name}"] or return ""
+        to, _, name = link.partition("#")
+        return "" unless name.match?(/\A[a-z_]\w*[!?]?\z/) && !@declared.answers?(owner, :instance, to)
+
+        model = @facts.model(owner) or return ""
+        associations = model.associations.select { _1.name == to }
+        reader = associations.first
+        return "" unless associations.size == 1 && reader && reader.collection && reader.extensions.empty?
+
+        target = reader.model or return ""
+        record = @facts.model(target) or return ""
+        return "" unless record.proxy_methods.any? { _1.name == name }
+        return "" if @declared.answers?("#{target}::ActiveRecord_Associations_CollectionProxy", :instance, name)
+
+        "%a{delegates_to: ::#{target}::ActiveRecord_Associations_CollectionProxy##{name}} "
       end
 
       # Whether the class method is one Active Support writes on a subclass
@@ -3184,7 +3211,8 @@ module Sigfactory
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
           written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
-          visibility.empty? && @writer.pure_result?(@name, method) ? Signatures.pure(written) : written
+          written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
+          own ? "#{@writer.delegate_link(@name, method)}#{written}" : written
         end
       end
 

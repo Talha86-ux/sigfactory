@@ -1768,7 +1768,8 @@
           "path": "lib/active_record/delegated_type.rb",
           "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
           "bodies": [
-            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7"
+            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
+            "d384dd1ea3c08f4843749a6785db2b1b3b4700ab1f2321ffae0e039745becb24"
           ]
         },
         {
@@ -1831,7 +1832,8 @@
           "path": "lib/active_record/delegated_type.rb",
           "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
           "bodies": [
-            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7"
+            "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
+            "d384dd1ea3c08f4843749a6785db2b1b3b4700ab1f2321ffae0e039745becb24"
           ]
         }
       ],
@@ -1908,6 +1910,7 @@
           "path": "lib/active_record/test_fixtures.rb",
           "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
           "bodies": [
+            "40a0c31ef668711e550d50d4a920ad71a6aece51b1e90f0c70986a9f5ecbc2e9",
             "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44"
           ]
         },
@@ -1916,7 +1919,8 @@
           "path": "lib/active_record/fixtures.rb",
           "key": "ActiveRecord::Fixture#find@0",
           "bodies": [
-            "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e"
+            "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e",
+            "5ff5742e5f33f9c0a74499d18d5028c30d7533389bc0e31702e90d5983dd22fc"
           ]
         },
         {
@@ -1924,7 +1928,8 @@
           "path": "lib/active_record/fixtures.rb",
           "key": "ActiveRecord::FixtureSet#read_fixture_files@0",
           "bodies": [
-            "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac"
+            "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac",
+            "3e803010fbae051c744e45e9b57a02f1e80605d1303f54b169e58c2fd4558ae6"
           ]
         },
         {
@@ -2026,6 +2031,7 @@
           "path": "lib/active_record/test_fixtures.rb",
           "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
           "bodies": [
+            "40a0c31ef668711e550d50d4a920ad71a6aece51b1e90f0c70986a9f5ecbc2e9",
             "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44"
           ]
         },
@@ -2034,7 +2040,8 @@
           "path": "lib/active_record/fixtures.rb",
           "key": "ActiveRecord::Fixture#find@0",
           "bodies": [
-            "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e"
+            "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e",
+            "5ff5742e5f33f9c0a74499d18d5028c30d7533389bc0e31702e90d5983dd22fc"
           ]
         },
         {
@@ -2042,7 +2049,8 @@
           "path": "lib/active_record/fixtures.rb",
           "key": "ActiveRecord::FixtureSet#read_fixture_files@0",
           "bodies": [
-            "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac"
+            "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac",
+            "3e803010fbae051c744e45e9b57a02f1e80605d1303f54b169e58c2fd4558ae6"
           ]
         },
         {
@@ -2893,7 +2901,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -2909,7 +2918,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -2991,7 +3001,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3007,7 +3018,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3080,7 +3092,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3096,7 +3109,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3159,7 +3173,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3175,7 +3190,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3229,7 +3245,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3245,7 +3262,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3290,7 +3308,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3306,7 +3325,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3366,7 +3386,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3382,7 +3403,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3436,7 +3458,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3452,7 +3475,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],
@@ -3497,7 +3521,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#in_batches@0",
           "bodies": [
-            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3",
+            "8a1928397eeec2f384caf171202aed28f0ed64bbcd258c35fb8f2f118b373d71"
           ]
         },
         {
@@ -3513,7 +3538,8 @@
           "path": "lib/active_record/relation/batches.rb",
           "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
           "bodies": [
-            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18",
+            "a60e667ec5f1af6fa57e82b5a5e56989d25a90311b5080c7d4c5b448feb9e212"
           ]
         }
       ],

@@ -1883,8 +1883,6 @@ module Sigfactory
 
       @model: Facts::Model
 
-      BATCH_ENUMERATOR: String
-
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -2051,16 +2049,6 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> Array[String?]
       def before_enumerable: (Symbol) -> Array[String?]
-
-      # in_batches without a block returns a BatchEnumerator, which runs
-      # delete_all and the rest on each batch. The collection declares
-      # only the form with a block, so a call without one is refused.
-      # Each batch is a relation of the model, on a proxy too.
-      # @rbs receiver: Symbol
-      # @rbs singleton: bool
-      # @rbs owner: String
-      # : (Symbol, bool, String) -> String?
-      def batches: (Symbol, bool, String) -> String?
 
       # The model's own class methods, which a relation or a proxy answers
       # by calling them. Active Record answers the name with

@@ -278,10 +278,10 @@ class CheckTest < Minitest::Test
   end
 
   # in_batches without a block returns the batches, which take delete_all
-  # and the rest, and with a block yields a relation of the model. The
-  # Rails signatures say what the block gets; with no collection the
-  # method is Active Record's own and its block takes untyped, so the
-  # mistake in the block is not seen.
+  # and the rest, and with a block yields a relation of the model, with
+  # the collection's signatures of Rails and without them alike: the type
+  # is the batches contract's, and a library's class it names gets a
+  # skeleton where no signature declares it.
   def test_in_batches_without_a_block_returns_the_batches
     code = <<~PROBE
       class Probe
@@ -292,9 +292,10 @@ class CheckTest < Minitest::Test
         end
       end
     PROBE
-    assert_equal ["app/probe.rb:5:43: [error] Order has no column nte. Did you mean note? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"],
-                 Probe.check(code, rbs: PROBE_RBS, collection: true).map(&:to_s)
-    assert_empty Probe.check(code, rbs: PROBE_RBS)
+    expected = ["app/probe.rb:5:43: [error] Order has no column nte. Did you mean note? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"]
+    shipped = Sigfactory::Contracts.shipped
+    assert_equal expected, Probe.check(code, rbs: PROBE_RBS, collection: true, contracts: shipped).map(&:to_s)
+    assert_equal expected, Probe.check(code, rbs: PROBE_RBS, contracts: shipped).map(&:to_s)
   end
 
   # The module of the named routes includes Rails' polymorphic routes.

@@ -2131,7 +2131,9 @@ module Sigfactory
         shape = Signatures.parameters(method.parameters)
         return "it takes #{shape}, not #{member.shape}" unless shape == member.shape
 
-        unknown = Contracts.names([member]).find { !known?(_1) }
+        # The relation and collection classes of a model are the ones the
+        # model's signature writes, as a batch of in_batches names.
+        unknown = Contracts.names([member]).find { !known?(_1) && !model_made?(_1, false) }
         "its type names #{unknown}, which no signature the app reads declares" if unknown
       end
 
@@ -3528,7 +3530,6 @@ module Sigfactory
       # @rbs @overloads: Hash[Registry::Entry, Array[String]]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
 
-      BATCH_ENUMERATOR = "ActiveRecord::Batches::BatchEnumerator" #: String
 
       # @rbs model: Facts::Model
       # @rbs facts: Facts
@@ -4021,13 +4022,14 @@ module Sigfactory
           end
         end
         # A contract's type of a method the class answers with an ancestor's
-        # def comes first, so the registry and the batches do not write it.
+        # def comes first, so the registry does not write it. in_batches is
+        # the batches contract's alone: where it stays untyped, Active
+        # Record's own skeleton answers it.
         answered = @skeleton.answered(singleton ? "#{owner}#{SINGLETON}" : owner)
         methods += answered.map { |name, type| define(name, [type], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
         methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
 
-        methods << batches(receiver, singleton, owner) if Registry::QUERY.include?(receiver)
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + ["in_batches"]) + before_enumerable(receiver)
 
       end
@@ -4044,21 +4046,6 @@ module Sigfactory
         @skeleton.before_enumerable(base).map do |name, parameters|
           define(name, ["#{parameters} #{LIBRARY_BLOCK} -> untyped"], owner: owner_of(receiver)) unless name.include?("`")
         end
-      end
-
-      # in_batches without a block returns a BatchEnumerator, which runs
-      # delete_all and the rest on each batch. The collection declares
-      # only the form with a block, so a call without one is refused.
-      # Each batch is a relation of the model, on a proxy too.
-      # @rbs receiver: Symbol
-      # @rbs singleton: bool
-      # @rbs owner: String
-      #: (Symbol, bool, String) -> String?
-      def batches(receiver, singleton, owner)
-        return nil unless @skeleton.library?(BATCH_ENUMERATOR)
-
-        options = "?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?"
-        define("in_batches", ["(#{options}) { (#{@relation}) -> void } -> nil", "(#{options}) -> ::#{BATCH_ENUMERATOR}"], singleton: singleton, owner: owner)
       end
 
       # The model's own class methods, which a relation or a proxy answers

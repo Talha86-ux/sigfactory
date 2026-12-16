@@ -848,14 +848,14 @@ Each column whose writer is Active Record's takes the type of its create_attribu
 
 ### relation_batches
 
-find_each and find_in_batches on a model, its relation, and its collection: with a block they yield the model's records, one by one or as arrays, and return nil, and without one they give an enumerator of what the block would take.
+find_each and find_in_batches on a model, its relation, and its collection: with a block they yield the model's records, one by one or as arrays, and return nil, and without one they give an enumerator of what the block would take; in_batches, for the gem, yields relations of the model (on a collection, untyped) and returns nil, or without a block a BatchEnumerator.
 
 - Folder: [gems/activerecord/relation_batches](gems/activerecord/relation_batches/)
 - Reads the signatures after: `relation_iteration`
-- Stands on activerecord: 8 lines of 3 files
+- Stands on activerecord: 9 lines of 3 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
-- Takes for true: a model's relation class, its collection class, and its own object answer find_each and find_in_batches with Active Record's own defs; the gem withholds the type where the app holds another
+- Takes for true: a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another
 - Lean model: [RelationBatches.lean](gems/activerecord/relation_batches/RelationBatches.lean)
 
 ### attribute_index

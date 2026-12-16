@@ -1865,6 +1865,93 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/relation_batches: %{model}::<<self#in_batches",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#in_batches@0",
+          "bodies": [
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#batch_on_loaded_relation@0",
+          "bodies": [
+            "e7624515879500f781fd52de02509a70d86a3a125cb1a8a0d7423d285d528eac"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
+          "bodies": [
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "in_batches",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::%{model}::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Batches#in_batches",
+            "ActiveRecord::Batches#batch_on_loaded_relation",
+            "ActiveRecord::Batches#batch_on_unloaded_relation"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Associations_CollectionProxy#find_each",
       "premises": [
         {
@@ -2012,6 +2099,66 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/relation_batches: %{model}::ActiveRecord_Associations_CollectionProxy#in_batches",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#in_batches@0",
+          "bodies": [
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#batch_on_loaded_relation@0",
+          "bodies": [
+            "e7624515879500f781fd52de02509a70d86a3a125cb1a8a0d7423d285d528eac"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
+          "bodies": [
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "in_batches",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "shape": "(?of: untyped, ?start: untyped, ?finish: untyped, ?load: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped, ?use_ranges: untyped)",
+          "type": "(?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (untyped) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Batches",
+          "by": [
+            "ActiveRecord::Batches#in_batches",
+            "ActiveRecord::Batches#batch_on_loaded_relation",
+            "ActiveRecord::Batches#batch_on_unloaded_relation"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Relation#find_each",
       "premises": [
         {
@@ -2143,6 +2290,66 @@
           "answered_by": "ActiveRecord::Batches",
           "by": [
             "ActiveRecord::Batches#find_in_batches",
+            "ActiveRecord::Batches#in_batches",
+            "ActiveRecord::Batches#batch_on_loaded_relation",
+            "ActiveRecord::Batches#batch_on_unloaded_relation"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_batches: %{model}::ActiveRecord_Relation#in_batches",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#in_batches@0",
+          "bodies": [
+            "034da0b48d43bd36634fa536a19a77d84e7e3b67974ed68d7a1fbe0e532472e3"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#batch_on_loaded_relation@0",
+          "bodies": [
+            "e7624515879500f781fd52de02509a70d86a3a125cb1a8a0d7423d285d528eac"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "key": "ActiveRecord::Batches#batch_on_unloaded_relation@0",
+          "bodies": [
+            "3cc7f44380c2b9aa33fbce0361bbede68723742ab31b548990c2d21398862d18"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "in_batches",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/batches.rb",
+          "shape": "(?of: untyped, ?start: untyped, ?finish: untyped, ?load: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped, ?use_ranges: untyped)",
+          "type": "(?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::%{model}::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Batches",
+          "by": [
             "ActiveRecord::Batches#in_batches",
             "ActiveRecord::Batches#batch_on_loaded_relation",
             "ActiveRecord::Batches#batch_on_unloaded_relation"

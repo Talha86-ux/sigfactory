@@ -68,6 +68,7 @@ module Sigfactory
     # @rbs @apart: bool
     # @rbs @db: bool
     # @rbs @tasks: bool
+    # @rbs @config_files: bool
     # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
@@ -162,6 +163,7 @@ module Sigfactory
       @apart = false
       @db = false
       @tasks = false
+      @config_files = false
       @scripts = false
       @tests_unread = nil
       @known = ->(_) { false } #: ^(String) -> bool
@@ -198,7 +200,7 @@ module Sigfactory
       shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
       own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
       @steepfile = Steepfile.with_libraries(written, shared, own)
-      @steepfile = with_tests(@steepfile) if @tests || @db || @tasks || @scripts
+      @steepfile = with_tests(@steepfile) if @tests || @db || @tasks || @scripts || @config_files
       @steep = steep_of(@steepfile)
       @service = nil
       @loaded = false
@@ -247,14 +249,16 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
+    # @rbs config: bool
     # @rbs tasks: bool
-    #: (bool, ?tasks: bool) -> bool
-    def checking_scripts(on, tasks: false)
-      return false if on == @scripts && tasks == @tasks
+    #: (bool, ?tasks: bool, ?config: bool) -> bool
+    def checking_scripts(on, tasks: false, config: false)
+      return false if on == @scripts && tasks == @tasks && config == @config_files
 
       before = @steepfile
       @tasks = tasks
       @scripts = on
+      @config_files = config
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
@@ -451,11 +455,11 @@ module Sigfactory
       read = checked.values.flatten.to_set
       files = if scripts
                 self.scripts
-              elsif @tasks
-                self.scripts("lib/tasks/**/*.rake")
               else
-                []
-              end #: Array[String]
+                selected = @tasks ? self.scripts("lib/tasks/**/*.rake") : [] #: Array[String]
+                selected.concat(self.scripts("config/**/*.rb").reject { _1 == "config/routes.rb" }) if @config_files
+                selected
+              end
       files = files.reject { read.include?(_1) }
       tests = folders & %w[test spec]
       return [Steepfile.with_checks(text, app.first, folders + files), nil] if tests.empty? || !@apart

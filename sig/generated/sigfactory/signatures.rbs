@@ -775,6 +775,12 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def answered_on: (String) -> Array[[ String, String ]]
 
+      # The application inherits configure. The signature belongs to
+      # this receiver alone, since a different railtie can change self.
+      # @rbs owner: String
+      # : (String) -> bool
+      def configured_application?: (String) -> bool
+
       # Whether the contract's type of the method is written pure: the
       # reader of a guard that stands, whose body the contract checked.
       # Two reads of it in a row give the same value, so the checker keeps

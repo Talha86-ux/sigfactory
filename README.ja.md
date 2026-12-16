@@ -126,6 +126,13 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 `Sigfactory.check_tasks = true` で、アプリを検査するターゲットに `lib/tasks/**/*.rake` だけを追加できます。既定ではオフです。
 
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
+
+`Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
+`routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
+`check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、
+`Rails.application.configure` のブロックの self をアプリとして読みます。
+初期化ファイル全体の self は変えません。既定では無効です。
+
 Rake ファイルは Rake が動かすとおり、Rake の DSL を持つ Ruby の main オブジェクトの上で読むので、`task` や `namespace` はそこで self の呼び出しになります。
 `config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。
 これらのファイルは sigfactory がまだ型をつけないメソッドで Rails や Rake を呼ぶので、既定ではオフです。

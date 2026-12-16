@@ -157,6 +157,24 @@ end
 #: () -> bool
 def self.check_tasks = @check_tasks
 
+# @rbs!
+#   self.@check_config: bool
+
+@check_config = false
+
+# The routes have their own DSL. The rest of config can be checked
+# without also asking the checker to read every script.
+# @rbs on: bool
+#: (bool) -> void
+def self.check_config=(on)
+  raise ArgumentError, "config/sigfactory.rb: check_config takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @check_config = on
+end
+
+#: () -> bool
+def self.check_config = @check_config
+
   # Turn on only for the boot where a tool wants to read the proof.
   # @rbs self.@trace_delegates: bool
   @trace_delegates = false
@@ -377,7 +395,7 @@ def self.check_tasks = @check_tasks
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 65,
+        sigfactory: 66,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -416,6 +434,7 @@ def self.check_tasks = @check_tasks
         check_db: Sigfactory.check_db,
         check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
+        check_config: Sigfactory.check_config,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object
@@ -773,6 +792,7 @@ def self.check_tasks = @check_tasks
       "delegated_types" => %w[listed model singular],
       "models" => %w[model],
 
+      "configured_application" => %w[application],
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
@@ -846,6 +866,21 @@ def self.check_tasks = @check_tasks
         next [] unless name
 
         [{ "application" => application_object ? APPLICATION_OBJECT : name }]
+      end,
+      # The block runs on the actual receiver. A replacement of either
+      # call, even on just the one object, can change that receiver.
+      "configured_application" => lambda do
+        next [] unless Sigfactory.check_config && defined?(Rails::Railtie)
+
+        app = Rails.application
+        next [] unless app && !application_object
+        next [] unless app.public_method(:configure) == Rails::Railtie.instance_method(:configure).bind(app)
+        next [] unless app.method(:instance_eval) == BasicObject.instance_method(:instance_eval).bind(app)
+
+        name = Module.instance_method(:name).bind_call(app.class)
+        name ? [{ "application" => name }] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
       end,
       # `fixtures :all` names a set for each YAML file under the paths of
       # ActiveSupport::TestCase, which rails/test_help.rb starts with

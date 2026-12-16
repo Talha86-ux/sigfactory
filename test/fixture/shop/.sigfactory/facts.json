@@ -1,5 +1,5 @@
 {
-  "sigfactory": 65,
+  "sigfactory": 66,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -87536,6 +87536,15 @@
       "detail": null
     },
     {
+      "gem": "railties",
+      "version": "8.1.4.1",
+      "path": "lib/rails/railtie.rb",
+      "key": "Rails::Railtie#configure@0",
+      "digest": "0ed9728b09c418a2496715c73dac2ac695726b1589c1ec44812e267f94849f20",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "rspec-core",
       "version": "3.13.7",
       "path": "lib/rspec/core/metadata.rb",
@@ -96148,6 +96157,7 @@
     }
   ],
   "expansions": {
+    "configured_application": [],
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],
@@ -105981,6 +105991,7 @@
   "check_db": false,
   "check_tasks": false,
   "check_scripts": false,
+  "check_config": false,
   "untyped_constants": [],
   "anonymous_concerns": [],
   "application_object": null,

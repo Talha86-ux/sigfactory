@@ -111,6 +111,15 @@ Off by default.
 `Sigfactory.check_tasks = true` adds only `lib/tasks/**/*.rake` to the target that checks the app. It is off by default.
 
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
+
+Set `Sigfactory.check_config = true` to read just the Ruby files under
+`config/` in addition to the usual files. It leaves out `routes.rb` and
+`sigfactory.rb`. With both switches on, the checker reads each file once.
+Only `check_config` tells the checker to use the application as self in
+`Rails.application.configure` when the booted application inherits the
+reviewed method. An initializer keeps the receiver its own code gives it.
+The switch is off by default.
+
 A Rake file is read as Rake runs it, on Ruby's main object with Rake's DSL, so `task` and `namespace` are calls on self there.
 These include `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang.
 This starts off because these files call Rails and Rake through methods that sigfactory does not type yet.

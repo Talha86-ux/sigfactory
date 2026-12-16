@@ -4,6 +4,8 @@
 
 - A callback that can return before a write no longer promises that value to the action or its view.
 
+- Turn on `check_config` to check configuration files and read the application as self in its verified configure block.
+
 - With the integer cast checked, a model or relation accepts a string for one integer id in a lookup.
 
 - A test target made from the initial Steepfile now reads the test signatures that the app ignores. Other excluded paths stay out of both targets.

@@ -11417,6 +11417,55 @@
       "routed_tests": []
     },
     {
+      "name": "railties/configure_block: %{application}#configure",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/railtie.rb",
+          "key": "Rails::Railtie#configure@0",
+          "bodies": [
+            "0ed9728b09c418a2496715c73dac2ac695726b1589c1ec44812e267f94849f20"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{application}",
+          "name": "configure",
+          "gem": "railties",
+          "path": "lib/rails/railtie.rb",
+          "shape": "()",
+          "type": "() ?{ (self) [self: self] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "configured_application",
+          "answered_by": "Rails::Railtie",
+          "by": [
+            "Rails::Railtie#configure"
+          ],
+          "registry": null
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "rspec-expectations/custom_matchers: answers RSpec::Matchers#%{accessor}",
       "premises": [
         {

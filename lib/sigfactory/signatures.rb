@@ -139,6 +139,7 @@ module Sigfactory
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
+      "configured_application" => "the application has no verified configure block receiver here",
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
@@ -1247,7 +1248,18 @@ module Sigfactory
       # (answered), each with its type.
       # @rbs owner: String
       #: (String) -> Array[[String, String]]
-      def answered_on(owner) = @answered_names.fetch(owner, [])
+      def answered_on(owner)
+        names = @answered_names.fetch(owner, [])
+        configured_application?(owner) ? names + answered(owner) : names
+      end
+
+      # The application inherits configure. The signature belongs to
+      # this receiver alone, since a different railtie can change self.
+      # @rbs owner: String
+      #: (String) -> bool
+      def configured_application?(owner)
+        @facts.check_config && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
+      end
 
       # Whether the contract's type of the method is written pure: the
       # reader of a guard that stands, whose body the contract checked.
@@ -1931,7 +1943,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answers&.find { _1.owner == member.owner && _1.name == member.name }
             if member.answered_by
-              next unless model_made?(owner, singleton)
+              next unless model_made?(owner, singleton) || (!singleton && configured_application?(owner))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.

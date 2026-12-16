@@ -110,6 +110,17 @@ module Sigfactory
   # : () -> bool
   def self.check_tasks: () -> bool
 
+  self.@check_config: bool
+
+  # The routes have their own DSL. The rest of config can be checked
+  # without also asking the checker to read every script.
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.check_config=: (bool) -> void
+
+  # : () -> bool
+  def self.check_config: () -> bool
+
   self.@trace_delegates: bool
 
   # @rbs on: bool

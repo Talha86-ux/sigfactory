@@ -1227,6 +1227,17 @@ A column writer of Active Record changes what the column's reader gives and what
 - Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
 - Lean model: none
 
+### configure_block
+
+The application runs its configure block on itself and passes itself as the argument.
+
+- Folder: [gems/railties/configure_block](gems/railties/configure_block/)
+- Reads the signatures after: `with_application`
+- Stands on railties: 1 line of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: The application keeps the same configure and instance_eval methods from configuration through boot.
+- Lean model: none
+
 ### custom_matchers
 
 The matcher methods that a spec defines on RSpec::Matchers by name.

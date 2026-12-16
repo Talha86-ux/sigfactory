@@ -1,12 +1,39 @@
 # frozen_string_literal: true
 
+# Exercise the shop's rename report without invoking the checker or tydy.
 require "minitest/autorun"
+require "hegel"
 require "prism"
 require "tmpdir"
 require "fileutils"
 require_relative "renamable"
 
 class RenamableTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
+  def test_the_first_free_refusals_partition_the_completed_answers
+    view = { "reason" => "a template names price", "path" => "app/views/price.html.erb" }
+    call = { "reason" => "the receiver is untyped", "path" => "app/models/order.rb" }
+    other = call.merge("line" => 3)
+    fixed = { "reason" => "the gem shop looks up price by name" }
+    causes = { view => "template", call => "instance variable @item", other => "library method ::Shop#item returns untyped" }
+    answer = ->(rows) { Renamable::Answer.new("::Item#price", false, rows, [], causes) }
+    Hegel.test(test_cases: 40, seed: 11) do |tc|
+      size = tc.draw(integers(min_value: 1, max_value: 12))
+      failed = tc.draw(integers(min_value: 0, max_value: 2))
+      refused = [answer.call([view]), answer.call([call, fixed]), answer.call([other, call])]
+      refused.concat(Array.new(size) { answer.call([view, call, other]) })
+      allowed = [Renamable::Answer.new("::Order#total", true, [], [], {})]
+      counts = Refusals.count(refused, allowed).merge("asked" => refused.size + 1 + failed, "tydy_failed" => failed)
+      report = Renamable.free_refusals(refused, counts)
+      assert_equal failed, report["tydy_failed"]
+      groups = report["groups"].to_h { [_1["cause"], _1["methods"]] }
+      assert_equal({ "app/views" => 1, "instance variable" => size, causes[other] => 1 }, groups)
+      report["groups"].each { assert_equal [_1["methods"], 3].min, _1["examples"].size }
+      assert_raises(RuntimeError) { Renamable.free_refusals(refused, counts.merge("asked" => 0)) }
+    end
+  end
+
   def defs(text)
     visitor = Renamable::Defs.new("app/models/parcel.rb")
     Prism.parse(text).value.accept(visitor)

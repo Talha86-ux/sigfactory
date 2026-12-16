@@ -350,6 +350,7 @@ jobs:
             ${{ runner.temp }}/renamable/verdicts.jsonl
             ${{ runner.temp }}/renamable/template_spellings.jsonl
             ${{ runner.temp }}/renamable/refusal_sets.json
+            ${{ runner.temp }}/renamable/free_refusals.json
             ${{ runner.temp }}/renamable/controller_variables.json
             ${{ runner.temp }}/renamable/changes.json
             ${{ runner.temp }}/renamable/full_check.json
@@ -383,6 +384,7 @@ jobs:
             ${{ runner.temp }}/renamable/verdicts.jsonl
             ${{ runner.temp }}/renamable/template_spellings.jsonl
             ${{ runner.temp }}/renamable/refusal_sets.json
+            ${{ runner.temp }}/renamable/free_refusals.json
             ${{ runner.temp }}/renamable/unresolved.json
             ${{ runner.temp }}/renamable/full_check.json
             ${{ runner.temp }}/renamable/full_check_tests.json

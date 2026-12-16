@@ -328,7 +328,45 @@ module Renamable
 
   def self.kind_of(source) = source[/\A(app method|library method|instance variable|parameter|block parameter|constant|local variable|self)/] || "other"
 
+  # A later fixed name takes the whole method out of the free count.
+  # Within the first kind of refusal keep the order in tydy's answer.
+  def self.free_refusals(refused, counts)
+    groups = {}
+    refused.each do |answer|
+      next if Refusals.fixed?(answer)
+
+      row = answer.blockers.min_by { Refusals::ORDER.index(Refusals.kind(_1.fetch("reason"))) }
+      kind = row ? Refusals.kind(row.fetch("reason")) : "other"
+      source = row ? answer.causes.fetch(row) : "no reason given"
+      cause = case kind
+              when "unchecked" then File.dirname(row.fetch("path")).split("/").first(2).join("/")
+              when "no_type"
+                if source.start_with?("the type checker could not resolve")
+                  "unresolved call"
+                elsif kind_of(source) == "library method"
+                  source
+                else
+                  kind_of(source)
+                end
+              else source
+              end
+      group = groups[[kind, cause]] ||= { "kind" => kind, "cause" => cause, "methods" => 0, "examples" => [] }
+      group["methods"] += 1
+      if group["examples"].size < 3
+        group["examples"] << { "method" => answer.target, "path" => row&.fetch("path", nil),
+                               "line" => row&.fetch("line", nil), "source" => source }
+      end
+    end
+    failed = counts.fetch("tydy_failed")
+    total = groups.values.sum { _1.fetch("methods") }
+    unless total + failed + counts.fetch("fixed_names") + counts.fetch("free_renamable") == counts.fetch("asked")
+      raise "the free refusals do not add up to the methods asked about"
+    end
+    { "tydy_failed" => failed, "groups" => groups.values.sort_by { [-_1["methods"], _1["kind"], _1["cause"]] } }
+  end
+
   def self.table(lines, head, rows)
+
     lines << "| #{head.join(" | ")} |" << "| --- |#{" ---: |" * (head.size - 1)}"
     rows.each { lines << "| #{_1.map { |cell| cell.to_s.gsub("|", "\\|") }.join(" | ")} |" }
   end
@@ -344,6 +382,8 @@ module Renamable
                "renamable_with_other_assumptions" => renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
                "refused" => refused.size, "tydy_failed" => answers.size - done.size }
     counts.merge!(Refusals.count(refused, renamable))
+    # Only job artifacts may carry the examples, not the published summary.
+    File.write("#{output}/free_refusals.json", JSON.pretty_generate(free_refusals(refused, counts)) + "\n")
     if (folder = compiled_templates(run_folder))
       listed = JSON.parse(File.read(File.join(folder, "templates.json"))).fetch("templates")
       files = JSON.parse(File.read(File.join(folder, "calls.json"))).fetch("files")

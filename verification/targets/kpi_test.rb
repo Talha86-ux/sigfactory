@@ -28,7 +28,7 @@ class KpiTest < Minitest::Test
     File.write("#{dir}/parcels/sig/sigfactory/crate.rbs", "class Crate\nend\n")
     %w[app/models/crate.rb lib/tasks/ship.rake vendor/bundle/gem.rb].each { File.write("#{dir}/parcels/#{_1}", "") }
     RunFolder.write("#{dir}/run", last: [RunFolder.error("app/models/crate.rb", 2, "m")], untyped: 12).tap do |output|
-      File.write("#{output}/stages.tsv", "prepare archives\t1.25\nconformance cookies\t40.5\n")
+      File.write("#{output}/stages.tsv", "prepare archives\t1.25\nconformance cookies\t40.5\njob: rename\t300.0\n")
     end
   end
 
@@ -52,7 +52,7 @@ class KpiTest < Minitest::Test
       assert_equal({ "no type" => 2 }, kpi["refusals"]["freed_if_one_kind_went_away"])
       assert_equal [2, 1], kpi["read"].values_at("ruby_files", "ruby_files_read"), "vendor holds no code of the app"
       assert_equal TRUST, kpi["trust"]
-      assert_equal [41.8, 600], kpi["speed"].values_at("stage_seconds", "job_seconds")
+      assert_equal [41.8, 600], kpi["speed"].values_at("stage_seconds", "job_seconds"), "the job's own steps after run.sh are not run.sh's"
       assert_equal({ "run" => 0, "gem" => 0, "renamable" => 0 }, kpi["health"])
     end
   end

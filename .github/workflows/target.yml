@@ -234,10 +234,24 @@ jobs:
           # The gem itself on a copy of the target, as an app runs it after
           # `sigfactory init`. It starts from the booted copy run.sh made.
           extra=()
+          # Each step of the gem after run.sh keeps its seconds as a line
+          # named "job: <step>", which the numbers job adds to the
+          # pipeline's stages.tsv, so a reader of the run sees where all of
+          # its time went. The stage_seconds KPI keeps to run.sh's own steps
+          # (verification/targets/kpi.rb).
+          timed() {
+            local name=$1 start code=0
+            shift
+            start=$(date +%s%N)
+            "$@" || code=$?
+            local ms=$((($(date +%s%N) - start) / 1000000))
+            printf 'job: %s\t%d.%03d\n' "$name" $((ms / 1000)) $((ms % 1000)) >> "$RUNNER_TEMP/job-stages.tsv"
+            return "$code"
+          }
           if [[ $status == 0 ]]; then
             app="$RUNNER_TEMP/app"
             gemstatus=0
-            bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+            timed gem_app bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
             renamablestatus=$gemstatus
             if [[ $gemstatus == 0 ]]; then
               . "$app.env"
@@ -249,23 +263,23 @@ jobs:
                 check_copy "$RUNNER_TEMP/before.jsonl"
               fi
               if [[ $MODE == shipped-off ]]; then
-                ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+                timed own_results ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
               fi
-              ( bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" "$RUNNER_TEMP/scarp-bin/scarp" &&
-                ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
+              ( timed rename bash verification/targets/rename_app.sh "verification/targets/$TARGET" "$app" "$RUNNER_TEMP/rename" "$MODE" "$RUNNER_TEMP/scarp-bin/scarp" &&
+                timed renamable ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" ) \
                 > "$RUNNER_TEMP/renamable.log" 2>&1 || renamablestatus=$?
               tail -n 3 "$RUNNER_TEMP/renamable.log" || true
               # The refused methods by the whole set of their reasons. A
               # failure here leaves the measure as it is.
               if [[ $renamablestatus == 0 ]]; then
-                ruby verification/targets/refusal_sets.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" > /dev/null 2>> "$RUNNER_TEMP/renamable.log" ||
+                timed refusal_sets ruby verification/targets/refusal_sets.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" > /dev/null 2>> "$RUNNER_TEMP/renamable.log" ||
                   echo "refusal_sets.rb failed; see renamable.log"
                 # The calls neither checker resolved, scarp's beside
                 # Steep's, so a ticket sorts them by cause from the run.
                 # Steep reads them in the app's bundle, whose rbs wrote
                 # the signatures.
                 if [[ $MODE == shipped-off ]]; then
-                  ruby verification/targets/unresolved_calls.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --gemfile "$app/Gemfile" 2>> "$RUNNER_TEMP/renamable.log" ||
+                  timed unresolved ruby verification/targets/unresolved_calls.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --gemfile "$app/Gemfile" 2>> "$RUNNER_TEMP/renamable.log" ||
                     echo "unresolved_calls.rb failed; see renamable.log"
                 fi
               fi
@@ -278,13 +292,13 @@ jobs:
                 fullstatus=0
                 revision=$(git -C "verification/targets/$TARGET" rev-parse HEAD)
                 mkdir -p "$RUNNER_TEMP/renamable"
-                ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                timed full_check ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   fullstatus=$?
                 full=(--full-check "$RUNNER_TEMP/renamable/full_check.json" "$fullstatus")
                 # The tests as well, as a KPI of their own. Last again: it
                 # turns check_tests on in the copy.
                 testsstatus=0
-                ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check_tests.json" --tests >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                timed full_check_tests ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check_tests.json" --tests >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   testsstatus=$?
                 full+=(--full-check-tests "$RUNNER_TEMP/renamable/full_check_tests.json" "$testsstatus")
               fi
@@ -322,6 +336,7 @@ jobs:
           printf '%s\n' "${extra[@]}" > "$carry/arguments"
           keep_tail "$RUNNER_TEMP/own.log" "$carry/own.log"
           keep_tail "$RUNNER_TEMP/renamable.log" "$carry/renamable.log"
+          if [[ -f $RUNNER_TEMP/job-stages.tsv ]]; then cp "$RUNNER_TEMP/job-stages.tsv" "$carry/"; fi
           for folder in own renamable; do
             if [[ -d $RUNNER_TEMP/$folder ]]; then cp -a "$RUNNER_TEMP/$folder" "$carry/$folder"; fi
           done
@@ -447,6 +462,10 @@ jobs:
             gem-part/own gem-part/renamable gem-part/own.log gem-part/renamable.log; do
             if [[ -e $RUNNER_TEMP/$kept ]]; then mv "$RUNNER_TEMP/$kept" "$RUNNER_TEMP/${kept#*/}"; fi
           done
+          # The seconds of the gem's own steps, after the pipeline's.
+          if [[ -f $RUNNER_TEMP/gem-part/job-stages.tsv && -d $RUNNER_TEMP/out ]]; then
+            cat "$RUNNER_TEMP/gem-part/job-stages.tsv" >> "$RUNNER_TEMP/out/stages.tsv"
+          fi
           extra=()
           if [[ $status == 0 ]]; then mapfile -t extra < "$RUNNER_TEMP/gem-part/arguments"; fi
           if [[ -f $RUNNER_TEMP/ledger.jsonl ]]; then extra+=(--ledger "$RUNNER_TEMP/ledger.jsonl"); fi

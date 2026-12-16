@@ -169,10 +169,17 @@ module Kpi
     found.merge("ruby_files_read" => calls.fetch("files").count { _1["status"] == "typed" && _1["path"].to_s.end_with?(".rb", ".rake") })
   end
 
+  # The start of the name of a stages.tsv line that the Targets job writes
+  # for one of its own steps after run.sh.
+  JOB_STEP = "job: "
+
   # H: how long the run took. sigfactory's own commands are not timed yet.
   def self.speed(document, finished)
     started = document["started"] && Time.iso8601(document["started"])
-    stages = Array(document["stages"])
+    # The job's steps after run.sh (gem_app, rename, renamable, ...) are in
+    # stages.tsv as "job: <step>" lines; the KPI stays the sum of run.sh's
+    # steps, as docs/metrics.md defines it, so its history keeps one meaning.
+    stages = Array(document["stages"]).reject { _1.first.start_with?(JOB_STEP) }
     { "rbs_cold_seconds" => nil, "rbs_warm_seconds" => nil, "check_seconds" => nil,
       "stage_seconds" => stages.empty? ? nil : stages.sum { _2 }.round(1),
       "job_seconds" => started ? (finished - started).round : nil,

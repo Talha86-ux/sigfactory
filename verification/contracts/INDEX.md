@@ -1158,6 +1158,17 @@ A partial Action View renders by a name written as a literal: `render "name"` an
 - Takes for true: no file of the application defines render, render_to_body, or view_context again
 - Lean model: none
 
+### predicate_matchers
+
+RSpec's dynamic predicate matchers: each be_<x>, be_a_<x>, be_an_<x>, and have_<x> that RSpec::Matchers answers in method_missing, where no def holds the name and some class or module holds the predicate it calls.
+
+- Folder: [gems/rspec-expectations/predicate_matchers](gems/rspec-expectations/predicate_matchers/)
+- Reads the signatures after: `with_application`
+- Stands on rspec-expectations: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code of the app defines method_missing on RSpec::Matchers or on a module a group includes; a name is declared only where no class or module the gem reads holds a def of it, and some class or module holds its predicate
+- Lean model: none
+
 ### saved_belongs_to_readers
 
 The reader of a belongs_to whose key column is NOT NULL and has a foreign key to the target's table gives the target on a saved record: it is nil only until the record is saved.

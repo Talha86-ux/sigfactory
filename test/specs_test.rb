@@ -231,4 +231,18 @@ class SpecsTest < Minitest::Test
       assert_equal [3, 7, 12], lines.map { _1[/:(\d+):/, 1].to_i }, [out, err].join("\n---\n")
     end
   end
+  # The names of RSpec's dynamic matchers a text calls with no receiver.
+  def test_the_matchers_are_the_be_and_have_names_called_bare
+    text = "expect(order).to be_paid\nexpect(order).to have_parts(2)\nexpect(order.be_kind).to be_an_order\nbe_\nhave = 1\n"
+    assert_equal %w[be_an_order be_paid have_parts], Sigfactory::Outline.matchers(text)
+    assert_empty Sigfactory::Outline.matchers("expect(order).to eq(1)\n")
+  end
+
+  # A name is kept where no method holds it and some method holds the
+  # predicate it calls: <x>? or <x>s? for be_, has_<x>? for have_.
+  def test_a_matcher_is_kept_where_its_predicate_is_known
+    known = %w[paid? items? has_parts? be_ready ready?].method(:include?).to_proc
+    names = %w[be_paid be_an_item have_parts be_ready be_shiped have_none eq]
+    assert_equal %w[be_an_item be_paid have_parts], Sigfactory::Specs.predicate_matchers(names, known).map { _1.fetch("accessor") }
+  end
 end

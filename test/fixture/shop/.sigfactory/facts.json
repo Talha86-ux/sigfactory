@@ -80672,6 +80672,10 @@
       "nesting": []
     },
     {
+      "path": "::RSpec::Matchers",
+      "nesting": []
+    },
+    {
       "path": "::Rack::Session::Abstract::SessionHash",
       "nesting": []
     },
@@ -82139,6 +82143,15 @@
       "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "rspec-expectations",
+      "version": "3.13.6",
+      "path": "lib/rspec/matchers.rb",
+      "key": "RSpec::Matchers#method_missing@0",
+      "digest": "3846f13cc990f8fe0228d6859a97e0478a8b1e4aaf8ca481e4f1f1bc226ca2a5",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Matchers"
     },
     {
       "gem": "turbo-rails",

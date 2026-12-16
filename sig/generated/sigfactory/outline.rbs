@@ -142,6 +142,15 @@ module Sigfactory
     # : (Prism::Node, Array[String]) -> Array[Prism::Node]
     def self.once_blocks: (Prism::Node, Array[String]) -> Array[Prism::Node]
 
+    # The names the text calls with no receiver that start with be_ or
+    # have_, as `expect(user).to be_admin`. RSpec's matchers answer such a
+    # name in method_missing with a matcher that calls the predicate
+    # admin? or has_<name>? on the value, so no signature can list them in
+    # advance.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.matchers: (String) -> Array[String]
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. A type of a

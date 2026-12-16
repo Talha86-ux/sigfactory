@@ -848,13 +848,14 @@ module Sigfactory
         @assumed = []
         # A template is filled with the values the booted app gave, so a
         # method a library made for each of them is one member of its own.
-        standing = Contracts.standing(Contracts.expand(contracts, merged.expansions), merged.bodies)
+        expansions = checked_expansions(merged.expansions, outlines)
+        standing = Contracts.standing(Contracts.expand(contracts, expansions), merged.bodies)
         @contracted = contracted(standing, merged.typed_methods)
         @answered_names = answered_names(standing, outlines)
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
-        unfilled(contracts, merged.expansions)
+        unfilled(contracts, expansions)
         @results = decisions.methods.to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
@@ -1827,6 +1828,43 @@ module Sigfactory
           leave(owner, "method #{"self." if singleton}#{member.name}", UNFILLED.fetch(source, "sigfactory types it with a class the booted app names, and the app named none, so it stays untyped"),
                 "declare #{member.name} on #{owner} in the app's own signature files if you know its type there")
         end
+      end
+
+      # The expansions with the names of RSpec's dynamic matchers the
+      # checked files call cut to the ones Specs.predicate_matchers keeps:
+      # no class or module holds the name, and one holds its predicate.
+      # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+      # @rbs outlines: Array[Outline::Namespace]
+      #: (Hash[String, Array[Hash[String, String]]]?, Array[Outline::Namespace]) -> Hash[String, Array[Hash[String, String]]]?
+      def checked_expansions(expansions, outlines)
+        called = expansions&.fetch("predicate_matchers", nil) or return expansions
+
+        names = known_methods(outlines)
+        known = ->(name) { names.include?(name) || @declared.method_named?(name) } #: ^(String) -> bool
+        expansions.merge("predicate_matchers" => Specs.predicate_matchers(called.filter_map { _1["accessor"] }, known))
+      end
+
+      # The names of every method the facts and the outlines give a class or
+      # module: the app's, a library's that the app leans on or patches, the
+      # readers and predicates Active Record makes for each attribute, and
+      # the predicates of each enum value.
+      # @rbs outlines: Array[Outline::Namespace]
+      #: (Array[Outline::Namespace]) -> Set[String]
+      def known_methods(outlines)
+        found = Set.new #: Set[String]
+        @facts.namespaces.each { |namespace| [namespace.defined_methods, namespace.generated_methods, namespace.mailer_actions].each { |methods| methods.each { found << _1.name } } }
+        @facts.patches.each { |patch| [patch.defined_methods, patch.library_methods].each { |methods| methods.each { found << _1.name } } }
+        outlines.each { |outline| outline.defined_methods.each { found << _1.name } }
+        @facts.models.each do |model|
+          (model.attributes + model.virtual_attributes).each { found << _1.name << "#{_1.name}?" }
+          model.generated_methods.each { found << _1.name }
+          model.enums.each do |enum|
+            next unless enum.instance_methods
+
+            enum.values.each { |value| found << "#{Signatures.enum_method(enum, value)}?" }
+          end
+        end
+        found
       end
 
       # The guards of the standing contracts whose reader and test are the

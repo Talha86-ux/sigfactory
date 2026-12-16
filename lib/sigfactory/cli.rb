@@ -247,7 +247,8 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Project, Declarations) -> Facts
     def fresh_facts(project, declared)
-      @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
+      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
+      @workspace.with_checked(facts, project.checked_files)
     end
 
     # The standard libraries of RBS's whose signatures the project reads.

@@ -93,4 +93,32 @@ def test_a_module_the_boot_loaded_answers_with_the_first_require
                  rows.filter_map { [_1["feature"], _1["modules"]] if _1["gem"] == "rspec-rails" }.to_h)
   end
 end
+  # RSpec's dynamic matchers: a name whose predicate a method holds, an
+  # enum value's here, passes on the groups; a misspelled one is refused.
+  def test_the_dynamic_matchers_of_a_known_predicate_pass
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      FileUtils.mkdir_p(File.join(dir, "spec/models"))
+      File.write(File.join(dir, "spec/models/order_spec.rb"), <<~SPEC)
+        RSpec.describe Order do
+          it "reads the dynamic matchers" do
+            order = Order.new
+            expect(order).to be_paid
+            expect(order).to be_a_pending
+            expect(order).to be_shiped
+          end
+        end
+      SPEC
+      File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/expectations\"\n")
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
+      assert_equal %w[be_shiped], names, [out, err].join("\n---\n")
+    end
+  end
 end

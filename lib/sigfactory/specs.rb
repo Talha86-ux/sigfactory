@@ -199,6 +199,36 @@ module Sigfactory
       "RSpec::Mocks::ExampleMethods" => :mock_with
     }.freeze #: Hash[String, Symbol]
 
+    # The predicate a name of RSpec's dynamic matchers calls on the value,
+    # as RSpec::Matchers reads the name: be_<x>, be_a_<x>, and be_an_<x>
+    # call <x>?, or <x>s? where the value has no <x>?, and have_<x> calls
+    # has_<x>?. Nil for a name of neither form.
+    # @rbs name: String
+    #: (String) -> Array[String]?
+    def self.predicates(name)
+      if (root = name[/\Abe_(?:an?_)?(.*)\z/, 1])
+        ["#{root}?", "#{root}s?"]
+      elsif (root = name[/\Ahave_(.*)\z/, 1])
+        ["has_#{root}?"]
+      end
+    end
+
+    # The names of the calls that RSpec's dynamic matchers can answer, each
+    # as a value of the expansion that fills the contract's name: a name
+    # no method of any class or module holds, since a def of it answers
+    # ahead of method_missing, and whose predicate some class or module
+    # holds. A name whose predicate no one holds may be a misspelling, so
+    # it is left for the checker to report.
+    # @rbs names: Array[String]
+    # @rbs known: ^(String) -> bool
+    #: (Array[String], ^(String) -> bool) -> Array[Hash[String, String]]
+    def self.predicate_matchers(names, known)
+      names.uniq.sort.filter_map do |name|
+        predicates = predicates(name) or next
+        { "accessor" => name } if !known.(name) && predicates.any? { known.(_1) }
+      end
+    end
+
     # The framework options a file sets to anything but `:rspec` alone,
     # such as `config.mock_with :mocha`, in an `RSpec.configure` block at
     # the top of the file.

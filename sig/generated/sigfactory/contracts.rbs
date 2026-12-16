@@ -397,7 +397,15 @@ module Sigfactory
     # : (Answered, Hash[String, Array[Hash[String, String]]]?) -> Array[Answered]
     def self.filled_answer: (Answered, Hash[String, Array[Hash[String, String]]]?) -> Array[Answered]
 
-    # The names of the values the contracts' templates are filled with.
+    # The values a run fills from the checked files, never from the booted
+    # app: the calls a spec makes change on every edit, and reading them
+    # in the app would boot it again for each.
+    # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
+    # them for the values the app fills.
+    CHECKED_EXPANSIONS: Hash[String, Array[String]]
+
+    # The names of the values the booted app fills the contracts'
+    # templates with.
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Array[String]
     def self.expanded: (Array[Contract]) -> Array[String]

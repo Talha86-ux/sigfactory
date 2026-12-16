@@ -3285,6 +3285,41 @@
       "writes": []
     },
     {
+      "name": "rspec-expectations/predicate_matchers: answers RSpec::Matchers#%{accessor}",
+      "premises": [
+        {
+          "gem": "rspec-expectations",
+          "path": "lib/rspec/matchers.rb",
+          "key": "RSpec::Matchers#method_missing@0",
+          "bodies": [
+            "3846f13cc990f8fe0228d6859a97e0478a8b1e4aaf8ca481e4f1f1bc226ca2a5"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "RSpec::Matchers",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped",
+          "answered_by": "RSpec::Matchers#method_missing",
+          "enabled_by": null,
+          "required": null,
+          "expands": "predicate_matchers",
+          "by": [
+            "RSpec::Matchers#method_missing"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
       "name": "turbo-rails/stream_partials: renders Turbo::StreamsHelper#turbo_stream",
       "premises": [
         {

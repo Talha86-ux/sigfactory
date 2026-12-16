@@ -1058,6 +1058,22 @@ module Sigfactory
       # : (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
       def unfilled: (Array[Contracts::Contract], Hash[String, Array[Hash[String, String]]]?) -> void
 
+      # The expansions with the names of RSpec's dynamic matchers the
+      # checked files call cut to the ones Specs.predicate_matchers keeps:
+      # no class or module holds the name, and one holds its predicate.
+      # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+      # @rbs outlines: Array[Outline::Namespace]
+      # : (Hash[String, Array[Hash[String, String]]]?, Array[Outline::Namespace]) -> Hash[String, Array[Hash[String, String]]]?
+      def checked_expansions: (Hash[String, Array[Hash[String, String]]]?, Array[Outline::Namespace]) -> Hash[String, Array[Hash[String, String]]]?
+
+      # The names of every method the facts and the outlines give a class or
+      # module: the app's, a library's that the app leans on or patches, the
+      # readers and predicates Active Record makes for each attribute, and
+      # the predicates of each enum value.
+      # @rbs outlines: Array[Outline::Namespace]
+      # : (Array[Outline::Namespace]) -> Set[String]
+      def known_methods: (Array[Outline::Namespace]) -> Set[String]
+
       # The guards of the standing contracts whose reader and test are the
       # library's methods that the contract checked, and nothing answers
       # either name ahead of the library's module: the reader's type then

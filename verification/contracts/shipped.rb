@@ -175,10 +175,10 @@ module Contracts
       keys = [row.fetch(:method), row.fetch(:type), row[:keeps].to_s].join.scan(/%\{(\w+)\}/).flatten.uniq
       # An expansion the app is not asked for is refused where the member
       # is made, with what to name instead.
-      fills = row[:expands] ? Sigfactory::Reflect::EXPANSION_FILLS.fetch(row[:expands], keys) : []
+      fills = row[:expands] ? Sigfactory::Reflect::EXPANSION_FILLS.merge(Sigfactory::Contracts::CHECKED_EXPANSIONS).fetch(row[:expands], keys) : []
       unknown = keys - fills
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} a name or type that holds %{#{unknown.join('}, %{')}}, which no value of #{row[:expands] || "the app"} fills" unless unknown.empty?
-      if (expands = row[:expands]) && !Sigfactory::Reflect::EXPANSIONS.key?(expands)
+      if (expands = row[:expands]) && !Sigfactory::Reflect::EXPANSIONS.key?(expands) && !Sigfactory::Contracts::CHECKED_EXPANSIONS.key?(expands)
         raise Refused, "#{folder.name} gives #{row.fetch(:method)} for the values of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
       end
 

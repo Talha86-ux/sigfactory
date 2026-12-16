@@ -389,11 +389,19 @@ end
       end
     end
 
-    # The names of the values the contracts' templates are filled with.
+    # The values a run fills from the checked files, never from the booted
+    # app: the calls a spec makes change on every edit, and reading them
+    # in the app would boot it again for each.
+    # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
+    # them for the values the app fills.
+    CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+
+    # The names of the values the booted app fills the contracts'
+    # templates with.
     # @rbs contracts: Array[Contract]
     #: (Array[Contract]) -> Array[String]
     def self.expanded(contracts)
-      (contracts.flat_map(&:typed) + contracts.flat_map(&:guards) + contracts.flat_map(&:answered)).filter_map(&:expands).uniq.sort
+      (contracts.flat_map(&:typed) + contracts.flat_map(&:guards) + contracts.flat_map(&:answered)).filter_map(&:expands).uniq.sort - CHECKED_EXPANSIONS.keys
     end
 
     # The member once for each value of its expansion, filled with that

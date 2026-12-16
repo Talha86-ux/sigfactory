@@ -196,6 +196,28 @@ module Sigfactory
       end
     end
 
+    # The names the text calls with no receiver that start with be_ or
+    # have_, as `expect(user).to be_admin`. RSpec's matchers answer such a
+    # name in method_missing with a matcher that calls the predicate
+    # admin? or has_<name>? on the value, so no signature can list them in
+    # advance.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.matchers(text)
+      return [] unless text.match?(/\b(?:be|have)_/)
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        found << node.name.to_s if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name.match?(/\A(?:be|have)_[a-z0-9_]+\z/)
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq.sort
+    end
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. A type of a

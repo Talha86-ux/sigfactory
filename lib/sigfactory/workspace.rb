@@ -296,6 +296,20 @@ module Sigfactory
       refreshed
     end
 
+    # The facts with the values a run fills from the checked files
+    # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the
+    # names of RSpec's dynamic matchers the checked files call. Signatures
+    # keeps the ones whose predicate a class or module holds.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    #: (Facts, Array[String]) -> Facts
+    def with_checked(facts, checked)
+      names = checked.select { _1.end_with?(".rb") }.sort.flat_map { Outline.matchers(File.read(File.join(@root, _1), encoding: "UTF-8")) }.uniq.sort
+      return facts if names.empty?
+
+      facts.with(expansions: (facts.expansions || {}).merge("predicate_matchers" => names.map { { "accessor" => _1 } }))
+    end
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS = %w[test/test_helper.rb spec/spec_helper.rb spec/rails_helper.rb].freeze #: Array[String]
 

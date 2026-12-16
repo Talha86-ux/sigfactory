@@ -17,7 +17,8 @@ module Contracts
   class PartialRenders < Contract
     about "A partial Action View renders by a name written as a literal: `render \"name\"` and `render partial: \"name\"`, " \
       "with or without object: and collection:, in a template, a controller, or a mailer, runs with the view that renders it, " \
-      "or with the view context of the controller or the mailer that does."
+      "or with the view context of the controller or the mailer that does. A template that renders an instance variable renders the name " \
+      "its controller wrote to it, in that controller's view."
 
     stands_on "actionview",
       "lib/action_view/helpers/rendering_helper.rb" => [
@@ -26,6 +27,8 @@ module Contracts
       ],
       "lib/action_view/base.rb" => [
         "ActionView::Base#initialize: @view_renderer = ActionView::Renderer.new @lookup_context",
+        "ActionView::Base#initialize: assign(assigns)",
+        "ActionView::Base#assign: new_assigns.each { |key, value| instance_variable_set(\"@\#{key}\", value) }",
         "ActionView::Base#in_rendering_context: yield @view_renderer"
       ],
       "lib/action_view/renderer/renderer.rb" => [
@@ -66,7 +69,10 @@ module Contracts
         "ActionView::ViewPaths::ClassMethods#local_prefixes: [controller_path]"
       ]
     stands_on "actionpack",
-      "lib/abstract_controller/rendering.rb" => ["AbstractController::Rendering#render: rendered_body = render_to_body(options)"],
+      "lib/abstract_controller/rendering.rb" => [
+        "AbstractController::Rendering#render: rendered_body = render_to_body(options)",
+        "AbstractController::Rendering#view_assigns: hash[name.slice(1, name.length)] = instance_variable_get(name)"
+      ],
       "lib/action_controller/metal/rendering.rb" => [
         "ActionController::Rendering#render: super",
         "ActionController::Rendering#render_to_body: super || _render_in_priorities(options) || \" \""
@@ -83,10 +89,11 @@ module Contracts
     # controller of its own, in a child Ruby on the locked archives.
     observed_by "partial_renders_conformance", on: :archives
     assumes "the name of the partial is a literal the code writes, so Reflect reads the partial it renders",
+      "a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set",
       "a render given a layout: or a block renders the partial in the same view, which the conformance does not see",
       "no file of the application defines render, render_to_body, or view_context again"
 
-    BY = ["ActionView::Helpers::RenderingHelper#render", "ActionView::Base#initialize", "ActionView::Base#in_rendering_context",
+    BY = ["ActionView::Helpers::RenderingHelper#render", "ActionView::Base#initialize", "ActionView::Base#assign", "ActionView::Base#in_rendering_context",
           "ActionView::Renderer#render", "ActionView::Renderer#render_to_object", "ActionView::Renderer#render_partial",
           "ActionView::Renderer#render_partial_to_object", "ActionView::PartialRenderer#render", "ActionView::PartialRenderer#render_partial_template",
           "ActionView::PartialRenderer#find_template", "ActionView::ObjectRenderer#render_object_with_partial",
@@ -95,7 +102,7 @@ module Contracts
           "ActionView::CollectionCaching#cache_collection_render", "ActionView::Rendering#render_to_body", "ActionView::Rendering#_render_template",
           "ActionView::Rendering#view_context", "ActionView::ViewPaths#lookup_context", "ActionView::ViewPaths#_prefixes",
           "ActionView::ViewPaths::ClassMethods#_prefixes", "ActionView::ViewPaths::ClassMethods#local_prefixes",
-          "AbstractController::Rendering#render", "ActionController::Rendering#render", "ActionController::Rendering#render_to_body",
+          "AbstractController::Rendering#render", "AbstractController::Rendering#view_assigns", "ActionController::Rendering#render", "ActionController::Rendering#render_to_body",
           "ActionController::Renderers#render_to_body", "ActionController::Instrumentation#render", "ActionController::Streaming#_render_template"].freeze
     renders BY.first, by: BY
 
@@ -109,6 +116,7 @@ module Contracts
     SEEN = {
       "view" => FORMS.to_h { [_1, true] },
       "controller" => FORMS.to_h { [_1, true] },
+      "assigned" => true,
       "prefixes" => %w[boards application]
     }.freeze
 

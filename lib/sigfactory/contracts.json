@@ -946,6 +946,14 @@
         {
           "gem": "actionview",
           "path": "lib/action_view/base.rb",
+          "key": "ActionView::Base#assign@0",
+          "bodies": [
+            "4ce054f91a55cdaecf5f2ce0f5ddd0aaa60c8068637abd8353fed7c1a0906993"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/base.rb",
           "key": "ActionView::Base#in_rendering_context@0",
           "bodies": [
             "6dda3870380a2affc0bf27dc8d9a1ab9f9c69760b5c996fd594d4e37933e9ca9"
@@ -1120,6 +1128,14 @@
           "bodies": [
             "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
             "a08c2dc5480f8d69c785eab3f21777edf1dadedb23117d909c1a74977c90cb2c"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#view_assigns@0",
+          "bodies": [
+            "549854fdcc55c90a954e82a6a974e541fbbd94713f8ffa02ccdea05873c0687a"
           ]
         },
         {

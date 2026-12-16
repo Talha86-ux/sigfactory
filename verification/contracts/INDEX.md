@@ -1160,14 +1160,15 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 
 ### partial_renders
 
-A partial Action View renders by a name written as a literal: `render "name"` and `render partial: "name"`, with or without object: and collection:, in a template, a controller, or a mailer, runs with the view that renders it, or with the view context of the controller or the mailer that does.
+A partial Action View renders by a name written as a literal: `render "name"` and `render partial: "name"`, with or without object: and collection:, in a template, a controller, or a mailer, runs with the view that renders it, or with the view context of the controller or the mailer that does. A template that renders an instance variable renders the name its controller wrote to it, in that controller's view.
 
 - Folder: [gems/actionview/partial_renders](gems/actionview/partial_renders/)
 - Reads the signatures after: `with_application`
-- Stands on actionview: 27 lines of 9 files
-- Stands on actionpack: 6 lines of 5 files
+- Stands on actionview: 29 lines of 9 files
+- Stands on actionpack: 7 lines of 5 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the name of the partial is a literal the code writes, so Reflect reads the partial it renders
+- Takes for true: a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set
 - Takes for true: a render given a layout: or a block renders the partial in the same view, which the conformance does not see
 - Takes for true: no file of the application defines render, render_to_body, or view_context again
 - Lean model: none

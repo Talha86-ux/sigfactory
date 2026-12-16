@@ -277,6 +277,59 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # A controller hands its instance variables to its view, so a template
+  # that renders a variable renders the name its controller wrote, in
+  # that controller's view. A variable with a write that is not a literal
+  # gives no partial: the name could reach a view no write says.
+  def test_a_partial_named_in_a_controller_variable_runs_in_that_controllers_view
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      RENDERED.merge(
+        "app/controllers/orders_controller.rb" => <<~RUBY,
+          class OrdersController < ActionController::Base
+            helper_method :badge
+            def show
+              @above = "shared/badged"
+              @below = "shared/plain"
+            end
+            def badge(count) = count.to_s
+          end
+        RUBY
+        "app/controllers/carts_controller.rb" => <<~RUBY,
+          class CartsController < ActionController::Base
+            helper_method :badge
+            def show
+              @above = { partial: "note", locals: { count: rand } }
+              @below = params[:below]
+            end
+            def badge(count) = count.to_s
+          end
+        RUBY
+        "app/views/orders/show.html.erb" => %(<%= render partial: @above %>\n<%= render @below %>\n),
+        "app/views/carts/show.html.erb" => %(<%= render @above %>\n<%= render @below if @below %>\n),
+        "app/views/shared/_badged.html.erb" => "<%= badge(3) %>\n",
+        "app/views/carts/_note.html.erb" => "<%= badge(count) %>\n",
+        "app/views/shared/_plain.html.erb" => "plain\n"
+      ).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      assert_equal [%w[::OrdersController], %w[::OrdersController]], templates.fetch("app/views/shared/_badged.html.erb").then { [_1.owners, _1.rendered_by] }
+      assert_equal %w[::CartsController], templates.fetch("app/views/carts/_note.html.erb").owners
+      assert_equal [[], nil], templates.fetch("app/views/shared/_plain.html.erb").then { [_1.owners, _1.rendered_by] }
+
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
+      found = project.diagnostics.map(&:first).select { %w[app/views/shared/_badged.html.erb app/views/carts/_note.html.erb].include?(_1.path) }
+      assert_empty found, found.map(&:message).inspect
+    end
+  end
+
   # A layout no one owns can run a partial in any view, and a helper
   # renders in the views that mix it in. Neither moves a partial that
   # known views render to the view of no one owner, whose skeleton lacks

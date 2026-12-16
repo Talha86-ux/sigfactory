@@ -1321,6 +1321,7 @@ def self.check_tests = @check_tests
           next
         end
       end
+      pending.concat(assigned(root, facts, owners))
 
       found = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[[String?, String?]]]
       paths = partials.keys.to_set
@@ -1349,6 +1350,130 @@ def self.check_tests = @check_tests
         end
       end
       found
+    end
+
+    # The partials a template renders through an instance variable, as
+    # `render @above` or `render partial: @above`, each as a call of the
+    # controller that writes the name: the controller hands its variables
+    # to its view, and the partial runs in that view. Each write of such a
+    # variable must be a literal: a name, or a hash with a literal
+    # `partial:`, which `render @x` renders. Any other
+    # write, a write outside a controller that owns templates, or one in a
+    # controller that another owner inherits from leaves the variable out:
+    # a name could then reach a view that no write says.
+    # @rbs root: String
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs owners: Hash[String, String]
+    #: (String, Array[Hash[Symbol, untyped]], Hash[String, String]) -> Array[[String, String?, String?, String]]
+    def self.assigned(root, facts, owners)
+      reads = Set.new #: Set[String]
+      trees = facts.filter_map { _1[:code] && template_tree(_1[:code]) }
+      trees.each { rendered_variables(_1, reads) }
+      return [] if reads.empty?
+
+      left = Set.new #: Set[String]
+      trees.each { |tree| variable_writes(tree).each { left << _1.first } }
+      classes = owners.values.uniq.to_h { [_1, owner_class(_1)] } #: Hash[String, untyped]
+      calls = [] #: Array[[String, [String, String?, String?, String]]]
+      Dir.glob("{app,lib}/**/*.rb", base: root).sort.each do |path|
+        text = File.read(File.join(root, path), encoding: "UTF-8")
+        next unless reads.any? { text.include?(_1) }
+
+        writes = variable_writes(Ripper.sexp(text)).select { reads.include?(_1.first) }
+        prefix = path.start_with?("app/controllers/") ? path.delete_prefix("app/controllers/").delete_suffix("_controller.rb") : nil
+        owner = prefix && owners[prefix]
+        klass = owner && classes[owner]
+        heir = klass.is_a?(Class) && classes.values.any? { _1.is_a?(Class) && _1 < klass }
+        writes.each do |variable, value|
+          name = string_literal(value) || partial_option(value)
+          next left << variable unless name && owner && prefix && klass.is_a?(Class) && !heir
+
+          calls << [variable, [name, owner, owner, prefix]]
+        end
+      rescue StandardError
+        reads.each { left << _1 }
+      end
+      calls.filter_map { |variable, call| call unless left.include?(variable) }
+    end
+
+    # The class of an owner by its name, nil when the app has none.
+    # @rbs owner: String
+    #: (String) -> untyped
+    def self.owner_class(owner)
+      Object.const_get(owner.delete_prefix("::"))
+    rescue StandardError
+      nil
+    end
+
+    # Each instance variable a template renders, as `render @x` or
+    # `render partial: @x`.
+    # @rbs node: untyped
+    # @rbs found: Set[String]
+    #: (untyped, Set[String]) -> Set[String]
+    def self.rendered_variables(node, found)
+      return found unless node.is_a?(Array)
+
+      args = nil #: untyped
+      if node[0] == :command && render_name?(node[1])
+        args = node[2]
+      elsif node[0] == :method_add_arg && node[1].is_a?(Array) && node[1][0] == :fcall && render_name?(node[1][1]) && node[2].is_a?(Array) && node[2][0] == :arg_paren
+        args = node[2][1]
+      end
+      list = args.is_a?(Array) && args[0] == :args_add_block ? args[1] : args
+      if list.is_a?(Array)
+        (variable = instance_variable(list.first)) && found << variable
+        list.each do |item|
+          next unless item.is_a?(Array) && %i[bare_assoc_hash hash].include?(item[0])
+
+          pairs = item[0] == :hash ? item[1]&.[](1) : item[1]
+          entries = pairs.is_a?(Array) ? pairs : [] #: Array[untyped]
+          entries.each do |pair|
+            next unless pair.is_a?(Array) && pair[0] == :assoc_new && option_name(pair[1]) == "partial"
+
+            (variable = instance_variable(pair[2])) && found << variable
+          end
+        end
+      end
+      node.each { rendered_variables(_1, found) }
+      found
+    end
+
+    # The name of an instance variable a node reads, else nil.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def self.instance_variable(node)
+      node.is_a?(Array) && node[0] == :var_ref && node[1].is_a?(Array) && node[1][0] == :@ivar ? node[1][1] : nil
+    end
+
+    # Each write of an instance variable in a tree, with the value of a
+    # plain assignment, or nil for any other write (`||=`, a multiple
+    # assignment), whose value is not one literal.
+    # @rbs node: untyped
+    # @rbs found: Array[[String, untyped]]
+    #: (untyped, ?Array[[String, untyped]]) -> Array[[String, untyped]]
+    def self.variable_writes(node, found = [])
+      return found unless node.is_a?(Array)
+
+      if node[0] == :var_field && node[1].is_a?(Array) && node[1][0] == :@ivar
+        found << [node[1][1], nil]
+      elsif node[0] == :assign && node[1].is_a?(Array) && node[1][0] == :var_field && node[1][1].is_a?(Array) && node[1][1][0] == :@ivar
+        found << [node[1][1][1], node[2]]
+        return variable_writes(node[2], found)
+      end
+      node.each { variable_writes(_1, found) }
+      found
+    end
+
+    # The literal `partial:` of a hash literal, else nil.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def self.partial_option(node)
+      return nil unless node.is_a?(Array) && node[0] == :hash
+
+      pairs = node[1]&.[](1)
+      entries = pairs.is_a?(Array) ? pairs : [] #: Array[untyped]
+      pair = entries.find { _1.is_a?(Array) && _1[0] == :assoc_new && option_name(_1[1]) == "partial" }
+      pair && string_literal(pair[2])
     end
 
     # The partial a name finds: a name with a folder in that folder, and a

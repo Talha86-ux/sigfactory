@@ -26,7 +26,8 @@ Contracts::Conformance.run("partial_renders", on: :archives, dependencies_of: %w
   seen = "<%= object_id %>|<%= controller.object_id %>|<%= controller && self.class.equal?(controller.class.view_context_class) %>;"
   # A template compiles into the view class it first renders in, so the
   # views and the controller read their own resolvers.
-  files = { "boards/_seen.html.erb" => seen, "application/_seen.html.erb" => "application", "application/_fallback.html.erb" => "fallback" }
+  files = { "boards/_seen.html.erb" => seen, "application/_seen.html.erb" => "application", "application/_fallback.html.erb" => "fallback",
+            "boards/assigned.html.erb" => "<%= render @above %><%= render partial: @below %>" }
   resolver = ActionView::FixtureResolver.new(files)
   view_class = ActionView::Base.with_empty_template_cache
   new_view = -> { view_class.new(ActionView::LookupContext.new([resolver], {}, %w[boards application]), {}, nil) }
@@ -62,6 +63,18 @@ Contracts::Conformance.run("partial_renders", on: :archives, dependencies_of: %w
       [form, !pages.empty? && pages.all? { _1.end_with?("|#{controller.object_id}|true") }]
     end
   end
+  # A template renders a name the controller wrote to its variables, as
+  # a hash with partial: and as the name itself.
+  assigned = check.observing do
+    controller = boards.new
+    controller.set_request!(ActionDispatch::TestRequest.create)
+    controller.set_response!(ActionDispatch::TestResponse.new)
+    controller.instance_variable_set(:@above, { partial: "boards/seen" })
+    controller.instance_variable_set(:@below, "seen")
+    controller.render(template: "boards/assigned")
+    pages = Array(controller.response_body).join.split(";")
+    pages.size == 2 && pages.all? { _1.end_with?("|#{controller.object_id}|true") }
+  end
   prefixes = check.observing { boards.new.lookup_context.prefixes }
-  check.saw(view: from_view, controller: from_controller, prefixes:)
+  check.saw(view: from_view, controller: from_controller, assigned:, prefixes:)
 end

@@ -31,4 +31,8 @@ class PartialRendersTest < Minitest::Test
     seen = { **SEEN, controller: SEEN[:controller].merge("collection" => false) }
     assert_raises(RuntimeError) { written("partial_renders", text: BEFORE, sources: SOURCES, seen:) }
   end
+
+  def test_a_view_without_the_controller_variables_stops_the_run
+    assert_raises(RuntimeError) { written("partial_renders", text: BEFORE, sources: SOURCES, seen: { **SEEN, assigned: false }) }
+  end
 end

@@ -81302,6 +81302,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/abstract_controller/rendering.rb",
+      "key": "AbstractController::Rendering#view_assigns@0",
+      "digest": "549854fdcc55c90a954e82a6a974e541fbbd94713f8ffa02ccdea05873c0687a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal.rb",
       "key": "ActionController::Metal#dispatch@0",
       "digest": "66ab45cabbc7908d5c0943eb0e66a483dc537d4dbce6739098e54b85ef857dad",
@@ -81512,6 +81521,15 @@
       "path": "lib/action_dispatch/testing/test_process.rb",
       "key": "ActionDispatch::TestProcess#session@0",
       "digest": "0bd17c504a058d640eb4be674b9b96a0ca7ad69dd30c14a9c4f2c66bf0154456",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/base.rb",
+      "key": "ActionView::Base#assign@0",
+      "digest": "4ce054f91a55cdaecf5f2ce0f5ddd0aaa60c8068637abd8353fed7c1a0906993",
       "state": "active",
       "detail": null
     },

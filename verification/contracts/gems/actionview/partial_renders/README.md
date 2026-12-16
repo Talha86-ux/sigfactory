@@ -1,30 +1,32 @@
 # Partial renders
 
-Where a partial runs when Action View's own render renders it by a name written as a literal: `render "total"` and `render partial: "orders/total"` in a template, with or without `object:` and `collection:`, and `render partial: "orders/total"` in a controller or a mailer.
+Where a partial runs when Action View's own render renders it by a name written as a literal: `render "total"` and `render partial: "orders/total"` in a template, with or without `object:` and `collection:`, and `render partial: "orders/total"` in a controller or a mailer. Also a name a controller writes to an instance variable as a literal, which its template renders with `render @above` or `render partial: @above`.
 
 ## What it gives
 
 - In a view, `render` passes the view itself to the renderer: a String as `partial:`, and a Hash as it is. The renderer picks the partial, object, or collection renderer for a String partial, and each one renders the template with the view it was given. So the partial runs in the view of the template that renders it.
 - In a controller or a mailer, `render` reaches `render_to_body` and `_render_template`, which render the options with the view that `view_context` makes: an instance of the owner's `view_context_class`. So the partial runs in that owner's view.
 - A name with no slash is looked for in the lookup context's prefixes: the controller's `controller_path`, then each superclass's down to the first abstract one.
-- The gem then reads a partial that a template, a controller, or a mailer renders by a literal name in the views of each of them.
+- A controller hands its instance variables, but the protected ones, to the view that `view_context` makes (`view_assigns`), and the view sets each of them on itself (`assign`). So a template that renders a variable renders the name its controller wrote, in that controller's view.
+- The gem then reads a partial that a template, a controller, or a mailer renders by a literal name in the views of each of them, and a partial whose name a controller writes to a variable that a template renders in that controller's view.
 
 ## What the gem ships
 
-The contract writes no signature. It ships as a contract that `renders` through `ActionView::Helpers::RenderingHelper#render`: its premises are the methods below, and the gem reads such a partial in the views of what renders it only where the app holds the reviewed bodies of all of them. Elsewhere the partial runs in the view of no one owner, and `sigfactory untyped` gives the reason, which names the method that the app holds another body of. A partial that Turbo's stream actions render is read in the views of the templates that stream it only where this contract stands too.
+The contract writes no signature. It ships as a contract that `renders` through `ActionView::Helpers::RenderingHelper#render`: its premises are the methods below, and the gem reads such a partial in the views of what renders it only where the app holds the reviewed bodies of all of them. Elsewhere the checker does not read the partial, and `sigfactory untyped` gives the reason, which names the method that the app holds another body of. A partial that Turbo's stream actions render is read in the views of the templates that stream it only where this contract stands too.
 
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked actionview: the render helper, the view's renderer, the renderer's dispatch to the partial, object, and collection renderers, each renderer's call of the template with the view, the collection cache's block, a controller's `render_to_body`, `_render_template`, and `view_context`, and the prefixes of the lookup context.
 - The marker lines in the locked actionpack: the controller's `render` and `render_to_body` along the modules that Action Controller stacks on them, which pass a partial render on unchanged.
-- `partial_renders_conformance.rb` runs on the locked archives of actionview and actionpack. It renders a partial that writes the id of its view through each form, from a view of its own and from a controller of its own with a made-up controller path. It sees that the partial ran with the very view that rendered it, or with a view of the controller's view class, and that the controller's prefixes are its own path and then its superclass's.
+- `partial_renders_conformance.rb` runs on the locked archives of actionview and actionpack. It renders a partial that writes the id of its view through each form, from a view of its own and from a controller of its own with a made-up controller path. It sees that the partial ran with the very view that rendered it, or with a view of the controller's view class, and that the controller's prefixes are its own path and then its superclass's. It also renders a template of the controller that renders two variables the controller wrote, one a Hash with `partial:` and one a bare name, and sees both partials run with the controller's view.
 
 ## What it assumes
 
 - The name of the partial is a literal the code writes, so the partial is the one the name finds.
 - A render given a `layout:` or a block renders the partial in the same view, which the conformance does not see.
 - No file of the app defines `render`, `render_to_body`, or `view_context` again.
+- A variable a template renders holds a name its controller wrote as a literal, and nothing else sets it, as `instance_variable_set` would. Reflect gives the variable no partial when any write of it is not a literal, is outside a controller that owns templates, or is in a controller another owner inherits from.
 
-Reflect finds a name with no slash in the folder of the template that renders it, and then in application/. That is the controller's first prefix for a template in its controller's folder, but not for a shared partial or a controller under another base.
+Reflect finds a name with no slash in the prefixes of the owner that renders it, and, where that owner is not known, in the folder of the caller and then in application/.
 
 The contract has no Lean model: it gives no type, only the view a partial is read in, and the conformance sees that view.

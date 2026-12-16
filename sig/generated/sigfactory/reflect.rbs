@@ -577,6 +577,51 @@ module Sigfactory
     # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[String?, String?]]]
     def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[ String?, String? ]]]
 
+    # The partials a template renders through an instance variable, as
+    # `render @above` or `render partial: @above`, each as a call of the
+    # controller that writes the name: the controller hands its variables
+    # to its view, and the partial runs in that view. Each write of such a
+    # variable must be a literal: a name, or a hash with a literal
+    # `partial:`, which `render @x` renders. Any other
+    # write, a write outside a controller that owns templates, or one in a
+    # controller that another owner inherits from leaves the variable out:
+    # a name could then reach a view that no write says.
+    # @rbs root: String
+    # @rbs facts: Array[Hash[Symbol, untyped]]
+    # @rbs owners: Hash[String, String]
+    # : (String, Array[Hash[Symbol, untyped]], Hash[String, String]) -> Array[[String, String?, String?, String]]
+    def self.assigned: (String, Array[Hash[Symbol, untyped]], Hash[String, String]) -> Array[[ String, String?, String?, String ]]
+
+    # The class of an owner by its name, nil when the app has none.
+    # @rbs owner: String
+    # : (String) -> untyped
+    def self.owner_class: (String) -> untyped
+
+    # Each instance variable a template renders, as `render @x` or
+    # `render partial: @x`.
+    # @rbs node: untyped
+    # @rbs found: Set[String]
+    # : (untyped, Set[String]) -> Set[String]
+    def self.rendered_variables: (untyped, Set[String]) -> Set[String]
+
+    # The name of an instance variable a node reads, else nil.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def self.instance_variable: (untyped) -> String?
+
+    # Each write of an instance variable in a tree, with the value of a
+    # plain assignment, or nil for any other write (`||=`, a multiple
+    # assignment), whose value is not one literal.
+    # @rbs node: untyped
+    # @rbs found: Array[[String, untyped]]
+    # : (untyped, ?Array[[String, untyped]]) -> Array[[String, untyped]]
+    def self.variable_writes: (untyped, ?Array[[ String, untyped ]]) -> Array[[ String, untyped ]]
+
+    # The literal `partial:` of a hash literal, else nil.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def self.partial_option: (untyped) -> String?
+
     # The partial a name finds: a name with a folder in that folder, and a
     # bare name in the first of the folders that holds it.
     # @rbs name: String

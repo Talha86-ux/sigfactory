@@ -7,6 +7,11 @@ require_relative "dashboard"
 # The page and the badges from invented lines of kpi.jsonl: a number, a
 # number the run does not have, and a failed run.
 class DashboardTest < Minitest::Test
+  def test_a_request_for_a_type_counts_as_graded
+    counts = { "places" => 4, "real" => 1, "false" => 0, "unsure" => 1, "asks" => 1, "ungraded" => 1 }
+    assert_equal [0.75, nil], Dashboard.graded.call("check" => counts)
+  end
+
   def line(run, targets) = "#{JSON.generate("run" => run, "sigfactory" => "a" * 40, "targets" => targets)}\n"
 
   def kpi(share, false_lines: nil)

@@ -45,7 +45,7 @@ class KpiTest < Minitest::Test
       assert_equal({ "methods" => 10, "fixed_names" => 3, "renamable" => 6, "free_renamable" => 5, "share_of_all" => 0.6,
                      "share_of_free" => 0.7143, "goal_share_of_free" => 0.9 }, kpi["rename"])
       assert_equal [nil, 1, 3], kpi["check"].values_at("lines", "switches_off", "types_from_bodies")
-      assert_equal %w[false lines places real ungraded unsure], kpi["check"]["reasons"].keys.sort, "the graded counts say why they are missing"
+      assert_equal %w[asks false lines places real ungraded unsure], kpi["check"]["reasons"].keys.sort, "the graded counts say why they are missing"
       assert_equal({ "signature_lines" => 3, "methods_typed" => 4 }, kpi["hand_written"], "only the app's own lines, without comments")
       assert_equal({ "methods" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1, "untyped_calls" => 31 }, kpi["types"])
       assert_equal 4, kpi["refusals"]["refused"]
@@ -78,7 +78,7 @@ class KpiTest < Minitest::Test
                                   gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
       document["full_check"] = { "status" => 0, "lines" => 3, "places" => 3, "groups" => 0 }
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: diagnostics, ledger:)
-      assert_equal({ "lines" => 3, "places" => 3, "real" => 0, "false" => 1, "unsure" => 0, "ungraded" => 2, "switches_off" => 1,
+      assert_equal({ "lines" => 3, "places" => 3, "real" => 0, "false" => 1, "unsure" => 0, "asks" => 0, "ungraded" => 2, "switches_off" => 1,
                      "types_from_bodies" => 3 }, kpi["check"])
 
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: diagnostics, ledger: nil)
@@ -108,7 +108,7 @@ class KpiTest < Minitest::Test
       document["full_check_tests"] = { "status" => 0, "lines" => 2, "places" => 2, "groups" => 0, "seconds" => 40 }
       tests = [place, place.merge("line" => 3, "message" => "no box")]
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check_tests: tests, ledger:)
-      assert_equal({ "lines" => 2, "places" => 2, "real" => 0, "false" => 1, "unsure" => 0, "ungraded" => 1 }, kpi["check_tests"])
+      assert_equal({ "lines" => 2, "places" => 2, "real" => 0, "false" => 1, "unsure" => 0, "asks" => 0, "ungraded" => 1 }, kpi["check_tests"])
       assert_equal Kpi::BOTH_SWITCHES, kpi["check"]["reasons"]["lines"]
 
       document["full_check_tests"] = { "status" => 1 }

@@ -33,19 +33,20 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 | --- | --- |
 | `lines` | The lines with every switch on: `types_from_bodies` and `check_templates` (`full_check.rb`, in the daily run) |
 | `places` | The places of those lines: a line that one finding repeats at other places counts once in `lines` and at each place here |
-| `real`, `false`, `unsure`, `ungraded` | The places by the verdict the ledger of graded check lines gives them. They add up to `places` |
+| `real`, `false`, `unsure`, `asks`, `ungraded` | The places by the verdict the ledger of graded check lines gives them. They add up to `places` |
 | `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
 | `types_from_bodies` | The lines with types from bodies on |
 
 The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
+Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. The warning stays in the check.
 A place keeps its verdict while its file, its diagnostic, its column from the first non-blank character, and the text of its line and the lines on each side stay the same; the line number is not part of it.
 So a line that moved keeps its verdict, and a place whose code changed is `ungraded` until someone grades it again.
 A place in a template at line 0, whose line the template's handler did not give, stands on the text of the whole file.
-To grade, list the ungraded places of a run's `full_check.json` with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, or `unsure`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
+To grade, list the ungraded places of a run's `full_check.json` with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, `unsure`, or `asks`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
 
 ### The tests (`check_tests`)
 
-The same keys as `lines`, `places`, `real`, `false`, `unsure`, and `ungraded` above, for the places in `test/` and `spec/` only, with `check_tests` on too (`full_check.rb --tests`, after the app's check).
+The same keys as `lines`, `places`, `real`, `false`, `unsure`, `asks`, and `ungraded` above, for the places in `test/` and `spec/` only, with `check_tests` on too (`full_check.rb --tests`, after the app's check).
 They stay apart from `check` until they are graded, so the goal does not move with lines no one has read.
 The ledger keys them as it keys the app's, and `numbers.rb` says how long that check took (`full_check_tests.seconds`).
 

@@ -29,7 +29,8 @@
 # With --full-check, it also reads full_check.rb's output: the target
 # checked with both types_from_bodies and check_templates on. With
 # --ledger, the ledger of graded check lines (ledger.rb) gives each place
-# of that check its verdict, or none when no one graded it yet. With
+# of that check its verdict, or none when no one graded it yet. Both
+# checks count requests for a type under asks, separately from errors. With
 # --full-check-tests, it reads full_check.rb --tests: the places in test/
 # and spec/ with check_tests on too, which the tests' own KPI counts apart
 # from the app's.

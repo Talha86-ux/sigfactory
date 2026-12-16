@@ -111,7 +111,7 @@ module Kpi
   # are graded, so the goal-1 numbers do not move with ungraded lines.
   def self.all_on(full, diagnostics, ledger, target, target_dir, absent: BOTH_SWITCHES, failed: FULL_FAILED)
     counted = %w[lines places]
-    graded = %w[real false unsure ungraded]
+    graded = Ledger::VERDICTS + ["ungraded"]
     why = if full.nil? then absent
           elsif full["status"] != 0 || diagnostics.nil? then failed
           end

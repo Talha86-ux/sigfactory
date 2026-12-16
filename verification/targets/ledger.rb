@@ -2,7 +2,7 @@
 
 # The ledger of graded check lines: what a person or an agent decided
 # about each place `sigfactory check` prints with every switch on (real,
-# false, or unsure), so that a later run counts its verdicts without a
+# false, unsure, or asks for a type), so that a later run counts its verdicts without a
 # second grading.
 #
 #   ruby verification/targets/ledger.rb add <ledger.jsonl> <target> <checkout> --by NAME [--at TIME] < comment
@@ -28,7 +28,7 @@ require "json"
 require "time"
 
 module Ledger
-  VERDICTS = %w[real false unsure].freeze
+  VERDICTS = %w[real false unsure asks].freeze
   NEEDED = %w[target path line code message verdict].freeze
   COLUMNS = %w[target path line code message verdict cause ticket column source].freeze
 
@@ -69,7 +69,16 @@ module Ledger
   def self.read(path) = File.file?(path) ? File.readlines(path, chomp: true).reject(&:empty?).map { JSON.parse(_1) } : []
 
   # The verdict of each key, for one target.
-  def self.verdicts(entries, target) = entries.select { _1["target"] == target }.to_h { [_1.fetch("key"), _1.fetch("verdict")] }
+  # An empty literal warning asks for a type. Count it apart even when
+  # the grader marked the code correct. A changed place still has to
+  # match a ledger key before it gets any verdict.
+  def self.verdicts(entries, target)
+    entries.select { _1["target"] == target }.to_h do |entry|
+      grade = entry.fetch("verdict")
+      grade = "asks" if grade == "false" && entry["code"] == "Ruby::UnannotatedEmptyCollection"
+      [entry.fetch("key"), grade]
+    end
+  end
 
   # The rows of every ```tsv table in a text, as hashes by column.
   def self.tables(text)

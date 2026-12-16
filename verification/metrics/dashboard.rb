@@ -62,8 +62,8 @@ module Dashboard
       found = kpi[group] || {}
       # The verdicts count places, which a repeated finding has several of.
       lines = found["places"]
-      graded = %w[real false unsure].map { found[_1] }
-      next [graded.sum.to_f / lines, nil] if lines&.positive? && graded.none?(&:nil?)
+      ungraded = found["ungraded"]
+      next [(lines - ungraded).to_f / lines, nil] if lines&.positive? && ungraded
 
       [nil, found.dig("reasons", "false") || found.dig("reasons", "lines")]
     end

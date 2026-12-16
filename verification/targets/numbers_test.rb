@@ -118,6 +118,7 @@ class NumbersTest < Minitest::Test
                                       "--ledger", "#{dir}/ledger.jsonl"], &:read))
       assert_equal({ "status" => 0, "places" => 2, "lines" => 1, "groups" => 1 }, document["full_check"])
       assert_equal [1, 2], document.dig("kpi", "check").values_at("lines", "places")
+      assert_equal Kpi::NO_CHECKOUT, document.dig("kpi", "check", "reasons", "asks")
       assert_equal Kpi::NO_CHECKOUT, document.dig("kpi", "check", "reasons", "ungraded"), "the invented target has no checkout here"
 
       document = JSON.parse(IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--full-check", "#{dir}/none.json", "0"], &:read))

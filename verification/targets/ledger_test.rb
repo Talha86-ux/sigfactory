@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require "tmpdir"
+require "hegel"
 require "fileutils"
 require "json"
 require "open3"
@@ -11,6 +12,8 @@ require_relative "ledger"
 # the code around it stays, wherever its line moves, and loses it when
 # the code changes.
 class LedgerTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   CRATE = <<~RUBY
     class Crate
       def weight
@@ -46,6 +49,41 @@ class LedgerTest < Minitest::Test
     Ledger.count(diagnostics, target: "parcels", checkout: Ledger::Checkout.new("#{dir}/parcels"), entries: Ledger.read("#{dir}/ledger.jsonl"))
   end
 
+  def test_every_place_keeps_one_grade
+    Dir.mktmpdir do |dir|
+      shop(dir)
+      entries, = add(dir, comment(row, row(message: "type needed", verdict: "asks")))
+      diagnostics = [diagnostic(3), diagnostic(3, "type needed"), diagnostic(3, "different")]
+      Hegel.test(test_cases: 30, seed: 10) do |tc|
+        sizes = diagnostics.map { tc.draw(integers(min_value: 0, max_value: 8)) }
+        places = diagnostics.zip(sizes).flat_map { |place, size| [place] * size }
+        counts = Ledger.count(places, target: "parcels", checkout: Ledger::Checkout.new("#{dir}/parcels"), entries:)
+        assert_equal sizes, counts.values_at("false", "asks", "ungraded")
+        assert_equal places.size, counts.values.sum
+      end
+    end
+  end
+
+  def test_a_request_for_a_type_still_needs_a_matching_place
+    Dir.mktmpdir do |dir|
+      shop(dir, "class Crate\n  def labels\n    names = []\n  end\nend\n")
+      code = "Ruby::UnannotatedEmptyCollection"
+      message = "Empty array doesn't have type annotation"
+      place = diagnostic(3, message).merge("id" => code)
+      grade = row(message:, source: "names = []", verdict: "asks")
+      grade[3] = code
+      grade[6] = "needs an element type"
+      _, refused = add(dir, comment(grade))
+      assert_empty refused
+      assert_equal [1, 0], count(dir, [place]).values_at("asks", "false")
+      grade[5] = "false"
+      add(dir, comment(grade))
+      assert_equal [1, 0], count(dir, [place]).values_at("asks", "false")
+      shop(dir, "class Crate\n  def labels\n    values = []\n  end\nend\n")
+      assert_equal [0, 1], count(dir, [place]).values_at("asks", "ungraded")
+    end
+  end
+
   def test_a_line_that_moved_keeps_its_verdict
     Dir.mktmpdir do |dir|
       shop(dir)
@@ -55,7 +93,7 @@ class LedgerTest < Minitest::Test
                    entries.map { _1.values_at("path", "line", "verdict", "cause", "ticket", "graded_by", "source") }
 
       shop(dir, "# A crate.\n\nmodule Parcels\n#{CRATE.gsub(/^/, "  ")}end\n")
-      assert_equal({ "real" => 0, "false" => 1, "unsure" => 0, "ungraded" => 0 }, count(dir, [diagnostic(6, column: 6)]),
+      assert_equal({ "real" => 0, "false" => 1, "unsure" => 0, "asks" => 0, "ungraded" => 0 }, count(dir, [diagnostic(6, column: 6)]),
                    "three lines down and two columns in, the place is the same")
     end
   end
@@ -102,7 +140,7 @@ class LedgerTest < Minitest::Test
       shop(dir)
       entries, refused = add(dir, comment(row(source: "grams.floor"), row(verdict: "maybe"), row(line: 9),
                                           row.tap { _1[0] = "crates" }, row(message: "no volume")))
-      assert_equal ["the checkout's line is not the graded source", "verdict \"maybe\" is not one of real, false, unsure",
+      assert_equal ["the checkout's line is not the graded source", "verdict \"maybe\" is not one of real, false, unsure, asks",
                     "the checkout's app/models/crate.rb has no line 9", "another target"], refused.map { _1["why"] }
       assert_equal ["no volume"], entries.map { _1["message"] }
     end

@@ -1644,6 +1644,8 @@
         "ActionView::Helpers::RenderingHelper#render"
       ],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },

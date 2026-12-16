@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A spec helper that chooses `config.mock_with :rspec` now brings the adapter's mock methods into example groups when it loads RSpec Core or Rails. The checker leaves a choice it cannot read alone.
+
 - Integration tests now have request and response when the runner forwards both names to the session. Their results stay untyped because a fresh session has neither value. Contracts format 16 records which reader each name needs.
 
 - `first`, `last`, and `take` on a model, its relation, and its collection keep their types only where the app holds the bodies of Active Record that sigfactory checked for them. Where it holds others, or defines one of these methods itself, the method is untyped, and `sigfactory untyped` says why.

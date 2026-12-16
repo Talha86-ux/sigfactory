@@ -461,6 +461,9 @@ def self.check_db = @check_db
           next entry.merge(gem: spec.name, error: e.class.name)
         end
         answering = modules.select { reader.holds?(_1) } - given
+        if feature == "rspec/core/mocking_adapters/rspec" && !reader.rspec_mocks?
+          next entry.merge(gem: spec.name, skipped: "the adapter does not include the mock methods")
+        end
         given.concat(answering)
         described = reader.outside([], declared, answering).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
@@ -2790,6 +2793,14 @@ def self.check_db = @check_db
       # @rbs name: String
       #: (String) -> bool
       def holds?(name) = !lookup(name).nil?
+
+      # A require can load the module without mixing it into the adapter.
+      #: () -> bool
+      def rspec_mocks?
+        adapter = lookup("RSpec::Core::MockingAdapters::RSpec")
+        methods = lookup("RSpec::Mocks::ExampleMethods")
+        !!(adapter && methods && adapter.include?(methods))
+      end
 
       private
 

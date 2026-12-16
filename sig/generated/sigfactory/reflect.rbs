@@ -1201,6 +1201,10 @@ module Sigfactory
       # : (String) -> bool
       def holds?: (String) -> bool
 
+      # A require can load the module without mixing it into the adapter.
+      # : () -> bool
+      def rspec_mocks?: () -> bool
+
       private
 
       # What the autoloaders load from the app's directories. A directory

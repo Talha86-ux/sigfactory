@@ -229,6 +229,49 @@ module Sigfactory
       end
     end
 
+    # A helper can choose the adapter without requiring rspec/mocks.
+    # Only the configuration block's own parameter makes that choice.
+    # A second call, even in a branch, leaves the choice open.
+    # @rbs program: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> Symbol?
+    def self.mock_choice(program)
+      writes = [] #: Array[Symbol]
+      queue = [program] #: Array[Prism::Node]
+      calls = [] #: Array[Prism::CallNode]
+      while (current = queue.pop)
+        case current
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
+          writes << current.name
+        when Prism::CallNode
+          calls << current if current.name == :mock_with
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      return nil if calls.empty?
+      return :unknown unless calls.size == 1
+
+      call = calls.fetch(0)
+      args = call.arguments&.arguments || []
+      arg = args.first
+      receiver = call.receiver
+      return :unknown unless args.size == 1 && arg.is_a?(Prism::SymbolNode) && arg.unescaped == "rspec" && receiver.is_a?(Prism::LocalVariableReadNode)
+
+      program.statements.body.each do |node|
+        next unless node.is_a?(Prism::CallNode) && configure?(node)
+
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode)
+
+        config = block.parameters.is_a?(Prism::BlockParametersNode) ? block.parameters.parameters&.requireds&.first : nil
+        body = block.body
+        next unless config.is_a?(Prism::RequiredParameterNode) && receiver.name == config.name && body.is_a?(Prism::StatementsNode)
+
+        return :rspec if body.body.include?(call) && !writes.include?(config.name)
+      end
+      :unknown
+    end
+
     # The framework options a file sets to anything but `:rspec` alone,
     # such as `config.mock_with :mocha`, in an `RSpec.configure` block at
     # the top of the file.

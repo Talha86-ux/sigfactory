@@ -54,6 +54,21 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  def test_the_adapter_supplies_mocks_without_a_require_of_mocks
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "spec"))
+      File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\n")
+      %w[:rspec :mocha choice].each do |choice|
+        File.write(File.join(dir, "spec/spec_helper.rb"), "RSpec.configure { |c| c.mock_with #{choice} do |m| m.verify_partial_doubles = true end }\n")
+        status, out, err = Shop.sigfactory(dir, "facts")
+        assert_equal 0, status, [out, err].join("\n---\n")
+        rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))["test_libraries"]
+        assert_equal choice == ":rspec", rows.flat_map { _1.fetch("modules") }.include?("RSpec::Mocks::ExampleMethods"), rows.map { _1.except("outside") }.inspect
+      end
+    end
+  end
+
   # Every matcher and mock the spec calls passes; the one missing name is
   # refused. Where a file names another mock framework, the mocks are not
   # mixed in, and each call of them is refused.

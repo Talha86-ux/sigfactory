@@ -320,12 +320,16 @@ module Sigfactory
     #: () -> Array[[String, String]]
     def test_requires
       found = {} #: Hash[String, String]
+      mocks = {} #: Hash[String, Symbol]
       queue = TEST_HELPERS.select { File.file?(File.join(@root, _1)) }
       read = Set.new #: Set[String]
       while (path = queue.shift)
         next unless read.add?(path)
 
-        Specs.requires(Prism.parse_file(File.join(@root, path)).value).each do |kind, name|
+        program = Prism.parse_file(File.join(@root, path)).value
+        choice = Specs.mock_choice(program)
+        mocks[path] = choice if choice
+        Specs.requires(program).each do |kind, name|
           if kind == :require
             found[name] ||= path
           else
@@ -335,6 +339,13 @@ module Sigfactory
             queue << relative if relative != full && relative.start_with?("test/", "spec/") && File.file?(full)
           end
         end
+      end
+      # Ask for the file the chosen adapter loads in the same isolated
+      # reader as the literal requires. Its presence in the lock says
+      # nothing about the choice.
+      helper = mocks.keys.first
+      if helper && mocks.values == [:rspec] && (found.key?("rspec/rails") || found.key?("rspec/core"))
+        found["rspec/core/mocking_adapters/rspec"] ||= helper
       end
       found.to_a
     end
@@ -436,6 +447,7 @@ module Sigfactory
           program = Prism.parse(text).value
           included.concat(Specs.included(program))
           others.concat(Specs.other_frameworks(program))
+          others << :mock_with if text.include?("mock_with") && Specs.mock_choice(program) == :unknown
         end
         derived ||= checking.include?(path) && text.include?("define_derived_metadata")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)

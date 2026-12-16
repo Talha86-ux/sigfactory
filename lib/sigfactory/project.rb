@@ -891,7 +891,7 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs &unknown: (untyped, untyped, Integer?) -> bool
     #: (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
-    def unknown_input(node, &unknown)
+    def unknown_write_input(node, &unknown)
       return unless node.is_a?(::Parser::AST::Node)
 
       loop do
@@ -1308,7 +1308,7 @@ module Sigfactory
       input = nil #: String?
       if type == "untyped"
         rhs = written_value(node, parents[node])
-        input = unknown_input(rhs) { |part, _, _| untyped?(part, typing) }
+        input = unknown_write_input(rhs) { |part, _, _| untyped?(part, typing) }
       end
       found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton, built: built, input: input)
     rescue Steep::Typing::UnknownNodeError

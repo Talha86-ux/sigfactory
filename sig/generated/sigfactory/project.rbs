@@ -496,7 +496,7 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs &unknown: (untyped, untyped, Integer?) -> bool
     # : (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
-    def unknown_input: (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
+    def unknown_write_input: (untyped) { (untyped, untyped, Integer?) -> bool } -> String?
 
     # The source of the expression a method body ends with, on one line, or
     # nil when the body is empty.

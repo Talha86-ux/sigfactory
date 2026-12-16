@@ -334,7 +334,7 @@ module Sigfactory
         next unless node.type == :ivasgn && wanted.include?(place(node))
 
         value = written_value(node, parents[node])
-        input = unknown_input(value) do |part, call, index|
+        input = unknown_write_input(value) do |part, call, index|
           if call
             entry = entry_of(file, call)
             (index ? entry&.dig("arguments", index, "type") : entry&.fetch("receiver_type", nil)) == "untyped"

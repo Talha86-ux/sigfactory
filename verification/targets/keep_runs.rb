@@ -55,19 +55,24 @@ module KeepRuns
   end
 
 # Adds the run to kpi.jsonl, first seeding the file from the kept runs
-# before this one when it is missing. A run already there is not added
-# again.
-def self.remember(folder, run, documents)
+# before this one when it is missing. Each target's measure keeps its
+# document alone, so the run's line is written again from every document
+# the run's folder holds, in the place the run's first target gave it.
+def self.remember(folder, run, _documents)
   path = File.join(folder, HISTORY)
   unless File.exist?(path)
     older = Dir.children(File.join(folder, "runs")).select { _1.match?(RUN) && _1 < run }.sort
-    lines = older.map { line(_1, Dir[File.join(folder, "runs", _1, "*.json")].sort.map { |file| JSON.parse(File.read(file)) }) }
+    lines = older.map { line(_1, kept(folder, _1)) }
     File.write(path, lines.map { "#{JSON.generate(_1)}\n" }.join)
   end
-  return if File.foreach(path).any? { JSON.parse(_1)["run"] == run }
-
-  File.open(path, "a") { _1.write("#{JSON.generate(line(run, documents))}\n") }
+  now = "#{JSON.generate(line(run, kept(folder, run)))}\n"
+  lines = File.readlines(path)
+  at = lines.index { JSON.parse(_1)["run"] == run }
+  at ? lines[at] = now : lines << now
+  File.write(path, lines.join)
 end
+
+def self.kept(folder, run) = Dir[File.join(folder, "runs", run, "*.json")].sort.map { JSON.parse(File.read(_1)) }
 
 # One line of kpi.jsonl. A document numbers.rb wrote before it wrote
 # `kpi` gets the KPIs kpi.rb can give from the document alone.

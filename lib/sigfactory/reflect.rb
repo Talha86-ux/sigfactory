@@ -924,11 +924,18 @@ def self.spec_constants = @spec_constants
         next [] unless Sigfactory.check_config && defined?(Rails::Railtie)
 
         app = Rails.application
-        next [] unless app && !application_object
-        next [] unless app.public_method(:configure) == Rails::Railtie.instance_method(:configure).bind(app)
-        next [] unless app.method(:instance_eval) == BasicObject.instance_method(:instance_eval).bind(app)
+        next [] unless app
+        # The signature lives on the named class. An object with its own
+        # methods can inherit it only if both lookups agree with Rails.
+        base = Object.instance_method(:class).bind_call(app)
+        configure = Rails::Railtie.instance_method(:configure).bind(app)
+        evaluate = BasicObject.instance_method(:instance_eval).bind(app)
+        next [] unless base.public_instance_method(:configure).bind(app) == configure
+        next [] unless base.instance_method(:instance_eval).bind(app) == evaluate
+        next [] unless Object.instance_method(:public_method).bind_call(app, :configure) == configure
+        next [] unless Object.instance_method(:method).bind_call(app, :instance_eval) == evaluate
 
-        name = Module.instance_method(:name).bind_call(app.class)
+        name = Module.instance_method(:name).bind_call(base)
         name ? [{ "application" => name }] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]

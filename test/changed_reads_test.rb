@@ -13,6 +13,9 @@ class ChangedReadsTest < Minitest::Test
   PATH = "app/models/crate.rb"
   PURE = Set["::Crate::_Record#box"].freeze
   READ_ONLY = Set["::Crate::_Record#label"].freeze
+  # A writer of a column that keys box changes box; one of another column
+  # changes that column alone.
+  WRITES = { "::Crate#box_id=" => Set["box_id", "box"], "::Crate#note=" => Set["note"] }.freeze
 
   # Each call of the text as the checker would answer it, with every
   # call on a read of box given a receiver without nil.
@@ -20,7 +23,7 @@ class ChangedReadsTest < Minitest::Test
     found = []
     walk = lambda do |node|
       if node.is_a?(Prism::CallNode)
-        reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"] }.fetch(node.name, [])
+        reached = { box: ["::Crate::_Record#box"], label: ["::Crate::_Record#label"], "box_id=": ["::Crate#box_id="], "note=": ["::Crate#note="] }.fetch(node.name, [])
         narrowed = node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :box
         found << Sigfactory::Parameters::Call.new(
           path: PATH, line: node.location.start_line, name: node.name.to_s, kind: "typed", receiver: nil,
@@ -35,7 +38,7 @@ class ChangedReadsTest < Minitest::Test
 
   def reads(body)
     text = "class Crate\n  attr_reader :weight\n\n  def pack(crate)\n#{body.gsub(/^/, "    ")}  end\nend\n"
-    Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY).map(&:message)
+    Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY, WRITES).map(&:message)
   end
 
   def test_a_read_with_nothing_between_is_kept
@@ -60,6 +63,15 @@ class ChangedReadsTest < Minitest::Test
     assert_equal ["Crate#box can be nil here. It was checked on line 5, but the call box= on line 8 can change it."],
                  reads("return unless box\n[1].each do\n  box.open\n  self.box = nil\nend\n")
     assert_empty reads("[1].each do\n  next unless box\n  box.open\n  self.box = nil\nend\n")
+  end
+
+  def test_a_writer_changes_only_the_readers_it_writes
+    assert_empty reads("return unless box\nself.note = \"x\"\nbox.open\n")
+    assert_empty reads("return unless crate.box\ncrate.note = \"x\"\ncrate.box.open\n")
+    assert_equal ["Crate#box can be nil here. It was checked on line 5, but the call box_id= on line 6 can change it."],
+                 reads("return unless box\nself.box_id = nil\nbox.open\n")
+    assert_equal ["Crate#box can be nil here. It was checked on line 5, but the call box_id= on line 6 can change it."],
+                 reads("return unless crate.box\ncrate.box_id = nil\ncrate.box.open\n")
   end
 
   def test_a_read_the_checker_did_not_narrow_is_left_to_the_checker

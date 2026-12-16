@@ -594,6 +594,55 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  # A column write between the test of a belongs_to and its read, in the
+  # model's own methods, where the checker keeps the test across a call on
+  # self: a write of another column leaves the loaded target, a write of
+  # its key makes the reader load it again.
+  WRITES = <<~RUBY.gsub(/^(?=.)/, "  ")
+
+      def noted
+        return unless coupon
+        self.note = "kept"
+        coupon.code
+      end
+
+      def moved
+        return unless coupon
+        self.coupon_id = nil
+        coupon.code
+      end
+  RUBY
+
+  def test_the_shipped_contracts_let_a_write_of_another_column_keep_a_tested_belongs_to
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      order = File.join(dir, "app/models/order.rb")
+      text = File.read(order)
+      File.write(order, text.sub(/\nend\n\z/) { "\n#{WRITES}end\n" })
+      first = text.lines.size + 2
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/order.rb")
+      assert_equal ["app/models/order.rb:#{first + 8}:4: [error] Order#coupon can be nil here. " \
+                    "It was checked on line #{first + 6}, but the call coupon_id= on line #{first + 7} can change it."],
+                   out.lines.grep(/can be nil here/).map(&:chomp)
+
+      # Where the writer is not the body the contract checked, any call
+      # can change the record.
+      Probe.write(dir, "config/initializers/loud_write.rb", <<~RUBY)
+        module LoudWrite
+          def _write_attribute(name, value) = super
+        end
+
+        ActiveSupport.on_load(:active_record) { ActiveRecord::AttributeMethods::Write.prepend(LoudWrite) }
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/order.rb")
+      assert_equal ["app/models/order.rb:#{first + 2}", "app/models/order.rb:#{first + 8}"], out.lines.grep(/can be nil here/).map { _1[/\A[^:]+:\d+/] }
+    end
+  end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

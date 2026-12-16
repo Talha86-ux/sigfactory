@@ -23,12 +23,14 @@ module Sigfactory
   # that test and the read there is a change of the receiver: a call on it
   # that is not known to change nothing (a writer, reload, update, save,
   # or any method of the app), a new value of its variable, yield, or
-  # super. When the read is inside a loop or a block that the test is not
-  # in, a change anywhere in that loop or block counts, since it can run
-  # before the next read. Where the read is the receiver of a call, it is
-  # named only when the checker gave that call a receiver without nil,
-  # which says that the test narrowed it. A record that reaches a method as
-  # an argument is not followed.
+  # super. A writer that the caller says changes only some readers, as a
+  # column writer of Rails changes its column and the belongs_to keyed by
+  # it, is a change of those alone. When the read is inside a loop or a
+  # block that the test is not in, a change anywhere in that loop or block
+  # counts, since it can run before the next read. Where the read is the
+  # receiver of a call, it is named only when the checker gave that call a
+  # receiver without nil, which says that the test narrowed it. A record
+  # that reaches a method as an argument is not followed.
   #
   # It is pure: the app's Ruby texts, the calls the checker found in them,
   # and the methods the signatures declare pure or without effect in; the
@@ -79,20 +81,24 @@ module Sigfactory
     READER = /\A[a-z_][A-Za-z0-9_]*\z/ #: Regexp
 
     # The reads in the files. pure holds the declarations of the pure
-    # readers, as the checker names them (`::Story::_Record#domain`), and
-    # read_only the declarations of the methods that change nothing.
+    # readers, as the checker names them (`::Story::_Record#domain`),
+    # read_only the declarations of the methods that change nothing, and
+    # writes, for a writer that changes some readers of its receiver and
+    # no other, the names of those readers by the writer's declaration
+    # (`::Story#domain_id=` to `domain_id` and `domain`).
     # @rbs files: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
     # @rbs read_only: Set[String]
-    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[Read]
-    def self.of(files, calls, pure, read_only)
+    # @rbs writes: Hash[String, Set[String]]
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String], ?Hash[String, Set[String]]) -> Array[Read]
+    def self.of(files, calls, pure, read_only, writes = {})
       by_place = {} #: Hash[[String, Integer, String], Array[Parameters::Call]]
       calls.each { (by_place[[_1.path, _1.line, _1.name]] ||= []) << _1 }
       files.sort.flat_map do |path, text|
         next [] unless calls.any? { _1.path == path && _1.reached.any? { |reached| pure.include?(reached) } }
 
-        Code.new(path, text, by_place, pure, read_only).reads
+        Code.new(path, text, by_place, pure, read_only, writes).reads
       end
     end
 
@@ -103,6 +109,7 @@ module Sigfactory
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @pure: Set[String]
       # @rbs @read_only: Set[String]
+      # @rbs @writes: Hash[String, Set[String]]
       # @rbs @parents: Hash[Prism::Node, Prism::Node]
       # @rbs @readers: Set[Symbol]
 
@@ -111,13 +118,15 @@ module Sigfactory
       # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs pure: Set[String]
       # @rbs read_only: Set[String]
-      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String]) -> void
-      def initialize(path, text, calls, pure, read_only)
+      # @rbs writes: Hash[String, Set[String]]
+      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Set[String], Hash[String, Set[String]]) -> void
+      def initialize(path, text, calls, pure, read_only, writes)
         @path = path
         @root = Prism.parse(text).value
         @calls = calls
         @pure = pure
         @read_only = read_only
+        @writes = writes
         @parents = {}
         link(@root)
         @readers = attribute_readers
@@ -309,7 +318,7 @@ module Sigfactory
         nodes.find do |node|
           between = before?(test, node) && node.location.start_offset < read.location.start_offset
           within = loop_node && inside?(node, loop_node)
-          (between || within) && !inside?(read, node) && !inside?(test, node) && changes?(node, key)
+          (between || within) && !inside?(read, node) && !inside?(test, node) && changes?(node, key, read)
         end
       end
 
@@ -337,11 +346,13 @@ module Sigfactory
         outer.location.start_offset <= node.location.start_offset && node.location.end_offset <= outer.location.end_offset
       end
 
-      # Whether the node can change what the receiver of the key reads.
+      # Whether the node can change what the read gives, whose receiver
+      # is the key.
       # @rbs node: Prism::Node
       # @rbs key: String
-      #: (Prism::Node, String) -> bool
-      def changes?(node, key)
+      # @rbs read: Prism::Node
+      #: (Prism::Node, String, Prism::Node) -> bool
+      def changes?(node, key, read)
         root = key.split(".").first.to_s
         case node
         when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then true
@@ -356,6 +367,12 @@ module Sigfactory
 
           on = receiver_key(node.receiver)
           return false unless on
+          # A writer that changes only some readers changes no instance
+          # variable of the program's own and not the receiver itself.
+          if (written = written_readers(node))
+            path = read.is_a?(Prism::CallNode) ? "#{key}.#{read.name}" : key
+            return path.start_with?("#{on}.") && written.include?(path.delete_prefix("#{on}.").split(".").first.to_s)
+          end
           # A method of self can write any instance variable of self.
           return true if on == "self" && root.start_with?("ivar:")
 
@@ -375,6 +392,23 @@ module Sigfactory
 
         reached = calls_at(node).flat_map(&:reached)
         !reached.empty? && reached.all? { @pure.include?(_1) || @read_only.include?(_1) }
+      end
+
+      # The readers of its receiver a call can change, when every
+      # declaration the checker reached with it is a writer that changes
+      # only those; nil when the call can change any.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> Set[String]?
+      def written_readers(node)
+        reached = calls_at(node).flat_map(&:reached)
+        return if reached.empty?
+
+        names = Set.new #: Set[String]
+        reached.each do |declaration|
+          readers = @writes[declaration] or return
+          names.merge(readers)
+        end
+        names
       end
 
       # The change in the words of a line.

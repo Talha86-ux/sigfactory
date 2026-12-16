@@ -231,6 +231,13 @@ module Sigfactory
     # where the app holds their reviewed bodies, and only there does a
     # partial they render run in the views of the template that calls
     # them.
+    #
+    # writes names the methods of the library, as `Owner#name`, that write
+    # one attribute of a record and change no other reader of it, but a
+    # belongs_to whose key is that attribute, as Active Record's column
+    # writers do: the contract stands where the app holds their reviewed
+    # bodies, and only there does a column writer of the app's models
+    # count as a change of those readers alone.
     class Contract < Data
       attr_reader name(): String
 
@@ -246,14 +253,16 @@ module Sigfactory
 
       attr_reader renders(): Array[String]
 
+      attr_reader writes(): Array[String]
+
       attr_reader answered(): Array[Answered]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] renders, Array[Answered] answered) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], renders: Array[String], answered: Array[Answered]) -> instance
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] renders, Array[String] writes, Array[Answered] answered) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], renders: Array[String], writes: Array[String], answered: Array[Answered]) -> instance
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :answered ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :writes, :answered ]
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :answered ]
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :writes, :answered ]
     end
 
     class Contract
@@ -264,9 +273,10 @@ module Sigfactory
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
       # @rbs renders: Array[String]
+      # @rbs writes: Array[String]
       # @rbs answered: Array[Answered]
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?answered: Array[Answered]) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?answered: Array[Answered]) -> void
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered]) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered]) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -423,6 +433,15 @@ module Sigfactory
     # @rbs method: String
     # : (Array[Contract], Array[Facts::Body]?, String) -> String?
     def self.unforwarded: (Array[Contract], Array[Facts::Body]?, String) -> String?
+
+    # Why the app's column writers may change more than their column and
+    # the belongs_to that read it, as the contracts that write through
+    # that method (`Owner#name`) say, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    # : (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unwritten: (Array[Contract], Array[Facts::Body]?, String) -> String?
 
     # Why the app does not render a partial in the view of the template
     # that calls that method (`Owner#name`) with `partial:`, as the

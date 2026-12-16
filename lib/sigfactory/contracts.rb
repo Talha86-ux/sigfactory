@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 13 #: Integer
+    FORMAT = 14 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -210,6 +210,13 @@ end
     # where the app holds their reviewed bodies, and only there does a
     # partial they render run in the views of the template that calls
     # them.
+    #
+    # writes names the methods of the library, as `Owner#name`, that write
+    # one attribute of a record and change no other reader of it, but a
+    # belongs_to whose key is that attribute, as Active Record's column
+    # writers do: the contract stands where the app holds their reviewed
+    # bodies, and only there does a column writer of the app's models
+    # count as a change of those readers alone.
     Contract = Data.define(
       :name, #: String
       :premises, #: Array[Premise]
@@ -218,6 +225,7 @@ end
       :assumed, #: Array[String]
       :forwards, #: Array[String]
       :renders, #: Array[String]
+      :writes, #: Array[String]
       :answered #: Array[Answered]
     )
 
@@ -229,9 +237,10 @@ end
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
       # @rbs renders: Array[String]
+      # @rbs writes: Array[String]
       # @rbs answered: Array[Answered]
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?answered: Array[Answered]) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: [], answered: []) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered]) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: [], writes: [], answered: []) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -453,6 +462,22 @@ end
       "sigfactory reads what #{method} defines only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
+    # Why the app's column writers may change more than their column and
+    # the belongs_to that read it, as the contracts that write through
+    # that method (`Owner#name`) say, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unwritten(contracts, bodies, method)
+      stood = standing(contracts.select { _1.writes.include?(method) }, bodies)
+      return "no contract sigfactory ships says what #{method} changes" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads what #{method} changes only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
     # Why the app does not render a partial in the view of the template
     # that calls that method (`Owner#name`) with `partial:`, as the
     # contracts that render through it say, nil when one of them stands.
@@ -518,7 +543,8 @@ end
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
-          answered: contract.answered.map(&:to_h), assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders }
+          answered: contract.answered.map(&:to_h), assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders,
+          writes: contract.writes }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -588,6 +614,7 @@ end
           assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") },
           forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") },
           renders: list(contract["renders"], "#{at}.renders").map { string(_1, "#{at}.renders") },
+          writes: list(contract["writes"], "#{at}.writes").map { string(_1, "#{at}.writes") },
           answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") }
         )
       end

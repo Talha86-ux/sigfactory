@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 13,
+  "sigfactory_contracts": 14,
   "digests": "tree-1",
   "contracts": [
     {
@@ -41,7 +41,8 @@
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionmailbox/mailbox_mail: ActionMailbox::Base#mail",
@@ -118,7 +119,8 @@
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Base#flash",
@@ -184,7 +186,8 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Metal#session",
@@ -259,7 +262,8 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#flash",
@@ -312,7 +316,8 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#session",
@@ -374,7 +379,8 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash",
@@ -440,7 +446,8 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session",
@@ -515,7 +522,8 @@
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/helper_methods: forwards AbstractController::Helpers::ClassMethods#helper_method",
@@ -555,7 +563,8 @@
       "forwards": [
         "AbstractController::Helpers::ClassMethods#helper_method"
       ],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#request",
@@ -618,7 +627,8 @@
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#response",
@@ -690,7 +700,8 @@
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "actionpack/strong_parameters: ActionController::StrongParameters#params",
@@ -729,7 +740,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activemodel/model_errors: ActiveModel::Validations#errors",
@@ -788,7 +800,89 @@
         "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "activerecord/column_writes: writes ActiveRecord::AttributeMethods::Write#_write_attribute",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/write.rb",
+          "key": "ActiveRecord::AttributeMethods::Write#_write_attribute@0",
+          "bodies": [
+            "5ca9c4aa1f584e9593305d56bf7b95468e69ae9796bc5e9be03e2148ab8e60cf"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/write.rb",
+          "key": "ActiveRecord::AttributeMethods::Write::ClassMethods#define_method_attribute=@0",
+          "bodies": [
+            "c6622020f43d2c8993306b5cf1e7933b674cefd97f967981ba8454f915704064"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/readonly_attributes.rb",
+          "key": "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes#_write_attribute@0",
+          "bodies": [
+            "194b266cd1ee6369604889f15b19328e42b4daa0ea6567bd5c42befe8d7fc8ec"
+          ]
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#write_from_user@0",
+          "bodies": [
+            "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/builder/association.rb",
+          "key": "ActiveRecord::Associations::Builder::Association.define_readers@0",
+          "bodies": [
+            "83e2fab14fbc108b06d23d0db739b883c1b94d26138076afe909dde14c9e5d38"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/singular_association.rb",
+          "key": "ActiveRecord::Associations::SingularAssociation#reader@0",
+          "bodies": [
+            "3f8560a091d1eb38892172c7bafcd4dfd2d9629b4170511115c6e2df4aca0cc1",
+            "e9419c180ebfdac9051d89960f3c543708bd9d88c99a2ac8b60919df5556981b"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#stale_target?@0",
+          "bodies": [
+            "69bc30158778975e5f0d56c2b113d6ad3d418b760c2b08411e95c97d6b20394d"
+          ]
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/belongs_to_association.rb",
+          "key": "ActiveRecord::Associations::BelongsToAssociation#stale_state@0",
+          "bodies": [
+            "b7352615db4449435e80e2af542096aa07b36185b5437d7597b039dd59c99dd5"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the key of a belongs_to is the column the facts name for it"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [
+        "ActiveRecord::AttributeMethods::Write#_write_attribute"
+      ]
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}",
@@ -848,7 +942,8 @@
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}?",
@@ -889,7 +984,8 @@
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/fixture_readers: answers ActiveSupport::TestCase#%{accessor}",
@@ -1003,7 +1099,8 @@
         "the fixtures a test reads are the ones the fixture files name, loaded from those files"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/fixture_readers: answers ActiveSupport::TestCase#%{accessor}",
@@ -1117,7 +1214,8 @@
         "the fixtures a test reads are the ones the fixture files name, loaded from those files"
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::<<self#find_each",
@@ -1219,7 +1317,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::<<self#find_in_batches",
@@ -1312,7 +1411,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Associations_CollectionProxy#find_each",
@@ -1387,7 +1487,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Associations_CollectionProxy#find_in_batches",
@@ -1453,7 +1554,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Relation#find_each",
@@ -1528,7 +1630,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activerecord/relation_batches: %{model}::ActiveRecord_Relation#find_in_batches",
@@ -1594,7 +1697,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/blank_literals: FalseClass#blank?",
@@ -1633,7 +1737,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/blank_literals: FalseClass#present?",
@@ -1672,7 +1777,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/blank_literals: NilClass#blank?",
@@ -1711,7 +1817,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/blank_literals: NilClass#present?",
@@ -1750,7 +1857,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/blank_literals: TrueClass#blank?",
@@ -1789,7 +1897,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/blank_literals: TrueClass#present?",
@@ -1828,7 +1937,8 @@
       "answered": [],
       "assumed": [],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "activesupport/delegations: forwards Module#delegate",
@@ -1857,7 +1967,8 @@
       "forwards": [
         "Module#delegate"
       ],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
@@ -1901,7 +2012,8 @@
         "The test proxy applies the queued login or logout to the next request."
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!",
@@ -2064,7 +2176,8 @@
         "The test proxy applies the queued login or logout to the next request."
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#application",
@@ -2111,7 +2224,8 @@
         "Each cached module still provides the helpers for the corresponding route set."
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#configuration",
@@ -2174,7 +2288,8 @@
         "Each cached module still provides the helpers for the corresponding route set."
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "railties/application_surface: Rails::Application#config",
@@ -2221,7 +2336,8 @@
         "Each cached module still provides the helpers for the corresponding route set."
       ],
       "forwards": [],
-      "renders": []
+      "renders": [],
+      "writes": []
     },
     {
       "name": "turbo-rails/stream_partials: renders Turbo::StreamsHelper#turbo_stream",
@@ -2373,7 +2489,8 @@
       "forwards": [],
       "renders": [
         "Turbo::StreamsHelper#turbo_stream"
-      ]
+      ],
+      "writes": []
     }
   ]
 }

@@ -114,6 +114,17 @@ module Contracts
                                               renders: [method])
         end
       end
+      # A method that writes a column needs no file of the lock either.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.writes.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it writes nothing" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: writes #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              writes: [method])
+        end
+      end
       # A name a library answers in method_missing has no def of its own.
       contracts += Contracts.all(root).flat_map do |folder|
         folder.implementation.answers.map do |row|

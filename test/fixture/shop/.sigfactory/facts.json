@@ -79658,6 +79658,15 @@
     {
       "gem": "activemodel",
       "version": "8.1.4.1",
+      "path": "lib/active_model/attribute_set.rb",
+      "key": "ActiveModel::AttributeSet#write_from_user@0",
+      "digest": "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
       "path": "lib/active_model/validations.rb",
       "key": "ActiveModel::Validations#errors@0",
       "digest": "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7",
@@ -79685,9 +79694,63 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/associations/association.rb",
+      "key": "ActiveRecord::Associations::Association#stale_target?@0",
+      "digest": "69bc30158778975e5f0d56c2b113d6ad3d418b760c2b08411e95c97d6b20394d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/belongs_to_association.rb",
+      "key": "ActiveRecord::Associations::BelongsToAssociation#stale_state@0",
+      "digest": "b7352615db4449435e80e2af542096aa07b36185b5437d7597b039dd59c99dd5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/associations/belongs_to_polymorphic_association.rb",
       "key": "ActiveRecord::Associations::BelongsToPolymorphicAssociation#klass@0",
       "digest": "dbf64a827a428e838daf83b8ad18902c9c4121c09c7c09d560bd3628a65fe106",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/builder/association.rb",
+      "key": "ActiveRecord::Associations::Builder::Association.define_readers@0",
+      "digest": "83e2fab14fbc108b06d23d0db739b883c1b94d26138076afe909dde14c9e5d38",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/singular_association.rb",
+      "key": "ActiveRecord::Associations::SingularAssociation#reader@0",
+      "digest": "3f8560a091d1eb38892172c7bafcd4dfd2d9629b4170511115c6e2df4aca0cc1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/attribute_methods/write.rb",
+      "key": "ActiveRecord::AttributeMethods::Write#_write_attribute@0",
+      "digest": "5ca9c4aa1f584e9593305d56bf7b95468e69ae9796bc5e9be03e2148ab8e60cf",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/attribute_methods/write.rb",
+      "key": "ActiveRecord::AttributeMethods::Write::ClassMethods#define_method_attribute=@0",
+      "digest": "c6622020f43d2c8993306b5cf1e7933b674cefd97f967981ba8454f915704064",
       "state": "active",
       "detail": null
     },
@@ -79742,6 +79805,15 @@
       "path": "lib/active_record/inheritance.rb",
       "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
       "digest": "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/readonly_attributes.rb",
+      "key": "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes#_write_attribute@0",
+      "digest": "194b266cd1ee6369604889f15b19328e42b4daa0ea6567bd5c42befe8d7fc8ec",
       "state": "active",
       "detail": null
     },

@@ -3314,6 +3314,46 @@ module Sigfactory
       [pure, read_only]
     end
 
+    # The method Active Record's column writers write through, which a
+    # shipped contract says changes the column and the belongs_to keyed by
+    # it alone (Contracts.unwritten).
+    COLUMN_WRITE = "ActiveRecord::AttributeMethods::Write#_write_attribute" #: String
+
+    # For each column writer Rails generates for a model, by its
+    # declarations as the checker names what a call reached
+    # (`::Story#domain_id=`), the readers a call of it can change: the
+    # column's own and its aliases', each belongs_to whose key is the
+    # column, which loads its target again on the next read, and each
+    # other singular association, which can read through a belongs_to of
+    # the record. A writer the app's own files define is not here, nor any
+    # writer of a model that defines _write_attribute: what the app wrote
+    # is what runs.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Set[String]]
+    def self.column_writes(facts)
+      writes = {} #: Hash[String, Set[String]]
+      facts.models.each do |model|
+        own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+        next if own.include?("_write_attribute")
+
+        holders = ["::#{model.name}", record_interface(model.name)]
+        singular = model.associations.reject(&:collection)
+        columns = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
+        columns.each do |name|
+          next if own.include?("#{name}=")
+
+          column = model.aliases.fetch(name, name)
+          readers = Set[column] + model.aliases.select { _2 == column }.keys
+          singular.each do |association|
+            keyed = association.macro == "belongs_to" && association.model && Array(association.foreign_key).include?(column)
+            readers << association.name if keyed || association.macro != "belongs_to" || association.model.nil?
+          end
+          holders.each { writes["#{_1}##{name}="] = readers }
+        end
+      end
+      writes
+    end
+
     # The interface that holds what differs on a record of the model whose
     # row may not be written yet: each reader that is never nil on a saved
     # record, with nil. A plain model type is a saved record, as most code

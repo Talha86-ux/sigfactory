@@ -1751,6 +1751,24 @@ module Sigfactory
     # : (Facts) -> [Set[String], Set[String]]
     def self.reader_declarations: (Facts) -> [ Set[String], Set[String] ]
 
+    # The method Active Record's column writers write through, which a
+    # shipped contract says changes the column and the belongs_to keyed by
+    # it alone (Contracts.unwritten).
+    COLUMN_WRITE: String
+
+    # For each column writer Rails generates for a model, by its
+    # declarations as the checker names what a call reached
+    # (`::Story#domain_id=`), the readers a call of it can change: the
+    # column's own and its aliases', each belongs_to whose key is the
+    # column, which loads its target again on the next read, and each
+    # other singular association, which can read through a belongs_to of
+    # the record. A writer the app's own files define is not here, nor any
+    # writer of a model that defines _write_attribute: what the app wrote
+    # is what runs.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.column_writes: (Facts) -> Hash[String, Set[String]]
+
     # The interface that holds what differs on a record of the model whose
     # row may not be written yet: each reader that is never nil on a saved
     # record, with nil. A plain model type is a saved record, as most code

@@ -922,7 +922,11 @@ module Sigfactory
       end
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
-      ChangedReads.of(files, project.calls(paths), pure, read_only).map(&:diagnostic)
+      # A column writer changes only its column and the belongs_to keyed by
+      # it where the app holds the bodies the shipped contract checked.
+      writes = {} #: Hash[String, Set[String]]
+      writes = Signatures.column_writes(facts) unless Contracts.unwritten(@workspace.contracts, facts.bodies, Signatures::COLUMN_WRITE)
+      ChangedReads.of(files, project.calls(paths), pure, read_only, writes).map(&:diagnostic)
     end
 
     # What the project gave for the paths, each diagnostic in the model's

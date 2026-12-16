@@ -331,7 +331,9 @@ module Probe
         (call ? Sigfactory::Diagnosis.rewrite(diagnostic, call, facts, Sigfactory::Unsaved.around(diagnostic.path, diagnostic.line, unsaved)) : diagnostic)
       end
       # And the reads a change can make nil after their test.
-      changed = Sigfactory::ChangedReads.of(files, project.calls, *Sigfactory::Signatures.reader_declarations(facts)).map(&:diagnostic)
+      pure, read_only = Sigfactory::Signatures.reader_declarations(facts)
+      writes = Sigfactory::Contracts.unwritten(contracts, facts.bodies, Sigfactory::Signatures::COLUMN_WRITE) ? {} : Sigfactory::Signatures.column_writes(facts)
+      changed = Sigfactory::ChangedReads.of(files, project.calls, pure, read_only, writes).map(&:diagnostic)
       changed.empty? ? found : (found + changed).sort_by { [_1.path, _1.line, _1.column] }
     end
   end

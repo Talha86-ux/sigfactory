@@ -78,6 +78,7 @@ module Contracts
         contract.instance_variable_set(:@guards, [])
         contract.instance_variable_set(:@forwards, [])
         contract.instance_variable_set(:@renders, [])
+        contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -316,6 +317,26 @@ module Contracts
         raise ArgumentError, "renders #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
         @renders << { method:, by: }
+      end
+
+      # A method of a library that writes one attribute of a record and
+      # nothing else a reader of the record returns, but a belongs_to whose
+      # key is that attribute, as Active Record's column writers do. The
+      # gem then takes a call of such a writer in the app's code as a
+      # change of those readers alone, where the app holds the reviewed
+      # bodies of `by:`, which names the method, the def that writes each
+      # column writer, and every method a belongs_to reader reads its key
+      # through.
+      def writes(method = nil, by: nil)
+        return @writes if method.nil?
+
+        raise ArgumentError, "writes #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "writes #{method}: by: names the method and every method the writer and the readers run through, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "writes #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @writes << { method:, by: }
       end
 
       # A value that the reviewed methods read while they run, and how the

@@ -10,6 +10,7 @@ require "shellwords"
 require "tmpdir"
 require "yaml"
 require_relative "run_folder"
+require_relative "sqlite_target"
 
 class WorkflowLoadTest < Minitest::Test
   ROOT = File.expand_path("../..", __dir__)
@@ -47,6 +48,48 @@ class WorkflowLoadTest < Minitest::Test
       File.symlink(spec, "#{dir}/specifications/#{File.basename(spec)}")
     end
     dir
+  end
+
+  def test_only_the_two_sqlite_targets_skip_postgres_in_every_mode_and_part
+    measure = YAML.safe_load_file(File.join(ROOT, ".github/workflows/target.yml")).fetch("jobs").fetch("measure")
+    # Services start before any step. The choice must not depend on a
+    # prepared cache, matrix.part, matrix.mode or kept conformance results.
+    sqlite = SQLiteTarget::FILES.keys
+    keep = sqlite.map { "inputs.target != '#{_1}'" }.join(" && ")
+    assert_equal %(${{ #{keep} && 'postgres:16' || '' }}), measure.fetch("services").fetch("postgres").fetch("image")
+    assert_equal "postgres://postgres:password@localhost:5432/postgres", measure.fetch("env").fetch("SIGFACTORY_POSTGRES_URL")
+    steps = measure.fetch("steps")
+    guard = steps.index { _1["run"] == 'ruby verification/targets/sqlite_target.rb "$TARGET"' }
+    refute_nil guard
+    assert_equal sqlite.map { "inputs.target == '#{_1}'" }.join(" || "), steps.fetch(guard).fetch("if")
+    assert_equal '${{ inputs.target }}', steps.fetch(guard).fetch("env").fetch("TARGET")
+    assert_operator guard, :>, steps.index { _1["run"]&.include?("git submodule update") }
+    assert_operator guard, :<, steps.index { _1["uses"]&.start_with?("actions/cache@") }
+  end
+
+  def test_a_database_change_needs_a_new_service_decision
+    assert_equal %w[lobsters writebook], SQLiteTarget::FILES.keys.sort
+    Dir.mktmpdir do |dir|
+      SQLiteTarget::FILES.each do |target, file|
+        root = File.join(dir, target)
+        FileUtils.mkdir_p(File.join(root, "config"))
+        path = File.join(root, "config", file)
+        lock = File.join(root, "Gemfile.lock")
+        File.write(lock, "    sqlite3 (2.10.2)\n")
+        sqlite = "default: &db\n  adapter: sqlite3\ntest:\n  primary:\n    <<: *db\n"
+        File.write(path, sqlite)
+        assert_nil SQLiteTarget.check(target, root: dir)
+        ["  cache:\n    adapter: postgresql\n", "    url: <%= ENV['DB'] %>\n", "    adapter: <%= adapter %>\n"].each do |change|
+          File.write(path, sqlite + change)
+          assert_raises(RuntimeError) { SQLiteTarget.check(target, root: dir) }
+        end
+        File.write(path, sqlite)
+        File.write(lock, "    sqlite3 (2.10.2)\n    pg (1.6.3)\n")
+        assert_raises(RuntimeError) { SQLiteTarget.check(target, root: dir) }
+        File.write(lock, "")
+        assert_raises(RuntimeError) { SQLiteTarget.check(target, root: dir) }
+      end
+    end
   end
 
   def test_numbers_and_publication

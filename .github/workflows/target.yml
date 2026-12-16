@@ -78,7 +78,9 @@ jobs:
     # only as long as the job.
     services:
       postgres:
-        image: postgres:16
+        # An empty service image skips the pull. Keep Postgres for new
+        # targets until both their pipeline and gem database are known.
+        image: ${{ inputs.target != 'lobsters' && inputs.target != 'writebook' && 'postgres:16' || '' }}
         env:
           POSTGRES_PASSWORD: password
         ports:
@@ -104,6 +106,11 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      - name: Check the SQLite targets still run without Postgres
+        if: inputs.target == 'lobsters' || inputs.target == 'writebook'
+        env:
+          TARGET: ${{ inputs.target }}
+        run: ruby verification/targets/sqlite_target.rb "$TARGET"
       # Lobsters and Writebook load ruby-vips when they boot, and ruby-vips
       # needs libvips.
       - name: Install libvips

@@ -201,4 +201,28 @@ class NumbersTest < Minitest::Test
       assert_raises(ArgumentError) { KeepRuns.keep(dir, "2026-12-15T0300Z-abcdef0", [{ "target" => "../x" }]) }
     end
   end
+
+  # kpi.jsonl outlives the kept runs: the runs kept before it existed seed
+  # it, a main run adds one line, a branch run adds none, and the long list
+  # of reasons stays in the run's document.
+  def test_the_history_of_the_kpis_seeds_from_the_kept_runs_and_grows_by_main_runs
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 7)
+      old = numbers(output).except("kpi")
+      KeepRuns.write("#{dir}/kept/runs", "2026-12-15T0300Z-abcdef0", [old])
+      document = numbers(output).merge("kpi" => { "version" => 1, "refusals" => { "refused" => 2, "by_reason" => { "x" => 2 } } })
+      KeepRuns.keep("#{dir}/kept", "2026-12-15T0400Z-abcdef1", [document])
+      KeepRuns.keep("#{dir}/kept", "2026-12-15T0400Z-abcdef1", [document])
+      KeepRuns.keep_branch("#{dir}/kept", "claude/fix-crate", "2026-12-15T0500Z-abcdef2", [document])
+      lines = File.readlines("#{dir}/kept/kpi.jsonl").map { JSON.parse(_1) }
+
+      assert_equal %w[2026-12-15T0300Z-abcdef0 2026-12-15T0400Z-abcdef1], lines.map { _1["run"] }
+      seeded = lines.first.dig("targets", "parcels", "kpi")
+      assert_equal 1, seeded["version"]
+      assert_nil seeded.dig("hand_written", "signature_lines")
+      assert_equal Kpi::NO_CHECKOUT, seeded.dig("hand_written", "reasons", "signature_lines")
+      assert_equal({ "refused" => 2 }, lines.last.dig("targets", "parcels", "kpi", "refusals"))
+      assert_equal 0, lines.last.dig("targets", "parcels", "status")
+    end
+  end
 end

@@ -20,19 +20,32 @@
 # row. Each ref keeps its last BRANCH_KEPT runs, and only the BRANCHES refs
 # with the newest runs stay.
 #
+# A main run also adds one line to kpi.jsonl, which is never trimmed, so
+# the dashboard (verification/metrics/dashboard.rb) draws more than the
+# kept runs: the run, the sigfactory commit, and for each target its
+# status and the KPIs of docs/metrics.md without the long list of refusal
+# reasons, which stays in the run's documents. When the file is missing,
+# the kept runs seed it, with the KPIs kpi.rb gives from a document alone.
+#
 # It writes only into the folder and never commits: the workflow does.
 
 require "json"
 require "fileutils"
+require "time"
+require_relative "kpi"
 
 module KeepRuns
   KEPT = 20
   RUN = /\A\d{4}-\d{2}-\d{2}T\d{4}Z-\h{7,40}\z/
   BRANCH_KEPT = 5
   BRANCHES = 20
+  HISTORY = "kpi.jsonl"
+  # The KPIs a history line leaves out: they stay in the run's documents.
+  LONG = %w[by_reason].freeze
 
   def self.keep(folder, run, documents)
     write(File.join(folder, "runs"), run, documents)
+    remember(folder, run, documents)
     runs = Dir.children(File.join(folder, "runs")).select { _1.match?(RUN) }.sort.reverse
     runs.drop(KEPT).each { FileUtils.rm_r(File.join(folder, "runs", _1)) }
     index = runs.first(KEPT).map { summary(folder, _1) }
@@ -40,6 +53,42 @@ module KeepRuns
     File.write(File.join(folder, "README.md"), table(index))
     index
   end
+
+# Adds the run to kpi.jsonl, first seeding the file from the kept runs
+# before this one when it is missing. A run already there is not added
+# again.
+def self.remember(folder, run, documents)
+  path = File.join(folder, HISTORY)
+  unless File.exist?(path)
+    older = Dir.children(File.join(folder, "runs")).select { _1.match?(RUN) && _1 < run }.sort
+    lines = older.map { line(_1, Dir[File.join(folder, "runs", _1, "*.json")].sort.map { |file| JSON.parse(File.read(file)) }) }
+    File.write(path, lines.map { "#{JSON.generate(_1)}\n" }.join)
+  end
+  return if File.foreach(path).any? { JSON.parse(_1)["run"] == run }
+
+  File.open(path, "a") { _1.write("#{JSON.generate(line(run, documents))}\n") }
+end
+
+# One line of kpi.jsonl. A document numbers.rb wrote before it wrote
+# `kpi` gets the KPIs kpi.rb can give from the document alone.
+def self.line(run, documents)
+  targets = documents.sort_by { _1.fetch("target") }.to_h do |document|
+    kpi = document["kpi"] || Kpi.of(document, renamable: nil, target_dir: nil, trust: nil, finished: ran_at(run))
+    [document.fetch("target"), { "status" => document["status"], "kpi" => short(kpi) }]
+  end
+  { "run" => run, "sigfactory" => documents.first&.fetch("sigfactory", nil), "targets" => targets }
+end
+
+def self.short(kpi)
+  kpi.transform_values do |group|
+    next group unless group.is_a?(Hash)
+
+    group.reject { LONG.include?(_1) }.then { |kept| kept["reasons"] ? kept.merge("reasons" => kept["reasons"].reject { |key, _| LONG.include?(key) }) : kept }
+  end
+end
+
+# The time in a run's name, when the keep job named it.
+def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
 
   # Returns the folder of the run, branches/<ref>/<run>.
   def self.keep_branch(folder, ref, run, documents)

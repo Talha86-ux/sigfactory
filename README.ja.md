@@ -1,13 +1,12 @@
 # sigfactory
 
-[![CodeTriage calls typed](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-types.json)](https://meganemura.github.io/sigfactory/)
-[![CodeTriage calls with a Lean model](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-features.json)](https://meganemura.github.io/sigfactory/)
+[![Rename share of free names](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-rename.json)](https://meganemura.github.io/sigfactory/)
+[![False check lines](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/)
 
-バッジの数値は、コミットを固定した CodeTriage で[毎日計測した結果](https://meganemura.github.io/sigfactory/)です。
-CodeTriage は[対象アプリ](docs/goals.md#target-applications)の 1 つ目で、ページには他の対象アプリの結果も掲載しています。
-各指標の定義は [verification/metrics](verification/metrics/README.md) を参照してください。
-Targets ワークフローが対象アプリごとに残す数値の定義は [docs/metrics.md](docs/metrics.md) にあります。
+バッジと[ダッシュボード](https://meganemura.github.io/sigfactory/)の数値は、コミットを固定した[対象アプリ](docs/goals.md#target-applications)で定期的に計測した結果です。
+バッジは 1 つ目の対象アプリの CodeTriage の値です。
+各指標の定義は [docs/metrics.md](docs/metrics.md) にあります。
 
 sigfactory は、起動した Rails アプリからモデルを読み取り、カラムや関連の RBS シグネチャと JSON 形式のメタデータ（facts）を生成します。
 生成された RBS を使うことで、標準の Steep でカラム名・関連名の打ち間違い、型の不一致、別テーブルの ID の誤用を検出できます。

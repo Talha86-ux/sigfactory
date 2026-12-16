@@ -365,8 +365,7 @@ A cache warm from CodeTriage reuses no conformance for Lobsters (219 s, then
 251 s, 309 errors): the key holds the app's lock, and the two locks
 differ. A cache is worth keeping per app, not across apps.
 
-`.github/workflows/metrics.yml` does not run `pipeline/run.sh`, so it
-sets no cache. To keep one between runs on a machine, set
+To keep one between runs on a machine, set
 `SIGFACTORY_CONFORMANCE_CACHE` to a folder outside the output folder, one per
 app.
 

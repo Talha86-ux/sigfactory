@@ -1,11 +1,11 @@
-# Daily metrics
+# Metrics
 
 Experiment notes for this directory. See [the verification index](../README.md) for the layout and [the plan](../PLAN.md) for the current priority.
 
-Once a day, [the metrics workflow](../../.github/workflows/metrics.yml) measures how far the Lean models reach and how much of each target application sigfactory can type, in the order of [the research goals](../../docs/goals.md#target-applications): CodeTriage, then Writebook. Lobsters and Campfire join when their turn comes. Fizzy is tried on a local copy only, and its numbers are not published.
-It appends one JSON line per target to `history.jsonl` on the `metrics` branch and publishes a chart and three badges to GitHub Pages.
+The published numbers are the KPIs of [docs/metrics.md](../../docs/metrics.md): each run of the Targets workflow writes them, and [the pages workflow](../../.github/workflows/pages.yml) draws them with `dashboard.rb` on [the project's page](https://meganemura.github.io/sigfactory/), with the README's badges.
+The daily metrics workflow that wrote `history.jsonl` on the `metrics` branch is gone; its Lean counts are the `trust` KPIs now, and the branch keeps its old lines.
+`measure.rb` and `types.sh` stay for a measurement by hand: `measure.rb` writes the line below for one target, how far the Lean models reach and how much of the target sigfactory types, and `kpi.rb` reads its Lean counts.
 No number is committed to `main`, so a change to `main` never has to update one.
-The numbers each run of the Targets workflow keeps for each target, and why this workflow stays for now, are in [docs/metrics.md](../../docs/metrics.md).
 
 ## What one line holds
 
@@ -46,11 +46,9 @@ A name is not a receiver: `find` on an Array counts as a finder call, and ERB is
 bundle exec ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --detail
 bash verification/metrics/types.sh verification/targets/codetriage "$run" "$run/stats.csv"
 bundle exec ruby verification/metrics/measure.rb --target codetriage verification/targets/codetriage --stats "$run/stats.csv" > line.json
-ruby verification/metrics/site.rb history.jsonl site
 ```
 
 `--detail` prints the stage of every model and every feature. `types.sh` boots a copy of the submodule with a database of its own and needs Ruby 3.4.
-`backfill.rb` writes a line for each past commit that changed `verification/`, with the Lean counts only.
 
 ## First measurement
 

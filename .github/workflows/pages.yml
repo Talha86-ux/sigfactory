@@ -1,0 +1,60 @@
+name: Pages
+
+# Draws the KPIs of docs/metrics.md on the project's page, with the
+# README's badges: after each Targets run on main, once a day, and by
+# hand. The numbers live in kpi.jsonl on the targets branch, which
+# keep_runs.rb writes; nothing is committed to main.
+# verification/metrics/dashboard.rb builds the page from that file alone.
+on:
+  workflow_run:
+    workflows: [Targets]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# Actions are pinned to a commit. A tag can be moved to another commit.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.4"
+      # Before the first main run that keeps KPIs the file is not there,
+      # and the page says that no run has written them yet.
+      - name: Read the KPIs from the targets branch
+        run: |
+          if git fetch --depth 1 origin targets && git cat-file -e FETCH_HEAD:kpi.jsonl; then
+            git show FETCH_HEAD:kpi.jsonl > "$RUNNER_TEMP/kpi.jsonl"
+          else
+            : > "$RUNNER_TEMP/kpi.jsonl"
+          fi
+          wc -l "$RUNNER_TEMP/kpi.jsonl"
+      - name: Build the page
+        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

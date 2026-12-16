@@ -83,8 +83,12 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 | `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`). Steps that run side by side each count, so it can be more than `job_seconds` |
 | `job_seconds` | From the start of the run to the end of `numbers.rb` |
 
-## The daily metrics workflow
+## The dashboard
 
-[The metrics workflow](../.github/workflows/metrics.yml) stays until a dashboard on GitHub Pages reads `index.json`.
-Today it is the one job that publishes the Pages site and the badges, and the one that builds the Lean models every day.
-Its Lean counts are also in `trust` above, so the dashboard can take its place without losing a number.
+[The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
+`verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
+The page is one column: the two goals as big numbers, then one line chart per KPI with a line per target, the latest value with its change from the run before and from a day before, and the health of the last twenty runs.
+A failed run is a cross on the axis, and a number that a run does not have shows its reason, never a zero.
+The same workflow writes the README badges: the rename share of free names, the false check lines, and the Lean theorems.
+
+The daily metrics workflow, which published the page before, is gone. Its Lean counts are the `trust` group, and it built the Lean models every day, which the pipeline of each Targets run does as well.

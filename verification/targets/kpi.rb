@@ -30,6 +30,8 @@ module Kpi
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
+  NO_CHECKOUT = "the kept document has no checkout of the target to read"
+  NO_TRUST = "the kept document has no checkout of sigfactory to read"
 
   # Folders of a checkout that hold no code of the app.
   NOT_THE_APP = %w[vendor node_modules tmp log .git].freeze
@@ -58,7 +60,7 @@ module Kpi
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
       "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
       "read" => read(target_dir, calls, renamable_why),
-      "trust" => trust,
+      "trust" => trust || { "reasons" => { "all" => NO_TRUST } },
       "speed" => speed(document, finished),
       "health" => { "run" => document["status"], "gem" => gem["status"], "renamable" => names["status"] }
     }
@@ -97,8 +99,8 @@ module Kpi
   # C: the lines of signatures the app's authors wrote that the run reads,
   # and the methods sigfactory typed with none of them.
   def self.hand_written(target_dir, own, why)
-    found = { "signature_lines" => signature_lines(target_dir) }
-    return found.merge(nulls(%w[methods_typed], why)) if why
+    found = checkout?(target_dir) ? { "signature_lines" => signature_lines(target_dir) } : nulls(%w[signature_lines], NO_CHECKOUT)
+    return merge(found, nulls(%w[methods_typed], why)) if why
 
     found.merge("methods_typed" => own.fetch("methods_typed"))
   end
@@ -125,8 +127,9 @@ module Kpi
 
   # F: how much of the app's code the checker reads.
   def self.read(target_dir, calls, why)
-    found = { "ruby_files" => ruby_files(target_dir).size, "templates" => nil, "templates_compiled" => nil, "routes_compiled" => nil,
-              "reasons" => { "templates" => TEMPLATES, "templates_compiled" => TEMPLATES, "routes_compiled" => ROUTES } }
+    found = { "ruby_files" => checkout?(target_dir) ? ruby_files(target_dir).size : nil, "templates" => nil, "templates_compiled" => nil,
+              "routes_compiled" => nil, "reasons" => { "templates" => TEMPLATES, "templates_compiled" => TEMPLATES, "routes_compiled" => ROUTES } }
+    found["reasons"]["ruby_files"] = NO_CHECKOUT unless checkout?(target_dir)
     if why || calls.nil?
       found["ruby_files_read"] = nil
       found["reasons"]["ruby_files_read"] = why || "renamable.rb wrote no calls.json"
@@ -177,6 +180,10 @@ module Kpi
       File.readlines(File.join(target_dir, path), encoding: "UTF-8").count { !_1.strip.empty? && !_1.lstrip.start_with?("#") }
     end
   end
+
+  def self.checkout?(target_dir) = !target_dir.nil? && File.directory?(target_dir)
+
+  def self.merge(found, more) = found.merge(more, "reasons" => (found["reasons"] || {}).merge(more["reasons"] || {}))
 
   def self.why_not(ran, step, failed, absent)
     return FAILED unless ran

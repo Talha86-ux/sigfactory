@@ -366,7 +366,6 @@ module Sigfactory
     #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable]) -> [String?, String?]
     def self.verdict(method, defs, blocks, readers: {}, variables: {})
       left = "so sigfactory leaves its result untyped"
-      return [nil, "Ruby returns the value given to a writer, whatever its body returns, #{left}"] if writer?(method.name)
       if method.library
         return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a signature declares, #{left}"]
       end
@@ -672,10 +671,6 @@ module Sigfactory
     #: (String) -> bool
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
-    # @rbs name: String
-    #: (String) -> bool
-    def self.writer?(name) = name.match?(/\A[A-Za-z_][A-Za-z0-9_]*=\z/) || name == "[]="
-
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may.
     # @rbs type: String

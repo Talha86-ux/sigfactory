@@ -445,10 +445,6 @@ module Sigfactory
     # : (String) -> bool
     def self.keys_lost?: (String) -> bool
 
-    # @rbs name: String
-    # : (String) -> bool
-    def self.writer?: (String) -> bool
-
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may.
     # @rbs type: String

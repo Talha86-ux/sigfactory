@@ -108,9 +108,9 @@ class ResultsTest < Minitest::Test
     assert_equal [["initialize", "::Parcel", nil]], decide([method_of("initialize", singleton: true)], [result("initialize", "::Parcel", singleton: true)])
   end
 
-  def test_a_writer_a_def_written_twice_a_def_in_a_block_and_a_method_with_no_def_stay_untyped
+  def test_a_def_written_twice_a_def_in_a_block_and_a_method_with_no_def_stay_untyped
     left = "so sigfactory leaves its result untyped"
-    assert_equal [["label=", nil, "Ruby returns the value given to a writer, whatever its body returns, #{left}"],
+    assert_equal [["label=", "::String", nil],
                   ["weight", nil, "the app's files define it 2 times, #{left}"],
                   ["stamp", nil, "it is defined in a block at app/models/parcel.rb:9, which Ruby may run more than once or never, #{left}"],
                   ["made", nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"]],

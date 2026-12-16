@@ -25,6 +25,19 @@ class ResultsPropertyTest < Minitest::Test
 def result(body, returns, built: false) = R::Result.new(path: "app/models/crate.rb", line: 2, owner: "::Crate", name: "pack", singleton: false, body: body, body_text: nil, returns: returns, built: built)
 
 def decision(body, returns, built: false) = R.decide([METHOD], [result(body, returns, built: built)]).fetch(0)
+  # Assignment returns the argument. A call through send can see the
+  # body result, so the method itself follows the same rule as any def.
+  def test_a_writer_gets_its_body_result
+    Hegel.test(**SETTINGS) do |tc|
+      body = tc.draw(sampled_from(TYPES))
+      returns = tc.draw(arrays(sampled_from(TYPES), max_size: 3))
+      name = tc.draw(sampled_from(["label=", "[]="]))
+      plain = decision(body, returns)
+      writer = R.decide([METHOD.with(name:)], [result(body, returns).with(name:)]).fetch(0)
+      assert_equal [plain.type, plain.reason], [writer.type, writer.reason]
+    end
+  end
+
 
 # A hash the code builds with its keys written out loses its type exactly
 # when the union holds a hash keyed by Symbol at the top, and otherwise

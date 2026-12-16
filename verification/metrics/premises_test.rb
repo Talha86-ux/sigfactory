@@ -6,6 +6,18 @@ require "json"
 require_relative "premises"
 
 class PremisesTest < Minitest::Test
+  def test_each_alternative_counts_its_own_caller_and_callees
+    source = <<~TEXT
+      stands_on "shop", "lib/cart.rb" => [
+        [["Cart#total: price"], ["Cart#total: sum", "Cart#sum: items.sum"]]
+      ]
+    TEXT
+    rows = Premises.of("cart.rb", source)
+    assert_equal [0, 1, 1], rows.map(&:branch)
+    assert_equal [["Cart#total: price"], ["Cart#total: sum", "Cart#sum: items.sum"]], rows.first.alternatives
+    assert_equal [["Cart#total: price"], ["Cart#total: sum"], ["Cart#sum: items.sum"]], rows.map(&:values)
+  end
+
   SOURCE = <<~'RUBY'
     module Contract
       FILE = "lib/x/y.rb"

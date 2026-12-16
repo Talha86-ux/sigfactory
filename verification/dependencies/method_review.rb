@@ -175,6 +175,10 @@ module MethodReview
         wanted = premises[path] or next
         source = entry.read
         wanted.each do |premise, sure|
+          if (sets = premise.alternatives)
+            branch = sets.index { |set| set.all? { MethodDigests.find(source, _1, part: part?(premise)) } }
+            next if branch && premise.branch != branch
+          end
           index = line(source, premise)
           next (lost << [id, path, premise] if sure && !premise.computed) unless index
           method = MethodDigests.around(source, index + 1) or next

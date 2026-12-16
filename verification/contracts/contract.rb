@@ -312,7 +312,9 @@ module Contracts
       # such a partial in the view of each template that calls the method,
       # where the app holds the reviewed bodies of `by:`, which names the
       # method and every method between it and the render.
-      def renders(method = nil, by: nil)
+      # A caller may gain a callee in one body only. Each alternative
+      # names that body and all the methods its claim needs together.
+      def renders(method = nil, by: nil, bodies: {})
         return @renders if method.nil?
 
         raise ArgumentError, "renders #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
@@ -321,7 +323,9 @@ module Contracts
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
         raise ArgumentError, "renders #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
-        @renders << { method:, by: }
+        raise ArgumentError, "a render body must name a method in by:" unless (bodies.keys - by).empty?
+
+        @renders << { method:, by:, bodies: }
       end
 
       # A method of a library that writes one attribute of a record and

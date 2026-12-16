@@ -81569,6 +81569,15 @@
       "gem": "actionview",
       "version": "8.1.4.1",
       "path": "lib/action_view/renderer/collection_renderer.rb",
+      "key": "ActionView::CollectionRenderer#collection_into_buffer@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/renderer/collection_renderer.rb",
       "key": "ActionView::CollectionRenderer#collection_with_template@0",
       "digest": "5bbeaa6952c339e3c171e97ad74b29791917bbe1b9daeecced5d0916a9d1ea60",
       "state": "active",

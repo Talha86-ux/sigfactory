@@ -924,7 +924,7 @@
       "routed_tests": []
     },
     {
-      "name": "actionview/partial_renders: renders ActionView::Helpers::RenderingHelper#render",
+      "name": "actionview/partial_renders: renders ActionView::Helpers::RenderingHelper#render through 7549748c68cebefd129c51e342d11db3365d8708e42eafbb500b9810cb8836e3",
       "premises": [
         {
           "gem": "actionview",
@@ -964,6 +964,7 @@
           "path": "lib/action_view/renderer/renderer.rb",
           "key": "ActionView::Renderer#render@0",
           "bodies": [
+            "28973a9364e2c7c829a0c51647f85ad003ce90c05f1acbaa93a9fe5d9a8003aa",
             "398b708240219940dde3566847904a75dd103ec990e14dff374a076a9518d998"
           ]
         },
@@ -1013,7 +1014,8 @@
           "path": "lib/action_view/renderer/partial_renderer.rb",
           "key": "ActionView::PartialRenderer#find_template@0",
           "bodies": [
-            "0458080932323b1e2d616b6f622032d232edb995ae6db9fcc7a88e1df65cdb74"
+            "0458080932323b1e2d616b6f622032d232edb995ae6db9fcc7a88e1df65cdb74",
+            "0e569be0593499d3881ecb474f95f4b787f327a6212d6333fbe1515f558d19e1"
           ]
         },
         {
@@ -1053,7 +1055,8 @@
           "path": "lib/action_view/renderer/collection_renderer.rb",
           "key": "ActionView::CollectionRenderer#collection_with_template@0",
           "bodies": [
-            "5bbeaa6952c339e3c171e97ad74b29791917bbe1b9daeecced5d0916a9d1ea60"
+            "5bbeaa6952c339e3c171e97ad74b29791917bbe1b9daeecced5d0916a9d1ea60",
+            "9102b6a74719baf14b7641a742f4f52a043d0bfb08921902441dad260cc1a9e9"
           ]
         },
         {
@@ -1069,7 +1072,8 @@
           "path": "lib/action_view/rendering.rb",
           "key": "ActionView::Rendering#render_to_body@0",
           "bodies": [
-            "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de"
+            "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de",
+            "9b4f23af6d19fa1399faa86a79556cd34fd44aa5f96e41195c56024342dc30e2"
           ]
         },
         {
@@ -1110,6 +1114,7 @@
           "path": "lib/action_view/view_paths.rb",
           "key": "ActionView::ViewPaths::ClassMethods#_prefixes@0",
           "bodies": [
+            "0616935ebf3e4e672f85cd21122902ab0f6f8dfb571c3293aca21d6950d115ef",
             "22a5f02ba39053133e7ba7b04c7043823585e3591cf20054f08e6256017ab8af"
           ]
         },
@@ -1176,6 +1181,289 @@
           "key": "ActionController::Streaming#_render_template@0",
           "bodies": [
             "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the name is written as a literal, with no layout: and no block, so the partial is the one the name finds"
+      ],
+      "forwards": [],
+      "renders": [
+        "ActionView::Helpers::RenderingHelper#render"
+      ],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionview/partial_renders: renders ActionView::Helpers::RenderingHelper#render through 9329515e61c96e88c8cb23761bd5744a4aa58f7f37379d00be6fc7d70ada5323",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/rendering_helper.rb",
+          "key": "ActionView::Helpers::RenderingHelper#render@0",
+          "bodies": [
+            "dd3264aa9c781f9b9b8d30ec2f1a457fa46c132c443d279c11c5a98dee8ea8d4",
+            "f9d78ce8017467a863186f56e3d8f285503fb0fa84a043973cadbc6ba22ca8e7"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/base.rb",
+          "key": "ActionView::Base#initialize@0",
+          "bodies": [
+            "5e7fc8f8c29038939da7da49fdb0f762c8b94ab257a146978dd2f14e6f10994e"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/base.rb",
+          "key": "ActionView::Base#assign@0",
+          "bodies": [
+            "4ce054f91a55cdaecf5f2ce0f5ddd0aaa60c8068637abd8353fed7c1a0906993"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/base.rb",
+          "key": "ActionView::Base#in_rendering_context@0",
+          "bodies": [
+            "6dda3870380a2affc0bf27dc8d9a1ab9f9c69760b5c996fd594d4e37933e9ca9"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/renderer.rb",
+          "key": "ActionView::Renderer#render@0",
+          "bodies": [
+            "28973a9364e2c7c829a0c51647f85ad003ce90c05f1acbaa93a9fe5d9a8003aa",
+            "398b708240219940dde3566847904a75dd103ec990e14dff374a076a9518d998"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/renderer.rb",
+          "key": "ActionView::Renderer#render_to_object@0",
+          "bodies": [
+            "3b67769af3fbce34be1de32741a1305de916fbd22fa565348f780652b1ca2b3f",
+            "4aaf8f898274bab91504ab39af7afab1eb8ce073369fee0808982c105bc67f82"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/renderer.rb",
+          "key": "ActionView::Renderer#render_partial@0",
+          "bodies": [
+            "a0333e7fa03297f3c70da4e0a6a3872081e498c47ffd438afb1edd71f570b985"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/renderer.rb",
+          "key": "ActionView::Renderer#render_partial_to_object@0",
+          "bodies": [
+            "30392c6b7bce2bfaf65d36a3598a7c6eb4ce6ea2f1cb5a5634e96c3564832f01"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/partial_renderer.rb",
+          "key": "ActionView::PartialRenderer#render@0",
+          "bodies": [
+            "3e6d1ff108c50f62fb38c83c444af6110385c64067268c94a1e7e0ee4c1fe1e8"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/partial_renderer.rb",
+          "key": "ActionView::PartialRenderer#render_partial_template@0",
+          "bodies": [
+            "eeadd9cc21ccf48c04854376ec2352640a6d5d937d7a64a2c52a9800dd062c24"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/partial_renderer.rb",
+          "key": "ActionView::PartialRenderer#find_template@0",
+          "bodies": [
+            "0458080932323b1e2d616b6f622032d232edb995ae6db9fcc7a88e1df65cdb74",
+            "0e569be0593499d3881ecb474f95f4b787f327a6212d6333fbe1515f558d19e1"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/object_renderer.rb",
+          "key": "ActionView::ObjectRenderer#render_object_with_partial@0",
+          "bodies": [
+            "3de4bbb0b37ce8132ed1c567bba17588a7f78662ab38188298a02165ed2abf37"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/object_renderer.rb",
+          "key": "ActionView::ObjectRenderer#render_partial_template@0",
+          "bodies": [
+            "d9b5df467078bb201d2e314669fc6e133dc85aa9f71157ace02ee38752f7f075"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/collection_renderer.rb",
+          "key": "ActionView::CollectionRenderer#render_collection_with_partial@0",
+          "bodies": [
+            "cfeff828aaa3fdd4b106e807504165134604ed449f68a64c43ff99db2e44b220"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/collection_renderer.rb",
+          "key": "ActionView::CollectionRenderer#render_collection@0",
+          "bodies": [
+            "9329515e61c96e88c8cb23761bd5744a4aa58f7f37379d00be6fc7d70ada5323"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/collection_renderer.rb",
+          "key": "ActionView::CollectionRenderer#collection_with_template@0",
+          "bodies": [
+            "5bbeaa6952c339e3c171e97ad74b29791917bbe1b9daeecced5d0916a9d1ea60",
+            "9102b6a74719baf14b7641a742f4f52a043d0bfb08921902441dad260cc1a9e9"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/partial_renderer/collection_caching.rb",
+          "key": "ActionView::CollectionCaching#cache_collection_render@0",
+          "bodies": [
+            "e08c284b365eba4559fff8a1a11454cc482e6eb70f88ff74085b48feb065f8f5"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#render_to_body@0",
+          "bodies": [
+            "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de",
+            "9b4f23af6d19fa1399faa86a79556cd34fd44aa5f96e41195c56024342dc30e2"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#_render_template@0",
+          "bodies": [
+            "55afda497afba5a97c41bdc53c61b3c9cf6d46273db1027d2e5312ded52c2971",
+            "6ece129c60122b686fe7431db76355c074d1e8fe3d4a4dd4bf8ca7bc64242d1e"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#view_context@0",
+          "bodies": [
+            "7448c859a60b86920203b9e54f152d27b832999d58bcb28ce65f51d4087ec769"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/view_paths.rb",
+          "key": "ActionView::ViewPaths#lookup_context@0",
+          "bodies": [
+            "8e43a2f86e21707569b69e6fbbc1241a49c239665c4790f35e23b66b183999ee"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/view_paths.rb",
+          "key": "ActionView::ViewPaths#_prefixes@0",
+          "bodies": [
+            "20bf778c97c9a5af5f39283270ad946188df9535b2f416912028b8463d9637cb"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/view_paths.rb",
+          "key": "ActionView::ViewPaths::ClassMethods#_prefixes@0",
+          "bodies": [
+            "0616935ebf3e4e672f85cd21122902ab0f6f8dfb571c3293aca21d6950d115ef",
+            "22a5f02ba39053133e7ba7b04c7043823585e3591cf20054f08e6256017ab8af"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/view_paths.rb",
+          "key": "ActionView::ViewPaths::ClassMethods#local_prefixes@0",
+          "bodies": [
+            "ddcca9f944a13e25b2a1dd80a01584c82786d79a8cbf4c569b72798dcb905b29"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#render@0",
+          "bodies": [
+            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+            "a08c2dc5480f8d69c785eab3f21777edf1dadedb23117d909c1a74977c90cb2c"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#view_assigns@0",
+          "bodies": [
+            "549854fdcc55c90a954e82a6a974e541fbbd94713f8ffa02ccdea05873c0687a"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render@0",
+          "bodies": [
+            "667e2ed945e34a9fd46afc528cdc01ee443cb57d67141a921dec52e17e00d1ad"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render_to_body@0",
+          "bodies": [
+            "bb7d72d4a088c86dd0914f1f0c64c77c84b7b26f59cccd5a25072e7941ac9699"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/renderers.rb",
+          "key": "ActionController::Renderers#render_to_body@0",
+          "bodies": [
+            "57afd7d35985ddd334d98361f3464ca94ab33a460785eab459b55a0480f62826"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#render@0",
+          "bodies": [
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/streaming.rb",
+          "key": "ActionController::Streaming#_render_template@0",
+          "bodies": [
+            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993"
+          ]
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/renderer/collection_renderer.rb",
+          "key": "ActionView::CollectionRenderer#collection_into_buffer@0",
+          "bodies": [
+            "c1b3d5a002807697d9890298bb86a6b0411d998accc2fd48fec9146206658e58"
           ]
         }
       ],

@@ -66,7 +66,7 @@ module Premises
   # observers is the OBSERVED_BY of the premise's contract, or nil.
   # partial marks a marker that the contract looks up as a part of a line
   # (`stands_on ..., partial: true`), not as a whole line.
-  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, :observers, :partial, keyword_init: true)
+  Premise = Struct.new(:file, :line, :kind, :key, :values, :computed, :observers, :partial, :alternatives, :branch, keyword_init: true)
 
   def self.files(root = ROOT)
     Dir[File.join(root, "**", "*.rb")].sort.reject do |path|
@@ -186,6 +186,18 @@ module Premises
     end
     markers.each do |element|
       parts = element.is_a?(Prism::ArrayNode) ? element.elements : [element]
+      if parts.first.is_a?(Prism::ArrayNode)
+        # Count each line of each path. Keep the sets for a reader of
+        # one archive, which needs only the path its caller takes.
+        alternatives = parts.map { |set| set.elements.map(&:unescaped) }
+        parts.each_with_index do |set, branch|
+          set.elements.each do |node|
+            found << Premise.new(file:, line: node.location.start_line, kind: "marker", key:, values: [node.unescaped],
+                                 alternatives:, branch:, partial: partial || nil)
+          end
+        end
+        next
+      end
       computed = true unless parts.all?(Prism::StringNode)
       found << Premise.new(file:, line: element.location.start_line, kind: "marker", key:, values: parts.map { text(_1) }, computed:,
         partial: partial || nil)

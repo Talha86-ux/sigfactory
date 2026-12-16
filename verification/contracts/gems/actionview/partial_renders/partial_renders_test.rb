@@ -18,7 +18,10 @@ class PartialRendersTest < Minitest::Test
   def test_it_renders_through_action_views_render_and_writes_no_signature
     text, = written("partial_renders", text: BEFORE, sources: SOURCES, seen: SEEN)
     assert_equal BEFORE, text
-    assert_equal [{ method: "ActionView::Helpers::RenderingHelper#render", by: Contracts::PartialRenders::BY }], Contracts::PartialRenders.renders
+    simple, buffered = Contracts::PartialRenders.renders
+    assert_equal Contracts::PartialRenders::BY, simple.fetch(:by)
+    assert_equal [*simple.fetch(:by), Contracts::PartialRenders::BUFFER], buffered.fetch(:by)
+    refute_equal simple.fetch(:bodies), buffered.fetch(:bodies)
   end
 
   # The gem gates the partials a render gives on this method.

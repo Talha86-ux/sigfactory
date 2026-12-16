@@ -109,9 +109,19 @@ module Contracts
           method = row.fetch(:method)
           raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it renders nothing" unless folder.gem
 
-          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: renders #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
-                                              renders: [method])
+          bodies = row.fetch(:bodies)
+          premises = row.fetch(:by).map do |name|
+            held = premise(folder, name, reviewed)
+            next held unless bodies.key?(name)
+
+            digest = bodies.fetch(name)
+            raise Refused, "#{folder.name}: nobody reviewed #{digest} of #{name}" unless held.bodies.include?(digest)
+
+            held.with(bodies: [digest])
+          end
+          label = "#{folder.gem}/#{folder.name}: renders #{method}"
+          label += " through #{bodies.values.join(", ")}" unless bodies.empty?
+          Sigfactory::Contracts::Contract.new(name: label, premises:, typed: [], guards: [], assumed: assumed(folder), renders: [method])
         end
       end
       # A method that writes a column needs no file of the lock either.

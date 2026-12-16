@@ -514,7 +514,11 @@ end
       return "no contract sigfactory ships says what #{method} renders" if stood.empty?
       return nil if stood.any?(&:stands?)
 
-      broken = stood.first&.broken&.first or return nil
+      # Report a missing callee on the path whose caller matched, even
+      # when the other path failed on just the caller itself.
+      nearest = stood.max_by { |row| row.contract.premises.take_while { |p| row.broken.none? { _1.premise == p } }.size }
+      broken = nearest&.broken&.first or return nil
+
       "sigfactory reads the partial #{method} renders only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 

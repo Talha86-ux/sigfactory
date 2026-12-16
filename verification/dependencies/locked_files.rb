@@ -47,7 +47,16 @@ module LockedFiles
   end
 
   def self.file_evidence(path, source, markers, gem, part: false)
-    # A marker is one line, or the lines one Rails version or another writes.
+    # When a caller takes another path, the lines of that path must all
+    # stand together. A line of one path cannot supply another's callee.
+    markers = markers.flat_map do |marker|
+      next [marker] unless marker.is_a?(Array) && marker.first.is_a?(Array)
+
+      choice = marker.find { |set| set.all? { MethodDigests.find(source, _1, part:) } }
+      return unless choice
+
+      choice
+    end
     found = markers.map { |marker| Array(marker).filter_map { MethodDigests.find(source, _1, part:) }.first }
     return if found.include?(nil)
     added = block_given? ? yield(path, source) : {}

@@ -30,3 +30,15 @@ The contract writes no signature. It ships as a contract that `renders` through 
 Reflect finds a name with no slash in the prefixes of the owner that renders it, and, where that owner is not known, in the folder of the caller and then in application/.
 
 The contract has no Lean model: it gives no type, only the view a partial is read in, and the conformance sees that view.
+
+## Collection paths
+
+One caller renders each item through `collection_with_template`. Another
+can use `collection_into_buffer` instead when a collection of ERB partials
+needs no layout or cache. Both pass the same view to each item.
+
+In `stands_on`, a list of lists names alternative sets of lines. All
+lines in one set must be present together. Each `renders` entry gives
+one reviewed caller body and the methods that path needs. A change to
+the buffer method therefore stops the caller that can use it even if
+the other path still works.

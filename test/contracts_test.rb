@@ -29,6 +29,19 @@ class ContractsTest < Minitest::Test
     assert_equal [sends], C.read(C.dump([sends]))
   end
 
+  def test_only_the_matching_caller_decides_whether_the_callee_is_needed
+    render = "Paper::Sheet#fold"
+    direct = C::Contract.new(name: "paper/direct", premises: [FOLD.with(bodies: ["aa"])], typed: [], guards: [], assumed: [], renders: [render])
+    through = direct.with(name: "paper/through", premises: [FOLD.with(bodies: ["bb"]), CREASE])
+    missing = body(CREASE, state: "missing", digest: nil)
+    [direct, through].permutation.each do |paths|
+      assert_nil C.unrendered(paths, [body(FOLD), missing], render)
+      assert_match(/Paper::Sheet#crease/, C.unrendered(paths, [body(FOLD, digest: "bb"), missing], render))
+      assert_nil C.unrendered(paths, [body(FOLD, digest: "bb"), body(CREASE)], render)
+      refute_nil C.unrendered(paths, [body(FOLD, digest: "wrong"), body(CREASE)], render)
+    end
+  end
+
   def test_a_partial_is_read_in_the_view_that_renders_it_only_where_its_contract_stands
     renders = C::Contract.new(name: "paper/renders", premises: [FOLD], typed: [], guards: [], assumed: [], renders: ["Paper::Sheet#fold"])
     assert_nil C.unrendered([FOLDS, renders], [body(FOLD)], "Paper::Sheet#fold")

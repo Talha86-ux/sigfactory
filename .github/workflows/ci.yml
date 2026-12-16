@@ -32,12 +32,12 @@ on:
 permissions:
   contents: read
 
-# Agents push to main many times an hour. A newer push tests every change of
-# an older one, so the older run stops. In a call from release.yml,
-# github.workflow names the caller, so a release is never stopped here.
+# Finish the running check on main. The newest pending run covers the
+# earlier pushes. A pull request or work branch only needs its latest run.
+# A call from the release workflow keeps the caller's group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.workflow == 'CI' }}
+  cancel-in-progress: ${{ github.workflow == 'CI' && github.ref != 'refs/heads/main' }}
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:

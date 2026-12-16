@@ -66,6 +66,8 @@ class ConformanceServersTest < Minitest::Test
           status=0
           (run_conformance shop.rb) || status=$?
           echo "$status"
+          # The next step of the kind runs alone.
+          (run_conformance shop.rb)
           status=0
           stop_servers || status=$?
           echo "stop $status"
@@ -111,8 +113,8 @@ class ConformanceServersTest < Minitest::Test
   def test_a_served_conformance_that_does_not_end_is_bounded
     output, error, status = run_shop("hang")
     assert status.success?, error
-    assert_equal "1\nstop 1\n", output
-    assert_includes error, "shop.rb did not end in 1 seconds"
+    assert_equal "1\nalone\nstop 1\n", output
+    assert_includes error, "shop.rb did not end in 1 seconds in the conformance server of conformance-hang, so the later steps of its kind run alone"
     assert_includes error, "did not end in 1 seconds after stop, so it was killed with its children"
   end
 

@@ -11,9 +11,10 @@
 #
 # Every wait on a server has a bound, so a server that hangs costs a line
 # and the bound, never the job's timeout: a boot waits at most
-# SIGFACTORY_SERVER_SECONDS (900), and so does the end of a server after
-# `stop`; one served conformance waits at most SIGFACTORY_CONFORMANCE_SECONDS
-# (1800), the most a whole run of the pipeline took on a target.
+# SIGFACTORY_SERVER_SECONDS (300) after the server started, and so does the
+# end of a server after `stop`; one served conformance waits at most
+# SIGFACTORY_CONFORMANCE_SECONDS (600). A boot took tens of seconds and the
+# slowest conformance under a minute, so each bound is ten times that.
 servers=$(mktemp -d)
 serving=
 start_server() {
@@ -49,7 +50,7 @@ server_alive() {
 # passed first.
 server_booted() {
   local dir=$1 pid=$2 now limit
-  limit=$(($(cat "$dir/started") + ${SIGFACTORY_SERVER_SECONDS:-900}))
+  limit=$(($(cat "$dir/started") + ${SIGFACTORY_SERVER_SECONDS:-300}))
   until [[ -f $dir/ready ]] || ! server_alive "$pid"; do
     printf -v now '%(%s)T' -1
     ((now < limit)) || return 1
@@ -74,7 +75,7 @@ stop_servers() {
     # waits on them forever. The server opens them before it writes
     # ready, so the stop goes only to a server that is ready.
     if ! server_booted "$dir" "$pid"; then
-      echo "the conformance server of $(basename "$dir") did not boot in ${SIGFACTORY_SERVER_SECONDS:-900} seconds, so it was killed" >&2
+      echo "the conformance server of $(basename "$dir") did not boot in ${SIGFACTORY_SERVER_SECONDS:-300} seconds, so it was killed" >&2
       kill_server "$pid"
       wait "$pid" 2> /dev/null || true
       status=1
@@ -84,12 +85,12 @@ stop_servers() {
       exec {requests}<> "$dir/requests"
       echo stop >&"$requests"
       exec {requests}>&-
-      limit=$((SECONDS + ${SIGFACTORY_SERVER_SECONDS:-900}))
+      limit=$((SECONDS + ${SIGFACTORY_SERVER_SECONDS:-300}))
       while server_alive "$pid" && ((SECONDS < limit)); do
         sleep 0.05
       done
       if server_alive "$pid"; then
-        echo "the conformance server of $(basename "$dir") did not end in ${SIGFACTORY_SERVER_SECONDS:-900} seconds after stop, so it was killed with its children" >&2
+        echo "the conformance server of $(basename "$dir") did not end in ${SIGFACTORY_SERVER_SECONDS:-300} seconds after stop, so it was killed with its children" >&2
         kill_server "$pid"
         wait "$pid" 2> /dev/null || true
         status=1
@@ -119,11 +120,14 @@ run_conformance() {
   fi
   pid=$(cat "$dir/pid")
   if ! server_booted "$dir" "$pid"; then
-    echo "the conformance server of $serving did not boot in ${SIGFACTORY_SERVER_SECONDS:-900} seconds, so $1 runs alone" >&2
+    echo "the conformance server of $serving did not boot in ${SIGFACTORY_SERVER_SECONDS:-300} seconds, so $1 runs alone" >&2
     alone "$@"
     return
   fi
-  if [[ ! -f $dir/ready ]]; then
+  # A server whose child passed its bound may make every child hang the
+  # same way, and each would cost the bound in turn: the later steps of
+  # the kind run alone.
+  if [[ ! -f $dir/ready || -f $dir/hung ]]; then
     alone "$@"
     return
   fi
@@ -139,7 +143,7 @@ run_conformance() {
   exec {requests}>&-
   # A timed read keeps any digits it saw before the timeout. The next
   # read may see only the newline, or the last zero of a failing code.
-  local part limit=$((SECONDS + ${SIGFACTORY_CONFORMANCE_SECONDS:-1800}))
+  local part limit=$((SECONDS + ${SIGFACTORY_CONFORMANCE_SECONDS:-600}))
   while true; do
     if read -r -t 1 -u "$reply" part; then
       status+=$part
@@ -153,7 +157,8 @@ run_conformance() {
     fi
     if ((SECONDS >= limit)); then
       status=1
-      echo "$1 did not end in ${SIGFACTORY_CONFORMANCE_SECONDS:-1800} seconds in the conformance server of $serving" >&2
+      : > "$dir/hung"
+      echo "$1 did not end in ${SIGFACTORY_CONFORMANCE_SECONDS:-600} seconds in the conformance server of $serving, so the later steps of its kind run alone" >&2
       break
     fi
   done

@@ -36,6 +36,7 @@ module Sigfactory
     # @rbs @err: IO
     # @rbs @workspace: Workspace
     # @rbs @guards: Array[Guards::Guard]?
+    # @rbs @pure_results: Array[String]?
     # @rbs @unanswered: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -671,6 +672,9 @@ module Sigfactory
       else
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
+      # A method the rounds decide pure, such as a delegate to a reader,
+      # is written pure, and changes nothing.
+      @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources)
       project.implementing(known, self_of, instance_of)
       # config/sigfactory.rb turns the templates on; until then the checker
@@ -911,6 +915,10 @@ module Sigfactory
       (@guards || []).each do |guard|
         pure << "::#{guard.owner}##{guard.reader}"
         read_only << "::#{guard.owner}##{guard.test}"
+      end
+      (@pure_results || []).each do |name|
+        pure << name
+        read_only << name
       end
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?

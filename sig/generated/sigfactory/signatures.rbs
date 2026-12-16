@@ -702,6 +702,13 @@ module Sigfactory
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
 
+      # Whether the decision for the method says two calls in a row give
+      # the same value, so the checker keeps what a test of the first found.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def pure_result?: (String, Facts::Method) -> bool
+
       # The instance variables the checker's answers type in the class named.
       # @rbs owner: String
       # : (String) -> Array[Results::Variable]

@@ -161,7 +161,9 @@ module Sigfactory
     end
 
     # What the pure step decided for a method: its result type, or nil
-    # with the reason it stays untyped.
+    # with the reason it stays untyped. pure says that two calls in a row
+    # give the same value, as a delegate to a reader gives through a
+    # reader, so Signatures writes it as such.
     class Decision < Data
       attr_reader owner(): String
 
@@ -173,12 +175,14 @@ module Sigfactory
 
       attr_reader reason(): String?
 
-      def self.new: (String owner, String name, bool singleton, String? type, String? reason) -> instance
-                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?) -> instance
+      attr_reader pure(): bool
 
-      def self.members: () -> [ :owner, :name, :singleton, :type, :reason ]
+      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool) -> instance
 
-      def members: () -> [ :owner, :name, :singleton, :type, :reason ]
+      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure ]
+
+      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure ]
     end
 
     # The same for an instance variable of a class.

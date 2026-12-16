@@ -43,8 +43,26 @@ class TypesFromBodiesTest < Minitest::Test
     end
   RUBY
 
+  # A test of a delegate, and the read after it, with and without a call
+  # between that can change the order.
+  NOTE = <<~RUBY
+    class OrderNote
+      def self.shout
+        order = Order.find(1) #: Order
+        order.buyer_email.upcase if order.buyer_email
+      end
+
+      def self.after_save
+        order = Order.find(1) #: Order
+        return unless order.buyer_email
+        order.save
+        order.buyer_email.upcase
+      end
+    end
+  RUBY
+
   # The text of the signature line that sigfactory writes for the method.
-  def line_of(text, name) = text.lines.find { _1.match?(/\A\s*def #{Regexp.escape(name)}: /) }.to_s.strip
+  def line_of(text, name) = text.lines.find { _1.match?(/\A\s*(?:%a\{pure\} )?def #{Regexp.escape(name)}: /) }.to_s.strip
 
   def test_the_rounds_type_the_bodies_until_nothing_changes
     Shop.require!(self)
@@ -169,6 +187,7 @@ class TypesFromBodiesTest < Minitest::Test
       order = File.join(dir, "app/models/order.rb")
       File.write(order, File.read(order).sub(/^  belongs_to :customer\n/, "\\0  delegate :name, to: :customer, prefix: true\n  delegate :email, to: :customer, prefix: :buyer, allow_nil: true\n"))
       Probe.write(dir, "app/helpers/shelf_cards_helper.rb", "module ShelfCardsHelper\n  def shelf_card = tag.section(\"card\")\nend\n")
+      Probe.write(dir, "app/models/order_note.rb", NOTE)
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
@@ -190,11 +209,23 @@ class TypesFromBodiesTest < Minitest::Test
       placed = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       assert_match(/def customer_name: .*-> ::String\z/, line_of(placed, "customer_name"))
       assert_match(/def buyer_email: .*-> ::String\?\z/, line_of(placed, "buyer_email"))
+      # Both read through readers that change nothing, so a second call
+      # gives what the first gave: the checker keeps a test of the first.
+      assert_match(/\A%a\{pure\} def buyer_email: /, line_of(placed, "buyer_email"))
+      assert_match(/\A%a\{pure\} def customer_name: /, line_of(placed, "customer_name"))
 
       # helper_method writes a forward to the mailer's own method into its
       # HelperMethods module.
       helpers = File.read(File.join(dir, "sig/sigfactory/receipt_mailer/helper_methods.rbs"))
       assert_match(/-> ::String\z/, line_of(helpers, "store_name"))
+
+      # A test of a pure delegate holds for the read after it, unless a
+      # call that can change the record comes between.
+      status, out, = Shop.sigfactory(dir, "check", "app/models/order_note.rb")
+      lines = out.lines.grep(%r{order_note\.rb})
+      refute(lines.any? { _1.include?("order_note.rb:4") }, out)
+      assert(lines.any? { _1.include?("order_note.rb:11") }, out)
+      assert_equal 1, status, out
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err

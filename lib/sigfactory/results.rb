@@ -110,13 +110,16 @@ module Sigfactory
     )
 
     # What the pure step decided for a method: its result type, or nil
-    # with the reason it stays untyped.
+    # with the reason it stays untyped. pure says that two calls in a row
+    # give the same value, as a delegate to a reader gives through a
+    # reader, so Signatures writes it as such.
     Decision = Data.define(
       :owner, #: String
       :name, #: String
       :singleton, #: bool
       :type, #: String?
-      :reason #: String?
+      :reason, #: String?
+      :pure #: bool
     )
 
     # The same for an instance variable of a class.
@@ -202,7 +205,7 @@ module Sigfactory
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
         type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held)
-        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason)]
+        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
       kept = decided.map do |pair|
@@ -283,7 +286,11 @@ module Sigfactory
       owner = delegation.owner
       to = delegation.to
       calls = "it calls #{delegation.method} on #{to}"
-      untyped = ->(why) { decision.with(type: nil, reason: "#{calls}, #{why}, #{left}") }
+      untyped = ->(why) { decision.with(type: nil, reason: "#{calls}, #{why}, #{left}", pure: false) }
+      # Reading an instance variable, a model's reader sigfactory writes,
+      # or a pure delegate changes nothing, so the delegate is pure when
+      # both its target and the method it calls are.
+      steady = true
       target =
         if to.match?(/\A@[a-z_]\w*\z/)
           found = variables[[owner, to]] or return untyped.("for which sigfactory decides no type")
@@ -291,6 +298,7 @@ module Sigfactory
         elsif to.match?(/\A[a-z_]\w*[?!]?\z/)
           found = decisions.fetch([owner, to, false], nil)
           if found
+            steady = found.pure
             found.type or return untyped.("and #{owner}##{to} stays untyped: #{found.reason}")
           else
             written[[owner, to]] or return untyped.("and sigfactory decides no type for #{owner}##{to}")
@@ -307,13 +315,14 @@ module Sigfactory
       called = decisions.fetch([klass, delegation.method, false], nil)
       type =
         if called
+          steady &&= called.pure
           called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
         else
           written[[klass, delegation.method]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
         end
       # Without allow_nil a nil target raises, so only allow_nil adds nil.
       type = "#{type} | nil" if nilable && delegation.allow_nil && !type.split(" | ").include?("nil") && !type.end_with?("?")
-      decision.with(type: type, reason: nil)
+      decision.with(type: type, reason: nil, pure: steady)
     end
 
     # A method that calls another and returns its result gets the type of

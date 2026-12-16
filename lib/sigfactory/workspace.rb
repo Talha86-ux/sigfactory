@@ -810,7 +810,7 @@ module Sigfactory
 
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"])
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do
@@ -853,7 +853,7 @@ module Sigfactory
     def write_decisions(key, decisions)
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
-      text = JSON.pretty_generate({ key: key, methods: decisions.methods.map(&:to_h), variables: decisions.variables.map(&:to_h),
+      text = JSON.pretty_generate({ key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                                     parameters: decisions.parameters.map(&:to_h) })
       File.write(path, "#{text}\n")
     end

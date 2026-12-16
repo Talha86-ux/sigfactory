@@ -186,6 +186,23 @@ class ResultsTest < Minitest::Test
                  decided
   end
 
+  def test_a_delegate_through_readers_that_change_nothing_is_pure
+    delegations = [R::Delegation.new(owner: OWNER, name: "account_email", method: "email", to: "account", allow_nil: false),
+                   R::Delegation.new(owner: OWNER, name: "box_label", method: "label", to: "@box", allow_nil: false),
+                   R::Delegation.new(owner: OWNER, name: "owner_email", method: "account_email", to: "itself", allow_nil: false),
+                   R::Delegation.new(owner: OWNER, name: "fresh_email", method: "email", to: "fresh_account", allow_nil: false)]
+    written = { [OWNER, "account"] => "::Account", ["::Account", "email"] => "::String?", ["::Box", "label"] => "::String" }
+    methods = [*delegations.map { method_of(_1.name) }, method_of("fresh_account"), method_of("itself")]
+    results = [result("fresh_account", "::Account"), result("itself", "::Parcel")]
+    variables = [R::Variable.new(owner: OWNER, name: "@box", type: "::Box", reason: nil)]
+    decided = R.decide(methods, results, delegations:, written:, variables:).to_h { [_1.name, [_1.type, _1.pure]] }
+    # A def of the app's own can change anything, so a delegate through
+    # one is not pure, even with a type.
+    assert_equal({ "account_email" => ["::String?", true], "box_label" => ["::String", true], "owner_email" => ["::String?", false],
+                   "fresh_email" => ["::String?", false], "fresh_account" => ["::Account", false], "itself" => ["::Parcel", false] },
+                 decided)
+  end
+
   def test_an_override_of_a_library_method_stays_untyped
     assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])
@@ -269,8 +286,8 @@ class ResultsTest < Minitest::Test
   end
 
   def test_a_round_that_changes_nothing_is_settled
-    one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil)
-    two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why")
+    one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
+    two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)
     variable = R::Variable.new(owner: OWNER, name: "@weight", type: "::Integer | nil", reason: nil)
     assert R.settled?(R::Decisions.new(methods: [one, two], variables: [variable], parameters: []), R::Decisions.new(methods: [two, one], variables: [variable], parameters: []))
     refute R.settled?(R::Decisions.new(methods: [one], variables: [variable], parameters: []), R::Decisions.new(methods: [one.with(type: "::Float")], variables: [variable], parameters: []))
@@ -279,8 +296,8 @@ class ResultsTest < Minitest::Test
 
   def test_signatures_write_the_decisions_and_list_what_stays_untyped
     decisions = R::Decisions.new(
-      methods: [R::Decision.new(owner: "::OrderListing", name: "heading", singleton: false, type: "::String & ::Comparable", reason: nil),
-                R::Decision.new(owner: "::OrderChannel", name: "subscribed", singleton: false, type: nil, reason: "the checker read no def of it")],
+      methods: [R::Decision.new(owner: "::OrderListing", name: "heading", singleton: false, type: "::String & ::Comparable", reason: nil, pure: false),
+                R::Decision.new(owner: "::OrderChannel", name: "subscribed", singleton: false, type: nil, reason: "the checker read no def of it", pure: false)],
       variables: [R::Variable.new(owner: "::OrderChannel", name: "@customer", type: "::Customer | nil", reason: nil),
                   R::Variable.new(owner: "::OrderListing", name: "@rows", type: "::Array[::Order]", reason: nil),
                   R::Variable.new(owner: "::OrderChannel", name: "@stream", type: nil, reason: "a module writes it")],

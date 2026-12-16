@@ -140,7 +140,7 @@ end
     owners = Shop.facts.namespaces.map { "::#{_1.name}" }.first(40) + ["::Nowhere"]
     Hegel.test(test_cases: 20, seed: 29) do |tc|
       methods = tc.draw(arrays(sampled_from(owners), max_size: 6)).map do |owner|
-        R::Decision.new(owner: owner, name: tc.draw(sampled_from(%w[heading subscribed call label])), singleton: tc.draw(booleans), type: nil, reason: "a reason")
+        R::Decision.new(owner: owner, name: tc.draw(sampled_from(%w[heading subscribed call label])), singleton: tc.draw(booleans), type: nil, reason: "a reason", pure: false)
       end
       variables = tc.draw(arrays(sampled_from(owners), max_size: 3)).map { R::Variable.new(owner: _1, name: "@lid", type: nil, reason: "a reason") }
       written = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], R::Decisions.new(methods: methods.uniq, variables: variables.uniq, parameters: []))

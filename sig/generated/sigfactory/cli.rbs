@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @pure_results: Array[String]?
+
     @guards: Array[Guards::Guard]?
 
     @workspace: Workspace

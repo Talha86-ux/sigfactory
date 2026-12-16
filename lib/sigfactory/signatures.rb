@@ -1102,6 +1102,16 @@ module Sigfactory
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
       end
 
+      # Whether the decision for the method says two calls in a row give
+      # the same value, so the checker keeps what a test of the first found.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> bool
+      def pure_result?(owner, method)
+        decision = @results[["::#{owner}", method.singleton, method.name]] or return false
+        decision.pure && !decision.type.nil?
+      end
+
       # The instance variables the checker's answers type in the class named.
       # @rbs owner: String
       #: (String) -> Array[Results::Variable]
@@ -2827,7 +2837,8 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
-          "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
+          written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
+          visibility.empty? && @writer.pure_result?(@name, method) ? Signatures.pure(written) : written
         end
       end
 
